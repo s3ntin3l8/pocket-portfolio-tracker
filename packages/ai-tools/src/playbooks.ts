@@ -1,3 +1,5 @@
+import { MAX_PROPOSED_TRANSACTIONS } from "@portfolio/api-client";
+
 /**
  * Guided workflows over the tools: which tools to call, in what order, and what to report.
  * One source for the MCP prompts (user-voiced, for clients without skills) and the MCP skills
@@ -47,12 +49,14 @@ export const PLAYBOOKS = {
     description:
       "Compare the user's Pocket allocation with their targets and describe which buckets are over or under " +
       "target, optionally splitting fresh cash. Use when the user asks about drift, targets or rebalancing.",
-    task: (dimension) => `Compare my allocation with my targets by ${dimension ?? "asset_class"}.`,
+    task: (dimension) =>
+      `Compare my allocation with my targets by ${dimension ?? "asset_class"} (the dimension for ` +
+      "get_rebalancing).",
     steps:
-      "Use get_rebalancing (dimension asset_class unless another is named) and get_holdings. Show the drift " +
-      "per bucket and describe, without computing new figures yourself, which buckets are over or under " +
-      "target. If fresh cash to invest is mentioned, pass it as newCash to get_rebalancing for the buy-only " +
-      "split.",
+      "Use get_rebalancing (with the dimension asked for; asset_class if none was named) and get_holdings. " +
+      "Show the drift per bucket and describe, without computing new figures yourself, which buckets are " +
+      "over or under target. If fresh cash to invest is mentioned, pass it as newCash to get_rebalancing " +
+      "for the buy-only split.",
   },
   importFromText: {
     name: "import-from-text",
@@ -65,9 +69,10 @@ export const PLAYBOOKS = {
       "This needs propose_transactions, which only a write-scoped connection offers; without it, say the " +
       "connection is read-only and stop. Use list_portfolios to find the depot if the user named one, and " +
       "lookup_instrument or resolve_instrument when a security is unclear. Extract only trades you can read in " +
-      "the text; never guess a price, quantity or date; ask the user instead. Call propose_transactions once per depot, at " +
-      "most 100 trades per call. Nothing is booked: tell the user the draft is waiting for their confirmation and give them the review link " +
-      "(reviewUrl if present, else reviewPath) as a Markdown link, plus any likely duplicates it flagged.",
+      "the text; never guess a price, quantity or date; ask the user instead. Call propose_transactions " +
+      `once per depot, at most ${MAX_PROPOSED_TRANSACTIONS} trades per call. Nothing is booked: tell the ` +
+      "user the draft is waiting for their confirmation and give them the review link (reviewUrl if " +
+      "present, else reviewPath) as a Markdown link, plus any likely duplicates it flagged.",
   },
 } as const satisfies Record<string, Playbook>;
 

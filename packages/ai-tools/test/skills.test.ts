@@ -1,4 +1,4 @@
-import type { ApiClient } from "@portfolio/api-client";
+import { MAX_PROPOSED_TRANSACTIONS, type ApiClient } from "@portfolio/api-client";
 import { describe, expect, it } from "vitest";
 import { createTools, GLOSSARY, PLAYBOOKS, promptText, SKILL_FILES } from "../src/index.js";
 
@@ -22,7 +22,15 @@ describe("playbooks", () => {
     expect(promptText(PLAYBOOKS.taxYearCheck, "2025")).toMatch(/for 2025\./);
     expect(promptText(PLAYBOOKS.taxYearCheck)).toMatch(/for the current year\./);
     // A skill has no arguments, so any default a tool needs must be in its steps.
-    expect(SKILL_FILES["rebalancing-plan/SKILL.md"]).toMatch(/dimension asset_class/);
+    expect(SKILL_FILES["rebalancing-plan/SKILL.md"]).toMatch(/asset_class if none was named/);
+    // A named dimension reaches the prompt without being overridden by the default.
+    expect(promptText(PLAYBOOKS.rebalancingPlan, "currency")).toMatch(
+      /by currency \(the dimension for get_rebalancing\)/,
+    );
+    // The trade limit is the schema's own, not a copy.
+    expect(SKILL_FILES["import-from-text/SKILL.md"]).toContain(
+      `at most ${MAX_PROPOSED_TRANSACTIONS} trades per call`,
+    );
   });
 });
 

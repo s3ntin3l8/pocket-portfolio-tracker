@@ -59,8 +59,10 @@ glossary rules), served from memory, so nothing is read from disk:
 
 - **Where they show up:** in Claude Code as `/<server>:<skill>` (e.g. `/pocket:monthly-review`) and under `/skills`.
   Claude asks before a skill runs (unless an allow rule covers it) and asks again after the skill text changes.
-- **Requirements (Claude):** Claude Code 2.1.331 or later on a Pro/Max/Ultra login; on Team/Enterprise an owner has to
-  turn on "Skills over MCP". A client on an older protocol gets no skills and keeps the prompts.
+- **Requirements (Claude):** a client that supports skills over MCP. As of 2026-11 that is Claude Code 2.1.331 or later
+  on a Pro/Max/Ultra login; on Team/Enterprise an owner has to turn on "Skills over MCP" (source: the "Skills" section
+  of [Claude Code's MCP docs](https://code.claude.com/docs/en/mcp); re-check there, it changes). A client on an older
+  protocol gets no skills and keeps the prompts.
 - `import-from-text` needs a write-scoped credential; on a read-only one the skill tells the model to say so and stop.
 
 ## Connect
