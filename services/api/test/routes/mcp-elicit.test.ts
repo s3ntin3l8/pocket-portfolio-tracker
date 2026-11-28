@@ -203,7 +203,7 @@ describe("propose_transactions asks which portfolio (2026-07-28 elicitation)", (
       inputResponses: { portfolio: { action: "cancel" } },
     });
     const out = toolOutput(res);
-    expect(out.isError).toBe(false);
+    expect(out.isError).toBe(true);
     expect(out.data).toMatchObject({ cancelled: true });
     expect(await importCount()).toBe(before);
   });

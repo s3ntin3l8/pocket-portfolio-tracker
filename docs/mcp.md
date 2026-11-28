@@ -168,8 +168,10 @@ applies every existing gate (account mismatch, inbound-transfer cost basis, cros
   `elicitation/create` form, sent as an `input_required` result; nothing is written in that round). The options carry
   only the portfolio name and broker, as `list_portfolios` already shows. **Accept** assigns the draft to that
   portfolio (the answer is re-validated like a direct argument, and the API refuses a portfolio that isn't the
-  caller's); **decline** creates the unassigned draft as before; **cancel** creates nothing. Older clients, clients
-  without form elicitation and single-portfolio users get today's behaviour. Lives in `routes/mcp-elicit.ts`, not in
+  caller's); **decline** creates the unassigned draft as before; **cancel** creates nothing (an `isError` result saying so). Older
+  clients, clients without form elicitation and single-portfolio users get today's behaviour. Deciding to ask costs one
+  inner `GET /portfolios`, so a `propose_transactions` call without a `portfolioId` counts one more request against the
+  credential's rate limit; if that listing fails, the call goes ahead without asking. Lives in `routes/mcp-elicit.ts`, not in
   `createTools`, so the in-app assistant is unaffected.
 - The tool is annotated `readOnlyHint: false, destructiveHint: false, idempotentHint: true`; every other tool stays
   `readOnlyHint: true`.

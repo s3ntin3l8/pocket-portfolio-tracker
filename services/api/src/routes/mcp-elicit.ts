@@ -1,19 +1,22 @@
-import { acceptedContent, inputRequired, inputResponse } from "@modelcontextprotocol/server";
+import {
+  acceptedContent,
+  CLIENT_CAPABILITIES_META_KEY,
+  inputRequired,
+  inputResponse,
+  PROTOCOL_VERSION_META_KEY,
+} from "@modelcontextprotocol/server";
 import type { ApiClient } from "@portfolio/api-client";
 
 /** The `inputResponses` key of the portfolio question. */
 export const PORTFOLIO_INPUT = "portfolio";
-const CLIENT_CAPABILITIES = "io.modelcontextprotocol/clientCapabilities";
-const PROTOCOL_VERSION = "io.modelcontextprotocol/protocolVersion";
 /** The first revision where a tool can return `input_required` (multi-round-trip elicitation). */
 const MRTR_SINCE = "2026-07-28";
 
-/** What a tool handler's context carries for one 2026-07-28 request (the parts used here). */
-export interface ElicitContext {
-  mcpReq: {
-    envelope?: Record<string, unknown>;
-    inputResponses?: Record<string, unknown>;
-  };
+/** The parts of a tool call's `ctx.mcpReq` used here. */
+export interface ElicitRequest {
+  /** The per-request `_meta` envelope; the SDK types it as `{}`, so it is read by key here. */
+  envelope?: Record<string, unknown>;
+  inputResponses?: Record<string, unknown>;
 }
 
 /**
@@ -22,11 +25,11 @@ export interface ElicitContext {
  * 2025-era request cannot take an `input_required` answer (the SDK turns it into a tool error),
  * so the protocol version decides first.
  */
-export function canElicitForm(ctx: ElicitContext): boolean {
-  const version = ctx.mcpReq.envelope?.[PROTOCOL_VERSION];
+export function canElicitForm(req: ElicitRequest): boolean {
+  const version = req.envelope?.[PROTOCOL_VERSION_META_KEY];
   // ISO dates compare as strings.
   if (typeof version !== "string" || version < MRTR_SINCE) return false;
-  const caps = ctx.mcpReq.envelope?.[CLIENT_CAPABILITIES] as
+  const caps = req.envelope?.[CLIENT_CAPABILITIES_META_KEY] as
     { elicitation?: { form?: unknown; url?: unknown } } | undefined;
   const elicitation = caps?.elicitation;
   if (!elicitation || typeof elicitation !== "object") return false;
@@ -52,20 +55,17 @@ export type PortfolioPick =
 export async function pickPortfolio(
   client: ApiClient,
   args: { portfolioId?: unknown },
-  ctx: ElicitContext,
+  req: ElicitRequest,
 ): Promise<PortfolioPick> {
-  if (args.portfolioId !== undefined || !canElicitForm(ctx)) return { kind: "proceed" };
+  if (args.portfolioId !== undefined || !canElicitForm(req)) return { kind: "proceed" };
 
-  const answer = inputResponse(ctx.mcpReq.inputResponses, PORTFOLIO_INPUT);
+  const answer = inputResponse(req.inputResponses, PORTFOLIO_INPUT);
   if (answer.kind === "elicit") {
     if (answer.action === "cancel") return { kind: "cancelled" };
     if (answer.action === "decline") return { kind: "proceed" };
     // Every accept is validated by the caller, malformed or not: an answer the form never
     // offered is refused rather than read as "no portfolio".
-    const content = acceptedContent<{ portfolioId?: unknown }>(
-      ctx.mcpReq.inputResponses,
-      PORTFOLIO_INPUT,
-    );
+    const content = acceptedContent<{ portfolioId?: unknown }>(req.inputResponses, PORTFOLIO_INPUT);
     return { kind: "chosen", portfolioId: content?.portfolioId };
   }
 

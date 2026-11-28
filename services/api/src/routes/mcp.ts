@@ -20,7 +20,7 @@ import {
 import { createApiClient, type ApiClient } from "@portfolio/api-client";
 import { z } from "zod";
 import { injectFetch } from "../lib/inject-fetch.js";
-import { pickPortfolio, type ElicitContext } from "./mcp-elicit.js";
+import { pickPortfolio } from "./mcp-elicit.js";
 
 const GLOSSARY_URI = "pocket://glossary";
 
@@ -83,17 +83,20 @@ function buildMcpServer(client: ApiClient, write: boolean, skills?: SkillsExtens
         // A draft without a portfolio: ask the user which one (2026-07-28 clients that can
         // show a form). Only here, not in createTools: the in-app assistant shares those.
         if (tool.name === "propose_transactions") {
-          const pick = await pickPortfolio(
-            client,
-            args as { portfolioId?: unknown },
-            ctx as unknown as ElicitContext,
-          );
+          const pick = await pickPortfolio(client, args as { portfolioId?: unknown }, {
+            envelope: ctx.mcpReq.envelope as Record<string, unknown> | undefined,
+            inputResponses: ctx.mcpReq.inputResponses,
+          });
           if (pick.kind === "ask") return pick.result;
           if (pick.kind === "cancelled") {
-            return textResult({
-              cancelled: true,
-              note: "The user cancelled choosing a portfolio; no draft was created.",
-            });
+            // An error result, so a client that only shows `isError` doesn't report success.
+            return {
+              ...textResult({
+                cancelled: true,
+                note: "The user cancelled choosing a portfolio; no draft was created.",
+              }),
+              isError: true,
+            };
           }
           if (pick.kind === "chosen") {
             // The answer comes from the client: it passes the same schema as a direct argument
