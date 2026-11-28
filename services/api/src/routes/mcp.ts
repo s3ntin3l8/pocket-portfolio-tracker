@@ -150,13 +150,21 @@ function authInfoFor(request: FastifyRequest): AuthInfo {
   };
 }
 
-/** Hop-by-hop headers belong to one connection; never copy them between request and reply. */
-const HOP_BY_HOP = new Set([
+/**
+ * Headers never copied between the Fastify request/reply and the SDK's `Request`/`Response`: the
+ * RFC 9110 hop-by-hop set (they describe one connection) plus `content-length`, a framing header
+ * Fastify recomputes for the body it actually sends.
+ */
+const NOT_FORWARDED = new Set([
   "connection",
   "keep-alive",
+  "proxy-authenticate",
+  "proxy-authorization",
+  "te",
+  "trailer",
   "transfer-encoding",
-  "content-length",
   "upgrade",
+  "content-length",
 ]);
 
 /**
@@ -167,7 +175,7 @@ const HOP_BY_HOP = new Set([
 function toWebRequest(request: FastifyRequest, signal: AbortSignal): Request {
   const headers = new Headers();
   for (const [name, value] of Object.entries(request.headers)) {
-    if (value === undefined || HOP_BY_HOP.has(name)) continue;
+    if (value === undefined || NOT_FORWARDED.has(name)) continue;
     for (const v of Array.isArray(value) ? value : [value]) headers.append(name, v);
   }
   return new Request(`http://localhost${request.url}`, {
@@ -213,6 +221,11 @@ export async function mcpRoute(app: FastifyInstance) {
     await modern.close();
   });
 
+  // Every response is JSON (`responseMode: "json"` here, `enableJsonResponse` on the legacy
+  // transport), so buffering the body below and closing the legacy transport once
+  // `handleRequest` resolves cut nothing off. 2026-07-28 elicitation does not need a stream
+  // either: it is multi-round-trip (an `input_required` result, then a retried request). A
+  // feature that emits mid-call messages (progress, logging) would need a streaming path first.
   const serveLegacy = async (req: Request, body: unknown, authInfo: AuthInfo) => {
     const server = serverFor(authInfo);
     const transport = new WebStandardStreamableHTTPServerTransport({
@@ -232,8 +245,12 @@ export async function mcpRoute(app: FastifyInstance) {
     { preHandler: app.authenticate, config: { scope: "read", oauthResource: true } },
     async (request, reply) => {
       const authInfo = authInfoFor(request);
+      // The client went away: the *response's* `close` before it was fully written. (The
+      // request's own `close` only means its body was read, which has happened by now.)
       const aborted = new AbortController();
-      request.raw.on("close", () => aborted.abort());
+      reply.raw.on("close", () => {
+        if (!reply.raw.writableEnded) aborted.abort();
+      });
       let res: Response;
       try {
         const req = toWebRequest(request, aborted.signal);
@@ -247,14 +264,18 @@ export async function mcpRoute(app: FastifyInstance) {
       // Headers Fastify plugins (helmet, cors) already set on the reply stay; the SDK's
       // own (content-type, mcp-* headers) are added on top.
       res.headers.forEach((value, name) => {
-        if (!HOP_BY_HOP.has(name)) reply.header(name, value);
+        if (!NOT_FORWARDED.has(name)) reply.header(name, value);
       });
       try {
         return reply.code(res.status).send(Buffer.from(await res.arrayBuffer()));
       } catch (err) {
-        // Only reachable when the client went away mid-response (the signal aborted the body).
-        request.log.warn({ err }, "mcp response aborted");
-        return reply;
+        if (aborted.signal.aborted) {
+          // The client went away mid-response: nobody is left to answer.
+          request.log.warn({ err }, "mcp response aborted");
+          return reply;
+        }
+        request.log.error({ err }, "mcp response body failed");
+        return reply.code(500).send(jsonRpcError("Internal server error", -32603));
       }
     },
   );
