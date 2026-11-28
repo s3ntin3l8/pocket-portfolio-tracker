@@ -23,8 +23,9 @@ to confirm (see `docs/assistant.md`).
 - **Transport security:** the token is a bearer credential — always use an `https://` API address. (TLS normally terminates at the reverse proxy, so the API itself does not enforce it.)
 - **Tools:** the 23 read-only tools in `packages/ai-tools` (portfolios, net worth, summary, holdings, transaction
   search, value history, income, contributions, tax, targets/drift, insights, instrument lookup, plus those below),
-  `propose_transactions` for write-scoped credentials, the `pocket://glossary` resource and three prompts
-  (`monthly_review`, `tax_year_check`, `rebalancing_plan`). The in-app assistant uses the same tool set.
+  `propose_transactions` for write-scoped credentials, the `pocket://glossary` resource, three prompts
+  (`monthly_review`, `tax_year_check`, `rebalancing_plan`) and, for 2026-07-28 clients, four [skills](#skills). The
+  in-app assistant uses the same tool set.
 
   | Tool                          | What it adds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
   | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -41,6 +42,26 @@ to confirm (see `docs/assistant.md`).
   | `get_anomalies`               | Ledger data warnings (oversell, negative cash, missing transfer basis, reconciliation gaps) for a portfolio or all.                                                                                                                                                                                                                                                                                                                                                                                   |
   | `explain_import_duplicates`   | Which drafts of an import were flagged as likely duplicates (`GET /imports/:id`, so no write-scope change) and what `enrichment` vs `duplicate` mean.                                                                                                                                                                                                                                                                                                                                                 |
   | `check_integrity`             | Runs the analysis-integrity invariants over the caller's own data (`GET /me/integrity`, `docs/integrity.md`) and returns what broke: rule, scope, expected vs actual. Evidence that two figures disagree, not a verdict on which is wrong; the model reports it as given and never recomputes. Up to 20 findings (taken across rules, so one noisy rule cannot hide another) plus a per-rule count, and `abstentions`: where a rule skipped data, which is not a pass. Can be slow on large accounts. |
+
+## Skills
+
+A 2026-07-28 client also gets Pocket's playbooks as **MCP skills** (`io.modelcontextprotocol/skills`): instructions the
+model loads only when a request matches, instead of a prompt the user has to pick. They are the same playbooks as the
+prompts (`packages/ai-tools/src/playbooks.ts`; `skills.ts` renders each one as a `SKILL.md` that also carries the
+glossary rules), served from memory, so nothing is read from disk:
+
+| Skill              | Does                                                                                          |
+| ------------------ | --------------------------------------------------------------------------------------------- |
+| `monthly-review`   | Net worth, monthly change, income and biggest movers, with gain bases and at-cost/FX caveats. |
+| `tax-year-check`   | FSA usage per holder and depot, realized gains, Vorabpauschale terms. Not tax advice.         |
+| `rebalancing-plan` | Drift per bucket against the targets; the buy-only split for fresh cash.                      |
+| `import-from-text` | Pasted trade text → `propose_transactions` → a draft import and its review link.              |
+
+- **Where they show up:** in Claude Code as `/<server>:<skill>` (e.g. `/pocket:monthly-review`) and under `/skills`.
+  Claude asks before a skill runs (unless an allow rule covers it) and asks again after the skill text changes.
+- **Requirements (Claude):** Claude Code 2.1.331 or later on a Pro/Max/Ultra login; on Team/Enterprise an owner has to
+  turn on "Skills over MCP". A client on an older protocol gets no skills and keeps the prompts.
+- `import-from-text` needs a write-scoped credential; on a read-only one the skill tells the model to say so and stop.
 
 ## Connect
 

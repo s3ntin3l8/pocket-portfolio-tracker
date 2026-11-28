@@ -1,5 +1,6 @@
 import type { ServerResponse } from "node:http";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { memorySkillFiles, SkillsExtension } from "@modelcontextprotocol/server/ext/skills";
 import {
   createMcpHandler,
   isLegacyRequest,
@@ -7,7 +8,14 @@ import {
   WebStandardStreamableHTTPServerTransport,
   type AuthInfo,
 } from "@modelcontextprotocol/server";
-import { createTools, GLOSSARY, isToolError } from "@portfolio/ai-tools";
+import {
+  createTools,
+  GLOSSARY,
+  isToolError,
+  PLAYBOOKS,
+  promptText,
+  SKILL_FILES,
+} from "@portfolio/ai-tools";
 import { createApiClient, type ApiClient } from "@portfolio/api-client";
 import { z } from "zod";
 import { injectFetch } from "../lib/inject-fetch.js";
@@ -20,8 +28,11 @@ const jsonRpcError = (message: string, code = -32000) => ({
   id: null,
 });
 
-/** One server per request (stateless): the tools close over the caller's own client. */
-function buildMcpServer(client: ApiClient, write: boolean): McpServer {
+/**
+ * One server per request (stateless): the tools close over the caller's own client. `skills`
+ * is attached only to 2026-07-28 servers; older clients keep the same playbooks as prompts.
+ */
+function buildMcpServer(client: ApiClient, write: boolean, skills?: SkillsExtension): McpServer {
   // `instructions` is injected into the model's context by clients; the resource below is
   // the same text for clients that only surface resources on demand.
   //
@@ -86,21 +97,15 @@ function buildMcpServer(client: ApiClient, write: boolean): McpServer {
   server.registerPrompt(
     "monthly_review",
     {
-      title: "Monthly review",
+      title: PLAYBOOKS.monthlyReview.title,
       description: "Summarise how the portfolio did and what changed.",
     },
-    () =>
-      prompt(
-        "Review my portfolio for the past month. Use get_net_worth (period 1y), get_performance (1m), " +
-          "get_income and get_insights. Report net worth, the change over the month, income received, " +
-          "the biggest movers and any holdings valued at cost or excluded for a missing FX rate. " +
-          "Name the basis of every gain you quote.",
-      ),
+    () => prompt(promptText(PLAYBOOKS.monthlyReview)),
   );
   server.registerPrompt(
     "tax_year_check",
     {
-      title: "Tax-year check",
+      title: PLAYBOOKS.taxYearCheck.title,
       description: "Check Freistellungsauftrag usage and realized gains for a tax year.",
       argsSchema: z.object({
         year: z
@@ -109,31 +114,21 @@ function buildMcpServer(client: ApiClient, write: boolean): McpServer {
           .optional(),
       }),
     },
-    ({ year }) =>
-      prompt(
-        `Check my tax position${year ? ` for ${year}` : " for the current year"}. Use get_tax_summary ` +
-          "and get_portfolio_summary. Report allowance used vs available per holder and depot, " +
-          "realized gains, and whether the allocation across depots looks sensible (get_fsa_allocation shows " +
-          "the split per depot; explain_tax_concept explains terms like Vorabpauschale). Not tax advice.",
-      ),
+    ({ year }) => prompt(promptText(PLAYBOOKS.taxYearCheck, year)),
   );
   server.registerPrompt(
     "rebalancing_plan",
     {
-      title: "Rebalancing plan",
+      title: PLAYBOOKS.rebalancingPlan.title,
       description: "Compare allocation with targets and suggest what to adjust.",
       argsSchema: z.object({
         dimension: z.enum(["asset_class", "currency", "region", "sector"]).optional(),
       }),
     },
-    ({ dimension }) =>
-      prompt(
-        `Compare my allocation with my targets by ${dimension ?? "asset_class"} using get_rebalancing ` +
-          "and get_holdings. Show the drift per bucket and describe, without computing new figures " +
-          "yourself, which buckets are over or under target. If I mention fresh cash to invest, pass it as " +
-          "newCash to get_rebalancing for the buy-only split.",
-      ),
+    ({ dimension }) => prompt(promptText(PLAYBOOKS.rebalancingPlan, dimension)),
   );
+
+  skills?.attach(server);
 
   return server;
 }
@@ -239,8 +234,15 @@ function toWebRequest(request: FastifyRequest, signal: AbortSignal): Request {
  * handshake, e.g. `mcp-remote`) to a stateless JSON-response transport, as before.
  */
 export async function mcpRoute(app: FastifyInstance) {
+  // The skills catalog is static (built from constants), so it is built once and attached to
+  // every per-request 2026-07-28 server. `mcp-skills.test.ts` loads the same catalog with
+  // `strict`, so a skill the SDK would drop with a warning here fails CI instead.
+  const skills = await SkillsExtension.load(memorySkillFiles({ ...SKILL_FILES }), {
+    onWarning: (w) => app.log.warn({ skillPath: w.path }, `mcp skill: ${w.message}`),
+  });
+
   /** One server per request (stateless): the tools close over the caller's own client. */
-  const serverFor = (authInfo: AuthInfo | undefined) => {
+  const serverFor = (authInfo: AuthInfo | undefined, modernEra: boolean) => {
     const token = authInfo?.token ?? "";
     const client = createApiClient({
       baseUrl: "",
@@ -249,10 +251,14 @@ export async function mcpRoute(app: FastifyInstance) {
     });
     // Draft-writing tools are offered only to a write-scoped credential (a read-only PAT
     // could never use them: the API refuses its POSTs).
-    return buildMcpServer(client, authInfo?.scopes.includes("write") ?? false);
+    return buildMcpServer(
+      client,
+      authInfo?.scopes.includes("write") ?? false,
+      modernEra ? skills : undefined,
+    );
   };
 
-  const modern = createMcpHandler((ctx) => serverFor(ctx.authInfo), {
+  const modern = createMcpHandler((ctx) => serverFor(ctx.authInfo, ctx.era === "modern"), {
     legacy: "reject",
     responseMode: "json",
     onerror: (err) => app.log.warn({ err }, "mcp request rejected"),
@@ -270,7 +276,7 @@ export async function mcpRoute(app: FastifyInstance) {
   // multi-round-trip (an `input_required` result, then a retried request). A feature that emits
   // mid-call messages (progress, logging, list changes) needs a streaming path first.
   const serveLegacy = async (req: Request, body: unknown, authInfo: AuthInfo) => {
-    const server = serverFor(authInfo);
+    const server = serverFor(authInfo, false);
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,
