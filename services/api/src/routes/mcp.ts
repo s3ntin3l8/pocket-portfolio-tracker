@@ -1,3 +1,4 @@
+import type { ServerResponse } from "node:http";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import {
   createMcpHandler,
@@ -168,6 +169,45 @@ const NOT_FORWARDED = new Set([
 ]);
 
 /**
+ * A signal that aborts when the client goes away: the *response's* `close` before it was fully
+ * written. (The request's own `close` only means its body was read, which has happened by the
+ * time a handler runs, so it can't tell a disconnect.)
+ */
+export function abortOnDisconnect(res: ServerResponse): AbortSignal {
+  const aborted = new AbortController();
+  res.on("close", () => {
+    if (!res.writableEnded) aborted.abort();
+  });
+  return aborted.signal;
+}
+
+/**
+ * Copy the SDK's `Response` into the Fastify reply. Headers Fastify plugins (helmet, cors)
+ * already set stay; the SDK's own (content-type, mcp-* headers) are added on top. A body that
+ * fails to read is a JSON-RPC 500 while the client is still there; once it is gone (`signal`
+ * aborted) nobody is left to answer.
+ */
+export async function sendSdkResponse(
+  reply: FastifyReply,
+  res: Response,
+  signal: AbortSignal,
+): Promise<FastifyReply> {
+  res.headers.forEach((value, name) => {
+    if (!NOT_FORWARDED.has(name)) reply.header(name, value);
+  });
+  try {
+    return reply.code(res.status).send(Buffer.from(await res.arrayBuffer()));
+  } catch (err) {
+    if (signal.aborted) {
+      reply.log.warn({ err }, "mcp response aborted");
+      return reply;
+    }
+    reply.log.error({ err }, "mcp response body failed");
+    return reply.code(500).send(jsonRpcError("Internal server error", -32603));
+  }
+}
+
+/**
  * A web `Request` for the SDK handlers; the body is Fastify's already-parsed JSON. The origin
  * is a constant (the SDK does not route on it, and a client-supplied Host could make the URL
  * unparsable); the signal aborts when the client goes away, so the SDK tears down.
@@ -221,11 +261,14 @@ export async function mcpRoute(app: FastifyInstance) {
     await modern.close();
   });
 
-  // Every response is JSON (`responseMode: "json"` here, `enableJsonResponse` on the legacy
-  // transport), so buffering the body below and closing the legacy transport once
-  // `handleRequest` resolves cut nothing off. 2026-07-28 elicitation does not need a stream
-  // either: it is multi-round-trip (an `input_required` result, then a retried request). A
-  // feature that emits mid-call messages (progress, logging) would need a streaming path first.
+  // Every response body is finite, so buffering it below and closing the legacy transport once
+  // `handleRequest` resolves cut nothing off. Requests answer JSON (`responseMode: "json"` here,
+  // `enableJsonResponse` on the legacy transport). The one SSE answer, a modern
+  // `subscriptions/listen`, ends at once because the server advertises no list changes
+  // (`listChanged: false`), so the stream is the ack plus a final `complete` frame. Advertising a
+  // notification would make that stream endless. 2026-07-28 elicitation needs no stream: it is
+  // multi-round-trip (an `input_required` result, then a retried request). A feature that emits
+  // mid-call messages (progress, logging, list changes) needs a streaming path first.
   const serveLegacy = async (req: Request, body: unknown, authInfo: AuthInfo) => {
     const server = serverFor(authInfo);
     const transport = new WebStandardStreamableHTTPServerTransport({
@@ -245,15 +288,10 @@ export async function mcpRoute(app: FastifyInstance) {
     { preHandler: app.authenticate, config: { scope: "read", oauthResource: true } },
     async (request, reply) => {
       const authInfo = authInfoFor(request);
-      // The client went away: the *response's* `close` before it was fully written. (The
-      // request's own `close` only means its body was read, which has happened by now.)
-      const aborted = new AbortController();
-      reply.raw.on("close", () => {
-        if (!reply.raw.writableEnded) aborted.abort();
-      });
+      const signal = abortOnDisconnect(reply.raw);
       let res: Response;
       try {
-        const req = toWebRequest(request, aborted.signal);
+        const req = toWebRequest(request, signal);
         res = (await isLegacyRequest(req, request.body))
           ? await serveLegacy(req, request.body, authInfo)
           : await modern.fetch(req, { parsedBody: request.body, authInfo });
@@ -261,22 +299,7 @@ export async function mcpRoute(app: FastifyInstance) {
         request.log.error({ err }, "mcp request failed");
         return reply.code(500).send(jsonRpcError("Internal server error", -32603));
       }
-      // Headers Fastify plugins (helmet, cors) already set on the reply stay; the SDK's
-      // own (content-type, mcp-* headers) are added on top.
-      res.headers.forEach((value, name) => {
-        if (!NOT_FORWARDED.has(name)) reply.header(name, value);
-      });
-      try {
-        return reply.code(res.status).send(Buffer.from(await res.arrayBuffer()));
-      } catch (err) {
-        if (aborted.signal.aborted) {
-          // The client went away mid-response: nobody is left to answer.
-          request.log.warn({ err }, "mcp response aborted");
-          return reply;
-        }
-        request.log.error({ err }, "mcp response body failed");
-        return reply.code(500).send(jsonRpcError("Internal server error", -32603));
-      }
+      return sendSdkResponse(reply, res, signal);
     },
   );
 
