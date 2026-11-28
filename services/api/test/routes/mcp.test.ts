@@ -50,6 +50,40 @@ function rpc(token: string | null, method: string, params: unknown = {}) {
     payload: { jsonrpc: "2.0", id: nextId++, method, params },
   });
 }
+/**
+ * A 2026-07-28 request: no `initialize` handshake; every request carries the protocol
+ * version, client info and capabilities in `_meta`, and the method in a header.
+ */
+function modernRpc(token: string | null, method: string, params: Record<string, unknown> = {}) {
+  return app.inject({
+    method: "POST",
+    url: "/mcp",
+    headers: {
+      ...(token ? auth(token) : {}),
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "mcp-protocol-version": "2026-07-28",
+      "mcp-method": method,
+      // The call's target (tool/prompt name, resource uri) is mirrored in a header too.
+      ...(typeof (params.name ?? params.uri) === "string"
+        ? { "mcp-name": String(params.name ?? params.uri) }
+        : {}),
+    },
+    payload: {
+      jsonrpc: "2.0",
+      id: nextId++,
+      method,
+      params: {
+        ...params,
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/clientInfo": { name: "test", version: "0" },
+          "io.modelcontextprotocol/clientCapabilities": {},
+        },
+      },
+    },
+  });
+}
 async function callTool(token: string, name: string, args: Record<string, unknown> = {}) {
   const res = await rpc(token, "tools/call", { name, arguments: args });
   expect(res.statusCode).toBe(200);
@@ -356,5 +390,80 @@ describe("POST /mcp", () => {
     // Rejected at input validation: no API call is made, no token metadata comes back.
     expect(body.error ?? body.result?.isError).toBeTruthy();
     expect(JSON.stringify(body)).not.toMatch(/mcp-read|lastUsedAt/);
+  });
+
+  describe("protocol 2026-07-28", () => {
+    it("answers server/discover with the capabilities and the glossary as instructions", async () => {
+      const res = await modernRpc(ownerPat, "server/discover");
+      expect(res.statusCode).toBe(200);
+      expect(res.headers["content-type"]).toMatch(/application\/json/);
+      const result = res.json().result;
+      expect(result.supportedVersions).toContain("2026-07-28");
+      expect(result.capabilities).toMatchObject({ tools: {}, resources: {}, prompts: {} });
+      expect(result.instructions).toMatch(/net contributed/);
+    });
+
+    it("rejects an unauthenticated request before the MCP handler", async () => {
+      expect((await modernRpc(null, "server/discover")).statusCode).toBe(401);
+    });
+
+    it("lists the same tools and keeps the write tool from a read-scoped token", async () => {
+      const legacy = (await rpc(ownerPat, "tools/list")).json().result.tools as { name: string }[];
+      const res = await modernRpc(ownerPat, "tools/list");
+      expect(res.statusCode).toBe(200);
+      const tools = res.json().result.tools as {
+        name: string;
+        annotations?: { readOnlyHint?: boolean };
+      }[];
+      expect(tools.map((t) => t.name)).toEqual(legacy.map((t) => t.name));
+      expect(tools.map((t) => t.name)).not.toContain("propose_transactions");
+      expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true);
+
+      const writePat = await mintPat(await jwt("mcp-owner"), "write");
+      const writeTools = (await modernRpc(writePat, "tools/list")).json().result.tools as {
+        name: string;
+      }[];
+      expect(writeTools.map((t) => t.name)).toContain("propose_transactions");
+    });
+
+    it("calls a tool scoped to the caller", async () => {
+      const res = await modernRpc(ownerPat, "tools/call", {
+        name: "list_portfolios",
+        arguments: {},
+      });
+      expect(res.statusCode).toBe(200);
+      const result = res.json().result as { isError?: boolean; content: { text: string }[] };
+      expect(result.isError ?? false).toBe(false);
+      const names = (JSON.parse(result.content[0]!.text) as { name: string }[]).map((p) => p.name);
+      expect(names).toEqual(["Owner Depot"]);
+      expect(result.content[0]!.text).not.toMatch(/ACCT-SECRET|DE89370400440532013000/);
+    });
+
+    it("advertises no list changes, so subscriptions/listen completes instead of streaming forever", async () => {
+      const discover = (await modernRpc(ownerPat, "server/discover")).json().result;
+      expect(discover.capabilities.tools.listChanged).toBe(false);
+      expect(discover.capabilities.resources.listChanged).toBe(false);
+      expect(discover.capabilities.prompts.listChanged).toBe(false);
+      // Would hang the test (and pin a subscription slot) if the stream stayed open.
+      const listen = await modernRpc(ownerPat, "subscriptions/listen", {
+        notifications: { toolsListChanged: true },
+      });
+      expect(listen.statusCode).toBe(200);
+      // The SDK always serves listen over SSE, but the stream now ends with its final result.
+      expect(listen.body).toMatch(/"resultType":"complete"/);
+    }, 10_000);
+
+    it("serves the glossary resource and the prompts", async () => {
+      const read = await modernRpc(ownerPat, "resources/read", { uri: "pocket://glossary" });
+      expect(read.json().result.contents[0].text).toMatch(/net contributed/);
+      const prompts = (await modernRpc(ownerPat, "prompts/list")).json().result.prompts as {
+        name: string;
+      }[];
+      expect(prompts.map((p) => p.name).sort()).toEqual([
+        "monthly_review",
+        "rebalancing_plan",
+        "tax_year_check",
+      ]);
+    });
   });
 });

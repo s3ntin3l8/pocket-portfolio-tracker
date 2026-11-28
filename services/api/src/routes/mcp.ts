@@ -1,6 +1,11 @@
-import type { FastifyInstance, FastifyReply } from "fastify";
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import {
+  createMcpHandler,
+  isLegacyRequest,
+  McpServer,
+  WebStandardStreamableHTTPServerTransport,
+  type AuthInfo,
+} from "@modelcontextprotocol/server";
 import { createTools, GLOSSARY, isToolError } from "@portfolio/ai-tools";
 import { createApiClient, type ApiClient } from "@portfolio/api-client";
 import { z } from "zod";
@@ -18,7 +23,21 @@ const jsonRpcError = (message: string, code = -32000) => ({
 function buildMcpServer(client: ApiClient, write: boolean): McpServer {
   // `instructions` is injected into the model's context by clients; the resource below is
   // the same text for clients that only surface resources on demand.
-  const server = new McpServer({ name: "pocket", version: "0.1.0" }, { instructions: GLOSSARY });
+  //
+  // Nothing here ever changes mid-request (one server per request), so no list-change
+  // notifications are advertised: a 2026-07-28 `subscriptions/listen` then completes at once
+  // instead of holding an endless event stream open on a stateless endpoint.
+  const server = new McpServer(
+    { name: "pocket", version: "0.1.0" },
+    {
+      instructions: GLOSSARY,
+      capabilities: {
+        tools: { listChanged: false },
+        resources: { listChanged: false },
+        prompts: { listChanged: false },
+      },
+    },
+  );
 
   for (const tool of createTools(client, { write })) {
     const readOnly = tool.readOnly !== false;
@@ -82,12 +101,12 @@ function buildMcpServer(client: ApiClient, write: boolean): McpServer {
     {
       title: "Tax-year check",
       description: "Check Freistellungsauftrag usage and realized gains for a tax year.",
-      argsSchema: {
+      argsSchema: z.object({
         year: z
           .string()
           .regex(/^\d{4}$/)
           .optional(),
-      },
+      }),
     },
     ({ year }) =>
       prompt(
@@ -102,7 +121,9 @@ function buildMcpServer(client: ApiClient, write: boolean): McpServer {
     {
       title: "Rebalancing plan",
       description: "Compare allocation with targets and suggest what to adjust.",
-      argsSchema: { dimension: z.enum(["asset_class", "currency", "region", "sector"]).optional() },
+      argsSchema: z.object({
+        dimension: z.enum(["asset_class", "currency", "region", "sector"]).optional(),
+      }),
     },
     ({ dimension }) =>
       prompt(
@@ -116,6 +137,47 @@ function buildMcpServer(client: ApiClient, write: boolean): McpServer {
   return server;
 }
 
+/** The caller's credential, carried to the per-request server factory as MCP `authInfo`. */
+function authInfoFor(request: FastifyRequest): AuthInfo {
+  // The api-client has no other way to set Authorization: it only sends one when `getToken`
+  // returns a token (injectFetch just forwards the headers it is given). Drop this and every
+  // inner call is unauthenticated.
+  const token = (request.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
+  return {
+    token,
+    clientId: request.userId,
+    scopes: [request.user?.scope === "write" ? "write" : "read"],
+  };
+}
+
+/** Hop-by-hop headers belong to one connection; never copy them between request and reply. */
+const HOP_BY_HOP = new Set([
+  "connection",
+  "keep-alive",
+  "transfer-encoding",
+  "content-length",
+  "upgrade",
+]);
+
+/**
+ * A web `Request` for the SDK handlers; the body is Fastify's already-parsed JSON. The origin
+ * is a constant (the SDK does not route on it, and a client-supplied Host could make the URL
+ * unparsable); the signal aborts when the client goes away, so the SDK tears down.
+ */
+function toWebRequest(request: FastifyRequest, signal: AbortSignal): Request {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(request.headers)) {
+    if (value === undefined || HOP_BY_HOP.has(name)) continue;
+    for (const v of Array.isArray(value) ? value : [value]) headers.append(name, v);
+  }
+  return new Request(`http://localhost${request.url}`, {
+    method: request.method,
+    headers,
+    signal,
+    body: request.body === undefined ? undefined : JSON.stringify(request.body),
+  });
+}
+
 /**
  * Remote MCP endpoint (Streamable HTTP, stateless, JSON responses). Authenticated by the
  * normal auth plugin, so a Bearer personal access token works with Claude Desktop/Code.
@@ -123,49 +185,76 @@ function buildMcpServer(client: ApiClient, write: boolean): McpServer {
  * anything a tool calls goes back through the API (via `injectFetch`), where the read-only
  * token gate still applies. A write-scoped credential is also offered the draft-only write
  * tools (`propose_transactions`).
+ *
+ * Two protocol eras share one tool set: 2026-07-28 requests (per-request `_meta` envelope,
+ * `server/discover`) go to the SDK's modern handler; 2025-era requests (the `initialize`
+ * handshake, e.g. `mcp-remote`) to a stateless JSON-response transport, as before.
  */
 export async function mcpRoute(app: FastifyInstance) {
+  /** One server per request (stateless): the tools close over the caller's own client. */
+  const serverFor = (authInfo: AuthInfo | undefined) => {
+    const token = authInfo?.token ?? "";
+    const client = createApiClient({
+      baseUrl: "",
+      fetch: injectFetch(app),
+      getToken: () => token,
+    });
+    // Draft-writing tools are offered only to a write-scoped credential (a read-only PAT
+    // could never use them: the API refuses its POSTs).
+    return buildMcpServer(client, authInfo?.scopes.includes("write") ?? false);
+  };
+
+  const modern = createMcpHandler((ctx) => serverFor(ctx.authInfo), {
+    legacy: "reject",
+    responseMode: "json",
+    onerror: (err) => app.log.warn({ err }, "mcp request rejected"),
+  });
+  app.addHook("onClose", async () => {
+    await modern.close();
+  });
+
+  const serveLegacy = async (req: Request, body: unknown, authInfo: AuthInfo) => {
+    const server = serverFor(authInfo);
+    const transport = new WebStandardStreamableHTTPServerTransport({
+      sessionIdGenerator: undefined,
+      enableJsonResponse: true,
+    });
+    try {
+      await server.connect(transport);
+      return await transport.handleRequest(req, { parsedBody: body, authInfo });
+    } finally {
+      await Promise.allSettled([transport.close(), server.close()]);
+    }
+  };
+
   app.post(
     "/mcp",
     { preHandler: app.authenticate, config: { scope: "read", oauthResource: true } },
     async (request, reply) => {
-      // We write to the raw response ourselves (the transport owns it), so take it over
-      // before anything can be sent and carry over the headers Fastify plugins (helmet,
-      // cors) already set on the reply.
-      reply.hijack();
-      for (const [name, value] of Object.entries(reply.getHeaders())) {
-        if (value !== undefined) reply.raw.setHeader(name, value);
-      }
-      // The api-client has no other way to set Authorization: it only sends one when `getToken`
-      // returns a token (injectFetch just forwards the headers it is given). Drop this and every
-      // inner call is unauthenticated.
-      const token = (request.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
-      const client = createApiClient({
-        baseUrl: "",
-        fetch: injectFetch(app),
-        getToken: () => token,
-      });
-      // Draft-writing tools are offered only to a write-scoped credential (a read-only PAT
-      // could never use them: the API refuses its POSTs).
-      const server = buildMcpServer(client, request.user?.scope === "write");
-      const transport = new StreamableHTTPServerTransport({
-        sessionIdGenerator: undefined,
-        enableJsonResponse: true,
-      });
-      const closeFailed = (err: unknown) => request.log.warn({ err }, "mcp close failed");
-      reply.raw.on("close", () => {
-        transport.close().catch(closeFailed);
-        server.close().catch(closeFailed);
-      });
+      const authInfo = authInfoFor(request);
+      const aborted = new AbortController();
+      request.raw.on("close", () => aborted.abort());
+      let res: Response;
       try {
-        await server.connect(transport);
-        await transport.handleRequest(request.raw, reply.raw, request.body);
+        const req = toWebRequest(request, aborted.signal);
+        res = (await isLegacyRequest(req, request.body))
+          ? await serveLegacy(req, request.body, authInfo)
+          : await modern.fetch(req, { parsedBody: request.body, authInfo });
       } catch (err) {
         request.log.error({ err }, "mcp request failed");
-        if (!reply.raw.headersSent) {
-          reply.raw.writeHead(500, { "content-type": "application/json" });
-          reply.raw.end(JSON.stringify(jsonRpcError("Internal server error", -32603)));
-        }
+        return reply.code(500).send(jsonRpcError("Internal server error", -32603));
+      }
+      // Headers Fastify plugins (helmet, cors) already set on the reply stay; the SDK's
+      // own (content-type, mcp-* headers) are added on top.
+      res.headers.forEach((value, name) => {
+        if (!HOP_BY_HOP.has(name)) reply.header(name, value);
+      });
+      try {
+        return reply.code(res.status).send(Buffer.from(await res.arrayBuffer()));
+      } catch (err) {
+        // Only reachable when the client went away mid-response (the signal aborted the body).
+        request.log.warn({ err }, "mcp response aborted");
+        return reply;
       }
     },
   );

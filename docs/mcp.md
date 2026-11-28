@@ -6,6 +6,10 @@ except that a **write-scoped** credential also gets `propose_transactions`, whic
 to confirm (see `docs/assistant.md`).
 
 - **Endpoint:** `POST /mcp` on the API (Streamable HTTP, stateless, JSON responses). `GET`/`DELETE` answer 405.
+- **Protocol:** MCP `2026-07-28` (`server/discover`, per-request `_meta` envelope; `@modelcontextprotocol/server`,
+  pinned exactly because its extension wiring is experimental). Older clients that open with the `initialize` handshake
+  (`2025-11-25` and earlier, e.g. `mcp-remote`) are still served, statelessly, with the same tools, resource and
+  prompts.
 - **Auth:** a normal Bearer credential. For assistants, create a **read-only personal access token** in
   Settings → Data & connections. A read-scoped token may call `/mcp` even though it is a `POST`
   (`config: { scope: "read" }` on the route — see `plugins/auth.ts`); everything a tool does goes back through

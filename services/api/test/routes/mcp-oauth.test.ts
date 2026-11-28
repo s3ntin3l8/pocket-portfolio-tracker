@@ -116,6 +116,26 @@ describe("401 challenge", () => {
       `Bearer resource_metadata="${METADATA}", error="invalid_token"`,
     );
 
+    // A 2026-07-28 client probes with `server/discover` first; it must get the same 401
+    // challenge (a non-401 error there makes Claude treat the server as not supporting it).
+    const discover = await app.inject({
+      method: "POST",
+      url: "/mcp",
+      headers: {
+        "content-type": "application/json",
+        "mcp-protocol-version": "2026-07-28",
+        "mcp-method": "server/discover",
+      },
+      payload: {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "server/discover",
+        params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } },
+      },
+    });
+    expect(discover.statusCode).toBe(401);
+    expect(discover.headers["www-authenticate"]).toBe(`Bearer resource_metadata="${METADATA}"`);
+
     const elsewhere = await app.inject({ method: "GET", url: "/portfolios" });
     expect(elsewhere.statusCode).toBe(401);
     expect(elsewhere.headers["www-authenticate"]).toBeUndefined();
