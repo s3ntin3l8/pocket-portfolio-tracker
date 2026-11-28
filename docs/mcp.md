@@ -163,6 +163,14 @@ pasted broker email or contract note and it extracts the trades and calls the to
 `PUBLIC_WEB_URL` is set) — the model hands you that link and you confirm in the normal import review screen, which
 applies every existing gate (account mismatch, inbound-transfer cost basis, cross-source duplicate acknowledgement).
 
+- **Which portfolio (2026-07-28 clients):** when the call names no `portfolioId`, the client declared form
+  elicitation, and the user has two or more portfolios, the server first asks the user to pick one (an
+  `elicitation/create` form, sent as an `input_required` result; nothing is written in that round). The options carry
+  only the portfolio name and broker, as `list_portfolios` already shows. **Accept** assigns the draft to that
+  portfolio (the answer is re-validated like a direct argument, and the API refuses a portfolio that isn't the
+  caller's); **decline** creates the unassigned draft as before; **cancel** creates nothing. Older clients, clients
+  without form elicitation and single-portfolio users get today's behaviour. Lives in `routes/mcp-elicit.ts`, not in
+  `createTools`, so the in-app assistant is unaffected.
 - The tool is annotated `readOnlyHint: false, destructiveHint: false, idempotentHint: true`; every other tool stays
   `readOnlyHint: true`.
 - A proposal carries only trade fields (`action`, instrument identifiers, `quantity`, `price`, `fees`, `currency`,
