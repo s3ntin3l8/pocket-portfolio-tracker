@@ -24,6 +24,11 @@ updates:
         update-types:
           - "minor"
           - "patch"
+        # PGlite is the test/dev database engine, and its 0.x minors are Postgres majors
+        # (0.6.0 = PostgreSQL 19): a bump changes the engine every migration is tested on,
+        # so it gets its own PR instead of riding along in the group.
+        exclude-patterns:
+          - "@electric-sql/pglite"
 
   - package-ecosystem: "docker"
     directory: "/"
