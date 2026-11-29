@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { drizzle as drizzlePostgres } from "drizzle-orm/postgres-js";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import type { PGlite as PGliteClass } from "@electric-sql/pglite";
 import { schema, migrationsDir } from "@portfolio/db";
 import { EncryptionService } from "../services/encryption.js";
 
@@ -37,6 +40,53 @@ function pgliteDataDir(url: string | undefined): string | undefined {
 }
 
 /**
+ * Why an embedded PGlite failed to open `dataDir`, when the directory itself says so. PGlite
+ * stores a real Postgres data directory, and Postgres can't open one written by another major
+ * (PGlite 0.6 is PostgreSQL 19, 0.5 was 18): PGlite then only reports that it "failed to
+ * initialize". Reads the directory's `PG_VERSION` and, when the running engine is a different
+ * major, returns an error that names both and the way out. `null` when there is nothing to add.
+ */
+export function explainPgliteOpenFailure(
+  dataDir: string,
+  engineMajor: string,
+  cause: unknown,
+): Error | null {
+  // PGlite accepts a `file://` prefix and resolves the rest against the cwd; read the same path.
+  const dir = path.resolve(dataDir.replace(/^file:\/\//, ""));
+  let dirMajor: string;
+  try {
+    dirMajor = readFileSync(path.join(dir, "PG_VERSION"), "utf8").trim();
+  } catch {
+    return null; // A fresh or unreadable directory: the original error says enough.
+  }
+  if (!dirMajor || dirMajor === engineMajor) return null;
+  return new Error(
+    `The embedded database at ${dir} was created by PostgreSQL ${dirMajor}, but this PGlite ` +
+      `runs PostgreSQL ${engineMajor}, and Postgres can't open a data directory from another ` +
+      "major version. For the demo dev database, `make dev-reset && make dev-setup` recreates " +
+      "and re-seeds it (it also clears local file storage). To keep its data, dump it with the " +
+      "PGlite version that wrote it, delete only this directory, and restore the dump into a " +
+      "fresh one (https://pglite.dev/docs/upgrade).",
+    { cause },
+  );
+}
+
+/** The Postgres major the installed PGlite runs, from a throwaway in-memory instance. */
+export async function pgliteEngineMajor(PGlite: typeof PGliteClass): Promise<string | null> {
+  let probe: PGliteClass | undefined;
+  try {
+    probe = new PGlite();
+    const { rows } = await probe.query<{ server_version_num: string }>("show server_version_num");
+    const num = Number(rows[0]?.server_version_num);
+    return Number.isFinite(num) && num > 0 ? String(Math.floor(num / 10000)) : null;
+  } catch {
+    return null;
+  } finally {
+    await probe?.close().catch(() => {});
+  }
+}
+
+/**
  * Use embedded PGlite for tests / when the URL opts in (`pglite://<dataDir>` or
  * empty); production uses a real Postgres via postgres-js.
  */
@@ -60,7 +110,8 @@ export async function initDb(databaseUrl?: string): Promise<DB> {
       await client.waitReady;
     } catch (err) {
       await client.close().catch(() => {});
-      throw err;
+      const engine = dataDir ? await pgliteEngineMajor(PGlite) : null;
+      throw (dataDir && engine && explainPgliteOpenFailure(dataDir, engine, err)) || err;
     }
     pglite = client;
     dbInstance = drizzlePglite(client, { schema }) as unknown as DB;

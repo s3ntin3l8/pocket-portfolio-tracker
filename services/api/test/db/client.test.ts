@@ -1,7 +1,17 @@
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, it, expect } from "vitest";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import { migrationsDir } from "@portfolio/db";
-import { initDb, warmPool, addsEnumValue, closeDb } from "../../src/db/client.js";
+import {
+  initDb,
+  warmPool,
+  addsEnumValue,
+  closeDb,
+  explainPgliteOpenFailure,
+  pgliteEngineMajor,
+} from "../../src/db/client.js";
 
 describe("initDb / closeDb lifecycle", () => {
   it("closes cleanly after initDb without running any queries", async () => {
@@ -11,6 +21,84 @@ describe("initDb / closeDb lifecycle", () => {
     await initDb();
     await expect(closeDb()).resolves.toBeUndefined();
   });
+});
+
+describe("a PGlite data directory from another Postgres major", () => {
+  const tmp = () => mkdtempSync(path.join(os.tmpdir(), "pglite-major-"));
+
+  it("explains the mismatch, naming both majors and the way out", () => {
+    const dir = tmp();
+    try {
+      writeFileSync(path.join(dir, "PG_VERSION"), "18\n");
+      const cause = new Error("PGlite failed to initialize properly");
+      const err = explainPgliteOpenFailure(dir, "19", cause);
+      expect(err?.message).toMatch(/created by PostgreSQL 18.*runs PostgreSQL 19/);
+      expect(err?.message).toMatch(/make dev-reset && make dev-setup/);
+      expect(err?.cause).toBe(cause);
+      // The absolute path, and PGlite's `file://` form is read from the same directory.
+      expect(err?.message).toContain(path.resolve(dir));
+      expect(explainPgliteOpenFailure(`file://${dir}`, "19", cause)?.message).toMatch(
+        /PostgreSQL 18/,
+      );
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("adds nothing for a matching major, or a directory without PG_VERSION", () => {
+    const dir = tmp();
+    try {
+      expect(explainPgliteOpenFailure(dir, "19", new Error("x"))).toBeNull();
+      writeFileSync(path.join(dir, "PG_VERSION"), "19\n");
+      expect(explainPgliteOpenFailure(dir, "19", new Error("x"))).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("probes the engine major, and reports none when the probe fails or answers nonsense", async () => {
+    const fake = (query: () => Promise<unknown>) => {
+      let closed = 0;
+      class FakePGlite {
+        query = query;
+        close = async () => {
+          closed++;
+        };
+      }
+      return {
+        PGlite: FakePGlite as unknown as Parameters<typeof pgliteEngineMajor>[0],
+        closed: () => closed,
+      };
+    };
+    const ok = fake(async () => ({ rows: [{ server_version_num: "190000" }] }));
+    expect(await pgliteEngineMajor(ok.PGlite)).toBe("19");
+    expect(ok.closed()).toBe(1);
+
+    const rejects = fake(async () => {
+      throw new Error("wasm trap");
+    });
+    expect(await pgliteEngineMajor(rejects.PGlite)).toBeNull();
+    expect(rejects.closed()).toBe(1);
+
+    const nonsense = fake(async () => ({ rows: [{ server_version_num: "abc" }] }));
+    expect(await pgliteEngineMajor(nonsense.PGlite)).toBeNull();
+  });
+
+  it("initDb fails with that explanation instead of PGlite's bare init error", async () => {
+    await closeDb();
+    const dir = tmp();
+    const dataDir = path.join(dir, "db");
+    mkdirSync(dataDir);
+    writeFileSync(path.join(dataDir, "PG_VERSION"), "18\n");
+    try {
+      await expect(initDb(`pglite://${dataDir}`)).rejects.toThrow(
+        /created by PostgreSQL 18, but this PGlite runs PostgreSQL \d+/,
+      );
+    } finally {
+      await closeDb();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
 });
 
 describe("warmPool", () => {
