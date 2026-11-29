@@ -33,7 +33,7 @@
     "@fastify/multipart": "^10.1.8",
     "@fastify/rate-limit": "^11.2.2",
     "@fastify/sensible": "^6.0.7",
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/server": "2.4.0",
     "@portfolio/ai-tools": "*",
     "@portfolio/api-client": "*",
     "@portfolio/core": "*",
