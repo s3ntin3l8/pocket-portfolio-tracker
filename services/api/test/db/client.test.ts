@@ -10,6 +10,7 @@ import {
   addsEnumValue,
   closeDb,
   explainPgliteOpenFailure,
+  pgliteEngineMajor,
 } from "../../src/db/client.js";
 
 describe("initDb / closeDb lifecycle", () => {
@@ -53,6 +54,34 @@ describe("a PGlite data directory from another Postgres major", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("probes the engine major, and reports none when the probe fails or answers nonsense", async () => {
+    const fake = (query: () => Promise<unknown>) => {
+      let closed = 0;
+      class FakePGlite {
+        query = query;
+        close = async () => {
+          closed++;
+        };
+      }
+      return {
+        PGlite: FakePGlite as unknown as Parameters<typeof pgliteEngineMajor>[0],
+        closed: () => closed,
+      };
+    };
+    const ok = fake(async () => ({ rows: [{ server_version_num: "190000" }] }));
+    expect(await pgliteEngineMajor(ok.PGlite)).toBe("19");
+    expect(ok.closed()).toBe(1);
+
+    const rejects = fake(async () => {
+      throw new Error("wasm trap");
+    });
+    expect(await pgliteEngineMajor(rejects.PGlite)).toBeNull();
+    expect(rejects.closed()).toBe(1);
+
+    const nonsense = fake(async () => ({ rows: [{ server_version_num: "abc" }] }));
+    expect(await pgliteEngineMajor(nonsense.PGlite)).toBeNull();
   });
 
   it("initDb fails with that explanation instead of PGlite's bare init error", async () => {

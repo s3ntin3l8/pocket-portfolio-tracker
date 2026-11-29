@@ -72,7 +72,7 @@ export function explainPgliteOpenFailure(
 }
 
 /** The Postgres major the installed PGlite runs, from a throwaway in-memory instance. */
-async function pgliteEngineMajor(PGlite: typeof PGliteClass): Promise<string | null> {
+export async function pgliteEngineMajor(PGlite: typeof PGliteClass): Promise<string | null> {
   let probe: PGliteClass | undefined;
   try {
     probe = new PGlite();
