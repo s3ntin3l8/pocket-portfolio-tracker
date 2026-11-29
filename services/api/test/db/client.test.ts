@@ -34,6 +34,11 @@ describe("a PGlite data directory from another Postgres major", () => {
       expect(err?.message).toMatch(/created by PostgreSQL 18.*runs PostgreSQL 19/);
       expect(err?.message).toMatch(/make dev-reset && make dev-setup/);
       expect(err?.cause).toBe(cause);
+      // The absolute path, and PGlite's `file://` form is read from the same directory.
+      expect(err?.message).toContain(path.resolve(dir));
+      expect(explainPgliteOpenFailure(`file://${dir}`, "19", cause)?.message).toMatch(
+        /PostgreSQL 18/,
+      );
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

@@ -51,34 +51,38 @@ export function explainPgliteOpenFailure(
   engineMajor: string,
   cause: unknown,
 ): Error | null {
+  // PGlite accepts a `file://` prefix and resolves the rest against the cwd; read the same path.
+  const dir = path.resolve(dataDir.replace(/^file:\/\//, ""));
   let dirMajor: string;
   try {
-    dirMajor = readFileSync(path.join(dataDir, "PG_VERSION"), "utf8").trim();
+    dirMajor = readFileSync(path.join(dir, "PG_VERSION"), "utf8").trim();
   } catch {
     return null; // A fresh or unreadable directory: the original error says enough.
   }
   if (!dirMajor || dirMajor === engineMajor) return null;
   return new Error(
-    `The embedded database at ${dataDir} was created by PostgreSQL ${dirMajor}, but this PGlite ` +
+    `The embedded database at ${dir} was created by PostgreSQL ${dirMajor}, but this PGlite ` +
       `runs PostgreSQL ${engineMajor}, and Postgres can't open a data directory from another ` +
       "major version. For the demo dev database, `make dev-reset && make dev-setup` recreates " +
-      "and re-seeds it. To keep its data, dump it with the PGlite version that wrote it and " +
-      "restore the dump into a fresh directory (https://pglite.dev/docs/upgrade).",
+      "and re-seeds it (it also clears local file storage). To keep its data, dump it with the " +
+      "PGlite version that wrote it, delete only this directory, and restore the dump into a " +
+      "fresh one (https://pglite.dev/docs/upgrade).",
     { cause },
   );
 }
 
 /** The Postgres major the installed PGlite runs, from a throwaway in-memory instance. */
 async function pgliteEngineMajor(PGlite: typeof PGliteClass): Promise<string | null> {
-  const probe = new PGlite();
+  let probe: PGliteClass | undefined;
   try {
+    probe = new PGlite();
     const { rows } = await probe.query<{ server_version_num: string }>("show server_version_num");
     const num = Number(rows[0]?.server_version_num);
     return Number.isFinite(num) && num > 0 ? String(Math.floor(num / 10000)) : null;
   } catch {
     return null;
   } finally {
-    await probe.close().catch(() => {});
+    await probe?.close().catch(() => {});
   }
 }
 

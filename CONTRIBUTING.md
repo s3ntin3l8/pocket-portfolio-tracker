@@ -14,17 +14,19 @@ See the Quick Start in `README.md` for running the app locally, and
 
 ### The embedded database (PGlite) and its Postgres version
 
-Tests, e2e and the default dev setup run on PGlite, an embedded Postgres. Its 0.x minors are
-Postgres majors: PGlite 0.6 is **PostgreSQL 19**, newer than the `postgres:17-alpine` of
-`docker-compose.yml` (`make services`, the Postgres-parity path) and than production. Only
-dev and test use it: the production image installs without dev dependencies and always
-talks to real Postgres.
+Tests, e2e and the default dev setup run on PGlite, an embedded Postgres. A PGlite minor can
+change the Postgres major (0.4 = PostgreSQL 17, 0.5 = 18, 0.6 = 19), so check its release
+notes on each bump. PGlite 0.6 is **PostgreSQL 19**, newer than the `postgres:17-alpine` of
+`docker-compose.yml` (`make services`, the Postgres-parity path). Only dev and test use it:
+the production image installs without dev dependencies and talks to the real Postgres that
+`DATABASE_URL` names.
 
 Postgres can't open a data directory written by another major, so a PGlite upgrade across
 one leaves an existing `.pglite-dev` unopenable. The API then fails at startup with an error
 naming both versions. The dev database holds only the demo seed: `make dev-reset && make
-dev-setup` recreates it. To keep data you added yourself, dump it with the old PGlite first
-and restore it into a fresh directory (<https://pglite.dev/docs/upgrade>). PGlite bumps are
+dev-setup` recreates it (`dev-reset` also clears local file storage, `.storage/`). To keep data
+you added yourself, dump it with the old PGlite first, delete only `.pglite-dev/`, and restore
+the dump into a fresh directory (<https://pglite.dev/docs/upgrade>). PGlite bumps are
 excluded from Dependabot's weekly group, so each one arrives as its own PR.
 
 ## Before opening a PR
