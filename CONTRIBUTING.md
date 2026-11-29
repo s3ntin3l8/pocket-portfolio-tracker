@@ -12,6 +12,21 @@ make install-hooks          # pre-commit + pre-push git hooks (see below)
 See the Quick Start in `README.md` for running the app locally, and
 [`AGENTS.md`](AGENTS.md) for the full architecture/layout tour.
 
+### The embedded database (PGlite) and its Postgres version
+
+Tests, e2e and the default dev setup run on PGlite, an embedded Postgres. Its 0.x minors are
+Postgres majors: PGlite 0.6 is **PostgreSQL 19**, newer than the `postgres:17-alpine` of
+`docker-compose.yml` (`make services`, the Postgres-parity path) and than production. Only
+dev and test use it: the production image installs without dev dependencies and always
+talks to real Postgres.
+
+Postgres can't open a data directory written by another major, so a PGlite upgrade across
+one leaves an existing `.pglite-dev` unopenable. The API then fails at startup with an error
+naming both versions. The dev database holds only the demo seed: `make dev-reset && make
+dev-setup` recreates it. To keep data you added yourself, dump it with the old PGlite first
+and restore it into a fresh directory (<https://pglite.dev/docs/upgrade>). PGlite bumps are
+excluded from Dependabot's weekly group, so each one arrives as its own PR.
+
 ## Before opening a PR
 
 `make install-hooks` wires up local git hooks that catch most of this
