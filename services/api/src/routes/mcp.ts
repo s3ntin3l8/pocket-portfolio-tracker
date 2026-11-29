@@ -7,6 +7,7 @@ import {
   McpServer,
   WebStandardStreamableHTTPServerTransport,
   type AuthInfo,
+  type ServerContext,
 } from "@modelcontextprotocol/server";
 import {
   createTools,
@@ -19,6 +20,7 @@ import {
 import { createApiClient, type ApiClient } from "@portfolio/api-client";
 import { z } from "zod";
 import { injectFetch } from "../lib/inject-fetch.js";
+import { pickPortfolio } from "./mcp-elicit.js";
 
 const GLOSSARY_URI = "pocket://glossary";
 
@@ -26,6 +28,12 @@ const jsonRpcError = (message: string, code = -32000) => ({
   jsonrpc: "2.0" as const,
   error: { code, message },
   id: null,
+});
+
+/** A tool result: the output as JSON text, flagged when it is a tool error. */
+const textResult = (out: unknown) => ({
+  content: [{ type: "text" as const, text: JSON.stringify(out) }],
+  ...(isToolError(out) ? { isError: true } : {}),
 });
 
 /**
@@ -70,12 +78,41 @@ function buildMcpServer(client: ApiClient, write: boolean, skills?: SkillsExtens
               openWorldHint: false,
             },
       },
-      async (args: unknown) => {
-        const out = await tool.handler(args);
-        return {
-          content: [{ type: "text" as const, text: JSON.stringify(out) }],
-          ...(isToolError(out) ? { isError: true } : {}),
-        };
+      async (args: unknown, ctx: ServerContext) => {
+        let input = args;
+        // A draft without a portfolio: ask the user which one (2026-07-28 clients that can
+        // show a form). Only here, not in createTools: the in-app assistant shares those.
+        if (tool.name === "propose_transactions") {
+          const pick = await pickPortfolio(client, args as { portfolioId?: unknown }, {
+            envelope: ctx.mcpReq.envelope as Record<string, unknown> | undefined,
+            inputResponses: ctx.mcpReq.inputResponses,
+          });
+          if (pick.kind === "ask") return pick.result;
+          if (pick.kind === "cancelled") {
+            // An error result, so a client that only shows `isError` doesn't report success.
+            return {
+              ...textResult({
+                cancelled: true,
+                note: "The user cancelled choosing a portfolio; no draft was created.",
+              }),
+              isError: true,
+            };
+          }
+          if (pick.kind === "chosen") {
+            // The answer comes from the client: it passes the same schema as a direct argument
+            // (and the API still checks the portfolio is the caller's own).
+            const parsed = tool.inputSchema.safeParse({
+              ...(args as object),
+              portfolioId: pick.portfolioId,
+            });
+            // `portfolioId` is optional in the schema, so an accept without one must not pass.
+            if (pick.portfolioId === undefined || !parsed.success) {
+              return textResult({ error: "invalid_portfolio_choice", status: 400 });
+            }
+            input = parsed.data;
+          }
+        }
+        return textResult(await tool.handler(input));
       },
     );
   }
