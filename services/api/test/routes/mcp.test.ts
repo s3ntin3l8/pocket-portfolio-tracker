@@ -372,6 +372,19 @@ describe("POST /mcp", () => {
     expect(got.json().result.messages[0].content.text).toMatch(/2025/);
   });
 
+  it("offers no skills to a 2025-era client (it keeps the prompts)", async () => {
+    const init = await rpc(ownerPat, "initialize", {
+      protocolVersion: "2025-11-25",
+      capabilities: {},
+      clientInfo: { name: "test", version: "0" },
+    });
+    expect(
+      init.json().result.capabilities.extensions?.["io.modelcontextprotocol/skills"],
+    ).toBeUndefined();
+    const res = await rpc(ownerPat, "skills/list");
+    expect(res.json().error.code).toBe(-32601);
+  });
+
   it("rejects invalid tool input with a protocol error, not a crash", async () => {
     const res = await rpc(ownerPat, "tools/call", {
       name: "search_transactions",
@@ -452,6 +465,40 @@ describe("POST /mcp", () => {
       // The SDK always serves listen over SSE, but the stream now ends with its final result.
       expect(listen.body).toMatch(/"resultType":"complete"/);
     }, 10_000);
+
+    it("publishes the playbooks as skills (io.modelcontextprotocol/skills)", async () => {
+      const discover = (await modernRpc(ownerPat, "server/discover")).json().result;
+      expect(discover.capabilities.extensions).toHaveProperty("io.modelcontextprotocol/skills");
+
+      const list = await modernRpc(ownerPat, "skills/list");
+      expect(list.statusCode).toBe(200);
+      const skills = list.json().result.skills as {
+        uri: string;
+        frontmatter: { name: string; description: string };
+      }[];
+      expect(skills.map((k) => k.frontmatter.name).sort()).toEqual([
+        "import-from-text",
+        "monthly-review",
+        "rebalancing-plan",
+        "tax-year-check",
+      ]);
+      const monthly = skills.find((k) => k.frontmatter.name === "monthly-review")!;
+      expect(monthly.uri).toBe("skill://monthly-review/SKILL.md");
+
+      const got = await modernRpc(ownerPat, "skills/get", { uri: monthly.uri });
+      expect(got.json().result.skill.frontmatter.name).toBe("monthly-review");
+
+      const md = await modernRpc(ownerPat, "resources/read", { uri: monthly.uri });
+      const text = md.json().result.contents[0].text as string;
+      expect(text).toMatch(/^---\nname: monthly-review\n/);
+      expect(text).toMatch(/get_net_worth/);
+      expect(text).toMatch(/net contributed/);
+    });
+
+    it("answers an unknown skill with invalid params", async () => {
+      const res = await modernRpc(ownerPat, "skills/get", { uri: "skill://nope/SKILL.md" });
+      expect(res.json().error.code).toBe(-32602);
+    });
 
     it("serves the glossary resource and the prompts", async () => {
       const read = await modernRpc(ownerPat, "resources/read", { uri: "pocket://glossary" });
