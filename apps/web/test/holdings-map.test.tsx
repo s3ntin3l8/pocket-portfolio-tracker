@@ -245,6 +245,25 @@ describe("HoldingsMap", () => {
     expect(screen.queryByTestId("map-card")).toBeNull();
   });
 
+  it("says 'not to scale' on a small group drawn larger than its share", () => {
+    const tiny: MapData = {
+      ...DATA,
+      positions: [...DATA.positions.slice(0, 3), pos("ddd", "p2", 5)],
+    };
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <HoldingsMap data={tiny} initialSize={{ width: 300, height: 480 }} />
+      </NextIntlClientProvider>,
+    );
+    const group = document.querySelector<HTMLElement>('[data-group-id="depot:p2"]')!;
+    expect(group.dataset.approximate).toBe("true");
+    const label = screen.getByRole("button", { name: /Zoom into Small Bank.*not to scale/ });
+    expect(label).toHaveAttribute("title", expect.stringContaining("not to scale"));
+    // An own row is shorter than 88px, so a pointer click anywhere in it zooms.
+    fireEvent.click(group.querySelector("[data-cell-id]")!, { detail: 1 });
+    expect(document.querySelectorAll("[data-group-id]")).toHaveLength(1);
+  });
+
   it("is a slim band with one or two positions and renders nothing without any", () => {
     const { unmount } = renderMap({ ...DATA, positions: DATA.positions.slice(0, 1), omitted: 0 });
     expect(screen.getByTestId("holdings-map-box").className).toContain("h-40");

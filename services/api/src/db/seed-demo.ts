@@ -2038,8 +2038,8 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
   }
 
   // =========================================================================
-  // Interactive Brokers (EUR, Germany) — the US basket above, one buy each, plus Microsoft,
-  // which Trade Republic holds too (the same instrument in two depots is two map cells).
+  // Interactive Brokers (EUR, Germany) — the US basket above, one buy each. (VWCE, held by Trade
+  // Republic and the Kinderdepot below, is the same instrument in two depots: two map cells.)
   // =========================================================================
   for (const inst of basket) {
     const [, , , , buy, quantity, days] = US_BASKET.find(([symbol]) => symbol === inst.symbol)!;
@@ -2054,16 +2054,6 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       executedAt: daysAgo(days),
     });
   }
-  txRows.push({
-    portfolioId: ibkrPortfolio.id,
-    instrumentId: msft.id,
-    type: "buy",
-    quantity: "6",
-    price: "332.50",
-    fees: "1.00",
-    currency: "USD",
-    executedAt: daysAgo(1300),
-  });
 
   // =========================================================================
   // Trade Republic Kinderdepot (EUR, child, Germany) — a VWCE savings plan started this year,
