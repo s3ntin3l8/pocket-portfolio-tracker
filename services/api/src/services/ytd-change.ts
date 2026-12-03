@@ -1,3 +1,4 @@
+import { Decimal } from "decimal.js";
 import { and, desc, inArray, isNull, lt } from "drizzle-orm";
 import { corporateActions, prices } from "@portfolio/db";
 import {
@@ -72,8 +73,10 @@ export async function loadYtdInputs(
 
 /**
  * `ytdChangePct` for one valued holding row (merged or per depot): the instrument's price change
- * since the last close before 1 January, split adjusted, as a fraction (0.25 = +25%), in the
- * instrument's own currency. Null, never 0, when it cannot be measured: no close before
+ * since the last close before 1 January, split adjusted, in the instrument's own currency, as a
+ * PERCENT decimal string ("25" = +25%), the same unit and serialization as `dayChangePct` on the
+ * same row. Core (`yearToDateChange`, shared with the Insights movers) works in fractions; the
+ * conversion happens here, at the API boundary, and nowhere else. Null, never 0, when it cannot be measured: no close before
  * 1 January, no usable price (`valuedAtCost`, which is also how a stale price arrives here), no
  * FX rate (`fxMissing`), or a move that fails the period sanity gate.
  *
@@ -84,13 +87,14 @@ export async function loadYtdInputs(
 export function ytdChangeFor(
   row: Pick<HoldingValuation, "instrumentId" | "price" | "valuedAtCost" | "fxMissing">,
   inputs: YtdInputs,
-): number | null {
+): string | null {
   if (row.price == null || row.valuedAtCost || row.fxMissing) return null;
-  return yearToDateChange({
+  const fraction = yearToDateChange({
     instrumentId: row.instrumentId,
     start: inputs.startPrices.get(row.instrumentId) ?? null,
     end: { close: row.price, date: inputs.asOf },
     corporateActions: inputs.corporateActions,
     asOf: inputs.asOf,
   });
+  return fraction === null ? null : new Decimal(fraction).mul(100).toString();
 }

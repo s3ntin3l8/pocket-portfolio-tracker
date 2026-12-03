@@ -616,9 +616,9 @@ describe("ytd", () => {
     l = await loadLedger(app, sign, ytd);
   }, 60_000);
 
-  type Row = { instrumentId: string; ytdChangePct: number | null };
+  type Row = { instrumentId: string; ytdChangePct: string | null };
   const byKey = (rows: Row[]) => {
-    const out: Record<string, number | null> = {};
+    const out: Record<string, string | null> = {};
     for (const [key, id] of Object.entries(l.instrumentIds)) {
       const row = rows.find((r) => r.instrumentId === id);
       if (row) {
@@ -642,12 +642,12 @@ describe("ytd", () => {
     );
     const a = byKey(depots.get(l.portfolioIds.a!)!.holdings);
     const b = byKey(depots.get(l.portfolioIds.b!)!.holdings);
-    expect(a).toEqual({ aaa: 0.25, spl: 0.5, mar: null, big: null });
-    expect(b).toEqual({ spl: 0.5, noq: null, chf: null });
+    expect(a).toEqual({ aaa: "25", spl: "50", mar: null, big: null });
+    expect(b).toEqual({ spl: "50", noq: null, chf: null });
   });
 
   it("/portfolios/:id/summary rows carry it too", async () => {
     const s = await get(l, `/portfolios/${l.portfolioIds.b}/summary`);
-    expect(byKey(s.holdings)).toEqual({ spl: 0.5, noq: null, chf: null });
+    expect(byKey(s.holdings)).toEqual({ spl: "50", noq: null, chf: null });
   });
 });

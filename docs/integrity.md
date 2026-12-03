@@ -68,8 +68,10 @@ artifact snapshot and its rebound chain as neutral instead of leaving a permanen
 **Definition.** `ytdChangePct` on every holding row of `GET /networth` (merged rows and each
 `byPortfolio[].holdings` row) and `GET /portfolios/:id/summary` is the instrument's price change
 since the last close before 1 January of the current year (UTC), split adjusted, in the
-instrument's own currency, as a **fraction** (`0.25` = +25%; `dayChangePct` on the same row is a
-percent string). It is a price move, like `dayChangePct`, not the holder's money-weighted
+instrument's own currency, as a **percent** serialized exactly like `dayChangePct` on the same
+row: a decimal string (`"25"` = +25%), `null` when unmeasured. Core (`yearToDateChange`, shared
+with the Insights movers) works in fractions; `ytdChangeFor` (`services/ytd-change.ts`) multiplies
+by 100 at the API boundary, the only place the unit changes. It is a price move, like `dayChangePct`, not the holder's money-weighted
 return, so it is the same for every depot that holds the instrument.
 
 - Start: the latest stored close (`prices`) dated before 1 January, loaded for every instrument

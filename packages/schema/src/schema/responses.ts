@@ -108,10 +108,10 @@ export const holdingValuationResponseSchema = z.looseObject({
   dayChangePct: decimalOutNullable,
   /**
    * The instrument's price change since the last close before 1 January, split adjusted, in its
-   * own currency, as a FRACTION (0.25 = +25%), unlike `dayChangePct`, a percent decimal string.
-   * Null when it cannot be measured (docs/integrity.md › "Year-to-date price change").
+   * own currency, as a percent (decimal string, "25" = +25%), like `dayChangePct`. Null when it
+   * cannot be measured (docs/integrity.md › "Year-to-date price change").
    */
-  ytdChangePct: z.number().nullable(),
+  ytdChangePct: decimalOutNullable,
   instrument: instrumentMetaResponseSchema.nullable(),
   lots: z
     .array(

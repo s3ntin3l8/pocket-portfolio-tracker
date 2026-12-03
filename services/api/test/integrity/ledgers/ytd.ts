@@ -2,23 +2,25 @@ import type { Ledger } from "../ledger.js";
 
 // Year-to-date price change per holding (`ytdChangePct`): the instrument's price move since the
 // last close before 1 January of the current year, split adjusted, in its own currency, as a
-// fraction. asOf 2026-06-30, so the start is the last stored close dated before 2026-01-01 and
+// percent (a decimal string, like `dayChangePct`): (end / start − 1) × 100. asOf 2026-06-30, so the start is the last stored close dated before 2026-01-01 and
 // the end is the quote each row is valued at. Two depots, cash outside the boundary.
 //
 //   aaa  closes 2025-12-01 @ 50, 2025-12-30 @ 80, 2026-01-01 @ 70, 2026-01-02 @ 90; quote 100.
 //        Start = the 2025-12-30 close (the last one BEFORE 1 January: neither the 1 January
-//        close nor anything later). 100 / 80 − 1 = 0.25.
+//        close nor anything later). (100 / 80 − 1) × 100 = 0.25 × 100 = 25.
 //   spl  close 2025-12-31 @ 200; 4:1 split ex 2026-03-02; quote 75 (post-split terms).
-//        Held in both depots. Start factor at 2025-12-31 = 4 (the split is after it), end factor
-//        at asOf = 1: (75 / 1) / (200 / 4) − 1 = 75 / 50 − 1 = 0.5 on the merged row and on each
-//        depot row. Unadjusted it would read 75 / 200 − 1 = −0.625; with the split applied
-//        twice (two depots' copies of it) 75 / 12.5 − 1 = 5, which the gate would turn into null.
-//   mar  first close 2026-03-15 @ 40; quote 50. No close before 1 January → null (not 0.25).
+//        Held in both depots. Start factor at 2025-12-31 = 4 (the split is after it), end
+//        factor at asOf = 1: ((75 / 1) / (200 / 4) − 1) × 100 = (75 / 50 − 1) × 100 = 50 on the
+//        merged row and on each depot row. Unadjusted it would read (75 / 200 − 1) × 100 = −62.5;
+//        with the split applied twice (two depots' copies of it) (75 / 12.5 − 1) × 100 = 500,
+//        which the gate turns into null.
+//   mar  first close 2026-03-15 @ 40; quote 50. No close before 1 January → null (not 25).
 //   noq  closes 2025-12-30 @ 30 and 2026-06-10 @ 33, no quote. 2026-06-10 is 20 days before
 //        asOf, beyond the 10-day carry-forward window, so the row is valued at cost → null.
-//   big  close 2025-12-30 @ 10; quote 40. 40 / 10 − 1 = 3 > PERIOD_GAIN_MAX_PCT (200%) → null.
+//   big  close 2025-12-30 @ 10; quote 40. (40 / 10 − 1) × 100 = 300 > PERIOD_GAIN_MAX_PCT
+//        (200) → null.
 //   chf  close 2025-12-30 @ 100; quote 120, in CHF with no CHF→EUR rate → fxMissing → null
-//        (the price move alone would be 0.2).
+//        (the price move alone would be 20).
 export const ytd: Ledger = {
   name: "ytd",
   asOf: "2026-06-30T12:00:00.000Z",
@@ -156,10 +158,10 @@ export const ytd: Ledger = {
   ],
 };
 
-/** Hand-derived above. Every value is exact in binary floating point (0.25, 0.5). */
-export const ytdExpected: Record<string, number | null> = {
-  aaa: 0.25,
-  spl: 0.5,
+/** Hand-derived above (percent strings). 1.25 and 1.5 are exact in binary floating point. */
+export const ytdExpected: Record<string, string | null> = {
+  aaa: "25",
+  spl: "50",
   mar: null,
   noq: null,
   big: null,
