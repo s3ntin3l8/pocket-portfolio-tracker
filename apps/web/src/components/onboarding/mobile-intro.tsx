@@ -38,7 +38,7 @@ export interface MobileIntroCopy {
 }
 
 /** Full-screen branded intro overlay shown first on mobile (`isMobileIntro`), before
- *  the step flow. Auto-advances every 4.6s (paused once dismissed); dots, left/right
+ *  the step flow. Flat and neutral (DESIGN.md): the dark ground, raised cards, ink type. Auto-advances every 4.6s (paused once dismissed); dots, left/right
  *  tap zones, Skip and Get started all dismiss it into the step flow. */
 export function MobileIntro({
   copy,
@@ -76,41 +76,7 @@ export function MobileIntro({
   const curGlyph = SLIDE_GLYPHS[slide];
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-brand-intro px-7 pt-14 pb-8.5 text-white">
-      <div className="pointer-events-none absolute -top-22.5 -right-27.5 size-80 animate-drift-glow-intro rounded-full bg-glow-primary opacity-34" />
-      <div className="pointer-events-none absolute -bottom-35 -left-30 size-85 animate-drift-glow-intro-rev rounded-full bg-glow-mint opacity-12" />
-      <svg
-        width="100%"
-        height="100%"
-        viewBox="0 0 400 844"
-        preserveAspectRatio="none"
-        className="pointer-events-none absolute inset-0 animate-sway-intro"
-        aria-hidden
-      >
-        <path
-          d="M0,430 C55,375 110,455 165,365 C220,275 275,375 330,295 C365,240 400,275 400,245 L400,844 L0,844 Z"
-          className="fill-white"
-          fillOpacity=".06"
-        />
-        <path
-          d="M0,520 C65,465 130,545 195,455 C260,365 315,445 370,365 C388,340 400,350 400,330 L400,844 L0,844 Z"
-          className="fill-brand-mint"
-          fillOpacity=".10"
-        />
-        <path
-          d="M0,610 C65,560 130,630 195,550 C260,470 315,550 370,490 C388,465 400,480 400,450 L400,844 L0,844 Z"
-          className="fill-primary"
-          fillOpacity=".18"
-        />
-        <path
-          d="M0,610 C65,560 130,630 195,550 C260,470 315,550 370,490 C388,465 400,480 400,450"
-          fill="none"
-          className="stroke-brand-mint"
-          strokeWidth="2"
-          strokeOpacity=".45"
-        />
-      </svg>
-
+    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-brand-panel px-7 pt-14 pb-8.5 text-white">
       <button
         type="button"
         onClick={() => onGoToSlide(slide - 1)}
@@ -138,7 +104,7 @@ export function MobileIntro({
       <div key={`m-${slide}`} className="relative z-1 flex flex-1 flex-col animate-step-fade">
         {cur.kind === "card" && (
           <div className="mt-9.5">
-            <div className="animate-floaty rounded-xl border border-white/14 bg-brand-card-glass px-5 py-4.5 shadow-float">
+            <div className="rounded-xl bg-brand-card px-5 py-4.5">
               <div className="flex items-start justify-between gap-2.5">
                 <div>
                   <div className="text-micro font-semibold text-white/78">{copy.netWorthLabel}</div>
@@ -172,13 +138,13 @@ export function MobileIntro({
         )}
         {cur.kind === "glyph" && (
           <div className="mt-11 flex">
-            <span className="flex size-19.5 animate-floaty items-center justify-center rounded-xl border border-white/16 bg-brand-card-glass shadow-float">
+            <span className="flex size-19.5 items-center justify-center rounded-xl bg-brand-card">
               {curGlyph && <Icon d={curGlyph} size={38} strokeWidth={1.9} className="text-white" />}
             </span>
           </div>
         )}
         <div className="mt-auto">
-          <h1 className="text-3xl/[1.15] font-bold tracking-tight">{cur.h}</h1>
+          <h1 className="text-3xl/[1.15] font-light tracking-tight">{cur.h}</h1>
           <p className="mt-4 text-body text-white/66">{cur.s}</p>
           <div className="mt-5 flex flex-col gap-2.5">
             {cur.bullets.map((text, i) => (
