@@ -2994,5 +2994,68 @@
     "legend": "Kode depot",
     "noOwner": "Tanpa pemilik",
     "noCountry": "Tanpa negara"
+  },
+  "HoldingsMap": {
+    "title": "Peta kepemilikan",
+    "subtitle": "Luas = nilai dalam {currency}, warna = untung atau rugi {basis}",
+    "groupBy": "Kelompokkan menurut",
+    "group": "Kelompok",
+    "colourBy": "Warnai menurut",
+    "colour": "Warna",
+    "view": {
+      "depot": "Depot",
+      "person": "Orang",
+      "type": "Jenis"
+    },
+    "viewPick": {
+      "depot": "Per depot",
+      "person": "Per orang",
+      "type": "Per jenis"
+    },
+    "basisOption": {
+      "cost": "vs biaya",
+      "day": "Hari ini",
+      "ytd": "Tahun ini"
+    },
+    "basisPick": {
+      "cost": "Warna: vs biaya",
+      "day": "Warna: hari ini",
+      "ytd": "Warna: tahun ini"
+    },
+    "basis": {
+      "cost": "vs biaya",
+      "day": "hari ini",
+      "ytd": "tahun ini"
+    },
+    "mapLabel": "Peta kepemilikan, {count} posisi",
+    "zoomIn": "Perbesar {name}, {value}",
+    "zoomOut": "Perkecil {name}, kembali ke semua",
+    "notToScale": "tidak sesuai skala: digambar lebih besar dari porsinya agar tetap terbaca",
+    "all": "Semua",
+    "noOwner": "Tanpa pemilik",
+    "cash": "Kas",
+    "atCost": "harga beli",
+    "noFx": "tanpa kurs",
+    "cellGain": "{ticker}, {name}, {value}, {gain} {basis}",
+    "cellNoFigure": "{ticker}, {name}, {value}, tanpa angka {basis}",
+    "cellAtCost": "{ticker}, {name}, {value}, dinilai berdasarkan biaya, untung tidak terukur",
+    "cellNoFx": "{ticker}, {name}, {value}, tanpa kurs, untung tidak terukur",
+    "cellCash": "Kas, {name}, {value}, {depot}",
+    "hint": "Pilih posisi di peta untuk melihat detailnya.",
+    "zoomHint": "Pilih nama kelompok untuk memperbesar.",
+    "qtyPrice": "Jumlah × harga",
+    "value": "Nilai",
+    "gain": "Untung {basis}",
+    "cashBalance": "Saldo kas",
+    "open": "Buka posisi",
+    "close": "Tutup",
+    "pinned": "Disematkan: {label}",
+    "released": "Dilepas: {label}",
+    "legend": "Keterangan peta",
+    "loss": "Rugi",
+    "gainScale": "Untung {basis}, hingga {top} atau lebih",
+    "cashKey": "Kas",
+    "unmeasuredKey": "Dinilai berdasarkan biaya atau tanpa kurs, untung tidak terukur",
+    "omitted": "{count} posisi tanpa kurs tidak ada di peta"
   }
 }

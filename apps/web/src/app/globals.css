@@ -537,6 +537,14 @@
   }
 }
 
+/* Holdings map zoom (DESIGN.md "Holdings map", Motion): the zooming group morphs between its
+   cell in the map and the whole box over about a quarter second. The reduced-motion block below
+   makes it instant; the component also skips the transition then. */
+::view-transition-group(holdings-map-zoom) {
+  animation-duration: 260ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
 /* Reduced motion: collapse every view-transition animation to its end state (instant swap).
    Zero duration rather than `animation: none`, so the old snapshot still ends hidden. */
 @media (prefers-reduced-motion: reduce) {

@@ -10,6 +10,7 @@ import { ExportCsvButton } from "@/components/export-csv-button";
 import { AddTransactionMenu } from "@/components/add-transaction-menu";
 import { PortfolioFormDialog } from "@/components/portfolio-form-dialog";
 import { PositionsPanel } from "@/components/holdings/positions-panel";
+import { HoldingsMapSlot } from "@/components/holdings/holdings-map-slot";
 import {
   HoldingsHeroSection,
   startHoldingsHeroData,
@@ -254,6 +255,8 @@ export default async function HoldingsPage({
           <Suspense fallback={null}>
             <HoldingsAnomalySection scope={effectiveScope} locale={locale} />
           </Suspense>
+
+          <HoldingsMapSlot costBasis={costBasis} />
 
           <PositionsPanel
             rows={holdings}

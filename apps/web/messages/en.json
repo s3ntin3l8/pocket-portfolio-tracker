@@ -2994,5 +2994,68 @@
     "legend": "Depot code",
     "noOwner": "No owner",
     "noCountry": "No country"
+  },
+  "HoldingsMap": {
+    "title": "Holdings map",
+    "subtitle": "Area is value in {currency}, colour is gain or loss {basis}",
+    "groupBy": "Group by",
+    "group": "Group",
+    "colourBy": "Colour by",
+    "colour": "Colour",
+    "view": {
+      "depot": "Depot",
+      "person": "Person",
+      "type": "Type"
+    },
+    "viewPick": {
+      "depot": "By depot",
+      "person": "By person",
+      "type": "By type"
+    },
+    "basisOption": {
+      "cost": "Vs cost",
+      "day": "Today",
+      "ytd": "This year"
+    },
+    "basisPick": {
+      "cost": "Colour: vs cost",
+      "day": "Colour: today",
+      "ytd": "Colour: this year"
+    },
+    "basis": {
+      "cost": "vs cost",
+      "day": "today",
+      "ytd": "this year"
+    },
+    "mapLabel": "Holdings map, {count, plural, one {# position} other {# positions}}",
+    "zoomIn": "Zoom into {name}, {value}",
+    "zoomOut": "Zoom out of {name}, back to all",
+    "notToScale": "not to scale: drawn larger than its share so it stays readable",
+    "all": "All",
+    "noOwner": "No owner",
+    "cash": "Cash",
+    "atCost": "at cost",
+    "noFx": "no exchange rate",
+    "cellGain": "{ticker}, {name}, {value}, {gain} {basis}",
+    "cellNoFigure": "{ticker}, {name}, {value}, no figure {basis}",
+    "cellAtCost": "{ticker}, {name}, {value}, valued at cost, no measured gain",
+    "cellNoFx": "{ticker}, {name}, {value}, no exchange rate, no measured gain",
+    "cellCash": "Cash, {name}, {value}, {depot}",
+    "hint": "Select a position on the map to see its details.",
+    "zoomHint": "Activate a group's name to zoom in.",
+    "qtyPrice": "Quantity × price",
+    "value": "Value",
+    "gain": "Gain {basis}",
+    "cashBalance": "Cash balance",
+    "open": "Open position",
+    "close": "Close",
+    "pinned": "Pinned: {label}",
+    "released": "Released: {label}",
+    "legend": "Map legend",
+    "loss": "Loss",
+    "gainScale": "Gain {basis}, up to {top} and more",
+    "cashKey": "Cash",
+    "unmeasuredKey": "Valued at cost or no exchange rate, no measured gain",
+    "omitted": "{count, plural, one {# position without an exchange rate is} other {# positions without an exchange rate are}} not on the map"
   }
 }
