@@ -1543,7 +1543,8 @@
       "legendPortfolio": "Portfolio",
       "legendBenchmark": "{symbol}",
       "tooltipBenchmark": "Benchmark",
-      "benchmarkPillUnavailable": "—"
+      "benchmarkPillUnavailable": "—",
+      "historyLabel": "Value over time"
     },
     "allocation": {
       "title": "Allocation",
@@ -2994,5 +2995,41 @@
     "legend": "Depot code",
     "noOwner": "No owner",
     "noCountry": "No country"
+  },
+  "HoldingsBento": {
+    "householdTotal": "Household total",
+    "total": "Total",
+    "today": "today",
+    "counts": "{people, plural, one {# person} other {# people}} · {depots, plural, one {# depot} other {# depots}} · {positions, plural, one {# position} other {# positions}}",
+    "attention": "Needs attention",
+    "attentionEmpty": "Nothing needs attention.",
+    "attentionNothingElse": "Nothing else needs attention.",
+    "atCostPart": "{amount} of it valued at cost",
+    "atCostDetail": "No market price or exchange rate, so no measured gain.",
+    "show": "Show",
+    "people": "People",
+    "depotCount": "{count, plural, one {# depot} other {# depots}}",
+    "positionCount": "{count, plural, one {# position} other {# positions}}",
+    "depotsByValue": "Depots by value",
+    "loginExpired": "Login expired, syncing paused",
+    "loginExpiredShort": "login expired",
+    "currencies": "Currencies",
+    "assetTypes": "Asset types",
+    "regions": "Regions",
+    "map": "Holdings map",
+    "mapPlaceholder": "The holdings map will appear here.",
+    "positions": "Positions",
+    "positionsSummary": "{positions, plural, one {# position} other {# positions}} in {depots, plural, one {# depot} other {# depots}}, largest first",
+    "filterLabel": "Filter positions",
+    "gainBasisNote": "Gain is vs cost of holdings.",
+    "colPosition": "Position",
+    "colQuantityPrice": "Quantity × price",
+    "colValue": "Value",
+    "colGain": "Gain vs cost",
+    "colShare": "Share",
+    "avgCost": "avg cost {cost}",
+    "cashOnly": "Cash only",
+    "cashBalance": "Cash balance",
+    "allDepots": "All depots"
   }
 }

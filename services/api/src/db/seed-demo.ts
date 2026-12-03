@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { and, eq } from "drizzle-orm";
 import { Decimal } from "decimal.js";
@@ -24,6 +24,19 @@ import { normalizeEmail } from "../routes/auth.js";
 import { ensureDb, getDb, closeDb } from "./client.js";
 import { valuePortfolio } from "../services/valuation.js";
 import { boundaryFlowsAt, fxAtFlowDates } from "../routes/transactions/shared/flows.js";
+
+/**
+ * A demo row's id, derived from the seed's own email and the row's name instead of a random
+ * UUID, so the same demo always gets the same ids. The web orders depots and their owners by id
+ * to assign depot codes (`apps/web/src/lib/holdings-map/depot-code.ts`): with random ids every
+ * fresh demo coloured them differently, and the visual check saw that as a change. Shaped as a
+ * version-4 UUID.
+ */
+function demoId(...parts: string[]): string {
+  const h = createHash("sha256").update(parts.join("\u0000")).digest("hex");
+  const variant = ((parseInt(h[16]!, 16) & 3) | 8).toString(16);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
 
 /**
  * Rich demo dataset for the screenshot pipeline (see `visual/` at the repo root, and the plan doc `.claude/plans/can-we-make-some-distributed-seal.md`).
@@ -357,6 +370,12 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       },
     ])
     .returning();
+  // Stable ids (see demoId): re-keyed before anything references them.
+  for (const holder of [self, child]) {
+    const id = demoId(SEED_EMAIL, "account-holder", holder.name);
+    await db.update(accountHolders).set({ id }).where(eq(accountHolders.id, holder.id));
+    holder.id = id;
+  }
 
   // --- Portfolios ------------------------------------------------------------
 
@@ -413,6 +432,12 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       },
     ])
     .returning();
+  // Stable ids (see demoId): re-keyed before anything references them.
+  for (const p of [idPortfolio, trPortfolio, goldPortfolio, mfPortfolio, cashPortfolio]) {
+    const id = demoId(SEED_EMAIL, "portfolio", p.name);
+    await db.update(portfolios).set({ id }).where(eq(portfolios.id, p.id));
+    p.id = id;
+  }
 
   // An expired Trade Republic login bound to the TR depot, so Holdings shows the renew banner
   // (visual scene `holdings-tr-expired`). The credentials are placeholders: nothing decrypts

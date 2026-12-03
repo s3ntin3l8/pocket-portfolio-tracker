@@ -9,18 +9,26 @@ import { EmptyState } from "@/components/empty-state";
 import { ExportCsvButton } from "@/components/export-csv-button";
 import { AddTransactionMenu } from "@/components/add-transaction-menu";
 import { PortfolioFormDialog } from "@/components/portfolio-form-dialog";
-import { PositionsPanel } from "@/components/holdings/positions-panel";
+import { PositionsList } from "@/components/holdings/positions-list";
+import { HoldingsMapSlot } from "@/components/holdings/holdings-map-slot";
+import { HouseholdTotalBox } from "@/components/holdings/household-total-box";
+import { PeopleBox } from "@/components/holdings/people-box";
+import { RankedDepotsBox } from "@/components/holdings/ranked-depots-box";
+import { ShareListBox, type ShareListRow } from "@/components/holdings/share-list-box";
+import { BentoBox } from "@/components/holdings/bento-box";
+import { AttentionAnomalyRows, AttentionRow } from "@/components/holdings/needs-attention";
 import {
   HoldingsHeroSection,
   startHoldingsHeroData,
 } from "@/components/holdings/holdings-hero-section";
 import { HoldingsHeroSkeleton } from "@/components/holdings/holdings-hero-skeleton";
 import { HoldingsPageCommands } from "@/components/holdings/holdings-page-commands";
-import { HoldingsAnomalySection } from "@/components/holdings/holdings-anomaly-section";
-import { HoldingsSidebar } from "@/components/holdings/holdings-sidebar";
 import { FxMissingBanner } from "@/components/fx-missing-banner";
 import { TrConnectionBanner } from "@/components/holdings/tr-connection-banner";
 import { collectFxMissing } from "@/lib/fx-missing";
+import { trRenewState } from "@/lib/tr-renew";
+import { buildHoldingsBento, unmeasuredCounts } from "@/lib/holdings-bento";
+import { BENTO_CONTAINER, BENTO_GRID, bentoPlacement } from "@/lib/holdings-bento-layout";
 import { HOLDINGS_EXPORT_HEADERS, cashExportRow, holdingExportRow } from "@/lib/holdings-export";
 import {
   loadHoldings,
@@ -37,7 +45,6 @@ import {
   resolveEffectiveScope,
 } from "@/lib/server-api/_shared";
 import { PageHeader } from "@/components/page-header";
-import { PageWithRail } from "@/components/page-with-rail";
 
 const CLASS_TABS = [
   "all",
@@ -164,12 +171,12 @@ export default async function HoldingsPage({
   ];
 
   // Export moved out of the heading into the positions toolbar (it exports the table, so
-  // it belongs next to the table's own search/filters — see PositionsPanel below).
+  // it belongs next to the table's own search/filters — see PositionsList below).
   // Rendered unconditionally there rather than gated on `holdings.length > 0` as before:
   // that guard also hid it for a cash-only portfolio, even though `exportRows` already
   // included its cash rows.
   // Explicit key: this element is created in the server component and handed to the client
-  // `PositionsPanel` → `TableToolbar`; once serialized across the RSC boundary React treats it as
+  // `PositionsList`; once serialized across the RSC boundary React treats it as
   // a list child there, and a keyless one trips the "unique key" warning (audit E8).
   const exportButton = (
     <ExportCsvButton
@@ -179,7 +186,7 @@ export default async function HoldingsPage({
       rows={exportRows}
       label={t("exportCsv")}
       iconOnly
-      className="shrink-0 md:size-8"
+      className="shrink-0"
     />
   );
 
@@ -229,46 +236,201 @@ export default async function HoldingsPage({
   // Currencies with no FX rate (audit B2): their holdings are left out of the totals.
   const fxMissing = collectFxMissing(summary, result.status === "ok" ? result : null);
 
+  const [ta, tc, tr] = await Promise.all([
+    getTranslations("HoldingsBento"),
+    getTranslations("AssetClass"),
+    getTranslations("Region"),
+  ]);
+
+  // Every box reads one view model. The FULL portfolio list goes in so depot codes are the
+  // same in every scope.
+  const portfolios = await listPortfoliosCached();
+  const bento = buildHoldingsBento({
+    summary,
+    holdings,
+    cashDisplay,
+    cashTracked: hasCash,
+    portfolios,
+    selectedPortfolioId: portfolioId,
+  });
+  const household = effectiveScope.kind === "all";
+  const renew = trRenewState(trConnection);
+  const renewPortfolioId = renew?.portfolioId ?? null;
+
+  // Rows valued at cost or without any FX-converted figure: no measured gain. Counted on the
+  // per-depot rows the positions list shows, so the count matches the list it links to.
+  const unmeasured = unmeasuredCounts(bento.depots);
+
+  // A box that would hold a single row is left out (DESIGN.md "Layout").
+  const allocation = summary?.allocation;
+  const shareRows = (
+    slices: readonly { key: string; value: string; pct: number }[] | undefined,
+    label: (key: string) => string,
+    atCost?: ReadonlyMap<string, { toString(): string }>,
+  ): ShareListRow[] =>
+    (slices ?? [])
+      .filter((s) => Number(s.value) > 0)
+      .map((s) => ({
+        key: s.key,
+        label: label(s.key),
+        value: s.value,
+        pct: s.pct,
+        // The part of an asset class valued at cost (no market price), disclosed under its row.
+        atCost: atCost?.get(s.key)?.toString(),
+      }));
+  const shareLists = [
+    { title: ta("currencies"), rows: shareRows(allocation?.byCurrency, (k) => k) },
+    {
+      title: ta("assetTypes"),
+      rows: shareRows(allocation?.byAssetClass, (k) => tc(k), unmeasured.atCostByClass),
+    },
+    { title: ta("regions"), rows: shareRows(allocation?.byRegion, (k) => tr(k)) },
+  ].filter((l) => l.rows.length > 1);
+  const showRanked = bento.depots.length > 1;
+  const showPeople = bento.people.length > 1;
+  const place = bentoPlacement({
+    ranked: showRanked,
+    people: showPeople,
+    shareLists: shareLists.length,
+  });
+
+  const atCostCount = unmeasured.atCost;
+  const noFxCount = unmeasured.noFx;
+  const atCostTitle = [
+    atCostCount > 0 ? t("heroAtCostBanner", { count: atCostCount }) : null,
+    noFxCount > 0 ? t("heroNoFxBanner", { count: noFxCount }) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const fxMissingCash = Object.entries(cash)
+    .filter(([ccy, v]) => Number(v) !== 0 && cashDisplay[ccy] === undefined && ccy !== currency)
+    .map(([ccy]) => ccy);
+
+  const legend = portfolios
+    .filter((p) => bento.depots.some((d) => d.portfolioId === p.id))
+    .map((p) => ({
+      id: p.id,
+      accountHolderId: p.accountHolderId,
+      country: p.country,
+      accountHolder: p.accountHolder,
+    }));
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       {Heading}
       <FxMissingBanner currencies={fxMissing} />
-      <TrConnectionBanner connection={trConnection} />
       <HoldingsPageCommands />
 
-      {/* ── Hero chart: full-width above the table; streams in behind a skeleton ── */}
-      {summary && (
-        <Suspense fallback={<HoldingsHeroSkeleton />}>
-          <HoldingsHeroSection
-            summary={summary}
-            data={heroData}
-            portfolioParam={portfolioId}
-            benchmarkSymbol={prefs?.benchmarkSymbols?.[0]?.symbol ?? "^GSPC"}
-          />
-        </Suspense>
-      )}
+      <div className={BENTO_CONTAINER}>
+        <div className={BENTO_GRID}>
+          {summary && (
+            <HouseholdTotalBox
+              summary={summary}
+              title={household ? ta("householdTotal") : ta("total")}
+              countries={bento.countries}
+              counts={
+                household
+                  ? {
+                      people: bento.people.length,
+                      depots: bento.depots.length,
+                      positions: bento.positionCount,
+                    }
+                  : undefined
+              }
+              className={place.total}
+            />
+          )}
 
-      <PageWithRail>
-        {/* ── Main column: anomaly banners + tabs + table ── */}
-        <div className="space-y-5">
-          <Suspense fallback={null}>
-            <HoldingsAnomalySection scope={effectiveScope} locale={locale} />
-          </Suspense>
+          {renew && (
+            <TrConnectionBanner connection={trConnection} variant="strip" className={place.alert} />
+          )}
 
-          <PositionsPanel
-            rows={holdings}
+          <BentoBox title={ta("attention")} className={place.attention}>
+            <div className="grid">
+              {renew && (
+                <TrConnectionBanner
+                  connection={trConnection}
+                  variant="row"
+                  className="max-tab:hidden"
+                />
+              )}
+              {atCostTitle && (
+                <AttentionRow
+                  title={atCostTitle}
+                  detail={ta("atCostDetail")}
+                  action={{ href: "/holdings?filter=at-cost#positions", label: ta("show") }}
+                />
+              )}
+              <Suspense fallback={null}>
+                <AttentionAnomalyRows
+                  scope={effectiveScope}
+                  locale={locale}
+                  otherRows={atCostTitle ? 1 : 0}
+                  phoneHiddenRows={renew ? 1 : 0}
+                />
+              </Suspense>
+            </div>
+          </BentoBox>
+
+          <div className={place.map}>
+            <HoldingsMapSlot />
+          </div>
+
+          {showRanked && (
+            <RankedDepotsBox
+              depots={bento.depots}
+              currency={currency}
+              needsRenewPortfolioId={renewPortfolioId}
+              className={place.ranked}
+            />
+          )}
+
+          {/* The history chart with its range switch and benchmark: not in the design sketch,
+            kept as its own box under the bento's first rows. */}
+          {summary && (
+            <div className={place.history}>
+              <Suspense fallback={<HoldingsHeroSkeleton />}>
+                <HoldingsHeroSection
+                  summary={summary}
+                  data={heroData}
+                  portfolioParam={portfolioId}
+                  benchmarkSymbol={prefs?.benchmarkSymbols?.[0]?.symbol ?? "^GSPC"}
+                  showTotal={false}
+                />
+              </Suspense>
+            </div>
+          )}
+
+          {showPeople && (
+            <PeopleBox people={bento.people} currency={currency} className={place.people} />
+          )}
+
+          {shareLists.map((l, i) => (
+            <ShareListBox
+              key={l.title}
+              title={l.title}
+              rows={l.rows}
+              currency={currency}
+              className={place.shareLists[i]}
+            />
+          ))}
+
+          <PositionsList
+            // A new `?filter=` (the at-cost link) re-seeds the list's own filter state.
+            key={filterParam ?? ""}
+            depots={bento.depots}
             currency={currency}
-            cash={hasCash ? cash : undefined}
-            cashDisplay={cashDisplay}
             classTabs={visibleClassTabs}
             actions={exportButton}
             initialAtCostOnly={filterParam === "at-cost"}
+            needsRenewPortfolioId={renewPortfolioId}
+            legend={legend}
+            fxMissingCash={fxMissingCash}
+            className={place.positions}
           />
         </div>
-
-        {/* ── Sidebar: value stats + allocation donut (sticky on wide containers) ── */}
-        {summary && <HoldingsSidebar summary={summary} locale={locale} />}
-      </PageWithRail>
+      </div>
     </div>
   );
 }

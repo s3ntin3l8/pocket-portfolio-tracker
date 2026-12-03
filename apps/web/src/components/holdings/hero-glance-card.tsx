@@ -38,6 +38,7 @@ export function HeroGlanceCard({
   fxMissingCount = 0,
   atCostHref = "/holdings?filter=at-cost",
   hasIntraday = true,
+  showTotal = true,
 }: {
   netWorth: string;
   currency: string;
@@ -64,6 +65,12 @@ export function HeroGlanceCard({
   atCostHref?: string;
   /** `false` on a fresh install hides the 1D/7D chips until intraday snapshots exist (G8); `"unavailable"` (check failed) keeps them. */
   hasIntraday?: boolean | "unavailable";
+  /**
+   * `false` on the Holdings bento: the Total box already prints the scope's one hero figure and
+   * the Needs attention box the at-cost count, so this card is just the history chart under a
+   * plain heading.
+   */
+  showTotal?: boolean;
 }) {
   const t = useTranslations("Holdings.hero");
   const tHoldings = useTranslations("Holdings");
@@ -115,32 +122,40 @@ export function HeroGlanceCard({
 
   return (
     <Card className="px-6 pb-4 pt-5">
-      <p className="text-body-sm font-medium text-muted-foreground">{t("label")}</p>
-      {/* Keyed by the formatted value: a scope switch (a router transition) swaps the key,
+      {!showTotal && (
+        <h2 className="text-body-sm font-semibold uppercase tracking-label text-muted-foreground">
+          {t("historyLabel")}
+        </h2>
+      )}
+      {showTotal && (
+        <>
+          <p className="text-body-sm font-medium text-muted-foreground">{t("label")}</p>
+          {/* Keyed by the formatted value: a scope switch (a router transition) swaps the key,
           so the old figure fades out and the new one ticks in. Progressive enhancement: a
           no-op without View Transitions support or under prefers-reduced-motion. */}
-      <ViewTransition
-        key={formatNetWorth(netWorth, currency, locale)}
-        enter="vt-tick"
-        exit="vt-tick-out"
-        default="none"
-      >
-        <p className="tabular mt-1 text-hero font-bold leading-tight text-foreground">
-          {formatNetWorth(netWorth, currency, locale)}
-        </p>
-      </ViewTransition>
-      {(atCostCount > 0 || fxMissingCount > 0) && (
-        <p className="mt-0.5 text-micro font-medium text-muted-foreground">
-          <ScopeLink
-            href={atCostHref}
-            aria-label={atCostLabel}
-            className="underline underline-offset-2 hover:text-foreground"
+          <ViewTransition
+            key={formatNetWorth(netWorth, currency, locale)}
+            enter="vt-tick"
+            exit="vt-tick-out"
+            default="none"
           >
-            {atCostLabel}
-          </ScopeLink>
-        </p>
+            <p className="tabular mt-1 text-hero font-bold leading-tight text-foreground">
+              {formatNetWorth(netWorth, currency, locale)}
+            </p>
+          </ViewTransition>
+          {(atCostCount > 0 || fxMissingCount > 0) && (
+            <p className="mt-0.5 text-micro font-medium text-muted-foreground">
+              <ScopeLink
+                href={atCostHref}
+                aria-label={atCostLabel}
+                className="underline underline-offset-2 hover:text-foreground"
+              >
+                {atCostLabel}
+              </ScopeLink>
+            </p>
+          )}
+        </>
       )}
-
       {hasDelta && closeDelta !== null && (
         // Keyed by range + values: a range change swaps the key so the old pills fade out and
         // the new ones tick in (same pattern as the headline). The headline is not keyed on

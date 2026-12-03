@@ -39,7 +39,7 @@ const FILE_CHOOSER_SCENES = new Set(["assistant-attachment"]);
 const SAVED_CHAT_QUESTION = "How is my portfolio doing?";
 
 // Charts that must be drawn before a screen is shot.
-const MIN_CHARTS = { holdings: 2, "holdings-range": 1, insights: 2 };
+const MIN_CHARTS = { holdings: 1, "holdings-range": 1, insights: 2 };
 
 // The same endpoints the app's own settings controls write, reached through the web app's proxy.
 const ENDPOINTS = {
