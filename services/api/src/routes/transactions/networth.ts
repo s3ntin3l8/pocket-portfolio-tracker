@@ -18,6 +18,7 @@ import {
 } from "@portfolio/core";
 import { getFxRatesForDates, makeFxRateFn } from "../../services/fx.js";
 import { loadSparklines } from "../../services/sparklines.js";
+import { loadYtdInputs, ytdChangeFor } from "../../services/ytd-change.js";
 import { enqueueInstrumentMetadata } from "../../services/scheduler.js";
 import { needsSectorEnrichment, needsNameEnrichment } from "../../services/instrument-metadata.js";
 import { isReadOnlyPat } from "../../plugins/auth.js";
@@ -85,7 +86,7 @@ export function registerNetworthRoutes(app: FastifyInstance) {
       // trips blocked the next's. mapPool preserves input order, so the merge below is
       // byte-for-byte identical to the old sequential push loop.
       const perPortfolio = await mapPool(pfs, PORTFOLIO_VALUATION_CONCURRENCY, async (p) => {
-        const { coreTxns, summary, corporateActions } = await loadValuation(
+        const { coreTxns, summary, corporateActions, priceDates } = await loadValuation(
           app,
           p.id,
           display,
@@ -109,7 +110,7 @@ export function registerNetworthRoutes(app: FastifyInstance) {
           p.cashCounted ? "inside" : "outside",
           corporateActions,
         );
-        return { summary, flows, contribution };
+        return { summary, flows, contribution, priceDates };
       });
       const summaries = perPortfolio.map((r) => r.summary);
       const instrumentIds = new Set<string>();
@@ -129,19 +130,33 @@ export function registerNetworthRoutes(app: FastifyInstance) {
       });
       const meta = await instrumentMeta(app, [...instrumentIds]);
       const spark = await loadSparklines(app.db, [...instrumentIds]);
+      const ytd = await loadYtdInputs(app.db, [...instrumentIds], new Date());
+      // The date of the price each merged row is valued at. `aggregatePortfolios` takes a merged
+      // row's price from the last depot (in `summaries` order) that has one, so its date comes
+      // from that same depot; null when that depot's price is undated (a live quote).
+      const mergedPriceDates = new Map<string, string | null>();
+      for (const r of perPortfolio) {
+        for (const h of r.summary.holdings) {
+          if (h.price != null)
+            mergedPriceDates.set(h.instrumentId, r.priceDates[h.instrumentId] ?? null);
+        }
+      }
       const holdings = aggregated.holdings.map((h) => ({
         ...h,
         instrument: meta.get(h.instrumentId) ?? null,
         sparkline: spark.get(h.instrumentId),
+        ytdChangePct: ytdChangeFor(h, mergedPriceDates.get(h.instrumentId) ?? null, ytd),
       }));
       // The same per-depot summaries the merge above consumed, unmerged (#1316): one entry per
       // portfolio in scope (`pfs` is already the caller's, and the holder's with `?holderId=`).
       // Nothing is re-derived; rows and cash are copied, never mutated, since a summary can be the
       // shared cached valuation. `valuedAtCostPartial` only exists on merged rows, so it is dropped
       // here; `instrument` and `sparkline` are not repeated: a consumer joins on `instrumentId`
-      // with the merged `holdings`, which carry them.
+      // with the merged `holdings`, which carry them. `ytdChangePct` is repeated, since each row's own
+      // `valuedAtCost` / `fxMissing` decide whether it is null, so a depot row and the merged row
+      // can differ.
       const byPortfolio = pfs.map((p, i) => {
-        const s = perPortfolio[i]!.summary;
+        const { summary: s, priceDates } = perPortfolio[i]!;
         return {
           portfolioId: p.id,
           name: p.name,
@@ -154,7 +169,10 @@ export function registerNetworthRoutes(app: FastifyInstance) {
           totalDayChange: s.totalDayChange,
           cashDisplay: { ...s.cashDisplay },
           holdings: s.holdings.map(
-            ({ valuedAtCostPartial: _partial, sparkline: _spark, ...h }) => h,
+            ({ valuedAtCostPartial: _partial, sparkline: _spark, ...h }) => ({
+              ...h,
+              ytdChangePct: ytdChangeFor(h, priceDates[h.instrumentId] ?? null, ytd),
+            }),
           ),
         };
       });

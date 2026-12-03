@@ -71,6 +71,15 @@ export interface Valuation {
   metaById: Map<string, InstrumentMeta>;
   /** Latest price + currency keyed by instrument id (for open-position valuation). */
   prices: Record<string, { price: string; currency: string }>;
+  /**
+   * The day each price in `prices` belongs to (YYYY-MM-DD), where the valuation knows it: a
+   * stored close carried forward (its `prices.date`) and a bond's manual price (today: it is the
+   * user's statement of the current value, never stale, whenever it was entered). Absent for a
+   * live quote and for a bond valued at par: those prices are undated. Some providers stamp a quote with its market time, but `last_prices` stores only the
+   * fetch time, so a quote served from the cache has no date of its own; a quote fetched this
+   * request is treated the same, so the figure does not depend on cache state.
+   */
+  priceDates: Record<string, string>;
   /** Corporate actions for all instruments (split, bonus, rights). */
   corporateActions: CorporateAction[];
   /** Today's FX rates from each transaction/instrument currency → displayCurrency. */
@@ -147,6 +156,7 @@ export async function valuePortfolio(
   }));
   const tCacheStart = performance.now();
   const prices = await getCachedQuotes(db, marketData, refs, ttlMs);
+  const priceDates: Record<string, string> = {};
   const tPrices = performance.now();
 
   // Manual price override: for asset classes with no live market-data provider (no
@@ -164,6 +174,9 @@ export async function valuePortfolio(
     // to live-provider-served asset classes.
     if (i.assetClass === "bond" && i.manualPrice && Number(i.manualPrice) > 0 && !prices[i.id]) {
       prices[i.id] = { price: i.manualPrice, currency: i.currency };
+      // A manual price is the user's own statement of the current value, so it is dated today
+      // (never stale), as the Insights movers treat it, however long ago it was entered.
+      priceDates[i.id] = toDateKey(now);
     }
   }
 
@@ -218,6 +231,7 @@ export async function valuePortfolio(
       // DISTINCT ON already yields one newest row per instrument, inside the window.
       for (const row of historical) {
         prices[row.instrumentId] = { price: row.close, currency: row.currency };
+        priceDates[row.instrumentId] = row.date;
       }
     }
   }
@@ -270,7 +284,7 @@ export async function valuePortfolio(
     computationMs: Math.round((tEnd - tFx) * 100) / 100,
   });
 
-  return { coreTxns, summary, metaById, prices, corporateActions: cas, fxRates: rates };
+  return { coreTxns, summary, metaById, prices, priceDates, corporateActions: cas, fxRates: rates };
 }
 
 // In-process cache for valuePortfolio, for the read-serving routes (/summary,

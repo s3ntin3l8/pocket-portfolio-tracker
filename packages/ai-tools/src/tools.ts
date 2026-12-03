@@ -123,6 +123,7 @@ function compactHolding(h: HoldingValuation) {
     costBasisDisplay: h.costBasisDisplay,
     unrealizedPnLDisplay: h.unrealizedPnLDisplay,
     dayChangePct: h.dayChangePct,
+    ytdChangePct: h.ytdChangePct,
     valuedAtCost: h.valuedAtCost ?? false,
     valuedAtCostPartial: h.valuedAtCostPartial ?? false,
     fxMissing: h.fxMissing ?? false,

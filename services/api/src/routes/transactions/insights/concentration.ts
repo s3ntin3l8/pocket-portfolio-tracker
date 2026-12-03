@@ -5,24 +5,15 @@ import { corporateActions, instruments, prices, transactions } from "@portfolio/
 import {
   type CorporateAction,
   computeHoldings,
-  splitAdjustmentFactor,
+  periodPriceChange,
   convert,
   toDateKey,
-  PERIOD_GAIN_MAX_PCT,
-  PERIOD_LOSS_MAX_PCT,
   MAX_PRICE_CARRY_FORWARD_DAYS,
   fxAvailable,
+  daysBetweenKeys,
 } from "@portfolio/core";
 import { toCoreTxns } from "../../../services/tx-core.js";
 import { getFxRatesForDates, makeFxRateFn, type FxProvider } from "../../../services/fx.js";
-
-/** Whole days between two YYYY-MM-DD date keys (b − a). */
-function daysBetween(a: string, b: string): number {
-  const msPerDay = 24 * 60 * 60 * 1000;
-  return Math.round(
-    (new Date(`${b}T00:00:00Z`).getTime() - new Date(`${a}T00:00:00Z`).getTime()) / msPerDay,
-  );
-}
 
 export interface PeriodMoverResult {
   instrumentId: string;
@@ -183,7 +174,7 @@ export async function computeConcentrationSection(
     // period-movers' END lookup below.
     const latestDate = dates[dates.length - 1];
     const isStaleAsOfLatest = (priceDate: string): boolean =>
-      daysBetween(priceDate, latestDate) > MAX_PRICE_CARRY_FORWARD_DAYS;
+      daysBetweenKeys(priceDate, latestDate) > MAX_PRICE_CARRY_FORWARD_DAYS;
 
     // Holdings are computed PER PORTFOLIO and their quantities summed per instrument —
     // never by pooling every portfolio's transactions into one computeHoldings call. The
@@ -288,37 +279,44 @@ export async function computeConcentrationSection(
         // par rows at/after manualPriceAt in the stored series, so a backward lookup
         // would return a newer par row instead of the manual price.
         const priceEnd = manualPriceByInst.get(instId) ?? latestPriceBefore(instId, latestDate);
-        if (!priceStart || !priceEnd || Number(priceStart.close) <= 0) continue;
-        // The END price is an "as of right now" claim — if the feed hasn't updated in
-        // MAX_PRICE_CARRY_FORWARD_DAYS, this instrument's move can't be reported at all
-        // (excluded from the ranking, not defaulted to a fabricated 0.00%). The START
-        // price has no such requirement — it's a backward-looking anchor. The manual
-        // price is treated as fresh — the user just set it, no staleness concern.
-        if (!manualPriceByInst.has(instId) && isStaleAsOfLatest(priceEnd.date)) {
-          staleSkipped++;
+        // The one period-move definition (`periodPriceChange`, shared with the per-holding
+        // `ytdChangePct`). The start split factor is taken at the period boundary, and a manual
+        // price is dated `latestDate`: the user just set it, so it is never stale. The END price
+        // is an "as of right now" claim — a feed silent for more than
+        // MAX_PRICE_CARRY_FORWARD_DAYS excludes the instrument from the ranking (never a
+        // fabricated 0.00%); the START price is a backward-looking anchor with no such rule.
+        const move = periodPriceChange({
+          instrumentId: instId,
+          start: priceStart ? { close: priceStart.close, date: startDate } : null,
+          end: priceEnd
+            ? {
+                close: priceEnd.close,
+                date: manualPriceByInst.has(instId) ? latestDate : priceEnd.date,
+              }
+            : null,
+          corporateActions: corpActions,
+          asOf: latestDate,
+          // The end split factor at the period end, not at the close's own date (#1334).
+          endFactorDate: latestDate,
+        });
+        if (!move.ok) {
+          if (move.reason === "stale") staleSkipped++;
+          // Sanity gate: a move beyond PERIOD_GAIN_MAX_PCT / PERIOD_LOSS_MAX_PCT in a month or
+          // year is almost certainly a data issue (missing corporate action, unit mismatch),
+          // not a genuine market move. See sanity-gates.ts for the asymmetric bounds.
+          if (move.reason === "implausible") {
+            app.log.warn(
+              {
+                symbol: instMap.get(instId)?.symbol,
+                pct: move.pct,
+                window: `${startDate}→${latestDate}`,
+              },
+              "[insights] skipped implausible period mover",
+            );
+          }
           continue;
         }
-
-        const saStart = splitAdjustmentFactor(corpActions, instId, startDate);
-        const saEnd = splitAdjustmentFactor(corpActions, instId, latestDate);
-        if (saStart.isZero() || saEnd.isZero()) continue;
-        const adjustedStart = new Decimal(priceStart.close).div(saStart);
-        const adjustedEnd = new Decimal(priceEnd.close).div(saEnd);
-        const pct = adjustedEnd.div(adjustedStart).toNumber() - 1;
-
-        // Sanity gate: returns beyond PERIOD_GAIN_MAX_PCT (gain) or PERIOD_LOSS_MAX_PCT
-        // (loss) in a month/year are almost certainly data quality issues (stale price,
-        // missing corporate action, Yahoo API mismatch) rather than genuine market moves.
-        // The bounds are asymmetric: a long-only equity cannot lose more than −100%, so
-        // a near-total wipeout is suspicious, while genuine multi-baggers are still
-        // excluded only beyond the gain cap.  See sanity-gates.ts for the rationale.
-        if (pct > PERIOD_GAIN_MAX_PCT / 100 || pct < -PERIOD_LOSS_MAX_PCT / 100) {
-          app.log.warn(
-            { symbol: instMap.get(instId)?.symbol, pct, window: `${startDate}→${latestDate}` },
-            "[insights] skipped implausible period mover",
-          );
-          continue;
-        }
+        const pct = move.pct;
 
         const inst = instMap.get(instId);
         if (!inst) continue;

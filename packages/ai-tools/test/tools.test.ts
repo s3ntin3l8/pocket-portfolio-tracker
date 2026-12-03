@@ -33,6 +33,7 @@ const holding = (over: Record<string, unknown> = {}) => ({
   previousClose: null,
   dayChange: null,
   dayChangePct: "0.5",
+  ytdChangePct: "25",
   instrument: {
     symbol: "ABC",
     name: "ABC Corp",
@@ -48,7 +49,12 @@ const summary = {
   displayCurrency: "EUR",
   holdings: [
     holding(),
-    holding({ instrumentId: "i2", valuedAtCost: true, marketValueDisplay: "500" }),
+    holding({
+      instrumentId: "i2",
+      valuedAtCost: true,
+      marketValueDisplay: "500",
+      ytdChangePct: null,
+    }),
   ],
   cash: { EUR: "50" },
   cashDisplay: { EUR: "50" },
@@ -798,6 +804,17 @@ describe("ai-tools", () => {
     expect(out.holdings[1]!.valuedAtCostPartial).toBe(false);
     expect(out.holdings[0]).not.toHaveProperty("lots");
     expect(out.holdings[0]).not.toHaveProperty("sparkline");
+  });
+
+  it("holdings carry ytdChangePct next to dayChangePct, null passed through as null", async () => {
+    const t = byName("get_holdings");
+    const out = (await t.handler(t.inputSchema.parse({}))) as {
+      holdings: Record<string, unknown>[];
+    };
+    const byId = Object.fromEntries(out.holdings.map((h) => [h.instrumentId, h]));
+    expect(byId.i1!.dayChangePct).toBe("0.5");
+    expect(byId.i1!.ytdChangePct).toBe("25");
+    expect(byId.i2!.ytdChangePct).toBeNull();
   });
 
   it("holdings honours limit and reports truncation", async () => {
