@@ -3005,6 +3005,8 @@
     "attentionEmpty": "Nothing needs attention.",
     "attentionNothingElse": "Nothing else needs attention.",
     "atCostPart": "{amount} of it valued at cost",
+    "dismissedCount": "{count} dismissed",
+    "dismissedRestore": "Show {count} dismissed {count, plural, one {item} other {items}} again",
     "atCostDetail": "No market price or exchange rate, so no measured gain.",
     "show": "Show",
     "people": "People",

@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render as rtlRender, screen, fireEvent } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import messages from "../messages/en.json";
 import type { NetWorth } from "@portfolio/api-client";
 
 // Server-side translations resolve to their own key so assertions don't depend on ICU text.
@@ -53,6 +55,14 @@ import {
   startHoldingsHeroData,
 } from "../src/components/holdings/holdings-hero-section";
 import { AttentionAnomalyRows } from "../src/components/holdings/needs-attention";
+
+// Server parts translate to their key (mock above); the client rows use the real messages.
+const render = (node: React.ReactNode) =>
+  rtlRender(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      {node}
+    </NextIntlClientProvider>,
+  );
 
 const rows = (
   scope:
@@ -159,18 +169,18 @@ describe("AttentionAnomalyRows", () => {
     render(await rows({ kind: "all" }));
     expect(loaders.loadNetworthAnomalies).toHaveBeenCalled();
     expect(loaders.loadAnomalies).not.toHaveBeenCalled();
-    expect(screen.getByText("attentionEmpty")).toBeInTheDocument();
+    expect(screen.getByText("Nothing needs attention.")).toBeInTheDocument();
   });
 
   it("drops the empty line when the page already rendered another row", async () => {
     render(await rows({ kind: "all" }, 1));
-    expect(screen.queryByText("attentionEmpty")).toBeNull();
+    expect(screen.queryByText("Nothing needs attention.")).toBeNull();
   });
 
   it("shows the empty line on phones only when the only row is hidden there", async () => {
     render(await rows({ kind: "all" }, 0, 1));
-    expect(screen.queryByText("attentionEmpty")).toBeNull();
-    expect(screen.getByText("attentionNothingElse")).toHaveClass("tab:hidden");
+    expect(screen.queryByText("Nothing needs attention.")).toBeNull();
+    expect(screen.getByText("Nothing else needs attention.")).toHaveClass("tab:hidden");
   });
 
   it("shows one row linking to Transactions for row-attached anomalies", async () => {
@@ -184,7 +194,7 @@ describe("AttentionAnomalyRows", () => {
       "href",
       "/transactions",
     );
-    expect(screen.queryByText("attentionEmpty")).toBeNull();
+    expect(screen.queryByText("Nothing needs attention.")).toBeNull();
   });
 
   it("uses the holder's own anomalies under a holder scope, never the aggregate", async () => {
@@ -211,6 +221,68 @@ describe("AttentionAnomalyRows", () => {
     ]);
     render(await rows({ kind: "all" }));
     expect(screen.getByText("bannerBoth")).toBeInTheDocument();
+  });
+
+  it("dismisses a reconciliation gap with its icon button and restores it from the count line", async () => {
+    loaders.loadNetworthAnomalies.mockResolvedValue([
+      {
+        code: "reconciliation_gap",
+        severity: "warning",
+        meta: { portfolioId: "p1", currency: "EUR" },
+      },
+      {
+        code: "position_gap",
+        severity: "warning",
+        meta: { portfolioId: "p2", isin: "X", instrumentId: "i1" },
+      },
+    ]);
+    render(await rows({ kind: "all" }, 1));
+    const dismiss = screen.getAllByRole("button", { name: /^dismissForNow: / });
+    expect(dismiss).toHaveLength(2);
+    // The primary action stays the row's only text button.
+    expect(screen.getByRole("link", { name: "openConnection" })).toBeInTheDocument();
+
+    fireEvent.click(dismiss[0]!);
+    expect(screen.queryByText("reconciliationTitle")).toBeNull();
+    expect(screen.getByText("reconciliationPositionTitle")).toBeInTheDocument();
+    const restore = screen.getByRole("button", { name: "Show 1 dismissed item again" });
+    expect(restore).toHaveTextContent("1 dismissed");
+
+    fireEvent.click(restore);
+    expect(screen.getByText("reconciliationTitle")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /dismissed/ })).toBeNull();
+  });
+
+  it("hides every gap once all are dismissed and says nothing needs attention", async () => {
+    loaders.loadNetworthAnomalies.mockResolvedValue([
+      {
+        code: "reconciliation_gap",
+        severity: "warning",
+        meta: { portfolioId: "p1", currency: "EUR" },
+      },
+      {
+        code: "reconciliation_gap",
+        severity: "warning",
+        meta: { portfolioId: "p2", currency: "IDR" },
+      },
+    ]);
+    const { container } = render(await rows({ kind: "all" }));
+    expect(screen.queryByText("Nothing needs attention.")).toBeNull();
+    for (const b of screen.getAllByRole("button", { name: /^dismissForNow: / })) fireEvent.click(b);
+    expect(screen.queryByText("reconciliationTitle")).toBeNull();
+    expect(container.querySelectorAll("a")).toHaveLength(0);
+    expect(screen.getByText("Nothing needs attention.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Show 2 dismissed items again" }),
+    ).toBeInTheDocument();
+  });
+
+  it("does not offer dismiss on the row-attached anomaly count", async () => {
+    loaders.loadNetworthAnomalies.mockResolvedValue([
+      { code: "oversell", severity: "error", transactionId: "t1" },
+    ]);
+    render(await rows({ kind: "all" }));
+    expect(screen.queryByRole("button", { name: /dismissForNow/ })).toBeNull();
   });
 
   it("gives each reconciliation gap its own row with its one action", async () => {

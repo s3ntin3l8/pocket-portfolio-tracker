@@ -3005,6 +3005,8 @@
     "attentionEmpty": "Tidak ada yang perlu diperhatikan.",
     "attentionNothingElse": "Tidak ada hal lain yang perlu diperhatikan.",
     "atCostPart": "{amount} di antaranya dinilai pada biaya",
+    "dismissedCount": "{count} disembunyikan",
+    "dismissedRestore": "Tampilkan lagi {count} yang disembunyikan",
     "atCostDetail": "Tidak ada harga pasar atau kurs, jadi keuntungan tidak terukur.",
     "show": "Tampilkan",
     "people": "Orang",
