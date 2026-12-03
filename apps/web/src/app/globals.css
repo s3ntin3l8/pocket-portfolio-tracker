@@ -703,7 +703,6 @@
    regular tokens (foreground, text-2, border, …). */
 :root {
   --brand-mint: var(--mint); /* accent on the dark brand panel: the bullets and slide dots */
-  --brand-deep: var(--primary-deep); /* legacy name, kept for call sites */
   --brand-ground: #0b0b0c; /* the always-dark panel: the dark ground */
   --brand-raised: #202023; /* a card on it: the dark raised surface (white text 15:1) */
   --onb-panel: #ffffff; /* form-side surface (dark: the dark surface) */
@@ -716,7 +715,8 @@
 
 @theme inline {
   --color-brand-mint: var(--brand-mint);
-  --color-brand-deep: var(--brand-deep);
+  --color-brand-ground: var(--brand-ground);
+  --color-brand-raised: var(--brand-raised);
   --color-onb-panel: var(--onb-panel);
 
   --shadow-onb-menu: var(--shadow-onb-menu);

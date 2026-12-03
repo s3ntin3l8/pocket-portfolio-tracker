@@ -11,7 +11,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const PALETTE = {
   ground: "#0b0b0c",
   surface: "#151517",
-  raised: "#202023",
   ink: "#f2f2ee",
   muted: "#a9a9a4",
   lineStrong: "rgba(242,242,238,0.45)",
