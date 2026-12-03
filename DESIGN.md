@@ -181,7 +181,9 @@ ink. Colour is reserved for two jobs: the gain or loss shade of a position, and 
 ### Secondary
 
 - **Gain greens** (`heat-gain-1` to `heat-gain-5`): map tiles, the heat tab on a position row,
-  the legend. Five steps, light to strong. Steps 4 and 5 take dark text in the dark theme.
+  the legend. Five steps, light to strong. Tile text is ink in the light theme on every
+  shade; in the dark theme it is light on steps 1 to 3 and on the loss shades, and dark on
+  gain steps 4 and 5.
 - **Loss reds** (`heat-loss-1` to `heat-loss-3`): the same places, three steps.
 - **Gain and loss text** (`gain-text`, `loss-text`): signed figures in lists and the strip.
   These are separate from the tile shades so they meet text contrast on a surface.
