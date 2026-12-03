@@ -103,6 +103,7 @@ export function MobileView({
             return (
               <div
                 key={tx.id}
+                data-testid="activity-row"
                 data-state={isSelected ? "selected" : undefined}
                 role="button"
                 tabIndex={0}

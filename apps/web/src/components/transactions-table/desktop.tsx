@@ -112,7 +112,7 @@ export function DesktopTable({
         stickyHeader
         caption={t("title")}
         onStickyChange={onHeaderPinChange}
-        className="[&_td]:px-2.5 [&_th]:px-2.5 [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-label"
+        className="[&_td]:px-2.5 [&_th]:px-2.5 [&_th_button:not([role=checkbox])]:min-h-hit [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-label"
       >
         <TableHeader>
           <TableRow>

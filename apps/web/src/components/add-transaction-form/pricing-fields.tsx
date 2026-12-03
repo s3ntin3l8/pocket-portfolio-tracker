@@ -126,7 +126,7 @@ export function PricingFields({
           onClick={onToggleExtras}
           aria-expanded={showExtrasFields}
           aria-controls="tx-extras-panel"
-          className="mt-3 flex items-center gap-1.5 text-xs font-semibold text-primary"
+          className="mt-1 flex min-h-hit cursor-pointer items-center gap-1.5 text-xs font-semibold text-primary"
         >
           <ChevronRight
             className={cn("size-3.5 transition-transform", showExtrasFields && "rotate-90")}

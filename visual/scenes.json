@@ -293,6 +293,56 @@
         }
       ],
       "viewports": ["desktop"]
+    },
+    {
+      "name": "activity-id",
+      "path": "/id/transactions",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "activity-summary-open",
+      "path": "/en/transactions",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=region[name=\"Summary\"] >> role=button[expanded=false]"
+        },
+        {
+          "waitFor": "role=region[name=\"Summary\"] >> role=button[expanded=true]"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "add-chooser",
+      "path": "/en/transactions",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "nav.fixed >> role=button[name=\"Add transaction\"]"
+        },
+        {
+          "waitFor": "role=button[name=/Add manually/]"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "add-form-phone",
+      "path": "/id/transactions",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "nav.fixed >> role=button[name=\"Tambah transaksi\"]"
+        },
+        {
+          "click": "role=button[name=/Tambah manual/]"
+        },
+        {
+          "waitFor": "role=group[name=\"Jenis transaksi\"]"
+        }
+      ],
+      "viewports": ["phone"]
     }
   ],
   "viewports": {

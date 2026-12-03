@@ -75,7 +75,12 @@ describe("TxFlags", () => {
     wrap(
       <TxFlags
         tx={tx({})}
-        anomaly={{ code: "negative_cash", severity: "error", transactionId: "t1" }}
+        anomaly={{
+          code: "negative_cash",
+          severity: "error",
+          scope: "transaction",
+          transactionId: "t1",
+        }}
       />,
     );
     expect(document.querySelector(".text-destructive")).not.toBeNull();

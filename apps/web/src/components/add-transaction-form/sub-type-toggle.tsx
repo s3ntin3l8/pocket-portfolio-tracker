@@ -2,6 +2,7 @@
 
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { CHIP_ACTIVE, CHIP_BASE, CHIP_INACTIVE } from "@/components/ui/table";
 
 /**
  * The bucket-scoped sub-type chip row (Action/Type/Direction/Category, per
@@ -35,11 +36,11 @@ export function SubTypeToggle({
             key={ty}
             type="button"
             onClick={() => onSelect(ty)}
+            aria-pressed={ty === type}
             className={cn(
-              "rounded-sm px-[13px] py-[9px] text-xs transition-colors",
-              ty === type
-                ? "bg-primary font-bold text-primary-foreground"
-                : "border border-input bg-card-2 font-semibold text-foreground hover:bg-secondary",
+              CHIP_BASE,
+              "cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+              ty === type ? CHIP_ACTIVE : CHIP_INACTIVE,
             )}
           >
             {tt(ty)}

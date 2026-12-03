@@ -54,7 +54,7 @@ export function SelectionBarShell({
             type="button"
             onClick={onDismiss}
             aria-label={dismissLabel}
-            className="flex size-11 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground max-md:-ml-2.5 md:size-8"
+            className="flex size-11 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground max-md:-ml-2.5"
           >
             <X className="size-4" />
           </button>
