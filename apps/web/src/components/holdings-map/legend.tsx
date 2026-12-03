@@ -8,7 +8,7 @@ import { formatPct } from "./logic";
 import type { MapData } from "./model";
 import type { MapText } from "./use-map-text";
 
-const SWATCH = "block h-3 w-4.5 rounded-[3px]";
+const SWATCH = "block h-3 w-4.5 rounded-xs";
 
 /**
  * The legend under the map (DESIGN.md "Holdings map"): the loss and gain scale with the basis
@@ -36,9 +36,9 @@ export function MapLegend({
         ))}
         <span className="ml-1.5">{text.t("loss")}</span>
       </span>
-      <span className="flex items-center gap-0.5 whitespace-nowrap">
+      <span className="flex items-center gap-0.5">
         {(["gain-1", "gain-2", "gain-3", "gain-4", "gain-5"] as const).map((s) => (
-          <i key={s} aria-hidden className={cn(SWATCH, SHADE_CLASS[s])} />
+          <i key={s} aria-hidden className={cn(SWATCH, "shrink-0", SHADE_CLASS[s])} />
         ))}
         <span className="ml-1.5">{text.t("gainScale", { basis: text.basisLabel, top })}</span>
       </span>

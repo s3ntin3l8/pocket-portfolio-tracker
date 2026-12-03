@@ -69,7 +69,7 @@ function CellText({
       <span
         className={cn(
           "absolute grid grid-cols-[1fr_auto] content-between gap-x-2 overflow-hidden px-2 py-1.5 text-body-sm whitespace-nowrap tabular-nums",
-          panel ? "inset-1 rounded-[0.25rem] bg-muted" : "inset-0",
+          panel ? "inset-1 rounded-sm bg-muted" : "inset-0",
         )}
       >
         <b className="col-span-2 truncate font-semibold tracking-wide">{ticker}</b>
@@ -85,7 +85,7 @@ function CellText({
       className={cn(
         "absolute flex flex-col overflow-hidden whitespace-nowrap tabular-nums",
         tier === "full" ? "px-3 py-2.5" : "px-2 py-1.5",
-        panel ? "inset-1 rounded-[0.25rem] bg-muted" : "inset-0",
+        panel ? "inset-1 rounded-sm bg-muted" : "inset-0",
       )}
     >
       <b className="truncate font-semibold tracking-wide" style={px(sizes.ticker)}>
@@ -190,6 +190,7 @@ export const GroupLabel = forwardRef<
       aria-label={label}
       title={approximate ? text.t("notToScale") : undefined}
       data-group-label
+      onClick={onClick}
       style={{ left: box.x, top: box.y, width: box.width, height: box.height }}
       className={cn(
         "absolute flex items-center gap-1.5 overflow-hidden rounded-tile px-1 text-body-sm whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",

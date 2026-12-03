@@ -360,7 +360,15 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
 
   // --- Portfolios ------------------------------------------------------------
 
-  const [idPortfolio, trPortfolio, goldPortfolio, mfPortfolio, cashPortfolio] = await db
+  const [
+    idPortfolio,
+    trPortfolio,
+    goldPortfolio,
+    mfPortfolio,
+    cashPortfolio,
+    ibkrPortfolio,
+    kidPortfolio,
+  ] = await db
     .insert(portfolios)
     .values([
       {
@@ -411,6 +419,27 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         // Cash-inside boundary: a savings account, not a mixed checking account.
         cashCounted: true,
       },
+      // The holdings map's busy depot: many US equities, so the map has a group of small cells.
+      {
+        userId: user.id,
+        name: "Interactive Brokers",
+        baseCurrency: "EUR",
+        accountHolderId: self.id,
+        brokerage: "Interactive Brokers",
+        country: "DE",
+        cashCounted: false,
+      },
+      // The child's second depot (Germany), so grouping by person and the depot code have an
+      // owner with depots in two countries, and the map has a small group in its own row.
+      {
+        userId: user.id,
+        name: "Trade Republic Kinderdepot",
+        baseCurrency: "EUR",
+        accountHolderId: child.id,
+        brokerage: "Trade Republic",
+        country: "DE",
+        cashCounted: false,
+      },
     ])
     .returning();
 
@@ -428,9 +457,37 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
 
   // --- Instruments (global reference data) ----------------------------------
 
+  // The Interactive Brokers basket (holdings map, #1321): buy-only US equities with a spread of
+  // gains, losses and day moves, so the map shows every gain and loss step. No sells and no
+  // dividends, so the tax and income screens are unchanged. Prices are invented.
+  const US_BASKET = [
+    // symbol, display name, price, previous close, buy price, quantity, bought days ago
+    ["NVDA", "Nvidia", "211.35", "205.10", "183.60", "9.4", 400],
+    ["AMZN", "Amazon", "219.40", "221.00", "205.60", "8.4", 520],
+    ["GOOGL", "Alphabet", "182.10", "180.20", "143.20", "8.5", 700],
+    ["META", "Meta Platforms", "598.30", "604.90", "509.60", "2.4", 450],
+    ["ASML", "ASML Holding", "702.50", "690.00", "839.30", "1.9", 600],
+    ["V", "Visa", "341.20", "339.80", "239.50", "2.8", 900],
+    ["JPM", "JPMorgan Chase", "268.40", "270.90", "201.60", "3.2", 800],
+    ["COST", "Costco", "951.00", "948.00", "670.40", "0.82", 1000],
+    ["TSM", "Taiwan Semiconductor", "192.30", "186.40", "180.10", "4.1", 300],
+    ["AMD", "Advanced Micro Devices", "152.40", "149.00", "145.40", "3.9", 350],
+    ["NFLX", "Netflix", "1210.00", "1228.00", "1225.00", "0.47", 200],
+    ["CRM", "Salesforce", "301.50", "302.10", "257.40", "1.8", 640],
+    ["ADBE", "Adobe", "410.20", "406.60", "292.00", "0.93", 1100],
+    ["PEP", "PepsiCo", "141.70", "142.40", "146.10", "2.4", 760],
+    ["NKE", "Nike", "72.60", "73.90", "81.50", "3.7", 680],
+    ["KO", "Coca-Cola", "70.10", "69.90", "66.90", "3.4", 820],
+    ["DIS", "Walt Disney", "112.30", "111.00", "105.40", "1.85", 560],
+    ["PYPL", "PayPal", "81.20", "82.90", "76.70", "2.5", 430],
+    ["INTC", "Intel", "24.60", "23.90", "21.20", "6.2", 380],
+    ["SHOP", "Shopify", "104.20", "101.80", "98.00", "8.1", 260],
+  ] as const;
+
   // Clean up any prior demo run's instruments by symbol (they're not owned by the
   // demo user, so the cascading delete above doesn't touch them).
   const symbols = [
+    ...US_BASKET.map(([symbol]) => symbol),
     "BBCA",
     "BBRI",
     "BYON",
@@ -656,6 +713,21 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         displayName: "Reksa Dana Saham Nusantara",
       },
     ])
+    .returning();
+  const basket = await db
+    .insert(instruments)
+    .values(
+      US_BASKET.map(([symbol, displayName]) => ({
+        symbol,
+        market: "US",
+        assetClass: "equity" as const,
+        unit: "shares" as const,
+        currency: "USD",
+        name: displayName,
+        displayName,
+        sector: "Technology",
+      })),
+    )
     .returning();
 
   // --- Transactions ------------------------------------------------------------
@@ -1965,6 +2037,60 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     }
   }
 
+  // =========================================================================
+  // Interactive Brokers (EUR, Germany) — the US basket above, one buy each, plus Microsoft,
+  // which Trade Republic holds too (the same instrument in two depots is two map cells).
+  // =========================================================================
+  for (const inst of basket) {
+    const [, , , , buy, quantity, days] = US_BASKET.find(([symbol]) => symbol === inst.symbol)!;
+    txRows.push({
+      portfolioId: ibkrPortfolio.id,
+      instrumentId: inst.id,
+      type: "buy",
+      quantity,
+      price: buy,
+      fees: "1.00",
+      currency: "USD",
+      executedAt: daysAgo(days),
+    });
+  }
+  txRows.push({
+    portfolioId: ibkrPortfolio.id,
+    instrumentId: msft.id,
+    type: "buy",
+    quantity: "6",
+    price: "332.50",
+    fees: "1.00",
+    currency: "USD",
+    executedAt: daysAgo(1300),
+  });
+
+  // =========================================================================
+  // Trade Republic Kinderdepot (EUR, child, Germany) — a VWCE savings plan started this year,
+  // so no completed year needs a Vorabpauschale estimate (the tax screen is unchanged).
+  // =========================================================================
+  // Days since 1 January: a plan date that would fall in last year is moved to this year's start.
+  const daysIntoYear = Math.floor(
+    (NOW.getTime() - Date.UTC(NOW.getUTCFullYear(), 0, 1)) / 86_400_000,
+  );
+  for (const [days, price] of [
+    [240, "105.20"],
+    [180, "108.90"],
+    [120, "112.40"],
+    [60, "116.00"],
+  ] as const) {
+    txRows.push({
+      portfolioId: kidPortfolio.id,
+      instrumentId: vwce.id,
+      type: "savings_plan",
+      quantity: "3",
+      price,
+      fees: "0",
+      currency: "EUR",
+      executedAt: daysAgo(Math.min(days, daysIntoYear)),
+    });
+  }
+
   await db.insert(transactions).values(txRows);
 
   // --- Last prices (drives live valuation without hitting a market-data provider —
@@ -2008,6 +2134,10 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     { instrumentId: msft.id, price: "412.30", previousClose: "408.60", currency: "USD", asOf },
     { instrumentId: xau.id, price: "1520000", previousClose: "1510000", currency: "IDR", asOf },
     { instrumentId: rdSaham.id, price: "1850", previousClose: "1842", currency: "IDR", asOf },
+    ...basket.map((inst) => {
+      const [, , price, previousClose] = US_BASKET.find(([symbol]) => symbol === inst.symbol)!;
+      return { instrumentId: inst.id, price, previousClose, currency: "USD", asOf };
+    }),
   ]);
 
   // --- FX rates — daily history 2020-today for every currency pair the
@@ -2163,6 +2293,8 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     { portfolio: goldPortfolio, noise: 0.008, seed: 30_000 },
     { portfolio: mfPortfolio, noise: 0.004, seed: 40_000 },
     { portfolio: cashPortfolio, noise: 0, seed: 0 },
+    { portfolio: ibkrPortfolio, noise: 0.005, seed: 50_000 },
+    { portfolio: kidPortfolio, noise: 0.004, seed: 60_000 },
   ];
   const ownLoading = Math.sqrt(1 - MARKET_LOADING ** 2);
   // Chunk the inserts — PGlite/postgres both handle a few thousand rows fine in one

@@ -3017,11 +3017,6 @@
       "day": "Hari ini",
       "ytd": "Tahun ini"
     },
-    "basisPick": {
-      "cost": "Warna: vs biaya",
-      "day": "Warna: hari ini",
-      "ytd": "Warna: tahun ini"
-    },
     "basis": {
       "cost": "vs biaya",
       "day": "hari ini",

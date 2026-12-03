@@ -109,7 +109,9 @@ export function HoldingsMap({
   const cellRefs = useRef(new Map<string, HTMLButtonElement>());
   const labelRefs = useRef(new Map<string, HTMLButtonElement>());
   const zoomRef = useRef<string | null>(null);
-  zoomRef.current = zoom;
+  useLayoutEffect(() => {
+    zoomRef.current = zoom;
+  }, [zoom]);
   /** Where zooming in scrolled from and to, so zooming out can go back (see `zoomTo`). */
   const back = useRef<{ from: number; to: number } | null>(null);
 
@@ -266,7 +268,7 @@ export function HoldingsMap({
       ref={rootRef}
       aria-labelledby="holdings-map-title"
       onKeyDown={onRootKeyDown}
-      className="grid gap-3 rounded-box bg-card p-3.5 [overflow-anchor:none] tab:p-4.5"
+      className="@container/map grid grid-cols-[minmax(0,1fr)] gap-3 rounded-box bg-card p-3.5 [overflow-anchor:none] tab:p-4.5"
       translate="no"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">

@@ -3017,11 +3017,6 @@
       "day": "Today",
       "ytd": "This year"
     },
-    "basisPick": {
-      "cost": "Colour: vs cost",
-      "day": "Colour: today",
-      "ytd": "Colour: this year"
-    },
     "basis": {
       "cost": "vs cost",
       "day": "today",

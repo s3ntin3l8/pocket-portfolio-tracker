@@ -90,6 +90,7 @@ describe("seedDemo — admin bootstrap", () => {
       Bibit: "ID",
       "Trade Republic": "DE",
       DKB: "DE",
+      "Interactive Brokers": "DE",
     });
   }, 30_000);
 });
@@ -115,7 +116,7 @@ describe("seedDemo — snapshot history anchored to the live valuation (#989)", 
       .from(users)
       .where(eq(users.email, "seed-demo-admin-test@example.com"));
     const pfs = await db.select().from(portfolios).where(eq(portfolios.userId, user.id));
-    expect(pfs).toHaveLength(5);
+    expect(pfs).toHaveLength(7);
 
     // The seed's clock: every lastPrices row is stamped at its module-level NOW.
     const [{ asOf }] = await db
@@ -181,7 +182,7 @@ describe("seedDemo — snapshot history anchored to the live valuation (#989)", 
         }))
         .sort((a, b) => a.portfolioId.localeCompare(b.portfolioId));
     const before = await todayRows();
-    expect(before).toHaveLength(5);
+    expect(before).toHaveLength(7);
     const log = { warn: vi.fn(), error: vi.fn() } as unknown as FastifyBaseLogger;
     const written = await recordDailySnapshots(db, stub, 24 * 60 * 60 * 1000, now, log);
     expect(written).toBeGreaterThanOrEqual(5);

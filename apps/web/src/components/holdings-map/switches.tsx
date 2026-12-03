@@ -25,7 +25,7 @@ function Picker<T extends string>({
         aria-label={label}
         value={value}
         onChange={(e) => onChange(e.target.value as T)}
-        className="min-h-hit w-full min-w-0 appearance-none rounded-pill bg-transparent pr-9 pl-4 text-body-sm font-semibold tracking-label text-foreground uppercase shadow-[inset_0_0_0_1px_var(--line-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="min-h-hit w-full min-w-0 appearance-none truncate rounded-pill bg-transparent pr-8 pl-3.5 text-body-sm font-medium text-foreground shadow-[inset_0_0_0_1px_var(--line-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -43,7 +43,9 @@ function Picker<T extends string>({
 
 /**
  * The Group switch (Depot, Person, Type) and the Colour switch (Vs cost, Today, This year):
- * segmented switches from 760px, native selects below (DESIGN.md "Switches and pickers").
+ * segmented switches from 760px, native selects below (DESIGN.md "Switches and pickers"). The
+ * segmented switches also need the map box itself to be at least 40rem wide: in a narrower page
+ * column they would not fit, so the pickers stay there too.
  */
 export function MapSwitches({
   view,
@@ -59,7 +61,7 @@ export function MapSwitches({
   const t = useTranslations("HoldingsMap");
   return (
     <>
-      <div className="hidden flex-wrap items-center justify-end gap-2 tab:flex">
+      <div className="hidden flex-wrap items-center justify-end gap-2 tab:@[40rem]/map:flex">
         <ToggleGroup value={view} onValueChange={onView} aria-label={t("groupBy")}>
           <span
             aria-hidden
@@ -87,7 +89,7 @@ export function MapSwitches({
           ))}
         </ToggleGroup>
       </div>
-      <div className="flex gap-2 tab:hidden">
+      <div className="flex w-full gap-2 tab:@[40rem]/map:hidden">
         <Picker
           label={t("groupBy")}
           value={view}
@@ -98,7 +100,7 @@ export function MapSwitches({
           label={t("colourBy")}
           value={basis}
           onChange={onBasis}
-          options={BASES.map((b) => ({ value: b, label: t(`basisPick.${b}`) }))}
+          options={BASES.map((b) => ({ value: b, label: t(`basisOption.${b}`) }))}
         />
       </div>
     </>
