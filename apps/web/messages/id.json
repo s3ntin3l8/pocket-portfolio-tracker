@@ -2990,5 +2990,10 @@
     "handOffPrefill": "Catat ini di {portfolio}: ",
     "handOffPrefillAttach": "Catat ini di {portfolio} — tempel teksnya atau lampirkan laporan: ",
     "handOffDesc": "Tempel email broker atau rinciannya; Anda meninjau draf yang dibuatnya."
+  },
+  "DepotCode": {
+    "legend": "Kode depot",
+    "noOwner": "Tanpa pemilik",
+    "noCountry": "Tanpa negara"
   }
 }

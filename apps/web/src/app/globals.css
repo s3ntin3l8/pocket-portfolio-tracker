@@ -103,6 +103,19 @@
   --heat-loss-2: #f0ab9c;
   --heat-loss-3: #e9836f;
   --heat-cash: #deded8;
+  /* Text on each shade (the `bg-heat-*` utilities set it with the fill): ink on every light
+     shade. Aliases, never new colours; test/theme-contrast.test.ts measures each pair. */
+  --heat-on-gain-1: var(--foreground);
+  --heat-on-gain-2: var(--foreground);
+  --heat-on-gain-3: var(--foreground);
+  --heat-on-gain-4: var(--foreground);
+  --heat-on-gain-5: var(--foreground);
+  --heat-on-loss-1: var(--foreground);
+  --heat-on-loss-2: var(--foreground);
+  --heat-on-loss-3: var(--foreground);
+  --heat-on-cash: var(--foreground);
+  /* Unmeasured (valued at cost, no FX rate, no figure): ink stripes over the raised surface. */
+  --heat-hatch: rgba(11, 11, 12, 0.4);
 
   /* Depot code blocks: only inside the three-block code and its legend, never text or a fill
      under text (DESIGN.md "The Blocks Only Rule"). Yellow is the accepted low-contrast block.
@@ -192,6 +205,9 @@
   --heat-loss-2: #64251b;
   --heat-loss-3: #a63325;
   --heat-cash: #2a2a2f;
+  --heat-on-gain-4: var(--background);
+  --heat-on-gain-5: var(--background);
+  --heat-hatch: rgba(242, 242, 238, 0.3);
 
   --code-yellow: #f2c230;
   --code-blue: #3d7bff;
@@ -520,6 +536,56 @@
     animation-duration: 0s !important;
     animation-delay: 0s !important;
   }
+}
+
+/* Holdings map shades (DESIGN.md "Holdings map", "The Basis Rule"): the fill and the text that
+   reads on it, one class per shade (`SHADE_CLASS` in lib/holdings-map/shade.ts). `bg-heat-*`
+   of the same name from `--color-heat-*` merges into these. `flat` (exactly zero) is neutral,
+   the cash fill; `unmeasured` is hatched and neutral, never green. */
+@utility bg-heat-gain-1 {
+  background-color: var(--heat-gain-1);
+  color: var(--heat-on-gain-1);
+}
+@utility bg-heat-gain-2 {
+  background-color: var(--heat-gain-2);
+  color: var(--heat-on-gain-2);
+}
+@utility bg-heat-gain-3 {
+  background-color: var(--heat-gain-3);
+  color: var(--heat-on-gain-3);
+}
+@utility bg-heat-gain-4 {
+  background-color: var(--heat-gain-4);
+  color: var(--heat-on-gain-4);
+}
+@utility bg-heat-gain-5 {
+  background-color: var(--heat-gain-5);
+  color: var(--heat-on-gain-5);
+}
+@utility bg-heat-loss-1 {
+  background-color: var(--heat-loss-1);
+  color: var(--heat-on-loss-1);
+}
+@utility bg-heat-loss-2 {
+  background-color: var(--heat-loss-2);
+  color: var(--heat-on-loss-2);
+}
+@utility bg-heat-loss-3 {
+  background-color: var(--heat-loss-3);
+  color: var(--heat-on-loss-3);
+}
+@utility bg-heat-cash {
+  background-color: var(--heat-cash);
+  color: var(--heat-on-cash);
+}
+@utility bg-heat-flat {
+  background-color: var(--heat-cash);
+  color: var(--heat-on-cash);
+}
+@utility bg-heat-unmeasured {
+  background: repeating-linear-gradient(135deg, var(--heat-hatch) 0 1px, #0000 1px 7px) var(--muted);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--foreground);
 }
 
 /* Touch-target floor (WCAG 2.5.5 / audit F7): grows the tappable area of a small control

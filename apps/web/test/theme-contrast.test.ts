@@ -223,3 +223,91 @@ describe("solid fill classes in source", () => {
     }
   });
 });
+
+/**
+ * Holdings map shades (DESIGN.md "Holdings map", "The Basis Rule"): every `bg-heat-*` utility
+ * pairs its fill with a text token, and that text is at least 4.5:1 on the fill in both themes
+ * (tile text is body small, so the normal-text bar). The hatched `unmeasured` fill is measured
+ * against both its ground (the raised surface) and its stripe.
+ */
+const SHADES = [
+  ["gain-1", "heat-gain-1", "heat-on-gain-1"],
+  ["gain-2", "heat-gain-2", "heat-on-gain-2"],
+  ["gain-3", "heat-gain-3", "heat-on-gain-3"],
+  ["gain-4", "heat-gain-4", "heat-on-gain-4"],
+  ["gain-5", "heat-gain-5", "heat-on-gain-5"],
+  ["loss-1", "heat-loss-1", "heat-on-loss-1"],
+  ["loss-2", "heat-loss-2", "heat-on-loss-2"],
+  ["loss-3", "heat-loss-3", "heat-on-loss-3"],
+  ["cash", "heat-cash", "heat-on-cash"],
+  ["flat", "heat-cash", "heat-on-cash"],
+] as const;
+
+/** The declarations inside `@utility <name> { … }`. */
+function utility(name: string): string {
+  const start = css.indexOf(`@utility ${name} {`);
+  expect(start, `@utility ${name} not found in globals.css`).toBeGreaterThanOrEqual(0);
+  return css.slice(start, css.indexOf("\n}", start));
+}
+
+/** An `rgba(r, g, b, a)` token as a hex colour and its alpha. */
+function rgbaOf(map: Record<string, string>, token: string): { hex: string; alpha: number } {
+  const m = map[token]?.match(/^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/);
+  expect(m, `--${token} must be an rgba() colour`).not.toBeNull();
+  const hex = `#${[m![1], m![2], m![3]].map((n) => Number(n).toString(16).padStart(2, "0")).join("")}`;
+  return { hex, alpha: Number(m![4]) };
+}
+
+describe("holdings map shade utilities", () => {
+  for (const [shade, fill, text] of SHADES) {
+    it(`bg-heat-${shade} sets --${fill} and --${text}`, () => {
+      const body = utility(`bg-heat-${shade}`);
+      expect(body).toContain(`background-color: var(--${fill});`);
+      expect(body).toContain(`color: var(--${text});`);
+    });
+  }
+
+  it("bg-heat-unmeasured is the ink hatch over the raised surface with ink text", () => {
+    const body = utility("bg-heat-unmeasured");
+    expect(body).toContain("var(--heat-hatch)");
+    expect(body).toContain("var(--muted)");
+    expect(body).toContain("color: var(--foreground);");
+  });
+});
+
+describe.each([
+  ["light", light],
+  ["dark", dark],
+] as const)("%s theme map shade text contrast", (_name, t) => {
+  for (const [shade, fill, text] of SHADES) {
+    it(`text on ${shade} is at least 4.5:1`, () => {
+      expect(contrast(hexOf(t, text), hexOf(t, fill))).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+
+  it("text on the unmeasured hatch is at least 4.5:1 on its ground and on its stripe", () => {
+    const ground = hexOf(t, "muted");
+    const { hex, alpha } = rgbaOf(t, "heat-hatch");
+    const ink = hexOf(t, "foreground");
+    expect(contrast(ink, ground)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(ink, over(hex, ground, alpha))).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("map shade text tokens", () => {
+  it("are aliases of ink or ground, never new colours", () => {
+    for (const map of [lightTokens, darkOverrides]) {
+      for (const [token, value] of Object.entries(map)) {
+        if (token.startsWith("heat-on-")) {
+          expect(["var(--foreground)", "var(--background)"], token).toContain(value);
+        }
+      }
+    }
+  });
+
+  it("follow DESIGN.md: dark tile text is dark on gain steps 4 and 5 only", () => {
+    const darkText = SHADES.filter(([, , text]) => hexOf(dark, text) === hexOf(dark, "background"));
+    expect(darkText.map(([shade]) => shade)).toEqual(["gain-4", "gain-5"]);
+    for (const [, , text] of SHADES) expect(hexOf(light, text)).toBe(hexOf(light, "foreground"));
+  });
+});
