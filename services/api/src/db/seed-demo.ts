@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { and, eq } from "drizzle-orm";
 import { Decimal } from "decimal.js";
@@ -51,6 +51,17 @@ const DEMO_AUTH_SUB = SEED_PASSWORD ? `local|${SEED_EMAIL}` : "demo|pocket";
 // --- date/number helpers --------------------------------------------------
 
 const NOW = new Date();
+
+/**
+ * A fixed id for a demo row, derived from the seed's email and a label: the same on every run,
+ * so anything ordered by id (the depot code's owner and depot blocks) renders the same in every
+ * screenshot, and distinct for two demo users seeded into one database.
+ */
+function demoId(label: string): string {
+  const h = createHash("sha256").update(`${SEED_EMAIL}:${label}`).digest("hex");
+  const variant = ((parseInt(h[16]!, 16) & 0x3) | 0x8).toString(16);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
 
 /** `n` days before `NOW`, at a fixed intraday hour so ordering is stable. */
 function daysAgo(n: number, hour = 10): Date {
@@ -335,6 +346,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     .insert(accountHolders)
     .values([
       {
+        id: demoId("holder:self"),
         userId: user.id,
         // Deliberately generic/fictional — this name renders directly in captured
         // screenshots (e.g. the Tax screen's "{holder} — {year}" header), which land
@@ -350,6 +362,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         taxResidence: "DE",
       },
       {
+        id: demoId("holder:child"),
         userId: user.id,
         name: "Sample Child",
         type: "child",
@@ -372,6 +385,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     .insert(portfolios)
     .values([
       {
+        id: demoId("portfolio:stockbit"),
         userId: user.id,
         name: "Stockbit — IDX Equities",
         baseCurrency: "IDR",
@@ -381,6 +395,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         cashCounted: false,
       },
       {
+        id: demoId("portfolio:tr"),
         userId: user.id,
         name: "Trade Republic",
         baseCurrency: "EUR",
@@ -392,6 +407,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         taxAllowanceAnnual: "1000",
       },
       {
+        id: demoId("portfolio:gold"),
         userId: user.id,
         name: "Pegadaian Gold",
         baseCurrency: "IDR",
@@ -401,6 +417,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         cashCounted: false,
       },
       {
+        id: demoId("portfolio:bibit"),
         userId: user.id,
         name: "Bibit Reksa Dana",
         baseCurrency: "IDR",
@@ -410,6 +427,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         cashCounted: false,
       },
       {
+        id: demoId("portfolio:dkb"),
         userId: user.id,
         name: "DKB Tagesgeld",
         baseCurrency: "EUR",
@@ -421,6 +439,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       },
       // The holdings map's busy depot: many US equities, so the map has a group of small cells.
       {
+        id: demoId("portfolio:ibkr"),
         userId: user.id,
         name: "Interactive Brokers",
         baseCurrency: "EUR",
@@ -432,6 +451,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       // The child's second depot (Germany), so grouping by person and the depot code have an
       // owner with depots in two countries, and the map has a small group in its own row.
       {
+        id: demoId("portfolio:tr-kid"),
         userId: user.id,
         name: "Trade Republic Kinderdepot",
         baseCurrency: "EUR",
