@@ -18,7 +18,13 @@ describe("labelTier", () => {
     [123, 45, 4, "ticker"],
     [123, 46, 4, "two-line"],
     [400, 65, 4, "two-line"],
-    [400, 30, 4, "ticker"],
+    [207, 30, 4, "ticker"],
+    [208, 26, 4, "ticker"],
+    [208, 27, 4, "one-line"],
+    [400, 30, 4, "one-line"],
+    [400, 45, 4, "one-line"],
+    [208, 46, 4, "two-line"],
+    [600, 46, 4, "two-line"],
   ] as const)("%s × %s, ticker of %s → %s", (w, h, len, tier) => {
     expect(labelTier(w, h, len)).toBe(tier);
   });
@@ -28,5 +34,6 @@ describe("labelTier", () => {
     expect(labelTier(96, 300, 5)).toBe("three-line");
     expect(labelTier(96, 25, 8)).toBe("ticker");
     expect(labelTier(95, 25, 4)).toBe("ticker");
+    expect(labelTier(208, 30, 6)).toBe("one-line");
   });
 });
