@@ -35,6 +35,10 @@ import type { Ledger } from "../ledger.js";
 //   unk  close 2025-12-30 @ 100; 4:1 split ex 2026-05-01; quote 30 (undated), no stored close
 //        after the split. The quote could be pre- or post-split terms → null (it would read
 //        −70 or +20).
+//   bnd  a bond with a manual price, no live quote. Close 2025-12-30 @ 96; manual price 102 set
+//        2026-04-01, 90 days before asOf (far beyond the 10-day carry-forward window). A manual
+//        price is the user's statement of the current value, so it is dated asOf and never
+//        stale: (102 / 96 − 1) × 100 = 0.0625 × 100 = 6.25.
 //   dual merged row and depot rows disagree. Close 2025-12-30 @ 80, quote 100, EUR. Depot a
 //        bought it in EUR: priced, (100 / 80 − 1) × 100 = 25. Depot b bought it in CHF (no
 //        rate): its row is fxMissing → null. The merged row OR-merges fxMissing → null.
@@ -109,6 +113,14 @@ export const ytd: Ledger = {
       name: "Two Depots AG",
       price: "100",
     },
+    bnd: {
+      symbol: "BND",
+      market: "IDX",
+      assetClass: "bond",
+      currency: "EUR",
+      name: "Manual Price Bond",
+      manualPrice: { price: "102", at: "2026-04-01T09:00:00.000Z" },
+    },
     chf: {
       symbol: "CHF",
       market: "SIX",
@@ -134,6 +146,7 @@ export const ytd: Ledger = {
     { instrument: "sil", date: "2026-06-25", close: "50" },
     { instrument: "unk", date: "2025-12-30", close: "100" },
     { instrument: "dual", date: "2025-12-30", close: "80" },
+    { instrument: "bnd", date: "2025-12-30", close: "96" },
   ],
   corporateActions: [
     { instrument: "spl", type: "split", ratio: "4", exDate: "2026-03-02" },
@@ -240,12 +253,21 @@ export const ytd: Ledger = {
       currency: "CHF",
       at: "2025-12-05T10:00:00.000Z",
     },
+    {
+      portfolio: "b",
+      type: "buy",
+      instrument: "bnd",
+      quantity: "10",
+      price: "96",
+      currency: "EUR",
+      at: "2025-12-05T10:00:00.000Z",
+    },
   ],
 };
 
 /**
- * Merged `/networth` rows, hand-derived above (percent strings). 1.25, 1.5 and 0.5 are exact in
- * binary floating point.
+ * Merged `/networth` rows, hand-derived above (percent strings). 1.25, 1.5, 0.5 and 1.0625 are
+ * exact in binary floating point.
  */
 export const ytdExpected: Record<string, string | null> = {
   aaa: "25",
@@ -257,10 +279,11 @@ export const ytdExpected: Record<string, string | null> = {
   noq: null,
   big: null,
   chf: null,
+  bnd: "6.25",
 };
 
 /** Each depot's own rows (`byPortfolio[].holdings`), hand-derived above. */
 export const ytdExpectedByDepot: Record<"a" | "b", Record<string, string | null>> = {
   a: { aaa: "25", spl: "50", mar: null, big: null, sil: "-50", dual: "25" },
-  b: { spl: "50", noq: null, chf: null, unk: null, dual: null },
+  b: { spl: "50", noq: null, chf: null, unk: null, dual: null, bnd: "6.25" },
 };

@@ -73,9 +73,9 @@ export interface Valuation {
   prices: Record<string, { price: string; currency: string }>;
   /**
    * The day each price in `prices` belongs to (YYYY-MM-DD), where the valuation knows it: a
-   * stored close carried forward (its `prices.date`) and a bond's manual price (its
-   * `manualPriceAt`). Absent for a live quote and for a bond valued at par: those prices are
-   * undated. Some providers stamp a quote with its market time, but `last_prices` stores only the
+   * stored close carried forward (its `prices.date`) and a bond's manual price (today: it is the
+   * user's statement of the current value, never stale, whenever it was entered). Absent for a
+   * live quote and for a bond valued at par: those prices are undated. Some providers stamp a quote with its market time, but `last_prices` stores only the
    * fetch time, so a quote served from the cache has no date of its own; a quote fetched this
    * request is treated the same, so the figure does not depend on cache state.
    */
@@ -174,7 +174,9 @@ export async function valuePortfolio(
     // to live-provider-served asset classes.
     if (i.assetClass === "bond" && i.manualPrice && Number(i.manualPrice) > 0 && !prices[i.id]) {
       prices[i.id] = { price: i.manualPrice, currency: i.currency };
-      if (i.manualPriceAt) priceDates[i.id] = toDateKey(new Date(i.manualPriceAt));
+      // A manual price is the user's own statement of the current value, so it is dated today
+      // (never stale), as the Insights movers treat it, however long ago it was entered.
+      priceDates[i.id] = toDateKey(now);
     }
   }
 

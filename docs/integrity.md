@@ -81,16 +81,17 @@ holds the instrument.
   reports that date (`Valuation.priceDates`) where it has one:
   - a stored close the valuation carries forward (no live quote, the close at most
     `MAX_PRICE_CARRY_FORWARD_DAYS` old): its own `prices.date`;
-  - a bond's manual price: its `manualPriceAt`, so one set more than the window ago is stale
-    and gives null (Insights instead treats a manual price as current).
+  - a bond's manual price: today, whenever it was entered (`manualPriceAt` may be months back).
+    It is the user's own statement of the current value, so it is never stale, as in Insights,
+    and bonds do not split.
 
   A live quote is **undated**: some providers stamp it with its market time, but `last_prices`
   stores only the fetch time, so a quote served from the cache has no date of its own, and a
-  freshly fetched quote is treated the same so the figure does not flip with cache state. A bond valued at par is undated too. An undated price
-  is measured as of today unless a split or bonus issue is dated after the instrument's last
-  known price date (its latest stored close on or before today, one more batched query) and on or
-  before today: whether the quote is in pre- or post-split terms is then unknown, and the figure
-  is null. On a merged `/networth` row the date comes from the same depot as its price (the last
+  freshly fetched quote is treated the same so the figure does not flip with cache state. A bond
+  valued at par is undated too. An undated price is measured as of today unless a split or bonus
+  issue is dated after the instrument's last known price date (its latest stored close on or
+  before today, one more batched query) and on or before today: whether the quote is in pre- or
+  post-split terms is then unknown, and the figure is null. On a merged `/networth` row the date comes from the same depot as its price (the last
   depot with one, as `aggregatePortfolios` merges them).
 
 - **Split adjustment:** each price is divided by `splitAdjustmentFactor` at its own date: the
@@ -99,7 +100,7 @@ holds the instrument.
   bonus issues are global rows, loaded once per request, so a split is applied once even when
   several depots hold the instrument.
 - **Null, never 0,** when it cannot be measured: no close before 1 January (first priced during
-  the year), a stale end price, an undated price with a split after its last known date, a row
+  the year), a stale end price (never a manual price), an undated price with a split after its last known date, a row
   that is `valuedAtCost` or `fxMissing`, or a move beyond `PERIOD_GAIN_MAX_PCT` /
   `PERIOD_LOSS_MAX_PCT`. A merged row's flags decide the merged value and a depot row's flags
   decide that row's, so the two can differ.

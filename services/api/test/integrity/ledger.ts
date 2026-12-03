@@ -33,6 +33,8 @@ export interface LedgerInstrument {
    * holding falls back to cost.
    */
   price?: string;
+  /** A bond's user-maintained manual price and when it was set (ISO timestamp). */
+  manualPrice?: { price: string; at: string };
 }
 
 /**
@@ -204,6 +206,9 @@ export async function loadLedger(
         assetClass: i.assetClass,
         currency: i.currency,
         name: i.name,
+        ...(i.manualPrice
+          ? { manualPrice: i.manualPrice.price, manualPriceAt: new Date(i.manualPrice.at) }
+          : {}),
       })
       .returning();
     instrumentIds[key] = row!.id;
