@@ -83,9 +83,9 @@ export function MobileView({
       {groups.map((group) => (
         <section key={group.key} aria-label={group.label ?? undefined}>
           {group.label && (
-            <h3 className="rounded-tile bg-card-2 px-3.5 py-2 text-body font-medium">
+            <h2 className="rounded-tile bg-card-2 px-3.5 py-2 text-body font-medium">
               {group.label}
-            </h3>
+            </h2>
           )}
           {group.rows.map((tx, i) => {
             const netAmount = txNetAmount(tx);

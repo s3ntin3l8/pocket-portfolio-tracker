@@ -339,7 +339,7 @@
           "click": "role=button[name=/Tambah manual/]"
         },
         {
-          "waitFor": "role=group[name=\"Jenis transaksi\"]"
+          "waitFor": "role=radio[name=\"Perdagangan\"]"
         }
       ],
       "viewports": ["phone"]
