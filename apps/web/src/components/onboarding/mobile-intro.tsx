@@ -38,8 +38,9 @@ export interface MobileIntroCopy {
 }
 
 /** Full-screen branded intro overlay shown first on mobile (`isMobileIntro`), before
- *  the step flow. Flat and neutral (DESIGN.md): the dark ground, raised cards, ink type. Auto-advances every 4.6s (paused once dismissed); dots, left/right
- *  tap zones, Skip and Get started all dismiss it into the step flow. */
+ *  the step flow. Flat and neutral (DESIGN.md): the dark ground, raised cards, ink type.
+ *  Auto-advances every 4.6s (paused once dismissed); dots, left/right tap zones, Skip and
+ *  Get started all dismiss it into the step flow. */
 export function MobileIntro({
   copy,
   slide,
