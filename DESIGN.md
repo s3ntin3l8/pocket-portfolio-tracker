@@ -9,6 +9,8 @@ colors:
   muted-dark: "#A9A9A4"
   gain-text-dark: "#3BD16F"
   loss-text-dark: "#FF6F5E"
+  line-dark: "rgba(242,242,238,0.1)"
+  line-strong-dark: "rgba(242,242,238,0.28)"
   ground-light: "#F2F2EE"
   surface-light: "#FFFFFF"
   surface-raised-light: "#EDEDE8"
@@ -16,6 +18,8 @@ colors:
   muted-light: "#5A5A56"
   gain-text-light: "#0F6B34"
   loss-text-light: "#B32C17"
+  line-light: "rgba(11,11,12,0.1)"
+  line-strong-light: "rgba(11,11,12,0.32)"
   heat-gain-1-dark: "#17301F"
   heat-gain-2-dark: "#1B4A2C"
   heat-gain-3-dark: "#23743F"
@@ -52,7 +56,18 @@ typography:
     fontSize: "2.25rem"
     fontWeight: 300
     lineHeight: "2.5rem"
-    letterSpacing: "-0.01em"
+    letterSpacing: "-0.02em"
+  display:
+    fontFamily: "Jost, system-ui, sans-serif"
+    fontSize: "1.75rem"
+    fontWeight: 300
+    lineHeight: "2rem"
+    letterSpacing: "-0.015em"
+  heading:
+    fontFamily: "Jost, system-ui, sans-serif"
+    fontSize: "1.375rem"
+    fontWeight: 500
+    lineHeight: "1.75rem"
   body:
     fontFamily: "Jost, system-ui, sans-serif"
     fontSize: "0.9375rem"
@@ -69,6 +84,11 @@ typography:
     fontWeight: 600
     lineHeight: "1.1875rem"
     letterSpacing: "0.08em"
+  micro:
+    fontFamily: "Jost, system-ui, sans-serif"
+    fontSize: "0.6875rem"
+    fontWeight: 500
+    lineHeight: "0.9375rem"
 rounded:
   cell: "2px"
   tile: "0.4rem"
@@ -80,21 +100,38 @@ spacing:
   box-pad: "1.15rem"
   hit: "2.75rem"
 components:
-  button-primary:
+  button-primary-dark:
     backgroundColor: "{colors.ink-dark}"
     textColor: "{colors.ground-dark}"
     typography: "{typography.label}"
     rounded: "{rounded.pill}"
     height: "{spacing.hit}"
     padding: "0 1.1rem"
-  button-outline:
+  button-primary-light:
+    backgroundColor: "{colors.ink-light}"
+    textColor: "{colors.surface-light}"
+    typography: "{typography.label}"
+    rounded: "{rounded.pill}"
+    height: "{spacing.hit}"
+    padding: "0 1.1rem"
+  button-outline-dark:
     textColor: "{colors.ink-dark}"
     typography: "{typography.label}"
     rounded: "{rounded.pill}"
     height: "{spacing.hit}"
     padding: "0 1.1rem"
-  box:
+  button-outline-light:
+    textColor: "{colors.ink-light}"
+    typography: "{typography.label}"
+    rounded: "{rounded.pill}"
+    height: "{spacing.hit}"
+    padding: "0 1.1rem"
+  box-dark:
     backgroundColor: "{colors.surface-dark}"
+    rounded: "{rounded.box}"
+    padding: "{spacing.box-pad}"
+  box-light:
+    backgroundColor: "{colors.surface-light}"
     rounded: "{rounded.box}"
     padding: "{spacing.box-pad}"
   map-tile:
@@ -160,7 +197,7 @@ ink. Colour is reserved for two jobs: the gain or loss shade of a position, and 
 - **Raised surface** (`surface-raised`): depot header rows in the positions list, the strip
   under the map, the phone card, monogram badges.
 - **Muted** (`muted`): secondary text and labels.
-- **Lines**: ink at 10% for row dividers, ink at about 30% for control outlines.
+- **Lines** (`line`, `line-strong`): ink at low opacity. `line` divides rows; `line-strong` outlines controls.
 - **Cash** (`heat-cash`): cash tiles on the map. Cash has no gain, so it is neutral.
 
 ### Named Rules
@@ -168,6 +205,12 @@ ink. Colour is reserved for two jobs: the gain or loss shade of a position, and 
 **The Two Jobs Rule.** Colour means gain or loss on the map, or it is part of a depot code.
 Nothing else is coloured: no coloured buttons, headers, icons, charts-for-decoration or
 brand accents. Company logos are shown in greyscale for the same reason.
+
+**The Blocks Only Rule.** Depot code colours are never text and never a fill under text. They
+appear only as the small blocks of the code, and the code is never the only carrier of its
+meaning: the depot's name is always printed beside it, and owner and country are printed
+wherever a depot is listed. Yellow on the light ground is below 3:1, which is accepted on that
+basis.
 
 **The No Tell Rule.** No cyan, magenta or violet anywhere, flat or in a gradient. They read as a
 generated palette.
@@ -181,18 +224,27 @@ gain: it is hatched and neutral, never green.
 **Display Font:** Jost (with system-ui, sans-serif)
 **Body Font:** Jost (with system-ui, sans-serif)
 
+Jost replaces both typefaces the app ships today, Plus Jakarta Sans and DM Mono. There is no
+separate mono face: figures are Jost with tabular numerals. The design-sync font configuration
+follows in the tokens step.
+
 **Character:** One geometric sans for everything. Size and weight do the work: a light, large
 total; regular body; small uppercase labels with wide tracking. Figures use tabular numerals so
 columns line up.
 
 ### Hierarchy
 
-- **Hero** (300, 2.25rem, 2.5rem line): the one total on a page (household, person or depot).
+- **Hero** (300, 2.25rem, 2.5rem line, -0.02em): the one total on a page (household, person or depot).
+- **Display** (300, 1.75rem, 2rem line): large figures below the hero, such as the value in a
+  zoomed map cell or a section total.
+- **Heading** (500, 1.375rem, 1.75rem line): page titles.
 - **Body** (400, 0.9375rem, 1.375rem line): names, values, rows. Emphasis is weight 500, not bold.
 - **Body small** (400, 0.8125rem, 1.1875rem line): secondary lines, map tile text. Never below
   12px on screen.
 - **Label** (600, 0.8125rem, 0.08em tracking, uppercase): box headings, column headings,
-  buttons and switches.
+  buttons and switches. The tracking widens from today's 0.04em.
+- **Micro** (500, 0.6875rem, 0.9375rem line): chart axis ticks and badges only. Not used for
+  anything a reader has to read on the map or in a list.
 
 Map tiles scale their figures with the tile (container units), from body small up to hero
 size; they never go below body small.
@@ -204,7 +256,9 @@ root, as the repo's type-scale test requires. The sketches used a fluid root siz
 keeps the 16px root.
 
 **The Compact Money Rule.** On the map, amounts are compact (€8.5k; Indonesian: €8,5 rb).
-Everywhere else amounts are exact.
+Everywhere else amounts are exact. The map has its own formatter (compact from 1,000, one
+decimal, "k" in English and "rb" in Indonesian); the existing compact formatter, which starts
+at one million, is not reused for it.
 
 ## Layout
 
@@ -290,6 +344,10 @@ value; inside a group every position is its own cell, sized by value and shaded 
   row is brought into view. There is no free wheel or pinch zoom.
 - **Details, desktop:** hovering a cell previews it in the strip under the map; a click pins
   it, another click releases it. The strip starts empty with a hint.
+- **Keyboard:** Tab reaches each group's name row, then that group's cells as one stop; arrow
+  keys move between the cells of a group. Focusing a cell previews it in the strip exactly as
+  hover does, Enter or Space pins it, and the same keys on a name row zoom. The strip is a
+  polite live region, and its "Open position" action is the next Tab stop after the map.
 - **Details, phone:** a tap opens a card beside the cell, placed fully on screen.
 - **Cash** is a neutral cell. **Valued at cost** is hatched and neutral.
 - **Motion:** the zoom morphs over about a quarter second and is instant under reduced motion.
