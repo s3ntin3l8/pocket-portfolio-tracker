@@ -15,7 +15,7 @@ interface NavItem {
 }
 
 /**
- * The modal's 196px left destination rail, `max-md:hidden` — replaces the mobile
+ * The modal's 212px left destination rail, `max-md:hidden` — replaces the mobile
  * chooser screen and back button at `md:`+ (see `add-transaction-menu.tsx`). Order:
  * Import, Add transaction, a separator, then Instrument event, Create portfolio,
  * Account holder — matching the "Add Transaction v2" design 1:1.
@@ -57,15 +57,17 @@ export function NavRail({
   return (
     <aside
       className={cn(
-        "flex w-[196px] shrink-0 flex-col gap-[3px] overflow-y-auto border-r border-border bg-card-2 p-3",
+        "flex w-[212px] shrink-0 flex-col gap-1 overflow-y-auto bg-card p-3",
         className,
       )}
     >
-      <div className="px-2.5 pb-3.5 pt-0.5 text-lg font-bold text-foreground">{labels.heading}</div>
+      <div className="px-3 pb-3 pt-2.5 text-body-sm font-semibold uppercase tracking-label text-muted-foreground">
+        {labels.heading}
+      </div>
       {top.map((item) => (
         <NavButton key={item.key} item={item} active={active === item.key} onSelect={onSelect} />
       ))}
-      <hr className="mx-2.5 my-[9px] border-border" />
+      <hr className="mx-3 my-2 border-line" />
       {bottom.map((item) => (
         <NavButton key={item.key} item={item} active={active === item.key} onSelect={onSelect} />
       ))}
@@ -89,13 +91,13 @@ function NavButton({
       onClick={() => onSelect(item.key)}
       aria-current={active ? "step" : undefined}
       className={cn(
-        "flex w-full items-center gap-[11px] rounded-sm px-3 py-2.5 text-left text-body-sm",
+        "flex min-h-hit w-full cursor-pointer items-center gap-3 rounded-strip px-3 text-left text-body-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         active
-          ? "bg-card font-bold text-foreground shadow-hairline"
-          : "font-semibold text-text-2 hover:bg-card/60",
+          ? "bg-card-2 font-semibold text-foreground"
+          : "font-medium text-muted-foreground hover:bg-card-2/60 hover:text-foreground",
       )}
     >
-      <Icon className="size-[19px] shrink-0" strokeWidth={1.9} />
+      <Icon aria-hidden className="size-[18px] shrink-0" strokeWidth={1.8} />
       {item.label}
     </button>
   );

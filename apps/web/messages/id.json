@@ -1750,6 +1750,7 @@
       "railImport": "Impor",
       "railAddTransaction": "Tambah transaksi",
       "railInstrumentEvent": "Peristiwa instrumen",
+      "instrumentEventDesc": "Catat pemecahan saham, saham bonus, rights issue, atau merger",
       "railCreatePortfolio": "Buat portofolio",
       "railAccountHolder": "Pemilik akun",
       "cancel": "Batal"

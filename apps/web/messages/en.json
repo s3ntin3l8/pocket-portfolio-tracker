@@ -1750,6 +1750,7 @@
       "railImport": "Import",
       "railAddTransaction": "Add transaction",
       "railInstrumentEvent": "Instrument event",
+      "instrumentEventDesc": "Record a split, bonus shares, a rights issue or a merger",
       "railCreatePortfolio": "Create portfolio",
       "railAccountHolder": "Account holder",
       "cancel": "Cancel"

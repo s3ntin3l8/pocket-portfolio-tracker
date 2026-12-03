@@ -38,11 +38,8 @@ export function SubmitButton({
       type="submit"
       form={formId}
       disabled={busy}
-      className={
-        isDesktop
-          ? "h-auto px-[26px] py-[13px] text-sm font-bold"
-          : "h-auto w-full py-[15px] text-body font-bold"
-      }
+      // The primary pill at the 44px hit height; full width on phones.
+      className={isDesktop ? undefined : "w-full"}
     >
       {busy && <Spinner size="sm" />}
       {busy ? t("submitting") : isEdit ? t("save") : t("submit")}

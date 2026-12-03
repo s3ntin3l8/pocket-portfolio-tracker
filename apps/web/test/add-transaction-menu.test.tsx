@@ -709,6 +709,19 @@ describe("AddTransactionMenu", () => {
       expect(screen.getAllByRole("dialog")).toHaveLength(1);
     });
 
+    it("reaches an instrument event from the mobile chooser, the rail's third destination", async () => {
+      renderMenu();
+      openMenu();
+      // The card (by its description: the rail, hidden below md by CSS, has the same title).
+      fireEvent.click(await screen.findByText(messages.Manage.addMenu.instrumentEventDesc));
+      expect(
+        await screen.findByRole("dialog", { name: messages.Manage.addMenu.railInstrumentEvent }),
+      ).toBeInTheDocument();
+      // Back returns to the chooser.
+      fireEvent.click(screen.getByRole("button", { name: messages.Manage.back }));
+      expect(screen.getByText(messages.Manage.addMenu.instrumentEventDesc)).toBeInTheDocument();
+    });
+
     it("shows no shared footer bar on the mobile chooser step", () => {
       renderMenu();
       openMenu();
