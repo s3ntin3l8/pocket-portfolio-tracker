@@ -2,7 +2,8 @@ name: "Dependency Review"
 
 on:
   pull_request:
-    branches: ["main"]
+    # feat/redesign: the redesign's integration branch, see ci-cd.yml.
+    branches: ["main", "feat/redesign"]
 
 jobs:
   dependency-review:
