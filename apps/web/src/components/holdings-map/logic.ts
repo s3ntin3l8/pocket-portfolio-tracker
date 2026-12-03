@@ -269,13 +269,16 @@ export function cellBox(cell: MapRect, group: MapRect, width: number, height: nu
   return { x: l, y: t, width: Math.max(1, r - l), height: Math.max(1, b - t) };
 }
 
-/** A group's name row as drawn: inset by half a group gap from its neighbours, not at the bottom. */
-export function labelBox(label: MapRect, width: number): MapRect {
+/**
+ * A group's name row as drawn: inset by half a group gap from its side neighbours. It keeps its
+ * full height (the 44px hit target, DESIGN.md); a row below another group pads its content by
+ * half a group gap instead (`padTop`).
+ */
+export function labelBox(label: MapRect, width: number): MapRect & { padTop: boolean } {
   const e = 0.5;
   const gg = GROUP_GAP / 2;
   const l = label.x + (label.x < e ? 0 : gg);
-  const t = label.y + (label.y < e ? 0 : gg);
   const right = label.x + label.width;
   const r = right - (right > width - e ? 0 : gg);
-  return { x: l, y: t, width: Math.max(1, r - l), height: Math.max(1, label.y + label.height - t) };
+  return { x: l, y: label.y, width: Math.max(1, r - l), height: label.height, padTop: label.y > e };
 }

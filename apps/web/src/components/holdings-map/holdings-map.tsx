@@ -18,8 +18,10 @@ import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { cn } from "@/lib/utils";
 import { GroupLabel, MapCell } from "./cells";
 import { MapCard, MapStrip } from "./details";
-import { MapLegend } from "./legend";
+import { MapLegend, ReserveText } from "./legend";
 import {
+  BASES,
+  BASIS_KEY,
   cellBox,
   clickZooms,
   DEFAULT_BASIS,
@@ -130,11 +132,13 @@ export function HoldingsMap({
   }, []);
 
   const groups = useMemo(() => groupPositions(data, view), [data, view]);
-  const geometry = useMemo(
-    () => mapGeometry(groups, size.width, size.height, zoom),
-    [groups, size.width, size.height, zoom],
-  );
   const groupById = useMemo(() => new Map(groups.map((g) => [g.id, g])), [groups]);
+  // A zoom on a group that is no longer there (new data) is no zoom.
+  const zoomed = zoom !== null && groupById.has(zoom) ? zoom : null;
+  const geometry = useMemo(
+    () => mapGeometry(groups, size.width, size.height, zoomed),
+    [groups, size.width, size.height, zoomed],
+  );
   const posById = useMemo(() => new Map(data.positions.map((p) => [p.id, p])), [data.positions]);
 
   const shown: MapPosition | null = posById.get(pinned ?? preview ?? "") ?? null;
@@ -250,7 +254,7 @@ export function HoldingsMap({
       const id = card;
       setCard(null);
       cellRefs.current.get(id)?.focus();
-    } else if (zoom) {
+    } else if (zoomed) {
       zoomTo(null);
     } else if (pinned) {
       const p = posById.get(pinned);
@@ -280,7 +284,13 @@ export function HoldingsMap({
             {text.t("title")}
           </h2>
           <p className="text-body-sm text-muted-foreground">
-            {text.t("subtitle", { currency: data.currency, basis: text.basisLabel })}
+            <ReserveText
+              current={basis}
+              variants={BASES}
+              render={(b) =>
+                text.t("subtitle", { currency: data.currency, basis: text.t(BASIS_KEY[b]) })
+              }
+            />
           </p>
         </div>
         <MapSwitches view={view} basis={basis} onView={onView} onBasis={onBasis} />
@@ -335,10 +345,10 @@ export function HoldingsMap({
                   name={name}
                   subtotal={text.compact(group.total)}
                   code={depot?.code ?? null}
-                  zoomed={zoom === g.id}
+                  zoomed={zoomed === g.id}
                   approximate={g.approximate}
                   text={text}
-                  onClick={() => zoomTo(zoom === g.id ? null : g.id)}
+                  onClick={() => zoomTo(zoomed === g.id ? null : g.id)}
                 />
                 {cells.map(({ it, box }) => {
                   const p = posById.get(it.id);
@@ -372,12 +382,14 @@ export function HoldingsMap({
                         if (to) cellRefs.current.get(to)?.focus();
                       }}
                       onClick={(e) => {
+                        // Safari does not focus a button on click; Escape and arrows need it.
+                        e.currentTarget.focus({ preventScroll: true });
                         const coarse =
                           typeof window.matchMedia === "function" &&
                           window.matchMedia("(pointer: coarse)").matches;
                         if (
                           clickZooms({
-                            zoomed: zoom !== null,
+                            zoomed: zoomed !== null,
                             keyboard: e.detail === 0,
                             coarse,
                             cell: box,

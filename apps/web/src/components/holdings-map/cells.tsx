@@ -24,9 +24,12 @@ function CellText({
   box,
   text,
   code,
+  hatched,
 }: {
   p: MapPosition;
   tier: LabelTier;
+  /** The cell is hatched (no measured gain): its text sits on a solid panel, not on stripes. */
+  hatched: boolean;
   box: MapRect;
   text: MapText;
   code: DepotCodeValue | null;
@@ -45,19 +48,29 @@ function CellText({
             ? p.name
             : "—";
   const value = text.compact(p.value);
-  const measured = g.kind === "pct" || g.kind === "cash";
-  const panel = !measured && g.kind !== "none";
+  const panel = hatched ? "inset-1 rounded-sm bg-muted" : "inset-0";
+  const thinPanel = hatched ? "inset-0.5 rounded-sm bg-muted" : "inset-0";
 
   if (tier === "ticker") {
     return (
-      <span className="absolute inset-0 flex items-center overflow-hidden px-1.5 text-body-sm font-semibold tracking-wide whitespace-nowrap">
+      <span
+        className={cn(
+          "absolute flex items-center overflow-hidden px-1.5 text-body-sm font-semibold tracking-wide whitespace-nowrap",
+          thinPanel,
+        )}
+      >
         {ticker}
       </span>
     );
   }
   if (tier === "one-line") {
     return (
-      <span className="absolute inset-0 flex items-center gap-3 overflow-hidden px-2 text-body-sm whitespace-nowrap tabular-nums">
+      <span
+        className={cn(
+          "absolute flex items-center gap-3 overflow-hidden px-2 text-body-sm whitespace-nowrap tabular-nums",
+          thinPanel,
+        )}
+      >
         <b className="font-semibold tracking-wide">{ticker}</b>
         <span className="ml-auto">{value}</span>
         <span>{gainText}</span>
@@ -69,7 +82,7 @@ function CellText({
       <span
         className={cn(
           "absolute grid grid-cols-[1fr_auto] content-between gap-x-2 overflow-hidden px-2 py-1.5 text-body-sm whitespace-nowrap tabular-nums",
-          panel ? "inset-1 rounded-sm bg-muted" : "inset-0",
+          panel,
         )}
       >
         <b className="col-span-2 truncate font-semibold tracking-wide">{ticker}</b>
@@ -85,7 +98,7 @@ function CellText({
       className={cn(
         "absolute flex flex-col overflow-hidden whitespace-nowrap tabular-nums",
         tier === "full" ? "px-3 py-2.5" : "px-2 py-1.5",
-        panel ? "inset-1 rounded-sm bg-muted" : "inset-0",
+        panel,
       )}
     >
       <b className="truncate font-semibold tracking-wide" style={px(sizes.ticker)}>
@@ -143,7 +156,8 @@ export const MapCell = forwardRef<
       data-shade={shade}
       style={{ left: box.x, top: box.y, width: box.width, height: box.height }}
       className={cn(
-        "absolute cursor-pointer overflow-hidden text-left focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        // The focus ring is inset: an outer ring would be clipped by the map box at its edges.
+        "absolute cursor-pointer overflow-hidden text-left focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
         small ? "rounded-cell" : "rounded-tile",
         SHADE_CLASS[shade],
         selected && "z-10 outline-2 -outline-offset-2 outline-foreground",
@@ -151,7 +165,14 @@ export const MapCell = forwardRef<
       {...handlers}
     >
       <span aria-hidden>
-        <CellText p={p} tier={tier} box={box} text={text} code={code} />
+        <CellText
+          p={p}
+          tier={tier}
+          box={box}
+          text={text}
+          code={code}
+          hatched={shade === "unmeasured"}
+        />
       </span>
     </button>
   );
@@ -165,7 +186,7 @@ export const MapCell = forwardRef<
 export const GroupLabel = forwardRef<
   HTMLButtonElement,
   {
-    box: MapRect;
+    box: MapRect & { padTop?: boolean };
     name: string;
     subtotal: string;
     code: DepotCodeValue | null;
@@ -187,10 +208,16 @@ export const GroupLabel = forwardRef<
       aria-label={label}
       title={approximate ? text.t("notToScale") : undefined}
       data-group-label
-      onClick={onClick}
+      onClick={(e) => {
+        // A click does not focus a button in every browser (Safari): focus it, so Escape and
+        // the arrow keys reach the map after a mouse zoom.
+        e.currentTarget.focus({ preventScroll: true });
+        onClick();
+      }}
       style={{ left: box.x, top: box.y, width: box.width, height: box.height }}
       className={cn(
         "absolute flex items-center gap-1.5 overflow-hidden rounded-tile px-1 text-body-sm whitespace-nowrap focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+        box.padTop && "pt-1",
         zoomed ? "cursor-zoom-out" : "cursor-zoom-in",
       )}
     >

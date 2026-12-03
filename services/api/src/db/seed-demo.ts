@@ -479,7 +479,8 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
 
   // The Interactive Brokers basket (holdings map, #1321): buy-only US equities with a spread of
   // gains, losses and day moves, so the map shows every gain and loss step. No sells and no
-  // dividends, so the tax and income screens are unchanged. Prices are invented.
+  // dividends, so no realized gain or income changes (the Tax page's harvest suggestions, which
+  // read unrealized gains, do list these positions). Prices are invented.
   const US_BASKET = [
     // symbol, display name, price, previous close, buy price, quantity, bought days ago
     ["NVDA", "Nvidia", "211.35", "205.10", "183.60", "9.4", 400],
@@ -2077,7 +2078,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
 
   // =========================================================================
   // Trade Republic Kinderdepot (EUR, child, Germany) — a VWCE savings plan started this year,
-  // so no completed year needs a Vorabpauschale estimate (the tax screen is unchanged).
+  // so no completed year needs a Vorabpauschale estimate.
   // =========================================================================
   // Days since 1 January: a plan date that would fall in last year is moved to this year's start.
   const daysIntoYear = Math.floor(

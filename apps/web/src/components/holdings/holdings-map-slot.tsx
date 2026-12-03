@@ -28,5 +28,7 @@ export async function HoldingsMapSlot({
   const selected = portfolios.find((p) => p.id === selectedId) ?? null;
   const data = buildMapData(netWorth.data, holders, portfolios, selected);
   if (data.positions.length === 0) return null;
-  return <HoldingsMap data={data} />;
+  // Keyed on the depots in scope: a scope change (a search-param navigation keeps this mounted)
+  // starts the map afresh instead of keeping a zoom or pin from the previous scope.
+  return <HoldingsMap key={data.depots.map((d) => d.id).join(",")} data={data} />;
 }

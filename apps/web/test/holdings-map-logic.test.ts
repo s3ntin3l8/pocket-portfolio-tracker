@@ -107,12 +107,15 @@ describe("gaps", () => {
       y: 0,
       width: 96,
       height: 44,
+      padTop: false,
     });
+    // Below another group: still 44px tall, its content padded down by half a group gap.
     expect(labelBox({ x: 0, y: 200, width: 100, height: 44 }, 200)).toEqual({
       x: 0,
-      y: 204,
+      y: 200,
       width: 96,
-      height: 40,
+      height: 44,
+      padTop: true,
     });
   });
 });

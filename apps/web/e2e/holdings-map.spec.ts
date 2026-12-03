@@ -10,6 +10,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 const box = (page: Page) => page.getByTestId("holdings-map-box");
 const strip = (page: Page) => page.getByTestId("map-strip");
 const groups = (page: Page) => box(page).locator("[data-group-id]");
+const section = (page: Page) => page.locator("section[aria-labelledby=holdings-map-title]");
 
 async function size(l: Locator) {
   const b = await l.boundingBox();
@@ -44,6 +45,7 @@ test.describe("holdings map, desktop", () => {
     await openMap(page, 1280, 900);
     const mapSize = await size(box(page));
     const stripSize = await size(strip(page));
+    const sectionSize = await size(section(page));
     const total = await groups(page).count();
     expect(total).toBeGreaterThan(2);
 
@@ -114,6 +116,8 @@ test.describe("holdings map, desktop", () => {
     await expect(page).toHaveURL(/basis=day/);
     expect(await size(box(page))).toEqual(mapSize);
     expect(await size(strip(page))).toEqual(stripSize);
+    await page.getByRole("radio", { name: "This year" }).click();
+    expect(await size(section(page))).toEqual(sectionSize);
   });
 });
 
@@ -155,5 +159,26 @@ test.describe("holdings map, phone", () => {
     expect(await size(box(page))).toEqual(mapSize);
     await page.keyboard.press("Escape");
     await expect(card).toHaveCount(0);
+  });
+
+  test("keeps the whole map box the same size across the pickers, in Indonesian", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/id/holdings");
+    await expect(box(page).locator("[data-cell-id]").first()).toBeVisible();
+    const sectionSize = await size(section(page));
+    const colour = page.getByRole("combobox", { name: "Warnai menurut" });
+    const group = page.getByRole("combobox", { name: "Kelompokkan menurut" });
+    for (const [g, c] of [
+      ["person", "day"],
+      ["type", "ytd"],
+      ["depot", "cost"],
+    ] as const) {
+      await group.selectOption(g);
+      await colour.selectOption(c);
+      await expect(page).toHaveURL(g === "depot" ? /holdings(?!.*view=)/ : new RegExp(`view=${g}`));
+      expect(await size(section(page))).toEqual(sectionSize);
+    }
   });
 });
