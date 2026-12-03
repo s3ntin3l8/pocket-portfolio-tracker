@@ -561,11 +561,10 @@ export function AddTransactionMenu({
               <DialogTitle className="min-w-0 flex-1 truncate text-heading font-medium text-foreground">
                 {headerTitle}
               </DialogTitle>
-              {/* Mobile-only close — desktop has no floating X, only the footer's Cancel
-                  (mirrors the pre-merge desktop shell's `hideClose`). Unlike `dismissible`
-                  above (which only guards Esc/outside-click), this stays clickable even
-                  mid-import — the pre-merge mobile Sheet's built-in close button worked
-                  the same way. */}
+              {/* Close, at every width (the redesign's header carries it on desktop too,
+                  beside the footer's Cancel). Unlike `dismissible` above (which only guards
+                  Esc/outside-click), this stays clickable even mid-import — the pre-merge
+                  mobile Sheet's built-in close button worked the same way. */}
               <DialogClose asChild>
                 <Button
                   type="button"
