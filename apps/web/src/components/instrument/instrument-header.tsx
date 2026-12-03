@@ -9,7 +9,6 @@ import { instrumentLogoTransitionName } from "@/lib/instrument-logo-transition";
 import { InstrumentEditDialog } from "@/components/instrument-edit-dialog";
 import { PageTitle } from "@/components/page-header";
 
-/** `className="md:flex"` keeps it visible on desktop for pages with no topbar title (error states). */
 export async function InstrumentBackButton({
   className,
   backHref,
@@ -36,8 +35,7 @@ export async function InstrumentBackButton({
 
 /**
  * Instrument hero: back button, logo chip + name as the primary heading, symbol + asset
- * class + market + currency on the secondary line. Desktop topbar renders the name via
- * PageHeaderSetter in the page, so this row stays mobile-first without duplicating it.
+ * class + market + currency on the secondary line.
  * Lives in its own file so the logo (a shared-element morph target) can be edited without
  * touching the page's data flow.
  */

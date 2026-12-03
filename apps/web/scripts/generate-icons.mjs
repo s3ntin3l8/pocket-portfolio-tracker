@@ -10,8 +10,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const publicDir = join(here, "..", "public");
 const iconsDir = join(publicDir, "icons");
 
-// The in-app brand mark (see src/components/brand.tsx): lucide-react "Layers", white on a
-// brand-green tile. Keep in sync with brand.tsx if the glyph ever changes.
+// The app icon's brand mark: lucide-react "Layers", white on a brand tile. Keep in sync with
+// generate-og-image.mjs if the glyph ever changes.
 const LAYERS_PATHS = [
   "M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z",
   "M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12",
@@ -19,7 +19,7 @@ const LAYERS_PATHS = [
 ];
 
 // Emits the Layers glyph as a nested <svg>, centered in a `size`x`size` box at `scale` of
-// that box. Default 0.5625 matches the in-app ratio (brand.tsx: 18px glyph / 32px tile).
+// that box. Default 0.5625: an 18px glyph on a 32px tile.
 function layersGlyph(size, scale = 0.5625) {
   const glyphSize = Math.round(size * scale);
   const offset = Math.round((size - glyphSize) / 2);

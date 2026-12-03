@@ -2,7 +2,6 @@
 
 import { BACK_BUTTON_CLASS, BackIcon } from "@/components/back-button";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useSearchParams } from "next/navigation";
 import {
   Plus,
@@ -25,7 +24,7 @@ import { useRouter, usePathname } from "@/i18n/navigation";
 import { useApiClient } from "@/lib/api";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn } from "@/lib/utils";
-import { useAnyFullScreenOverlayOpen } from "@/components/full-screen-overlay";
+import { useRegisterShellAdd } from "@/components/shell-add";
 import {
   pickDefaultPortfolioId,
   effectiveScopeValue,
@@ -124,16 +123,6 @@ export function AddTransactionMenu({
   );
   // Whether at least one account holder exists — gates the "Add account holder" card.
   const [hasHolders, setHasHolders] = useState(true);
-  // The mobile FAB below is portaled to `document.body` (see its render site) so its
-  // `fixed` positioning isn't hijacked by the shell header's `will-change-transform`
-  // (that property establishes a containing block for fixed descendants, same as an
-  // actual `transform` would — it silently pinned the FAB ~112px above the header's
-  // bottom edge, off the top of the viewport, ever since #532 landed). `document` is
-  // unavailable during SSR, so the portal only renders once mounted client-side.
-  const [mounted, setMounted] = useState(false);
-  const overlayOpen = useAnyFullScreenOverlayOpen();
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => setMounted(true), []);
 
   // "choose" is the mobile-only chooser — the rail has no equivalent destination for
   // it, so a LIVE widen across `md:` while it's open (a resize, an orientation flip, a
@@ -304,6 +293,9 @@ export function AddTransactionMenu({
       void loadPortfolios();
     }
   }
+
+  // Only the shell instance answers the bottom bar's add button.
+  useRegisterShellAdd(() => onAddOpenChange(true), autoOpenFromParams);
 
   /** Desktop nav-rail click → the corresponding step, reusing the same open/prefill logic
    *  the mobile chooser cards use for "import"/"manual" so behavior stays identical. */
@@ -478,34 +470,30 @@ export function AddTransactionMenu({
 
   return (
     <>
-      <Button
-        aria-label={tm("addTransaction")}
-        onClick={() => onAddOpenChange(true)}
-        onPointerEnter={preloadAddMenuBodies}
-        onFocus={preloadAddMenuBodies}
-        className={autoOpenFromParams ? "hidden md:inline-flex" : undefined}
-      >
-        <Plus className="size-4" />
-        <span className="hidden sm:inline">{tm("addMenu.add")}</span>
-      </Button>
-      {autoOpenFromParams &&
-        mounted &&
-        createPortal(
-          <Button
-            className={cn(
-              "fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-6 z-40 size-14 shadow-lg md:hidden",
-              // Selection mode (and any full-screen overlay) takes over the bottom edge, same
-              // as it does for BottomNav — the FAB would float over the selection bar.
-              overlayOpen && "hidden",
-            )}
-            aria-label={tm("addTransaction")}
-            onClick={() => onAddOpenChange(true)}
-            onTouchStart={preloadAddMenuBodies}
-          >
-            <Plus className="size-6" />
-          </Button>,
-          document.body,
-        )}
+      {autoOpenFromParams ? (
+        // The shell's add: a round plus (DESIGN.md Buttons) in the top bar from `tab:`; on
+        // phones the bottom bar's centre button opens this same dialog (`useRegisterShellAdd`).
+        <Button
+          size="icon"
+          aria-label={tm("addTransaction")}
+          onClick={() => onAddOpenChange(true)}
+          onPointerEnter={preloadAddMenuBodies}
+          onFocus={preloadAddMenuBodies}
+          className="hidden tab:inline-flex [&_svg]:size-5"
+        >
+          <Plus />
+        </Button>
+      ) : (
+        <Button
+          aria-label={tm("addTransaction")}
+          onClick={() => onAddOpenChange(true)}
+          onPointerEnter={preloadAddMenuBodies}
+          onFocus={preloadAddMenuBodies}
+        >
+          <Plus className="size-4" />
+          <span className="hidden sm:inline">{tm("addMenu.add")}</span>
+        </Button>
+      )}
 
       <Dialog open={addOpen} onOpenChange={onAddOpenChange}>
         {/* size="xl" matches the 1080px desktop width this shell has always used; the

@@ -101,7 +101,7 @@ describe("tables never clip silently (audit G5)", () => {
   });
 });
 
-describe("list/table breakpoint and FAB clearance (audit G5)", () => {
+describe("list/table breakpoint and bottom-bar clearance (audit G5)", () => {
   it("Activity's list switches to the table at lg, not md", () => {
     const { container } = wrap(
       <MobileView
@@ -132,14 +132,16 @@ describe("list/table breakpoint and FAB clearance (audit G5)", () => {
     expect(tableWrap.className).toContain("lg:block");
   });
 
-  it("the app shell's <main> reserves enough bottom padding to clear the nav and the FAB", () => {
-    // 11rem on mobile > FAB top edge (5rem lift + 3.5rem button = 8.5rem), so no list needs
-    // its own inset; if this reservation shrinks, the lists need one again.
+  it("the app shell's <main> reserves enough bottom padding to clear the bottom bar", () => {
+    // The phone bottom bar is 4rem tall (0.25rem + a 3.5rem cell + 0.25rem) plus the
+    // safe-area inset; <main> reserves 5.5rem plus the inset, so no list needs its own inset.
+    // The add button lives in the bar (no floating button above it).
     const shell = src("src/components/app-shell.tsx");
-    expect(shell).toMatch(/pb-\[max\(11rem,/);
-    expect(src("src/components/add-transaction-menu.tsx")).toContain(
-      "bottom-[calc(5rem+env(safe-area-inset-bottom))]",
-    );
+    expect(shell).toContain("pb-[calc(env(safe-area-inset-bottom)+5.5rem)]");
+    const bar = src("src/components/bottom-nav.tsx");
+    expect(bar).toContain("pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))]");
+    expect(bar).toContain("min-h-14");
+    expect(src("src/components/add-transaction-menu.tsx")).not.toContain("fixed bottom-");
   });
 });
 

@@ -341,9 +341,17 @@ monograms sit in rounded squares, never circles.
 
 ### Navigation
 
-- **Desktop:** top bar with wordmark, destinations, scope picker, search, add, theme.
-- **Phone:** bottom bar of icon plus label, five destinations and a central add button; the
-  current destination is ink and heavier, the others muted.
+- **Desktop and tablet (760px and up):** one top bar with wordmark, destinations, scope
+  picker, search, the assistant button, add and theme. It never wraps: the destinations fold
+  into a "More" menu by the bar's own width, not the window's (a docked assistant narrows the
+  bar), and from a 1200px window without the dock all of them fit. More also holds sign-out
+  and the version, so it is always present. The scope picker is the one item that truncates.
+- **Phone:** bottom bar of icon plus label: four destinations, the central add button, then
+  More holding the remaining destinations, sign-out and the version (five destinations plus
+  add plus More do not fit at 360px in Indonesian). The current destination is ink and
+  heavier, the others muted.
+- **Current destination:** marked `aria-current="page"`; when it is folded into More, the More
+  trigger carries the marker instead.
 
 ### Holdings map
 

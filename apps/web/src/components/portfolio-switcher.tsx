@@ -30,6 +30,12 @@ export const SCOPE_RESET_PARAMS = ["portfolio", "page"];
 
 const ONE_YEAR = 60 * 60 * 24 * 365;
 
+// The scope picker in the top bar: a 44px pill outlined in `line-strong` (DESIGN.md Switches
+// and pickers). It is the bar's one flexible item: capped by the bar's width (container
+// queries on its row) and truncating its label, so the bar never wraps.
+const SCOPE_PILL =
+  "inline-flex min-h-hit min-w-0 max-w-full items-center gap-2 rounded-pill py-1 pl-2.5 pr-3.5 text-body-sm font-semibold text-foreground shadow-[inset_0_0_0_1px_var(--line-strong)] tab:max-w-[12rem] @min-[72rem]:max-w-[16rem] @min-[90.75rem]:max-w-[20rem]";
+
 /**
  * Global scope selector shown in the app shell header. Three levels:
  * 1. "All portfolios" — the cross-portfolio aggregate (default).
@@ -117,25 +123,21 @@ export function PortfolioSwitcher({
   if (portfolios.length === 1 && holders.length === 0) {
     const only = portfolios[0];
     return (
-      <div
-        className="inline-flex max-w-full items-center gap-[9px] rounded-sm bg-background py-[7px] pl-2 pr-3.5 text-sm font-semibold text-foreground"
-        aria-label={t("label")}
-        title={portfolioLabel(only)}
-      >
-        <BrokerageIcon brokerage={only.brokerage} className="size-6 rounded-xs" />
-        <span className="truncate">{portfolioLabel(only)}</span>
+      <div className={SCOPE_PILL} aria-label={t("label")} title={portfolioLabel(only)}>
+        <BrokerageIcon brokerage={only.brokerage} className="size-6 shrink-0 rounded-xs" />
+        <span className="min-w-0 truncate">{portfolioLabel(only)}</span>
       </div>
     );
   }
 
-  // Reference desktop trigger: page-bg 10px-radius button, 600 14px, 24px icon chip,
-  // full descriptive label (`portLabelD`).
+  // The generic All / holder icons give way on phones so the label gets the room; a broker
+  // logo stays, since it is what tells two same-named portfolios apart.
   const triggerIcon = selectedHolder ? (
-    <Users className="size-4 shrink-0 text-muted-foreground" />
+    <Users className="size-4 shrink-0 text-muted-foreground max-tab:hidden" />
   ) : selectedPortfolio ? (
-    <BrokerageIcon brokerage={selectedPortfolio.brokerage} className="size-6 rounded-xs" />
+    <BrokerageIcon brokerage={selectedPortfolio.brokerage} className="size-6 shrink-0 rounded-xs" />
   ) : (
-    <Layers className="size-4 shrink-0 text-muted-foreground" />
+    <Layers className="size-4 shrink-0 text-muted-foreground max-tab:hidden" />
   );
   const triggerLabel = selectedHolder
     ? selectedHolder.name
@@ -147,10 +149,13 @@ export function PortfolioSwitcher({
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={t("label")}
-        className="inline-flex max-w-full items-center gap-[9px] rounded-sm bg-background py-[7px] pl-2 pr-3.5 text-sm font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className={cn(
+          SCOPE_PILL,
+          "cursor-pointer transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        )}
       >
         {triggerIcon}
-        <span className="truncate">{triggerLabel}</span>
+        <span className="min-w-0 truncate">{triggerLabel}</span>
         <ChevronDown className="size-3.5 shrink-0 text-text-2" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-w-[16rem]">

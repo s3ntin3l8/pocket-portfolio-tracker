@@ -179,10 +179,8 @@ describe("solid fill classes in source", () => {
   });
 
   it("the needs-review badges pair their fills with foreground tokens, not hard-coded white", () => {
-    for (const [file, code] of FILES([
-      "src/components/app-shell.tsx",
-      "src/components/bottom-nav.tsx",
-    ])) {
+    // One badge (`AnomalyBadge`) serves the top bar and the bottom bar.
+    for (const [file, code] of FILES(["src/components/frame-nav.tsx"])) {
       expect(code, file).toContain("bg-destructive-fill text-destructive-foreground");
       expect(code, file).toContain("bg-gold-fg text-warning-foreground");
       expect(code, file).not.toContain("text-white");
@@ -208,8 +206,8 @@ describe("solid fill classes in source", () => {
     expect(offenders).toEqual([]);
   });
 
-  // The logo mark (`bg-brand text-white` in brand.tsx) is exempt from WCAG 1.4.3 (logotype), so
-  // `bg-brand` is deliberately not part of this scan.
+  // A logo mark on `bg-brand` is exempt from WCAG 1.4.3 (logotype), so `bg-brand` is
+  // deliberately not part of this scan.
   it("no component pairs a brand fill with hard-coded white text", () => {
     const glob = [
       ...readdirSync(resolve(__dirname, "../src/components"), {

@@ -10,12 +10,10 @@ import {
   resolveSelection,
   loadMe,
   loadAccountHolders,
-  loadNetWorth,
   loadAnomalyBadge,
   getRawScope,
 } from "@/lib/server-api";
 import { qualifyingHolders, scopeToCookieValue } from "@/lib/portfolio-selection";
-import { formatNetWorth, formatPercent } from "@/lib/utils";
 import { getSessionState } from "@/lib/session-token";
 
 // Auth is enforced only once it's configured, so the design-system screens stay
@@ -63,11 +61,10 @@ export default async function AppLayout({
   }
 
   // A failed `me` lookup just hides the Admin nav item and skips the onboarding redirect.
-  const [selection, holders, me, netWorthResult, anomalyBadge] = await Promise.all([
+  const [selection, holders, me, anomalyBadge] = await Promise.all([
     resolveSelection(),
     loadAccountHolders(),
     loadMe(),
-    loadNetWorth(),
     loadAnomalyBadge(),
   ]);
 
@@ -88,32 +85,6 @@ export default async function AppLayout({
   }));
 
   const serverScope = scopeToCookieValue(await getRawScope());
-
-  // Sidebar net-worth footer (reference: always-visible, pinned bottom). Same scope
-  // (single-portfolio vs. aggregate) as everywhere else — resolved by `loadNetWorth`.
-  const netWorthSummary =
-    netWorthResult.status === "ok"
-      ? {
-          valueFormatted: formatNetWorth(
-            netWorthResult.data.netWorth,
-            netWorthResult.data.displayCurrency,
-            locale,
-          ),
-          allTimePct:
-            Number(netWorthResult.data.totalCost) > 0
-              ? Number(netWorthResult.data.totalUnrealizedPnL) /
-                Number(netWorthResult.data.totalCost)
-              : null,
-          allTimePctFormatted:
-            Number(netWorthResult.data.totalCost) > 0
-              ? formatPercent(
-                  Number(netWorthResult.data.totalUnrealizedPnL) /
-                    Number(netWorthResult.data.totalCost),
-                  locale,
-                )
-              : null,
-        }
-      : null;
 
   return (
     <>
@@ -144,7 +115,6 @@ export default async function AppLayout({
           selectedHolderId={selection.selectedHolderId}
           serverScope={serverScope}
           isAdmin={Boolean(me?.isAdmin)}
-          netWorthSummary={netWorthSummary}
           anomalyCount={anomalyBadge.count}
           anomalyError={anomalyBadge.hasError}
         >

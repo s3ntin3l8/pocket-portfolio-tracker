@@ -325,6 +325,13 @@
   /* One label style: uppercase, letter-spaced (buttons, switches, box and column headings). */
   --tracking-label: 0.08em;
 
+  /* DESIGN.md Layout: phone below 760px (`tab:` and up has the top bar instead of the bottom
+     bar), desktop from 1200px (`desk:`, for the page grids; the top bar's own overflow follows
+     its width through container queries, see `barTier`). In rem like Tailwind's own
+     breakpoints, so variant order stays sorted. */
+  --breakpoint-tab: 47.5rem;
+  --breakpoint-desk: 75rem;
+
   --shadow-card: var(--shadow-card);
   --shadow-hairline: var(--shadow-hairline);
   --shadow-modal: var(--shadow-modal);
