@@ -71,9 +71,8 @@ function CellText({
           thinPanel,
         )}
       >
-        <b className="font-semibold tracking-wide">{ticker}</b>
-        <span className="ml-auto">{value}</span>
-        <span>{gainText}</span>
+        <b className="font-semibold tracking-wide">{ticker}</b>{" "}
+        <span className="ml-auto">{value}</span> <span>{gainText}</span>
       </span>
     );
   }
@@ -85,9 +84,8 @@ function CellText({
           panel,
         )}
       >
-        <b className="col-span-2 truncate font-semibold tracking-wide">{ticker}</b>
-        <span>{value}</span>
-        <span className="text-right">{gainText}</span>
+        <b className="col-span-2 truncate font-semibold tracking-wide">{ticker}</b>{" "}
+        <span>{value}</span> <span className="text-right">{gainText}</span>
         {code && <DepotCode code={code} size="sm" className="absolute top-2.5 right-2" />}
       </span>
     );
@@ -103,13 +101,15 @@ function CellText({
     >
       <b className="truncate font-semibold tracking-wide" style={px(sizes.ticker)}>
         {ticker}
-      </b>
-      {tier === "full" && (
-        <span className="truncate text-body-sm opacity-85">{p.cash ? "" : p.name}</span>
+      </b>{" "}
+      {tier === "full" && !p.cash && (
+        <>
+          <span className="truncate text-body-sm opacity-85">{p.name}</span>{" "}
+        </>
       )}
       <span className="mt-auto truncate font-normal" style={px(sizes.value)}>
         {value}
-      </span>
+      </span>{" "}
       <span className="truncate" style={px(sizes.gain)}>
         {gainText}
       </span>
@@ -226,9 +226,9 @@ export const GroupLabel = forwardRef<
           <ChevronLeft className="size-4" aria-hidden />
           {text.t("all")}
         </span>
-      )}
+      )}{" "}
       {code && <DepotCode code={code} className="shrink-0" />}
-      <span className="min-w-0 truncate font-medium">{name}</span>
+      <span className="min-w-0 truncate font-medium">{name}</span>{" "}
       {box.width >= 150 && (
         <span className="ml-auto shrink-0 pl-1 text-muted-foreground tabular-nums">{subtotal}</span>
       )}
