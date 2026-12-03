@@ -116,7 +116,7 @@ export function registerHoldingsRoutes(app: FastifyInstance) {
       const id = request.userId;
       const { portfolioId } = request.params;
       const portfolio = request.portfolio;
-      const { summary, metaById, coreTxns, corporateActions } = await loadValuation(
+      const { summary, metaById, coreTxns, corporateActions, priceDates } = await loadValuation(
         app,
         portfolioId,
         portfolio.baseCurrency,
@@ -144,7 +144,7 @@ export function registerHoldingsRoutes(app: FastifyInstance) {
           ...h,
           instrument: metaById.get(h.instrumentId) ?? null,
           sparkline: spark.get(h.instrumentId),
-          ytdChangePct: ytdChangeFor(h, ytd),
+          ytdChangePct: ytdChangeFor(h, priceDates[h.instrumentId] ?? null, ytd),
         })),
         allocation,
         ...(Object.keys(drift).length > 0 ? { drift } : {}),

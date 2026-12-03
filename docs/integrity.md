@@ -70,32 +70,53 @@ artifact snapshot and its rebound chain as neutral instead of leaving a permanen
 since the last close before 1 January of the current year (UTC), split adjusted, in the
 instrument's own currency, as a **percent** serialized exactly like `dayChangePct` on the same
 row: a decimal string (`"25"` = +25%), `null` when unmeasured. Core (`yearToDateChange`, shared
-with the Insights movers) works in fractions; `ytdChangeFor` (`services/ytd-change.ts`) multiplies
-by 100 at the API boundary, the only place the unit changes. It is a price move, like `dayChangePct`, not the holder's money-weighted
-return, so it is the same for every depot that holds the instrument.
+with the Insights movers) works in fractions; `ytdChangeFor` (`services/ytd-change.ts`)
+multiplies by 100 at the API boundary, the only place the unit changes. It is a price move, like
+`dayChangePct`, not the holder's money-weighted return, so it is the same for every depot that
+holds the instrument.
 
-- Start: the latest stored close (`prices`) dated before 1 January, loaded for every instrument
-  of the request in one `DISTINCT ON` query (`services/ytd-change.ts`). End: the quote the row is
-  valued at.
-- Split adjustment: each price is divided by `splitAdjustmentFactor` at a date: the end price at
-  today, the start close at its own date (Insights takes the start factor at the period boundary,
-  1 January, so the two differ only for a split dated between that close and 1 January).
-  Splits and bonus issues are global rows, loaded once per request, so a split is applied once
-  even when several depots hold the instrument.
-- Null, never 0, when it cannot be measured: no close before 1 January (first priced during the
-  year), a stale end price (more than `MAX_PRICE_CARRY_FORWARD_DAYS` old; the valuation already
-  turns such a row into `valuedAtCost`), a row that is `valuedAtCost` or `fxMissing`, or a move
-  beyond `PERIOD_GAIN_MAX_PCT` / `PERIOD_LOSS_MAX_PCT`. A merged row's flags decide the merged
-  value and a depot row's flags decide that row's, so the two can differ.
+- **Start:** the latest stored close (`prices`) dated before 1 January, loaded for every
+  instrument of the request in one `DISTINCT ON` query.
+- **End:** the price the row is valued at, dated by the day that price belongs to. The valuation
+  reports that date (`Valuation.priceDates`) where it has one:
+  - a stored close the valuation carries forward (no live quote, the close at most
+    `MAX_PRICE_CARRY_FORWARD_DAYS` old): its own `prices.date`;
+  - a bond's manual price: its `manualPriceAt`, so one set more than the window ago is stale
+    and gives null (Insights instead treats a manual price as current).
+
+  A live quote is **undated**: some providers stamp it with its market time, but `last_prices`
+  stores only the fetch time, so a quote served from the cache has no date of its own, and a
+  freshly fetched quote is treated the same so the figure does not flip with cache state. A bond valued at par is undated too. An undated price
+  is measured as of today unless a split or bonus issue is dated after the instrument's last
+  known price date (its latest stored close on or before today, one more batched query) and on or
+  before today: whether the quote is in pre- or post-split terms is then unknown, and the figure
+  is null. On a merged `/networth` row the date comes from the same depot as its price (the last
+  depot with one, as `aggregatePortfolios` merges them).
+
+- **Split adjustment:** each price is divided by `splitAdjustmentFactor` at its own date: the
+  start close at its date, the end price at its date (today when undated). So a close carried
+  forward over a split stays in pre-split terms instead of reading as a fake move. Splits and
+  bonus issues are global rows, loaded once per request, so a split is applied once even when
+  several depots hold the instrument.
+- **Null, never 0,** when it cannot be measured: no close before 1 January (first priced during
+  the year), a stale end price, an undated price with a split after its last known date, a row
+  that is `valuedAtCost` or `fxMissing`, or a move beyond `PERIOD_GAIN_MAX_PCT` /
+  `PERIOD_LOSS_MAX_PCT`. A merged row's flags decide the merged value and a depot row's flags
+  decide that row's, so the two can differ.
 
 The calculation is `periodPriceChange` (`packages/core/src/period-change.ts`), the same function
 behind the Insights best and worst performers: the arithmetic, the staleness rule and the sanity
-gate are shared. The two figures still pick their start differently: Insights takes the latest
-close on or before the period boundary, so a close dated 1 January (crypto, gold) is its start,
-while `ytdChangePct` takes the last close strictly before 1 January. For such an instrument the
-Insights year mover and `ytdChangePct` can differ; Insights is unchanged on purpose. The `ytd`
-ledger covers it, including a split during the year, an instrument first priced in March, a stale
-feed, a gate failure and a missing FX rate. Ledgers can seed stored closes through `prices`.
+gate are shared. The Insights movers keep their own inputs, so the two figures can differ:
+
+- Insights takes the latest close on or before the period boundary, so a close dated 1 January
+  (crypto, gold) is its start; `ytdChangePct` takes the last close strictly before 1 January.
+- Insights takes the start split factor at the boundary and the end factor at the period end
+  (`endFactorDate`), even for a close carried forward over a split (#1334).
+
+The `ytd` ledger covers it: a split during the year held in two depots, an instrument first priced
+in March, a stale feed, a gate failure, a missing FX rate, a split inside a silent-feed window, an
+undated quote with a split after the last close, and a merged row that disagrees with a depot row.
+Ledgers can seed stored closes through `prices`.
 
 Adding a ledger: create `ledgers/<name>.ts` exporting the `Ledger` and its expected figures,
 assert them in `golden.test.ts`, and add it to `ledgers/index.ts` so the invariant suite and

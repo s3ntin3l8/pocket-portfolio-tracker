@@ -21,7 +21,7 @@ import { deTaxPots, deTaxPotsExpected } from "./ledgers/de-tax-pots.js";
 import { history, historyExpected } from "./ledgers/history.js";
 import { twrVPair, twrVPairExpected } from "./ledgers/twr-v-pair.js";
 import { income, incomeExpected } from "./ledgers/income.js";
-import { ytd, ytdExpected } from "./ledgers/ytd.js";
+import { ytd, ytdExpected, ytdExpectedByDepot } from "./ledgers/ytd.js";
 import { merger, mergerExpected } from "./ledgers/merger.js";
 import { mixedBoundary, mixedBoundaryExpected } from "./ledgers/mixed-boundary.js";
 import { deTaxSlice, deTaxSliceExpected } from "./ledgers/de-tax-slice.js";
@@ -635,19 +635,24 @@ describe("ytd", () => {
     expect(byKey(nw.holdings)).toEqual(ytdExpected);
   });
 
-  it("each depot row carries the same price move as the merged row", async () => {
+  it("each depot row carries its own hand-derived value", async () => {
     const nw = await get(l, "/networth");
     const depots = new Map<string, { holdings: Row[] }>(
       nw.byPortfolio.map((p: { portfolioId: string; holdings: Row[] }) => [p.portfolioId, p]),
     );
     const a = byKey(depots.get(l.portfolioIds.a!)!.holdings);
     const b = byKey(depots.get(l.portfolioIds.b!)!.holdings);
-    expect(a).toEqual({ aaa: "25", spl: "50", mar: null, big: null });
-    expect(b).toEqual({ spl: "50", noq: null, chf: null });
+    expect(a).toEqual(ytdExpectedByDepot.a);
+    expect(b).toEqual(ytdExpectedByDepot.b);
+    // A merged row and its depot rows can disagree: depot a's priced row has a value while the
+    // merged row, OR-merged fxMissing from depot b, is null.
+    expect(a.dual).toBe("25");
+    expect(b.dual).toBeNull();
+    expect(byKey(nw.holdings).dual).toBeNull();
   });
 
   it("/portfolios/:id/summary rows carry it too", async () => {
     const s = await get(l, `/portfolios/${l.portfolioIds.b}/summary`);
-    expect(byKey(s.holdings)).toEqual({ spl: "50", noq: null, chf: null });
+    expect(byKey(s.holdings)).toEqual(ytdExpectedByDepot.b);
   });
 });

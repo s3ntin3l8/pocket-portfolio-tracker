@@ -1,6 +1,6 @@
 export type { Decimal } from "decimal.js";
 export { D, ZERO } from "./decimal.js";
-export { toDateKey, toMonthKey } from "./date-utils.js";
+export { toDateKey, toMonthKey, daysBetweenKeys } from "./date-utils.js";
 export * from "./types.js";
 export {
   computeHoldings,

@@ -1205,10 +1205,12 @@ export interface HoldingValuation extends Holding {
   /**
    * The instrument's price change since the last close before 1 January, split adjusted, in its
    * own currency, as a percent (decimal string, "25" = +25%), the same unit and serialization as
-   * `dayChangePct`. A price move, the same for every depot, not the holder's return. Null, never 0, when it
-   * cannot be measured: no close before 1 January (first priced during the year), the row is
-   * `valuedAtCost` (no usable or only a stale price) or `fxMissing`, or the move fails the
-   * period sanity gate.
+   * `dayChangePct`. A price move, the same for every depot, not the holder's return. The end
+   * price is split adjusted at the day it belongs to (a close carried forward keeps its own
+   * date; a live quote counts as today). Null, never 0, when it cannot be measured: no close
+   * before 1 January (first priced during the year), the row is `valuedAtCost` or `fxMissing`, a
+   * stale end price, a live quote with a split after the last stored close, or the move fails
+   * the period sanity gate.
    */
   ytdChangePct: string | null;
   instrument: InstrumentMeta | null;

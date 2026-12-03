@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { periodPriceChange, yearToDateChange, type CorporateAction } from "../src/index.js";
+import {
+  daysBetweenKeys,
+  periodPriceChange,
+  yearToDateChange,
+  type CorporateAction,
+} from "../src/index.js";
 
 const split = (ratio: string, exDate: string, type: CorporateAction["type"] = "split") => ({
   instrumentId: "x",
@@ -36,6 +41,24 @@ describe("periodPriceChange", () => {
         end: { close: "75", date: "2026-06-29" },
       }),
     ).toEqual({ ok: true, pct: 0.5 });
+  });
+
+  it("takes the end factor at the end price's own date, so a close before a split stays pre-split", () => {
+    // 2:1 split ex 2026-06-27; last close 50 on 2026-06-25 (pre-split terms). Start factor at
+    // 2025-12-30 = 2, end factor at 2026-06-25 = 2: (50 / 2) / (100 / 2) − 1 = −0.5.
+    const input = {
+      ...base,
+      corporateActions: [split("2", "2026-06-27")],
+      start: { close: "100", date: "2025-12-30" },
+      end: { close: "50", date: "2026-06-25" },
+    };
+    expect(periodPriceChange(input)).toEqual({ ok: true, pct: -0.5 });
+    // An explicit end-factor date (the Insights convention, #1334) divides by 1 at asOf instead:
+    // 50 / (100 / 2) − 1 = 0.
+    expect(periodPriceChange({ ...input, endFactorDate: "2026-06-30" })).toEqual({
+      ok: true,
+      pct: 0,
+    });
   });
 
   it("adjusts for a bonus issue by 1 + ratio, and ignores other action types", () => {
@@ -144,5 +167,14 @@ describe("yearToDateChange", () => {
 
   it("is a real 0 for an unchanged price", () => {
     expect(yearToDateChange({ ...base, start: { close: "100", date: "2025-12-30" }, end })).toBe(0);
+  });
+});
+
+describe("daysBetweenKeys", () => {
+  it("is the signed whole-day distance between two date keys", () => {
+    expect(daysBetweenKeys("2026-06-20", "2026-06-30")).toBe(10);
+    expect(daysBetweenKeys("2026-06-30", "2026-06-20")).toBe(-10);
+    expect(daysBetweenKeys("2025-12-31", "2026-01-01")).toBe(1);
+    expect(daysBetweenKeys("2026-03-28", "2026-03-30")).toBe(2);
   });
 });

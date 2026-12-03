@@ -1,6 +1,7 @@
 import { Decimal } from "decimal.js";
 import type { CorporateAction } from "./types.js";
 import { splitAdjustmentFactor } from "./twr.js";
+import { daysBetweenKeys } from "./date-utils.js";
 import {
   MAX_PRICE_CARRY_FORWARD_DAYS,
   PERIOD_GAIN_MAX_PCT,
@@ -17,11 +18,20 @@ export interface PeriodPriceChangeInput {
   instrumentId: string;
   /** The period's opening price. The start split factor is taken at `start.date`. */
   start: DatedPrice | null;
-  /** The closing price. Stale when `asOf − end.date` exceeds the carry-forward window. */
+  /**
+   * The closing price, dated by the day the price belongs to. Stale when `asOf − end.date`
+   * exceeds the carry-forward window.
+   */
   end: DatedPrice | null;
+  /**
+   * The date the end split factor is taken at. Defaults to `end.date`: a close carried forward
+   * from before a split is still in pre-split terms. The Insights movers pass the period end
+   * (`asOf`), their long-standing convention (#1334).
+   */
+  endFactorDate?: string;
   /** Splits and bonus issues (other action types do not adjust the price). */
   corporateActions: CorporateAction[];
-  /** YYYY-MM-DD the move is measured up to; the end split factor is taken here. */
+  /** YYYY-MM-DD the move is measured up to. */
   asOf: string;
 }
 
@@ -37,21 +47,13 @@ export type PeriodPriceChange =
   | { ok: false; reason: "missing" | "stale" | "invalid" }
   | { ok: false; reason: "implausible"; pct: number };
 
-/** Whole days between two YYYY-MM-DD date keys (b − a). */
-function daysBetween(a: string, b: string): number {
-  const msPerDay = 24 * 60 * 60 * 1000;
-  return Math.round(
-    (new Date(`${b}T00:00:00Z`).getTime() - new Date(`${a}T00:00:00Z`).getTime()) / msPerDay,
-  );
-}
-
 /**
  * An instrument's split-adjusted price move from `start` to `end`, as a fraction (0.25 = +25%),
  * in the instrument's own currency. A price move, not a holder's return: it is the same for every
  * depot holding the instrument.
  *
  * Each price is divided by `splitAdjustmentFactor` at its own point in time (the start price at
- * `start.date`, the end price at `asOf`), so a 4:1 split during the period does not read as a
+ * `start.date`, the end price at `endFactorDate`, by default its own date), so a 4:1 split during the period does not read as a
  * −75% move. Moves beyond `PERIOD_GAIN_MAX_PCT` / `PERIOD_LOSS_MAX_PCT` are rejected as data
  * artifacts (a missing split, a unit mismatch), never clamped.
  *
@@ -62,11 +64,15 @@ function daysBetween(a: string, b: string): number {
 export function periodPriceChange(input: PeriodPriceChangeInput): PeriodPriceChange {
   const { start, end, instrumentId, corporateActions, asOf } = input;
   if (!start || !end || new Decimal(start.close).lte(0)) return { ok: false, reason: "missing" };
-  if (daysBetween(end.date, asOf) > MAX_PRICE_CARRY_FORWARD_DAYS) {
+  if (daysBetweenKeys(end.date, asOf) > MAX_PRICE_CARRY_FORWARD_DAYS) {
     return { ok: false, reason: "stale" };
   }
   const saStart = splitAdjustmentFactor(corporateActions, instrumentId, start.date);
-  const saEnd = splitAdjustmentFactor(corporateActions, instrumentId, asOf);
+  const saEnd = splitAdjustmentFactor(
+    corporateActions,
+    instrumentId,
+    input.endFactorDate ?? end.date,
+  );
   if (saStart.isZero() || saEnd.isZero()) return { ok: false, reason: "invalid" };
   const adjustedStart = new Decimal(start.close).div(saStart);
   const adjustedEnd = new Decimal(end.close).div(saEnd);

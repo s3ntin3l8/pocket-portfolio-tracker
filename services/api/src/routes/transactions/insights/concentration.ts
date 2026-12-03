@@ -10,17 +10,10 @@ import {
   toDateKey,
   MAX_PRICE_CARRY_FORWARD_DAYS,
   fxAvailable,
+  daysBetweenKeys,
 } from "@portfolio/core";
 import { toCoreTxns } from "../../../services/tx-core.js";
 import { getFxRatesForDates, makeFxRateFn, type FxProvider } from "../../../services/fx.js";
-
-/** Whole days between two YYYY-MM-DD date keys (b − a). */
-function daysBetween(a: string, b: string): number {
-  const msPerDay = 24 * 60 * 60 * 1000;
-  return Math.round(
-    (new Date(`${b}T00:00:00Z`).getTime() - new Date(`${a}T00:00:00Z`).getTime()) / msPerDay,
-  );
-}
 
 export interface PeriodMoverResult {
   instrumentId: string;
@@ -181,7 +174,7 @@ export async function computeConcentrationSection(
     // period-movers' END lookup below.
     const latestDate = dates[dates.length - 1];
     const isStaleAsOfLatest = (priceDate: string): boolean =>
-      daysBetween(priceDate, latestDate) > MAX_PRICE_CARRY_FORWARD_DAYS;
+      daysBetweenKeys(priceDate, latestDate) > MAX_PRICE_CARRY_FORWARD_DAYS;
 
     // Holdings are computed PER PORTFOLIO and their quantities summed per instrument —
     // never by pooling every portfolio's transactions into one computeHoldings call. The
@@ -303,6 +296,8 @@ export async function computeConcentrationSection(
             : null,
           corporateActions: corpActions,
           asOf: latestDate,
+          // The end split factor at the period end, not at the close's own date (#1334).
+          endFactorDate: latestDate,
         });
         if (!move.ok) {
           if (move.reason === "stale") staleSkipped++;
