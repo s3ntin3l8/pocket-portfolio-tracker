@@ -1,4 +1,3 @@
-import { tintStyle } from "@/lib/tint";
 import {
   ScanLine,
   FileSpreadsheet,
@@ -67,23 +66,6 @@ export const KIND_ICON: Record<
   roundup: { icon: PiggyBank, tone: "success" },
   crypto_bonus: { icon: Sparkles, tone: "violet" },
   reinvestment: { icon: RefreshCw, tone: "success" },
-};
-
-export const TYPE_TONE_CLASSES = {
-  success: "bg-success/10 text-success-strong",
-  destructive: "bg-destructive/10 text-destructive-strong",
-  warning: "bg-warning/10 text-warn-strong",
-  violet: "bg-violet/15 text-violet",
-  teal: "bg-chart-3/15 text-chart-3",
-} as const;
-
-export const SRC_TONES: Record<string, React.CSSProperties> = {
-  csv: tintStyle("teal"),
-  pdf: tintStyle("destructive"),
-  screenshot: tintStyle("violet"),
-  pytr: tintStyle("teal"),
-  ibkr: tintStyle("teal"),
-  manual: { background: "var(--border)", color: "var(--text-mute)" },
 };
 
 export function sourceTypesFor(tx: TxRow): string[] {

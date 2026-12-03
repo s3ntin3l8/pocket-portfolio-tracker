@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, usePathname } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
-import { formatMoneyCompact } from "@/lib/utils";
+import { formatMoney } from "@/lib/utils";
 import { useApiClient } from "@/lib/api";
 import {
+  barPct,
   computeAllBanner,
   computeIncomeBanner,
   computeTradeBanner,
@@ -100,10 +101,23 @@ export function useTransactionBanners(
   const allBanner = useMemo(() => {
     if (activeBannerMode !== "all") return null;
     if (summary) {
-      const money = (n: number) => formatMoneyCompact(n, scopeCurrency, locale);
+      const money = (n: number) => formatMoney(n, scopeCurrency, locale);
       const investedTotal = Number(summary.totalInvested ?? 0);
       const proceedsTotal = Number(summary.totalProceeds ?? 0);
       const incomeTotal = Number(summary.totalIncome ?? 0);
+      const max = Math.max(investedTotal, proceedsTotal, incomeTotal, 1);
+      // The cash-flow mix of the same three server totals (a null total has no share).
+      const mixRow = (label: string, total: string | null, n: number) =>
+        total
+          ? [
+              {
+                label,
+                value: money(n),
+                amount: n,
+                pct: barPct(n, max),
+              },
+            ]
+          : [];
       return {
         currency: scopeCurrency,
         tiles: [
@@ -130,7 +144,11 @@ export function useTransactionBanners(
             tone: "neutral" as const,
           },
         ],
-        mix: [],
+        mix: [
+          ...mixRow(tBanner("buys"), summary.totalInvested, investedTotal),
+          ...mixRow(tBanner("sells"), summary.totalProceeds, proceedsTotal),
+          ...mixRow(tBanner("income"), summary.totalIncome, incomeTotal),
+        ],
       };
     }
     return computeAllBanner(rows, scopeCurrency, locale, {
@@ -163,7 +181,7 @@ export function useTransactionBanners(
     if (summary) {
       const total = activeBannerMode === "buy" ? summary.totalInvested : summary.totalProceeds;
       if (!total) return null;
-      const money = (n: number) => formatMoneyCompact(n, scopeCurrency, locale);
+      const money = (n: number) => formatMoney(n, scopeCurrency, locale);
       // avg and bySymbol reflect only the currently-loaded page, not the
       // full transaction set — the summary total above is cross-page accurate,
       // but the server doesn't provide per-symbol aggregation or avg to match.

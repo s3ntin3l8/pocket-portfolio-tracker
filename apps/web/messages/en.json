@@ -1719,7 +1719,9 @@
       "chipIncome": "Income",
       "chipIssues": "Needs review · {count}",
       "allTime": "All time",
-      "incomeBasis": "Dividends, coupons, interest and broker bonuses, net of fees and tax rows"
+      "incomeBasis": "Dividends, coupons, interest and broker bonuses, net of fees and tax rows",
+      "summary": "Summary",
+      "listLabel": "Transactions"
     },
     "transactionCol": "Transaction",
     "price": "Price",

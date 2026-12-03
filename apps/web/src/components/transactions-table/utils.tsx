@@ -2,14 +2,7 @@ import { cashFlow } from "@portfolio/core";
 import type { CoreTransaction } from "@portfolio/core";
 import { cn } from "@/lib/utils";
 import type { ColDef } from "@/lib/table-sort";
-import {
-  type TxRow,
-  TYPE_ICON,
-  KIND_ICON,
-  TYPE_TONE_CLASSES,
-  SRC_TONES,
-  sourceTypesFor,
-} from "./types";
+import { type TxRow, TYPE_ICON, KIND_ICON, sourceTypesFor } from "./types";
 
 export type { TxRow };
 
@@ -29,7 +22,7 @@ export function SourceChips({
       {sourceTypesFor(tx).map((type) => {
         const key = `sources.${type}`;
         return (
-          <span key={type} className={chipClassName} style={SRC_TONES[type] ?? SRC_TONES.manual}>
+          <span key={type} className={chipClassName}>
             {t.has && !t.has(key) ? t("sourcesOther") : t(key)}
           </span>
         );
@@ -53,13 +46,13 @@ export function TypeIconChip({
   return (
     <span
       className={cn(
-        "inline-flex size-9 shrink-0 items-center justify-center rounded-sm",
-        TYPE_TONE_CLASSES[entry.tone],
+        // Neutral (DESIGN.md "The Two Jobs Rule"): the icon's shape carries the type.
+        "inline-flex size-9 shrink-0 items-center justify-center rounded-tile bg-card-2 text-foreground",
         className,
       )}
       aria-hidden
     >
-      <Icon className="size-[18px]" strokeWidth={2.2} />
+      <Icon className="size-[18px]" strokeWidth={1.8} />
     </span>
   );
 }

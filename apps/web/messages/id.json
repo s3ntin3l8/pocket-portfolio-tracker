@@ -1719,7 +1719,9 @@
       "chipIncome": "Pendapatan",
       "chipIssues": "Perlu ditinjau · {count}",
       "allTime": "Sepanjang waktu",
-      "incomeBasis": "Dividen, kupon, bunga, dan bonus broker, setelah biaya dan baris pajak"
+      "incomeBasis": "Dividen, kupon, bunga, dan bonus broker, setelah biaya dan baris pajak",
+      "summary": "Ringkasan",
+      "listLabel": "Transaksi"
     },
     "transactionCol": "Transaksi",
     "price": "Harga",

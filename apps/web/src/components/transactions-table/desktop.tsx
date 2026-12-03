@@ -1,9 +1,8 @@
 "use client";
 
-import { Card } from "@/components/ui/card";
 import { Fragment } from "react";
 import { useTranslations, useLocale } from "next-intl";
-import { AlertCircle, AlertTriangle, ChevronRight, ListChecks } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -14,10 +13,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { SortableTableHead } from "@/components/ui/sortable-table-head";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ScopeLink } from "@/components/scope-link";
-import { cn, formatMoney, anomalyLabel, type AnomalyTranslator } from "@/lib/utils";
+import { cn, formatMoney } from "@/lib/utils";
+import type { DepotCode as DepotCodeValue } from "@/lib/holdings-map/depot-code";
 import { TxRow, KIND_ICON } from "./types";
 import {
   SourceChips,
@@ -26,10 +25,25 @@ import {
   rowQuantityDisplay,
   rowPerShareDisplay,
 } from "./utils";
+import { DepotName, TxFlags } from "./row-parts";
 import type { Anomaly } from "@portfolio/api-client";
 import { Checkbox } from "@/components/ui/checkbox";
-import { InfoTip } from "@/components/ui/tooltip";
 
+/** A 20px checkbox whose hit area reaches 44px (an inset-free pseudo element around it). */
+export const ROW_CHECKBOX = "relative size-5 before:absolute before:-inset-3 before:content-['']";
+
+/** Outlined source pill (DESIGN.md: no tinted chips). */
+export const SOURCE_CHIP =
+  "inline-flex items-center whitespace-nowrap rounded-pill px-2 text-micro font-medium text-muted-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]";
+
+/**
+ * The desktop ledger, from a 1152px content width (the phone list below that). Grouped by
+ * month while sorted by date; columns: date, type and instrument, portfolio (with its depot
+ * code, in multi-portfolio scopes), quantity, price, tax, source, amount. Every column still
+ * sorts. The row's detail button and the selection checkbox share one column: selection mode
+ * (entered from the toolbar's "select rows" button) swaps the one for the other, so the table
+ * keeps its width and still fits a 1200px window in Indonesian.
+ */
 export function DesktopTable({
   rows,
   selectionMode,
@@ -39,6 +53,7 @@ export function DesktopTable({
   sortDir,
   onToggleSort,
   showPortfolio,
+  depotCodes,
   groupByMonth,
   colSpan,
   monthFmt,
@@ -47,7 +62,6 @@ export function DesktopTable({
   onToggle,
   onToggleAll,
   selectState,
-  onEnterSelectionMode,
   hasActiveFilter,
   showEmpty,
   onHeaderPinChange,
@@ -60,6 +74,8 @@ export function DesktopTable({
   sortDir: "asc" | "desc";
   onToggleSort: (key: string) => void;
   showPortfolio: boolean;
+  /** Depot code per portfolio id; empty when the portfolio list carries no code fields. */
+  depotCodes?: Map<string, DepotCodeValue>;
   groupByMonth: boolean;
   colSpan: number;
   monthFmt: Intl.DateTimeFormat;
@@ -74,7 +90,6 @@ export function DesktopTable({
   onToggleAll: () => void;
   /** Header checkbox state: `"indeterminate"` when only some visible rows are selected. */
   selectState: boolean | "indeterminate";
-  onEnterSelectionMode: () => void;
   hasActiveFilter: boolean;
   showEmpty: boolean;
   /** Reports whether the sticky table header is currently pinned (the table fits its column). */
@@ -84,7 +99,6 @@ export function DesktopTable({
   const tb = useTranslations("Transactions.batch");
   const tt = useTranslations("TxType");
   const tm = useTranslations("Manage");
-  const ta = useTranslations("Anomalies");
   const locale = useLocale();
   const m = (n: number, currency: string) => formatMoney(n, currency, locale);
   const rowDate = (iso: string) => {
@@ -93,32 +107,25 @@ export function DesktopTable({
   };
 
   return (
-    <Card className="hidden lg:block">
-      <Table stickyHeader caption={t("title")} onStickyChange={onHeaderPinChange}>
+    <div className="hidden @6xl:block">
+      <Table
+        stickyHeader
+        caption={t("title")}
+        onStickyChange={onHeaderPinChange}
+        className="[&_td]:px-2.5 [&_th]:px-2.5 [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-label"
+      >
         <TableHeader>
           <TableRow>
-            <TableHead className="w-16">
-              {selectionMode ? (
+            {selectionMode && (
+              <TableHead className="w-12 pr-0">
                 <Checkbox
-                  className="size-4"
+                  className={ROW_CHECKBOX}
                   aria-label={tb("selectAll")}
                   checked={selectState}
                   onCheckedChange={() => onToggleAll()}
                 />
-              ) : (
-                <InfoTip label={tb("selectRows")}>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-6"
-                    aria-label={tb("selectRows")}
-                    onClick={onEnterSelectionMode}
-                  >
-                    <ListChecks className="size-4" />
-                  </Button>
-                </InfoTip>
-              )}
-            </TableHead>
+              </TableHead>
+            )}
             <SortableTableHead
               colKey="date"
               sortKey={sortKey}
@@ -134,15 +141,6 @@ export function DesktopTable({
               onToggle={onToggleSort}
             >
               {t("transactionCol")}
-            </SortableTableHead>
-            <SortableTableHead
-              colKey="netAmount"
-              sortKey={sortKey}
-              sortDir={sortDir}
-              onToggle={onToggleSort}
-              align="right"
-            >
-              {t("amount")}
             </SortableTableHead>
             {showPortfolio && (
               <SortableTableHead
@@ -189,6 +187,15 @@ export function DesktopTable({
             >
               {t("source")}
             </SortableTableHead>
+            <SortableTableHead
+              colKey="netAmount"
+              sortKey={sortKey}
+              sortDir={sortDir}
+              onToggle={onToggleSort}
+              align="right"
+            >
+              {t("amount")}
+            </SortableTableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -206,7 +213,7 @@ export function DesktopTable({
                   <tr role="presentation">
                     <td
                       colSpan={colSpan}
-                      className="bg-card-2 px-[22px] py-[9px] text-micro font-bold uppercase tracking-label text-text-2"
+                      className="bg-card-2 px-5 py-2.5 text-body font-medium text-foreground"
                     >
                       {monthFmt.format(new Date(tx.executedAt))}
                     </td>
@@ -214,23 +221,26 @@ export function DesktopTable({
                 )}
                 <TableRow
                   data-state={isSelected ? "selected" : undefined}
-                  className={`select-none ${status === "archived" ? "opacity-50" : ""} ${
-                    status === "draft" ? "bg-warning/5" : ""
-                  }`}
+                  className={cn(
+                    // Rows stay compact: the 44px controls set the height, not padding on top.
+                    "select-none [&>td]:py-1.5",
+                    status === "archived" && "opacity-50",
+                    status === "draft" && "bg-muted/40",
+                  )}
                   {...longPressHandlers(tx.id)}
                 >
-                  <TableCell className="w-16">
-                    {selectionMode && (
+                  {selectionMode && (
+                    <TableCell className="w-12 pr-0">
                       <Checkbox
-                        className="size-4"
+                        className={ROW_CHECKBOX}
                         aria-label={tb("selectRow")}
                         checked={isSelected}
                         onCheckedChange={() => onToggle(tx.id)}
                         onClick={(e) => e.stopPropagation()}
                       />
-                    )}
-                  </TableCell>
-                  <TableCell className="tabular whitespace-nowrap text-xs font-semibold text-text-2">
+                    </TableCell>
+                  )}
+                  <TableCell className="tabular whitespace-nowrap text-body-sm text-muted-foreground">
                     {rowDate(tx.executedAt)}
                   </TableCell>
                   <TableCell>
@@ -238,7 +248,7 @@ export function DesktopTable({
                       <TypeIconChip type={tx.type} kind={tx.kind} />
                       <div className="min-w-0">
                         <div className="flex min-w-0 items-center gap-[7px]">
-                          <span className="truncate text-sm font-bold">
+                          <span className="truncate text-body font-medium">
                             {tx.kind && KIND_ICON[tx.kind] ? tt(tx.kind) : tt(tx.type)}
                             {tx.instrument?.symbol ? " · " : ""}
                             {tx.instrumentId && tx.instrument?.symbol ? (
@@ -253,90 +263,60 @@ export function DesktopTable({
                               (tx.instrument?.symbol ?? "")
                             )}
                           </span>
-                          {anomaly && (
-                            <InfoTip
-                              label={anomalyLabel(anomaly, ta as AnomalyTranslator, locale)}
-                              focusable
-                            >
-                              <span
-                                aria-label={anomalyLabel(anomaly, ta as AnomalyTranslator, locale)}
-                              >
-                                {anomaly.severity === "error" ? (
-                                  <AlertCircle className="size-3.5 shrink-0 text-destructive" />
-                                ) : (
-                                  <AlertTriangle className="size-3.5 shrink-0 text-warning" />
-                                )}
-                              </span>
-                            </InfoTip>
-                          )}
-                          {status === "draft" && (
-                            <Badge variant="outline" className="border-warning/50 text-warning">
-                              {tm("status.badgeDraft")}
-                            </Badge>
-                          )}
-                          {status === "draft" && tx.needsReview && (
-                            <InfoTip label={tm("status.needsReview")} focusable>
-                              <span
-                                className="inline-flex items-center"
-
-                                aria-label={tm("status.needsReview")}
-                              >
-                                <AlertTriangle className="size-3.5 text-warning" />
-                              </span>
-                            </InfoTip>
-                          )}
-                          {status === "archived" && (
-                            <Badge variant="outline">{tm("status.badgeArchived")}</Badge>
-                          )}
-                          {status === "cash_neutral" && (
-                            <Badge variant="outline">{tm("status.badgeCashNeutral")}</Badge>
-                          )}
+                          <TxFlags tx={tx} anomaly={anomaly} />
                         </div>
-                        <div className="truncate text-xs font-medium text-text-2">
+                        <div className="truncate text-body-sm text-muted-foreground">
                           {tx.instrument?.displayName ?? tx.instrument?.name ?? t("cashLabel")}
                         </div>
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell className={cn(TABLE_VALUE_STRONG, netAmount > 0 && "text-success")}>
-                    {m(netAmount, tx.currency)}
-                  </TableCell>
                   {showPortfolio && (
-                    <TableCell className="text-xs font-medium text-text-2">
-                      {tx.portfolioName ?? "—"}
+                    <TableCell className="max-w-52 text-body-sm">
+                      {tx.portfolioName ? (
+                        <DepotName name={tx.portfolioName} code={depotCodes?.get(tx.portfolioId)} />
+                      ) : (
+                        "—"
+                      )}
                     </TableCell>
                   )}
-                  <TableCell numeric className="text-body-sm font-semibold text-text-2">
+                  <TableCell numeric className="text-body-sm text-muted-foreground">
                     {Number(tx.quantity) || rowQuantityDisplay(tx) || "—"}
                   </TableCell>
-                  <TableCell numeric className="text-body-sm font-semibold">
+                  <TableCell numeric className="text-body-sm">
                     {Number(tx.quantity) > 0
                       ? m(Number(tx.price), tx.currency)
                       : (rowPerShareDisplay(tx, m) ?? "—")}
                   </TableCell>
-                  <TableCell numeric className="text-body-sm font-semibold text-text-2">
+                  <TableCell numeric className="text-body-sm text-muted-foreground">
                     {tx.tax != null && Number(tx.tax) !== 0 ? m(Number(tx.tax), tx.currency) : "—"}
                   </TableCell>
                   <TableCell>
                     <div className="flex flex-wrap items-center gap-1">
-                      <SourceChips
-                        tx={tx}
-                        t={t}
-                        chipClassName="inline-flex items-center whitespace-nowrap rounded-xs px-2 py-[3px] text-micro font-bold uppercase"
-                      />
+                      <SourceChips tx={tx} t={t} chipClassName={SOURCE_CHIP} />
                     </div>
                   </TableCell>
-                  <TableCell className="w-10 pr-2 text-right">
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="size-7"
-                      aria-label={tm("viewDetails")}
-                      onClick={() => onRowActivate(tx)}
-                    >
-                      <ChevronRight className="size-4" />
-                    </Button>
+                  <TableCell
+                    className={cn(
+                      TABLE_VALUE_STRONG,
+                      "text-body font-medium",
+                      netAmount > 0 && "text-success",
+                    )}
+                  >
+                    {m(netAmount, tx.currency)}
                   </TableCell>
+                  {!selectionMode && (
+                    <TableCell className="w-12 pl-0 pr-1 text-right">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={tm("viewDetails")}
+                        onClick={() => onRowActivate(tx)}
+                      >
+                        <ChevronRight className="size-4" />
+                      </Button>
+                    </TableCell>
+                  )}
                 </TableRow>
               </Fragment>
             );
@@ -353,6 +333,6 @@ export function DesktopTable({
           )}
         </TableBody>
       </Table>
-    </Card>
+    </div>
   );
 }

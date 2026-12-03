@@ -102,10 +102,13 @@ describe("tables never clip silently (audit G5)", () => {
 });
 
 describe("list/table breakpoint and bottom-bar clearance (audit G5)", () => {
-  it("Activity's list switches to the table at lg, not md", () => {
+  it("Activity's list switches to the table by its container width (1152px), not the window", () => {
     const { container } = wrap(
       <MobileView
-        dayGroups={[]}
+        rows={[]}
+        monthFmt={new Intl.DateTimeFormat("en", { month: "long", year: "numeric" })}
+        groupByMonth
+        showPortfolio={false}
         selectionMode={false}
         selected={new Set()}
         anomalyByTxId={new Map()}
@@ -121,7 +124,9 @@ describe("list/table breakpoint and bottom-bar clearance (audit G5)", () => {
       />,
     );
     const list = container.firstElementChild!;
-    expect(list.className).toContain("lg:hidden");
+    // A container query: the docked assistant narrows the page without changing the window.
+    expect(list.className).toContain("@6xl:hidden");
+    expect(src("src/components/transactions-table/desktop.tsx")).toContain("hidden @6xl:block");
   });
 
   it("Holdings' list shows below lg; the six-column table only shows from lg", () => {
@@ -212,7 +217,7 @@ describe("Table stickyHeader", () => {
   });
 
   it("is opted into by the Activity and Trades desktop tables", () => {
-    expect(src("src/components/transactions-table/desktop.tsx")).toContain("<Table stickyHeader");
+    expect(src("src/components/transactions-table/desktop.tsx")).toMatch(/<Table\s+stickyHeader/);
     expect(src("src/components/trades-table.tsx")).toContain("<Table stickyHeader");
   });
 });
