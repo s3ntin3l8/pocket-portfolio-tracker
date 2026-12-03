@@ -84,7 +84,7 @@ export const DatePicker = React.forwardRef<HTMLInputElement, DatePickerProps>(fu
         onClick={open}
         className={cn(
           // text-base (16px) on mobile avoids iOS/Android zoom-on-focus; text-sm from sm: up.
-          "flex w-full items-center justify-between gap-2 rounded-md border border-border bg-card px-3.5 py-[13px] text-base font-medium transition-colors focus-visible:outline-none focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm",
+          "flex w-full items-center justify-between gap-2 rounded-pill border border-transparent bg-card px-4 min-h-hit text-base font-medium shadow-[inset_0_0_0_1px_var(--line-strong)] aria-invalid:shadow-[inset_0_0_0_2px_var(--destructive)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm",
           !formatted && "text-text-2",
           className,
         )}

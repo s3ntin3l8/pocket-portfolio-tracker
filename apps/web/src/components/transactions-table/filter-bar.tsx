@@ -135,8 +135,8 @@ export function FilterBar({
           className={cn(
             "flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-ring md:hidden",
             activeFilterCount > 0
-              ? "border-pill bg-pill text-white"
-              : "border-border bg-card text-foreground",
+              ? "border-pill bg-pill text-pill-foreground"
+              : "border-input bg-card text-foreground",
           )}
         >
           <SlidersHorizontal className="size-3.5" />
@@ -207,7 +207,7 @@ export function FilterBar({
             type="button"
             onClick={clearAllFilters}
             disabled={sheetFilterCount === 0}
-            className="w-full rounded-md border border-border bg-card py-2.5 text-sm font-semibold text-foreground disabled:opacity-40"
+            className="w-full rounded-md border border-input bg-card py-2.5 text-sm font-semibold text-foreground disabled:opacity-40"
           >
             {t("filterClearAll")}
           </button>
@@ -235,7 +235,7 @@ export function FilterBar({
               aria-label={t("filterDraftLabel")}
               value={draftFilter}
               onChange={(e) => onDraftFilterChange(e.target.value as "all" | "drafts")}
-              className="h-8 rounded-full border border-border bg-card px-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+              className="h-8 rounded-full border border-input bg-card px-2.5 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
             >
               <option value="all">{t("draftShowAll")}</option>
               <option value="drafts">{t("draftOnly", { count: draftCount })}</option>

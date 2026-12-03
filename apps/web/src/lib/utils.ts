@@ -10,8 +10,9 @@ const twMerge = extendTailwindMerge({
   extend: {
     theme: {
       text: ["micro", "body-sm", "body", "heading", "display", "hero"],
-      radius: ["xs"],
+      radius: ["xs", "cell", "tile", "strip", "box", "pill"],
       tracking: ["label"],
+      spacing: ["hit"],
     },
   },
 });
@@ -20,7 +21,7 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-/** Locale-aware money formatting (tabular figures rendered via the mono font). */
+/** Locale-aware money formatting (tabular figures: Jost with tabular numerals). */
 export function formatMoney(
   amount: number,
   currency = "IDR",

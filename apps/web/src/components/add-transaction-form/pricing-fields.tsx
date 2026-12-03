@@ -227,7 +227,7 @@ export function DetailsFields({
               onChange={(e) => setDescription(e.target.value)}
               placeholder={t("notesPlaceholder")}
               rows={2}
-              className="flex w-full resize-y rounded-md border border-border bg-card px-3.5 py-[13px] text-base font-medium transition-colors placeholder:text-text-2 focus-visible:outline-none focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+              className="flex w-full resize-y rounded-md border border-input bg-card px-3.5 py-[13px] text-base font-medium transition-colors placeholder:text-text-2 focus-visible:outline-none focus-visible:border-primary disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
             />
           </FormField>
         </div>

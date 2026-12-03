@@ -1,7 +1,6 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { cn } from "@/lib/utils";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useThemeMode } from "@/lib/use-theme-mode";
 
@@ -36,19 +35,10 @@ export function ThemeSwitcher() {
       value={isThemeChoice(theme) ? theme : "system"}
       onValueChange={setTheme}
       aria-label={t("appearance")}
-      className="w-full gap-[7px]"
+      className="w-full"
     >
       {THEMES.map((th) => (
-        <ToggleGroupItem
-          key={th}
-          value={th}
-          className={cn(
-            "flex-1 rounded-sm py-[9px] text-center text-body-sm",
-            theme === th
-              ? "bg-pill font-bold text-white"
-              : "bg-background font-semibold text-foreground hover:bg-secondary",
-          )}
-        >
+        <ToggleGroupItem key={th} value={th} className="flex-1 px-2">
           {t.has(`appearanceOptions.${th}`) ? t(`appearanceOptions.${th}`) : t("appearance")}
         </ToggleGroupItem>
       ))}

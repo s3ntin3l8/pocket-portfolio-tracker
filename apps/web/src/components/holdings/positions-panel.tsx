@@ -109,7 +109,7 @@ export function PositionsPanel({
                   (where the row shows chips and search side by side) it used to overflow the
                   chip wrapper and paint under the search box. Below md it keeps its full width
                   and the wrapper scrolls; from md it may shrink and wraps its own chips. */}
-              <TabsList className="h-auto gap-2 rounded-full border-0 bg-transparent p-0 max-md:shrink-0 md:min-w-0 md:flex-wrap md:justify-start">
+              <TabsList className="h-auto gap-2 rounded-full border-0 bg-transparent p-0 shadow-none max-md:shrink-0 md:min-w-0 md:flex-wrap md:justify-start">
                 {classTabs.map((key) => (
                   <TabsTrigger
                     key={key}
@@ -124,7 +124,7 @@ export function PositionsPanel({
                     className={cn(
                       CHIP_BASE,
                       CHIP_INACTIVE,
-                      "data-[state=active]:border-transparent data-[state=active]:bg-pill data-[state=active]:font-bold data-[state=active]:text-white data-[state=active]:shadow-none",
+                      "data-[state=active]:border-transparent data-[state=active]:bg-pill data-[state=active]:font-bold data-[state=active]:text-pill-foreground data-[state=active]:shadow-none",
                     )}
                   >
                     {key === "all" ? t("all") : tc(key)}
@@ -140,7 +140,7 @@ export function PositionsPanel({
                   className={cn(
                     CHIP_BASE,
                     atCostOnly
-                      ? "border-transparent bg-pill font-bold text-white shadow-none"
+                      ? "border-transparent bg-pill font-bold text-pill-foreground shadow-none"
                       : CHIP_INACTIVE,
                   )}
                 >

@@ -40,7 +40,7 @@ export function PortfolioFormDialog({
       <Button
         type="button"
         onClick={() => f.setOpen(false)}
-        className="h-auto w-full rounded-lg py-[15px] text-body font-bold"
+        className="h-auto w-full py-[15px] text-body font-bold"
       >
         {t("done")}
       </Button>
@@ -49,7 +49,7 @@ export function PortfolioFormDialog({
         type="submit"
         form={formId}
         disabled={f.busy || !f.name.trim()}
-        className="h-auto w-full rounded-lg py-[15px] text-body font-bold"
+        className="h-auto w-full py-[15px] text-body font-bold"
       >
         {f.busy && <Spinner size="sm" />}
         {f.busy
@@ -174,7 +174,7 @@ export function PortfolioFormDialog({
                       type="button"
                       onClick={f.onDelete}
                       disabled={f.busy}
-                      className="h-auto w-full rounded-lg bg-destructive-fill py-[15px] text-body font-bold text-destructive-foreground hover:bg-destructive-fill/95"
+                      className="h-auto w-full bg-destructive-fill py-[15px] text-body font-bold text-destructive-foreground hover:bg-destructive-fill/95"
                     >
                       {f.busy && <Spinner size="sm" />}
                       {t("confirmDelete")}

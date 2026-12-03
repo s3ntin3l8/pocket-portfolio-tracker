@@ -325,7 +325,7 @@ export function IncomeTimeline({
                     <button
                       type="button"
                       aria-label={t("filterYear")}
-                      className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-border bg-card pl-3 pr-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted/50 focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-input bg-card pl-3 pr-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted/50 focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                     >
                       {yearFilter === "all" ? t("allYears") : yearFilter}
                       <ChevronDown className="size-3.5 shrink-0 text-text-2" />
@@ -372,7 +372,7 @@ export function IncomeTimeline({
                       className={cn(
                         "whitespace-nowrap rounded-full px-3 py-[5px] text-micro",
                         (val === "instrument") === groupByInstrument
-                          ? "bg-pill font-bold text-white"
+                          ? "bg-pill font-bold text-pill-foreground"
                           : "border border-border bg-card font-semibold text-foreground",
                       )}
                     >

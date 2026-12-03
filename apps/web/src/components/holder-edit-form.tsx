@@ -157,7 +157,7 @@ export function HolderEditForm({
                   type="button"
                   onClick={handleDelete}
                   disabled={f.busy}
-                  className="h-auto w-full rounded-sm bg-destructive-fill px-4 py-2.5 text-body-sm font-bold text-destructive-foreground hover:bg-destructive-fill/95 sm:w-auto"
+                  className="h-auto w-full bg-destructive-fill px-4 py-2.5 text-body-sm font-bold text-destructive-foreground hover:bg-destructive-fill/95 sm:w-auto"
                 >
                   {f.busy && <Spinner size="sm" />}
                   {t("confirmDelete")}
@@ -178,7 +178,7 @@ export function HolderEditForm({
           <Button
             type="submit"
             disabled={f.busy || !f.name.trim()}
-            className="h-auto w-full rounded-lg py-[15px] text-body font-bold sm:w-auto sm:rounded-sm sm:px-[22px] sm:py-[11px]"
+            className="h-auto w-full py-[15px] text-body font-bold sm:w-auto sm:px-[22px] sm:py-[11px]"
           >
             {f.busy && <Spinner size="sm" />}
             {mode === "edit" ? tf("save") : t("add")}

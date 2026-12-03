@@ -95,7 +95,7 @@ export function AdminStorageForm({ initial }: AdminStorageFormProps) {
             const next = PROVIDER_OPTIONS.find((o) => o.value === e.target.value)?.value;
             if (next) setActiveProvider(next);
           }}
-          className="w-full appearance-none rounded-md border border-border bg-background px-3.5 py-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="w-full appearance-none rounded-md border border-input bg-background px-3.5 py-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {PROVIDER_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
@@ -203,7 +203,7 @@ export function AdminStorageForm({ initial }: AdminStorageFormProps) {
               type="button"
               onClick={handleTestConnection}
               disabled={testState === "testing"}
-              className="flex items-center gap-1.5 rounded-md border border-border bg-background px-4 py-2.5 text-body-sm font-bold disabled:cursor-default disabled:opacity-60"
+              className="flex items-center gap-1.5 rounded-md border border-input bg-background px-4 py-2.5 text-body-sm font-bold disabled:cursor-default disabled:opacity-60"
             >
               {testState === "testing" && <Spinner size="sm" />}
               {testState === "testing" ? t("storageTesting") : t("storageTestConnection")}

@@ -64,6 +64,7 @@ const TEXT = [
   "info",
   "warn-soft",
   "muted-foreground",
+  "orange",
   "foreground",
 ] as const;
 

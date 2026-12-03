@@ -44,7 +44,7 @@ export function AddDataStep({
           key={c.key}
           type="button"
           onClick={() => onSelect(c.key)}
-          className="flex w-full cursor-pointer items-start gap-3 rounded-lg border border-border bg-card p-4 text-left transition-colors hover:border-primary"
+          className="flex w-full cursor-pointer items-start gap-3 rounded-lg border border-input bg-card p-4 text-left transition-colors hover:border-primary"
         >
           <span className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-muted">
             <Icon d={CARD_ICONS[c.key]} size={17} className="text-success" />

@@ -130,7 +130,7 @@ export function TradeDetailSheet({ trade, currency, open, onOpenChange }: TradeD
               lives here regardless of breakpoint, just visually hidden below md. */}
           <div className="hidden items-center gap-3 md:mb-1 md:flex">
             <span
-              className="flex size-11 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white"
+              className="flex size-11 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-foreground"
               style={{ backgroundColor: tintFor(symbol) }}
               aria-hidden
             >

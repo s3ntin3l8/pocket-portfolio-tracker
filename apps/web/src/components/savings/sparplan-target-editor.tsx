@@ -119,7 +119,7 @@ export function SparplanTargetEditor({
                     placeholder="0"
                     aria-label={s.name}
                     onChange={(e) => setValues((prev) => ({ ...prev, [s.key]: e.target.value }))}
-                    className="tabular h-[30px] w-[60px] rounded-lg border border-border bg-card px-2 text-right text-body-sm font-bold text-foreground focus:outline-none"
+                    className="tabular h-[30px] w-[60px] rounded-lg border border-input bg-card px-2 text-right text-body-sm font-bold text-foreground focus:outline-none"
                   />
                   <span className="text-xs font-semibold text-text-2">%</span>
                 </span>
@@ -143,7 +143,7 @@ export function SparplanTargetEditor({
             <button
               type="button"
               onClick={onClose}
-              className="flex-1 rounded-sm border border-border bg-card py-[9px] text-xs font-bold text-text-mute transition-transform active:scale-95"
+              className="flex-1 rounded-sm border border-input bg-card py-[9px] text-xs font-bold text-text-mute transition-transform active:scale-95"
             >
               {t("targetCancel")}
             </button>
@@ -152,7 +152,7 @@ export function SparplanTargetEditor({
               onClick={handleSave}
               disabled={!sumOk || saving}
               style={{ opacity: sumOk ? 1 : 0.45 }}
-              className="flex flex-1 items-center justify-center gap-1 rounded-sm bg-pill py-[9px] text-xs font-bold text-white transition-transform active:scale-95"
+              className="flex flex-1 items-center justify-center gap-1 rounded-sm bg-pill py-[9px] text-xs font-bold text-pill-foreground transition-transform active:scale-95"
             >
               {saving && <Spinner size="xs" />}
               {t("targetSave")}

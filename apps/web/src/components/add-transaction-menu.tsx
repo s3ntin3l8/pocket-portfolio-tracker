@@ -493,7 +493,7 @@ export function AddTransactionMenu({
         createPortal(
           <Button
             className={cn(
-              "fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-6 z-40 size-14 rounded-xl shadow-lg md:hidden",
+              "fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-6 z-40 size-14 shadow-lg md:hidden",
               // Selection mode (and any full-screen overlay) takes over the bottom edge, same
               // as it does for BottomNav — the FAB would float over the selection bar.
               overlayOpen && "hidden",
@@ -595,7 +595,7 @@ export function AddTransactionMenu({
                       type="button"
                       variant="outline"
                       onClick={() => onAddOpenChange(false)}
-                      className="h-auto max-md:hidden rounded-md border-border bg-card px-[22px] py-[13px] text-sm font-bold text-foreground hover:bg-card"
+                      className="h-auto max-md:hidden bg-card px-[22px] py-[13px] text-sm font-bold text-foreground hover:bg-card"
                     >
                       {tm("addMenu.cancel")}
                     </Button>

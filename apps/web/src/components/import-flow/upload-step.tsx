@@ -56,7 +56,7 @@ export function UploadStep({
         onDrop={onDrop}
         onClick={() => fileRef.current?.click()}
         className={cn(
-          "flex w-full cursor-pointer flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card/40 px-6 py-12 text-center transition-colors",
+          "flex w-full cursor-pointer flex-col items-center gap-3 rounded-xl border border-dashed border-input bg-card/40 px-6 py-12 text-center transition-colors",
           dragActive ? "border-primary bg-primary/5" : "hover:border-primary/50 hover:bg-card",
         )}
       >

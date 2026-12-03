@@ -227,7 +227,7 @@ function DialogContent({
         {!hideClose && (
           <DialogPrimitive.Close
             className={cn(
-              "touch-target absolute right-4 top-4 rounded-md opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none",
+              "touch-target absolute right-4 top-4 rounded-md opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none",
               // The mobile header's own back-chevron already closes — don't show both.
               fullScreenOnMobile && mobileHeader && "max-md:hidden",
             )}

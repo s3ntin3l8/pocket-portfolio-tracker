@@ -304,7 +304,7 @@ describe("AddTransactionMenu", () => {
     const fab = () =>
       screen
         .getAllByRole("button", { name: messages.Manage.addTransaction })
-        .find((b) => b.className.includes("rounded-xl"));
+        .find((b) => b.className.includes("fixed"));
 
     const { rerender } = render(
       <NextIntlClientProvider locale="en" messages={messages}>
