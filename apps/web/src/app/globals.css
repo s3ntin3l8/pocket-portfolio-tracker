@@ -205,8 +205,17 @@
   --heat-loss-2: #64251b;
   --heat-loss-3: #a63325;
   --heat-cash: #2a2a2f;
+  /* Restated, not inherited from :root, so they resolve to this theme's ink wherever `.dark`
+     sits. Light on gain steps 1-3, the loss shades and cash; dark on gain steps 4-5. */
+  --heat-on-gain-1: var(--foreground);
+  --heat-on-gain-2: var(--foreground);
+  --heat-on-gain-3: var(--foreground);
   --heat-on-gain-4: var(--background);
   --heat-on-gain-5: var(--background);
+  --heat-on-loss-1: var(--foreground);
+  --heat-on-loss-2: var(--foreground);
+  --heat-on-loss-3: var(--foreground);
+  --heat-on-cash: var(--foreground);
   --heat-hatch: rgba(242, 242, 238, 0.3);
 
   --code-yellow: #f2c230;

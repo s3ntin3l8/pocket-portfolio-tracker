@@ -114,9 +114,7 @@ describe("shadeFor: what has no measured gain", () => {
   it("is cash for a cash row, on every basis", () => {
     for (const basis of ["cost", "day", "ytd"] as const) {
       expect(shadeFor({ cash: true }, basis)).toBe("cash");
-      expect(shadeFor({ instrument: { assetClass: "cash" } }, basis)).toBe("cash");
     }
-    expect(shadeFor({ ...priced, instrument: { assetClass: "equity" } }, "day")).toBe("gain-3");
   });
 });
 

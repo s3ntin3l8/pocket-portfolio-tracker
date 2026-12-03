@@ -24,7 +24,10 @@ export type Shade =
   | "cash"
   | "unmeasured";
 
-/** The fields of a holding row {@link shadeFor} reads. `cash` marks a cash cell the map adds. */
+/**
+ * The fields of a holding row {@link shadeFor} reads. Cash is not a holding (no asset class
+ * "cash"), so the map marks the cash cells it adds with `cash: true`.
+ */
 export type ShadeRow = Partial<
   Pick<
     HoldingValuation,
@@ -36,7 +39,7 @@ export type ShadeRow = Partial<
     | "valuedAtCostPartial"
     | "fxMissing"
   >
-> & { instrument?: { assetClass: string } | null; cash?: boolean };
+> & { cash?: boolean };
 
 /**
  * Lower bounds (percent) of gain steps 1..5 above zero, and of loss steps 1..2 below zero:
@@ -97,7 +100,7 @@ export function shadeForPct(pct: Decimal, basis: ShadeBasis): Shade {
  * valued at cost (`valuedAtCostPartial`) has a real gain and is shaded normally.
  */
 export function shadeFor(row: ShadeRow, basis: ShadeBasis): Shade {
-  if (row.cash || row.instrument?.assetClass === "cash") return "cash";
+  if (row.cash) return "cash";
   if (row.valuedAtCost || row.fxMissing) return "unmeasured";
   const pct = shadePct(row, basis);
   return pct ? shadeForPct(pct, basis) : "unmeasured";

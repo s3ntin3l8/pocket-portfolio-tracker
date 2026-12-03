@@ -305,6 +305,12 @@ describe("map shade text tokens", () => {
     }
   });
 
+  it("are all restated in .dark, so a dark subtree never inherits the light alias", () => {
+    const light = Object.keys(lightTokens).filter((k) => k.startsWith("heat-on-"));
+    expect(light.length).toBe(SHADES.length - 1); // flat shares cash's token
+    for (const token of light) expect(darkOverrides, token).toHaveProperty(token);
+  });
+
   it("follow DESIGN.md: dark tile text is dark on gain steps 4 and 5 only", () => {
     const darkText = SHADES.filter(([, , text]) => hexOf(dark, text) === hexOf(dark, "background"));
     expect(darkText.map(([shade]) => shade)).toEqual(["gain-4", "gain-5"]);
