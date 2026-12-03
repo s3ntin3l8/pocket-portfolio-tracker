@@ -9,7 +9,15 @@ const search = vi.hoisted(() => ({ params: new URLSearchParams() }));
 vi.mock("@/lib/use-media-query", () => ({ useMediaQuery: () => media.desktop }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => search.params }));
 vi.mock("@/i18n/navigation", () => ({
-  Link: ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => (
+  Link: ({
+    href,
+    children,
+    className,
+  }: {
+    href: string;
+    children: React.ReactNode;
+    className?: string;
+  }) => (
     <a href={href} className={className}>
       {children}
     </a>
@@ -109,7 +117,9 @@ describe("HoldingsMap", () => {
     expect(cell("p1:ccc").dataset.shade).toBe("unmeasured");
     expect(cell("p2:cash:EUR")).toHaveAccessibleName("Cash, EUR, €800.00, Small Bank · Ben");
     expect(cell("p2:cash:EUR").dataset.shade).toBe("cash");
-    expect(screen.getByText(/1 position without an exchange rate is not on the map/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/1 position without an exchange rate is not on the map/),
+    ).toBeInTheDocument();
   });
 
   it("zooms into a group from its name row and back out with Escape", () => {

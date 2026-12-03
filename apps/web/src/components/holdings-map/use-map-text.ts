@@ -6,7 +6,7 @@ import { formatMapAmount } from "@/lib/holdings-map/format";
 import type { ShadeBasis } from "@/lib/holdings-map/shade";
 import { toneOf, type Tone } from "@/lib/tone";
 import { formatMoney } from "@/lib/utils";
-import { basisPct, formatPct } from "./logic";
+import { BASIS_KEY, basisPct, formatPct } from "./logic";
 import type { MapData, MapDepot, MapGroup, MapPosition } from "./model";
 
 /** What a cell says on a basis: its signed percent, or why it has none. */
@@ -29,7 +29,7 @@ export function useMapText(data: MapData, basis: ShadeBasis) {
     const depotById = new Map<string, MapDepot>(data.depots.map((d) => [d.id, d]));
     const money = (v: string | number) => formatMoney(Number(v), data.currency, locale);
     const compact = (v: string | number) => formatMapAmount(v, data.currency, locale);
-    const basisLabel = t(`basis.${basis}`);
+    const basisLabel = t(BASIS_KEY[basis]);
 
     const groupName = (g: MapGroup): string => {
       if (g.kind === "depot") return depotById.get(g.key ?? "")?.name ?? "";

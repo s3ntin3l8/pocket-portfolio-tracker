@@ -56,10 +56,7 @@ describe("URL values", () => {
 });
 
 describe("mapGeometry (zoom state)", () => {
-  const groups = [
-    group("a", [pos("a1", 60), pos("a2", 40)]),
-    group("b", [pos("b1", 30)]),
-  ];
+  const groups = [group("a", [pos("a1", 60), pos("a2", 40)]), group("b", [pos("b1", 30)])];
 
   it("lays every group out unzoomed", () => {
     expect(mapGeometry(groups, 600, 400, null).map((g) => g.id)).toEqual(["a", "b"]);
@@ -122,7 +119,11 @@ describe("gaps", () => {
 
 describe("figures", () => {
   it("measures by basis and never for cash, at cost or without FX", () => {
-    const p = pos("x", 1, { unrealizedPnLDisplay: "10", costBasisDisplay: "100", dayChangePct: "-2" });
+    const p = pos("x", 1, {
+      unrealizedPnLDisplay: "10",
+      costBasisDisplay: "100",
+      dayChangePct: "-2",
+    });
     expect(basisPct(p, "cost")!.toNumber()).toBe(10);
     expect(basisPct(p, "day")!.toNumber()).toBe(-2);
     expect(basisPct(p, "ytd")).toBeNull();

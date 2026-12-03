@@ -4,7 +4,7 @@ import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { ShadeBasis } from "@/lib/holdings-map/shade";
-import { BASES } from "./logic";
+import { BASES, BASIS_OPTION_KEY, VIEW_KEY, VIEW_PICK_KEY } from "./logic";
 import { MAP_VIEWS, type MapView } from "./model";
 
 /** A native select styled as a 44px pill (DESIGN.md "Picker"), so phones open their own picker. */
@@ -71,7 +71,7 @@ export function MapSwitches({
           </span>
           {MAP_VIEWS.map((v) => (
             <ToggleGroupItem key={v} value={v}>
-              {t(`view.${v}`)}
+              {t(VIEW_KEY[v])}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -84,7 +84,7 @@ export function MapSwitches({
           </span>
           {BASES.map((b) => (
             <ToggleGroupItem key={b} value={b}>
-              {t(`basisOption.${b}`)}
+              {t(BASIS_OPTION_KEY[b])}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
@@ -94,13 +94,13 @@ export function MapSwitches({
           label={t("groupBy")}
           value={view}
           onChange={onView}
-          options={MAP_VIEWS.map((v) => ({ value: v, label: t(`viewPick.${v}`) }))}
+          options={MAP_VIEWS.map((v) => ({ value: v, label: t(VIEW_PICK_KEY[v]) }))}
         />
         <Picker
           label={t("colourBy")}
           value={basis}
           onChange={onBasis}
-          options={BASES.map((b) => ({ value: b, label: t(`basisOption.${b}`) }))}
+          options={BASES.map((b) => ({ value: b, label: t(BASIS_OPTION_KEY[b]) }))}
         />
       </div>
     </>

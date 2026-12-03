@@ -12,11 +12,7 @@ import type { GainText, MapText } from "./use-map-text";
 /** The gain figure on a surface: signed, gain or loss text colour; a neutral dash when unmeasured. */
 function GainValue({ g, text }: { g: GainText; text: MapText }) {
   if (g.kind === "pct") {
-    return (
-      <span className={cn("tabular-nums", toneClass(g.tone))}>
-        {g.text}
-      </span>
-    );
+    return <span className={cn("tabular-nums", toneClass(g.tone))}>{g.text}</span>;
   }
   if (g.kind === "atCost" || g.kind === "noFx") {
     return (
@@ -150,11 +146,7 @@ export const MapCard = forwardRef<
           )}
         </span>
       </div>
-      <OpenLink
-        p={p}
-        text={text}
-        className="bg-pill text-pill-foreground shadow-none"
-      />
+      <OpenLink p={p} text={text} className="bg-pill text-pill-foreground shadow-none" />
     </div>
   );
 });

@@ -370,11 +370,7 @@ export function HoldingsMap({
                       onKeyDown={(e) => {
                         if (!KEYS.has(e.key)) return;
                         e.preventDefault();
-                        const to = nextCell(
-                          g.items,
-                          p.id,
-                          e.key as Parameters<typeof nextCell>[2],
-                        );
+                        const to = nextCell(g.items, p.id, e.key as Parameters<typeof nextCell>[2]);
                         if (to) cellRefs.current.get(to)?.focus();
                       }}
                       onClick={(e) => {

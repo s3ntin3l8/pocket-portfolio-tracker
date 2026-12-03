@@ -33,6 +33,20 @@ export const DEFAULT_VIEW: MapView = "depot";
 export const DEFAULT_BASIS: ShadeBasis = "cost";
 export const BASES: readonly ShadeBasis[] = ["cost", "day", "ytd"];
 
+/** Message keys (namespace `HoldingsMap`) per switch value: literal keys, so next-intl checks them. */
+export const VIEW_KEY = { depot: "view.depot", person: "view.person", type: "view.type" } as const;
+export const VIEW_PICK_KEY = {
+  depot: "viewPick.depot",
+  person: "viewPick.person",
+  type: "viewPick.type",
+} as const;
+export const BASIS_OPTION_KEY = {
+  cost: "basisOption.cost",
+  day: "basisOption.day",
+  ytd: "basisOption.ytd",
+} as const;
+export const BASIS_KEY = { cost: "basis.cost", day: "basis.day", ytd: "basis.ytd" } as const;
+
 export function parseView(v: string | null | undefined): MapView {
   return v === "person" || v === "type" ? v : DEFAULT_VIEW;
 }
@@ -72,7 +86,10 @@ export function mapGeometry(
     ];
   }
   return layoutMap(
-    groups.map((g) => ({ id: g.id, items: g.positions.map((p) => ({ id: p.id, value: p.weight })) })),
+    groups.map((g) => ({
+      id: g.id,
+      items: g.positions.map((p) => ({ id: p.id, value: p.weight })),
+    })),
     width,
     height,
     { minGroupWidth: MIN_GROUP_WIDTH },
@@ -241,7 +258,8 @@ export function cellBox(cell: MapRect, group: MapRect, width: number, height: nu
   const e = 0.5;
   const cg = cellGap(cell) / 2;
   const gg = GROUP_GAP / 2;
-  const side = (atGroupEdge: boolean, atMapEdge: boolean) => (atMapEdge ? 0 : atGroupEdge ? gg : cg);
+  const side = (atGroupEdge: boolean, atMapEdge: boolean) =>
+    atMapEdge ? 0 : atGroupEdge ? gg : cg;
   const right = cell.x + cell.width;
   const bottom = cell.y + cell.height;
   const l = cell.x + side(Math.abs(cell.x - group.x) < e, cell.x < e);

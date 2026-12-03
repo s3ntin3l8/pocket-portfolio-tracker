@@ -40,9 +40,7 @@ async function openMap(page: Page, width: number, height: number) {
 test.describe("holdings map, desktop", () => {
   test.use({ reducedMotion: "reduce" });
 
-  test("keeps its size through zoom, pin and switches, and zooms by keyboard", async ({
-    page,
-  }) => {
+  test("keeps its size through zoom, pin and switches, and zooms by keyboard", async ({ page }) => {
     await openMap(page, 1280, 900);
     const mapSize = await size(box(page));
     const stripSize = await size(strip(page));
@@ -56,11 +54,15 @@ test.describe("holdings map, desktop", () => {
 
     // Keyboard: focus the second group's name row, Enter zooms in.
     const label = groups(page).nth(1).locator("[data-group-label]");
-    const name = (await label.getAttribute("aria-label"))!.replace(/^Zoom into /, "").split(",")[0]!;
+    const name = (await label.getAttribute("aria-label"))!
+      .replace(/^Zoom into /, "")
+      .split(",")[0]!;
     await label.focus();
     await page.keyboard.press("Enter");
     await expect(groups(page)).toHaveCount(1);
-    await expect(page.getByRole("button", { name: `Zoom out of ${name}, back to all` })).toBeFocused();
+    await expect(
+      page.getByRole("button", { name: `Zoom out of ${name}, back to all` }),
+    ).toBeFocused();
     expect(await size(box(page))).toEqual(mapSize);
     expect(await size(strip(page))).toEqual(stripSize);
     const headerBottom = (await page.locator("header").first().boundingBox())!;
@@ -143,7 +145,10 @@ test.describe("holdings map, phone", () => {
     const card = page.getByTestId("map-card");
     await expect(card).toBeVisible();
     const c = (await card.boundingBox())!;
-    const nav = (await page.getByRole("navigation", { name: "Main navigation" }).last().boundingBox())!;
+    const nav = (await page
+      .getByRole("navigation", { name: "Main navigation" })
+      .last()
+      .boundingBox())!;
     expect(c.x).toBeGreaterThanOrEqual(0);
     expect(c.x + c.width).toBeLessThanOrEqual(390);
     expect(c.y).toBeGreaterThanOrEqual(0);
