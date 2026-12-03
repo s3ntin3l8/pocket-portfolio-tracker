@@ -47,8 +47,8 @@ colors:
   code-yellow-light: "#E8B400"
   code-blue-light: "#2A62E8"
   code-red-light: "#E8402C"
-  code-green-light: "#1FA552"
-  code-orange-light: "#E26F14"
+  code-green-light: "#1A994B"
+  code-orange-light: "#D6660E"
   code-grey-light: "#8A8A84"
 typography:
   hero:
@@ -174,7 +174,8 @@ ink. Colour is reserved for two jobs: the gain or loss shade of a position, and 
 ### Primary
 
 - **Ink** (`ink-dark` on dark, `ink-light` on light): text, icons, the selected state of a
-  switch, and the primary button, which is ink filled with ground-coloured text. There is no
+  switch, and the primary button, which is ink filled with a label in the theme's lightest or darkest neutral (ground in the
+  dark theme, surface white in the light theme). There is no
   brand accent colour.
 
 ### Secondary
@@ -209,8 +210,10 @@ brand accents. Company logos are shown in greyscale for the same reason.
 **The Blocks Only Rule.** Depot code colours are never text and never a fill under text. They
 appear only as the small blocks of the code, and the code is never the only carrier of its
 meaning: the depot's name is always printed beside it, and owner and country are printed
-wherever a depot is listed. Yellow on the light ground is below 3:1, which is accepted on that
-basis.
+wherever a depot is listed. In the dark theme every block is at least 5:1 against its
+background. In the light theme every block except yellow is at least 3:1 against ground,
+surface and raised surface; yellow is about 1.7:1 to 1.9:1. That one exception is accepted
+because the code is redundant to printed text, and no other block may fall below 3:1.
 
 **The No Tell Rule.** No cyan, magenta or violet anywhere, flat or in a gradient. They read as a
 generated palette.
@@ -303,8 +306,11 @@ monograms sit in rounded squares, never circles.
 ### Buttons
 
 - **Shape:** pill, 44px minimum height (2.75rem).
-- **Primary:** ink fill, ground-coloured uppercase label.
-- **Outline:** transparent with an inset 1px line, same label style.
+- **Primary:** ink fill, uppercase label in the opposite neutral (see `button-primary-dark` and
+  `button-primary-light`).
+- **Outline:** transparent with an inset 1px `line-strong` outline, same label style. The
+  token schema has no outline property, so the outline colour is specified here, not in the
+  frontmatter.
 - **Icon button:** round, 44px; the add button is a plus, not a word.
 - **Focus:** 2px ink outline, 2px offset.
 
@@ -319,7 +325,7 @@ monograms sit in rounded squares, never circles.
 ### Boxes
 
 - **Corner Style:** 1.15rem.
-- **Background:** surface. No border, no shadow.
+- **Background:** surface. No border, no shadow. Rows inside a box are divided by a 1px `line`.
 - **Heading:** a label (uppercase, muted) at the top left.
 - **Internal Padding:** 1.15rem; 0.875rem on phones.
 
@@ -346,8 +352,10 @@ value; inside a group every position is its own cell, sized by value and shaded 
   it, another click releases it. The strip starts empty with a hint.
 - **Keyboard:** Tab reaches each group's name row, then that group's cells as one stop; arrow
   keys move between the cells of a group. Focusing a cell previews it in the strip exactly as
-  hover does, Enter or Space pins it, and the same keys on a name row zoom. The strip is a
-  polite live region, and its "Open position" action is the next Tab stop after the map.
+  hover does, Enter or Space pins it, and the same keys on a name row zoom. Each cell's own
+  accessible name carries ticker, name, value and gain with its basis, so moving focus
+  announces nothing extra: the strip is silent on preview and announces only when a cell is
+  pinned or released. Its "Open position" action is the next Tab stop after the map.
 - **Details, phone:** a tap opens a card beside the cell, placed fully on screen.
 - **Cash** is a neutral cell. **Valued at cost** is hatched and neutral.
 - **Motion:** the zoom morphs over about a quarter second and is instant under reduced motion.
