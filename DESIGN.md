@@ -10,7 +10,7 @@ colors:
   gain-text-dark: "#3BD16F"
   loss-text-dark: "#FF6F5E"
   line-dark: "rgba(242,242,238,0.1)"
-  line-strong-dark: "rgba(242,242,238,0.28)"
+  line-strong-dark: "rgba(242,242,238,0.45)"
   ground-light: "#F2F2EE"
   surface-light: "#FFFFFF"
   surface-raised-light: "#EDEDE8"
@@ -19,7 +19,7 @@ colors:
   gain-text-light: "#0F6B34"
   loss-text-light: "#B32C17"
   line-light: "rgba(11,11,12,0.1)"
-  line-strong-light: "rgba(11,11,12,0.32)"
+  line-strong-light: "rgba(11,11,12,0.5)"
   heat-gain-1-dark: "#17301F"
   heat-gain-2-dark: "#1B4A2C"
   heat-gain-3-dark: "#23743F"
@@ -47,9 +47,9 @@ colors:
   code-yellow-light: "#E8B400"
   code-blue-light: "#2A62E8"
   code-red-light: "#E8402C"
-  code-green-light: "#1A994B"
-  code-orange-light: "#D6660E"
-  code-grey-light: "#8A8A84"
+  code-green-light: "#189447"
+  code-orange-light: "#D2620C"
+  code-grey-light: "#80807A"
 typography:
   hero:
     fontFamily: "Jost, system-ui, sans-serif"
@@ -198,7 +198,10 @@ ink. Colour is reserved for two jobs: the gain or loss shade of a position, and 
 - **Raised surface** (`surface-raised`): depot header rows in the positions list, the strip
   under the map, the phone card, monogram badges.
 - **Muted** (`muted`): secondary text and labels.
-- **Lines** (`line`, `line-strong`): ink at low opacity. `line` divides rows; `line-strong` outlines controls.
+- **Lines** (`line`, `line-strong`): ink at reduced opacity. `line` divides rows and is
+  decorative. `line-strong` outlines controls and is at least 3:1 against every background
+  (about 3.6:1 light, 4:1 dark), because for a field or a picker the outline is the only
+  boundary. The sketches drew it lighter; the stronger value is the one to build.
 - **Cash** (`heat-cash`): cash tiles on the map. Cash has no gain, so it is neutral.
 
 ### Named Rules
@@ -210,10 +213,11 @@ brand accents. Company logos are shown in greyscale for the same reason.
 **The Blocks Only Rule.** Depot code colours are never text and never a fill under text. They
 appear only as the small blocks of the code, and the code is never the only carrier of its
 meaning: the depot's name is always printed beside it, and owner and country are printed
-wherever a depot is listed. In the dark theme every block is at least 5:1 against its
-background. In the light theme every block except yellow is at least 3:1 against ground,
-surface and raised surface; yellow is about 1.7:1 to 1.9:1. That one exception is accepted
-because the code is redundant to printed text, and no other block may fall below 3:1.
+wherever a depot is listed. Measured against all three backgrounds (ground, surface, raised surface): in the dark theme
+every block is at least 4.2:1; in the light theme every block except yellow is at least 3.2:1,
+and yellow is about 1.6:1 to 1.9:1. Yellow is the one accepted exception, because the code is
+redundant to printed text. Any change to these colours keeps the other blocks at 3.2:1 or more
+on the raised surface, the weakest case.
 
 **The No Tell Rule.** No cyan, magenta or violet anywhere, flat or in a gradient. They read as a
 generated palette.
