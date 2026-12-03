@@ -274,6 +274,22 @@ export function demoBenchmarkWalk(args: {
 
 // --- seed ------------------------------------------------------------------
 
+/**
+ * Fixed ids for the demo's account holders and portfolios. Depot codes (DESIGN.md "Depot code")
+ * are assigned in portfolio-id order, so random ids would recolour every code on each demo boot
+ * and make the visual check non-deterministic. Only the demo user's rows carry them, and the seed
+ * deletes that user before inserting.
+ */
+const DEMO_IDS = {
+  self: "0d3e0000-0000-4000-8000-000000000a01",
+  child: "0d3e0000-0000-4000-8000-000000000a02",
+  idx: "0d3e0000-0000-4000-8000-000000000b01",
+  tr: "0d3e0000-0000-4000-8000-000000000b02",
+  gold: "0d3e0000-0000-4000-8000-000000000b03",
+  mf: "0d3e0000-0000-4000-8000-000000000b04",
+  cash: "0d3e0000-0000-4000-8000-000000000b05",
+} as const;
+
 export async function seedDemo(patOutPath?: string): Promise<void> {
   const db = getDb();
 
@@ -335,6 +351,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     .insert(accountHolders)
     .values([
       {
+        id: DEMO_IDS.self,
         userId: user.id,
         // Deliberately generic/fictional — this name renders directly in captured
         // screenshots (e.g. the Tax screen's "{holder} — {year}" header), which land
@@ -350,6 +367,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         taxResidence: "DE",
       },
       {
+        id: DEMO_IDS.child,
         userId: user.id,
         name: "Sample Child",
         type: "child",
@@ -364,6 +382,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     .insert(portfolios)
     .values([
       {
+        id: DEMO_IDS.idx,
         userId: user.id,
         name: "Stockbit — IDX Equities",
         baseCurrency: "IDR",
@@ -373,6 +392,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         cashCounted: false,
       },
       {
+        id: DEMO_IDS.tr,
         userId: user.id,
         name: "Trade Republic",
         baseCurrency: "EUR",
@@ -384,6 +404,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         taxAllowanceAnnual: "1000",
       },
       {
+        id: DEMO_IDS.gold,
         userId: user.id,
         name: "Pegadaian Gold",
         baseCurrency: "IDR",
@@ -393,6 +414,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         cashCounted: false,
       },
       {
+        id: DEMO_IDS.mf,
         userId: user.id,
         name: "Bibit Reksa Dana",
         baseCurrency: "IDR",
@@ -402,6 +424,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         cashCounted: false,
       },
       {
+        id: DEMO_IDS.cash,
         userId: user.id,
         name: "DKB Tagesgeld",
         baseCurrency: "EUR",
