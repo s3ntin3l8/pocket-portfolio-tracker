@@ -8,6 +8,7 @@ export type {
   IntegrityBodies,
   IntegrityResult,
   NetWorthBody,
+  NetWorthPortfolioBody,
   ParityBodies,
   RuleId,
   ValuationBody,

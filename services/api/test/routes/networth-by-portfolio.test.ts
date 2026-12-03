@@ -1,0 +1,262 @@
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { generateKeyPair, SignJWT } from "jose";
+import { eq } from "drizzle-orm";
+import { Decimal } from "decimal.js";
+import { instruments, users } from "@portfolio/db";
+import { FixtureProvider, MarketDataService } from "@portfolio/market-data";
+import { netWorthResponseSchema } from "@portfolio/schema";
+import { buildApp } from "../../src/app.js";
+import { closeDb } from "../../src/db/client.js";
+import { overrideMarketData, invalidateMarketData } from "../../src/services/market-data.js";
+
+// #1316: GET /networth returns, next to the merged holdings, every portfolio in scope with its
+// own unmerged rows — the same per-depot summaries the merge consumes, nothing re-derived.
+
+const ISSUER = "https://auth.test/application/o/portfolio/";
+const AUDIENCE = "portfolio-tracker";
+
+type App = Awaited<ReturnType<typeof buildApp>>;
+let app: App;
+let privateKey: CryptoKey;
+
+async function token(sub: string) {
+  return new SignJWT({ email: `${sub}@example.com` })
+    .setProtectedHeader({ alg: "ES256" })
+    .setSubject(sub)
+    .setIssuer(ISSUER)
+    .setAudience(AUDIENCE)
+    .setIssuedAt()
+    .setExpirationTime("1h")
+    .sign(privateKey);
+}
+const auth = (t: string) => ({ authorization: `Bearer ${t}` });
+
+interface Row {
+  instrumentId: string;
+  marketValueDisplay: string | null;
+  valuedAtCost?: boolean;
+  valuedAtCostPartial?: boolean;
+  instrument: { symbol: string } | null;
+}
+interface Depot {
+  portfolioId: string;
+  name: string;
+  accountHolderId: string | null;
+  country: string | null;
+  cashCounted: boolean;
+  netWorth: string;
+  totalMarketValue: string;
+  cashDisplay: Record<string, string>;
+  holdings: Row[];
+}
+
+describe("GET /networth byPortfolio (#1316)", () => {
+  let t: string;
+  let holderA: string;
+  let holderB: string;
+  let pfA: string;
+  let pfB: string;
+  let shared: string;
+  let unpriced: string;
+  let otherUserPf: string;
+
+  beforeAll(async () => {
+    const kp = await generateKeyPair("ES256");
+    privateKey = kp.privateKey;
+    process.env.AUTHENTIK_ISSUER = ISSUER;
+    process.env.AUTHENTIK_AUDIENCE = AUDIENCE;
+    process.env.RATE_LIMIT_MAX = "10000";
+    app = await buildApp({ authKey: kp.publicKey });
+    // BYP_UNPRICED has no quote: valued at cost.
+    overrideMarketData(new MarketDataService([new FixtureProvider({ BYP_SHARED: "12" })]));
+
+    t = await token("by-portfolio-user");
+    await app.inject({ method: "GET", url: "/me", headers: auth(t) });
+    await app.db
+      .update(users)
+      .set({ displayCurrency: "EUR" })
+      .where(eq(users.authSub, "by-portfolio-user"));
+
+    const holder = async (name: string, type: string) =>
+      (
+        await app.inject({
+          method: "POST",
+          url: "/account-holders",
+          headers: auth(t),
+          payload: { name, type, birthYear: type === "child" ? 2020 : null },
+        })
+      ).json().id as string;
+    holderA = await holder("Holder A", "self");
+    holderB = await holder("Holder B", "child");
+
+    const portfolio = async (
+      tok: string,
+      payload: { name: string; cashCounted: boolean; accountHolderId?: string; country?: string },
+    ) => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers: auth(tok),
+        payload: { baseCurrency: "EUR", ...payload },
+      });
+      expect(res.statusCode).toBe(201);
+      return res.json().id as string;
+    };
+    pfA = await portfolio(t, {
+      name: "Depot A",
+      cashCounted: true,
+      accountHolderId: holderA,
+      country: "DE",
+    });
+    pfB = await portfolio(t, { name: "Depot B", cashCounted: false, accountHolderId: holderB });
+
+    const [s] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "BYP_SHARED",
+        market: "XETRA",
+        assetClass: "equity",
+        currency: "EUR",
+        name: "Shared",
+      })
+      .returning();
+    const [u] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "BYP_UNPRICED",
+        market: "XETRA",
+        assetClass: "equity",
+        currency: "EUR",
+        name: "Unpriced",
+      })
+      .returning();
+    shared = s!.id;
+    unpriced = u!.id;
+
+    const post = async (tok: string, pf: string, payload: Record<string, unknown>) => {
+      const res = await app.inject({
+        method: "POST",
+        url: `/portfolios/${pf}/transactions`,
+        headers: auth(tok),
+        payload: { currency: "EUR", executedAt: "2025-02-01T00:00:00.000Z", ...payload },
+      });
+      expect(res.statusCode).toBe(201);
+    };
+    await post(t, pfA, { type: "deposit", quantity: "0", price: "500" });
+    await post(t, pfA, { type: "buy", instrumentId: shared, quantity: "10", price: "10" });
+    await post(t, pfA, { type: "buy", instrumentId: unpriced, quantity: "2", price: "50" });
+    await post(t, pfB, { type: "buy", instrumentId: shared, quantity: "5", price: "8" });
+
+    // Another user holding the same instrument must never appear.
+    const other = await token("by-portfolio-other");
+    await app.inject({ method: "GET", url: "/me", headers: auth(other) });
+    otherUserPf = await portfolio(other, { name: "Not yours", cashCounted: false });
+    await post(other, otherUserPf, {
+      type: "buy",
+      instrumentId: shared,
+      quantity: "1",
+      price: "10",
+    });
+  });
+
+  afterAll(async () => {
+    invalidateMarketData();
+    await app.close();
+    await closeDb();
+    delete process.env.AUTHENTIK_ISSUER;
+    delete process.env.AUTHENTIK_AUDIENCE;
+    delete process.env.RATE_LIMIT_MAX;
+  });
+
+  const getNetworth = async (headers: Record<string, string>, query = "") => {
+    const res = await app.inject({ method: "GET", url: `/networth${query}`, headers });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    netWorthResponseSchema.parse(body);
+    return body as {
+      netWorth: string;
+      holdings: Row[];
+      byPortfolio: Depot[];
+    };
+  };
+
+  it("lists each depot once, with its own rows, beside the unchanged merged holdings", async () => {
+    const body = await getNetworth(auth(t));
+    expect(body.byPortfolio.map((d) => d.portfolioId).sort()).toEqual([pfA, pfB].sort());
+    expect(body.byPortfolio.some((d) => d.portfolioId === otherUserPf)).toBe(false);
+
+    const depot = (id: string) => body.byPortfolio.find((d) => d.portfolioId === id)!;
+    const a = depot(pfA);
+    const b = depot(pfB);
+    expect(a).toMatchObject({
+      name: "Depot A",
+      accountHolderId: holderA,
+      country: "DE",
+      cashCounted: true,
+    });
+    expect(b).toMatchObject({
+      name: "Depot B",
+      accountHolderId: holderB,
+      country: null,
+      cashCounted: false,
+    });
+
+    // The shared instrument: once merged, once in each depot; the depots sum to the merge.
+    const merged = body.holdings.filter((h) => h.instrumentId === shared);
+    expect(merged).toHaveLength(1);
+    const rowA = a.holdings.filter((h) => h.instrumentId === shared);
+    const rowB = b.holdings.filter((h) => h.instrumentId === shared);
+    expect(rowA).toHaveLength(1);
+    expect(rowB).toHaveLength(1);
+    expect(rowA[0]!.marketValueDisplay).toBe("120"); // 10 × 12
+    expect(rowB[0]!.marketValueDisplay).toBe("60"); // 5 × 12
+    expect(
+      new Decimal(rowA[0]!.marketValueDisplay!).add(rowB[0]!.marketValueDisplay!).toString(),
+    ).toBe(merged[0]!.marketValueDisplay);
+    // Instrument meta is attached the same way as on the merged rows.
+    expect(rowA[0]!.instrument?.symbol).toBe("BYP_SHARED");
+
+    // Flags pass through per depot; valuedAtCostPartial never appears on a depot row.
+    const atCost = a.holdings.find((h) => h.instrumentId === unpriced)!;
+    expect(atCost.valuedAtCost).toBe(true);
+    expect(atCost.marketValueDisplay).toBe("100");
+    expect(b.holdings.some((h) => h.instrumentId === unpriced)).toBe(false);
+    for (const d of body.byPortfolio) {
+      for (const h of d.holdings) expect(h).not.toHaveProperty("valuedAtCostPartial");
+    }
+
+    // Each depot's own totals and cash: A counts its cash (500 − 100 − 100 = 300), B does not.
+    expect(a.totalMarketValue).toBe("220");
+    expect(a.cashDisplay).toEqual({ EUR: "300" });
+    expect(a.netWorth).toBe("520");
+    expect(b.totalMarketValue).toBe("60");
+    expect(b.netWorth).toBe("60");
+    expect(new Decimal(a.netWorth).add(b.netWorth).toString()).toBe(body.netWorth);
+  });
+
+  it("?holderId= scopes byPortfolio to that holder's depots", async () => {
+    const body = await getNetworth(auth(t), `?holderId=${holderB}`);
+    expect(body.byPortfolio.map((d) => d.portfolioId)).toEqual([pfB]);
+    expect(body.netWorth).toBe(body.byPortfolio[0]!.netWorth);
+  });
+
+  it("a repeat (cached valuation) and a read-scoped token get the same byPortfolio", async () => {
+    const first = await getNetworth(auth(t));
+    const again = await getNetworth(auth(t));
+    expect(again.byPortfolio).toEqual(first.byPortfolio);
+    // The merged rows were not changed by building the per-depot ones from the same summaries.
+    expect(again.holdings).toEqual(first.holdings);
+
+    const pat = await app.inject({
+      method: "POST",
+      url: "/me/tokens",
+      headers: auth(t),
+      payload: { name: "by-portfolio-read", scope: "read" },
+    });
+    expect(pat.statusCode).toBe(201);
+    const ro = await getNetworth(auth((pat.json() as { token: string }).token));
+    const shape = (d: Depot) => ({ ...d, holdings: d.holdings.map((h) => h.instrumentId).sort() });
+    const byId = (x: Depot, y: Depot) => (x.portfolioId < y.portfolioId ? -1 : 1);
+    expect(ro.byPortfolio.map(shape).sort(byId)).toEqual(first.byPortfolio.map(shape).sort(byId));
+  });
+});

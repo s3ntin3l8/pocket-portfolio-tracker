@@ -56,7 +56,11 @@ function parity(): ParityBodies {
 
 function bodies(): IntegrityBodies {
   return {
-    networth: { ...valuation(), asOf: "2026-06-30T12:00:00.000Z" },
+    networth: {
+      ...valuation(),
+      asOf: "2026-06-30T12:00:00.000Z",
+      byPortfolio: [{ portfolioId: "p1", netWorth: "1260", holdings: valuation().holdings }],
+    },
     networthParity: parity(),
     networthHistory: [
       { date: "2026-06-29", netWorth: "1200", marketValue: "1200" },
@@ -136,15 +140,19 @@ describe("integrity rules", () => {
     const b = bodies();
     for (const v of [b.networth, b.portfolios[0]!.summary]) {
       v.fxMissingCurrencies = ["CAD"];
-      v.holdings.push({
-        instrumentId: "i2",
-        currency: "CAD",
-        costCurrency: "CAD",
-        marketValueDisplay: null,
-        costBasisDisplay: "30",
-        unrealizedPnLDisplay: null,
-        fxMissing: true,
-      });
+      // The same row in the merge and in its depot (BY_PORTFOLIO_SUMS needs both).
+      const depotRows =
+        v === b.networth ? [v.holdings, b.networth.byPortfolio![0]!.holdings] : [v.holdings];
+      for (const rows of depotRows)
+        rows.push({
+          instrumentId: "i2",
+          currency: "CAD",
+          costCurrency: "CAD",
+          marketValueDisplay: null,
+          costBasisDisplay: "30",
+          unrealizedPnLDisplay: null,
+          fxMissing: true,
+        });
     }
     expect(checkIntegrity(b)).toEqual([]);
   });
@@ -379,6 +387,77 @@ describe("integrity rules", () => {
     // 5 listed dates, then the count of the other 4 dates.
     expect(hist).toHaveLength(6);
     expect(hist.at(-1)!.actual).toBe("4 more date(s) differ");
+  });
+
+  it("BY_PORTFOLIO_SUMS: networth differs from the sum of its byPortfolio entries", () => {
+    const b = bodies();
+    b.networth.byPortfolio![0]!.netWorth = "1250";
+    const f = checkIntegrity(b).find((x) => x.rule === "BY_PORTFOLIO_SUMS");
+    expect(f).toMatchObject({ scope: "networth", expected: "1250", actual: "1260", diff: "10" });
+  });
+
+  it("BY_PORTFOLIO_SUMS: per instrument the depots' market values sum to the merged row", () => {
+    const b = bodies();
+    // Split the one holding over two depots: 1000 + 260 = the merged 1260.
+    const row = (mv: string | null) => ({ ...valuation().holdings[0]!, marketValueDisplay: mv });
+    b.networth.byPortfolio = [
+      { portfolioId: "p1", netWorth: "1000", holdings: [row("1000")] },
+      { portfolioId: "p2", netWorth: "260", holdings: [row("260")] },
+    ];
+    expect(rules(b)).not.toContain("BY_PORTFOLIO_SUMS");
+    b.networth.byPortfolio[1]!.holdings = [row("250")];
+    const f = checkIntegrity(b).find((x) => x.rule === "BY_PORTFOLIO_SUMS");
+    expect(f).toMatchObject({ expected: "1250", actual: "1260" });
+    expect(f!.message).toContain("i1");
+  });
+
+  it("BY_PORTFOLIO_SUMS: a depot without an FX rate is null-skipped, not counted 1:1", () => {
+    const b = bodies();
+    const row = (mv: string | null, fxMissing?: boolean) => ({
+      ...valuation().holdings[0]!,
+      marketValueDisplay: mv,
+      ...(fxMissing ? { fxMissing } : {}),
+    });
+    b.networth.byPortfolio = [
+      { portfolioId: "p1", netWorth: "1260", holdings: [row("1260")] },
+      { portfolioId: "p2", netWorth: "0", holdings: [row(null, true)] },
+    ];
+    expect(rules(b)).not.toContain("BY_PORTFOLIO_SUMS");
+    // Every depot null but the merged row valued: they disagree on whether it has a value.
+    b.networth.byPortfolio[0]!.holdings = [row(null, true)];
+    b.networth.byPortfolio[0]!.netWorth = "1260";
+    expect(rules(b)).toContain("BY_PORTFOLIO_SUMS");
+    // All null on both sides is consistent.
+    b.networth.holdings[0]!.marketValueDisplay = null;
+    const byp = checkIntegrity(b).filter((x) => x.rule === "BY_PORTFOLIO_SUMS");
+    expect(byp).toEqual([]);
+  });
+
+  it("BY_PORTFOLIO_SUMS: an instrument on one side only is a finding", () => {
+    const b = bodies();
+    b.networth.byPortfolio![0]!.holdings = [];
+    expect(checkIntegrity(b).find((x) => x.rule === "BY_PORTFOLIO_SUMS")?.message).toContain(
+      "holdings but in no byPortfolio entry",
+    );
+    const extra = bodies();
+    extra.networth.byPortfolio![0]!.holdings.push({
+      ...valuation().holdings[0]!,
+      instrumentId: "i9",
+      marketValueDisplay: "0",
+    });
+    expect(checkIntegrity(extra).find((x) => x.rule === "BY_PORTFOLIO_SUMS")?.message).toContain(
+      "byPortfolio but not in holdings",
+    );
+  });
+
+  it("BY_PORTFOLIO_SUMS: abstains when the response carries no byPortfolio", () => {
+    const b = bodies();
+    delete b.networth.byPortfolio;
+    const { findings, abstentions } = runIntegrity(b);
+    expect(findings).toEqual([]);
+    expect(abstentions).toEqual([
+      { rule: "BY_PORTFOLIO_SUMS", scope: "networth", reason: "not_available" },
+    ]);
   });
 
   it("reports no abstentions when every rule could compare everything", () => {

@@ -131,6 +131,30 @@ export function registerNetworthRoutes(app: FastifyInstance) {
         instrument: meta.get(h.instrumentId) ?? null,
         sparkline: spark.get(h.instrumentId),
       }));
+      // The same per-depot summaries the merge above consumed, unmerged (#1316): one entry per
+      // portfolio in scope (`pfs` is already the caller's, and the holder's with `?holderId=`).
+      // Nothing is re-derived; rows are copied, never mutated, since a summary can be the shared
+      // cached valuation. `valuedAtCostPartial` only exists on merged rows, so it is dropped here.
+      const byPortfolio = pfs.map((p, i) => {
+        const s = perPortfolio[i]!.summary;
+        return {
+          portfolioId: p.id,
+          name: p.name,
+          accountHolderId: p.accountHolderId,
+          country: p.country,
+          cashCounted: p.cashCounted,
+          netWorth: s.netWorth,
+          totalMarketValue: s.totalMarketValue,
+          totalUnrealizedPnL: s.totalUnrealizedPnL,
+          totalDayChange: s.totalDayChange,
+          cashDisplay: s.cashDisplay,
+          holdings: s.holdings.map(({ valuedAtCostPartial: _partial, ...h }) => ({
+            ...h,
+            instrument: meta.get(h.instrumentId) ?? null,
+            sparkline: spark.get(h.instrumentId),
+          })),
+        };
+      });
 
       // Self-heal: enqueue a sector sweep if any held instrument hasn't been
       // enriched yet (or has a stale attempt). Debounced to once per 6h.
@@ -207,6 +231,7 @@ export function registerNetworthRoutes(app: FastifyInstance) {
       return {
         ...aggregated,
         holdings,
+        byPortfolio,
         allocation,
         gain,
         ...(Object.keys(drift).length > 0 ? { drift } : {}),

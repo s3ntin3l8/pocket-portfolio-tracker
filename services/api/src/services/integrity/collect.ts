@@ -3,8 +3,10 @@ import { PORTFOLIO_VALUATION_CONCURRENCY } from "../../routes/transactions/share
 import { allInDisplayCurrency } from "./rules.js";
 import type {
   HistoryPoint,
+  HoldingBody,
   IntegrityBodies,
   NetWorthBody,
+  NetWorthPortfolioBody,
   ParityBodies,
   ValuationBody,
 } from "./rules.js";
@@ -62,6 +64,30 @@ function asValuation(body: unknown, what: string): ValuationBody {
     holdings: (b!.holdings as ValuationBody["holdings"] | undefined) ?? [],
     fxMissingCurrencies: (b!.fxMissingCurrencies as string[] | undefined) ?? [],
   };
+}
+
+/**
+ * `/networth`'s per-depot split. Required: a dropped `byPortfolio` would otherwise read as "no
+ * depots" and BY_PORTFOLIO_SUMS would report a mismatch about the data rather than the contract.
+ */
+function asByPortfolio(body: unknown): NetWorthPortfolioBody[] {
+  const list = (body as { byPortfolio?: unknown } | null)?.byPortfolio;
+  if (!Array.isArray(list)) {
+    throw new Error(`/networth: expected a "byPortfolio" array, got ${JSON.stringify(list)}`);
+  }
+  return list.map((d, i) => {
+    const what = `/networth byPortfolio[${i}]`;
+    const v = needStrings(d, ["portfolioId", "netWorth"], what);
+    const holdings = (d as { holdings?: unknown }).holdings;
+    if (!Array.isArray(holdings)) {
+      throw new Error(`${what}: expected a "holdings" array, got ${JSON.stringify(holdings)}`);
+    }
+    return {
+      portfolioId: v.portfolioId,
+      netWorth: v.netWorth,
+      holdings: holdings as HoldingBody[],
+    };
+  });
 }
 
 /**
@@ -157,7 +183,11 @@ export async function collectBodies(
   }
   // Sequential on purpose: /networth runs its own PORTFOLIO_VALUATION_CONCURRENCY-wide pool, so
   // overlapping it with the summaries below would double the peak against the shared DB pool.
-  const networth = asValuation(await get("/networth"), "/networth") as NetWorthBody;
+  const networthRaw = await get("/networth");
+  const networth: NetWorthBody = {
+    ...(asValuation(networthRaw, "/networth") as NetWorthBody),
+    byPortfolio: asByPortfolio(networthRaw),
+  };
   // Bounded like the API's own per-portfolio fan-out: every sub-request spends the caller's
   // rate-limit budget, so an unbounded burst on a big account would 429 itself.
   const networthParity = await collectParity(get, "/networth");
