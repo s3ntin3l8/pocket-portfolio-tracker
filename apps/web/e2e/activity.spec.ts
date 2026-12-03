@@ -63,6 +63,17 @@ async function layoutProblems(page: Page, rootSelector: string): Promise<string[
         if (th.getBoundingClientRect().height > 46) problems.push(`${name(th)} heading wraps`);
       }
     }
+    // Phone rows: the symbol and the amount always show whole (only labels truncate).
+    for (const el of root.querySelectorAll(
+      "[data-testid=activity-row] [data-part=symbol], [data-testid=activity-row] [data-part=amount]",
+    )) {
+      if (!visible(el)) continue;
+      const row = el.closest("[data-testid=activity-row]")!.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      const he = el as HTMLElement;
+      if (he.scrollWidth > he.clientWidth + 1 || r.right > row.right + 1)
+        problems.push(`row ${name(el)} clipped`);
+    }
     // Summary figures never wrap or clip.
     for (const el of root.querySelectorAll("[data-testid=activity-summary] .whitespace-nowrap")) {
       if (!visible(el)) continue;
@@ -145,3 +156,15 @@ for (const locale of LOCALES) {
     }
   });
 }
+
+test("the ledger embedded on an instrument page fits its column", async ({ page }) => {
+  await gotoActivity(page, "en", 1440);
+  const href = await page.locator('main a[href*="/instruments/"]').first().getAttribute("href");
+  for (const width of [390, 1200, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(href!);
+    await expect(page.getByTestId("activity-row").first()).toBeAttached();
+    // The ledger's own box; the instrument header above it is not part of this change.
+    expect(await layoutProblems(page, "[data-testid=activity-list]"), `${width}px`).toEqual([]);
+  }
+});

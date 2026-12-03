@@ -441,7 +441,8 @@ export function TransactionsTable({
         {/* The list box: filters, the bulk-selection bar, then the ledger. */}
         <section
           aria-label={tBanner("listLabel")}
-          className="min-w-0 space-y-3 rounded-box bg-card p-3.5 @2xl:p-[1.15rem]"
+          data-testid="activity-list"
+          className="@container min-w-0 space-y-3 rounded-box bg-card p-3.5 @2xl:p-[1.15rem]"
         >
           <FilterBar
             typeFilter={typeFilter}

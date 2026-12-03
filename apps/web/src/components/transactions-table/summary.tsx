@@ -284,12 +284,19 @@ export function activitySummaryModel(
     if (!incomeBanner) return { figures: [], breakdown: null };
     return {
       figures: [
-        {
-          label: t("incomeYtd"),
-          value: incomeBanner.ytd,
-          sub: incomeBanner.trendLabel,
-          tone: incomeBanner.trendTone,
-        },
+        incomeBanner.headline
+          ? {
+              label: t("income"),
+              value: incomeBanner.headline.value,
+              sub: incomeBanner.headline.label,
+              basis: incomeBanner.headline.basis,
+            }
+          : {
+              label: t("incomeYtd"),
+              value: incomeBanner.ytd,
+              sub: incomeBanner.trendLabel,
+              tone: incomeBanner.trendTone,
+            },
         {
           label: t("projected12mo"),
           value: incomeBanner.projected,

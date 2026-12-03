@@ -166,7 +166,7 @@ export function useTransactionBanners(
 
   const incomeBanner = useMemo(() => {
     if (activeBannerMode !== "income") return null;
-    return computeIncomeBanner(rows, scopeCurrency, locale, {
+    const fromRows = computeIncomeBanner(rows, scopeCurrency, locale, {
       vsLastYear: (pct: string) => tBanner("vsLastYear", { pct }),
       new: tBanner("newIncome"),
       perMonth: (amount: string) => tBanner("perMonth", { amount }),
@@ -174,7 +174,19 @@ export function useTransactionBanners(
       couponsInterest: tBanner("couponsInterest"),
       other: tBanner("otherIncome"),
     });
-  }, [activeBannerMode, rows, scopeCurrency, locale, tBanner]);
+    // `rows` is only the first loaded page in the portfolio and all scopes, so a headline
+    // summed from it would understate income. The server total covers the whole filtered
+    // set; the row-derived YTD figure stays only where the rows are complete (holder scope).
+    if (!summary?.totalIncome || !fromRows) return fromRows;
+    return {
+      ...fromRows,
+      headline: {
+        label: periodLabel,
+        value: formatMoney(Number(summary.totalIncome), scopeCurrency, locale),
+        basis: tBanner("incomeBasis"),
+      },
+    };
+  }, [activeBannerMode, summary, rows, scopeCurrency, locale, tBanner, periodLabel]);
 
   const tradeBanner = useMemo(() => {
     if (activeBannerMode !== "buy" && activeBannerMode !== "sell") return null;

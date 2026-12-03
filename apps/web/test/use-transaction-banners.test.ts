@@ -108,6 +108,25 @@ describe("useTransactionBanners", () => {
       expect(result.current.incomeBanner).not.toBeNull();
     });
 
+    it("has no server headline without a summary (the holder scope's rows are complete)", () => {
+      const { result } = renderHook(() =>
+        useTransactionBanners("income", null, rows, "IDR", "en", tBanner),
+      );
+      expect(result.current.incomeBanner!.headline).toBeUndefined();
+    });
+
+    it("heads with the server's filter-wide income total, not the loaded page", () => {
+      const summary = { totalInvested: "0", totalProceeds: "0", totalIncome: "5000" };
+      const { result } = renderHook(() =>
+        useTransactionBanners("income", summary, rows, "EUR", "de", tBanner, "2025"),
+      );
+      expect(result.current.incomeBanner!.headline).toEqual({
+        label: "2025",
+        value: expect.stringContaining("5.000,00"),
+        basis: "banner:incomeBasis",
+      });
+    });
+
     it("returns null when mode is not income", () => {
       const { result } = renderHook(() =>
         useTransactionBanners("all", null, rows, "IDR", "en", tBanner),

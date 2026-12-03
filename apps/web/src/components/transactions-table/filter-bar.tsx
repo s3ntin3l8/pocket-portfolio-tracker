@@ -98,7 +98,7 @@ export function FilterBar({
   onSearchChange: (v?: string) => void;
   /** Export CSV / export documents buttons, right of the search field. */
   actions?: React.ReactNode;
-  /** Enters selection mode; the toggle shows with the desktop table only (from 1152px). */
+  /** Enters selection mode; the toggle shows with the desktop table only (from 1104px). */
   onEnterSelectionMode?: () => void;
 }) {
   const t = useTranslations("Transactions");
@@ -224,7 +224,10 @@ export function FilterBar({
             value={localQuery}
             onChange={(e) => handleSearchChange(e.target.value)}
             className={cn(
-              "h-hit w-full min-w-0 rounded-pill bg-card pl-10 pr-11 text-base font-medium text-foreground placeholder:text-muted-foreground sm:text-body-sm [&::-webkit-search-cancel-button]:hidden",
+              "h-hit w-full min-w-0 rounded-pill bg-card pl-10 text-base font-medium text-foreground placeholder:text-muted-foreground sm:text-body-sm [&::-webkit-search-cancel-button]:hidden",
+              // Room for the clear button only while there is something to clear, so the
+              // placeholder keeps its width on a narrow phone.
+              localQuery ? "pr-11" : "pr-4",
               OUTLINE,
               FOCUS,
             )}
@@ -251,7 +254,7 @@ export function FilterBar({
               variant="outline"
               aria-label={tb("selectRows")}
               onClick={onEnterSelectionMode}
-              className="hidden shrink-0 @6xl:inline-flex"
+              className="hidden shrink-0 @min-[69rem]:inline-flex"
             >
               <ListChecks />
             </Button>

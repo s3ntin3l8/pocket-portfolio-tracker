@@ -102,7 +102,7 @@ describe("tables never clip silently (audit G5)", () => {
 });
 
 describe("list/table breakpoint and bottom-bar clearance (audit G5)", () => {
-  it("Activity's list switches to the table by its container width (1152px), not the window", () => {
+  it("Activity's list switches to the table by its own box width (1104px), not the window", () => {
     const { container } = wrap(
       <MobileView
         rows={[]}
@@ -125,8 +125,10 @@ describe("list/table breakpoint and bottom-bar clearance (audit G5)", () => {
     );
     const list = container.firstElementChild!;
     // A container query: the docked assistant narrows the page without changing the window.
-    expect(list.className).toContain("@6xl:hidden");
-    expect(src("src/components/transactions-table/desktop.tsx")).toContain("hidden @6xl:block");
+    expect(list.className).toContain("@min-[69rem]:hidden");
+    expect(src("src/components/transactions-table/desktop.tsx")).toContain(
+      "hidden @min-[69rem]:block",
+    );
   });
 
   it("Holdings' list shows below lg; the six-column table only shows from lg", () => {

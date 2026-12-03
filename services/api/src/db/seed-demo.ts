@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { and, eq } from "drizzle-orm";
 import { Decimal } from "decimal.js";
@@ -275,20 +275,27 @@ export function demoBenchmarkWalk(args: {
 // --- seed ------------------------------------------------------------------
 
 /**
- * Fixed ids for the demo's account holders and portfolios. Depot codes (DESIGN.md "Depot code")
+ * Stable ids for the demo's account holders and portfolios. Depot codes (DESIGN.md "Depot code")
  * are assigned in portfolio-id order, so random ids would recolour every code on each demo boot
- * and make the visual check non-deterministic. Only the demo user's rows carry them, and the seed
- * deletes that user before inserting.
+ * and make the visual check non-deterministic. Each id is derived from the seed email and a key,
+ * so the same demo always gets the same ids while a second seeded email (`SEED_DEMO_EMAIL`) in
+ * the same database gets its own. The seed deletes its user before inserting.
  */
+function demoId(key: string): string {
+  const h = createHash("sha256").update(`${SEED_EMAIL}:${key}`).digest("hex");
+  // Shaped as a version-4 UUID (version and variant bits set) so it passes uuid validation.
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
 const DEMO_IDS = {
-  self: "0d3e0000-0000-4000-8000-000000000a01",
-  child: "0d3e0000-0000-4000-8000-000000000a02",
-  idx: "0d3e0000-0000-4000-8000-000000000b01",
-  tr: "0d3e0000-0000-4000-8000-000000000b02",
-  gold: "0d3e0000-0000-4000-8000-000000000b03",
-  mf: "0d3e0000-0000-4000-8000-000000000b04",
-  cash: "0d3e0000-0000-4000-8000-000000000b05",
-} as const;
+  self: demoId("holder:self"),
+  child: demoId("holder:child"),
+  idx: demoId("portfolio:idx"),
+  tr: demoId("portfolio:tr"),
+  gold: demoId("portfolio:gold"),
+  mf: demoId("portfolio:mf"),
+  cash: demoId("portfolio:cash"),
+};
 
 export async function seedDemo(patOutPath?: string): Promise<void> {
   const db = getDb();

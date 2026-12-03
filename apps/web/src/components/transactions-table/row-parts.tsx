@@ -19,7 +19,19 @@ export const ROW_TAG =
  * needs-review marker on a low-confidence draft, and the status tags. Shared by the desktop
  * table and the phone list so both always show the same set.
  */
-export function TxFlags({ tx, anomaly }: { tx: TxRow; anomaly?: Anomaly }) {
+export function TxFlags({
+  tx,
+  anomaly,
+  only,
+}: {
+  tx: TxRow;
+  anomaly?: Anomaly;
+  /** One kind only: the icon markers (anomaly, needs review) or the status tags. The phone list
+   *  puts the tags on its second line so the title keeps its width. */
+  only?: "markers" | "tags";
+}) {
+  const markers = only !== "tags";
+  const tags = only !== "markers";
   const tm = useTranslations("Manage");
   const ta = useTranslations("Anomalies");
   const locale = useLocale();
@@ -27,7 +39,7 @@ export function TxFlags({ tx, anomaly }: { tx: TxRow; anomaly?: Anomaly }) {
   const anomalyText = anomaly ? anomalyLabel(anomaly, ta as AnomalyTranslator, locale) : "";
   return (
     <>
-      {anomaly && (
+      {markers && anomaly && (
         <InfoTip label={anomalyText} focusable>
           <span aria-label={anomalyText} className="inline-flex shrink-0 items-center">
             {anomaly.severity === "error" ? (
@@ -38,16 +50,18 @@ export function TxFlags({ tx, anomaly }: { tx: TxRow; anomaly?: Anomaly }) {
           </span>
         </InfoTip>
       )}
-      {status === "draft" && <span className={ROW_TAG}>{tm("status.badgeDraft")}</span>}
-      {status === "draft" && tx.needsReview && (
+      {tags && status === "draft" && <span className={ROW_TAG}>{tm("status.badgeDraft")}</span>}
+      {markers && status === "draft" && tx.needsReview && (
         <InfoTip label={tm("status.needsReview")} focusable>
           <span className="inline-flex shrink-0 items-center" aria-label={tm("status.needsReview")}>
             <AlertTriangle className="size-3.5 text-warning" />
           </span>
         </InfoTip>
       )}
-      {status === "archived" && <span className={ROW_TAG}>{tm("status.badgeArchived")}</span>}
-      {status === "cash_neutral" && (
+      {tags && status === "archived" && (
+        <span className={ROW_TAG}>{tm("status.badgeArchived")}</span>
+      )}
+      {tags && status === "cash_neutral" && (
         <span className={ROW_TAG}>{tm("status.badgeCashNeutral")}</span>
       )}
     </>

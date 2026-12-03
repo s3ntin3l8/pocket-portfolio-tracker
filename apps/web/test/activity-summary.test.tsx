@@ -78,6 +78,26 @@ describe("activitySummaryModel", () => {
     expect(m.breakdown).toMatchObject({ kind: "list", label: "t:bySource" });
   });
 
+  it("heads income mode with the server total, its period and basis, when there is one", () => {
+    const m = activitySummaryModel(
+      "income",
+      {
+        ...SOURCES,
+        incomeBanner: {
+          ...SOURCES.incomeBanner!,
+          headline: { label: "All time", value: "€900.00", basis: "net of tax" },
+        },
+      },
+      t,
+    );
+    expect(m.figures[0]).toEqual({
+      label: "t:income",
+      value: "€900.00",
+      sub: "All time",
+      basis: "net of tax",
+    });
+  });
+
   it("names buys and sells by their own totals, never the other filter's zero", () => {
     const buy = activitySummaryModel("buy", SOURCES, t);
     expect(buy.figures.map((f) => f.label)).toEqual(["t:invested", "t:averageOrder"]);

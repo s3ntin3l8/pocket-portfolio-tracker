@@ -532,7 +532,7 @@ describe("TransactionsTable", () => {
     expect(screen.getByRole("button", { name: /amount/i })).toBeInTheDocument();
   });
 
-  it("ends with Amount (the table fits from 1152px, so it no longer scrolls sideways)", () => {
+  it("ends with Amount (the table shows only where it fits, so it no longer scrolls sideways)", () => {
     renderTable();
     const order = screen.getAllByRole("columnheader").map((h) => h.textContent?.trim() ?? "");
     const transaction = order.findIndex((t) => t.includes(messages.Transactions.transactionCol));

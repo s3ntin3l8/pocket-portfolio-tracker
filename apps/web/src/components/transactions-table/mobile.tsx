@@ -29,7 +29,7 @@ export function groupRowsByMonth(
 }
 
 /**
- * The ledger below a 1152px content width: two-line rows under month headings. Line one is the
+ * The ledger below 1104px of the list box's width: two-line rows under month headings. Line one is the
  * type and instrument with its flags, and the amount; line two is the date with quantity and
  * price, and the depot (code and name) in multi-portfolio scopes, else the source. A row opens
  * the detail sheet (or toggles in selection mode); a long press enters selection mode.
@@ -79,7 +79,7 @@ export function MobileView({
   const groups = groupRowsByMonth(rows, monthFmt, groupByMonth);
 
   return (
-    <div className="@6xl:hidden">
+    <div className="@min-[69rem]:hidden">
       {groups.map((group) => (
         <section key={group.key} aria-label={group.label ?? undefined}>
           {group.label && (
@@ -129,14 +129,21 @@ export function MobileView({
                 <TypeIconChip type={tx.type} kind={tx.kind} />
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 items-center gap-2">
-                    <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                      <span className="truncate text-body font-medium">
+                    {/* Only the type label gives way on a narrow phone: the symbol, the
+                        flags and the amount always show whole. */}
+                    <span className="flex min-w-0 flex-1 items-center gap-1.5 text-body font-medium">
+                      <span className="min-w-0 truncate">
                         {tx.kind && KIND_ICON[tx.kind] ? tt(tx.kind) : tt(tx.type)}
-                        {tx.instrument?.symbol ? ` · ${tx.instrument.symbol}` : ""}
                       </span>
-                      <TxFlags tx={tx} anomaly={anomalyByTxId.get(tx.id)} />
+                      {tx.instrument?.symbol && (
+                        <span data-part="symbol" className="shrink-0 whitespace-nowrap">
+                          · {tx.instrument.symbol}
+                        </span>
+                      )}
+                      <TxFlags tx={tx} anomaly={anomalyByTxId.get(tx.id)} only="markers" />
                     </span>
                     <span
+                      data-part="amount"
                       className={cn(
                         "tabular shrink-0 whitespace-nowrap text-body font-medium",
                         netAmount > 0 && "text-success",
@@ -146,6 +153,7 @@ export function MobileView({
                     </span>
                   </div>
                   <div className="flex min-w-0 items-center gap-2 text-body-sm text-muted-foreground">
+                    <TxFlags tx={tx} only="tags" />
                     <span className="tabular min-w-0 flex-1 truncate">
                       {qtyPrice ? `${date} · ${qtyPrice}` : `${date} · ${name}`}
                     </span>

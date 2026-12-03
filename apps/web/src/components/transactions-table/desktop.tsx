@@ -37,7 +37,8 @@ export const SOURCE_CHIP =
   "inline-flex items-center whitespace-nowrap rounded-pill px-2 text-micro font-medium text-muted-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]";
 
 /**
- * The desktop ledger, from a 1152px content width (the phone list below that). Grouped by
+ * The desktop ledger, from 1104px of the list box's own width (the phone list below that, so a narrow
+ * column such as the instrument page's gets the list, not a scrolling table). Grouped by
  * month while sorted by date; columns: date, type and instrument, portfolio (with its depot
  * code, in multi-portfolio scopes), quantity, price, tax, source, amount. Every column still
  * sorts. The row's detail button and the selection checkbox share one column: selection mode
@@ -107,12 +108,12 @@ export function DesktopTable({
   };
 
   return (
-    <div className="hidden @6xl:block">
+    <div className="hidden @min-[69rem]:block">
       <Table
         stickyHeader
         caption={t("title")}
         onStickyChange={onHeaderPinChange}
-        className="[&_td]:px-2.5 [&_th]:px-2.5 [&_th_button:not([role=checkbox])]:min-h-hit [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-label"
+        className="[&_td]:px-2 [&_th]:px-2 [&_th_button:not([role=checkbox])]:min-h-hit [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-label"
       >
         <TableHeader>
           <TableRow>

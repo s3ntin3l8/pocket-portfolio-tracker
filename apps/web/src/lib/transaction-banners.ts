@@ -157,6 +157,9 @@ export interface IncomeBannerData {
   projected: string;
   projectedNote: string;
   bySource: FlowMixRow[];
+  /** Set when the headline is the server's filter-wide total rather than this year's
+   *  income over the loaded rows: its label (the period) and what it counts. */
+  headline?: { label: string; value: string; basis: string };
 }
 
 /**
