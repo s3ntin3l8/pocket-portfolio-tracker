@@ -148,9 +148,21 @@ const valuationShape = {
 export const portfolioSummaryResponseSchema = z.looseObject(valuationShape);
 
 /**
+ * A holding row of one `byPortfolio` depot: the holding row without `instrument`, `sparkline`
+ * (both per instrument, already on the merged `holdings`: a consumer joins on `instrumentId`)
+ * and `valuedAtCostPartial` (merged rows only).
+ */
+export const depotHoldingResponseSchema = holdingValuationResponseSchema.omit({
+  instrument: true,
+  sparkline: true,
+  valuedAtCostPartial: true,
+});
+
+/**
  * One depot of `GET /networth`'s `byPortfolio` (#1316): that portfolio's own valuation, in the
  * response's display currency, unmerged. Rows carry `valuedAtCost` / `fxMissing` as the
- * portfolio summary does; `valuedAtCostPartial` only exists on the merged `holdings`.
+ * portfolio summary does; instrument meta and sparklines come from the merged `holdings`,
+ * joined on `instrumentId`.
  */
 export const netWorthPortfolioResponseSchema = z.looseObject({
   portfolioId: z.string(),
@@ -164,7 +176,7 @@ export const netWorthPortfolioResponseSchema = z.looseObject({
   totalDayChange: decimalOut,
   /** That depot's cash in the display currency; a currency with no FX rate is absent. */
   cashDisplay: z.record(z.string(), decimalOut),
-  holdings: z.array(holdingValuationResponseSchema),
+  holdings: z.array(depotHoldingResponseSchema),
 });
 
 /** `GET /networth`. */

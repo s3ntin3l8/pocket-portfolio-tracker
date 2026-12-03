@@ -182,7 +182,8 @@ describe("GET /networth byPortfolio (#1316)", () => {
 
   it("lists each depot once, with its own rows, beside the unchanged merged holdings", async () => {
     const body = await getNetworth(auth(t));
-    expect(body.byPortfolio.map((d) => d.portfolioId).sort()).toEqual([pfA, pfB].sort());
+    // Ordered by name (then id), stable across requests: "Depot A" before "Depot B".
+    expect(body.byPortfolio.map((d) => d.portfolioId)).toEqual([pfA, pfB]);
     expect(body.byPortfolio.some((d) => d.portfolioId === otherUserPf)).toBe(false);
 
     const depot = (id: string) => body.byPortfolio.find((d) => d.portfolioId === id)!;
@@ -213,8 +214,14 @@ describe("GET /networth byPortfolio (#1316)", () => {
     expect(
       new Decimal(rowA[0]!.marketValueDisplay!).add(rowB[0]!.marketValueDisplay!).toString(),
     ).toBe(merged[0]!.marketValueDisplay);
-    // Instrument meta is attached the same way as on the merged rows.
-    expect(rowA[0]!.instrument?.symbol).toBe("BYP_SHARED");
+    // Instrument meta and sparkline live on the merged row only; depot rows join on instrumentId.
+    expect(merged[0]!.instrument?.symbol).toBe("BYP_SHARED");
+    for (const d of body.byPortfolio) {
+      for (const h of d.holdings) {
+        expect(h).not.toHaveProperty("instrument");
+        expect(h).not.toHaveProperty("sparkline");
+      }
+    }
 
     // Flags pass through per depot; valuedAtCostPartial never appears on a depot row.
     const atCost = a.holdings.find((h) => h.instrumentId === unpriced)!;
@@ -256,8 +263,6 @@ describe("GET /networth byPortfolio (#1316)", () => {
     expect(pat.statusCode).toBe(201);
     const ro = await getNetworth(auth((pat.json() as { token: string }).token));
     const shape = (d: Depot) => ({ ...d, holdings: d.holdings.map((h) => h.instrumentId).sort() });
-    const byId = (x: { portfolioId: string }, y: { portfolioId: string }) =>
-      x.portfolioId < y.portfolioId ? -1 : 1;
-    expect(ro.byPortfolio.map(shape).sort(byId)).toEqual(first.byPortfolio.map(shape).sort(byId));
+    expect(ro.byPortfolio.map(shape)).toEqual(first.byPortfolio.map(shape));
   });
 });

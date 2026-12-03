@@ -63,7 +63,8 @@ const networth = {
       totalUnrealizedPnL: valuation.totalUnrealizedPnL,
       totalDayChange: valuation.totalDayChange,
       cashDisplay: {},
-      holdings: valuation.holdings,
+      // Depot rows carry no instrument meta or sparkline: joined on instrumentId.
+      holdings: [(({ instrument: _i, ...h }) => h)(holding)],
     },
   ],
   xirr: null,

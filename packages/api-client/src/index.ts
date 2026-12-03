@@ -1284,10 +1284,20 @@ export interface PortfolioPerformance {
 }
 
 /**
+ * A holding row of one {@link NetWorthPortfolio}: no `instrument` or `sparkline` (join on
+ * `instrumentId` with the merged `NetWorth.holdings`, which carry them) and no
+ * `valuedAtCostPartial` (merged rows only).
+ */
+export type DepotHolding = Omit<
+  HoldingValuation,
+  "instrument" | "sparkline" | "valuedAtCostPartial"
+>;
+
+/**
  * One portfolio of {@link NetWorth.byPortfolio}: that depot's own valuation in the response's
  * display currency, unmerged (#1316). Rows carry `valuedAtCost` / `fxMissing` exactly as the
  * portfolio summary does (an `fxMissing` row has null display values and is out of this depot's
- * totals); `valuedAtCostPartial` never appears here, it only exists on merged rows.
+ * totals).
  */
 export interface NetWorthPortfolio {
   portfolioId: string;
@@ -1301,7 +1311,7 @@ export interface NetWorthPortfolio {
   totalDayChange: string;
   /** This depot's cash in the display currency; a currency with no FX rate is absent. */
   cashDisplay: Record<string, string>;
-  holdings: HoldingValuation[];
+  holdings: DepotHolding[];
 }
 
 /** Net worth aggregated across all of a user's portfolios. */
