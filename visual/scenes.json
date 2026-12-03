@@ -13,6 +13,7 @@
   "cacheKeyFiles": ["package-lock.json", ".github/visual-setup.sh"],
   "baseHarness": ["scripts/demo"],
   "clock": "2026-10-15T10:00:00Z",
+  "workers": 3,
   "scenes": [
     {
       "name": "holdings",
@@ -36,6 +37,7 @@
     },
     {
       "name": "tax",
+      "serial": true,
       "path": "/en/tax",
       "tags": ["presentation", "check", "audit"]
     },
@@ -219,6 +221,7 @@
     },
     {
       "name": "assistant-history-saved",
+      "serial": true,
       "path": "/en/holdings",
       "tags": ["check", "audit"],
       "steps": [
@@ -252,6 +255,7 @@
     },
     {
       "name": "assistant-attachment",
+      "serial": true,
       "path": "/en/holdings",
       "tags": ["check", "audit"],
       "steps": [
@@ -272,6 +276,7 @@
     },
     {
       "name": "settings-assistant-attachments",
+      "serial": true,
       "path": "/en/settings/investing",
       "tags": ["check", "audit"]
     },

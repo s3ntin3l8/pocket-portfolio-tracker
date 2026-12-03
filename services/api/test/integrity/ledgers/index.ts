@@ -17,6 +17,7 @@ import { mixedBoundary } from "./mixed-boundary.js";
 import { history } from "./history.js";
 import { twrVPair } from "./twr-v-pair.js";
 import { income } from "./income.js";
+import { ytd } from "./ytd.js";
 
 /** Every golden ledger; the invariant suite must hold on all of them. */
 export const allLedgers: Ledger[] = [
@@ -39,4 +40,5 @@ export const allLedgers: Ledger[] = [
   history,
   twrVPair,
   income,
+  ytd,
 ];

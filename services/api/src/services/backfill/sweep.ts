@@ -12,6 +12,7 @@ import {
   toDateKey,
   MAX_PRICE_CARRY_FORWARD_DAYS,
   type CorporateAction,
+  daysBetweenKeys,
 } from "@portfolio/core";
 import type { MarketDataService } from "@portfolio/market-data";
 import type { DB } from "../../db/client.js";
@@ -64,14 +65,6 @@ export interface SweepOptions {
 
 /** How far back the sweep looks for a hole in the MIDDLE of a held instrument's prices. */
 const MID_GAP_LOOKBACK_DAYS = 365;
-
-/** Whole days between two YYYY-MM-DD date keys (b − a). */
-function daysBetween(a: string, b: string): number {
-  const msPerDay = 24 * 60 * 60 * 1000;
-  return Math.round(
-    (new Date(`${b}T00:00:00Z`).getTime() - new Date(`${a}T00:00:00Z`).getTime()) / msPerDay,
-  );
-}
 
 function prevDay(date: string): string {
   const d = new Date(`${date}T00:00:00Z`);
@@ -259,7 +252,7 @@ export async function backfillStalePortfolios(
     const worst = worstLatestPriceByPortfolio.get(portfolioId);
     if (worst === undefined) return false; // no currently-held priced instruments (e.g. cash-only, or fully exited)
     if (worst === null) return true; // a currently-held instrument has never been priced
-    return daysBetween(worst, today) > MAX_PRICE_CARRY_FORWARD_DAYS;
+    return daysBetweenKeys(worst, today) > MAX_PRICE_CARRY_FORWARD_DAYS;
   }
 
   // Mid-history gaps: the trailing check above only sees the NEWEST price, so a feed that

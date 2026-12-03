@@ -1,6 +1,6 @@
 export type { Decimal } from "decimal.js";
 export { D, ZERO } from "./decimal.js";
-export { toDateKey, toMonthKey } from "./date-utils.js";
+export { toDateKey, toMonthKey, daysBetweenKeys } from "./date-utils.js";
 export * from "./types.js";
 export {
   computeHoldings,
@@ -136,6 +136,13 @@ export {
   type IndexPoint,
   type BuildDailyValueFlowsInput,
 } from "./twr.js";
+export {
+  periodPriceChange,
+  yearToDateChange,
+  type DatedPrice,
+  type PeriodPriceChange,
+  type PeriodPriceChangeInput,
+} from "./period-change.js";
 export {
   SINGLE_DAY_MAX_PCT,
   V_PAIR_TOLERANCE,

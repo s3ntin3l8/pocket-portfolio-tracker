@@ -46,6 +46,7 @@ const makeHolding = (
   previousClose: null,
   dayChange: null,
   dayChangePct: null,
+  ytdChangePct: null,
   instrument: {
     symbol,
     name: symbol + " Corp",

@@ -39,6 +39,7 @@ function makeHolding(
     previousClose: "14.5",
     dayChange: "0.5",
     dayChangePct: "3.4",
+    ytdChangePct: null,
     instrument: overrides.instrument ?? null,
   };
 }
