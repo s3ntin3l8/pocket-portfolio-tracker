@@ -14,14 +14,21 @@ on:
       - "visual/**"
       - ".github/visual-setup.sh"
       - ".github/workflows/visual.yml"
+  # Every commit on main renders once and caches that render as the base, so a pull request branching from it renders
+  # only its own side. No `paths:` filter here: a pull request's merge base can be any main commit. A main run compares
+  # the commit with itself, so its report and health verdict say nothing: it is only there to fill the cache.
+  push:
+    branches: [main]
 
+# A newer push to a pull request cancels its running check; a run on main is never cancelled (each one renders a base
+# that pull requests branching from that commit will look for).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: visual-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   visual-check:
-    if: ${{ github.event.pull_request.draft == false }}
+    if: ${{ github.event_name == 'push' || github.event.pull_request.draft == false }}
     permissions:
       contents: read
       pull-requests: write

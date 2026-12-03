@@ -5,6 +5,9 @@ import { createHash } from "node:crypto";
 
 // Every scene states its settings, so none depends on the order or on a --routes filter. The tax
 // screen is the one read in EUR; everything else in the seed's IDR.
+// Settings belong to the one demo user, so they are shared by every browser context: with `workers` > 1 in
+// scenes.json, the scenes in SCENE_SETTINGS are `"serial": true` and render alone after the rest (in their order),
+// while every other scene only writes the same defaults, which cannot disturb a scene running beside it.
 // `assistantSaveHistory` is off everywhere but the saved-chats scene: turning it off deletes every stored
 // conversation, so each scene starts from nothing and none depends on the order the scenes ran in.
 // `assistantAttachments` is off everywhere but the two attachment scenes, for the same reason.
