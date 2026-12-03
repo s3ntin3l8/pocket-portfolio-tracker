@@ -256,7 +256,8 @@ describe("GET /networth byPortfolio (#1316)", () => {
     expect(pat.statusCode).toBe(201);
     const ro = await getNetworth(auth((pat.json() as { token: string }).token));
     const shape = (d: Depot) => ({ ...d, holdings: d.holdings.map((h) => h.instrumentId).sort() });
-    const byId = (x: Depot, y: Depot) => (x.portfolioId < y.portfolioId ? -1 : 1);
+    const byId = (x: { portfolioId: string }, y: { portfolioId: string }) =>
+      x.portfolioId < y.portfolioId ? -1 : 1;
     expect(ro.byPortfolio.map(shape).sort(byId)).toEqual(first.byPortfolio.map(shape).sort(byId));
   });
 });
