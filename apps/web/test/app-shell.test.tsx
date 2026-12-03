@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { AppShell } from "../src/components/app-shell";
-import { PageHeaderSetter } from "../src/components/page-header";
 
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string, values?: Record<string, unknown>) =>
@@ -13,10 +12,8 @@ vi.mock("@/components/portfolio-switcher", () => ({ PortfolioSwitcher: () => nul
 vi.mock("@/components/add-transaction-menu", () => ({ AddTransactionMenu: () => null }));
 vi.mock("@/components/global-search", () => ({ GlobalSearch: () => null }));
 vi.mock("@/components/install-prompt", () => ({ InstallPrompt: () => null }));
-vi.mock("@/components/brand", () => ({ Brand: () => null }));
 vi.mock("@/components/bottom-nav", () => ({ BottomNav: () => null }));
-vi.mock("@/components/sign-out-button", () => ({ SignOutButton: () => null }));
-vi.mock("@/components/app-version", () => ({ AppVersion: () => null }));
+vi.mock("@/components/sign-out-button", () => ({ signOutAndClearCaches: vi.fn() }));
 // The assistant provider fetches status through the api client; this test is about layout only.
 vi.mock("@/components/assistant/assistant-provider", () => ({
   AssistantProvider: ({ children }: { children: React.ReactNode }) => children,
@@ -37,32 +34,44 @@ vi.mock("@/components/pull-to-refresh", () => ({
   PullToRefresh: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-describe("AppShell page header wiring", () => {
-  it("shows a page setter title in the desktop topbar", async () => {
-    render(
-      <AppShell>
-        <PageHeaderSetter title="Income report" backHref="/reports" />
-      </AppShell>,
-    );
-
-    // The topbar title is a plain paragraph, not a heading (the page owns the one <h1>).
-    expect(await screen.findByText("Income report")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Income report" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "back" })).toHaveAttribute("href", "/reports");
-  });
-
-  it("renders exactly one h1 when the page supplies its own", async () => {
+describe("AppShell frame", () => {
+  it("has no sidebar and no page title in the top bar", () => {
     const { container } = render(
       <AppShell>
-        <PageHeaderSetter title="Income report" backHref="/reports" />
-        <h1>Income report</h1>
+        <div />
       </AppShell>,
     );
-    await screen.findByText("Income report", { selector: "p" });
-    expect(container.querySelectorAll("h1")).toHaveLength(1);
+    expect(container.querySelector("aside")).toBeNull();
+    // The wordmark links home; the top bar never renders a page heading (pages own their <h1>).
+    expect(screen.getByRole("link", { name: "Pocket" })).toHaveAttribute("href", "/holdings");
+    expect(container.querySelector("header h1, header h2")).toBeNull();
   });
 
-  it("renders a skip link targeting the main landmark and labels the sidebar nav", () => {
+  it("caps the content column at 1720px, centred", () => {
+    const { container } = render(
+      <AppShell>
+        <div />
+      </AppShell>,
+    );
+    const main = container.querySelector("main#main")!;
+    expect(main.className).toContain("max-w-[1720px]");
+    expect(main.className).toContain("mx-auto");
+  });
+
+  it("keeps the top row under the status bar and its own surface opaque", () => {
+    const { container } = render(
+      <AppShell>
+        <div />
+      </AppShell>,
+    );
+    const header = container.querySelector("header")!;
+    expect(header.className).toContain("pt-[env(safe-area-inset-top)]");
+    expect(header.className).toContain("sticky");
+    expect(header.className).toContain("bg-background");
+    expect(header.className).not.toMatch(/backdrop-blur|\/80/);
+  });
+
+  it("renders a skip link targeting the main landmark and labels the top-bar nav", () => {
     const { container } = render(
       <AppShell>
         <div />
@@ -70,8 +79,45 @@ describe("AppShell page header wiring", () => {
     );
     const skip = screen.getByRole("link", { name: "skipToContent" });
     expect(skip).toHaveAttribute("href", "#main");
+    // The skip link comes before every other focusable element.
+    expect(container.querySelector("a, button")).toBe(skip);
     expect(container.querySelector("main#main")).not.toBeNull();
     expect(screen.getByRole("navigation", { name: "primaryNav" })).toBeInTheDocument();
+  });
+
+  it("lists the destinations in reading order, the current one marked", () => {
+    render(
+      <AppShell>
+        <div />
+      </AppShell>,
+    );
+    const nav = screen.getByRole("navigation", { name: "primaryNav" });
+    const links = within(nav).getAllByRole("link");
+    expect(links.map((l) => l.textContent)).toEqual([
+      "holdings",
+      "activity",
+      "reports",
+      "insights",
+      "settings",
+    ]);
+    expect(links[0]).toHaveAttribute("aria-current", "page");
+    expect(links.slice(1).every((l) => !l.hasAttribute("aria-current"))).toBe(true);
+  });
+
+  it("adds Admin to the destinations for an admin only", () => {
+    const { rerender } = render(
+      <AppShell>
+        <div />
+      </AppShell>,
+    );
+    const nav = () => screen.getByRole("navigation", { name: "primaryNav" });
+    expect(within(nav()).queryByRole("link", { name: "admin" })).toBeNull();
+    rerender(
+      <AppShell isAdmin>
+        <div />
+      </AppShell>,
+    );
+    expect(within(nav()).getByRole("link", { name: "admin" })).toHaveAttribute("href", "/admin");
   });
 
   it("gives the Activity badge accessible text", () => {
@@ -81,33 +127,6 @@ describe("AppShell page header wiring", () => {
       </AppShell>,
     );
     expect(screen.getByText(/needsReview/)).toBeInTheDocument();
-  });
-
-  it("tones the sidebar all-time % by sign", () => {
-    const { rerender } = render(
-      <AppShell
-        netWorthSummary={{ valueFormatted: "€1", allTimePctFormatted: "-5.00%", allTimePct: -0.05 }}
-      >
-        <div />
-      </AppShell>,
-    );
-    expect(screen.getByText(/-5\.00%/).className).toContain("text-destructive");
-    rerender(
-      <AppShell
-        netWorthSummary={{ valueFormatted: "€1", allTimePctFormatted: "+5.00%", allTimePct: 0.05 }}
-      >
-        <div />
-      </AppShell>,
-    );
-    expect(screen.getByText(/\+5\.00%/).className).toContain("text-success");
-  });
-
-  it("renders the Activity anomaly badge in the sidebar when given a non-zero count", () => {
-    render(
-      <AppShell anomalyCount={4}>
-        <div />
-      </AppShell>,
-    );
     expect(screen.getByText("4")).toBeInTheDocument();
   });
 });

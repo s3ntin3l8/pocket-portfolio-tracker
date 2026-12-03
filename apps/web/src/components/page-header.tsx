@@ -1,79 +1,19 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
 import { BackLink } from "@/components/back-button";
 import { useIsShellIndex } from "@/components/section-heading-context";
 import { cn } from "@/lib/utils";
 
-type PageHeaderState = {
-  title: string | null;
-  backHref: string | null;
-};
-
-const PageHeaderContext = createContext<PageHeaderState>({
-  title: null,
-  backHref: null,
-});
-
-const PageHeaderDispatchContext = createContext<{
-  setTitle: (title: string | null) => void;
-  setBackHref: (href: string | null) => void;
-}>({
-  setTitle: () => {},
-  setBackHref: () => {},
-});
-
-export function PageHeaderProvider({ children }: { children: React.ReactNode }) {
-  const [title, setTitle] = useState<string | null>(null);
-  const [backHref, setBackHref] = useState<string | null>(null);
-
-  return (
-    <PageHeaderDispatchContext.Provider value={{ setTitle, setBackHref }}>
-      <PageHeaderContext.Provider value={{ title, backHref }}>
-        {children}
-      </PageHeaderContext.Provider>
-    </PageHeaderDispatchContext.Provider>
-  );
-}
-
 /**
- * Declares the page title and optional back-link for the desktop topbar.
- * Place this inside any page that should show a title in the topbar.
- * Clears its values on unmount so routes without a setter (or before
- * one mounts) don't show a stale title from the previous page.
- */
-export function PageHeaderSetter({
-  title,
-  backHref = null,
-}: {
-  title: string;
-  backHref?: string | null;
-}) {
-  const { setTitle, setBackHref } = useContext(PageHeaderDispatchContext);
-  useEffect(() => {
-    setTitle(title);
-    setBackHref(backHref);
-    return () => {
-      setTitle(null);
-      setBackHref(null);
-    };
-  }, [title, backHref, setTitle, setBackHref]);
-  return null;
-}
-
-/**
- * The one page header. Sets the desktop topbar title (and back chevron) and renders the page's
- * single <h1>, which is visible on mobile and screen-reader-only from `md` up, where the topbar
- * shows the title. On mobile a back button sits left of the title when `backHref` is given; an
- * optional subtitle sits under the title and an optional `action` (e.g. Export) is right-aligned
+ * The one page header: the page's single, visible <h1> (the top bar carries destinations, not
+ * a page title). A back button sits left of the title when `backHref` is given; an optional
+ * subtitle sits under the title and an optional `action` (e.g. Export) is right-aligned
  * (second row on narrow screens).
  *
- * - `mobileTitle`: shorter title for narrow screens (the topbar keeps `title`).
- * - `desktopBack={false}`: keep the mobile back link but show no chevron in the topbar (the
- *   settings/admin landing pages).
+ * - `mobileTitle`: shorter title for narrow screens.
+ * - `desktopBack={false}`: keep the back link on phones only (the settings/admin landing
+ *   pages, where the desktop rail already lists the sections).
  * - Inside the settings shell index the shell owns the <h1>, so this renders an <h2> there.
- * - A page with a subtitle or action keeps its bottom margin on desktop; a bare title does not,
- *   since the topbar already carries it.
  */
 export function PageHeader({
   title,
@@ -99,19 +39,24 @@ export function PageHeader({
   const hasExtras = Boolean(subtitle || action);
   return (
     <>
-      <PageHeaderSetter title={title} backHref={desktopBack ? (backHref ?? null) : null} />
       <div
         className={cn(
-          hasExtras ? "mb-6" : "mb-4 md:mb-0",
+          hasExtras ? "mb-6" : "mb-4",
           action
             ? "grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 md:flex md:items-center"
             : "flex items-center gap-3",
           className,
         )}
       >
-        {backHref && <BackLink href={backHref} label={backLabel} />}
+        {backHref && (
+          <BackLink
+            href={backHref}
+            label={backLabel}
+            className={desktopBack ? undefined : "md:hidden"}
+          />
+        )}
         <div className="min-w-0 flex-1">
-          <Heading className="truncate text-heading font-semibold md:sr-only">
+          <Heading className="truncate text-heading font-semibold">
             {mobileTitle ? (
               <>
                 <span className="sm:hidden">{mobileTitle}</span>
@@ -135,12 +80,7 @@ export function PageHeader({
   );
 }
 
-/**
- * The page's single <h1>, for headers that sit inside a custom layout (the instrument hero). Visible on mobile; from `md` up the desktop topbar shows the
- * title visually (as a plain paragraph, via `PageHeaderSetter`), so the <h1> stays in the
- * accessibility tree but is screen-reader-only there. NOT `md:hidden`: that would leave
- * the document without any heading on desktop.
- */
+/** The page's single, visible <h1>, for headers that sit inside a custom layout (the instrument hero). */
 export function PageTitle({
   children,
   className,
@@ -148,10 +88,5 @@ export function PageTitle({
   children: React.ReactNode;
   className?: string;
 }) {
-  return <h1 className={cn("text-heading font-semibold md:sr-only", className)}>{children}</h1>;
-}
-
-/** Read the current page header state (used by AppShell). */
-export function usePageHeader() {
-  return useContext(PageHeaderContext);
+  return <h1 className={cn("text-heading font-semibold", className)}>{children}</h1>;
 }

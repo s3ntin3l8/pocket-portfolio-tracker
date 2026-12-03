@@ -4,7 +4,6 @@ import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import idMessages from "../messages/id.json";
 import { COMMAND_PAGES, MAIN_NAV, navActiveKey } from "../src/components/nav-items";
-import { PageHeaderProvider, usePageHeader } from "../src/components/page-header";
 
 /*
  * One name per concept (audit R4-G1/R4-G2): a route is called the same thing in the nav,
@@ -284,12 +283,6 @@ vi.mock("@/components/reports/reports-cards", () => ({
 import InstrumentPage from "../src/app/[locale]/(app)/instruments/[id]/page";
 import ReportsPage from "../src/app/[locale]/(app)/reports/page";
 
-/** Reads what the page published to the desktop topbar (the shell's back chevron). */
-function TopbarBackProbe() {
-  const { backHref } = usePageHeader();
-  return <span data-testid="topbar-back">{backHref ?? ""}</span>;
-}
-
 describe("/reports hub", () => {
   it("states no scope of its own — its cards follow the selected scope", async () => {
     // Audit R4-G4 was filed as "the hub's cards are aggregate while its neighbours are
@@ -357,9 +350,10 @@ describe("/instruments/:id back target", () => {
     expect(href.startsWith("//")).toBe(false);
   });
 
-  it("publishes the referring route to the hero and the topbar when the instrument loads", async () => {
+  it("publishes the referring route to the hero when the instrument loads", async () => {
     // The success path is the one that matters: the two error branches build their own
-    // `BackLink`, so only here do the page's two propagation points run.
+    // `BackLink`, so only here does the page hand the target to the hero (the one back link
+    // at every width; the top bar carries no page title or back chevron).
     instrumentResult.value = {
       status: "ok",
       data: {
@@ -376,16 +370,11 @@ describe("/instruments/:id back target", () => {
     });
     render(
       <NextIntlClientProvider locale="en" messages={messages}>
-        <PageHeaderProvider>
-          <TopbarBackProbe />
-          {ui}
-        </PageHeaderProvider>
+        {ui}
       </NextIntlClientProvider>,
     );
 
     // The hero chevron.
     expect(headerProps.backHref).toBe("/trades");
-    // The desktop topbar (`PageHeaderSetter` → the shell's header).
-    expect(screen.getByTestId("topbar-back").textContent).toBe("/trades");
   });
 });

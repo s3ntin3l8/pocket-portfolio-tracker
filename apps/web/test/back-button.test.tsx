@@ -26,7 +26,8 @@ describe("BackLink", () => {
     expect(link).toHaveAttribute("href", "/reports");
     expect(link.className).toContain("size-9");
     expect(link.className).toContain("rounded-md");
-    expect(link.className).toContain("md:hidden");
+    // Shown at every width: the top bar carries no back chevron.
+    expect(link.className).not.toContain("md:hidden");
   });
 
   it("accepts a custom label", () => {

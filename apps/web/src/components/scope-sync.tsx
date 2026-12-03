@@ -6,10 +6,10 @@ import { useRouter } from "@/i18n/navigation";
 import { SCOPE_PARAM, effectiveScopeValue } from "@/lib/portfolio-selection";
 
 /**
- * Keeps the `(app)` layout (sidebar net worth, switcher props) in step with the URL
+ * Keeps the `(app)` layout (scope picker props) in step with the URL
  * scope. A search-param navigation doesn't re-render the layout, and browser
- * back/forward across two scopes restores the cached one, so the sidebar could show the
- * previous scope's figure. `serverScope` is the scope (cookie encoding) the layout was
+ * back/forward across two scopes restores the cached one, so the frame could show the
+ * previous scope's state. `serverScope` is the scope (cookie encoding) the layout was
  * rendered for; whenever the URL's effective scope differs, refresh once. The ref is
  * defensive: both sides resolve identically today, but it keeps a scope the server can't
  * settle on from refreshing in a loop.

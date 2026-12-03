@@ -82,6 +82,7 @@ const MAP: Record<string, string> = {
       "heat-loss-2",
       "heat-loss-3",
       "heat-cash",
+      "heat-hatch",
       "code-yellow",
       "code-blue",
       "code-red",

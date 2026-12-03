@@ -151,12 +151,12 @@
     {
       "name": "holdings-id",
       "path": "/id/holdings",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
     },
     {
       "name": "insights-id",
       "path": "/id/insights",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
     },
     {
       "name": "assistant-empty",

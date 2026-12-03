@@ -16,8 +16,8 @@ export const PALETTE = {
   lineStrong: "rgba(242,242,238,0.45)",
 };
 
-// The in-app brand mark (src/components/brand.tsx): lucide-react "Layers". Keep in sync with
-// brand.tsx if the glyph ever changes.
+// The brand mark: lucide-react "Layers". This file is its only source; the icons and OG image
+// are generated from it.
 export const LAYERS_PATHS = [
   "M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z",
   "M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12",
@@ -26,7 +26,7 @@ export const LAYERS_PATHS = [
 
 /**
  * The Layers glyph as a nested <svg>, centred in a `size`x`size` box at `scale` of that box.
- * Default 0.5625 matches the in-app ratio (brand.tsx: 18px glyph / 32px tile).
+ * Default 0.5625: an 18px glyph on a 32px tile.
  */
 export function layersGlyph(size, { scale = 0.5625, x = 0, y = 0, stroke = PALETTE.ground } = {}) {
   const glyphSize = Math.round(size * scale);

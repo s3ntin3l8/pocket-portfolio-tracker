@@ -3,7 +3,7 @@
 // production builds need no image tooling. Usage: `npm run generate-icons --workspace @portfolio/web`.
 //
 // The mark is neutral (DESIGN.md: no brand accent): the Layers glyph in the ground colour on an
-// ink rounded square, i.e. the in-app mark (brand.tsx) as the default dark theme draws it.
+// ink rounded square, as the default dark theme draws it.
 import sharp from "sharp";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";

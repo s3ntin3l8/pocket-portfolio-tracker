@@ -76,13 +76,12 @@
     "settings": "Settings",
     "admin": "Admin",
     "signOut": "Sign out",
+    "more": "More",
     "trades": "Realized P&L",
     "tax": "Tax",
     "activity": "Activity",
     "reports": "Reports",
     "insights": "Insights",
-    "netWorth": "Net worth",
-    "allTime": "all-time",
     "version": "Version {version} — release notes"
   },
   "Reports": {
@@ -2990,5 +2989,10 @@
     "handOffPrefill": "Record this in {portfolio}: ",
     "handOffPrefillAttach": "Record this in {portfolio} — paste the text or attach a statement: ",
     "handOffDesc": "Paste a broker email or details; you review the draft it creates."
+  },
+  "DepotCode": {
+    "legend": "Depot code",
+    "noOwner": "No owner",
+    "noCountry": "No country"
   }
 }

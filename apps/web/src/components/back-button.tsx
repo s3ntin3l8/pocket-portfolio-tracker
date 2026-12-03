@@ -16,8 +16,7 @@ export function BackIcon() {
   return <ChevronLeft className="size-[18px]" strokeWidth={2} aria-hidden />;
 }
 
-/** A scope-preserving link back to `href`. Hidden from `md` up by default, where the desktop
- *  topbar owns the back affordance; pass `className="md:flex"` to keep it. */
+/** A scope-preserving link back to `href`, at every width. */
 export function BackLink({
   href,
   label,
@@ -33,7 +32,7 @@ export function BackLink({
     <ScopeLink
       href={href}
       aria-label={label ?? tA("back")}
-      className={cn(BACK_BUTTON_CLASS, "md:hidden", className)}
+      className={cn(BACK_BUTTON_CLASS, className)}
     >
       <BackIcon />
     </ScopeLink>
