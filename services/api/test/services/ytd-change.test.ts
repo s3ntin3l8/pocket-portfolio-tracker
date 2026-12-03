@@ -43,6 +43,13 @@ describe("ytdChangeFor", () => {
     expect(ytdChangeFor(row, null, noClose)).toBeNull();
   });
 
+  it("an undated price ignores a rights issue or merger after the last stored close", () => {
+    // Neither changes the terms a price is quoted in, so the figure stays (100 / 80 − 1) × 100.
+    const other = (type: "rights" | "merger") => ({ ...split("2026-06-30"), type });
+    expect(ytdChangeFor(row, null, inputs({ corporateActions: [other("rights")] }))).toBe("25");
+    expect(ytdChangeFor(row, null, inputs({ corporateActions: [other("merger")] }))).toBe("25");
+  });
+
   it("a dated price is split adjusted at its own date and goes stale like a close", () => {
     // Price 50 dated 2026-06-25, split ex 2026-06-27: start 80 / 2 = 40, end 50 / 2 = 25:
     // (25 / 40 − 1) × 100 = −37.5.

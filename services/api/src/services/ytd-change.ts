@@ -1,5 +1,5 @@
 import { Decimal } from "decimal.js";
-import { and, desc, inArray, isNull, lt, lte } from "drizzle-orm";
+import { and, desc, inArray, isNull, lte, sql } from "drizzle-orm";
 import { corporateActions, prices } from "@portfolio/db";
 import {
   toDateKey,
@@ -29,11 +29,11 @@ export interface YtdInputs {
 }
 
 /**
- * Load the start prices and the last stored close dates (one `DISTINCT ON` query each, for every
- * instrument) and the splits/bonus issues that adjust them. Splits and bonus issues are global
- * rows (`portfolioId` null; only a merger is depot-specific and it does not adjust the price),
- * and loading them once here, not by concatenating each portfolio's valuation list, keeps one row
- * per action: a split listed twice would be applied twice.
+ * Load the start prices and the last stored close dates (one `DISTINCT ON` scan for both, for
+ * every instrument) and the splits/bonus issues that adjust them. Splits and bonus issues are
+ * global rows (`portfolioId` null; only a merger is depot-specific and it does not adjust the
+ * price), and loading them once here, not by concatenating each portfolio's valuation list,
+ * keeps one row per action: a split listed twice would be applied twice.
  */
 export async function loadYtdInputs(
   db: DB,
@@ -45,25 +45,24 @@ export async function loadYtdInputs(
   if (ids.length === 0) {
     return { asOf, startPrices: new Map(), lastCloseDates: new Map(), corporateActions: [] };
   }
-  const yearStart = `${asOf.slice(0, 4)}-01-01`;
-  const [startRows, lastRows, caRows] = await Promise.all([
+  // One scan for both price lookups: DISTINCT ON (instrument, before-1-January) keeps, per
+  // instrument, the latest close before 1 January (the start) and the latest close from 1 January
+  // up to today. The last stored close overall is the later of the two. The year is an integer
+  // from the date key, inlined (no bind parameter) so the DISTINCT ON and ORDER BY expressions
+  // are textually identical, as Postgres requires.
+  const year = Number(asOf.slice(0, 4));
+  const preYear = sql<boolean>`(${prices.date} < make_date(${sql.raw(String(year))}, 1, 1))`;
+  const [priceRows, caRows] = await Promise.all([
     db
-      .selectDistinctOn([prices.instrumentId], {
+      .selectDistinctOn([prices.instrumentId, preYear], {
         instrumentId: prices.instrumentId,
         date: prices.date,
         close: prices.close,
-      })
-      .from(prices)
-      .where(and(inArray(prices.instrumentId, ids), lt(prices.date, yearStart)))
-      .orderBy(prices.instrumentId, desc(prices.date)),
-    db
-      .selectDistinctOn([prices.instrumentId], {
-        instrumentId: prices.instrumentId,
-        date: prices.date,
+        preYear,
       })
       .from(prices)
       .where(and(inArray(prices.instrumentId, ids), lte(prices.date, asOf)))
-      .orderBy(prices.instrumentId, desc(prices.date)),
+      .orderBy(prices.instrumentId, preYear, desc(prices.date)),
     db
       .select()
       .from(corporateActions)
@@ -75,10 +74,17 @@ export async function loadYtdInputs(
         ),
       ),
   ]);
+  const startPrices = new Map<string, DatedPrice>();
+  const lastCloseDates = new Map<string, string>();
+  for (const r of priceRows) {
+    if (r.preYear) startPrices.set(r.instrumentId, { close: r.close, date: r.date });
+    const last = lastCloseDates.get(r.instrumentId);
+    if (last === undefined || r.date > last) lastCloseDates.set(r.instrumentId, r.date);
+  }
   return {
     asOf,
-    startPrices: new Map(startRows.map((r) => [r.instrumentId, { close: r.close, date: r.date }])),
-    lastCloseDates: new Map(lastRows.map((r) => [r.instrumentId, r.date])),
+    startPrices,
+    lastCloseDates,
     corporateActions: caRows.map((r) => ({
       instrumentId: r.instrumentId,
       type: r.type,
@@ -116,7 +122,10 @@ export function ytdChangeFor(
   if (priceDate === null) {
     const lastKnown = inputs.lastCloseDates.get(row.instrumentId);
     const adjustsAfterLastKnown = inputs.corporateActions.some((ca) => {
+      // Only splits and bonus issues change the terms a price is quoted in (the same types
+      // `splitAdjustmentFactor` applies); a rights issue or merger must not null the figure.
       if (ca.instrumentId !== row.instrumentId) return false;
+      if (ca.type !== "split" && ca.type !== "bonus") return false;
       const exDate = toDateKey(new Date(ca.exDate));
       return (lastKnown === undefined || exDate > lastKnown) && exDate <= inputs.asOf;
     });
