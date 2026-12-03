@@ -42,7 +42,12 @@ function getter(
       return over.history ?? [{ date: "2026-06-30", netWorth: "100", marketValue: "100" }];
     }
     if (url === "/portfolios") return over.portfolios ?? [{ id: "p1" }];
-    if (url === "/networth") return valuation(over.networth);
+    if (url === "/networth") {
+      return valuation({
+        byPortfolio: [{ portfolioId: "p1", netWorth: "100", holdings: [] }],
+        ...over.networth,
+      });
+    }
     if (url === "/portfolios/p1/summary") return valuation();
     throw new Error(`unexpected ${url}`);
   };
@@ -78,6 +83,20 @@ describe("collectBodies", () => {
     await expect(collectBodies(getter({ networth: { asOf: undefined } }))).rejects.toThrow(
       /expected a string "asOf"/,
     );
+  });
+
+  it("collects /networth's byPortfolio and rejects it when dropped or malformed", async () => {
+    const b = await collectBodies(getter());
+    expect(b.networth.byPortfolio).toEqual([{ portfolioId: "p1", netWorth: "100", holdings: [] }]);
+    await expect(collectBodies(getter({ networth: { byPortfolio: undefined } }))).rejects.toThrow(
+      /\/networth: expected a "byPortfolio" array/,
+    );
+    await expect(
+      collectBodies(getter({ networth: { byPortfolio: [{ portfolioId: "p1", holdings: [] }] } })),
+    ).rejects.toThrow(/byPortfolio\[0\]: expected a string "netWorth"/);
+    await expect(
+      collectBodies(getter({ networth: { byPortfolio: [{ portfolioId: "p1", netWorth: "1" }] } })),
+    ).rejects.toThrow(/byPortfolio\[0\]: expected a "holdings" array/);
   });
 
   it("rejects a non-array portfolio list", async () => {

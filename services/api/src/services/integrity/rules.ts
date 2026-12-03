@@ -21,6 +21,7 @@ export const RULE_IDS = [
   "ANOMALY_UNION",
   "HISTORY_ORDERED",
   "HISTORY_SUMS_PORTFOLIOS",
+  "BY_PORTFOLIO_SUMS",
 ] as const;
 
 export type RuleId = (typeof RULE_IDS)[number];
@@ -103,8 +104,19 @@ export interface ValuationBody {
   gain?: GainBody;
 }
 
-/** `/networth` also says which instant it was computed for. */
-export type NetWorthBody = ValuationBody & { asOf: string };
+/** One depot of `/networth`'s `byPortfolio`: that portfolio's own valuation, unmerged. */
+export interface NetWorthPortfolioBody {
+  portfolioId: string;
+  netWorth: string;
+  holdings: HoldingBody[];
+}
+
+/**
+ * `/networth` also says which instant it was computed for, and carries its per-depot split.
+ * `byPortfolio` is optional only so a hand-built body can leave it out (the rule then abstains);
+ * the collector requires it.
+ */
+export type NetWorthBody = ValuationBody & { asOf: string; byPortfolio?: NetWorthPortfolioBody[] };
 
 export interface AnomalyBody {
   code?: string;
@@ -635,6 +647,79 @@ export function checkHistorySumsPortfolios(b: IntegrityBodies, skip?: Skip): Fin
 }
 
 /**
+ * `/networth`'s `byPortfolio` is the unmerged input of its own `holdings` and `netWorth`
+ * (`aggregatePortfolios` over the same per-depot summaries, #1316), so in the display currency:
+ * Σ byPortfolio[].netWorth = netWorth, and per instrument the depots' `marketValueDisplay` sum to
+ * the merged row's. A depot that could not convert carries null (null-skipped, like
+ * HOLDINGS_SUM; never filter on `fxMissing`, which the merge OR-combines): the merged row is null
+ * exactly when no depot has a value. An instrument on only one side is a finding.
+ */
+export function checkByPortfolioSums(b: IntegrityBodies, skip?: Skip): Finding[] {
+  const depots = b.networth.byPortfolio;
+  if (!depots) {
+    skip?.("BY_PORTFOLIO_SUMS", "networth", "not_available");
+    return [];
+  }
+  const out: Finding[] = compare(
+    "BY_PORTFOLIO_SUMS",
+    "networth",
+    "/networth netWorth differs from the sum of its byPortfolio[].netWorth",
+    sum(depots.map((d) => d.netWorth)),
+    new Decimal(b.networth.netWorth),
+  );
+
+  const perInstrument = new Map<string, (string | null)[]>();
+  for (const d of depots) {
+    for (const h of d.holdings) {
+      const values = perInstrument.get(h.instrumentId) ?? [];
+      values.push(h.marketValueDisplay);
+      perInstrument.set(h.instrumentId, values);
+    }
+  }
+  const merged = new Map(b.networth.holdings.map((h) => [h.instrumentId, h]));
+  for (const id of new Set([...perInstrument.keys(), ...merged.keys()])) {
+    const parts = perInstrument.get(id);
+    const row = merged.get(id);
+    if (!parts || !row) {
+      out.push({
+        rule: "BY_PORTFOLIO_SUMS",
+        scope: "networth",
+        expected: parts ? "a merged holdings row" : "a row in some byPortfolio[].holdings",
+        actual: "none",
+        diff: "n/a",
+        tolerance: "n/a",
+        message: `instrument ${id} is in ${parts ? "byPortfolio but not in holdings" : "holdings but in no byPortfolio entry"}`,
+      });
+      continue;
+    }
+    const valued = parts.filter((v): v is string => v != null);
+    if (valued.length === 0 || row.marketValueDisplay == null) {
+      if (valued.length === 0 && row.marketValueDisplay == null) continue;
+      out.push({
+        rule: "BY_PORTFOLIO_SUMS",
+        scope: "networth",
+        expected: valued.length === 0 ? "null" : sum(valued).toString(),
+        actual: row.marketValueDisplay ?? "null",
+        diff: "n/a",
+        tolerance: "n/a",
+        message: `instrument ${id}: the merged marketValueDisplay and its depots disagree on whether it has a value`,
+      });
+      continue;
+    }
+    out.push(
+      ...compare(
+        "BY_PORTFOLIO_SUMS",
+        "networth",
+        `instrument ${id}: merged marketValueDisplay differs from the sum of its depots'`,
+        sum(valued),
+        new Decimal(row.marketValueDisplay),
+      ),
+    );
+  }
+  return out;
+}
+
+/**
  * Keyed by `RuleId` so the compiler enforces that the ids in `RULE_IDS` and the rules that
  * actually run are the same set: a rule added here without an id (or the reverse) is a type
  * error, and `rulesRun` in the report cannot under-report.
@@ -652,6 +737,7 @@ export const RULES: Record<RuleId, RuleFn> = {
   ANOMALY_UNION: checkAnomalyUnion,
   HISTORY_ORDERED: checkHistoryOrdered,
   HISTORY_SUMS_PORTFOLIOS: checkHistorySumsPortfolios,
+  BY_PORTFOLIO_SUMS: checkByPortfolioSums,
 };
 
 export interface IntegrityResult {

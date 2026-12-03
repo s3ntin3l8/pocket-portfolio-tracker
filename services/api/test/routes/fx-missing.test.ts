@@ -140,6 +140,22 @@ describe("missing FX rate → 200 + fxMissingCurrencies, never 1:1 (audit B2)", 
     expect(res.headers["x-fx-missing-currencies"]).toBe("USD");
     // Only the EUR holding: 10 × 110 × 17,000 — not + 8 × 50 (USD at 1:1).
     expect(Number(body.netWorth)).toBe(18_700_000);
+
+    // Per depot (#1316): the USD depot's row keeps its flag, has no display figures and is out
+    // of that depot's own totals; the EUR depot carries the whole net worth.
+    const depot = (id: string) =>
+      body.byPortfolio.find((d: { portfolioId: string }) => d.portfolioId === id);
+    const usd = depot(usdPf);
+    expect(usd.holdings).toHaveLength(1);
+    expect(usd.holdings[0]).toMatchObject({
+      fxMissing: true,
+      marketValueDisplay: null,
+      costBasisDisplay: null,
+      unrealizedPnLDisplay: null,
+    });
+    expect(usd.totalMarketValue).toBe("0");
+    expect(usd.netWorth).toBe("0");
+    expect(Number(depot(eurPf).netWorth)).toBe(18_700_000);
   });
 
   it("trades, income, contributions, sparplan and tax answer 200 and report USD", async () => {
