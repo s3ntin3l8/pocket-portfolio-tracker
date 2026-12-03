@@ -147,9 +147,43 @@ const valuationShape = {
 /** `GET /portfolios/:id/summary`. */
 export const portfolioSummaryResponseSchema = z.looseObject(valuationShape);
 
+/**
+ * A holding row of one `byPortfolio` depot: the holding row without `instrument`, `sparkline`
+ * (both per instrument, already on the merged `holdings`: a consumer joins on `instrumentId`)
+ * and `valuedAtCostPartial` (merged rows only).
+ */
+export const depotHoldingResponseSchema = holdingValuationResponseSchema.omit({
+  instrument: true,
+  sparkline: true,
+  valuedAtCostPartial: true,
+});
+
+/**
+ * One depot of `GET /networth`'s `byPortfolio` (#1316): that portfolio's own valuation, in the
+ * response's display currency, unmerged. Rows carry `valuedAtCost` / `fxMissing` as the
+ * portfolio summary does; instrument meta and sparklines come from the merged `holdings`,
+ * joined on `instrumentId`.
+ */
+export const netWorthPortfolioResponseSchema = z.looseObject({
+  portfolioId: z.string(),
+  name: z.string(),
+  accountHolderId: z.string().nullable(),
+  country: z.string().nullable(),
+  cashCounted: z.boolean(),
+  netWorth: decimalOut,
+  totalMarketValue: decimalOut,
+  totalUnrealizedPnL: decimalOut,
+  totalDayChange: decimalOut,
+  /** That depot's cash in the display currency; a currency with no FX rate is absent. */
+  cashDisplay: z.record(z.string(), decimalOut),
+  holdings: z.array(depotHoldingResponseSchema),
+});
+
 /** `GET /networth`. */
 export const netWorthResponseSchema = z.looseObject({
   ...valuationShape,
+  /** Every portfolio in scope, unmerged; `holdings` above is their merge. */
+  byPortfolio: z.array(netWorthPortfolioResponseSchema),
   xirr: z.number().nullable(),
   periodXirr: z.number().nullable().optional(),
   periodPnL: decimalOutNullable.optional(),
@@ -256,6 +290,7 @@ export const paginatedNetworthTransactionsResponseSchema = paginated(
 );
 
 export type NetWorthResponse = z.infer<typeof netWorthResponseSchema>;
+export type NetWorthPortfolioResponse = z.infer<typeof netWorthPortfolioResponseSchema>;
 export type PortfolioSummaryResponse = z.infer<typeof portfolioSummaryResponseSchema>;
 export type PaginatedTransactionsResponse = z.infer<typeof paginatedTransactionsResponseSchema>;
 export type IncomeYearResponse = z.infer<typeof incomeYearResponseSchema>;

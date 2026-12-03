@@ -49,7 +49,28 @@ const valuation = {
   },
 };
 
-const networth = { ...valuation, xirr: null, portfolioCount: 1, asOf: "2026-10-13T00:00:00.000Z" };
+const networth = {
+  ...valuation,
+  byPortfolio: [
+    {
+      portfolioId: "p1",
+      name: "Depot",
+      accountHolderId: null,
+      country: null,
+      cashCounted: false,
+      netWorth: valuation.netWorth,
+      totalMarketValue: valuation.totalMarketValue,
+      totalUnrealizedPnL: valuation.totalUnrealizedPnL,
+      totalDayChange: valuation.totalDayChange,
+      cashDisplay: {},
+      // Depot rows carry no instrument meta or sparkline: joined on instrumentId.
+      holdings: [(({ instrument: _i, ...h }) => h)(holding)],
+    },
+  ],
+  xirr: null,
+  portfolioCount: 1,
+  asOf: "2026-10-13T00:00:00.000Z",
+};
 
 function clientFor(body: unknown, validateResponses?: boolean) {
   const fetchImpl = vi.fn(
@@ -93,6 +114,12 @@ describe("validateResponses", () => {
     const err = await rejection(clientFor(bad, true).getNetWorth());
     expect(err).toBeInstanceOf(ApiError);
     expect(err.body).toMatch(/^invalid_response: \/networth — fxMissingCurrencies/);
+  });
+
+  it("rejects a /networth missing byPortfolio (#1316)", async () => {
+    const { byPortfolio: _drop, ...bad } = networth;
+    const err = await rejection(clientFor(bad, true).getNetWorth());
+    expect(err.body).toMatch(/^invalid_response: \/networth — byPortfolio/);
   });
 
   it("rejects a numeric money field", async () => {

@@ -1500,6 +1500,7 @@
     "integrityRule_ANOMALY_UNION": "Peringatan semua portofolio seharusnya gabungan peringatan tiap portofolio.",
     "integrityRule_HISTORY_ORDERED": "Grafik riwayat seharusnya memiliki satu titik per hari, berurutan.",
     "integrityRule_HISTORY_SUMS_PORTFOLIOS": "Kekayaan bersih pada grafik riwayat seharusnya sama dengan jumlah riwayat portofolio.",
+    "integrityRule_BY_PORTFOLIO_SUMS": "Kekayaan bersih dan aset semua portofolio seharusnya sama dengan jumlah masing-masing portofolio.",
     "integrityNotCompared": "{count, plural, other {# perbandingan dilewati dan belum diketahui konsisten:}}",
     "integrityAbstain_no_fx_rate": "kurs tidak tersedia",
     "integrityAbstain_currency_mismatch": "halaman melaporkan dalam mata uang berbeda",

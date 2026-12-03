@@ -1500,6 +1500,7 @@
     "integrityRule_ANOMALY_UNION": "The all-portfolios warnings should be the union of each portfolio's warnings.",
     "integrityRule_HISTORY_ORDERED": "The history chart should have one point per day, in order.",
     "integrityRule_HISTORY_SUMS_PORTFOLIOS": "The history chart's net worth should equal the sum of the portfolios' histories.",
+    "integrityRule_BY_PORTFOLIO_SUMS": "The all-portfolios net worth and holdings should equal the sum of each portfolio's own.",
     "integrityNotCompared": "{count, plural, one {# comparison was skipped and is not known to be consistent:} other {# comparisons were skipped and are not known to be consistent:}}",
     "integrityAbstain_no_fx_rate": "no exchange rate available",
     "integrityAbstain_currency_mismatch": "the pages report in different currencies",

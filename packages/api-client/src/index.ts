@@ -1283,10 +1283,48 @@ export interface PortfolioPerformance {
   asOf: string;
 }
 
+/**
+ * A holding row of one {@link NetWorthPortfolio}: no `instrument` or `sparkline` (join on
+ * `instrumentId` with the merged `NetWorth.holdings`, which carry them) and no
+ * `valuedAtCostPartial` (merged rows only).
+ */
+export type DepotHolding = Omit<
+  HoldingValuation,
+  "instrument" | "sparkline" | "valuedAtCostPartial"
+>;
+
+/**
+ * One portfolio of {@link NetWorth.byPortfolio}: that depot's own valuation in the response's
+ * display currency, unmerged (#1316). Rows carry `valuedAtCost` / `fxMissing` exactly as the
+ * portfolio summary does (an `fxMissing` row has null display values and is out of this depot's
+ * totals).
+ */
+export interface NetWorthPortfolio {
+  portfolioId: string;
+  name: string;
+  accountHolderId: string | null;
+  country: string | null;
+  cashCounted: boolean;
+  netWorth: string;
+  totalMarketValue: string;
+  totalUnrealizedPnL: string;
+  totalDayChange: string;
+  /** This depot's cash in the display currency; a currency with no FX rate is absent. */
+  cashDisplay: Record<string, string>;
+  holdings: DepotHolding[];
+}
+
 /** Net worth aggregated across all of a user's portfolios. */
 export interface NetWorth {
   displayCurrency: string;
+  /** Merged across depots: one row per instrument. Per-depot rows are in `byPortfolio`. */
   holdings: HoldingValuation[];
+  /**
+   * Every portfolio in scope (all, or the requested holder's), unmerged (#1316). `/networth`
+   * always sends it; optional because the web also shapes one portfolio's summary as a
+   * `NetWorth`, which has no per-depot split.
+   */
+  byPortfolio?: NetWorthPortfolio[];
   cash: Record<string, string>;
   /** Whether `cash` is meaningful (at least one portfolio tracks cash). When false,
    * `cash` is empty and excluded from net worth — UI shows "not tracked" vs a real 0. */
