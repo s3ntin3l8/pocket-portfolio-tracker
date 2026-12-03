@@ -2990,5 +2990,10 @@
     "handOffPrefill": "Record this in {portfolio}: ",
     "handOffPrefillAttach": "Record this in {portfolio} — paste the text or attach a statement: ",
     "handOffDesc": "Paste a broker email or details; you review the draft it creates."
+  },
+  "DepotCode": {
+    "legend": "Depot code",
+    "noOwner": "No owner",
+    "noCountry": "No country"
   }
 }

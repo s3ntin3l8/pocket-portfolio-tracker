@@ -29,6 +29,7 @@ colors:
   heat-loss-2-dark: "#64251B"
   heat-loss-3-dark: "#A63325"
   heat-cash-dark: "#2A2A2F"
+  heat-hatch-dark: "rgba(242,242,238,0.3)"
   heat-gain-1-light: "#C2E6CC"
   heat-gain-2-light: "#A3D9B4"
   heat-gain-3-light: "#7CCB95"
@@ -38,6 +39,7 @@ colors:
   heat-loss-2-light: "#F0AB9C"
   heat-loss-3-light: "#E9836F"
   heat-cash-light: "#DEDED8"
+  heat-hatch-light: "rgba(11,11,12,0.4)"
   code-yellow-dark: "#F2C230"
   code-blue-dark: "#3D7BFF"
   code-red-dark: "#FF4D3D"
@@ -185,6 +187,8 @@ ink. Colour is reserved for two jobs: the gain or loss shade of a position, and 
   shade; in the dark theme it is light on steps 1 to 3 and on the loss shades, and dark on
   gain steps 4 and 5.
 - **Loss reds** (`heat-loss-1` to `heat-loss-3`): the same places, three steps.
+- **Hatch** (`heat-hatch`): the stripe colour of the "valued at cost" hatch (a position with no
+  measured gain), ink at reduced opacity drawn over the raised surface. Tile text on it is ink.
 - **Gain and loss text** (`gain-text`, `loss-text`): signed figures in lists and the strip.
   These are separate from the tile shades so they meet text contrast on a surface.
 
@@ -349,7 +353,11 @@ value; inside a group every position is its own cell, sized by value and shaded 
 - **Group switch:** Depot, Person, Type. **Colour switch:** Vs cost, Today, This year.
 - **Labels:** a cell shows what fits: nothing, ticker, ticker plus value and gain, or ticker,
   name, value and gain. Cells are never merged into "+N".
-- **Small groups:** a group that would be too narrow for its name gets its own full-width row.
+- **Small groups:** a group too narrow or too short for its name gets a full-width row at the
+  bottom; small groups share that row when each still has room for its name. The cells in such a
+  row are at least 28px tall. When that minimum makes the row larger than the group's share of
+  value, the group is drawn larger than its share and says so: its name row carries a "not to
+  scale" note in its tooltip and accessible name.
 - **Zoom:** a group's name row is a button. Activating it lets that group fill the map; the row
   then reads "‹ All · name · subtotal" and zooms back out. Escape also zooms out. On touch, a
   cell smaller than 44px zooms into its group instead of opening the card. On zoom the name
