@@ -4,7 +4,7 @@ import "@/lib/zod-config";
 
 import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
-import { Plus_Jakarta_Sans, DM_Mono } from "next/font/google";
+import { Jost } from "next/font/google";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { routing } from "@/i18n/routing";
@@ -15,16 +15,13 @@ import { IosSplashLinks } from "@/components/ios-splash-links";
 import { AuthSessionProvider } from "@/components/session-provider";
 import "../globals.css";
 
-// Pocket type system: Plus Jakarta Sans for UI, DM Mono for codes/tokens (figures stay in Jakarta with tabular numbers).
-const jakarta = Plus_Jakarta_Sans({
+// Pocket type system (DESIGN.md): one typeface, Jost, self-hosted at build by next/font. Light
+// (300) for the big figures, regular body, medium emphasis, semibold labels. There is no mono
+// face: `font-mono` resolves to Jost with tabular numerals (globals.css).
+const jost = Jost({
   subsets: ["latin"],
-  variable: "--font-jakarta",
-  display: "swap",
-});
-const dmMono = DM_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  variable: "--font-dm-mono",
+  weight: ["300", "400", "500", "600"],
+  variable: "--font-jost",
   display: "swap",
 });
 
@@ -77,13 +74,13 @@ export async function generateMetadata({
 
 export const viewport: Viewport = {
   // SSR/pre-hydration default, following the OS scheme so the browser/status-bar chrome
-  // matches the rendered background (`--background`: light `#f6f7f8`, dark `#0b0d10`)
+  // matches the rendered background (`--background`: light `#f2f2ee`, dark `#0b0b0c`)
   // before the in-app theme is known. Once mounted, `<ThemeColorSync>` overwrites this
   // tag's content to track the actual applied theme (which can differ from the OS scheme
   // via the in-app toggle).
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f7f8" },
-    { media: "(prefers-color-scheme: dark)", color: "#0b0d10" },
+    { media: "(prefers-color-scheme: light)", color: "#f2f2ee" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0b0c" },
   ],
   // Draw into the display cutout / safe areas; insets are reclaimed in the shell.
   viewportFit: "cover",
@@ -116,11 +113,7 @@ export default async function LocaleLayout({
   setRequestLocale(locale);
 
   return (
-    <html
-      lang={locale}
-      suppressHydrationWarning
-      className={`${jakarta.variable} ${dmMono.variable}`}
-    >
+    <html lang={locale} suppressHydrationWarning className={jost.variable}>
       {/* React 19 hoists these <link> tags into <head> regardless of position. */}
       <IosSplashLinks />
       {/* `min-h-app-viewport` (globals.css), not `min-h-dvh`: that was its own

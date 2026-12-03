@@ -65,7 +65,7 @@ export function PeriodSelect({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="rounded-md border border-border bg-card px-2 py-1.5 text-sm font-semibold text-foreground"
+        className="rounded-md border border-input bg-card px-2 py-1.5 text-sm font-semibold text-foreground"
       >
         {options.map((o) => (
           <option key={o} value={o}>

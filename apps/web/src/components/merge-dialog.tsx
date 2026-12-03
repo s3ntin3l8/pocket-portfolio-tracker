@@ -118,7 +118,7 @@ export function MergeDialog({
                   "w-full rounded-lg border px-3 py-2 text-left text-sm transition-colors",
                   survivorId === row.id
                     ? "border-primary bg-primary/5"
-                    : "border-border hover:bg-muted/50",
+                    : "border-input hover:bg-muted/50",
                 )}
               >
                 <div className="flex items-center justify-between gap-2">

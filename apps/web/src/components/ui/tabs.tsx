@@ -10,7 +10,8 @@ function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimi
   return (
     <TabsPrimitive.List
       className={cn(
-        "inline-flex items-center justify-center gap-[3px] rounded-md border border-border bg-background p-1 text-text-2",
+        // Segmented switch: a pill outline holding the options; the selected one is an ink pill.
+        "inline-flex items-center justify-center rounded-pill text-muted-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]",
         className,
       )}
       {...props}
@@ -22,7 +23,9 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        "inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-sm px-4 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-card data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-hairline",
+        // 44px tall; a 3px transparent border insets the ink pill inside the outline, so the
+        // list's outer height stays the hit height.
+        "inline-flex min-h-hit cursor-pointer items-center justify-center whitespace-nowrap rounded-pill border-3 border-transparent bg-clip-padding px-[0.9rem] text-body-sm font-semibold uppercase tracking-label transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-pill data-[state=active]:text-pill-foreground",
         className,
       )}
       {...props}
@@ -34,7 +37,7 @@ function TabsContent({ className, ...props }: React.ComponentProps<typeof TabsPr
   return (
     <TabsPrimitive.Content
       className={cn(
-        "mt-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "mt-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         className,
       )}
       {...props}

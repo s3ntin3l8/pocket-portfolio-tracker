@@ -131,7 +131,7 @@ export function ForecastPanel({
             inputMode="numeric"
             value={monthly}
             onChange={(e) => setMonthly(num(e.target.value, 0, 1_000_000))}
-            className="tabular h-8 w-[134px] rounded-md border border-border bg-card px-2.5 text-right text-body-sm font-semibold text-foreground focus-visible:border-primary focus-visible:outline-none"
+            className="tabular h-8 w-[134px] rounded-md border border-input bg-card px-2.5 text-right text-body-sm font-semibold text-foreground focus-visible:border-primary focus-visible:outline-none"
           />
         </div>
 

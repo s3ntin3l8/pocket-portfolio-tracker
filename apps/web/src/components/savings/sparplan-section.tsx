@@ -70,7 +70,7 @@ export function SparplanSection({
               type="button"
               onClick={() => setTargetsOpen((v) => !v)}
               aria-expanded={targetsOpen}
-              className="flex items-center gap-1.5 rounded-sm border border-border bg-card px-2.5 py-1 text-micro font-bold text-text-mute transition-transform active:scale-95"
+              className="flex items-center gap-1.5 rounded-sm border border-input bg-card px-2.5 py-1 text-micro font-bold text-text-mute transition-transform active:scale-95"
             >
               <Target className="size-3" />
               {t("setTargets")}

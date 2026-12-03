@@ -297,7 +297,7 @@ function SheetContent({
         {!hideClose && (
           <Drawer.Close
             className={cn(
-              "absolute focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none",
+              "absolute focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none",
               side === "bottom"
                 ? "right-5 top-7 flex size-11 items-center justify-center rounded-sm bg-card text-foreground shadow-hairline"
                 : "right-4 top-4 rounded-md opacity-70 transition-opacity hover:opacity-100",

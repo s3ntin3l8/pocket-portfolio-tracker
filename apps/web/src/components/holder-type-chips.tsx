@@ -2,7 +2,6 @@
 
 import { useTranslations } from "next-intl";
 import type { AccountHolderType } from "@portfolio/api-client";
-import { cn } from "@/lib/utils";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 const TYPES: AccountHolderType[] = ["self", "child", "other"];
@@ -31,21 +30,11 @@ export function HolderTypeChips({
       value={value}
       onValueChange={(v) => onChange(v as AccountHolderType)}
       aria-labelledby={labelledBy}
-      className="flex gap-2"
+      className="w-full"
     >
       {TYPES.map((tp) => {
-        const on = value === tp;
         return (
-          <ToggleGroupItem
-            key={tp}
-            value={tp}
-            className={cn(
-              "flex-1 rounded-sm py-2.5 text-body-sm transition-colors",
-              on
-                ? "bg-primary font-bold text-primary-foreground"
-                : "border border-border bg-card font-semibold text-foreground hover:bg-accent/50",
-            )}
-          >
+          <ToggleGroupItem key={tp} value={tp} className="flex-1 px-2">
             {t.has(`holderType${tp.charAt(0).toUpperCase()}${tp.slice(1)}`)
               ? t(`holderType${tp.charAt(0).toUpperCase()}${tp.slice(1)}`)
               : t("holderType")}

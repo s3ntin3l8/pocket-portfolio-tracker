@@ -2,7 +2,6 @@
 
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
-import { cn } from "@/lib/utils";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 interface Props {
@@ -42,34 +41,15 @@ export function TradeMethodToggle({
     router.push(href(value));
   }
 
-  const active = "bg-background text-foreground shadow-sm";
-  const inactive = "text-muted-foreground hover:text-foreground";
-
   return (
     <ToggleGroup
       value={current}
       onValueChange={(v) => select(v as "average" | "fifo")}
       aria-label={ariaLabel}
-      className="inline-flex items-center rounded-lg border border-border bg-muted p-1 text-sm font-medium"
+      className="inline-flex items-center"
     >
-      <ToggleGroupItem
-        value="average"
-        className={cn(
-          "touch-target relative rounded-md px-3 py-1 transition-colors",
-          current === "average" ? active : inactive,
-        )}
-      >
-        {labelAverage}
-      </ToggleGroupItem>
-      <ToggleGroupItem
-        value="fifo"
-        className={cn(
-          "touch-target relative rounded-md px-3 py-1 transition-colors",
-          current === "fifo" ? active : inactive,
-        )}
-      >
-        {labelFifo}
-      </ToggleGroupItem>
+      <ToggleGroupItem value="average">{labelAverage}</ToggleGroupItem>
+      <ToggleGroupItem value="fifo">{labelFifo}</ToggleGroupItem>
     </ToggleGroup>
   );
 }

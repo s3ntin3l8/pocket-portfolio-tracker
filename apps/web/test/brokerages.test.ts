@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { resolveBrokerage, monogram, tintFor, KNOWN_BROKERAGES } from "../src/lib/brokerages";
+import {
+  resolveBrokerage,
+  monogram,
+  tintFor,
+  softTintFor,
+  KNOWN_BROKERAGES,
+} from "../src/lib/brokerages";
 
 describe("resolveBrokerage", () => {
   it("matches a known brokerage by label, case- and punctuation-insensitively", () => {
@@ -47,6 +53,15 @@ describe("tintFor", () => {
 
   it("returns an hsl color string", () => {
     expect(tintFor("Bibit")).toMatch(/^hsl\(\d+ \d+% \d+%\)$/);
+  });
+});
+
+describe("softTintFor", () => {
+  it("is the neutral muted tone for every name (no hash hues)", () => {
+    const tone = softTintFor("Vanguard FTSE All-World");
+    expect(tone).toEqual(softTintFor("Bibit"));
+    expect(tone.fg).toBe("var(--muted-foreground)");
+    expect(tone.bg).toContain("var(--muted-foreground)");
   });
 });
 

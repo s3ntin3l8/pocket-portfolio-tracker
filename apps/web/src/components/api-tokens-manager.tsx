@@ -203,7 +203,7 @@ export function ApiTokensManager({
                 <Button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="h-auto w-full rounded-md py-3 text-sm font-bold"
+                  className="h-auto w-full py-3 text-sm font-bold"
                 >
                   {t("tokensDone")}
                 </Button>
@@ -246,7 +246,7 @@ export function ApiTokensManager({
                           className={cn(
                             "flex-1 rounded-sm py-[9px] text-center text-body-sm transition-colors",
                             scope === s
-                              ? "bg-pill font-bold text-white"
+                              ? "bg-pill font-bold text-pill-foreground"
                               : "bg-background font-semibold text-foreground",
                           )}
                         >
@@ -273,7 +273,7 @@ export function ApiTokensManager({
                           className={cn(
                             "rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors",
                             expiresInDays === o.value
-                              ? "bg-pill text-white"
+                              ? "bg-pill text-pill-foreground"
                               : "bg-border text-foreground",
                           )}
                         >
@@ -293,14 +293,14 @@ export function ApiTokensManager({
                       type="button"
                       variant="outline"
                       onClick={() => setModalOpen(false)}
-                      className="h-auto rounded-sm px-4 py-2.5 text-sm font-bold"
+                      className="h-auto px-4 py-2.5 text-sm font-bold"
                     >
                       {t("tokensCancel")}
                     </Button>
                     <Button
                       type="submit"
                       disabled={busy || !name.trim()}
-                      className="h-auto rounded-sm px-4 py-2.5 text-sm font-bold"
+                      className="h-auto px-4 py-2.5 text-sm font-bold"
                     >
                       {busy && <Spinner size="sm" />}
                       {t("tokensCreate")}

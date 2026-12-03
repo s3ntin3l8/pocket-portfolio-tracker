@@ -3,14 +3,15 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium",
+  "inline-flex items-center rounded-pill border px-2 py-0.5 text-xs font-medium",
   {
     variants: {
       variant: {
         default: "border-transparent bg-secondary text-secondary-foreground",
-        outline: "border-border text-foreground",
+        outline: "border-line-strong text-foreground",
         success: "border-transparent bg-success/10 text-success-strong",
         destructive: "border-transparent bg-destructive/10 text-destructive-strong",
+        // Not a colour job: a neutral tint with ink text (DESIGN.md "The Two Jobs Rule").
         warning: "border-transparent bg-warning/10 text-warn-strong",
       },
     },

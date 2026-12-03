@@ -298,7 +298,7 @@ export function TransactionDetailSheet({
                   type="button"
                   aria-label={t("sourcesSection.download")}
                   onClick={() => void downloadReceipt()}
-                  className="flex size-8 shrink-0 items-center justify-center rounded-sm border border-border bg-background text-foreground transition-colors hover:bg-secondary"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-sm border border-input bg-background text-foreground transition-colors hover:bg-secondary"
                 >
                   <Download className="size-4" />
                 </button>

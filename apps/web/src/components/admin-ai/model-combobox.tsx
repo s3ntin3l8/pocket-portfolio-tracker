@@ -81,7 +81,7 @@ export function ModelCombobox({
           aria-haspopup="listbox"
           aria-labelledby={labelId}
           disabled={disabled}
-          className="flex h-11 w-full items-center justify-between gap-2 rounded-md border border-border bg-card px-3.5 text-left text-base font-medium transition-colors focus-visible:border-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+          className="flex h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3.5 text-left text-base font-medium transition-colors focus-visible:border-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
         >
           <span className={cn("truncate", !value && "font-normal text-muted-foreground")}>
             {value || t("aiModelPlaceholder")}

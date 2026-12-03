@@ -28,7 +28,7 @@ export const MethodCard = forwardRef<
       ref={ref}
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3.5 rounded-xl border border-border bg-card p-4 text-left shadow-hairline transition-transform active:scale-[.97]"
+      className="flex w-full items-center gap-3.5 rounded-xl border border-input bg-card p-4 text-left shadow-hairline transition-transform active:scale-[.97]"
     >
       <span
         className="flex size-[46px] shrink-0 items-center justify-center rounded-lg"

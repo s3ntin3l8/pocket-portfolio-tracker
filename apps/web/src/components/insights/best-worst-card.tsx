@@ -1,26 +1,18 @@
 import { signToneClass } from "@/lib/tone";
+import { assetClassTone } from "@/lib/brokerages";
 import { Card } from "@/components/ui/card";
 import { cn, formatPercent } from "@/lib/utils";
 import type { Mover } from "@/lib/movers";
 
-const ASSET_CLASS_COLOR: Record<string, string> = {
-  equity: "var(--color-chart-1)",
-  gold: "var(--color-chart-2)",
-  bond: "var(--color-chart-3)",
-  mutual_fund: "var(--color-chart-4)",
-  etf: "var(--color-chart-4)",
-  crypto: "var(--color-chart-4)",
-  cash: "var(--color-chart-5)",
-  derivative: "var(--color-chart-5)",
-};
-
 function MoverRow({ mover, label, locale }: { mover: Mover; label: string; locale: string }) {
-  const color = ASSET_CLASS_COLOR[mover.assetClass] ?? "var(--color-chart-5)";
+  // The asset-class tint (wash + text colour from the same token), as MonogramBadge draws it:
+  // a solid chart fill with white text has no contrast once the ramp is neutral.
+  const tone = assetClassTone(mover.assetClass);
   return (
     <div className="flex items-center gap-3">
       <span
-        className="flex size-9 shrink-0 items-center justify-center rounded-sm text-xs font-bold text-white"
-        style={{ background: color }}
+        className="flex size-9 shrink-0 items-center justify-center rounded-sm text-xs font-bold"
+        style={{ backgroundColor: tone.bg, color: tone.fg }}
       >
         {mover.symbol.slice(0, 2).toUpperCase()}
       </span>

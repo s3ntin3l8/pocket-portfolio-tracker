@@ -88,7 +88,7 @@ function TriggerButton({ name, supportsForce, onTriggered, currentLastRunAt }: T
               onClick={() => void trigger(true)}
               disabled={pending || forcePending}
               aria-label={t("jobForce")}
-              className="flex items-center gap-1 rounded-sm border border-border bg-card px-3.5 py-1.5 text-xs font-bold disabled:opacity-60"
+              className="flex items-center gap-1 rounded-sm border border-input bg-card px-3.5 py-1.5 text-xs font-bold disabled:opacity-60"
             >
               {forcePending && <Spinner size="sm" />}
               {forcePending ? t("jobRunning") : t("jobForce")}

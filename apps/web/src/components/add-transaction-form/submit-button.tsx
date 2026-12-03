@@ -40,8 +40,8 @@ export function SubmitButton({
       disabled={busy}
       className={
         isDesktop
-          ? "h-auto rounded-md px-[26px] py-[13px] text-sm font-bold"
-          : "h-auto w-full rounded-lg py-[15px] text-body font-bold"
+          ? "h-auto px-[26px] py-[13px] text-sm font-bold"
+          : "h-auto w-full py-[15px] text-body font-bold"
       }
     >
       {busy && <Spinner size="sm" />}

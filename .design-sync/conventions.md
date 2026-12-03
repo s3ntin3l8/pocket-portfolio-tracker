@@ -1,7 +1,8 @@
 ## Pocket design system — conventions for building with it
 
-Pocket is a dark-default fintech portfolio tracker (equities, gold, bonds, mutual
-funds, cash). These are the real shadcn/ui + Radix primitives the Pocket app ships —
+Pocket is a household portfolio tracker (equities, gold, bonds, mutual funds, cash)
+with two equal neutral themes, dark and light. `DESIGN.md` at the repo root is the
+source of every colour, size and radius; read its named rules before composing. These are the real shadcn/ui + Radix primitives the Pocket app ships —
 build screens out of them directly; don't invent lookalike markup.
 
 ### No wrapper required (one exception)
@@ -29,15 +30,16 @@ already names — style with the same semantic utility classes the components
 themselves use. The family below is real and verified against the compiled
 stylesheet (`styles.css` → `_ds_bundle.css`):
 
-| Purpose         | Classes                                                                                                                                                                                                                                                                          |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Surface         | `bg-background`, `bg-card`, `bg-card-2` (subtler card), `bg-popover`, `bg-secondary`, `bg-muted`, `bg-accent`                                                                                                                                                                    |
-| Text            | `text-foreground`, `text-muted-foreground`, `text-text-2` / `text-text-3` / `text-text-mute` (Pocket's secondary-text ramp, darkest→lightest emphasis), `text-card-foreground`                                                                                                   |
-| Brand / state   | `text-primary` / `bg-primary` (Pocket green), `text-success` / `bg-success`, `text-warning` / `bg-warning`, `text-destructive` / `bg-destructive` — pair with `/15` or `/10` opacity modifiers for tinted fills (`bg-destructive/15`), the pattern `Badge` and `ErrorBanner` use |
-| Borders / lines | `border-border`, `border-line` (hairline table/list dividers), `divide-border`                                                                                                                                                                                                   |
-| Radius          | `rounded-xl` (cards, the app default), `rounded-[13px]` (inputs/tabs — Pocket's specific radius, not a Tailwind default step), `rounded-md` (small controls)                                                                                                                     |
-| Elevation       | `shadow-card` (the only shadow token — a two-layer soft card shadow; don't use Tailwind's default `shadow-md`/`shadow-lg` scale)                                                                                                                                                 |
-| Numbers         | `tabular` (tabular-nums for money/metrics — always pair with monetary or count values, e.g. `className={cn(TABLE_VALUE, "text-text-mute")}`)                                                                                                                                     |
+| Purpose         | Classes                                                                                                                                                                                                                                                                                                                                                  |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Surface         | `bg-background` (ground), `bg-card` (surface), `bg-card-2` / `bg-muted` / `bg-secondary` (raised surface), `bg-popover`, `bg-accent`                                                                                                                                                                                                                     |
+| Text            | `text-foreground` (ink), `text-muted-foreground` / `text-text-2` / `text-text-mute` (muted), `text-card-foreground`                                                                                                                                                                                                                                      |
+| Ink / state     | `bg-primary` / `text-primary` are ink (no brand accent). Colour has two jobs only: gain/loss (`text-success` / `text-destructive`, map shades `bg-heat-gain-1..5`, `bg-heat-loss-1..3`, `bg-heat-cash`) and the depot code blocks (`bg-code-*`, blocks only, never text). Warning and info are ink. Tinted fills pair `/10` with the `-strong` text tier |
+| Borders / lines | `border-border` / `border-line` (decorative row dividers), `line-strong` (control outlines, >= 3:1, drawn as `shadow-[inset_0_0_0_1px_var(--line-strong)]`)                                                                                                                                                                                              |
+| Radius          | `rounded-box` (cards, dialogs), `rounded-pill` (every control: buttons, inputs, selects, switches, chips), `rounded-tile` (map tiles, logos), `rounded-cell` (tiny map cells)                                                                                                                                                                            |
+| Elevation       | Flat: no resting shadows (`shadow-card` is empty). `shadow-modal` only for floating overlays                                                                                                                                                                                                                                                             |
+| Numbers         | Tabular numerals are on app-wide; `tabular` re-applies them where needed. `font-mono` is Jost with tabular numerals (there is no mono face)                                                                                                                                                                                                              |
+| Controls        | `h-hit` / `min-h-hit` / `size-hit` (44px, every control); `tracking-label` + `uppercase` for button and switch labels                                                                                                                                                                                                                                    |
 
 Dark mode is a `.dark` class toggle on an ancestor (normally `<html>`), not a
 separate component prop — every token above already has a `.dark` value, so
@@ -53,8 +55,9 @@ column) — compose with the exported string constants: `TABLE_LABEL`,
 - `styles.css` (imports `_ds_bundle.css`) — the full compiled token set and every
   component's real Tailwind output. Read it before guessing a class exists.
 - Each `components/<group>/<Name>/<Name>.prompt.md` — per-component API notes.
-- Brand fonts (Plus Jakarta Sans for UI, DM Mono for tabular figures) load via a
-  Google Fonts `@import` in `styles.css` — already wired, nothing to add.
+- One typeface, Jost (weights 300, 400, 500, 600), for everything; figures use
+  tabular numerals. It loads via a Google Fonts `@import` in `styles.css`, and
+  `--font-jost` is the variable `font-sans` and `font-mono` read.
 
 ### Building a screen: compose, don't reinvent
 

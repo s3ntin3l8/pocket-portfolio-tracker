@@ -39,7 +39,7 @@ export function SubTypeToggle({
               "rounded-sm px-[13px] py-[9px] text-xs transition-colors",
               ty === type
                 ? "bg-primary font-bold text-primary-foreground"
-                : "border border-border bg-card-2 font-semibold text-foreground hover:bg-secondary",
+                : "border border-input bg-card-2 font-semibold text-foreground hover:bg-secondary",
             )}
           >
             {tt(ty)}

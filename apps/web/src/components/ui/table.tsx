@@ -149,8 +149,11 @@ export const TABLE_SUBVALUE = "text-micro font-semibold";
 // Shared filter-chip pill spec, used by the toolbar filter rows above a table (Activity,
 // Trades, Income, Holdings' asset-class tabs). Compose with `cn()`:
 // `cn(CHIP_BASE, active ? CHIP_ACTIVE : CHIP_INACTIVE)`.
-export const CHIP_BASE = "whitespace-nowrap rounded-full px-3.5 py-[7px] text-xs";
-export const CHIP_ACTIVE = "bg-pill font-bold text-white";
-export const CHIP_INACTIVE = "border border-border bg-card font-semibold text-foreground";
+// Pills at the 44px hit height; the inactive outline is an inset `line-strong` ring.
+export const CHIP_BASE =
+  "inline-flex min-h-hit items-center whitespace-nowrap rounded-pill px-4 text-body-sm font-medium";
+export const CHIP_ACTIVE = "bg-pill text-pill-foreground";
+export const CHIP_INACTIVE =
+  "bg-transparent text-foreground shadow-[inset_0_0_0_1px_var(--line-strong)] hover:bg-accent";
 
 export { Table, TableHeader, TableBody, TableFooter, TableRow, TableHead, TableCell };

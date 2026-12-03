@@ -33,7 +33,7 @@ export function BucketSwitcher({
       value={bucket ?? ""}
       onValueChange={(b) => onSelect(b as Bucket)}
       aria-label={t("bucketLabel")}
-      className="relative rounded-md border border-border bg-card-2 p-1"
+      className="relative w-full"
     >
       {activeIndex >= 0 && (
         <div
@@ -42,10 +42,11 @@ export function BucketSwitcher({
           // is a fixed 4-entry tuple today so `width` never actually changes, but keeping
           // both animatable means this doesn't quietly break if the bucket list ever became
           // dynamic (per review).
-          className="absolute top-1 z-0 h-[calc(100%-8px)] rounded-sm bg-card shadow-hairline transition-[left,width] duration-300 ease-[cubic-bezier(.4,0,.2,1)]"
+          // The sliding ink pill, inset 3px like a segment's own selected pill.
+          className="absolute top-[3px] z-0 h-[calc(100%-6px)] rounded-pill bg-pill transition-[left,width] duration-300 ease-[cubic-bezier(.4,0,.2,1)]"
           style={{
-            width: `calc((100% - 8px) / ${BUCKETS.length})`,
-            left: `calc(4px + ${activeIndex} * ((100% - 8px) / ${BUCKETS.length}))`,
+            width: `calc(100% / ${BUCKETS.length} - 6px)`,
+            left: `calc(3px + ${activeIndex} * (100% / ${BUCKETS.length}))`,
           }}
         />
       )}
@@ -54,8 +55,11 @@ export function BucketSwitcher({
           key={b}
           value={b}
           className={cn(
-            "relative z-10 flex-1 rounded-sm px-1 py-2.5 text-xs",
-            bucket === b ? "font-bold text-foreground" : "font-semibold text-text-2",
+            // The indicator above draws the selected pill, so the item's own fill stays off.
+            // A full-width switch of four (DESIGN sketch `.seg.full`): sentence case without the
+            // label tracking, so the longer Indonesian labels fit a phone.
+            "relative z-10 min-w-0 flex-1 px-1 normal-case tracking-normal data-[state=on]:bg-transparent",
+            bucket === b && "text-pill-foreground hover:text-pill-foreground",
           )}
         >
           {bucketLabel(b)}

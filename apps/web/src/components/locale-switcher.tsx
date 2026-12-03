@@ -29,7 +29,7 @@ export function LocaleSwitcher() {
           className={cn(
             "flex-1 rounded-sm py-[9px] text-center text-body-sm",
             locale === l
-              ? "bg-pill font-bold text-white"
+              ? "bg-pill font-bold text-pill-foreground"
               : "bg-background font-semibold text-foreground",
           )}
         >

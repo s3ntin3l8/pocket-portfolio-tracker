@@ -54,7 +54,7 @@ export function DisplayCurrency({ current }: { current: string }) {
             className={cn(
               "flex-1 rounded-sm py-[9px] text-center text-body-sm disabled:opacity-60",
               value === c
-                ? "bg-pill font-bold text-white"
+                ? "bg-pill font-bold text-pill-foreground"
                 : "bg-background font-semibold text-foreground",
             )}
           >

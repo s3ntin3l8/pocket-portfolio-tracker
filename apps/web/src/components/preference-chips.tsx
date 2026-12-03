@@ -85,7 +85,7 @@ export function PreferenceChips({
               ? cn(
                   "touch-target relative flex-1 rounded-sm py-[9px] text-center text-body-sm disabled:opacity-60",
                   current === o.value
-                    ? "bg-pill font-bold text-white"
+                    ? "bg-pill font-bold text-pill-foreground"
                     : "bg-background font-semibold text-foreground",
                 )
               : cn(

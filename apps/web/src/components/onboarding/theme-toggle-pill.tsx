@@ -68,7 +68,9 @@ export function ThemeTogglePill({ className }: { className?: string }) {
         aria-label={t("themeLight")}
         className={cn(
           ITEM,
-          value === "light" ? "bg-pill text-white" : "text-text-mute hover:text-foreground",
+          value === "light"
+            ? "bg-pill text-pill-foreground"
+            : "text-text-mute hover:text-foreground",
         )}
       >
         <SunIcon />
@@ -78,7 +80,9 @@ export function ThemeTogglePill({ className }: { className?: string }) {
         aria-label={t("themeDark")}
         className={cn(
           ITEM,
-          value === "dark" ? "bg-pill text-white" : "text-text-mute hover:text-foreground",
+          value === "dark"
+            ? "bg-pill text-pill-foreground"
+            : "text-text-mute hover:text-foreground",
         )}
       >
         {/* `ICONS.sun` is the design's crescent path. */}
