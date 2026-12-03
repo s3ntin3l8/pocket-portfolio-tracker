@@ -327,6 +327,29 @@ describe("AddTransactionMenu", () => {
     await waitFor(() => expect(screen.getByRole("dialog")).toBeInTheDocument());
   });
 
+  it("keeps the bottom bar on the shell's dialog with a page-local instance mounted too", async () => {
+    function BottomBarAdd() {
+      const open = useOpenShellAdd();
+      return (
+        <button type="button" onClick={open}>
+          bottom-add
+        </button>
+      );
+    }
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ShellAddProvider>
+          <AddTransactionMenu autoOpenFromParams />
+          {/* /transactions and /holdings render their own add menu after the shell's. */}
+          <AddTransactionMenu />
+          <BottomBarAdd />
+        </ShellAddProvider>
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "bottom-add" }));
+    await waitFor(() => expect(screen.getByRole("dialog")).toBeInTheDocument());
+  });
+
   it("does not answer the bottom bar from a page-local instance", () => {
     function BottomBarAdd() {
       const open = useOpenShellAdd();

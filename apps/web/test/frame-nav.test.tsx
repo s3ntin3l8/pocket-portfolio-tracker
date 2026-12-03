@@ -99,6 +99,7 @@ describe("TopNav", () => {
     narrowBar(["@max-[58.25rem]:hidden"]);
     renderTopNav();
     expect(more().className).toContain(barTier(3).trigger);
+    expect(more()).toHaveAttribute("aria-current", "page");
     // The bar link (hidden at this width) still carries the current marker.
     expect(within(nav()).getByRole("link", { name: "Insights", hidden: true })).toHaveAttribute(
       "aria-current",
@@ -114,8 +115,27 @@ describe("TopNav", () => {
 
   it("does not mark More for a destination that never overflows", () => {
     mockPathname = "/transactions";
+    narrowBar(["@max-[50.75rem]:hidden", "@max-[58.25rem]:hidden"]);
     renderTopNav();
-    expect(more().className).not.toContain("bg-accent max");
+    // No tier-prefixed current fill on the trigger, and no semantic marker either.
+    expect(more().className).not.toMatch(/@max-\[[\d.]+rem\]:bg-accent/);
+    expect(more()).not.toHaveAttribute("aria-current");
+  });
+
+  it("puts aria-current on More exactly while the current destination is folded into it", () => {
+    mockPathname = "/admin/ai";
+    const { unmount } = renderTopNav({ isAdmin: true });
+    // Wide bar: Admin is in the bar, so the bar link is the current entry, not More.
+    expect(more()).not.toHaveAttribute("aria-current");
+    expect(within(nav()).getByRole("link", { name: "Admin" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    unmount();
+    // Narrow bar: Admin is folded, so More is the bar's current entry.
+    narrowBar(["@max-[72rem]:hidden"]);
+    renderTopNav({ isAdmin: true });
+    expect(more()).toHaveAttribute("aria-current", "page");
   });
 
   it("carries sign-out and the version at every width", () => {

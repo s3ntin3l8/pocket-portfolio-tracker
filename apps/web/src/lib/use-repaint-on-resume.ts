@@ -5,11 +5,11 @@ import { useEffect } from "react";
 /**
  * Fixes #451: on Android, a `backdrop-filter` layer that survives the browser freezing a
  * backgrounded PWA can come back from "thaw" visually intact but with its hit-test region
- * never re-established by the compositor — taps land on the layer and do nothing. The
- * bottom nav and the sticky top header (both `bg-card/80 backdrop-blur-lg`) are the app's
- * interactive fixed/sticky elements using `backdrop-filter`, which matches the report
- * exactly: bar fully visible, taps dead, rest of the app fine. Any new interactive
- * `backdrop-filter` layer needs this hook too.
+ * never re-established by the compositor — taps land on the layer and do nothing (the report:
+ * a blurred bar fully visible, taps dead, rest of the app fine). The bug was found on the old
+ * frame's blurred bottom nav and sticky header; the redesigned frame's bars are opaque and no
+ * longer need it. Any interactive `backdrop-filter` layer (fixed, sticky or overlay) must use
+ * this hook (AGENTS.md, "Blurred surfaces").
  *
  * Forcing the browser to drop and recreate the backdrop-filter layer re-establishes hit
  * testing. We do that on every resume signal (`visibilitychange` → visible, and `pageshow`

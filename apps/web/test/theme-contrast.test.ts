@@ -205,8 +205,8 @@ describe("solid fill classes in source", () => {
     expect(offenders).toEqual([]);
   });
 
-  // The logo mark (`bg-brand text-white` in brand.tsx) is exempt from WCAG 1.4.3 (logotype), so
-  // `bg-brand` is deliberately not part of this scan.
+  // A logo mark on `bg-brand` is exempt from WCAG 1.4.3 (logotype), so `bg-brand` is
+  // deliberately not part of this scan.
   it("no component pairs a brand fill with hard-coded white text", () => {
     const glob = [
       ...readdirSync(resolve(__dirname, "../src/components"), {

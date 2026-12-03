@@ -17,20 +17,26 @@ export function ShellAddProvider({ children }: { children: React.ReactNode }) {
   return <ShellAddContext.Provider value={opener}>{children}</ShellAddContext.Provider>;
 }
 
-/** Registers `open` as the shell's add action while the caller is mounted. */
-export function useRegisterShellAdd(open: Opener | null): void {
+/**
+ * Registers `open` as the shell's add action while the caller is mounted. Only the shell's own
+ * instance passes `enabled`; a page-local add menu must not overwrite (or, on unmount, clear)
+ * the shell's registration.
+ */
+export function useRegisterShellAdd(open: Opener | null, enabled = true): void {
   const ref = useContext(ShellAddContext);
   const latest = useRef(open);
   useEffect(() => {
     latest.current = open;
   });
+  // Publish the indirection whatever `open` is at mount: an opener that arrives after mount
+  // still reaches the bottom bar, since the call reads `latest` at click time.
   useEffect(() => {
-    if (!ref || !latest.current) return;
+    if (!ref || !enabled) return;
     ref.current = () => latest.current?.();
     return () => {
       ref.current = null;
     };
-  }, [ref]);
+  }, [ref, enabled]);
 }
 
 /** Opens the shell's add dialog; a no-op until the shell instance has mounted. */

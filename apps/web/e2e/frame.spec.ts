@@ -246,3 +246,23 @@ test("More lists exactly the destinations the bar is hiding", async ({ page }) =
   expect(hiddenDocked.length).toBeGreaterThan(0);
   expect(await moreDestinations(page)).toEqual(hiddenDocked);
 });
+
+test("More carries aria-current when the current destination is folded into it", async ({
+  page,
+}) => {
+  // Phone: Settings lives only under More.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/en/settings");
+  const bar = page.locator("nav.fixed");
+  await expect(bar.getByRole("button", { name: MORE.en })).toHaveAttribute("aria-current", "page");
+
+  // Top bar: Insights is folded at 800px and back in the bar at 1440px.
+  await page.setViewportSize({ width: 800, height: 900 });
+  await page.goto("/en/insights");
+  const nav = page.getByRole("navigation", { name: NAV_NAME.en });
+  const more = nav.getByRole("button", { name: MORE.en });
+  await expect(more).toHaveAttribute("aria-current", "page");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(more).not.toHaveAttribute("aria-current");
+  await expect(nav.getByRole("link", { name: "Insights" })).toHaveAttribute("aria-current", "page");
+});

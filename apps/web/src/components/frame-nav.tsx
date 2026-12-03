@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Ellipsis, LogOut } from "lucide-react";
 import { usePathname } from "@/i18n/navigation";
@@ -129,10 +129,32 @@ export function TopNav({
   const items = frameNavItems(isAdmin);
   const activeIndex = items.findIndex((i) => i.key === activeKey);
   const listRef = useRef<HTMLUListElement>(null);
+  // The destinations the bar is hiding right now. Read from the rendered bar, on mount and
+  // whenever a tier flips (a hidden item changes the list's width), and again when More opens.
   const [overflow, setOverflow] = useState<readonly string[]>([]);
-  const onMoreOpenChange = (open: boolean) => {
-    if (open) setOverflow(hiddenDestinations(listRef.current));
+  const readOverflow = () => {
+    const next = hiddenDestinations(listRef.current);
+    setOverflow((prev) => (prev.join() === next.join() ? prev : next));
   };
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const read = () => {
+      const next = hiddenDestinations(list);
+      setOverflow((prev) => (prev.join() === next.join() ? prev : next));
+    };
+    // The bar's container queries settle before effects run; this is a read, not a render loop.
+    read();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(read);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [items.length]);
+  const onMoreOpenChange = (open: boolean) => {
+    if (open) readOverflow();
+  };
+  // The current destination folded into More: More is the current page's entry in the bar.
+  const currentFolded = overflow.includes(activeKey);
 
   return (
     <nav aria-label={tA("primaryNav")} className={cn("min-w-0 shrink-0 items-center", className)}>
@@ -164,6 +186,7 @@ export function TopNav({
           <DropdownMenu onOpenChange={onMoreOpenChange}>
             <DropdownMenuTrigger
               aria-label={t("more")}
+              aria-current={currentFolded ? "page" : undefined}
               className={cn(
                 "flex size-hit items-center justify-center rounded-pill text-muted-foreground transition-colors hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground",
                 FOCUS,

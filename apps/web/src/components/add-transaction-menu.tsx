@@ -295,7 +295,7 @@ export function AddTransactionMenu({
   }
 
   // Only the shell instance answers the bottom bar's add button.
-  useRegisterShellAdd(autoOpenFromParams ? () => onAddOpenChange(true) : null);
+  useRegisterShellAdd(() => onAddOpenChange(true), autoOpenFromParams);
 
   /** Desktop nav-rail click → the corresponding step, reusing the same open/prefill logic
    *  the mobile chooser cards use for "import"/"manual" so behavior stays identical. */

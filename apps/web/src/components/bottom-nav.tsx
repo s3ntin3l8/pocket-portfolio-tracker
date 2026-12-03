@@ -133,6 +133,9 @@ export function BottomNav({
           <li className="flex min-w-0 flex-auto">
             <DropdownMenu>
               <DropdownMenuTrigger
+                // Settings and Admin live only under More on phones: on their pages More is the
+                // current entry in the bar.
+                aria-current={moreActive ? "page" : undefined}
                 className={cn(
                   CELL,
                   "w-full",

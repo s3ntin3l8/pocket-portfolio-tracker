@@ -81,6 +81,8 @@ describe("BottomNav", () => {
     mockPathname = "/settings/tokens";
     renderNav();
     expect(moreTrigger().className).toContain("text-foreground");
+    // Settings lives only under More on phones, so More is the bar's current entry.
+    expect(moreTrigger()).toHaveAttribute("aria-current", "page");
     fireEvent.keyDown(moreTrigger(), { key: "Enter" });
     const menu = screen.getByRole("menu");
     expect(within(menu).getByRole("menuitem", { name: "Settings" })).toHaveAttribute(
@@ -91,6 +93,22 @@ describe("BottomNav", () => {
     expect(within(menu).getByText(/^v/)).toBeInTheDocument();
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Sign out" }));
     expect(signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves More unmarked when the current destination is a tab", () => {
+    mockPathname = "/insights";
+    renderNav({ isAdmin: true });
+    expect(moreTrigger()).not.toHaveAttribute("aria-current");
+    expect(within(nav()).getByRole("link", { name: "Insights" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("marks More current on an admin page", () => {
+    mockPathname = "/admin/ai";
+    renderNav({ isAdmin: true });
+    expect(moreTrigger()).toHaveAttribute("aria-current", "page");
   });
 
   it("adds Admin under More for an admin", () => {
