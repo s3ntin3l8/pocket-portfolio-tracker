@@ -18,6 +18,7 @@ const holding = {
   previousClose: null,
   dayChange: null,
   dayChangePct: null,
+  ytdChangePct: 0.25,
   instrument: null,
 };
 

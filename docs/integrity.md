@@ -63,6 +63,38 @@ touch every cost basis in the app, and every golden ledger, for no gain. Instead
 The `twr-v-pair` ledger covers the TWR chain's V-pair rule (`neutralizeVPairs`, #1263): a one-day
 artifact snapshot and its rebound chain as neutral instead of leaving a permanent step.
 
+### Year-to-date price change
+
+**Definition.** `ytdChangePct` on every holding row of `GET /networth` (merged rows and each
+`byPortfolio[].holdings` row) and `GET /portfolios/:id/summary` is the instrument's price change
+since the last close before 1 January of the current year (UTC), split adjusted, in the
+instrument's own currency, as a **fraction** (`0.25` = +25%; `dayChangePct` on the same row is a
+percent string). It is a price move, like `dayChangePct`, not the holder's money-weighted
+return, so it is the same for every depot that holds the instrument.
+
+- Start: the latest stored close (`prices`) dated before 1 January, loaded for every instrument
+  of the request in one `DISTINCT ON` query (`services/ytd-change.ts`). End: the quote the row is
+  valued at.
+- Split adjustment: each price is divided by `splitAdjustmentFactor` at a date: the end price at
+  today, the start close at its own date (Insights takes the start factor at the period boundary,
+  1 January, so the two differ only for a split dated between that close and 1 January).
+  Splits and bonus issues are global rows, loaded once per request, so a split is applied once
+  even when several depots hold the instrument.
+- Null, never 0, when it cannot be measured: no close before 1 January (first priced during the
+  year), a stale end price (more than `MAX_PRICE_CARRY_FORWARD_DAYS` old; the valuation already
+  turns such a row into `valuedAtCost`), a row that is `valuedAtCost` or `fxMissing`, or a move
+  beyond `PERIOD_GAIN_MAX_PCT` / `PERIOD_LOSS_MAX_PCT`. A merged row's flags decide the merged
+  value and a depot row's flags decide that row's, so the two can differ.
+
+The calculation is `periodPriceChange` (`packages/core/src/period-change.ts`), the same function
+behind the Insights best and worst performers: the arithmetic, the staleness rule and the sanity
+gate are shared. The two figures still pick their start differently: Insights takes the latest
+close on or before the period boundary, so a close dated 1 January (crypto, gold) is its start,
+while `ytdChangePct` takes the last close strictly before 1 January. For such an instrument the
+Insights year mover and `ytdChangePct` can differ; Insights is unchanged on purpose. The `ytd`
+ledger covers it, including a split during the year, an instrument first priced in March, a stale
+feed, a gate failure and a missing FX rate. Ledgers can seed stored closes through `prices`.
+
 Adding a ledger: create `ledgers/<name>.ts` exporting the `Ledger` and its expected figures,
 assert them in `golden.test.ts`, and add it to `ledgers/index.ts` so the invariant suite and
 the metamorphic relations (where it fits) run on it too.

@@ -4,6 +4,7 @@ import { transactions, dismissedAnomalies, trConnections, ibkrConnections } from
 import { toCoreTxns } from "../../services/tx-core.js";
 import { netManualAdjustments } from "../../services/pytr/reconcile.js";
 import { loadSparklines } from "../../services/sparklines.js";
+import { loadYtdInputs, ytdChangeFor } from "../../services/ytd-change.js";
 import { needsSectorEnrichment, needsNameEnrichment } from "../../services/instrument-metadata.js";
 import { isReadOnlyPat } from "../../plugins/auth.js";
 import { enqueueInstrumentMetadata } from "../../services/scheduler.js";
@@ -132,10 +133,9 @@ export function registerHoldingsRoutes(app: FastifyInstance) {
       }
       const allocation = allocationBreakdown(summary, metaById);
       const drift = await loadDrift(app, id, portfolioId, allocation);
-      const spark = await loadSparklines(
-        app.db,
-        summary.holdings.map((h) => h.instrumentId),
-      );
+      const instrumentIds = summary.holdings.map((h) => h.instrumentId);
+      const spark = await loadSparklines(app.db, instrumentIds);
+      const ytd = await loadYtdInputs(app.db, instrumentIds, new Date());
       request.timingName = "GET /portfolios/:id/summary";
       request.timingMeta = { portfolioId, holdingCount: summary.holdings.length };
       return {
@@ -144,6 +144,7 @@ export function registerHoldingsRoutes(app: FastifyInstance) {
           ...h,
           instrument: metaById.get(h.instrumentId) ?? null,
           sparkline: spark.get(h.instrumentId),
+          ytdChangePct: ytdChangeFor(h, ytd),
         })),
         allocation,
         ...(Object.keys(drift).length > 0 ? { drift } : {}),

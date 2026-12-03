@@ -137,6 +137,13 @@ export {
   type BuildDailyValueFlowsInput,
 } from "./twr.js";
 export {
+  periodPriceChange,
+  yearToDateChange,
+  type DatedPrice,
+  type PeriodPriceChange,
+  type PeriodPriceChangeInput,
+} from "./period-change.js";
+export {
   SINGLE_DAY_MAX_PCT,
   V_PAIR_TOLERANCE,
   PERIOD_GAIN_MAX_PCT,

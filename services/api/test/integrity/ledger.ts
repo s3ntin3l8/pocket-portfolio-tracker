@@ -8,6 +8,7 @@ import {
   instruments,
   lastPrices,
   portfolioSnapshots,
+  prices,
   transactions,
   users,
 } from "@portfolio/db";
@@ -99,6 +100,11 @@ export interface Ledger {
         taxableMarketValue?: string;
       }
   )[];
+  /**
+   * Stored daily closes (the `prices` table: what the backfill and the nightly sweep write), in
+   * the instrument's own currency. Distinct from the live quote (`LedgerInstrument.price`).
+   */
+  prices?: { instrument: string; date: string; close: string }[];
   /**
    * Stored daily snapshots (what the snapshot job writes), in the portfolio's base currency.
    * Only the history endpoints read them; they are not derived from `transactions`.
@@ -231,6 +237,17 @@ export async function loadLedger(
             taxableMarketValue: c.taxableMarketValue ?? null,
           }
         : {}),
+    });
+  }
+
+  for (const p of ledger.prices ?? []) {
+    const instrument = ledger.instruments[p.instrument];
+    if (!instrument) throw new Error(`ledger: unknown price instrument "${p.instrument}"`);
+    await app.db.insert(prices).values({
+      instrumentId: need(instrumentIds, p.instrument, "price instrument"),
+      date: p.date,
+      close: p.close,
+      currency: instrument.currency,
     });
   }
 

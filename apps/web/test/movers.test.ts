@@ -21,6 +21,7 @@ function holding(
     previousClose: "108",
     dayChange: "20",
     dayChangePct: "1.8",
+    ytdChangePct: null,
     instrument: null,
     ...overrides,
   };

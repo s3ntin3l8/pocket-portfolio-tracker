@@ -21,6 +21,7 @@ import { deTaxPots, deTaxPotsExpected } from "./ledgers/de-tax-pots.js";
 import { history, historyExpected } from "./ledgers/history.js";
 import { twrVPair, twrVPairExpected } from "./ledgers/twr-v-pair.js";
 import { income, incomeExpected } from "./ledgers/income.js";
+import { ytd, ytdExpected } from "./ledgers/ytd.js";
 import { merger, mergerExpected } from "./ledgers/merger.js";
 import { mixedBoundary, mixedBoundaryExpected } from "./ledgers/mixed-boundary.js";
 import { deTaxSlice, deTaxSliceExpected } from "./ledgers/de-tax-slice.js";
@@ -605,5 +606,48 @@ describe("aggregate boundary on single-boundary ledgers", () => {
     expect(nw.gain.boundary).toBe("inside");
     expectDecimal(nw.netWorth, cashInsideExpected.value, "netWorth", ROUNDING);
     expectGain(nw.gain, cashInsideExpected, "gain[all]");
+  });
+});
+
+describe("ytd", () => {
+  let l: LoadedLedger;
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(ytd.asOf) });
+    l = await loadLedger(app, sign, ytd);
+  }, 60_000);
+
+  type Row = { instrumentId: string; ytdChangePct: number | null };
+  const byKey = (rows: Row[]) => {
+    const out: Record<string, number | null> = {};
+    for (const [key, id] of Object.entries(l.instrumentIds)) {
+      const row = rows.find((r) => r.instrumentId === id);
+      if (row) {
+        // Present on every row, as a number or null: never missing, never 0 for "unknown".
+        expect(row, `${key}.ytdChangePct`).toHaveProperty("ytdChangePct");
+        out[key] = row.ytdChangePct;
+      }
+    }
+    return out;
+  };
+
+  it("merged /networth rows carry the hand-derived year-to-date change", async () => {
+    const nw = await get(l, "/networth");
+    expect(byKey(nw.holdings)).toEqual(ytdExpected);
+  });
+
+  it("each depot row carries the same price move as the merged row", async () => {
+    const nw = await get(l, "/networth");
+    const depots = new Map<string, { holdings: Row[] }>(
+      nw.byPortfolio.map((p: { portfolioId: string; holdings: Row[] }) => [p.portfolioId, p]),
+    );
+    const a = byKey(depots.get(l.portfolioIds.a!)!.holdings);
+    const b = byKey(depots.get(l.portfolioIds.b!)!.holdings);
+    expect(a).toEqual({ aaa: 0.25, spl: 0.5, mar: null, big: null });
+    expect(b).toEqual({ spl: 0.5, noq: null, chf: null });
+  });
+
+  it("/portfolios/:id/summary rows carry it too", async () => {
+    const s = await get(l, `/portfolios/${l.portfolioIds.b}/summary`);
+    expect(byKey(s.holdings)).toEqual({ spl: 0.5, noq: null, chf: null });
   });
 });
