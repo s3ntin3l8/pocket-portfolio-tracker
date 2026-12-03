@@ -108,7 +108,7 @@ function BarTotalLabels({ data, format }: { data: IncomeBar[]; format: (v: numbe
             y={labelY - 8}
             textAnchor="middle"
             fontSize={11}
-            fontWeight={700}
+            fontWeight={600}
             fill="var(--color-foreground)"
           >
             {format(totals[i])}

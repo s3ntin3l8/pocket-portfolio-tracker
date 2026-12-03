@@ -91,16 +91,15 @@ export function monogram(name: string): string {
 }
 
 /**
- * Deterministic background color for a monogram, derived from the name so the same
- * brokerage always gets the same hue. Mid lightness/saturation reads on white text in
- * both light and dark mode.
+ * Background for a solid monogram tile (brokerage icon without a logo, the class-agnostic
+ * monogram fallback, the trade-detail avatar): the raised surface, with ink initials
+ * (`text-foreground`) on it — 14.5:1 dark, 16.8:1 light. Neutral since the redesign: colour does
+ * two jobs only (DESIGN.md "The Two Jobs Rule"), and the old hash-derived hue (any of 360,
+ * including cyan, magenta and violet) carried white initials that missed 4.5:1 on light hues.
+ * The name is kept in the signature so callers don't change.
  */
-export function tintFor(name: string): string {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = (hash * 31 + name.charCodeAt(i)) % 360;
-  }
-  return `hsl(${hash} 55% 45%)`;
+export function tintFor(_name: string): string {
+  return "var(--muted)";
 }
 
 /**

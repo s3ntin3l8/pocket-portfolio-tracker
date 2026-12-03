@@ -51,8 +51,9 @@ describe("tintFor", () => {
     expect(tintFor("Stockbit")).toBe(tintFor("Stockbit"));
   });
 
-  it("returns an hsl color string", () => {
-    expect(tintFor("Bibit")).toMatch(/^hsl\(\d+ \d+% \d+%\)$/);
+  it("is the neutral raised surface for every name (no hash hues)", () => {
+    expect(tintFor("Bibit")).toBe("var(--muted)");
+    expect(tintFor("Interactive Brokers")).toBe(tintFor("Bibit"));
   });
 });
 

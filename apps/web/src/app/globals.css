@@ -18,22 +18,22 @@
   --background: #f2f2ee; /* ground */
   --foreground: #0b0b0c; /* ink */
   --card: #ffffff; /* surface */
-  --card-foreground: #0b0b0c;
+  --card-foreground: var(--foreground);
   --popover: #ffffff;
-  --popover-foreground: #0b0b0c;
+  --popover-foreground: var(--foreground);
 
   /* Primary is ink: the primary button is an ink fill with the lightest neutral on it. */
-  --primary: #0b0b0c;
+  --primary: var(--foreground);
   --primary-foreground: #ffffff;
-  --brand: #0b0b0c; /* the logo mark: ink, no brand accent */
-  --brand-foreground: #ffffff;
+  --brand: var(--primary); /* the logo mark: ink, no brand accent */
+  --brand-foreground: var(--primary-foreground);
 
-  --secondary: #edede8;
-  --secondary-foreground: #0b0b0c;
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
   --muted: #edede8; /* raised surface */
   --muted-foreground: #5a5a56; /* muted */
-  --accent: #edede8;
-  --accent-foreground: #0b0b0c;
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
 
   /* Gain and loss text (DESIGN.md gain-text / loss-text): separate literals from the map shades
      below, so they meet 4.5:1 on every surface. */
@@ -42,12 +42,14 @@
   --destructive-foreground: #ffffff;
   --destructive-fill: #b32c17; /* destructive button fill: the loss red in both themes, white on it is 6.4:1 */
   /* Warnings are not a colour job: they read as ink (the icon and wording carry them). */
-  --warning: #0b0b0c;
-  --warning-foreground: #ffffff;
-  /* Text on its own 10% tint (badges, chips); every base text colour already clears 4.5:1 there. */
-  --primary-strong: #0b0b0c;
-  --success-strong: #0f6b34;
-  --destructive-strong: #b32c17;
+  --warning: var(--foreground);
+  --warning-foreground: var(--primary-foreground);
+  /* Text on its own 10% tint (badges, chips); every base text colour already clears 4.5:1 there,
+     so the strong tier aliases its base. Tokens equal to a base are written as aliases so they
+     cannot drift apart. */
+  --primary-strong: var(--primary);
+  --success-strong: var(--success);
+  --destructive-strong: var(--destructive);
 
   /* Lines are ink at reduced opacity. `line` divides rows (decorative); `line-strong` outlines
      controls and is at least 3:1 on every background (3.6:1 here). */
@@ -55,7 +57,7 @@
   --line-strong: rgba(11, 11, 12, 0.5);
   --border: var(--line);
   --input: var(--line-strong);
-  --ring: #0b0b0c; /* focus: 2px ink outline, 2px offset */
+  --ring: var(--foreground); /* focus: 2px ink outline, 2px offset */
 
   /* Charts: a neutral lightness ramp (ink → muted → light), no hues. Gain/loss series use
      --success/--destructive. */
@@ -68,17 +70,17 @@
   --chart-6: #8e8e88;
 
   /* Surface & text ramp (feature components read these directly) */
-  --card-2: #edede8; /* raised surface */
+  --card-2: var(--muted); /* raised surface */
   --text-2: var(--muted-foreground);
-  --text-mute: #5a5a56;
+  --text-mute: var(--muted-foreground);
   --row-hover: #f7f7f4;
-  --pill: #0b0b0c; /* the selected segment / chip: an ink pill */
-  --pill-foreground: #ffffff;
+  --pill: var(--primary); /* the selected segment / chip: an ink pill */
+  --pill-foreground: var(--primary-foreground);
   --gold-fg: var(--warning);
-  --warn-strong: #0b0b0c;
-  --warn-soft: #5a5a56;
-  --info: #0b0b0c;
-  --orange: #5a5a56; /* tint("orange") / chart segments: neutral */
+  --warn-strong: var(--warning);
+  --warn-soft: var(--muted-foreground);
+  --info: var(--foreground);
+  --orange: var(--muted-foreground); /* tint("orange"): neutral */
   --scrim: rgba(11, 11, 12, 0.45);
 
   /* Brand-surface tokens: used by the onboarding brand panel and a few accents, and the same
@@ -130,36 +132,36 @@
   --background: #0b0b0c;
   --foreground: #f2f2ee;
   --card: #151517;
-  --card-foreground: #f2f2ee;
+  --card-foreground: var(--foreground);
   --popover: #202023;
-  --popover-foreground: #f2f2ee;
+  --popover-foreground: var(--foreground);
 
-  --primary: #f2f2ee;
+  --primary: var(--foreground);
   --primary-foreground: #0b0b0c;
-  --brand: #f2f2ee;
-  --brand-foreground: #0b0b0c;
+  --brand: var(--primary);
+  --brand-foreground: var(--primary-foreground);
 
-  --secondary: #202023;
-  --secondary-foreground: #f2f2ee;
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
   --muted: #202023;
   --muted-foreground: #a9a9a4;
-  --accent: #202023;
-  --accent-foreground: #f2f2ee;
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
 
   --success: #3bd16f;
   --destructive: #ff6f5e;
   --destructive-foreground: #ffffff;
-  --warning: #f2f2ee;
-  --warning-foreground: #0b0b0c;
-  --primary-strong: #f2f2ee;
-  --success-strong: #3bd16f;
-  --destructive-strong: #ff6f5e;
+  --warning: var(--foreground);
+  --warning-foreground: var(--primary-foreground);
+  --primary-strong: var(--primary);
+  --success-strong: var(--success);
+  --destructive-strong: var(--destructive);
 
   --line: rgba(242, 242, 238, 0.1);
   --line-strong: rgba(242, 242, 238, 0.45);
   --border: var(--line);
   --input: var(--line-strong);
-  --ring: #f2f2ee;
+  --ring: var(--foreground);
 
   --chart-1: #f2f2ee;
   --chart-2: #a0a09b;
@@ -168,17 +170,17 @@
   --chart-5: #3e3e42;
   --chart-6: #7c7c77;
 
-  --card-2: #202023;
+  --card-2: var(--muted);
   --text-2: var(--muted-foreground);
-  --text-mute: #a9a9a4;
+  --text-mute: var(--muted-foreground);
   --row-hover: #1b1b1e;
-  --pill: #f2f2ee;
-  --pill-foreground: #0b0b0c;
+  --pill: var(--primary);
+  --pill-foreground: var(--primary-foreground);
   --gold-fg: var(--warning);
-  --warn-strong: #f2f2ee;
-  --warn-soft: #a9a9a4;
-  --info: #f2f2ee;
-  --orange: #a9a9a4;
+  --warn-strong: var(--warning);
+  --warn-soft: var(--muted-foreground);
+  --info: var(--foreground);
+  --orange: var(--muted-foreground);
 
   /* Tile text is light on gain steps 1-3 and the loss shades, dark on gain steps 4-5. */
   --heat-gain-1: #17301f;
@@ -276,6 +278,12 @@
   --font-sans: var(--font-jost), system-ui, sans-serif;
   --font-mono: var(--font-jost), system-ui, sans-serif;
   --font-mono--font-feature-settings: "tnum" 1;
+  /* Jost is loaded at 300/400/500/600 only (layout.tsx) and DESIGN.md's heaviest weight is 600.
+     `font-bold` (700) would make the browser synthesise a smeared faux bold, so the utility is
+     pinned to 600 here; the extrabold and black utilities are not used (test/font-weights.test.ts
+     fails any utility that asks for a weight Jost is not loaded at). Call sites still saying
+     `font-bold` move to semibold/medium in a follow-up. */
+  --font-weight-bold: 600;
 
   /* Radius scale. Named steps from DESIGN.md: cell 2px (map cells), tile 0.4rem (map tiles,
      logos), strip 0.9rem, box 1.15rem (cards, dialogs), pill (every control). The older steps

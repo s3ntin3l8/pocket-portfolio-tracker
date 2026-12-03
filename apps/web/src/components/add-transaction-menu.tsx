@@ -595,7 +595,7 @@ export function AddTransactionMenu({
                       type="button"
                       variant="outline"
                       onClick={() => onAddOpenChange(false)}
-                      className="h-auto max-md:hidden border-border bg-card px-[22px] py-[13px] text-sm font-bold text-foreground hover:bg-card"
+                      className="h-auto max-md:hidden bg-card px-[22px] py-[13px] text-sm font-bold text-foreground hover:bg-card"
                     >
                       {tm("addMenu.cancel")}
                     </Button>
