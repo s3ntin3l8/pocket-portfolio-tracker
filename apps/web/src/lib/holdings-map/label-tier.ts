@@ -6,7 +6,7 @@
  * | ------------ | --------------------------------------- | ------------------------------ |
  * | `none`       | nothing                                 | below `ticker`                 |
  * | `ticker`     | ticker                                  | 53 × 25                        |
- * | `one-line`   | ticker, value and gain in one row       | 208 × 27, up to 46 high        |
+ * | `one-line`   | ticker, value and gain in one row       | 208 × 27, under 46 high        |
  * | `two-line`   | ticker, then value and gain on one line | 123 × 46                       |
  * | `three-line` | ticker, value, gain stacked             | 86 × 66                        |
  * | `full`       | ticker, name, value, gain               | 176 × 128                      |
@@ -33,8 +33,6 @@ export const LABEL_TIER_MIN = {
   full: { width: 176, height: 128 },
 } as const;
 
-/** The tallest cell (px) that still uses `one-line`; a taller wide cell stacks its figures. */
-export const ONE_LINE_MAX_HEIGHT = 46;
 /** Width (px) a ticker longer than {@link SHORT_TICKER} characters needs to show at all. */
 export const LONG_TICKER_MIN_WIDTH = 96;
 /** The longest ticker that fits the smallest tier. */
@@ -49,8 +47,8 @@ export function labelTier(width: number, height: number, tickerLength: number): 
   if (fits(width, height, LABEL_TIER_MIN.full)) return "full";
   if (fits(width, height, LABEL_TIER_MIN["three-line"])) return "three-line";
   if (fits(width, height, LABEL_TIER_MIN["two-line"])) return "two-line";
-  if (fits(width, height, LABEL_TIER_MIN["one-line"]) && height <= ONE_LINE_MAX_HEIGHT)
-    return "one-line";
+  // No height cap needed: a cell 208 wide and 46 or more high already fits `two-line` above.
+  if (fits(width, height, LABEL_TIER_MIN["one-line"])) return "one-line";
   if (fits(width, height, LABEL_TIER_MIN.ticker)) return "ticker";
   return "none";
 }
