@@ -282,15 +282,9 @@
   --color-brand-foreground: var(--brand-foreground);
   --color-pill-foreground: var(--pill-foreground);
   --color-line-strong: var(--line-strong);
-  --color-heat-gain-1: var(--heat-gain-1);
-  --color-heat-gain-2: var(--heat-gain-2);
-  --color-heat-gain-3: var(--heat-gain-3);
-  --color-heat-gain-4: var(--heat-gain-4);
-  --color-heat-gain-5: var(--heat-gain-5);
-  --color-heat-loss-1: var(--heat-loss-1);
-  --color-heat-loss-2: var(--heat-loss-2);
-  --color-heat-loss-3: var(--heat-loss-3);
-  --color-heat-cash: var(--heat-cash);
+  /* No `--color-heat-*` here: the map shades are the `bg-heat-*` utilities below, which set the
+     fill and its text together. A theme colour of the same name would emit a second
+     `.bg-heat-*` rule (fill only) after them. */
   --color-code-yellow: var(--code-yellow);
   --color-code-blue: var(--code-blue);
   --color-code-red: var(--code-red);
@@ -548,9 +542,11 @@
 }
 
 /* Holdings map shades (DESIGN.md "Holdings map", "The Basis Rule"): the fill and the text that
-   reads on it, one class per shade (`SHADE_CLASS` in lib/holdings-map/shade.ts). `bg-heat-*`
-   of the same name from `--color-heat-*` merges into these. `flat` (exactly zero) is neutral,
-   the cash fill; `unmeasured` is hatched and neutral, never green. */
+   reads on it, one class per shade (`SHADE_CLASS` in lib/holdings-map/shade.ts). These are the
+   only `.bg-heat-*` rules: the heat colours are deliberately not theme colours (`--color-heat-*`),
+   which would emit a second rule of the same selector after these (test/theme-contrast.test.ts
+   pins one rule per class). `flat` (exactly zero) is neutral, the cash fill; `unmeasured` is
+   hatched and neutral, never green. */
 @utility bg-heat-gain-1 {
   background-color: var(--heat-gain-1);
   color: var(--heat-on-gain-1);

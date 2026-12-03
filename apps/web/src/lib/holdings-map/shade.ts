@@ -1,5 +1,6 @@
-import Decimal from "decimal.js";
+import type Decimal from "decimal.js";
 import type { HoldingValuation } from "@portfolio/api-client";
+import { parseDecimal as dec } from "./decimal";
 
 /**
  * The gain or loss shade of a position on the holdings map and on a position row's heat tab
@@ -46,28 +47,28 @@ export type ShadeRow = Partial<
  * a loss is `loss-1` down to and including the first bound, `loss-2` down to the second,
  * `loss-3` beyond. Exactly zero is `flat`.
  */
-const THRESHOLDS: Record<ShadeBasis, { gain: number[]; loss: number[] }> = {
-  cost: { gain: [0, 4, 8, 15, 25], loss: [-5, -10] },
-  ytd: { gain: [0, 4, 8, 15, 25], loss: [-5, -10] },
-  day: { gain: [0, 0.5, 1, 2, 3], loss: [-0.5, -1.5] },
-};
-
-/** Parses a decimal string; null for null, empty or unparseable input. */
-function dec(value: string | null | undefined): Decimal | null {
-  if (value == null || value.trim() === "") return null;
-  try {
-    const d = new Decimal(value);
-    return d.isFinite() ? d : null;
-  } catch {
-    return null;
-  }
+interface Scale {
+  gain: readonly number[];
+  loss: readonly number[];
 }
+/** The scale for gains over months or years: vs cost and this year share it. */
+const LONG_SCALE: Scale = { gain: [0, 4, 8, 15, 25], loss: [-5, -10] };
+/** The scale for one day's move. */
+const DAY_SCALE: Scale = { gain: [0, 0.5, 1, 2, 3], loss: [-0.5, -1.5] };
+const THRESHOLDS: Record<ShadeBasis, Scale> = { cost: LONG_SCALE, ytd: LONG_SCALE, day: DAY_SCALE };
 
 /**
  * Unrealized gain vs cost as a percent (`unrealizedPnLDisplay / costBasisDisplay × 100`), in
  * Decimal arithmetic. Null when either figure is missing or the cost is zero.
+ *
+ * Also null for a `valuedAtCostPartial` row (a merged row where some depots hold the position at
+ * cost): its cost basis is summed over every depot, but the at-cost depots add 0 to its P&L, so
+ * the ratio divides a partly measured P&L by the full cost and reads too close to zero (a
+ * lighter gain or loss step). There is no figure for the measured part alone, so vs cost it is
+ * unmeasured. Today and this year are price moves, the same for every depot, and stay measured.
  */
 export function costGainPct(row: ShadeRow): Decimal | null {
+  if (row.valuedAtCostPartial) return null;
   const pnl = dec(row.unrealizedPnLDisplay);
   const cost = dec(row.costBasisDisplay);
   if (!pnl || !cost || cost.isZero()) return null;
@@ -96,8 +97,9 @@ export function shadeForPct(pct: Decimal, basis: ShadeBasis): Shade {
 
 /**
  * The shade of a holding row on a basis. Cash is `cash`. A row valued at cost, without an FX
- * rate, or with no figure for the basis is `unmeasured` (never a gain shade); a row only partly
- * valued at cost (`valuedAtCostPartial`) has a real gain and is shaded normally.
+ * rate, or with no figure for the basis is `unmeasured` (never a gain shade). A row only partly
+ * valued at cost (`valuedAtCostPartial`) is `unmeasured` vs cost (see {@link costGainPct}) and
+ * shaded normally today and this year.
  */
 export function shadeFor(row: ShadeRow, basis: ShadeBasis): Shade {
   if (row.cash) return "cash";

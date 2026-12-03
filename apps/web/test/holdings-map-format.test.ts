@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatMapAmount } from "../src/lib/holdings-map/format";
+import { NO_FIGURE, parseDecimal } from "../src/lib/holdings-map/decimal";
 import { formatMoneyCompact } from "../src/lib/utils";
 
 describe("formatMapAmount (English)", () => {
@@ -55,6 +56,39 @@ describe("formatMapAmount (Indonesian)", () => {
     expect(formatMapAmount(8_456_000, "IDR", "id")).toBe("Rp\u00a08,5\u00a0jt");
     expect(formatMapAmount(950, "IDR", "id")).toBe("Rp\u00a0950");
     expect(formatMapAmount(8456, "EUR", "id-ID")).toBe("€8,5\u00a0rb");
+  });
+});
+
+describe("formatMapAmount with no figure", () => {
+  it.each([
+    ["an empty string", ""],
+    ["a blank string", " "],
+    ["an unparseable string", "n/a"],
+    ["NaN", Number.NaN],
+    ["Infinity", Number.POSITIVE_INFINITY],
+    ["-Infinity", Number.NEGATIVE_INFINITY],
+    ["the string Infinity", "Infinity"],
+    ["null", null],
+    ["undefined", undefined],
+  ])("prints the table dash for %s", (_label, value) => {
+    expect(formatMapAmount(value, "EUR", "en")).toBe(NO_FIGURE);
+    expect(formatMapAmount(value, "IDR", "id")).toBe(NO_FIGURE);
+  });
+
+  it("uses the em dash the tables print", () => {
+    expect(NO_FIGURE).toBe("\u2014");
+  });
+
+  it("still formats a padded decimal string", () => {
+    expect(formatMapAmount(" 8456 ", "EUR", "en")).toBe("€8.5k");
+  });
+});
+
+describe("parseDecimal", () => {
+  it("parses numbers and decimal strings exactly", () => {
+    expect(parseDecimal("0.1")!.plus(parseDecimal("0.2")!).toString()).toBe("0.3");
+    expect(parseDecimal(12.5)!.toString()).toBe("12.5");
+    expect(parseDecimal("-1e-3")!.toString()).toBe("-0.001");
   });
 });
 

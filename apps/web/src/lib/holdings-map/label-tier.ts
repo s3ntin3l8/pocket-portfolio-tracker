@@ -16,7 +16,12 @@
  * for any label; narrower, the cell shows nothing (its accessible name still carries it).
  */
 
-/** What a cell can show. */
+/**
+ * What a cell can show. `two-line` (from 123 × 46) needs more width but less height than
+ * `three-line` (from 86 × 66), so neither threshold contains the other: putting value and gain
+ * side by side on one line needs width, stacking them needs height. Where both fit,
+ * `three-line` wins, since its figures can grow with the cell.
+ */
 export type LabelTier = "none" | "ticker" | "one-line" | "two-line" | "three-line" | "full";
 
 /** Minimum cell sizes (px) per tier; exported so the map's tests and CSS can share them. */

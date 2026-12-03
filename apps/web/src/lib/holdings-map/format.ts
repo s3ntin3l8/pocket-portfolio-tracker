@@ -1,4 +1,5 @@
 import Decimal from "decimal.js";
+import { NO_FIGURE, parseDecimal } from "./decimal";
 
 /**
  * Money on the holdings map (DESIGN.md "The Compact Money Rule"): exact below 1,000 with no
@@ -20,9 +21,17 @@ const STEPS = [
 
 const isIndonesian = (locale: string) => locale === "id" || locale.startsWith("id-");
 
-/** Formats an amount for a map cell or group label. `value` is a number or a decimal string. */
-export function formatMapAmount(value: number | string, currency: string, locale: string): string {
-  const d = new Decimal(value);
+/**
+ * Formats an amount for a map cell or group label. `value` is a number or a decimal string; with
+ * no figure (null, empty or blank, unparseable, NaN, ±Infinity) it returns {@link NO_FIGURE}.
+ */
+export function formatMapAmount(
+  value: number | string | null | undefined,
+  currency: string,
+  locale: string,
+): string {
+  const d = parseDecimal(value);
+  if (!d) return NO_FIGURE;
   const abs = d.abs();
   const rounded = abs.toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
 

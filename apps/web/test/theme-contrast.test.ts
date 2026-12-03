@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { compile } from "@tailwindcss/node";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -266,6 +267,17 @@ describe("holdings map shade utilities", () => {
       expect(body).toContain(`color: var(--${text});`);
     });
   }
+
+  it("compiles each bg-heat-* class to exactly one rule (no theme colour of the same name)", async () => {
+    const compiler = await compile(css, { base: resolve(__dirname, ".."), onDependency() {} });
+    const classes = [...SHADES.map(([shade]) => `bg-heat-${shade}`), "bg-heat-unmeasured"];
+    const out = compiler.build(classes);
+    for (const cls of classes) {
+      const rules = out.match(new RegExp(`\\.${cls}\\s*\\{`, "g")) ?? [];
+      expect(rules, cls).toHaveLength(1);
+    }
+    expect(css).not.toMatch(/--color-heat-[a-z0-9-]+\s*:/);
+  });
 
   it("bg-heat-unmeasured is the ink hatch over the raised surface with ink text", () => {
     const body = utility("bg-heat-unmeasured");

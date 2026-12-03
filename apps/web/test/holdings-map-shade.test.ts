@@ -86,8 +86,21 @@ describe("shadeFor: what has no measured gain", () => {
     }
   });
 
-  it("is measured when only partly valued at cost", () => {
-    expect(shadeFor({ ...priced, valuedAtCostPartial: true }, "cost")).toBe("gain-5");
+  it("is unmeasured vs cost, and measured today and this year, when partly valued at cost", () => {
+    // The real merged shape: one depot priced (cost 1000, P&L +500), one at cost (cost 1000,
+    // P&L 0). The merged row sums the cost over both but the P&L comes from one, so 500 / 2000
+    // would read +25% for a depot that is really +50%.
+    const merged = {
+      costBasisDisplay: "2000",
+      unrealizedPnLDisplay: "500",
+      dayChangePct: "1.2",
+      ytdChangePct: "9",
+      valuedAtCostPartial: true,
+    };
+    expect(costGainPct(merged)).toBeNull();
+    expect(shadeFor(merged, "cost")).toBe("unmeasured");
+    expect(shadeFor(merged, "day")).toBe("gain-3");
+    expect(shadeFor(merged, "ytd")).toBe("gain-3");
   });
 
   it("is unmeasured for a null, empty or unparseable figure", () => {
