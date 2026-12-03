@@ -93,3 +93,54 @@ export function navActiveKey(pathname: string): string {
   if (under("/settings") || under("/portfolios")) return "settings";
   return "holdings";
 }
+
+/** The destinations the frame shows: the five tabs, plus Admin for an admin. */
+export function frameNavItems(isAdmin: boolean): readonly NavItem[] {
+  return isAdmin ? [...MAIN_NAV, ADMIN_NAV] : MAIN_NAV;
+}
+
+/*
+ * Top bar overflow (DESIGN.md Layout). The bar never wraps: from `tab:` the first two
+ * destinations are always in the bar, and each later one moves into the "More" menu below
+ * the width where it stops fitting. The widths are container queries on the bar's own row
+ * (`@container` in `AppShell`), not viewport breakpoints, because the docked assistant takes
+ * width from the page column: a 1440px window with the dock open has a ~1000px bar. The row's
+ * content box is the viewport minus 3rem of padding, so without the dock these tiers fall at
+ * viewport widths of 860, 980, 1100 and 1200px; from 1200px every destination is in the bar.
+ * They are CSS, not a runtime measurement, so the server render is final (no reflow on
+ * hydration, no flicker in the visual check); sized for the longest labels (Indonesian,
+ * admin, the 99+ Activity badge, the assistant on) and checked by `e2e/frame.spec.ts`. The
+ * class strings are written out in full so Tailwind sees them.
+ */
+const BAR_TIERS: readonly { link: string; trigger: string }[] = [
+  { link: "", trigger: "" },
+  { link: "", trigger: "" },
+  {
+    link: "@max-[50.75rem]:hidden",
+    trigger: "@max-[50.75rem]:bg-accent @max-[50.75rem]:text-foreground",
+  },
+  {
+    link: "@max-[58.25rem]:hidden",
+    trigger: "@max-[58.25rem]:bg-accent @max-[58.25rem]:text-foreground",
+  },
+  {
+    link: "@max-[65.75rem]:hidden",
+    trigger: "@max-[65.75rem]:bg-accent @max-[65.75rem]:text-foreground",
+  },
+  {
+    link: "@max-[72rem]:hidden",
+    trigger: "@max-[72rem]:bg-accent @max-[72rem]:text-foreground",
+  },
+];
+
+/**
+ * Container-query classes for the destination at `index` in the top bar: `link` hides it from
+ * the bar where it no longer fits, and `trigger` marks "More" as current there when this
+ * destination is the current page. ("More" lists the hidden ones by reading the bar.)
+ */
+export function barTier(index: number): { link: string; trigger: string } {
+  return BAR_TIERS[Math.min(index, BAR_TIERS.length - 1)];
+}
+
+/** How many destinations the phone bottom bar shows; the rest are under its "More". */
+export const PHONE_TABS = 4;

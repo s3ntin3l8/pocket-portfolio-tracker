@@ -4,10 +4,7 @@ import { render, screen, fireEvent, waitFor, act } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import { useSheetFooterChrome } from "@/components/ui/sheet";
-import {
-  FullScreenOverlayProvider,
-  useFullScreenOverlayRegistration,
-} from "@/components/full-screen-overlay";
+import { ShellAddProvider, useOpenShellAdd } from "@/components/shell-add";
 
 const search = { value: "" };
 
@@ -296,35 +293,59 @@ describe("AddTransactionMenu", () => {
     expect(screen.queryByRole("dialog", { name: messages.Import.title })).not.toBeInTheDocument();
   });
 
-  it("hides the mobile FAB while a full-screen overlay (e.g. selection mode) is open", async () => {
-    function Overlay() {
-      useFullScreenOverlayRegistration(true);
-      return null;
+  it("renders the shell's add as a round plus icon button from tab: up, with no FAB", () => {
+    renderMenu({ autoOpenFromParams: true });
+    const buttons = screen.getAllByRole("button", { name: messages.Manage.addTransaction });
+    expect(buttons).toHaveLength(1);
+    const [add] = buttons;
+    expect(add.className).toContain("size-hit");
+    expect(add.className).toContain("hidden tab:inline-flex");
+    expect(add.className).not.toContain("fixed");
+    // An icon, not a word.
+    expect(add.textContent).toBe("");
+  });
+
+  it("lets the bottom bar's add button open the shell's add dialog", async () => {
+    function BottomBarAdd() {
+      const open = useOpenShellAdd();
+      return (
+        <button type="button" onClick={open}>
+          bottom-add
+        </button>
+      );
     }
-    const fab = () =>
-      screen
-        .getAllByRole("button", { name: messages.Manage.addTransaction })
-        .find((b) => b.className.includes("fixed"));
-
-    const { rerender } = render(
+    render(
       <NextIntlClientProvider locale="en" messages={messages}>
-        <FullScreenOverlayProvider>
+        <ShellAddProvider>
           <AddTransactionMenu autoOpenFromParams />
-        </FullScreenOverlayProvider>
+          <BottomBarAdd />
+        </ShellAddProvider>
       </NextIntlClientProvider>,
     );
-    await waitFor(() => expect(fab()).toBeDefined());
-    expect(fab()!.className).not.toMatch(/(^|\s)hidden(\s|$)/);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "bottom-add" }));
+    await waitFor(() => expect(screen.getByRole("dialog")).toBeInTheDocument());
+  });
 
-    rerender(
+  it("does not answer the bottom bar from a page-local instance", () => {
+    function BottomBarAdd() {
+      const open = useOpenShellAdd();
+      return (
+        <button type="button" onClick={open}>
+          bottom-add
+        </button>
+      );
+    }
+    render(
       <NextIntlClientProvider locale="en" messages={messages}>
-        <FullScreenOverlayProvider>
-          <AddTransactionMenu autoOpenFromParams />
-          <Overlay />
-        </FullScreenOverlayProvider>
+        <ShellAddProvider>
+          <AddTransactionMenu />
+          <BottomBarAdd />
+        </ShellAddProvider>
       </NextIntlClientProvider>,
     );
-    await waitFor(() => expect(fab()!.className).toMatch(/(^|\s)hidden(\s|$)/));
+    fireEvent.click(screen.getByRole("button", { name: "bottom-add" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("auto-opens the import sheet on ?import=1 and clears the flag", async () => {

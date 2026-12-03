@@ -1,83 +1,160 @@
 "use client";
 
-import { useRef } from "react";
 import { useTranslations } from "next-intl";
+import { Ellipsis, Plus } from "lucide-react";
 import { usePathname } from "@/i18n/navigation";
 import { ScopeLink } from "@/components/scope-link";
 import { cn } from "@/lib/utils";
-import { MAIN_NAV, navActiveKey } from "@/components/nav-items";
-import { useRepaintOnResume } from "@/lib/use-repaint-on-resume";
+import { PHONE_TABS, frameNavItems, navActiveKey, type NavItem } from "@/components/nav-items";
 import { LinkPendingSignal } from "@/components/nav-progress";
 import { useAnyFullScreenOverlayOpen } from "@/components/full-screen-overlay";
+import { useOpenShellAdd } from "@/components/shell-add";
+import { preloadAddMenuBodies } from "@/components/add-transaction-menu/lazy-bodies";
+import { AccountMenuRows, AnomalyBadge, MenuDestination } from "@/components/frame-nav";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
+const FOCUS = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
+
+// A cell sizes to its label (`flex-auto`), so a long Indonesian label takes the room a short
+// one leaves; nothing truncates at 360px. Labels are `text-xs` (12px on a 16px line).
+const CELL = cn(
+  "flex min-h-14 min-w-0 flex-auto touch-manipulation flex-col items-center justify-center gap-0.5 rounded-strip px-0.5 text-xs whitespace-nowrap transition-[color,transform,opacity] duration-150 active:scale-95 active:opacity-70 motion-reduce:active:scale-100",
+  FOCUS,
+);
+
+function Tab({
+  item,
+  active,
+  badge,
+  anomalyError,
+}: {
+  item: NavItem;
+  active: boolean;
+  badge: number | null;
+  anomalyError: boolean;
+}) {
+  const t = useTranslations("Nav");
+  const Icon = item.icon;
+  return (
+    <li className="flex min-w-0 flex-auto">
+      <ScopeLink
+        href={item.href}
+        aria-current={active ? "page" : undefined}
+        className={cn(
+          CELL,
+          "w-full",
+          active ? "font-semibold text-foreground" : "font-medium text-muted-foreground",
+        )}
+      >
+        <LinkPendingSignal id={`bottom-${item.key}`} />
+        <span className="relative flex">
+          <Icon className="size-6" strokeWidth={active ? 2 : 1.6} aria-hidden />
+          {badge != null && (
+            <AnomalyBadge
+              count={badge}
+              error={anomalyError}
+              className="absolute -right-2 -top-1 ring-2 ring-card"
+            />
+          )}
+        </span>
+        {t(item.key)}
+      </ScopeLink>
+    </li>
+  );
+}
 
 /**
- * Mobile bottom tab bar — the five Pocket destinations. Frosted, safe-area aware. The
- * Activity tab carries a "needs review" anomaly badge (red for error-severity, gold
- * otherwise). Hidden at `md`+, where the sidebar takes over — and hidden below `md` too
- * while a full-screen task overlay (`DialogContent`) is open, since you're mid-task and
- * tabbing away isn't a case worth preserving nav access for.
+ * Phone navigation (below `tab:`, 760px): a fixed bottom bar of icon-plus-label destinations
+ * with the add button in the centre (DESIGN.md Navigation). The first four destinations are
+ * tabs; Settings (and Admin for an admin) sit under "More" with sign-out and the version.
+ * Safe-area aware on every edge; hidden while a full-screen task overlay is open, since
+ * you're mid-task and tabbing away isn't a case worth preserving nav access for.
  */
 export function BottomNav({
   anomalyCount = 0,
   anomalyError = false,
+  isAdmin = false,
 }: {
   anomalyCount?: number;
   anomalyError?: boolean;
+  isAdmin?: boolean;
 }) {
   const t = useTranslations("Nav");
   const tA = useTranslations("A11y");
-  const pathname = usePathname();
-  const activeKey = navActiveKey(pathname);
+  const tm = useTranslations("Manage");
+  const activeKey = navActiveKey(usePathname());
   const overlayOpen = useAnyFullScreenOverlayOpen();
-  // Fixes #451 — see use-repaint-on-resume.ts for why the backdrop-blur layer needs this.
-  const navRef = useRef<HTMLElement>(null);
-  useRepaintOnResume(navRef);
+  const openAdd = useOpenShellAdd();
+  const items = frameNavItems(isAdmin);
+  const tabs = items.slice(0, PHONE_TABS);
+  const more = items.slice(PHONE_TABS);
+  const moreActive = more.some((i) => i.key === activeKey);
+  const tab = (item: NavItem) => (
+    <Tab
+      key={item.key}
+      item={item}
+      active={item.key === activeKey}
+      badge={item.key === "activity" && anomalyCount > 0 ? anomalyCount : null}
+      anomalyError={anomalyError}
+    />
+  );
+  const half = Math.ceil(tabs.length / 2);
 
   return (
     <nav
-      ref={navRef}
       aria-label={tA("primaryNav")}
       className={cn(
-        "fixed inset-x-0 bottom-0 z-30 flex items-start justify-around material-chrome border-t border-border bg-card/80 px-3 pt-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-lg md:hidden",
+        "fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] pl-[max(0.25rem,env(safe-area-inset-left))] pr-[max(0.25rem,env(safe-area-inset-right))] tab:hidden",
         overlayOpen && "hidden",
       )}
     >
-      {MAIN_NAV.map(({ href, icon: Icon, key }) => {
-        const active = key === activeKey;
-        const badge = key === "activity" && anomalyCount > 0 ? anomalyCount : null;
-        return (
-          <ScopeLink
-            key={key}
-            href={href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "flex min-w-14 touch-manipulation flex-col items-center gap-1 py-0.5 transition-[color,transform,opacity] duration-150 active:scale-95 active:opacity-70 motion-reduce:active:scale-100",
-              active ? "text-primary" : "text-muted-foreground",
-            )}
+      <ul className="flex items-stretch">
+        {tabs.slice(0, half).map(tab)}
+        <li className="flex flex-none">
+          <button
+            type="button"
+            aria-label={tm("addTransaction")}
+            onClick={openAdd}
+            onTouchStart={preloadAddMenuBodies}
+            className={cn(CELL, "w-14 flex-none text-foreground")}
           >
-            <LinkPendingSignal id={`bottom-${key}`} />
-            <span className="relative flex">
-              <Icon className="size-6" strokeWidth={active ? 2 : 1.8} />
-              {badge != null && (
-                <span
-                  className={cn(
-                    "absolute -right-2 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-micro font-bold ring-2 ring-card",
-                    anomalyError
-                      ? "bg-destructive-fill text-destructive-foreground"
-                      : "bg-gold-fg text-warning-foreground",
-                  )}
-                >
-                  <span aria-hidden>{badge > 99 ? "99+" : badge}</span>
-                  <span className="sr-only">{tA("needsReview", { count: badge })}</span>
-                </span>
-              )}
+            <span className="flex size-11 items-center justify-center rounded-pill bg-primary text-primary-foreground">
+              <Plus className="size-5" strokeWidth={2} aria-hidden />
             </span>
-            <span className={cn("text-micro", active ? "font-bold" : "font-semibold")}>
-              {t(key)}
-            </span>
-          </ScopeLink>
-        );
-      })}
+          </button>
+        </li>
+        {tabs.slice(half).map(tab)}
+        {more.length > 0 && (
+          <li className="flex min-w-0 flex-auto">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                className={cn(
+                  CELL,
+                  "w-full",
+                  moreActive
+                    ? "font-semibold text-foreground"
+                    : "font-medium text-muted-foreground",
+                )}
+              >
+                <Ellipsis className="size-6" strokeWidth={moreActive ? 2 : 1.6} aria-hidden />
+                {t("more")}
+              </DropdownMenuTrigger>
+              <DropdownMenuContent side="top" align="end" className="min-w-[13rem]">
+                {more.map((item) => (
+                  <MenuDestination key={item.key} item={item} active={item.key === activeKey} />
+                ))}
+                <DropdownMenuSeparator />
+                <AccountMenuRows />
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </li>
+        )}
+      </ul>
     </nav>
   );
 }

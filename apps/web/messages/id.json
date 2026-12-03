@@ -76,13 +76,12 @@
     "settings": "Pengaturan",
     "admin": "Admin",
     "signOut": "Keluar",
+    "more": "Lainnya",
     "trades": "P&L Terwujud",
     "tax": "Pajak",
     "activity": "Aktivitas",
     "reports": "Laporan",
     "insights": "Wawasan",
-    "netWorth": "Kekayaan bersih",
-    "allTime": "sepanjang masa",
     "version": "Versi {version} — catatan rilis"
   },
   "Reports": {

@@ -9,7 +9,6 @@ import { retryAfterOf } from "@/lib/data-status";
 import { InstrumentFundamentalsCard } from "@/components/instrument-fundamentals-card";
 import { InstrumentManualPriceCard } from "@/components/instrument-manual-price-card";
 import { InstrumentVisitTracker } from "@/components/instrument-visit-tracker";
-import { PageHeaderSetter } from "@/components/page-header";
 import {
   instrumentOnce,
   meOnce,
@@ -151,7 +150,7 @@ export default async function InstrumentPage({
     return (
       <div className="space-y-6">
         <div className="flex items-center gap-3">
-          <BackLink href={backTarget} className="md:flex" />
+          <BackLink href={backTarget} />
         </div>
         <EmptyState icon={LineChart} title={t("notFound")} description={t("notFoundBody")} />
       </div>
@@ -163,7 +162,7 @@ export default async function InstrumentPage({
     return (
       <div className="space-y-6">
         <div className="flex items-center gap-3">
-          <BackLink href={backTarget} className="md:flex" />
+          <BackLink href={backTarget} />
         </div>
         <DataState status={instrumentResult.status} retryAfter={retryAfterOf(instrumentResult)} />
       </div>
@@ -175,8 +174,8 @@ export default async function InstrumentPage({
 
   // Prefer the provider-enriched presentation name (`Apple Inc.`) over the raw
   // broker/import `name` (which can be a description or just the ticker). Some providers
-  // set `displayName = symbol`, so fall back to `name` when they match. The hero + the
-  // desktop topbar both render this string, so it must be the user-facing form.
+  // set `displayName = symbol`, so fall back to `name` when they match. The hero renders
+  // this string, so it must be the user-facing form.
   const heroName =
     instrument.displayName && instrument.displayName !== instrument.symbol
       ? instrument.displayName
@@ -184,7 +183,6 @@ export default async function InstrumentPage({
 
   return (
     <div className="space-y-6">
-      <PageHeaderSetter title={heroName} backHref={backTarget} />
       <InstrumentVisitTracker id={id} symbol={instrument.symbol} />
       <InstrumentHeader
         instrument={instrument}
