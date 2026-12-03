@@ -36,10 +36,10 @@
       "tags": ["check", "audit"],
       "steps": [
         {
-          "click": "role=button[name=/^Zoom into Interactive Brokers/]"
+          "click": "role=button[name=/^Interactive Brokers, .*zoom in/]"
         },
         {
-          "waitFor": "role=button[name=/^Zoom out of Interactive Brokers/]"
+          "waitFor": "role=button[name=/^All, Interactive Brokers, /]"
         }
       ]
     },
@@ -49,7 +49,7 @@
       "tags": ["check", "audit"],
       "steps": [
         {
-          "click": "role=button[name=/^NVDA, Nvidia/]"
+          "click": "role=button[name=/^NVDA, /]"
         },
         {
           "waitFor": "role=link[name=\"Open position\"]"
@@ -63,13 +63,13 @@
       "tags": ["check", "audit"],
       "steps": [
         {
-          "click": "role=button[name=/^Zoom into Interactive Brokers/]"
+          "click": "role=button[name=/^Interactive Brokers, .*zoom in/]"
         },
         {
-          "waitFor": "role=button[name=/^Zoom out of Interactive Brokers/]"
+          "waitFor": "role=button[name=/^All, Interactive Brokers, /]"
         },
         {
-          "click": "role=button[name=/^NVDA, Nvidia/]"
+          "click": "role=button[name=/^NVDA, /]"
         },
         {
           "waitFor": "[data-testid=map-card]"

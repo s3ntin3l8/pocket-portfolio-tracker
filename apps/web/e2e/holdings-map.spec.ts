@@ -54,14 +54,13 @@ test.describe("holdings map, desktop", () => {
 
     // Keyboard: focus the second group's name row, Enter zooms in.
     const label = groups(page).nth(1).locator("[data-group-label]");
-    const name = (await label.getAttribute("aria-label"))!
-      .replace(/^Zoom into /, "")
-      .split(",")[0]!;
+    // The name row's accessible name begins with what it shows: "<name>, <subtotal>, zoom in".
+    const name = (await label.getAttribute("aria-label"))!.split(",")[0]!;
     await label.focus();
     await page.keyboard.press("Enter");
     await expect(groups(page)).toHaveCount(1);
     await expect(
-      page.getByRole("button", { name: `Zoom out of ${name}, back to all` }),
+      page.getByRole("button", { name: new RegExp(`^All, ${name}, .*zoom out$`) }),
     ).toBeFocused();
     expect(await size(box(page))).toEqual(mapSize);
     expect(await size(strip(page))).toEqual(stripSize);

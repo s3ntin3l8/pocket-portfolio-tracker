@@ -334,7 +334,6 @@ export function HoldingsMap({
                   box={{ ...lb, x: lb.x - g.rect.x, y: lb.y - g.rect.y }}
                   name={name}
                   subtotal={text.compact(group.total)}
-                  subtotalExact={text.money(group.total)}
                   code={depot?.code ?? null}
                   zoomed={zoom === g.id}
                   approximate={g.approximate}
@@ -355,7 +354,6 @@ export function HoldingsMap({
                       p={p}
                       box={local}
                       shade={shadeFor(p.shade, basis)}
-                      label={text.cellLabel(p)}
                       text={text}
                       code={view === "depot" ? null : (text.depot(p.portfolioId)?.code ?? null)}
                       selected={pinned === p.id || card === p.id}

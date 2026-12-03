@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatMapAmount } from "@/lib/holdings-map/format";
+import type { LabelTier } from "@/lib/holdings-map/label-tier";
 import type { ShadeBasis } from "@/lib/holdings-map/shade";
 import { toneOf, type Tone } from "@/lib/tone";
 import { formatMoney } from "@/lib/utils";
@@ -59,16 +60,29 @@ export function useMapText(data: MapData, basis: ShadeBasis) {
       return d.holderName ? `${d.name} · ${d.holderName}` : d.name;
     };
 
-    /** The cell's accessible name. */
-    const cellLabel = (p: MapPosition): string => {
-      const value = money(p.value);
-      if (p.cash) return t("cellCash", { name: p.name, value, depot: depotLine(p) });
-      const args = { ticker: p.ticker, name: p.name, value, basis: basisLabel };
+    /**
+     * The cell's accessible name. It begins with what the cell shows, in the same order
+     * (WCAG 2.5.3, label in name): ticker, compact value, gain on the basis; the name comes
+     * last unless the cell shows it second (`full` tier). Cash adds its depot.
+     */
+    const cellLabel = (p: MapPosition, tier: LabelTier = "full"): string => {
+      const value = compact(p.value);
       const g = gain(p);
-      if (g.kind === "noFx") return t("cellNoFx", args);
-      if (g.kind === "atCost") return t("cellAtCost", args);
-      if (g.kind === "pct") return t("cellGain", { ...args, gain: g.text });
-      return t("cellNoFigure", args);
+      const gainPhrase =
+        g.kind === "pct"
+          ? t("gainPhrase", { gain: g.text, basis: basisLabel })
+          : g.kind === "cash"
+            ? p.name
+            : g.kind === "atCost"
+              ? t("gainAtCost")
+              : g.kind === "noFx"
+                ? t("gainNoFx")
+                : t("gainNone", { basis: basisLabel });
+      if (p.cash) {
+        return t("cellLabel", { ticker: ticker(p), value, gain: gainPhrase, name: depotLine(p) });
+      }
+      const args = { ticker: ticker(p), name: p.name, value, gain: gainPhrase };
+      return t(tier === "full" ? "cellLabelFull" : "cellLabel", args);
     };
 
     /** Quantity × price in the instrument's own currency, or null when there is none. */

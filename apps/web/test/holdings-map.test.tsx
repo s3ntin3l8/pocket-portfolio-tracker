@@ -112,10 +112,10 @@ describe("HoldingsMap", () => {
   it("draws every position as its own cell, named with value and gain on its basis", () => {
     renderMap();
     expect(document.querySelectorAll("[data-cell-id]")).toHaveLength(5);
-    expect(cell("p1:aaa")).toHaveAccessibleName("AAA, AAA Corp, €5,000.00, +11.1% vs cost");
-    expect(cell("p1:ccc")).toHaveAccessibleName(/valued at cost, no measured gain/);
+    expect(cell("p1:aaa")).toHaveAccessibleName("AAA, AAA Corp, €5.0k, +11.1% vs cost");
+    expect(cell("p1:ccc")).toHaveAccessibleName(/at cost, no measured gain/);
     expect(cell("p1:ccc").dataset.shade).toBe("unmeasured");
-    expect(cell("p2:cash:EUR")).toHaveAccessibleName("Cash, EUR, €800.00, Small Bank · Ben");
+    expect(cell("p2:cash:EUR")).toHaveAccessibleName("Cash, €800, EUR, Small Bank · Ben");
     expect(cell("p2:cash:EUR").dataset.shade).toBe("cash");
     expect(
       screen.getByText(/1 position without an exchange rate is not on the map/),
@@ -124,10 +124,10 @@ describe("HoldingsMap", () => {
 
   it("zooms into a group from its name row and back out with Escape", () => {
     renderMap();
-    const label = screen.getByRole("button", { name: /Zoom into Small Bank/ });
+    const label = screen.getByRole("button", { name: /^Small Bank, €2.3k, zoom in$/ });
     fireEvent.click(label);
     expect(document.querySelectorAll("[data-group-id]")).toHaveLength(1);
-    expect(screen.getByRole("button", { name: /Zoom out of Small Bank/ })).toBe(label);
+    expect(screen.getByRole("button", { name: /^All, Small Bank, €2.3k, zoom out$/ })).toBe(label);
     expect(screen.getByText("All")).toBeInTheDocument();
     const zoomed = document.querySelector<HTMLElement>("[data-group-id]")!;
     expect([zoomed.style.width, zoomed.style.height]).toEqual(["800px", "480px"]);
@@ -138,7 +138,7 @@ describe("HoldingsMap", () => {
 
   it("resets the zoom when the grouping changes and writes the switches to the URL", () => {
     renderMap();
-    fireEvent.click(screen.getByRole("button", { name: /Zoom into Big Broker/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Big Broker, .*zoom in$/ }));
     const groupBy = document.querySelector('[data-slot="toggle-group"][aria-label="Group by"]');
     expect(groupBy).not.toBeNull();
     expect(screen.getByRole("combobox", { name: "Group by" })).toBeInTheDocument();
@@ -267,7 +267,7 @@ describe("HoldingsMap", () => {
     );
     const group = document.querySelector<HTMLElement>('[data-group-id="depot:p2"]')!;
     expect(group.dataset.approximate).toBe("true");
-    const label = screen.getByRole("button", { name: /Zoom into Small Bank.*not to scale/ });
+    const label = screen.getByRole("button", { name: /^Small Bank, .*zoom in, not to scale/ });
     expect(label).toHaveAttribute("title", expect.stringContaining("not to scale"));
     // An own row is shorter than 88px, so a pointer click anywhere in it zooms.
     fireEvent.click(group.querySelector("[data-cell-id]")!, { detail: 1 });

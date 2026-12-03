@@ -117,7 +117,6 @@ export const MapCell = forwardRef<
     /** The drawn box, relative to the group. */
     box: MapRect;
     shade: Shade;
-    label: string;
     text: MapText;
     /** The depot code to show in the cell (only when the map is not grouped by depot). */
     code: DepotCodeValue | null;
@@ -128,9 +127,10 @@ export const MapCell = forwardRef<
     onFocus: () => void;
     onPointerEnter: (e: React.PointerEvent<HTMLButtonElement>) => void;
   }
->(function MapCell({ p, box, shade, label, text, code, selected, ...handlers }, ref) {
+>(function MapCell({ p, box, shade, text, code, selected, ...handlers }, ref) {
   const ticker = text.ticker(p);
   const tier = labelTier(box.width, box.height, ticker.length);
+  const label = text.cellLabel(p, tier);
   const small = Math.min(box.width, box.height) < SMALL_CELL;
   return (
     <button
@@ -168,20 +168,17 @@ export const GroupLabel = forwardRef<
     box: MapRect;
     name: string;
     subtotal: string;
-    subtotalExact: string;
     code: DepotCodeValue | null;
     zoomed: boolean;
     approximate: boolean;
     text: MapText;
     onClick: () => void;
   }
->(function GroupLabel(
-  { box, name, subtotal, subtotalExact, code, zoomed, approximate, text, onClick },
-  ref,
-) {
+>(function GroupLabel({ box, name, subtotal, code, zoomed, approximate, text, onClick }, ref) {
+  // Begins with the visible text, in its order (WCAG 2.5.3): "All", name, subtotal.
   const base = zoomed
-    ? text.t("zoomOut", { name })
-    : text.t("zoomIn", { name, value: subtotalExact });
+    ? text.t("zoomOut", { name, value: subtotal })
+    : text.t("zoomIn", { name, value: subtotal });
   const label = approximate ? `${base}, ${text.t("notToScale")}` : base;
   return (
     <button
