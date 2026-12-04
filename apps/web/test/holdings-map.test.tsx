@@ -250,7 +250,9 @@ describe("HoldingsMap", () => {
     expect(screen.queryByTestId("map-card")).toBeNull();
 
     fireEvent.click(cell("p2:cash:EUR"));
-    expect(screen.getByTestId("map-card")).toHaveTextContent("Cash balance");
+    const cashCard = screen.getByTestId("map-card");
+    // Said once, beside the value; a cash card has no quantity line.
+    expect(cashCard.textContent!.match(/Cash balance/g)).toHaveLength(1);
     fireEvent.pointerDown(document.body);
     expect(screen.queryByTestId("map-card")).toBeNull();
   });

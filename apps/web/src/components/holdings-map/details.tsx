@@ -171,9 +171,12 @@ export const MapCard = forwardRef<
           )}
         </span>
       </div>
-      <span className="text-body-sm text-muted-foreground">
-        <QtyLine p={p} text={text} />
-      </span>
+      {/* Cash already says "Cash balance" beside its value: no quantity line for it. */}
+      {!p.cash && (
+        <span className="text-body-sm text-muted-foreground">
+          <QtyLine p={p} text={text} />
+        </span>
+      )}
       <OpenLink p={p} text={text} className="bg-pill text-pill-foreground shadow-none" />
     </div>
   );

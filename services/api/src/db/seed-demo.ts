@@ -2083,15 +2083,24 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
   // Days since 1 January. The plan runs 240, 180, 120 and 60 days back; earlier in the year than
   // that, the same four dates are scaled into the part of the year that has passed, so they stay
   // apart instead of collapsing onto 1 January (on the demo clock, 15 October, nothing moves).
+  // Scaled dates can still share a day (all four on 1 January), so each entry also gets its own
+  // hour, never later than now.
   const daysIntoYear = Math.floor(
     (NOW.getTime() - Date.UTC(NOW.getUTCFullYear(), 0, 1)) / 86_400_000,
   );
-  for (const [days, price] of [
-    [240, "105.20"],
-    [180, "108.90"],
-    [120, "112.40"],
-    [60, "116.00"],
-  ] as const) {
+  const planDate = (days: number, i: number): Date => {
+    if (daysIntoYear >= 240) return daysAgo(days);
+    const at = daysAgo(Math.floor((days * daysIntoYear) / 240), 1 + i);
+    return at.getTime() <= NOW.getTime() ? at : new Date(NOW.getTime() - (4 - i) * 60_000);
+  };
+  for (const [i, [days, price]] of (
+    [
+      [240, "105.20"],
+      [180, "108.90"],
+      [120, "112.40"],
+      [60, "116.00"],
+    ] as const
+  ).entries()) {
     txRows.push({
       portfolioId: kidPortfolio.id,
       instrumentId: vwce.id,
@@ -2100,7 +2109,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       price,
       fees: "0",
       currency: "EUR",
-      executedAt: daysAgo(daysIntoYear >= 240 ? days : Math.floor((days * daysIntoYear) / 240)),
+      executedAt: planDate(days, i),
     });
   }
 
