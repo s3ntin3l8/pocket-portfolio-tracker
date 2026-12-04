@@ -134,6 +134,8 @@ export function useImportConfirm({
   const pendingResolutions = useRef<Array<{ uid: string; action: DuplicateResolutionAction }>>([]);
   /** The drafts whose "import" resolution came from "Add anyway", not from the banner. */
   const addAnywayRecorded = useRef<Set<string>>(new Set());
+  /** Drafts sent because of a mark the user undid afterwards: banner retries leave them out. */
+  const undoneMarks = useRef<Set<string>>(new Set());
   /** The review's current "Add anyway" marks (see `setImportAnyway`). */
   const currentImportAnyway = useRef<string[]>([]);
 
@@ -175,7 +177,18 @@ export function useImportConfirm({
     // review last reported through `setImportAnyway` is used. Every path reads the same set, so
     // a banner retry (account mismatch, duplicate conflict) after an Undo never sends a mark
     // the screen no longer shows.
-    if (importAnyway !== undefined) currentImportAnyway.current = importAnyway;
+    if (importAnyway !== undefined) {
+      // A confirm the review starts derives its list from the current marks.
+      currentImportAnyway.current = importAnyway;
+      undoneMarks.current = new Set();
+    }
+    // A banner retry replays the sent list: leave out the drafts whose mark was undone. If that
+    // leaves nothing, nothing is sent (an empty list would otherwise mean "Confirm all").
+    const sendUids =
+      importAnyway === undefined && uids && undoneMarks.current.size > 0
+        ? uids.filter((uid) => !undoneMarks.current.has(uid))
+        : uids;
+    if (uids && uids.length > 0 && sendUids && sendUids.length === 0) return;
     const forced = new Set(currentImportAnyway.current);
     // A resolution an earlier (failed) Confirm recorded for a mark the user has since undone
     // must not outlive the undo. The conflict banner's own per-row decisions are not marks and
@@ -188,8 +201,8 @@ export function useImportConfirm({
       for (const uid of undone) addAnywayRecorded.current.delete(uid);
     }
     const subset =
-      uids && uids.length
-        ? drafts.filter((d) => uids.includes(d.uid))
+      sendUids && sendUids.length
+        ? drafts.filter((d) => sendUids.includes(d.uid))
         : drafts.filter((d) => d.likelyDuplicate?.kind !== "duplicate" || forced.has(d.uid));
     pendingSubset.current = subset;
 
@@ -361,18 +374,21 @@ export function useImportConfirm({
     resolveDuplicate,
     setImportAnyway: (uids: string[]) => {
       currentImportAnyway.current = uids;
-      // A draft that is in the pending set only because of a mark the user has now undone
-      // must not be replayed by a banner retry (those resend `pendingSubset`, some with the
-      // blanket duplicate acknowledgement). Drop it, and dismiss a pending duplicate conflict:
-      // its indices name the array that was sent, so the user confirms again instead.
+      // A draft that was sent only because of a mark the user has now undone must not be
+      // replayed by a banner retry (those resend the sent list, some with the blanket duplicate
+      // acknowledgement). `pendingSubset` stays exactly what was sent, since a conflict that is
+      // still in flight indexes into it; the undone draft is left out when a retry builds its
+      // list (see `confirm`). A conflict already on screen is dismissed: the user confirms again.
       const keep = new Set(uids);
       const undone = [...addAnywayRecorded.current].filter((uid) => !keep.has(uid));
       if (undone.length === 0) return;
       pendingResolutions.current = pendingResolutions.current.filter(
         (r) => !undone.includes(r.uid),
       );
-      pendingSubset.current = pendingSubset.current.filter((d) => !undone.includes(d.uid));
-      for (const uid of undone) addAnywayRecorded.current.delete(uid);
+      for (const uid of undone) {
+        addAnywayRecorded.current.delete(uid);
+        undoneMarks.current.add(uid);
+      }
       setDuplicateConflict(null);
     },
   };
