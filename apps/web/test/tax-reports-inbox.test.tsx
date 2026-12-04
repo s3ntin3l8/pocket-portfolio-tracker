@@ -37,12 +37,14 @@ function renderInbox(opts: {
   initialPortfolioId?: string;
   initialDocuments?: InboxDocument[];
   scopedPortfolioIds?: string[] | null;
+  codedPortfolios?: React.ComponentProps<typeof TaxReportsInbox>["codedPortfolios"];
 }) {
   const {
     portfolios = [{ id: "p1", name: "Main", brokerage: null, accountHolder: null }],
     initialPortfolioId = "p1",
     initialDocuments = [],
     scopedPortfolioIds = null,
+    codedPortfolios,
   } = opts;
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
@@ -51,6 +53,7 @@ function renderInbox(opts: {
         portfolios={portfolios}
         initialPortfolioId={initialPortfolioId}
         scopedPortfolioIds={scopedPortfolioIds}
+        codedPortfolios={codedPortfolios}
       />
     </NextIntlClientProvider>,
   );
@@ -122,6 +125,54 @@ describe("TaxReportsInbox", () => {
     await waitFor(() => expect(getDocumentUrl).toHaveBeenCalledWith("doc1"));
     expect(openSpy).toHaveBeenCalledWith("https://x/doc.pdf", "_blank", "noopener,noreferrer");
     openSpy.mockRestore();
+  });
+
+  // #1380: a document's depot is named as on every other page: code, name, owner and country.
+  it("names each document's depot with its code, owner and country", () => {
+    const { container } = renderInbox({
+      codedPortfolios: [
+        { id: "p1", accountHolderId: "h1", accountHolder: "Alex", country: "DE" },
+        { id: "p2", accountHolderId: "h2", accountHolder: "Sam", country: "ID" },
+      ],
+      initialDocuments: [
+        {
+          id: "doc1",
+          category: "tax_report",
+          taxYear: 2025,
+          source: "upload",
+          originalFilename: "report.pdf",
+          mimeType: "application/pdf",
+          sizeBytes: 1,
+          portfolioId: "p1",
+          portfolioLabel: "Main",
+          storedAt: "2026-01-15T00:00:00.000Z",
+        },
+      ],
+    });
+    // Desktop row and mobile card both render in jsdom.
+    expect(container.querySelectorAll("[data-token]").length).toBe(6);
+    expect(screen.getAllByText("Alex · Germany")).toHaveLength(2);
+  });
+
+  it("names the depot without a code when the full portfolio list is missing", () => {
+    const { container } = renderInbox({
+      initialDocuments: [
+        {
+          id: "doc1",
+          category: "tax_report",
+          taxYear: 2025,
+          source: "upload",
+          originalFilename: "report.pdf",
+          mimeType: "application/pdf",
+          sizeBytes: 1,
+          portfolioId: "p1",
+          portfolioLabel: "Main",
+          storedAt: "2026-01-15T00:00:00.000Z",
+        },
+      ],
+    });
+    expect(container.querySelectorAll("[data-token]")).toHaveLength(0);
+    expect(screen.getAllByText("Main").length).toBeGreaterThan(0);
   });
 
   it("sorts the documents by Year on click", () => {
