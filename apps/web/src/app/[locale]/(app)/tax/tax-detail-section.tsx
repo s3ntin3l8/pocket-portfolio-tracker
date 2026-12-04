@@ -144,7 +144,7 @@ export function TaxHolderDe({
           />
         </>
       )}
-      <TaxNote className={`${place.footnote} border-0 px-1 pt-1`}>
+      <TaxNote className={`${place.footnote} border-t-0 px-1 pt-1`}>
         {t("footnote", { rate: ratePct, allowance: money(u.allowanceAnnual) })}
       </TaxNote>
     </>

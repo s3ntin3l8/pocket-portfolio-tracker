@@ -285,8 +285,11 @@ export function CoverageBox({
           <p className="font-medium">
             {t("coverage.summary.noTax")} · {money(Math.abs(Number(u.realizedGainsAdjusted)))}
           </p>
-        ) : (
+        ) : hasFsa ? (
           <p className="font-medium">{t("coverage.summary.coveredByFsa")}</p>
+        ) : (
+          // Without an allowance nothing can be "covered by" it (the line above says so).
+          <p className="font-medium">{t("coverage.summary.nothingTaxable")}</p>
         )}
       </div>
     </TaxBox>

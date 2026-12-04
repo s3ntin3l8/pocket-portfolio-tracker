@@ -2398,7 +2398,8 @@
         "abgeltungsteuer": "Abgeltungsteuer ({rate}%)",
         "withheld": "withheld at source",
         "noTax": "No tax owed — losses carried forward",
-        "coveredByFsa": "No tax owed — covered by your FSA allowance"
+        "coveredByFsa": "No tax owed — covered by your FSA allowance",
+        "nothingTaxable": "No tax owed — nothing taxable this year"
       }
     },
     "lossCarryforward": {

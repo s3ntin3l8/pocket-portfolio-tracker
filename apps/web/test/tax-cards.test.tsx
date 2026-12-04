@@ -1147,3 +1147,19 @@ describe("HarvestBox without an allowance", () => {
     expect(fill.style.width).toBe("0%");
   });
 });
+
+describe("CoverageBox without an allowance", () => {
+  it("doesn't call a zero year covered by an allowance that isn't there", () => {
+    render(
+      <CoverageBox
+        allowanceUsage={makeAllowanceUsage({ allowanceAnnual: "0", taxableExcess: "0" })}
+        money={money}
+        locale="en"
+        t={t}
+      />,
+    );
+    expect(screen.getByText(/No FSA configured/)).toBeInTheDocument();
+    expect(screen.queryByText(/covered by your FSA allowance/)).toBeNull();
+    expect(screen.getByText("No tax owed — nothing taxable this year")).toBeInTheDocument();
+  });
+});
