@@ -137,7 +137,12 @@ export function PortfolioSwitcher({
   const triggerIcon = selectedHolder ? (
     <Users className="size-4 shrink-0 text-muted-foreground max-tab:hidden" />
   ) : selectedPortfolio ? (
-    <BrokerageIcon brokerage={selectedPortfolio.brokerage} className="size-6 shrink-0 rounded-xs" />
+    // The label already names the broker; the logo's own name would only repeat it.
+    <BrokerageIcon
+      brokerage={selectedPortfolio.brokerage}
+      className="size-6 shrink-0 rounded-xs"
+      decorative
+    />
   ) : (
     <Layers className="size-4 shrink-0 text-muted-foreground max-tab:hidden" />
   );
@@ -157,10 +162,7 @@ export function PortfolioSwitcher({
           "cursor-pointer transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         )}
       >
-        {/* The label already names the broker; the logo's own name would only repeat it. */}
-        <span aria-hidden className="contents">
-          {triggerIcon}
-        </span>
+        {triggerIcon}
         <span className="min-w-0 truncate">
           <span className="sr-only">{t("label")}:</span> {triggerLabel}
         </span>

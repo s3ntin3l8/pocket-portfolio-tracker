@@ -19,6 +19,17 @@ describe("BrokerageIcon", () => {
     expect(icon.querySelector("img")).toBeNull();
   });
 
+  it.each(["Trade Republic", "My Local Broker"])(
+    "hides a decorative %s icon from assistive tech",
+    (brokerage) => {
+      const { container } = render(<BrokerageIcon brokerage={brokerage} decorative />);
+      expect(screen.queryByRole("img")).toBeNull();
+      const icon = container.firstElementChild!;
+      expect(icon).toHaveAttribute("aria-hidden", "true");
+      expect(icon).not.toHaveAttribute("aria-label");
+    },
+  );
+
   it("renders nothing for an empty brokerage", () => {
     const { container } = render(<BrokerageIcon brokerage={null} />);
     expect(container.firstChild).toBeNull();

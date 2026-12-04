@@ -112,6 +112,9 @@ describe("PortfolioSwitcher", () => {
     // label-content-name-mismatch flags; the content name always contains it.
     expect(el).not.toHaveAttribute("aria-label");
     expect(el).toHaveAccessibleName(`${messages.PortfolioSwitcher.label}: Euro · Trade Republic`);
+    // The broker logo is decorative at its source, not hidden by a CSS-dependent wrapper.
+    expect(el.querySelector('[role="img"]')).toBeNull();
+    expect(el.querySelector('[aria-hidden="true"][title="Trade Republic"]')).not.toBeNull();
   });
 
   it("lists an All option plus each portfolio, appending the brokerage", () => {

@@ -84,7 +84,8 @@ export function ConnectedCompactRow({
           >
             {t("details")}
           </summary>
-          <div className="mt-2 space-y-3">{details}</div>
+          {/* mt-4 keeps the summary's 13px hit-area extension (TEXT_HIT_AREA) off the body. */}
+          <div className="mt-4 space-y-3">{details}</div>
         </details>
       )}
     </div>

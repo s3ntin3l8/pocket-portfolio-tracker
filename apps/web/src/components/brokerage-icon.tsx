@@ -9,13 +9,18 @@ import { resolveBrokerage, monogram, tintFor } from "@/lib/brokerages";
  * for an empty/missing brokerage.
  *
  * Logos live in `public/brokerages/` — see `scripts/fetch-brokerage-icons.ts`.
+ *
+ * `decorative` hides it from assistive tech (no img role, no name) where an adjacent label
+ * already names the broker, so the name is not read twice.
  */
 export function BrokerageIcon({
   brokerage,
   className,
+  decorative = false,
 }: {
   brokerage?: string | null;
   className?: string;
+  decorative?: boolean;
 }) {
   const name = brokerage?.trim();
   if (!name) return null;
@@ -25,11 +30,14 @@ export function BrokerageIcon({
     className,
   );
   const def = resolveBrokerage(name);
+  const a11y = decorative
+    ? ({ "aria-hidden": true } as const)
+    : ({ role: "img", "aria-label": name } as const);
 
   if (def?.icon) {
     const base = `/brokerages/${def.key}`;
     return (
-      <span className={cn(box, "bg-muted grayscale")} role="img" aria-label={name} title={name}>
+      <span className={cn(box, "bg-muted grayscale")} {...a11y} title={name}>
         {def.icon.variants ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- small bundled static SVG */}
@@ -59,8 +67,7 @@ export function BrokerageIcon({
     <span
       className={cn(box, "text-micro font-semibold text-foreground")}
       style={{ backgroundColor: tintFor(name) }}
-      role="img"
-      aria-label={name}
+      {...a11y}
       title={name}
     >
       {monogram(name)}
