@@ -1495,6 +1495,10 @@ export interface InsightsDrawdown {
   peakValue?: string | null;
   currentPeakValue?: string | null;
   currentValue?: string | null;
+  /** The drawdown curve on the same index: each point's drawdown from the running high (a
+   *  fraction, ≤ 0), sampled at month ends plus the trough day. Its minimum is
+   *  `maxDrawdownPct` and its last point `currentDrawdownPct`. Optional for older APIs. */
+  underwater?: { date: string; pct: string }[];
 }
 
 export interface InsightsVolatility {
@@ -1520,6 +1524,10 @@ export interface InsightsStreaks {
   positiveMonths: number;
   negativeMonths: number;
   totalMonths: number;
+  /** Every calendar month's TWR return (`YYYY-MM`, a fraction), oldest first: `totalMonths`
+   *  entries, the first month of the range excluded (no previous month end). Optional for
+   *  older APIs. */
+  months?: { month: string; returnPct: string }[];
 }
 
 export interface InsightsBenchmark {
@@ -1527,6 +1535,10 @@ export interface InsightsBenchmark {
   /** Cumulative portfolio return minus cumulative benchmark return over the window from
    *  `since` to the last date both series cover (a fraction, not annualized). */
   activeReturn: string;
+  /** The portfolio's and the benchmark's cumulative TWR over that same window (fractions);
+   *  `activeReturn` is `portfolioReturn − benchmarkReturn`. Optional for older APIs. */
+  portfolioReturn?: string;
+  benchmarkReturn?: string;
   /** Annualized with the series' own sampling frequency (a fraction, unsigned); null when
    *  that frequency can't be measured. */
   trackingError: string | null;

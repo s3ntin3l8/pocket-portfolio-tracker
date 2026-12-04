@@ -13,6 +13,7 @@ import {
   users,
 } from "@portfolio/db";
 import { eq, sql } from "drizzle-orm";
+import { Decimal } from "decimal.js";
 import { toDateKey } from "@portfolio/core";
 import { buildApp } from "../../src/app.js";
 import {
@@ -1116,6 +1117,37 @@ describe("GET /insights", () => {
       expect(Number(body.benchmark.activeReturn)).toBeCloseTo(-0.52, 6);
       // …measured from the first date both series cover, which the card names.
       expect(body.benchmark.since).toBe(DATES[0]);
+    });
+
+    it("returns the monthly returns, the underwater curve and the benchmark legs (#1358)", async () => {
+      const { t } = await seed("insights-bm-series-user");
+      const res = await app.inject({ method: "GET", url: "/insights?range=all", headers: auth(t) });
+      expect(res.statusCode).toBe(200);
+      const body = res.json();
+
+      // Legs over since → last common date, in IDR: portfolio 1300/1000 − 1 = 0.3, benchmark
+      // 130·14000 / (100·10000) − 1 = 0.82; activeReturn is exactly their difference.
+      const bm = body.benchmark;
+      expect(Number(bm.portfolioReturn)).toBeCloseTo(0.3, 9);
+      expect(Number(bm.benchmarkReturn)).toBeCloseTo(0.82, 9);
+      expect(new Decimal(bm.portfolioReturn).sub(bm.benchmarkReturn).eq(bm.activeReturn)).toBe(
+        true,
+      );
+
+      // A NAV that only rises: never below its high, and the curve's minimum is that zero.
+      const dd = body.drawdown;
+      expect(dd.maxDrawdownPct).toBe("0");
+      expect(dd.underwater.map((p: { date: string }) => p.date)).toEqual(DATES);
+      expect(dd.underwater.every((p: { pct: string }) => p.pct === "0")).toBe(true);
+
+      // One snapshot per month end: every month after the first has a return, as fractions.
+      // 1050/1000 − 1 = 0.05, 1100/1050 − 1 = 1/21, 1200/1100 − 1 = 1/11, 1300/1200 − 1 = 1/12.
+      const months = body.streaks.months as { month: string; returnPct: string }[];
+      expect(months.map((m) => m.month)).toEqual(["2014-06", "2014-12", "2015-06", "2015-12"]);
+      expect(months.map((m) => Number(m.returnPct))).toEqual(
+        [0.05, 1 / 21, 1 / 11, 1 / 12].map((x) => expect.closeTo(x, 9)),
+      );
+      expect(body.streaks.totalMonths).toBe(months.length);
     });
 
     it("converts a second benchmark in another currency (outside the card's FX load)", async () => {

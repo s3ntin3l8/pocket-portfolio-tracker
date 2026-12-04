@@ -12,6 +12,7 @@ import {
   periodsPerYear,
   streakAnalysis,
   maxDrawdown,
+  underwaterSeries,
   fxAvailable,
 } from "@portfolio/core";
 import { getFxRatesForDates, makeFxRateFn } from "../../services/fx.js";
@@ -198,7 +199,8 @@ export function registerInsightsRoutes(app: FastifyInstance) {
         });
 
         // ── Drawdown ───────────────────────────────────────────────────
-        const drawdownCore = maxDrawdown(indexed.map((p) => ({ date: p.date, netWorth: p.index })));
+        const ddSeries = indexed.map((p) => ({ date: p.date, netWorth: p.index }));
+        const drawdownCore = maxDrawdown(ddSeries);
         // Size context for the card. The index is time-weighted, so a drawdown that happened while
         // the portfolio held a tiny position reads the same as one on a large book. Report the
         // holdings value (the series the index is chained on, display currency) on the peak days
@@ -211,6 +213,9 @@ export function registerInsightsRoutes(app: FastifyInstance) {
           currentPeakValue: valueOn(drawdownCore.currentPeakDate),
           currentValue:
             aggregated.length > 0 ? aggregated[aggregated.length - 1]!.marketValue : null,
+          // The curve behind the figure: the same index and step, sampled at month ends plus the
+          // trough, so its minimum is maxDrawdownPct and its last point currentDrawdownPct.
+          underwater: underwaterSeries(ddSeries),
         };
 
         // ── Volatility & Sharpe ────────────────────────────────────────
@@ -245,6 +250,8 @@ export function registerInsightsRoutes(app: FastifyInstance) {
         let benchmark: {
           symbol: string;
           activeReturn: string;
+          portfolioReturn: string;
+          benchmarkReturn: string;
           trackingError: string | null;
           correlation: string;
           since: string;

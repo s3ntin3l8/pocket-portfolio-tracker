@@ -56,6 +56,49 @@ describe("computeActiveReturn", () => {
     expect(result!.since).toBe("2026-01-01");
   });
 
+  it("returns the two cumulative legs, and activeReturn as exactly their difference", () => {
+    // Same series as above: portfolio 1.10/1.00 − 1 = 0.1, benchmark 1.30/1.00 − 1 = 0.3.
+    const r = computeActiveReturn(
+      [
+        { date: "2026-01-01", pct: "0" },
+        { date: "2026-01-02", pct: "5" },
+        { date: "2026-01-03", pct: "10" },
+      ],
+      [
+        { date: "2026-01-01", pct: "0" },
+        { date: "2026-01-02", pct: "20" },
+        { date: "2026-01-03", pct: "30" },
+      ],
+    )!;
+    expect(r.portfolioReturn).toBe("0.1");
+    expect(r.benchmarkReturn).toBe("0.3");
+    expect(r.activeReturn).toBe("-0.2");
+  });
+
+  it("measures both legs from the first common date, not from each series' own base", () => {
+    // The benchmark has no close on 01-01, so the window starts 01-02 for both legs:
+    //   portfolio (1 + 32/100) / (1 + 10/100) − 1 = 1.32/1.10 − 1 = 0.2 (not 0.32, its own base)
+    //   benchmark (1 + 26/100) / (1 + 20/100) − 1 = 1.26/1.20 − 1 = 0.05
+    //   active    0.2 − 0.05 = 0.15
+    const r3 = computeActiveReturn(
+      [
+        { date: "2026-01-01", pct: "0" },
+        { date: "2026-01-02", pct: "10" },
+        { date: "2026-01-03", pct: "21" },
+        { date: "2026-01-04", pct: "32" },
+      ],
+      [
+        { date: "2026-01-02", pct: "20" },
+        { date: "2026-01-03", pct: "23" },
+        { date: "2026-01-04", pct: "26" },
+      ],
+    )!;
+    expect(r3.since).toBe("2026-01-02");
+    expect(r3.portfolioReturn).toBe("0.2");
+    expect(r3.benchmarkReturn).toBe("0.05");
+    expect(r3.activeReturn).toBe("0.15");
+  });
+
   it("blanks only tracking error when the sampling frequency can't be measured", () => {
     // Two points on the same date: no positive span, so no periods-per-year.
     const r = computeActiveReturn(

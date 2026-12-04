@@ -5,6 +5,7 @@ export function emptyInsightsResponse() {
       peakDate: null,
       troughDate: null,
       currentDrawdownPct: "0",
+      underwater: [],
     },
     volatility: { annualizedVolatility: null, sharpeRatio: null, sortinoRatio: null },
     streaks: {
@@ -17,6 +18,7 @@ export function emptyInsightsResponse() {
       positiveMonths: 0,
       negativeMonths: 0,
       totalMonths: 0,
+      months: [],
     },
     benchmark: null,
     concentrationTrend: [],

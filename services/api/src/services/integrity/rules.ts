@@ -22,6 +22,9 @@ export const RULE_IDS = [
   "HISTORY_ORDERED",
   "HISTORY_SUMS_PORTFOLIOS",
   "BY_PORTFOLIO_SUMS",
+  "DRAWDOWN_UNDERWATER",
+  "BENCHMARK_LEGS",
+  "STREAK_MONTHS",
 ] as const;
 
 export type RuleId = (typeof RULE_IDS)[number];
@@ -146,8 +149,39 @@ export interface HistoryPoint {
   netWorthCarried?: boolean;
 }
 
+/** The parts of `/insights` the display-series rules read (#1358). */
+export interface InsightsBody {
+  drawdown: {
+    maxDrawdownPct: string;
+    currentDrawdownPct: string;
+    troughDate?: string | null;
+    /** Absent from an API that predates it. */
+    underwater?: { date: string; pct: string }[];
+  };
+  streaks: {
+    positiveMonths: number;
+    negativeMonths: number;
+    totalMonths: number;
+    bestMonth: { date: string; returnPct: string } | null;
+    worstMonth: { date: string; returnPct: string } | null;
+    /** Absent from an API that predates it. */
+    months?: { month: string; returnPct: string }[];
+  };
+  benchmark: {
+    activeReturn: string;
+    /** Absent from an API that predates them. */
+    portfolioReturn?: string;
+    benchmarkReturn?: string;
+  } | null;
+}
+
 export interface IntegrityBodies {
   networth: NetWorthBody;
+  /**
+   * `/insights?range=all` across every portfolio. Optional so a caller that builds bodies by hand
+   * need not supply it; the collector always does, and the rules abstain without it.
+   */
+  insights?: InsightsBody;
   networthParity: ParityBodies;
   /** `/networth/history?range=all`: the aggregate of the stored daily snapshots. */
   networthHistory: HistoryPoint[];
@@ -720,6 +754,129 @@ export function checkByPortfolioSums(b: IntegrityBodies, skip?: Skip): Finding[]
 }
 
 /**
+ * The underwater curve is the drawdown figure's own series: the same step on the same index,
+ * sampled at month ends plus the trough day. So its deepest point is `maxDrawdownPct` and its last
+ * point (the last day) is `currentDrawdownPct`. An empty curve (no positive index value) goes with
+ * a zero drawdown.
+ */
+export function checkDrawdownUnderwater(b: IntegrityBodies, skip?: Skip): Finding[] {
+  const dd = b.insights?.drawdown;
+  if (!dd?.underwater) {
+    skip?.("DRAWDOWN_UNDERWATER", "networth", "not_available");
+    return [];
+  }
+  const maxDd = new Decimal(dd.maxDrawdownPct);
+  // No curve and no drawdown: nothing was measured (no snapshots), so this is not a pass.
+  if (dd.underwater.length === 0 && maxDd.isZero()) {
+    skip?.("DRAWDOWN_UNDERWATER", "networth", "not_available");
+    return [];
+  }
+  const pts = dd.underwater.map((p) => new Decimal(p.pct));
+  const min = pts.reduce((a, x) => Decimal.min(a, x), new Decimal(0));
+  const last = pts.at(-1) ?? new Decimal(0);
+  // The deepest point must be the trough itself, not the same depth on another day: the curve
+  // keeps the trough day, and maxDrawdown's trough is the first day that depth is reached.
+  const troughFindings: Finding[] = [];
+  const firstMin = dd.underwater.find((_, i) => pts[i]!.eq(min));
+  if (min.lt(0) && dd.troughDate && firstMin && firstMin.date !== dd.troughDate) {
+    troughFindings.push({
+      rule: "DRAWDOWN_UNDERWATER",
+      scope: "networth",
+      expected: dd.troughDate,
+      actual: firstMin.date,
+      diff: "n/a",
+      tolerance: "0",
+      message: "insights underwater minimum is not on troughDate",
+    });
+  }
+  return [
+    ...troughFindings,
+    ...compare(
+      "DRAWDOWN_UNDERWATER",
+      "networth",
+      "insights underwater minimum differs from maxDrawdownPct",
+      new Decimal(dd.maxDrawdownPct),
+      min,
+    ),
+    ...compare(
+      "DRAWDOWN_UNDERWATER",
+      "networth",
+      "insights underwater last point differs from currentDrawdownPct",
+      new Decimal(dd.currentDrawdownPct),
+      last,
+    ),
+  ];
+}
+
+/**
+ * The benchmark box's active return is the portfolio's cumulative return minus the benchmark's,
+ * over the one window (`since` to the last common date) both legs are measured on.
+ */
+export function checkBenchmarkLegs(b: IntegrityBodies, skip?: Skip): Finding[] {
+  const bm = b.insights?.benchmark;
+  if (!bm || bm.portfolioReturn === undefined || bm.benchmarkReturn === undefined) {
+    skip?.("BENCHMARK_LEGS", "networth", "not_available");
+    return [];
+  }
+  return compare(
+    "BENCHMARK_LEGS",
+    "networth",
+    "insights activeReturn differs from portfolioReturn − benchmarkReturn",
+    new Decimal(bm.portfolioReturn).sub(bm.benchmarkReturn),
+    new Decimal(bm.activeReturn),
+  );
+}
+
+/**
+ * The monthly series is the one the streak figures are computed from: one entry per counted
+ * month, a non-negative month counted positive, and the best and worst month two of its entries
+ * (same month and return). No months at all (no snapshots, or a single month) is not a pass: the
+ * rule skips it as not measured.
+ */
+export function checkStreakMonths(b: IntegrityBodies, skip?: Skip): Finding[] {
+  const st = b.insights?.streaks;
+  if (!st?.months || (st.months.length === 0 && st.totalMonths === 0)) {
+    skip?.("STREAK_MONTHS", "networth", "not_available");
+    return [];
+  }
+  const count = (expected: number, actual: number, message: string): Finding[] =>
+    compare("STREAK_MONTHS", "networth", message, new Decimal(expected), new Decimal(actual));
+  const positive = st.months.filter((m) => new Decimal(m.returnPct).gte(0)).length;
+  const findings = [
+    ...count(st.totalMonths, st.months.length, "insights months length differs from totalMonths"),
+    ...count(
+      st.positiveMonths,
+      positive,
+      "insights non-negative months differ from positiveMonths",
+    ),
+    ...count(
+      st.negativeMonths,
+      st.months.length - positive,
+      "insights negative months differ from negativeMonths",
+    ),
+  ];
+  for (const [label, m] of [
+    ["bestMonth", st.bestMonth],
+    ["worstMonth", st.worstMonth],
+  ] as const) {
+    if (!m) continue;
+    const entry = st.months.find((x) => x.month === m.date);
+    if (!entry || !new Decimal(entry.returnPct).eq(m.returnPct)) {
+      findings.push({
+        rule: "STREAK_MONTHS",
+        scope: "networth",
+        expected: m.returnPct,
+        actual: entry?.returnPct ?? "missing",
+        diff: entry ? new Decimal(entry.returnPct).sub(m.returnPct).abs().toString() : "n/a",
+        tolerance: "0",
+        message: `insights ${label} (${m.date}) is not an entry of the months series`,
+      });
+    }
+  }
+  return findings;
+}
+
+/**
  * Keyed by `RuleId` so the compiler enforces that the ids in `RULE_IDS` and the rules that
  * actually run are the same set: a rule added here without an id (or the reverse) is a type
  * error, and `rulesRun` in the report cannot under-report.
@@ -738,6 +895,9 @@ export const RULES: Record<RuleId, RuleFn> = {
   HISTORY_ORDERED: checkHistoryOrdered,
   HISTORY_SUMS_PORTFOLIOS: checkHistorySumsPortfolios,
   BY_PORTFOLIO_SUMS: checkByPortfolioSums,
+  DRAWDOWN_UNDERWATER: checkDrawdownUnderwater,
+  BENCHMARK_LEGS: checkBenchmarkLegs,
+  STREAK_MONTHS: checkStreakMonths,
 };
 
 export interface IntegrityResult {

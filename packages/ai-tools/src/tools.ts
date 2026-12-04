@@ -757,7 +757,10 @@ export function createTools(client: ApiClient, opts: CreateToolsOptions = {}): A
     name: "get_insights",
     title: "Risk and behaviour insights",
     description:
-      "Drawdown, volatility, streaks, benchmark comparison, concentration trend and best/worst movers.",
+      "Drawdown (with its monthly underwater curve), volatility, streaks (with every month's " +
+      "return), benchmark comparison (the portfolio's and the benchmark's cumulative return and " +
+      "their difference), concentration trend and best/worst movers. Returns are fractions " +
+      "(0.05 = 5%).",
     inputSchema: z.object({
       range: z.enum(["1m", "3m", "6m", "ytd", "1y", "5y", "all"]).default("all"),
       portfolioId: optionalPortfolioId,
