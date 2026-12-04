@@ -35,8 +35,10 @@ export function IssueRow({
       <TableCell className={dim}>—</TableCell>
       <TableCell className={dim}>—</TableCell>
       <TableCell className={dim}>—</TableCell>
-      <TableCell className="min-w-56">
-        <div className="flex min-w-0 flex-col">
+      {/* max-w-0 + w-full: the name takes the width the other columns leave and truncates,
+          instead of its full text setting the table's minimum width. */}
+      <TableCell className="w-full max-w-0">
+        <div className="flex min-w-44 flex-col">
           <span className="truncate text-muted-foreground">{name}</span>
           <span className="inline-flex items-center gap-1.5 text-body-sm font-medium text-foreground">
             <AlertTriangle aria-hidden className="size-3.5 shrink-0 text-warning" />

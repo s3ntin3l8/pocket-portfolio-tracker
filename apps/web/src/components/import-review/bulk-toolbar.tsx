@@ -37,7 +37,8 @@ export function BulkToolbar({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-2 rounded-box bg-card-2 py-1.5 pl-4 pr-1.5 @2xl:rounded-pill",
+        // Stuck under the top bar, so the selection's actions stay in reach down a long list.
+        "sticky top-[calc(var(--topbar-h)+0.5rem)] z-20 flex flex-wrap items-center gap-2 rounded-box bg-card-2 py-1.5 pl-4 pr-1.5 @2xl:rounded-pill",
         className,
       )}
     >

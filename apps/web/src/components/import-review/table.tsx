@@ -68,7 +68,7 @@ export function ImportTable({
     <div className={className}>
       <Table
         caption={t("draftsTable")}
-        className="[&_td]:px-2 [&_th]:px-2 [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-label [&_th_button:not([role=checkbox])]:min-h-hit"
+        className="[&_td]:px-1.5 [&_th]:px-1.5 [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-label [&_th_button:not([role=checkbox])]:min-h-hit"
       >
         <TableHeader>
           <TableRow>

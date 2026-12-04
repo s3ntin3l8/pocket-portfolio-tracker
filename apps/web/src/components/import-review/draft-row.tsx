@@ -63,8 +63,10 @@ export function DraftRow({
       <TableCell>
         <ActionLabel action={draft.action} />
       </TableCell>
-      <TableCell className="min-w-56">
-        <div className="flex min-w-0 flex-col">
+      {/* max-w-0 + w-full: the name takes the width the other columns leave and truncates,
+          instead of its full text setting the table's minimum width. */}
+      <TableCell className="w-full max-w-0">
+        <div className="flex min-w-44 flex-col">
           <span className="flex min-w-0 items-baseline gap-1.5">
             {draft.ticker ? <b className="shrink-0 font-semibold">{draft.ticker}</b> : null}
             <span className="truncate text-muted-foreground">{name}</span>
