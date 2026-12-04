@@ -2186,6 +2186,8 @@
     "title": "Tax",
     "subtitle": "Capital gains & tax-free harvest suggestions",
     "defaultHolderName": "All portfolios",
+    "titleYear": "Tax · {year}",
+    "holderSwitch": "Account holder",
     "empty": {
       "title": "No FSA allocation configured",
       "description": "Add a Freistellungsauftrag (FSA) allocation to at least one portfolio in its settings to see headroom and harvest suggestions."
@@ -2260,7 +2262,8 @@
       "tax": "Tax",
       "net": "Net",
       "total": "Total",
-      "empty": "No investment income in {year}."
+      "empty": "No investment income in {year}.",
+      "perCurrency": "Each row is in its own currency; totals are per currency."
     },
     "allowanceBoxes": {
       "left": "Allowance left",
@@ -2365,6 +2368,8 @@
       "unavailable": "Indonesian tax breakdown is unavailable."
     },
     "vorabpauschale": {
+      "title": "Vorabpauschale",
+      "estimatedTag": "Estimated",
       "accrued": "Vorabpauschale accrued · YTD",
       "accruedDesc": "Accumulating ETFs — phantom income, no cash received",
       "credited": "Vorabpauschale credited · YTD",

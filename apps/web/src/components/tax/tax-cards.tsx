@@ -1,9 +1,10 @@
-import { TriangleAlert, Info, Receipt } from "lucide-react";
-import { Card, CardContent, CardHeader, CardLabel, CardTitle } from "@/components/ui/card";
-import { StatCard } from "@/components/stat-card";
-import { Separator } from "@/components/ui/separator";
+import { TriangleAlert } from "lucide-react";
+import { DepotCode } from "@/components/depot-code";
 import type { TaxDistribution, AllowanceUsage } from "@portfolio/api-client";
+import type { DepotCode as DepotCodeValue } from "@/lib/holdings-map/depot-code";
+import { signToneClass } from "@/lib/tone";
 import { cn, formatMoneyWhole } from "@/lib/utils";
+import { TaxBox, TaxNote } from "./tax-table";
 
 /** The currency German tax amounts (Sparerpauschbetrag, FSA slices) are denominated in. */
 const DE_TAX_AMOUNT_CURRENCY = "EUR";
@@ -13,347 +14,516 @@ const DE_TAX_AMOUNT_CURRENCY = "EUR";
  *  as a prop rather than re-derived in each subcomponent. */
 export type TaxTranslator = (key: string, values?: Record<string, string | number>) => string;
 
-/** The "Estimated tax" headline stat: a plain card with the figure at display size — the
- *  one emphasised number on the page, without a coloured surface. */
-export function EstimatedTaxHero({
+type Money = (n: string | number) => string;
+
+/** A signed amount ("+€1,051.09", "−€22.78"); zero has no sign. */
+export function signedMoney(n: string | number, money: Money): string {
+  const v = Number(n);
+  return v > 0 ? `+${money(v)}` : money(v);
+}
+
+export interface KvRow {
+  label: string;
+  value: React.ReactNode;
+  /** Under the value: its basis or what it is measured against. */
+  sub?: React.ReactNode;
+  valueClassName?: string;
+}
+
+/** Label left, value right with its sub-label under it; rows divided by a 1px line. */
+export function KvRows({ rows, className }: { rows: readonly KvRow[]; className?: string }) {
+  return (
+    <dl className={cn("grid", className)}>
+      {rows.map((r) => (
+        <div
+          key={r.label}
+          className="flex min-h-hit items-baseline justify-between gap-3 border-t border-line py-2"
+        >
+          <dt className="min-w-0 text-body-sm text-muted-foreground">{r.label}</dt>
+          <dd className="grid min-w-0 text-right">
+            <span className={cn("tabular whitespace-nowrap font-medium", r.valueClassName)}>
+              {r.value}
+            </span>
+            {r.sub && <span className="text-body-sm text-muted-foreground">{r.sub}</span>}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** A box's lead figure: optional label above, the figure, and its description. */
+function Lead({
   label,
   value,
-  description,
-  className,
+  size = "hero",
+  children,
 }: {
-  label: string;
+  label?: string;
   value: string;
-  description: string;
-  /** Grid placement (e.g. a full row on a phone). */
-  className?: string;
+  size?: "hero" | "display";
+  children?: React.ReactNode;
 }) {
   return (
-    <Card className={cn("min-w-0 p-5", className)}>
-      <CardLabel className="truncate">{label}</CardLabel>
-      <p className="tabular mt-1 truncate text-lg font-bold sm:text-2xl lg:text-display">{value}</p>
-      <p className="mt-1 text-xs font-medium text-muted-foreground">{description}</p>
-    </Card>
-  );
-}
-
-/** The tax-loss-harvesting card's always-visible allowance summary: "Allowance left"
- *  (with a progress bar) and "Taxable gains YTD" — a 2-box relayout of the same
- *  `allowanceUsage` figures the page used to show as a 3-up `StatCard` row + separate
- *  progress-bar card. Every figure from the old layout is preserved here. */
-export function AllowanceSummaryBoxes({
-  usedPct,
-  allowanceAnnual,
-  usedYtd,
-  remaining,
-  taxSavingAvailable,
-  taxable,
-  estimatedTax,
-  money,
-  t,
-}: {
-  usedPct: number;
-  allowanceAnnual: string;
-  usedYtd: string;
-  remaining: string;
-  /** Tax that using up the *remaining* allowance would save (`allowanceUsage.taxSavingAvailable`)
-   *  — distinct from `estimatedTax` below (tax owed on gains ALREADY past the allowance).
-   *  Carried over from the old 3-up StatCard row's "Remaining" delta so this figure isn't lost. */
-  taxSavingAvailable: string;
-  taxable: string;
-  estimatedTax: string;
-  money: (n: string | number) => string;
-  t: TaxTranslator;
-}) {
-  return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div className="rounded-lg border bg-card-2 px-[15px] py-[13px]">
-        <div className="flex items-baseline justify-between">
-          <span className="text-micro font-semibold text-text-2">{t("allowanceBoxes.left")}</span>
-          <span className="tabular text-body font-bold">{money(remaining)}</span>
-        </div>
-        {/* Reference: 7px track, purple allowance fill (chart-4 violet is the tax screen's accent). */}
-        <div className="mt-2 h-[7px] overflow-hidden rounded-xs bg-line">
-          <div
-            className="h-full rounded-xs transition-all"
-            style={{
-              width: `${Math.min(100, Math.max(0, usedPct))}%`,
-              backgroundColor: "var(--color-chart-4)",
-            }}
-          />
-        </div>
-        <p className="mt-1.5 text-micro font-medium text-text-2">
-          {t("allowanceBoxes.leftDesc", { used: money(usedYtd), annual: money(allowanceAnnual) })}
-        </p>
-        <p className="mt-1 text-micro font-medium text-text-2">
-          {t("allowance.taxSaving")}: {money(taxSavingAvailable)}
-        </p>
-      </div>
-      <div className="rounded-lg border bg-card-2 px-[15px] py-[13px]">
-        <span className="text-micro font-semibold text-text-2">
-          {t("allowanceBoxes.taxableGains")}
-        </span>
-        <p className="tabular mt-1.5 text-xl font-bold">{money(taxable)}</p>
-        <p className="mt-1 text-micro font-medium text-text-2">
-          {t("allowanceBoxes.taxableGainsDesc", { tax: money(estimatedTax) })}
-        </p>
-      </div>
+    <div className="grid min-w-0 gap-0.5">
+      {label && <span className="text-body-sm text-muted-foreground">{label}</span>}
+      <p
+        className={cn(
+          "tabular truncate font-light",
+          size === "hero" ? "text-hero" : "text-display",
+        )}
+      >
+        {value}
+      </p>
+      {children}
     </div>
   );
 }
 
-export function DistributionCard({
-  distribution: d,
+/** An ink bar on the raised surface (decorative: the figure beside it carries the number). */
+export function AllowanceBar({ pct, className }: { pct: number; className?: string }) {
+  const w = Math.min(100, Math.max(0, pct));
+  return (
+    <span
+      aria-hidden
+      data-testid="allowance-bar"
+      className={cn("block h-2 overflow-hidden rounded-pill bg-muted", className)}
+    >
+      <i className="block h-full rounded-pill bg-foreground" style={{ width: `${w}%` }} />
+    </span>
+  );
+}
+
+/**
+ * Estimated tax (German regime): the year's figure with its basis, then the allowance, the
+ * realized gains, the income and the tax saving as rows (each keeps its basis label).
+ */
+export function EstimatedTaxBox({
+  allowanceUsage: u,
+  estimatedTax,
+  disposalCount,
+  money,
   locale,
   t,
-}: {
-  distribution: TaxDistribution;
-  locale: string;
-  t: TaxTranslator;
-}) {
-  // The cap and the per-depot FSA slices are euro amounts (the Sparerpauschbetrag is set in
-  // law in EUR), so they are shown in their own currency — not the page's display currency,
-  // which would label €1,000 as e.g. "IDR 1,000".
-  // Whole euros (the usual case: €1,000, €801) drop the ".00" — "€1,000.00" truncated to
-  // "€1,000.…" in a tight tile (two per row on a phone; three in the 584-607px band below,
-  // at the phone figure size). Cents still show.
-  const money = (n: string | number) =>
-    formatMoneyWhole(Number(n), d.currency ?? DE_TAX_AMOUNT_CURRENCY, locale);
-  const allocPct =
-    Number(d.holderAllowanceCap) > 0
-      ? Math.round((Number(d.totalAllocated) / Number(d.holderAllowanceCap)) * 100)
-      : 0;
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base flex items-center gap-2">
-          <Info className="size-4" />
-          {t("distribution.title")}
-        </CardTitle>
-      </CardHeader>
-      {/* StatCard's figure size is viewport-keyed (small below `sm`), the room is not: beside
-          the rail this card is narrower than on a phone, at the larger `sm:` size, and three
-          tiles crushed "€1,000" to "€1,…". So the card is its own @container. Phone (small
-          figures): 1+2 once it has 320px, the cap spanning its own row (the mirror of the ID
-          tiles' 2+1); 3-up there crushed the labels ("Sparer-pausch-betrag" over three lines).
-          Otherwise 3-up from 512px (room at the 28px `lg:` size), where the cap's span is reset:
-          a 584-607px window is still `max-sm` with a 3-up card. Stacked in between. */}
-      <CardContent className="@container space-y-3">
-        <div className="grid grid-cols-1 gap-2.5 max-sm:@xs:grid-cols-2 sm:gap-4 @lg:grid-cols-3">
-          <StatCard
-            className="max-sm:@xs:col-span-2 @lg:col-span-1"
-            label={t("distribution.cap")}
-            value={money(d.holderAllowanceCap)}
-            delta={t("distribution.capDesc")}
-          />
-          <StatCard
-            label={t("distribution.allocated")}
-            value={money(d.totalAllocated)}
-            delta={`${allocPct}%`}
-          />
-          <StatCard
-            label={t("distribution.remaining")}
-            value={money(d.remainingToDistribute)}
-            delta={t("distribution.remainingDesc")}
-          />
-        </div>
-        {d.overAllocated && (
-          <div className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warn-strong">
-            <TriangleAlert className="size-4 mt-0.5 shrink-0" />
-            <span>{t("distribution.overAllocated")}</span>
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
-export function VorabpauschaleRow({
-  allowanceUsage: u,
-  money,
-  t,
+  className,
 }: {
   allowanceUsage: AllowanceUsage;
-  money: (n: string | number) => string;
+  estimatedTax: number;
+  disposalCount: number;
+  money: Money;
+  locale: string;
   t: TaxTranslator;
+  className?: string;
 }) {
+  const ratePct = (Number(u.taxRate) * 100).toLocaleString(locale, { maximumFractionDigits: 3 });
+  const taxable = Number(u.taxableExcess);
+  const credit = Number(u.foreignTaxCredit ?? 0);
   return (
-    // Its own @container, like the FSA and forecast tiles: beside the rail the main column
-    // is narrower than a phone while the figures are at their larger `sm:`/`lg:` sizes.
-    <div className="@container">
-      <div className="grid grid-cols-1 gap-2.5 max-sm:@xs:grid-cols-2 sm:gap-4 @lg:grid-cols-2">
-        <StatCard
-          label={t("vorabpauschale.accrued")}
-          value={money(u.vorabpauschaleAccrued)}
-          delta={t("vorabpauschale.accruedDesc")}
-          basis={u.vorabpauschaleEstimated ? t("vorabpauschale.estimatedBasis") : undefined}
-        />
-        <StatCard
-          label={t("vorabpauschale.credited")}
-          value={money(u.vorabpauschaleCredited)}
-          delta={t("vorabpauschale.creditedDesc")}
-        />
-      </div>
-    </div>
+    <TaxBox title={t("hero.estimatedTax", { year: u.year })} className={className}>
+      <Lead value={money(estimatedTax)}>
+        <p className="text-body-sm text-muted-foreground">
+          {credit > 0
+            ? t("hero.estimatedTaxDescCredit", {
+                rate: ratePct,
+                taxable: money(taxable),
+                credit: money(credit),
+              })
+            : t("hero.estimatedTaxDesc", { rate: ratePct, taxable: money(taxable) })}
+        </p>
+      </Lead>
+      <KvRows
+        rows={[
+          {
+            label: t("hero.fsaUsed"),
+            value: money(u.usedYtd),
+            sub: t("hero.fsaUsedDesc", { allowance: money(u.allowanceAnnual) }),
+          },
+          {
+            label: t("hero.realizedGains"),
+            value: signedMoney(u.realizedGainsAdjusted, money),
+            valueClassName: signToneClass(Number(u.realizedGainsAdjusted)),
+            sub: t("hero.realizedGainsDesc", { count: disposalCount }),
+          },
+          {
+            label: t("hero.dividendsYtd"),
+            value: money(u.incomeYtd),
+            sub: t("hero.dividendsYtdDesc"),
+          },
+          {
+            label: t("taxSavingAvailable"),
+            value: money(u.taxSavingAvailable),
+            sub: t("taxSavingAvailableDesc", { remaining: money(u.remaining) }),
+          },
+        ]}
+      />
+    </TaxBox>
   );
 }
 
-function PotCard({
+function PotPanel({
   title,
   desc,
-  netGainLoss,
-  used,
-  carryForward,
+  pot,
   money,
   t,
 }: {
   title: string;
   desc: string;
-  netGainLoss: string;
-  used: string;
-  carryForward: string;
-  money: (n: string | number) => string;
+  pot: AllowanceUsage["stockPot"];
+  money: Money;
   t: TaxTranslator;
 }) {
+  const carry = pot.carryForwardApplied;
   return (
-    <div className="rounded-lg border bg-card-2 px-[15px] py-[13px]">
-      <span className="text-micro font-semibold text-text-2">{title}</span>
-      <p className="mt-0.5 text-micro text-text-2">{desc}</p>
-      <div className="mt-2 space-y-1">
-        <div className="flex justify-between text-micro">
-          <span className="text-text-2">{t("coverage.pots.net")}</span>
-          <span className="tabular font-bold">{money(netGainLoss)}</span>
-        </div>
-        <div className="flex justify-between text-micro">
-          <span className="text-text-2">{t("coverage.pots.used")}</span>
-          <span className="tabular font-bold">{money(used)}</span>
-        </div>
-        {Number(carryForward) > 0 && (
-          <div className="flex justify-between text-micro">
-            <span className="text-text-2">{t("coverage.pots.carryForward")}</span>
-            <span className="tabular font-bold">{money(carryForward)}</span>
-          </div>
-        )}
-      </div>
+    <div className="grid min-w-0 content-start gap-0.5 rounded-strip bg-muted px-3.5 py-3">
+      <h3 className="font-medium">{title}</h3>
+      <p className="text-body-sm text-muted-foreground">{desc}</p>
+      <KvRows
+        className="mt-1"
+        rows={[
+          {
+            label: t("coverage.pots.net"),
+            value: signedMoney(pot.netGainLoss, money),
+            valueClassName: signToneClass(Number(pot.netGainLoss)),
+          },
+          { label: t("coverage.pots.used"), value: money(pot.used) },
+          ...(Number(carry) > 0
+            ? [{ label: t("coverage.pots.carryForward"), value: money(carry) }]
+            : []),
+        ]}
+      />
     </div>
   );
 }
 
-export function CoverageCard({
+/**
+ * How the year's tax is covered: the allowance used (with a bar), the two loss pots, and the
+ * outcome (taxable excess, losses carried forward, or covered by the allowance).
+ */
+export function CoverageBox({
   allowanceUsage: u,
   money,
   locale,
   t,
+  className,
 }: {
   allowanceUsage: AllowanceUsage;
-  money: (n: string | number) => string;
+  money: Money;
   locale: string;
   t: TaxTranslator;
+  className?: string;
 }) {
   const hasFsa = Number(u.allowanceAnnual) > 0;
-  const usedPct = hasFsa ? Math.round((Number(u.usedYtd) / Number(u.allowanceAnnual)) * 100) : 0;
+  const usedPct = hasFsa ? (Number(u.usedYtd) / Number(u.allowanceAnnual)) * 100 : 0;
   // Read what the backend actually applied (stockPot/generalPot.carryForwardApplied is
   // "0.00" whenever the multi-depot rule declines to apply it — see tax.test.ts), not
   // the raw configured row, so this can't overstate coverage the numbers below don't
   // reflect.
-  const cfStock = u.stockPot.carryForwardApplied;
-  const cfGeneral = u.generalPot.carryForwardApplied;
-  const hasCf = Number(cfStock) > 0 || Number(cfGeneral) > 0;
+  const hasCf =
+    Number(u.stockPot.carryForwardApplied) > 0 || Number(u.generalPot.carryForwardApplied) > 0;
   const isTaxable = Number(u.taxableExcess) > 0;
   const hasLoss = !isTaxable && Number(u.realizedGainsAdjusted) < 0;
-  const ratePct = (Number(u.taxRate) * 100).toLocaleString(locale, {
-    maximumFractionDigits: 3,
-  });
+  const ratePct = (Number(u.taxRate) * 100).toLocaleString(locale, { maximumFractionDigits: 3 });
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base flex items-center gap-2">
-          <Receipt className="size-4" />
-          {t("coverage.title", { year: u.year })}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {hasFsa ? (
-          <div className="rounded-lg border bg-card-2 px-[15px] py-[13px]">
-            <span className="text-micro font-semibold text-text-2">{t("coverage.fsa.title")}</span>
-            <p className="tabular mt-1 text-body font-bold">
+    <TaxBox title={t("coverage.title", { year: u.year })} className={cn("@container", className)}>
+      {hasFsa ? (
+        <div className="grid gap-1.5">
+          <div className="flex items-baseline justify-between gap-3">
+            <span>{t("coverage.fsa.title")}</span>
+            <span className="tabular whitespace-nowrap font-medium">
               {t("coverage.fsa.usedDesc", {
                 used: money(u.usedYtd),
                 annual: money(u.allowanceAnnual),
               })}
-            </p>
-            <div className="mt-2 h-[7px] overflow-hidden rounded-xs bg-line">
-              <div
-                className="h-full rounded-xs transition-all"
-                style={{
-                  width: `${Math.min(100, Math.max(0, usedPct))}%`,
-                  backgroundColor: "var(--color-chart-4)",
-                }}
-              />
-            </div>
-            <p className="mt-1.5 text-micro font-medium text-text-2">
-              {isTaxable ? t("coverage.fsa.exceeded") : t("coverage.fsa.allUsed")}
-            </p>
+            </span>
           </div>
-        ) : (
-          <div className="rounded-lg border bg-card-2 px-[15px] py-[13px]">
-            <span className="text-micro font-semibold text-text-2">{t("coverage.fsa.title")}</span>
-            <p className="mt-1 text-sm text-muted-foreground">{t("coverage.fsa.noFsa")}</p>
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <PotCard
-            title={t("coverage.pots.stock")}
-            desc={t("coverage.pots.stockDesc")}
-            netGainLoss={u.stockPot.netGainLoss}
-            used={u.stockPot.used}
-            carryForward={cfStock}
-            money={money}
-            t={t}
-          />
-          <PotCard
-            title={t("coverage.pots.general")}
-            desc={t("coverage.pots.generalDesc")}
-            netGainLoss={u.generalPot.netGainLoss}
-            used={u.generalPot.used}
-            carryForward={cfGeneral}
-            money={money}
-            t={t}
-          />
+          <AllowanceBar pct={usedPct} />
+          <p className="text-body-sm text-muted-foreground">
+            {isTaxable ? t("coverage.fsa.exceeded") : t("coverage.fsa.allUsed")}
+          </p>
         </div>
+      ) : (
+        <p className="text-body-sm text-muted-foreground">{t("coverage.fsa.noFsa")}</p>
+      )}
 
-        {hasCf ? (
-          <p className="text-micro font-medium text-text-2">{t("coverage.pots.editorHint")}</p>
-        ) : null}
+      <div className="grid grid-cols-1 gap-3 @min-[30rem]:grid-cols-2">
+        <PotPanel
+          title={t("coverage.pots.stock")}
+          desc={t("coverage.pots.stockDesc")}
+          pot={u.stockPot}
+          money={money}
+          t={t}
+        />
+        <PotPanel
+          title={t("coverage.pots.general")}
+          desc={t("coverage.pots.generalDesc")}
+          pot={u.generalPot}
+          money={money}
+          t={t}
+        />
+      </div>
 
-        <Separator />
+      {hasCf && (
+        <p className="text-body-sm text-muted-foreground">{t("coverage.pots.editorHint")}</p>
+      )}
 
+      <div className="mt-auto grid gap-0.5 border-t border-line-strong pt-2.5">
         {isTaxable ? (
-          <div>
-            <p className="text-sm">
+          <>
+            <p className="font-medium">
               {t("coverage.summary.taxable")}: {money(u.taxableExcess)}
             </p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-body-sm text-muted-foreground">
               {t("coverage.summary.abgeltungsteuer", { rate: ratePct })} ·{" "}
               {money(u.estimatedTax ?? Number(u.taxableExcess) * Number(u.taxRate))} ·{" "}
               {t("coverage.summary.withheld")}
             </p>
-          </div>
+          </>
         ) : hasLoss ? (
-          <p className="text-sm font-medium text-muted-foreground">
+          <p className="font-medium">
             {t("coverage.summary.noTax")} · {money(Math.abs(Number(u.realizedGainsAdjusted)))}
           </p>
         ) : (
-          <p className="text-sm font-medium text-muted-foreground">
-            {t("coverage.summary.coveredByFsa")}
-          </p>
+          <p className="font-medium">{t("coverage.summary.coveredByFsa")}</p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </TaxBox>
   );
 }
 
-// Re-exported so existing importers keep working.
-export { HarvestSummaryNote, HarvestRow } from "./harvest-cards";
+/** One depot's FSA allocation, as the distribution box lists it. */
+export interface FsaDepot {
+  id: string;
+  name: string;
+  code: DepotCodeValue;
+  /** The depot's allocation (decimal string, EUR). */
+  allocated: string;
+}
+
+/**
+ * The holder's allowance cap, how much of it the depots' FSAs allocate and what is left; then
+ * each depot with its allocation (its share of the cap as a bar). The per-depot amount used is
+ * not part of the response, so it is not shown.
+ */
+export function DistributionBox({
+  distribution: d,
+  depots,
+  locale,
+  t,
+  className,
+}: {
+  distribution: TaxDistribution;
+  depots: readonly FsaDepot[];
+  locale: string;
+  t: TaxTranslator;
+  className?: string;
+}) {
+  // The cap and the per-depot FSA slices are euro amounts (the Sparerpauschbetrag is set in
+  // law in EUR), so they are shown in their own currency — not the page's display currency,
+  // which would label €1,000 as e.g. "IDR 1,000". Whole euros drop the ".00".
+  const money = (n: string | number) =>
+    formatMoneyWhole(Number(n), d.currency ?? DE_TAX_AMOUNT_CURRENCY, locale);
+  const cap = Number(d.holderAllowanceCap);
+  const allocPct = cap > 0 ? Math.round((Number(d.totalAllocated) / cap) * 100) : 0;
+  const figures = [
+    {
+      key: "cap",
+      label: t("distribution.cap"),
+      value: money(d.holderAllowanceCap),
+      sub: t("distribution.capDesc"),
+    },
+    {
+      key: "allocated",
+      label: t("distribution.allocated"),
+      value: money(d.totalAllocated),
+      sub: `${allocPct}%`,
+    },
+    {
+      key: "remaining",
+      label: t("distribution.remaining"),
+      value: money(d.remainingToDistribute),
+      sub: t("distribution.remainingDesc"),
+    },
+  ];
+
+  return (
+    <TaxBox title={t("distribution.title")} className={cn("@container", className)}>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 @min-[24rem]:grid-cols-3">
+        {figures.map((f, i) => (
+          <div
+            key={f.key}
+            className={cn("grid min-w-0 content-start", i === 0 && "@max-[24rem]:col-span-2")}
+          >
+            <dt className="text-body-sm text-muted-foreground">{f.label}</dt>
+            <dd className="tabular whitespace-nowrap text-heading font-normal">{f.value}</dd>
+            <dd className="hyphens-manual text-body-sm text-muted-foreground">{f.sub}</dd>
+          </div>
+        ))}
+      </dl>
+      {depots.length > 0 && (
+        <ul className="grid">
+          {depots.map((p) => (
+            <li
+              key={p.id}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-t border-line py-2.5"
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <DepotCode code={p.code} />
+                <span className="truncate">{p.name}</span>
+              </span>
+              <span className="tabular whitespace-nowrap font-medium">{money(p.allocated)}</span>
+              <AllowanceBar
+                className="col-span-2 h-1.5"
+                pct={cap > 0 ? (Number(p.allocated) / cap) * 100 : 0}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      {d.overAllocated && (
+        <div
+          role="note"
+          className="flex items-start gap-2.5 rounded-strip px-3.5 py-3 text-body-sm shadow-[inset_0_0_0_1px_var(--line-strong)]"
+        >
+          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+          <span>{t("distribution.overAllocated")}</span>
+        </div>
+      )}
+    </TaxBox>
+  );
+}
+
+/** Vorabpauschale: accrued this year (flagged when estimated) and credited on disposals. */
+export function VorabBox({
+  allowanceUsage: u,
+  money,
+  t,
+  className,
+}: {
+  allowanceUsage: AllowanceUsage;
+  money: Money;
+  t: TaxTranslator;
+  className?: string;
+}) {
+  return (
+    <TaxBox title={t("vorabpauschale.title")} className={className}>
+      <Lead
+        label={t("vorabpauschale.accrued")}
+        value={money(u.vorabpauschaleAccrued)}
+        size="display"
+      >
+        <p className="text-body-sm text-muted-foreground">{t("vorabpauschale.accruedDesc")}</p>
+        {u.vorabpauschaleEstimated && (
+          <p className="text-body-sm text-muted-foreground">
+            <span className="mr-1.5 inline-block rounded-pill px-2 text-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]">
+              {t("vorabpauschale.estimatedTag")}
+            </span>
+            {t("vorabpauschale.estimatedBasis")}
+          </p>
+        )}
+      </Lead>
+      <KvRows
+        className="mt-auto"
+        rows={[
+          {
+            label: t("vorabpauschale.credited"),
+            value: money(u.vorabpauschaleCredited),
+            sub: t("vorabpauschale.creditedDesc"),
+          },
+        ]}
+      />
+    </TaxBox>
+  );
+}
+
+/** Expected dividends and coupons for the rest of the year, and what they leave of the allowance. */
+export function ForecastBox({
+  allowanceUsage: u,
+  money,
+  t,
+  className,
+}: {
+  allowanceUsage: AllowanceUsage;
+  money: Money;
+  t: TaxTranslator;
+  className?: string;
+}) {
+  return (
+    <TaxBox title={t("forecast.label")} className={className}>
+      <Lead value={money(u.forecastIncomeRestOfYear)} size="display">
+        <p className="text-body-sm text-muted-foreground">{t("forecast.labelDesc")}</p>
+      </Lead>
+      <KvRows
+        rows={[
+          {
+            label: t("forecast.projectedUsed"),
+            value: money(u.projectedUsedFullYear),
+            sub: t("forecast.projectedUsedDesc"),
+          },
+          {
+            label: t("forecast.projectedRemaining"),
+            value: money(u.projectedRemaining),
+            sub: `${t("forecast.projectedTaxSaving")}: ${money(u.projectedTaxSavingAvailable)}`,
+          },
+        ]}
+      />
+      <TaxNote className="mt-auto">{t("forecast.disclaimer")}</TaxNote>
+    </TaxBox>
+  );
+}
+
+/** Estimated tax (Indonesian regime): the total, then sales tax and income tax as rows. */
+export function IdEstimatedTaxBox({
+  year,
+  estimatedTax,
+  withheld,
+  selfPay,
+  salesTax,
+  proceeds,
+  incomeTax,
+  incomeGross,
+  money,
+  t,
+  children,
+  className,
+}: {
+  year: number;
+  estimatedTax: string;
+  withheld: string;
+  selfPay: string;
+  salesTax: string;
+  proceeds: string;
+  incomeTax: string;
+  incomeGross: string;
+  money: Money;
+  t: TaxTranslator;
+  /** Notes under the rows (crypto, gold, the regime footnote). */
+  children?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <TaxBox title={t("id.hero.estimatedTax", { year })} className={className}>
+      <Lead value={money(estimatedTax)}>
+        <p className="text-body-sm text-muted-foreground">
+          {t("id.hero.estimatedTaxDesc", { withheld: money(withheld), selfPay: money(selfPay) })}
+        </p>
+      </Lead>
+      <KvRows
+        rows={[
+          {
+            label: t("id.hero.salesTax"),
+            value: money(salesTax),
+            sub: t("id.hero.salesTaxDesc", { amount: money(proceeds) }),
+          },
+          {
+            label: t("id.hero.dividendTax"),
+            value: money(incomeTax),
+            sub: t("id.hero.dividendTaxDesc", { amount: money(incomeGross) }),
+          },
+        ]}
+      />
+      {children}
+    </TaxBox>
+  );
+}

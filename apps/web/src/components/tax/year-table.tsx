@@ -1,14 +1,24 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
-import { SortableTableHead } from "@/components/ui/sortable-table-head";
 import { useTableSort, type ColDef } from "@/lib/table-sort";
 import { signToneClass } from "@/lib/tone";
-import { cn, formatMoney } from "@/lib/utils";
+import { formatMoney } from "@/lib/utils";
 import type { TaxYearRow } from "@/lib/server-api";
 import type { IdYearTax } from "@portfolio/core";
+import { signedMoney } from "./tax-cards";
+import {
+  TaxBody,
+  TaxBox,
+  TaxCell,
+  TaxHead,
+  TaxLeadCell,
+  TaxMainCell,
+  TaxNote,
+  TaxRow,
+  TaxTable,
+  TaxTh,
+} from "./tax-table";
 
 const BY_YEAR_COLS: ColDef<TaxYearRow>[] = [
   { key: "year", get: (r) => r.year, type: "numeric" },
@@ -18,6 +28,11 @@ const BY_YEAR_COLS: ColDef<TaxYearRow>[] = [
   { key: "tax", get: (r) => Number(r.tax), type: "numeric" },
 ];
 
+/** A realized-gains cell: signed and toned, "—" for a year without any. */
+function realizedCell(n: string, money: (n: string | number) => string) {
+  return Number(n) === 0 ? "—" : signedMoney(n, money);
+}
+
 /** "By year" table — union of years with realized gains or dividend/interest income,
  *  newest first, plus a per-year estimated tax figure. See `loadTaxYearDetail`'s doc
  *  comment for the estimate's known limits (not TF-adjusted, current allowance applied
@@ -26,99 +41,67 @@ export function ByYearTable({
   rows,
   currency,
   locale,
+  className,
 }: {
   rows: TaxYearRow[];
   currency: string;
   locale: string;
+  className?: string;
 }) {
   const t = useTranslations("Tax");
   const fmt = (n: string | number) => formatMoney(Number(n), currency, locale);
-  const { sortKey, sortDir, toggle, sort } = useTableSort<TaxYearRow>(BY_YEAR_COLS);
+  const sort = useTableSort<TaxYearRow>(BY_YEAR_COLS);
   if (rows.length === 0) return null;
-  const sorted = sort(rows);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{t("byYear.title")}</CardTitle>
-      </CardHeader>
-      <CardContent className="px-0 pt-0">
-        <Table caption={t("byYear.title")} edgeAffordance className="min-w-[560px]">
-          <TableHeader>
-            <TableRow>
-              <SortableTableHead
-                colKey="year"
-                sortKey={sortKey}
-                sortDir={sortDir}
-                onToggle={toggle}
-              >
-                {t("byYear.year")}
-              </SortableTableHead>
-              <SortableTableHead
-                colKey="realized"
-                sortKey={sortKey}
-                sortDir={sortDir}
-                onToggle={toggle}
-                align="right"
-              >
-                {t("byYear.realized")}
-              </SortableTableHead>
-              <SortableTableHead
-                colKey="dividends"
-                sortKey={sortKey}
-                sortDir={sortDir}
-                onToggle={toggle}
-                align="right"
-              >
-                {t("byYear.dividends")}
-              </SortableTableHead>
-              <SortableTableHead
-                colKey="fsaUsed"
-                sortKey={sortKey}
-                sortDir={sortDir}
-                onToggle={toggle}
-                align="right"
-              >
-                {t("byYear.fsaUsed")}
-              </SortableTableHead>
-              <SortableTableHead
-                colKey="tax"
-                sortKey={sortKey}
-                sortDir={sortDir}
-                onToggle={toggle}
-                align="right"
-              >
-                {t("byYear.tax")}
-              </SortableTableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {sorted.map((y) => (
-              <TableRow key={y.year}>
-                <TableCell className="font-semibold">{y.year}</TableCell>
-                <TableCell numeric className={cn("font-medium", signToneClass(Number(y.realized)))}>
-                  {fmt(y.realized)}
-                </TableCell>
-                <TableCell numeric className="text-muted-foreground">
-                  {fmt(y.dividends)}
-                </TableCell>
-                <TableCell numeric className="text-muted-foreground">
-                  {fmt(y.fsaUsed)}
-                </TableCell>
-                <TableCell numeric className="font-semibold">
-                  {fmt(y.tax)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-        {/* The selected year's row comes from the allowance calculation: income and
-            realized gains are Tf-adjusted, and loss netting lands in FSA used / the tax.
-            Earlier rows are gross estimates (see loadTaxYearDetail). Two bases in one
-            table — so say so rather than let the rows read as comparable. */}
-        <p className="px-4 pt-3 text-micro font-medium text-text-mute">{t("byYear.note")}</p>
-      </CardContent>
-    </Card>
+    <TaxBox title={t("byYear.title")} className={className}>
+      <TaxTable
+        caption={t("byYear.title")}
+        widths={["5rem", undefined, undefined, undefined, undefined]}
+      >
+        <TaxHead>
+          <TaxTh colKey="year" sort={sort}>
+            {t("byYear.year")}
+          </TaxTh>
+          <TaxTh colKey="realized" sort={sort} align="end">
+            {t("byYear.realized")}
+          </TaxTh>
+          <TaxTh colKey="dividends" sort={sort} align="end">
+            {t("byYear.dividends")}
+          </TaxTh>
+          <TaxTh colKey="fsaUsed" sort={sort} align="end">
+            {t("byYear.fsaUsed")}
+          </TaxTh>
+          <TaxTh colKey="tax" sort={sort} align="end">
+            {t("byYear.tax")}
+          </TaxTh>
+        </TaxHead>
+        <TaxBody>
+          {sort.sort(rows).map((y) => (
+            <TaxRow key={y.year}>
+              <TaxLeadCell className="font-semibold">{y.year}</TaxLeadCell>
+              <TaxCell numeric label={t("byYear.realized")}>
+                <span className={signToneClass(Number(y.realized))}>
+                  {realizedCell(y.realized, fmt)}
+                </span>
+              </TaxCell>
+              <TaxCell numeric label={t("byYear.dividends")}>
+                {fmt(y.dividends)}
+              </TaxCell>
+              <TaxCell numeric label={t("byYear.fsaUsed")}>
+                {fmt(y.fsaUsed)}
+              </TaxCell>
+              <TaxMainCell>{fmt(y.tax)}</TaxMainCell>
+            </TaxRow>
+          ))}
+        </TaxBody>
+      </TaxTable>
+      {/* The selected year's row comes from the allowance calculation: income and
+          realized gains are Tf-adjusted, and loss netting lands in FSA used / the tax.
+          Earlier rows are gross estimates (see loadTaxYearDetail). Two bases in one
+          table — so say so rather than let the rows read as comparable. */}
+      <TaxNote>{t("byYear.note")}</TaxNote>
+    </TaxBox>
   );
 }
 
@@ -138,93 +121,61 @@ export function IdByYearTable({
   rows,
   currency,
   locale,
+  className,
 }: {
   rows: IdYearTax[];
   currency: string;
   locale: string;
+  className?: string;
 }) {
   const t = useTranslations("Tax");
   const fmt = (n: string | number) => formatMoney(Number(n), currency, locale);
-  const { sortKey, sortDir, toggle, sort } = useTableSort<IdYearTax>(ID_BY_YEAR_COLS);
+  const sort = useTableSort<IdYearTax>(ID_BY_YEAR_COLS);
   if (rows.length === 0) return null;
-  const sorted = sort(rows);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{t("id.byYear.title")}</CardTitle>
-      </CardHeader>
-      <CardContent className="px-0 pt-0">
-        <Table caption={t("id.byYear.title")} edgeAffordance className="min-w-[680px]">
-          <TableHeader>
-            <TableRow>
-              <SortableTableHead
-                colKey="year"
-                sortKey={sortKey}
-                sortDir={sortDir}
-                onToggle={toggle}
-              >
-                {t("id.byYear.year")}
-              </SortableTableHead>
-              <SortableTableHead
-                colKey="realized"
-                sortKey={sortKey}
-                sortDir={sortDir}
-                onToggle={toggle}
-                align="right"
-              >
-                {t("id.byYear.realized")}
-              </SortableTableHead>
-              <SortableTableHead
-                colKey="income"
-                sortKey={sortKey}
-                sortDir={sortDir}
-                onToggle={toggle}
-                align="right"
-              >
-                {t("id.byYear.income")}
-              </SortableTableHead>
-              <SortableTableHead
-                colKey="foreignIncome"
-                sortKey={sortKey}
-                sortDir={sortDir}
-                onToggle={toggle}
-                align="right"
-              >
-                {t("id.byYear.foreignIncome")}
-              </SortableTableHead>
-              <SortableTableHead
-                colKey="tax"
-                sortKey={sortKey}
-                sortDir={sortDir}
-                onToggle={toggle}
-                align="right"
-              >
-                {t("id.byYear.tax")}
-              </SortableTableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {sorted.map((y) => (
-              <TableRow key={y.year}>
-                <TableCell className="font-semibold">{y.year}</TableCell>
-                <TableCell numeric className={cn("font-medium", signToneClass(Number(y.realized)))}>
-                  {fmt(y.realized)}
-                </TableCell>
-                <TableCell numeric className="text-muted-foreground">
-                  {fmt(y.income)}
-                </TableCell>
-                <TableCell numeric className="text-muted-foreground">
-                  {fmt(y.foreignIncome)}
-                </TableCell>
-                <TableCell numeric className="font-semibold">
-                  {fmt(y.tax)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
+    <TaxBox title={t("id.byYear.title")} className={className}>
+      <TaxTable
+        caption={t("id.byYear.title")}
+        widths={["4rem", undefined, undefined, undefined, undefined]}
+      >
+        <TaxHead>
+          <TaxTh colKey="year" sort={sort}>
+            {t("id.byYear.year")}
+          </TaxTh>
+          <TaxTh colKey="realized" sort={sort} align="end">
+            {t("id.byYear.realized")}
+          </TaxTh>
+          <TaxTh colKey="income" sort={sort} align="end">
+            {t("id.byYear.income")}
+          </TaxTh>
+          <TaxTh colKey="foreignIncome" sort={sort} align="end">
+            {t("id.byYear.foreignIncome")}
+          </TaxTh>
+          <TaxTh colKey="tax" sort={sort} align="end">
+            {t("id.byYear.tax")}
+          </TaxTh>
+        </TaxHead>
+        <TaxBody>
+          {sort.sort(rows).map((y) => (
+            <TaxRow key={y.year}>
+              <TaxLeadCell className="font-semibold">{y.year}</TaxLeadCell>
+              <TaxCell numeric label={t("id.byYear.realized")}>
+                <span className={signToneClass(Number(y.realized))}>
+                  {realizedCell(y.realized, fmt)}
+                </span>
+              </TaxCell>
+              <TaxCell numeric label={t("id.byYear.income")}>
+                {fmt(y.income)}
+              </TaxCell>
+              <TaxCell numeric label={t("id.byYear.foreignIncome")}>
+                {fmt(y.foreignIncome)}
+              </TaxCell>
+              <TaxMainCell>{fmt(y.tax)}</TaxMainCell>
+            </TaxRow>
+          ))}
+        </TaxBody>
+      </TaxTable>
+    </TaxBox>
   );
 }

@@ -104,7 +104,7 @@ describe("DisposalTable (German)", () => {
     expect(screen.getByText("NVDA")).toBeInTheDocument();
     expect(screen.getByText("2026-03-12")).toBeInTheDocument();
     expect(screen.getAllByText("€1,240.00").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("€430.00").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("+€430.00").length).toBeGreaterThan(0);
     expect(screen.queryByText(/lot/)).toBeNull();
     // tfRate=0 (a plain stock) — no Tf-adjusted sub-line.
     expect(screen.queryByText(/after.*% TF/)).toBeNull();
@@ -158,7 +158,7 @@ describe("DisposalTable (German)", () => {
     expect(screen.getByText(/2022-06-10/)).toBeInTheDocument();
     expect(screen.getByText(/2023-02-20/)).toBeInTheDocument();
     // Per-lot gain values are shown once expanded.
-    expect(screen.getByText("€303.60")).toBeInTheDocument();
+    expect(screen.getByText("+€303.60")).toBeInTheDocument();
   });
 
   it("keeps a multi-lot row expanded when a sort reorders the table", () => {

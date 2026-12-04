@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 // App hooks for visual-kit (see CONTRACT.md): log in as the seeded demo user, put the account on the
 // currency each screen is shown in, and wait for the charts.
 
-// Every scene states its settings, so none depends on the order or on a --routes filter. The tax
-// screen is the one read in EUR; everything else in the seed's IDR.
+// Every scene states its settings, so none depends on the order or on a --routes filter. The German
+// tax screens are read in EUR; everything else in the seed's IDR (the Indonesian final-tax scene too).
 // Settings belong to the one demo user, so they are shared by every browser context: with `workers` > 1 in
 // scenes.json, the scenes in SCENE_SETTINGS are `"serial": true` and render alone after the rest (in their order),
 // while every other scene only writes the same defaults, which cannot disturb a scene running beside it.
@@ -19,6 +19,8 @@ const SETTINGS = {
 };
 const SCENE_SETTINGS = {
   tax: { displayCurrency: "EUR" },
+  "tax-id": { displayCurrency: "EUR" },
+  "tax-final-id": { taxRegime: "ID" },
   "assistant-history-saved": { assistantSaveHistory: true },
   "assistant-attachment": { assistantAttachments: true },
   "settings-assistant-attachments": { assistantAttachments: true },

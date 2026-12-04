@@ -1,19 +1,23 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableFooter,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { SortableTableHead } from "@/components/ui/sortable-table-head";
 import { useTableSort, type ColDef } from "@/lib/table-sort";
 import { formatMoney } from "@/lib/utils";
 import type { TaxCurrencyTotal, TaxDividendRow } from "@/lib/server-api";
+import {
+  TaxBody,
+  TaxBox,
+  TaxCell,
+  TaxEmpty,
+  TaxFoot,
+  TaxHead,
+  TaxLeadCell,
+  TaxMainCell,
+  TaxNote,
+  TaxRow,
+  TaxTable,
+  TaxTh,
+} from "./tax-table";
 
 const dividendCols = (label: (r: TaxDividendRow) => string): ColDef<TaxDividendRow>[] => [
   { key: "source", get: label, type: "text" },
@@ -27,28 +31,34 @@ const dividendCols = (label: (r: TaxDividendRow) => string): ColDef<TaxDividendR
  *
  *  Unlike every other number on this screen, these amounts are NOT FX-converted (no rate
  *  lookup is available from the web tier) — each row renders in its OWN currency
- *  (`r.currency`), and the total row joins one amount per currency present (the same
- *  "don't sum across currencies" pattern `CashOnHandCard` uses), rather than mislabeling
- *  everything with the holder's display currency.
- *
- *  Client component (uses `useTableSort`) — `t` is derived via `useTranslations` since
- *  function props can't cross the server→client boundary (see disposal-table.tsx's
- *  identical comment). */
+ *  (`r.currency`), and the total row joins one amount per currency present rather than
+ *  summing across currencies or mislabeling everything with the holder's display currency. */
 export function DividendsTable({
   rows,
   totalsByCurrency,
   locale,
   year,
+  className,
 }: {
   rows: TaxDividendRow[];
   totalsByCurrency: TaxCurrencyTotal[];
   locale: string;
   year: number;
+  className?: string;
 }) {
   const t = useTranslations("Tax");
   const fmt = (n: string | number, currency: string) => formatMoney(Number(n), currency, locale);
+  // One amount per currency, never summed across currencies: a line each from 760px, joined
+  // with " · " on a phone.
   const joinTotals = (field: "gross" | "tax" | "net") =>
-    totalsByCurrency.map((tc) => fmt(tc[field], tc.currency)).join(" · ");
+    totalsByCurrency.map((tc) => (
+      <span
+        key={tc.currency}
+        className="whitespace-nowrap tab:block max-tab:not-last:after:content-['_·_']"
+      >
+        {fmt(tc[field], tc.currency)}
+      </span>
+    ));
   // Cash income with nothing to name it by reads "Cash interest · EUR", not the type key.
   const sourceLabel = (r: TaxDividendRow) => {
     if (!r.cashType) return r.symbol;
@@ -58,95 +68,63 @@ export function DividendsTable({
     // to the key path.
     return t.has(key) ? t(key, values) : t("cashSourceOther", values);
   };
-  const { sortKey, sortDir, toggle, sort } = useTableSort<TaxDividendRow>(
-    dividendCols(sourceLabel),
-  );
-  const sorted = sort(rows);
+  const sort = useTableSort<TaxDividendRow>(dividendCols(sourceLabel));
+  const multiCurrency = totalsByCurrency.length > 1;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{t("dividendsTable.title")}</CardTitle>
-      </CardHeader>
-      <CardContent className="px-0 pt-0">
-        {rows.length === 0 ? (
-          <p className="px-6 text-sm text-muted-foreground">
-            {t("dividendsTable.empty", { year })}
-          </p>
-        ) : (
-          <Table caption={t("dividendsTable.title")} edgeAffordance className="min-w-[640px]">
-            <TableHeader>
-              <TableRow>
-                <SortableTableHead
-                  colKey="source"
-                  sortKey={sortKey}
-                  sortDir={sortDir}
-                  onToggle={toggle}
-                >
-                  {t("dividendsTable.source")}
-                </SortableTableHead>
-                <SortableTableHead
-                  colKey="gross"
-                  sortKey={sortKey}
-                  sortDir={sortDir}
-                  onToggle={toggle}
-                  align="right"
-                >
-                  {t("dividendsTable.gross")}
-                </SortableTableHead>
-                <SortableTableHead
-                  colKey="tax"
-                  sortKey={sortKey}
-                  sortDir={sortDir}
-                  onToggle={toggle}
-                  align="right"
-                >
-                  {t("dividendsTable.tax")}
-                </SortableTableHead>
-                <SortableTableHead
-                  colKey="net"
-                  sortKey={sortKey}
-                  sortDir={sortDir}
-                  onToggle={toggle}
-                  align="right"
-                >
-                  {t("dividendsTable.net")}
-                </SortableTableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sorted.map((r, i) => (
-                <TableRow key={`${r.symbol}:${r.currency}:${i}`}>
-                  <TableCell className="font-medium">{sourceLabel(r)}</TableCell>
-                  <TableCell numeric className="text-muted-foreground">
+    <TaxBox title={t("dividendsTable.title")} className={className}>
+      {rows.length === 0 ? (
+        <TaxEmpty>{t("dividendsTable.empty", { year })}</TaxEmpty>
+      ) : (
+        <>
+          <TaxTable
+            caption={t("dividendsTable.title")}
+            widths={[undefined, "7.5rem", "6.5rem", "7.5rem"]}
+          >
+            <TaxHead>
+              <TaxTh colKey="source" sort={sort}>
+                {t("dividendsTable.source")}
+              </TaxTh>
+              <TaxTh colKey="gross" sort={sort} align="end">
+                {t("dividendsTable.gross")}
+              </TaxTh>
+              <TaxTh colKey="tax" sort={sort} align="end">
+                {t("dividendsTable.tax")}
+              </TaxTh>
+              <TaxTh colKey="net" sort={sort} align="end">
+                {t("dividendsTable.net")}
+              </TaxTh>
+            </TaxHead>
+            <TaxBody>
+              {sort.sort(rows).map((r, i) => (
+                <TaxRow key={`${r.symbol}:${r.currency}:${i}`}>
+                  <TaxLeadCell className="truncate font-semibold">{sourceLabel(r)}</TaxLeadCell>
+                  <TaxCell numeric label={t("dividendsTable.gross")}>
                     {fmt(r.gross, r.currency)}
-                  </TableCell>
-                  <TableCell numeric className="font-semibold">
-                    {fmt(r.tax, r.currency)}
-                  </TableCell>
-                  <TableCell numeric className="text-success">
-                    {fmt(r.net, r.currency)}
-                  </TableCell>
-                </TableRow>
+                  </TaxCell>
+                  <TaxCell numeric label={t("dividendsTable.tax")}>
+                    {Number(r.tax) !== 0 ? fmt(r.tax, r.currency) : "—"}
+                  </TaxCell>
+                  <TaxMainCell>{fmt(r.net, r.currency)}</TaxMainCell>
+                </TaxRow>
               ))}
-            </TableBody>
-            <TableFooter>
-              <TableRow>
-                <TableCell className="font-semibold">{t("dividendsTable.total")}</TableCell>
-                <TableCell numeric className="font-semibold">
+            </TaxBody>
+            <TaxFoot>
+              <TaxRow kind="total">
+                <TaxLeadCell>{t("dividendsTable.total")}</TaxLeadCell>
+                <TaxCell numeric label={t("dividendsTable.gross")}>
                   {joinTotals("gross")}
-                </TableCell>
-                <TableCell numeric className="font-semibold">
+                </TaxCell>
+                <TaxCell numeric label={t("dividendsTable.tax")}>
                   {joinTotals("tax")}
-                </TableCell>
-                <TableCell numeric className="font-semibold text-success">
-                  {joinTotals("net")}
-                </TableCell>
-              </TableRow>
-            </TableFooter>
-          </Table>
-        )}
-      </CardContent>
-    </Card>
+                </TaxCell>
+                <TaxMainCell>{joinTotals("net")}</TaxMainCell>
+              </TaxRow>
+            </TaxFoot>
+          </TaxTable>
+          {multiCurrency && <TaxNote>{t("dividendsTable.perCurrency")}</TaxNote>}
+        </>
+      )}
+    </TaxBox>
   );
 }

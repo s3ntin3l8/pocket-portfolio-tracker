@@ -1,14 +1,14 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import { TableCell, TableRow } from "@/components/ui/table";
 import type { TaxDisposalLot, TaxDisposalRow } from "@/lib/server-api";
 import { cn } from "@/lib/utils";
 import type { TaxTranslator } from "./tax-cards";
+import { TaxCell, TaxLeadCell, TaxMainCell, TaxRow } from "./tax-table";
 
 /** The "Disposal" cell for an aggregate row — symbol + sell date, plus (when the
  *  disposal spans more than one FIFO lot) a muted "avg buy → sell · N lots" sub-line
- *  and a chevron affordance. Single-lot disposals render exactly as before. */
+ *  and a chevron affordance. Single-lot disposals render without either. */
 export function DisposalCell({
   row,
   money,
@@ -22,29 +22,30 @@ export function DisposalCell({
 }) {
   const hasLots = row.lots.length > 1;
   return (
-    <TableCell>
-      <div className={cn("relative", hasLots && "pl-4")}>
+    <TaxLeadCell>
+      <span className={cn("relative block", hasLots && "pl-5")}>
         {hasLots && (
           <ChevronRight
+            aria-hidden
             className={cn(
-              "absolute -left-0.5 top-0.5 size-3.5 text-muted-foreground transition-transform",
+              "absolute left-0 top-1 size-4 text-muted-foreground transition-transform",
               isOpen && "rotate-90",
             )}
           />
         )}
-        <span className="font-medium">{row.symbol}</span>{" "}
-        <span className="text-xs text-muted-foreground">{row.when}</span>
+        <span className="font-semibold tracking-[0.02em]">{row.symbol}</span>{" "}
+        <span className="text-muted-foreground">{row.when}</span>
         {hasLots && (
-          <div className="text-xs text-muted-foreground">
+          <span className="block text-body-sm text-muted-foreground">
             {t("disposals.lotsLine", {
               buy: money(row.avgBuyPrice),
               sell: money(row.sellPrice),
               count: row.lots.length,
             })}
-          </div>
+          </span>
         )}
-      </div>
-    </TableCell>
+      </span>
+    </TaxLeadCell>
   );
 }
 
@@ -54,25 +55,26 @@ export function DisposalCell({
 export function LotRow({
   lot,
   money,
+  proceedsLabel,
   secondaryValue,
   secondaryClassName,
 }: {
   lot: TaxDisposalLot;
   money: (n: string | number) => string;
+  /** The Proceeds column's heading, printed before the amount on a phone. */
+  proceedsLabel: string;
   secondaryValue: string;
   secondaryClassName?: string;
 }) {
   return (
-    <TableRow className="bg-muted/40 text-xs hover:bg-muted/40">
-      <TableCell className="pl-9 text-muted-foreground">
+    <TaxRow kind="sub">
+      <TaxLeadCell>
         {lot.acqDate} · {lot.quantity} @ {money(lot.buyPrice)} → {money(lot.sellPrice)}
-      </TableCell>
-      <TableCell numeric className="text-muted-foreground">
+      </TaxLeadCell>
+      <TaxCell numeric label={proceedsLabel}>
         {money(lot.proceeds)}
-      </TableCell>
-      <TableCell numeric className={secondaryClassName}>
-        {secondaryValue}
-      </TableCell>
-    </TableRow>
+      </TaxCell>
+      <TaxMainCell className={secondaryClassName}>{secondaryValue}</TaxMainCell>
+    </TaxRow>
   );
 }

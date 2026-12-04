@@ -12,6 +12,7 @@ export function BentoBox({
   className,
   children,
   id,
+  wrapTitle = false,
 }: {
   title: string;
   /** Right of the heading: a count or a control. */
@@ -19,6 +20,8 @@ export function BentoBox({
   className?: string;
   children: React.ReactNode;
   id?: string;
+  /** Let a long heading wrap instead of truncating (e.g. the Tax page's long Indonesian titles). */
+  wrapTitle?: boolean;
 }) {
   const headingId = useId();
   return (
@@ -31,7 +34,9 @@ export function BentoBox({
       )}
     >
       <div className="flex min-w-0 items-baseline justify-between gap-3">
-        <BoxHeading id={headingId}>{title}</BoxHeading>
+        <BoxHeading id={headingId} wrap={wrapTitle}>
+          {title}
+        </BoxHeading>
         {aside}
       </div>
       {children}
@@ -39,12 +44,23 @@ export function BentoBox({
   );
 }
 
-/** The box heading: label style (uppercase, letter-spaced, muted), never wraps. */
-export function BoxHeading({ id, children }: { id?: string; children: React.ReactNode }) {
+/** The box heading: label style (uppercase, letter-spaced, muted); truncates unless `wrap`. */
+export function BoxHeading({
+  id,
+  wrap = false,
+  children,
+}: {
+  id?: string;
+  wrap?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <h2
       id={id}
-      className="truncate text-body-sm font-semibold uppercase tracking-label text-muted-foreground"
+      className={cn(
+        "text-body-sm font-semibold uppercase tracking-label text-muted-foreground",
+        wrap ? "min-w-0" : "truncate",
+      )}
     >
       {children}
     </h2>

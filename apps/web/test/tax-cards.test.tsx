@@ -4,15 +4,18 @@ import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import idMessages from "../messages/id.json";
 import {
-  EstimatedTaxHero,
-  AllowanceSummaryBoxes,
-  DistributionCard,
-  HarvestRow,
-  HarvestSummaryNote,
-  VorabpauschaleRow,
-  CoverageCard,
+  EstimatedTaxBox,
+  DistributionBox,
+  VorabBox,
+  ForecastBox,
+  CoverageBox,
+  IdEstimatedTaxBox,
+  KvRows,
+  signedMoney,
   type TaxTranslator,
 } from "../src/components/tax/tax-cards";
+import { HarvestBox, HarvestRow, HarvestSummaryNote } from "../src/components/tax/harvest-cards";
+import { harvestSummary } from "@portfolio/core";
 import {
   DividendsTable,
   ByYearTable,
@@ -57,18 +60,83 @@ const LOCALE = "en";
 const money = (n: string | number) => `Rp ${Number(n).toLocaleString("en")}`;
 const t = makeT();
 
-describe("EstimatedTaxHero", () => {
-  it("renders the label, value, and description", () => {
+describe("EstimatedTaxBox", () => {
+  it("shows the estimate with its basis, and every former rail figure with its sub-label", () => {
     render(
-      <EstimatedTaxHero
-        label="Estimated tax · 2026"
-        value="Rp 140,580"
-        description="Abgeltungsteuer 25% on Rp 562,320"
+      <EstimatedTaxBox
+        allowanceUsage={makeAllowanceUsage({
+          usedYtd: "1000",
+          realizedGainsAdjusted: "1051.09",
+          incomeYtd: "385.09",
+          taxableExcess: "365.64",
+          taxRate: "0.26375",
+          foreignTaxCredit: "20.74",
+          remaining: "0",
+          taxSavingAvailable: "0",
+        })}
+        estimatedTax={75.7}
+        disposalCount={4}
+        money={money}
+        locale="en"
+        t={t}
       />,
     );
-    expect(screen.getByText("Estimated tax · 2026")).toBeInTheDocument();
-    expect(screen.getByText("Rp 140,580")).toBeInTheDocument();
-    expect(screen.getByText("Abgeltungsteuer 25% on Rp 562,320")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Estimated tax · 2026" })).toBeInTheDocument();
+    expect(screen.getByText("Rp 75.7")).toBeInTheDocument();
+    expect(
+      screen.getByText("Abgeltungsteuer 26.375% on Rp 365.64, less Rp 20.74 foreign tax"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("of Rp 1,000 allowance")).toBeInTheDocument();
+    // The disposal count is the year's real count, not a hard-coded 0.
+    expect(screen.getByText("4 disposals · Tf-adjusted")).toBeInTheDocument();
+    expect(screen.getByText("gross · Tf-adjusted · before allowance")).toBeInTheDocument();
+    expect(screen.getByText("on Rp 0 remaining")).toBeInTheDocument();
+    const gain = screen.getByText("+Rp 1,051.09");
+    expect(gain.className).toContain("text-success");
+  });
+
+  it("tones a net realized loss as a loss, and zero neutral", () => {
+    const { rerender } = render(
+      <EstimatedTaxBox
+        allowanceUsage={makeAllowanceUsage({ realizedGainsAdjusted: "-22.78" })}
+        estimatedTax={0}
+        disposalCount={1}
+        money={money}
+        locale="en"
+        t={t}
+      />,
+    );
+    expect(screen.getByText("Rp -22.78").className).toContain("text-destructive");
+    rerender(
+      <EstimatedTaxBox
+        allowanceUsage={makeAllowanceUsage({ realizedGainsAdjusted: "0" })}
+        estimatedTax={0}
+        disposalCount={0}
+        money={money}
+        locale="en"
+        t={t}
+      />,
+    );
+    const zero = screen.getAllByText("Rp 0").find((el) => el.tagName === "SPAN")!;
+    expect(zero.className).not.toMatch(/text-success|text-destructive/);
+  });
+});
+
+describe("signedMoney", () => {
+  it("signs a gain, leaves a loss to the formatter and zero unsigned", () => {
+    expect(signedMoney("5", money)).toBe("+Rp 5");
+    expect(signedMoney("-5", money)).toBe("Rp -5");
+    expect(signedMoney("0", money)).toBe("Rp 0");
+  });
+});
+
+describe("KvRows", () => {
+  it("renders each label with its value and sub-label as a description list", () => {
+    const { container } = render(
+      <KvRows rows={[{ label: "FSA used", value: "€1", sub: "of €1,000 allowance" }]} />,
+    );
+    expect(container.querySelector("dl dt")).toHaveTextContent("FSA used");
+    expect(container.querySelector("dl dd")).toHaveTextContent("€1of €1,000 allowance");
   });
 });
 
@@ -104,10 +172,12 @@ describe("DividendsTable", () => {
       />,
     );
     // Each row renders in its OWN currency, not a shared/converted one.
-    expect(screen.getByText("€168.00")).toBeInTheDocument();
-    expect(screen.getByText("$100.00")).toBeInTheDocument();
-    // The total row joins per-currency amounts rather than summing raw numbers.
-    expect(screen.getByText("€168.00 · $100.00")).toBeInTheDocument();
+    expect(screen.getByText("SAP").closest("tr")).toHaveTextContent("€168.00");
+    expect(screen.getByText("NVDA").closest("tr")).toHaveTextContent("$100.00");
+    // The total row lists one amount per currency rather than summing raw numbers.
+    const total = screen.getByText("Total").closest("tr")!;
+    expect(total.querySelectorAll("td")[1]).toHaveTextContent("€168.00$100.00");
+    expect(screen.getByText(/totals are per currency/)).toBeInTheDocument();
   });
 
   it("renders the empty state when there's no investment income", () => {
@@ -130,7 +200,7 @@ describe("ByYearTable", () => {
     );
     const years = screen.getAllByText(/^(2026|2025)$/).map((el) => el.textContent);
     expect(years).toEqual(["2026", "2025"]);
-    expect(screen.getByText("FSA used")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /FSA used/ })).toBeInTheDocument();
     expect(screen.getByText("IDR 408")).toBeInTheDocument();
     expect(screen.getByText("IDR 327")).toBeInTheDocument();
   });
@@ -141,28 +211,65 @@ describe("ByYearTable", () => {
   });
 });
 
-describe("AllowanceSummaryBoxes", () => {
-  it("shows the allowance-left progress, its tax-saving-available figure, and taxable-gains", () => {
+describe("HarvestBox", () => {
+  const nvda: HarvestSuggestion = {
+    instrumentId: "i-nvda",
+    unrealizedGross: "900",
+    tfRate: "0",
+    unrealizedAdjusted: "900",
+    harvestableGross: "592",
+    taxSaving: "148",
+    instrument: { symbol: "NVDA", name: "NVIDIA Corp.", assetClass: "equity", market: "US" },
+  };
+  const usage = {
+    allowanceAnnual: "1000",
+    usedYtd: "408",
+    remaining: "592",
+    taxSavingAvailable: "148",
+    taxableExcess: "0",
+  };
+
+  it("shows the allowance left, its tax saving, the taxable gains and each suggestion", () => {
     render(
-      <AllowanceSummaryBoxes
-        usedPct={41}
-        allowanceAnnual="1000"
-        usedYtd="408"
-        remaining="592"
-        taxSavingAvailable="148"
-        taxable="0"
-        estimatedTax="0"
+      <HarvestBox
+        allowanceUsage={usage}
+        suggestions={[nvda]}
+        combined={harvestSummary([nvda], "592", "0.25")}
+        hasForecast={false}
+        estimatedTax={0}
+        currency="EUR"
         money={money}
         t={t}
       />,
     );
+    expect(screen.getByRole("heading", { name: "Harvest suggestions" })).toBeInTheDocument();
     expect(screen.getByText("Allowance left")).toBeInTheDocument();
     expect(screen.getByText("Rp 592")).toBeInTheDocument();
-    expect(screen.getByText("Taxable gains YTD")).toBeInTheDocument();
     expect(screen.getByText(/Rp 408 of Rp 1,000 used/)).toBeInTheDocument();
-    // The "Tax saving available" figure — carried over from the old 3-up StatCard row so
-    // it isn't lost by the 2-box relayout.
     expect(screen.getByText(/Tax saving available: Rp 148/)).toBeInTheDocument();
+    expect(screen.getByText("Taxable gains YTD")).toBeInTheDocument();
+    expect(screen.getByText(t("harvest.subtitleNoForecast"))).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Harvest" })).toBeInTheDocument();
+    expect(screen.getByTestId("harvest-summary")).toBeInTheDocument();
+    // No accent colour: the currency tag and the bar are ink, never violet.
+    expect(document.body.innerHTML).not.toMatch(/violet|chart-4/);
+  });
+
+  it("says so when nothing is harvestable", () => {
+    render(
+      <HarvestBox
+        allowanceUsage={usage}
+        suggestions={[]}
+        combined={harvestSummary([], "592", "0.25")}
+        hasForecast
+        estimatedTax={0}
+        currency="EUR"
+        money={money}
+        t={t}
+      />,
+    );
+    expect(screen.getByText("No harvestable gains right now.")).toBeInTheDocument();
+    expect(screen.getByText(t("harvest.subtitle"))).toBeInTheDocument();
   });
 });
 
@@ -190,10 +297,10 @@ function makeAllowanceUsage(overrides: Partial<AllowanceUsage> = {}): AllowanceU
   };
 }
 
-describe("VorabpauschaleRow", () => {
+describe("VorabBox", () => {
   it("shows accrued and credited Vorabpauschale amounts", () => {
     render(
-      <VorabpauschaleRow
+      <VorabBox
         allowanceUsage={makeAllowanceUsage({
           vorabpauschaleAccrued: "2.93",
           vorabpauschaleCredited: "1.10",
@@ -205,44 +312,32 @@ describe("VorabpauschaleRow", () => {
     expect(screen.getByText("Rp 2.93")).toBeInTheDocument();
     expect(screen.getByText("Rp 1.1")).toBeInTheDocument();
   });
-
-  it("pairs its tiles by its own width, not the viewport's", () => {
-    const { container } = render(
-      <VorabpauschaleRow allowanceUsage={makeAllowanceUsage({})} money={money} t={t} />,
-    );
-    const outer = container.firstElementChild!;
-    expect(outer.getAttribute("class")).toBe("@container");
-    const classes = (outer.firstElementChild!.getAttribute("class") ?? "").split(/\s+/);
-    expect(classes).toContain("grid-cols-1");
-    expect(classes).toContain("max-sm:@xs:grid-cols-2");
-    expect(classes).toContain("@lg:grid-cols-2");
-    expect(classes).not.toContain("grid-cols-2");
-  });
 });
 
-describe("VorabpauschaleRow estimate flag", () => {
+describe("VorabBox estimate flag", () => {
   it("labels the accrued figure as an estimate only when flagged", () => {
     const { rerender } = render(
-      <VorabpauschaleRow allowanceUsage={makeAllowanceUsage()} money={money} t={t} />,
+      <VorabBox allowanceUsage={makeAllowanceUsage()} money={money} t={t} />,
     );
     expect(screen.queryByText(/Estimated from year-start/)).toBeNull();
     rerender(
-      <VorabpauschaleRow
+      <VorabBox
         allowanceUsage={makeAllowanceUsage({ vorabpauschaleEstimated: true })}
         money={money}
         t={t}
       />,
     );
     expect(screen.getByText(/Estimated from year-start and year-end prices/)).toBeInTheDocument();
+    expect(screen.getByText("Estimated")).toBeInTheDocument();
   });
 });
 
-describe("CoverageCard", () => {
+describe("CoverageBox", () => {
   it("shows the taxable-excess branch when gains exceed the FSA, even in a year with a net trading loss", () => {
     // Stock pot loss, but dividends push taxableExcess above zero — the two-pot
     // system means a net trading loss does NOT imply no tax is owed.
     render(
-      <CoverageCard
+      <CoverageBox
         allowanceUsage={makeAllowanceUsage({
           realizedGainsAdjusted: "-5000",
           taxableExcess: "2000",
@@ -258,7 +353,7 @@ describe("CoverageCard", () => {
 
   it("shows the loss-carried-forward branch only when nothing is taxable and there's a net trading loss", () => {
     render(
-      <CoverageCard
+      <CoverageBox
         allowanceUsage={makeAllowanceUsage({
           realizedGainsAdjusted: "-500",
           taxableExcess: "0",
@@ -273,7 +368,7 @@ describe("CoverageCard", () => {
 
   it("shows the FSA-covered branch when nothing is taxable and there's no net trading loss", () => {
     render(
-      <CoverageCard
+      <CoverageBox
         allowanceUsage={makeAllowanceUsage({ realizedGainsAdjusted: "400", taxableExcess: "0" })}
         money={money}
         locale="en"
@@ -285,7 +380,7 @@ describe("CoverageCard", () => {
 
   it("reads the carry-forward-applied amount from the pots, not raw configured figures", () => {
     render(
-      <CoverageCard
+      <CoverageBox
         allowanceUsage={makeAllowanceUsage({
           stockPot: { netGainLoss: "0", carryForwardApplied: "0.00", used: "0" },
           generalPot: { netGainLoss: "0", carryForwardApplied: "300.00", used: "0" },
@@ -300,7 +395,7 @@ describe("CoverageCard", () => {
 
   it("renders per-pot net gain/loss and used rows", () => {
     render(
-      <CoverageCard
+      <CoverageBox
         allowanceUsage={makeAllowanceUsage({
           stockPot: { netGainLoss: "-500", carryForwardApplied: "0.00", used: "150" },
           generalPot: { netGainLoss: "1200", carryForwardApplied: "0.00", used: "800" },
@@ -310,9 +405,9 @@ describe("CoverageCard", () => {
         t={t}
       />,
     );
-    expect(screen.getByText("Rp -500")).toBeInTheDocument();
+    expect(screen.getByText("Rp -500").className).toContain("text-destructive");
     expect(screen.getByText("Rp 150")).toBeInTheDocument();
-    expect(screen.getByText("Rp 1,200")).toBeInTheDocument();
+    expect(screen.getByText("+Rp 1,200").className).toContain("text-success");
     expect(screen.getByText("Rp 800")).toBeInTheDocument();
     expect(screen.getByText("Stock pot")).toBeInTheDocument();
     expect(screen.getByText("General pot")).toBeInTheDocument();
@@ -320,7 +415,7 @@ describe("CoverageCard", () => {
 
   it("hides carry-forward row when zero", () => {
     render(
-      <CoverageCard
+      <CoverageBox
         allowanceUsage={makeAllowanceUsage({
           stockPot: { netGainLoss: "100", carryForwardApplied: "0.00", used: "50" },
           generalPot: { netGainLoss: "200", carryForwardApplied: "0.00", used: "100" },
@@ -335,7 +430,7 @@ describe("CoverageCard", () => {
 
   it("shows carry-forward row when non-zero", () => {
     render(
-      <CoverageCard
+      <CoverageBox
         allowanceUsage={makeAllowanceUsage({
           stockPot: { netGainLoss: "0", carryForwardApplied: "100.00", used: "0" },
           generalPot: { netGainLoss: "0", carryForwardApplied: "0.00", used: "0" },
@@ -349,7 +444,7 @@ describe("CoverageCard", () => {
   });
 });
 
-describe("DistributionCard", () => {
+describe("DistributionBox", () => {
   const distribution: TaxDistribution = {
     holderAllowanceCap: "1000",
     totalAllocated: "1000",
@@ -360,47 +455,56 @@ describe("DistributionCard", () => {
   it("renders the cap/allocated/remaining figures in EUR, not the display currency", () => {
     // The page's display currency may be IDR; the Sparerpauschbetrag is still €1,000.
     render(
-      <DistributionCard distribution={{ ...distribution, currency: "EUR" }} locale="en" t={t} />,
+      <DistributionBox
+        depots={[]}
+        distribution={{ ...distribution, currency: "EUR" }}
+        locale="en"
+        t={t}
+      />,
     );
     expect(screen.getByText("FSA distribution across depots")).toBeInTheDocument();
     expect(screen.getAllByText("€1,000").length).toBe(2); // cap + allocated (whole euros)
     expect(screen.queryByText(/IDR|Rp/)).not.toBeInTheDocument();
   });
 
-  it("sizes its tiles by its own width: 1+2 on a phone, 3-up from 512px, else stacked", () => {
-    // Beside the rail the card is narrower than on a phone; a viewport breakpoint can't
-    // tell, so the card is the container the grid queries. On a phone (~330px of card) three
-    // tiles crushed their labels ("Sparer-pausch-betrag" over 3 lines), so the cap gets its
-    // own row there, as the ID tiles do, and the other two share the next.
-    render(<DistributionCard distribution={distribution} locale="en" t={t} />);
-    const cap = screen.getByText(t("distribution.cap")).closest(".bg-card")!;
-    const grid = cap.parentElement!;
-    const classes = (grid.getAttribute("class") ?? "").split(/\s+/);
-    expect(classes).toContain("grid-cols-1");
-    expect(classes).toContain("max-sm:@xs:grid-cols-2");
-    expect(classes).not.toContain("max-sm:@xs:grid-cols-3");
-    expect(classes).toContain("@lg:grid-cols-3");
-    expect(classes).not.toContain("grid-cols-3");
-    const capClasses = (cap.getAttribute("class") ?? "").split(/\s+/);
-    expect(capClasses).toContain("max-sm:@xs:col-span-2");
-    // A 584-607px window is still `max-sm` while the card is already 3-up (>=512px): the span
-    // must be reset there, or the cap takes 2 of 3 columns and the last tile wraps alone.
-    expect(capClasses).toContain("@lg:col-span-1");
-    for (const key of ["distribution.allocated", "distribution.remaining"] as const) {
-      const tile = screen.getByText(t(key)).closest(".bg-card")!;
-      expect(tile.getAttribute("class") ?? "").not.toMatch(/col-span/);
-    }
-    expect(grid.parentElement!.getAttribute("class")).toMatch(/(^|\s)@container(\s|$)/);
+  it("lists each depot with its code and allocation, in EUR", () => {
+    render(
+      <DistributionBox
+        depots={[
+          {
+            id: "p1",
+            name: "Depot A",
+            code: { owner: "code-yellow", country: "ink", depot: "code-green" },
+            allocated: "600",
+          },
+          {
+            id: "p2",
+            name: "Depot B",
+            code: { owner: "code-yellow", country: "ink", depot: "code-orange" },
+            allocated: "400.5",
+          },
+        ]}
+        distribution={{ ...distribution, currency: "EUR" }}
+        locale="en"
+        t={t}
+      />,
+    );
+    const items = screen.getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent("Depot A€600");
+    expect(items[1]).toHaveTextContent("Depot B€400.50");
+    expect(items[0]!.querySelectorAll("[data-token]")).toHaveLength(3);
   });
 
   it("defaults to EUR for a response that predates the currency field", () => {
-    render(<DistributionCard distribution={distribution} locale="en" t={t} />);
+    render(<DistributionBox depots={[]} distribution={distribution} locale="en" t={t} />);
     expect(screen.getAllByText("€1,000").length).toBe(2);
   });
 
   it("keeps cents on a non-whole euro amount", () => {
     render(
-      <DistributionCard
+      <DistributionBox
+        depots={[]}
         distribution={{ ...distribution, totalAllocated: "800.5", remainingToDistribute: "199.5" }}
         locale="en"
         t={t}
@@ -420,7 +524,8 @@ describe("DistributionCard", () => {
 
   it("flags over-allocation with a warning banner", () => {
     render(
-      <DistributionCard
+      <DistributionBox
+        depots={[]}
         distribution={{ ...distribution, totalAllocated: "1200", overAllocated: true }}
         locale="en"
         t={t}
@@ -443,7 +548,7 @@ describe("HarvestRow", () => {
 
   it("renders the harvest button linking to the prefilled sell draft", () => {
     render(<HarvestRow s={suggestion} money={money} t={t} />);
-    expect(screen.getByText("NIO Inc.")).toBeInTheDocument();
+    expect(screen.getByText("· NIO Inc.", { exact: false })).toBeInTheDocument();
     const link = screen.getByRole("link", { name: "Harvest" });
     expect(link).toHaveAttribute("href", "/tax?harvestInstrument=i-nio");
   });
@@ -819,7 +924,7 @@ describe("IdByYearTable", () => {
     expect(screen.getByText("IDR 128,724")).toBeInTheDocument();
     expect(screen.getByText("IDR 212,940")).toBeInTheDocument();
     // Foreign income has its own column and is not part of Est. tax.
-    expect(screen.getByText("Foreign income")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: /Foreign income/ })).toBeInTheDocument();
     expect(screen.getByText("IDR 555,000")).toBeInTheDocument();
   });
 
@@ -946,7 +1051,7 @@ describe("cash income labels", () => {
 });
 
 describe("IdIncomeTable totals row", () => {
-  it("keeps the pinned first column one column wide (no colSpan on Total)", () => {
+  it("keeps the Total cell one column wide (no colSpan on Total)", () => {
     const { container } = wrapClient(
       <IdIncomeTable
         rows={[incomeRow({ symbol: "BBCA", category: "domestic_dividend", gross: "100" })]}
@@ -958,9 +1063,87 @@ describe("IdIncomeTable totals row", () => {
         year={2026}
       />,
     );
-    const cells = container.querySelectorAll("tfoot td");
+    const cells = container.querySelectorAll("tfoot td:not([aria-hidden])");
     expect(cells).toHaveLength(5);
     expect(cells[0]).toHaveTextContent("Total");
     expect(cells[0]!.getAttribute("colspan")).toBeNull();
+  });
+});
+
+describe("ForecastBox", () => {
+  it("shows the expected income, the projections and the gross-estimate note", () => {
+    render(
+      <ForecastBox
+        allowanceUsage={makeAllowanceUsage({
+          forecastIncomeRestOfYear: "79.94",
+          projectedUsedFullYear: "240.51",
+          projectedRemaining: "759.49",
+          projectedTaxSavingAvailable: "200.32",
+        })}
+        money={money}
+        t={t}
+      />,
+    );
+    expect(
+      screen.getByRole("heading", { name: "Expected dividends & coupons" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Rp 79.94")).toBeInTheDocument();
+    expect(screen.getByText("Rp 240.51")).toBeInTheDocument();
+    expect(screen.getByText("Projected tax saving: Rp 200.32")).toBeInTheDocument();
+    expect(screen.getByText(/Gross estimates/)).toBeInTheDocument();
+  });
+});
+
+describe("IdEstimatedTaxBox", () => {
+  it("shows the total with its withheld and self-pay split, then sales and income tax", () => {
+    render(
+      <IdEstimatedTaxBox
+        year={2026}
+        estimatedTax="266201"
+        withheld="76761"
+        selfPay="189440"
+        salesTax="7954"
+        proceeds="7954400"
+        incomeTax="258247"
+        incomeGross="2546567"
+        money={money}
+        t={t}
+      >
+        <p>note</p>
+      </IdEstimatedTaxBox>,
+    );
+    expect(screen.getByRole("heading", { name: "Estimated tax · 2026" })).toBeInTheDocument();
+    expect(screen.getByText("Rp 266,201")).toBeInTheDocument();
+    expect(
+      screen.getByText("Rp 76,761 withheld at source · Rp 189,440 to pay yourself"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("on Rp 7,954,400 of share sales")).toBeInTheDocument();
+    expect(screen.getByText("on Rp 2,546,567 of Indonesian income")).toBeInTheDocument();
+    expect(screen.getByText("note")).toBeInTheDocument();
+  });
+});
+
+describe("HarvestBox without an allowance", () => {
+  it("draws an empty bar, not a full one, when the allowance is 0 (e.g. no EUR rate)", () => {
+    render(
+      <HarvestBox
+        allowanceUsage={{
+          allowanceAnnual: "0",
+          usedYtd: "0",
+          remaining: "0",
+          taxSavingAvailable: "0",
+          taxableExcess: "0",
+        }}
+        suggestions={[]}
+        combined={harvestSummary([], "0", "0.25")}
+        hasForecast={false}
+        estimatedTax={0}
+        currency="EUR"
+        money={money}
+        t={t}
+      />,
+    );
+    const fill = screen.getByTestId("allowance-bar").firstElementChild as HTMLElement;
+    expect(fill.style.width).toBe("0%");
   });
 });

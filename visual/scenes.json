@@ -42,6 +42,18 @@
       "tags": ["presentation", "check", "audit"]
     },
     {
+      "name": "tax-id",
+      "serial": true,
+      "path": "/id/tax",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "tax-final-id",
+      "serial": true,
+      "path": "/id/tax",
+      "tags": ["check", "audit"]
+    },
+    {
       "name": "holdings-tr-expired",
       "path": "/en/holdings",
       "tags": ["check", "audit"]

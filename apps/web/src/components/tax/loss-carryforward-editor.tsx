@@ -1,26 +1,28 @@
 "use client";
 
 import { useState, useEffect, useId, useRef } from "react";
+import { TaxBox } from "./tax-table";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { BookOpen } from "lucide-react";
 import { toast } from "sonner";
 import { useApiClient } from "@/lib/api";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { ErrorBanner } from "@/components/ui/error-banner";
+import { cn } from "@/lib/utils";
 
 type LoadStatus = "loading" | "loaded" | "error";
 
 export function LossCarryforwardEditor({
   holderId,
   currentYear,
+  className,
 }: {
   holderId: string;
   currentYear: number;
+  className?: string;
 }) {
   const t = useTranslations("Tax");
   const tError = useTranslations("Error");
@@ -146,38 +148,70 @@ export function LossCarryforwardEditor({
     else setGeneral(sanitized);
   };
 
+  const field = (pot: "stock" | "general", value: string, label: string, hint: string) => (
+    <div className="grid content-start gap-1.5">
+      <Label htmlFor={`lcf-${uid}-${pot}`} className="min-h-5 @min-[26rem]:min-h-10">
+        {label}
+      </Label>
+      <span className="relative flex">
+        <Input
+          id={`lcf-${uid}-${pot}`}
+          type="text"
+          inputMode="decimal"
+          value={value}
+          readOnly={status !== "loaded"}
+          aria-busy={status === "loading"}
+          onChange={(e) => handleAmountChange(pot, e.target.value)}
+          className="pr-14"
+        />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-body-sm text-muted-foreground"
+        >
+          EUR
+        </span>
+      </span>
+      <p className="text-body-sm text-muted-foreground">
+        {status === "loading" ? t("lossCarryforward.loading") : hint}
+      </p>
+      {negativeIgnored[pot] && (
+        <p role="status" className="text-body-sm text-muted-foreground">
+          {t("lossCarryforward.negativeIgnored")}
+        </p>
+      )}
+    </div>
+  );
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base flex items-center gap-2">
-          <BookOpen className="size-4" />
-          {t("lossCarryforward.title")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-xs text-muted-foreground">{t("lossCarryforward.description")}</p>
+    <TaxBox title={t("lossCarryforward.title")} className={cn("@container", className)}>
+      <p className="-mt-1.5 text-body-sm text-muted-foreground">
+        {t("lossCarryforward.description")}
+      </p>
 
-        {status === "error" && (
-          <div className="space-y-2">
-            <ErrorBanner>
-              <span className="flex flex-col gap-0.5">
-                <span className="font-medium">{tError("title")}</span>
-                <span>{t("lossCarryforward.loadError")}</span>
-              </span>
-            </ErrorBanner>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setReloadToken((n) => n + 1)}
-              disabled={saving}
-            >
-              {tDataState("retry")}
-            </Button>
-          </div>
-        )}
+      {status === "error" && (
+        <div className="grid justify-items-start gap-2">
+          <ErrorBanner>
+            <span className="flex flex-col gap-0.5">
+              <span className="font-medium">{tError("title")}</span>
+              <span>{t("lossCarryforward.loadError")}</span>
+            </span>
+          </ErrorBanner>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setReloadToken((n) => n + 1)}
+            disabled={saving}
+          >
+            {tDataState("retry")}
+          </Button>
+        </div>
+      )}
 
-        <div>
-          <Label htmlFor={`lcf-${uid}-year`}>{t("lossCarryforward.yearLabel")}</Label>
+      <div className="grid grid-cols-1 gap-3 @min-[26rem]:grid-cols-3">
+        <div className="grid content-start gap-1.5">
+          <Label htmlFor={`lcf-${uid}-year`} className="min-h-5 @min-[26rem]:min-h-10">
+            {t("lossCarryforward.yearLabel")}
+          </Label>
           <Select
             id={`lcf-${uid}-year`}
             value={String(year)}
@@ -190,60 +224,20 @@ export function LossCarryforwardEditor({
             ))}
           </Select>
         </div>
+        {field("stock", stock, t("lossCarryforward.stockLabel"), t("lossCarryforward.stockHint"))}
+        {field(
+          "general",
+          general,
+          t("lossCarryforward.generalLabel"),
+          t("lossCarryforward.generalHint"),
+        )}
+      </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <Label htmlFor={`lcf-${uid}-stock`}>{t("lossCarryforward.stockLabel")}</Label>
-            <Input
-              id={`lcf-${uid}-stock`}
-              type="text"
-              inputMode="decimal"
-              value={stock}
-              readOnly={status !== "loaded"}
-              aria-busy={status === "loading"}
-              onChange={(e) => handleAmountChange("stock", e.target.value)}
-            />
-            <p className="mt-1 text-micro text-muted-foreground">
-              {status === "loading"
-                ? t("lossCarryforward.loading")
-                : t("lossCarryforward.stockHint")}
-            </p>
-            {negativeIgnored.stock && (
-              <p role="status" className="text-micro text-muted-foreground">
-                {t("lossCarryforward.negativeIgnored")}
-              </p>
-            )}
-          </div>
-          <div>
-            <Label htmlFor={`lcf-${uid}-general`}>{t("lossCarryforward.generalLabel")}</Label>
-            <Input
-              id={`lcf-${uid}-general`}
-              type="text"
-              inputMode="decimal"
-              value={general}
-              readOnly={status !== "loaded"}
-              aria-busy={status === "loading"}
-              onChange={(e) => handleAmountChange("general", e.target.value)}
-            />
-            <p className="mt-1 text-micro text-muted-foreground">
-              {status === "loading"
-                ? t("lossCarryforward.loading")
-                : t("lossCarryforward.generalHint")}
-            </p>
-            {negativeIgnored.general && (
-              <p role="status" className="text-micro text-muted-foreground">
-                {t("lossCarryforward.negativeIgnored")}
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="flex justify-end">
-          <Button onClick={handleSave} disabled={saving || status !== "loaded"}>
-            {saving ? t("lossCarryforward.saving") : t("lossCarryforward.save")}
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+      <div className="mt-auto flex justify-end">
+        <Button onClick={handleSave} disabled={saving || status !== "loaded"}>
+          {saving ? t("lossCarryforward.saving") : t("lossCarryforward.save")}
+        </Button>
+      </div>
+    </TaxBox>
   );
 }
