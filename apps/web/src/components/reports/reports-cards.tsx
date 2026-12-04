@@ -177,7 +177,8 @@ export async function TradesCard({ locale }: CardProps) {
               label: t("trades.trend", {
                 pct: formatPercentUnsigned(log.winRate, locale),
               }),
-              tone: log.winRate >= 0.5 ? "up" : "down",
+              // A share of trades, not a gain or loss: neutral (DESIGN.md "The Two Jobs Rule").
+              tone: "neutral",
             }
           : undefined
       }
@@ -217,7 +218,7 @@ export async function SavingsCard({ locale }: CardProps) {
       ? [
           {
             pct: (netContributed / total) * 100,
-            color: "var(--color-chart-4)",
+            color: "var(--color-foreground)",
             label: t("savings.tooltipContributed"),
             amount: m(netContributed),
           },
@@ -344,7 +345,7 @@ export async function TaxCard({ locale }: CardProps) {
         title={t("tax.title")}
         trend={
           allowanceAnnual > 0
-            ? { label: t("tax.trend", { pct: usedPct }), tone: usedPct >= 100 ? "down" : "neutral" }
+            ? { label: t("tax.trend", { pct: usedPct }), tone: "neutral" }
             : undefined
         }
         value={m(usedYtd)}
@@ -355,13 +356,13 @@ export async function TaxCard({ locale }: CardProps) {
             ? [
                 {
                   pct: usedPct,
-                  color: "var(--color-chart-4)",
+                  color: "var(--color-foreground)",
                   label: t("tax.tooltipUsed"),
                   amount: m(usedYtd),
                 },
                 {
                   pct: Math.max(0, 100 - usedPct),
-                  color: "var(--color-chart-4)",
+                  color: "var(--color-foreground)",
                   striped: true,
                   label: t("tax.tooltipAllowance"),
                   amount: m(allowanceAnnual),

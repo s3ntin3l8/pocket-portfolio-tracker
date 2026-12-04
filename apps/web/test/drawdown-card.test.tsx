@@ -103,3 +103,43 @@ describe("DrawdownCard", () => {
     expect(screen.queryByText(/Not yet recovered/)).toBeNull();
   });
 });
+
+describe("DrawdownCard risk half", () => {
+  const vol = { annualizedVolatility: "0.371", sharpeRatio: "1.2", sortinoRatio: "1.6" };
+
+  it("renders annualized volatility, Sharpe and Sortino with the defining note", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <DrawdownCard drawdown={base} volatility={vol} locale="en" currency="EUR" />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText("Drawdown and risk")).toBeInTheDocument();
+    expect(screen.getByText("37.1%")).toBeInTheDocument();
+    expect(screen.getByText("Annualized volatility")).toBeInTheDocument();
+    expect(screen.getByText("1.20")).toBeInTheDocument();
+    expect(screen.getByText("1.60")).toBeInTheDocument();
+    expect(screen.getByText(/√365/)).toBeInTheDocument();
+  });
+
+  it("renders dashes when there is not enough data for the ratios", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <DrawdownCard
+          drawdown={base}
+          volatility={{ annualizedVolatility: null, sharpeRatio: null, sortinoRatio: null }}
+          locale="en"
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getAllByText("—")).toHaveLength(3);
+  });
+
+  it("formats the ratios in the reader's locale", () => {
+    render(
+      <NextIntlClientProvider locale="id" messages={messages}>
+        <DrawdownCard drawdown={base} volatility={vol} locale="id" />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText("1,20")).toBeInTheDocument();
+  });
+});

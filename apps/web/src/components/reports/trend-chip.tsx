@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 export type TrendTone = DeltaTone;
 
 /**
- * Small colored pill used in the top-right of a {@link ReportCard} — e.g. "+18% vs 2025"
+ * Small outlined pill beside a {@link ReportCard}'s title (the figure's colour only for a gain or loss) — e.g. "+18% vs 2025"
  * or "Due 31 Jul 2027". Purely presentational; callers pick the tone and label text.
  */
 export function TrendChip({
@@ -21,10 +21,10 @@ export function TrendChip({
   return (
     <span
       className={cn(
-        "inline-flex min-w-0 shrink items-center gap-[5px] rounded-full px-[11px] py-[5px] text-xs font-bold",
-        tone === "up" && "bg-success/10 text-success-strong",
-        tone === "down" && "bg-destructive/10 text-destructive-strong",
-        tone === "neutral" && "bg-muted text-muted-foreground",
+        "inline-flex min-w-0 shrink items-center gap-[5px] rounded-pill px-2.5 text-body-sm font-medium shadow-[inset_0_0_0_1px_var(--line-strong)]",
+        tone === "up" && "text-success",
+        tone === "down" && "text-destructive",
+        tone === "neutral" && "text-muted-foreground",
       )}
     >
       {arrow && tone !== "neutral" && <span className="shrink-0 text-micro">{arrowGlyph}</span>}

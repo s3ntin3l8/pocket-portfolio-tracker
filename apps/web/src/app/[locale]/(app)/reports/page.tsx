@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { PageHeader } from "@/components/page-header";
 import { ReportCardSkeleton } from "@/components/reports/report-card-skeleton";
+import { ReportsBox } from "@/components/reports/report-card";
 import {
   IncomeCard,
   TradesCard,
@@ -14,7 +15,8 @@ import { ReportsStatus } from "@/components/reports/reports-status";
 import { startReportsLoads } from "@/components/reports/reports-data";
 
 /**
- * Reports hub. The heading paints immediately; every card is its own async server component
+ * Reports hub: one box with a row per report (no sketch; a statement list rather than a row of
+ * identical cards, DESIGN.md). The heading paints immediately; every row is its own async server component
  * behind its own `<Suspense>`, so a slow endpoint (tax, trades) no longer holds back the
  * rest. All loaders are started up-front (request-cached, see reports-data) so the cards
  * overlap rather than waterfall. A card with no data renders nothing once it resolves.
@@ -37,21 +39,21 @@ export default async function ReportsPage({ params }: { params: Promise<{ locale
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <PageHeader title={t("title")} />
 
       <Suspense fallback={null}>
         <ReportsStatus />
       </Suspense>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 @min-[1500px]:grid-cols-3">
+      <ReportsBox label={t("title")}>
         {card(<IncomeCard locale={locale} />)}
         {card(<TradesCard locale={locale} />)}
         {card(<SavingsCard locale={locale} />)}
         {card(<TaxCard locale={locale} />)}
         {card(<GoldCard locale={locale} />)}
         {card(<DocumentsCard />)}
-      </div>
+      </ReportsBox>
     </div>
   );
 }
