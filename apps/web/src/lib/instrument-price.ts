@@ -29,3 +29,31 @@ export function lastPriceInfo(
   const changePct = prev !== 0 ? change / prev : null;
   return { price, currency, change, changePct };
 }
+
+/** The shown window's low, high and price change, for the line under the price chart. */
+export interface PriceRangeStats {
+  low: number;
+  high: number;
+  /** First close to last close over the window, as a fraction; null without a usable base. */
+  changePct: number | null;
+}
+
+/**
+ * Low, high and change of the candles the chart shows (a price move of the instrument, the same
+ * for every holder, named by its range). Missing closes are skipped; null with no close at all.
+ */
+export function priceRangeStats(
+  history: readonly { close: string | null }[],
+): PriceRangeStats | null {
+  const closes = history
+    .map((c) => (c.close === null ? NaN : Number(c.close)))
+    .filter((v) => Number.isFinite(v));
+  if (closes.length === 0) return null;
+  const first = closes[0]!;
+  const last = closes[closes.length - 1]!;
+  return {
+    low: Math.min(...closes),
+    high: Math.max(...closes),
+    changePct: closes.length > 1 && first !== 0 ? (last - first) / first : null,
+  };
+}

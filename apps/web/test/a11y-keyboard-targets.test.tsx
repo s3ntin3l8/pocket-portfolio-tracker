@@ -282,8 +282,8 @@ describe("table names", () => {
         />
       </NextIntlClientProvider>,
     );
-    expectTablesNamed(container);
-    expect(container.querySelector("table")?.getAttribute("aria-label")).toBe(
+    // An ARIA table (one DOM for the column and the two-line layouts), named like the rest.
+    expect(container.querySelector('[role="table"]')?.getAttribute("aria-label")).toBe(
       messages.Instrument.openLots,
     );
   });

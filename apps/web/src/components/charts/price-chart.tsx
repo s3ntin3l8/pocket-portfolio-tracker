@@ -36,6 +36,7 @@ export function PriceChart({
   height = 280,
   title,
   desc,
+  fitToData = false,
 }: {
   data: PriceChartPoint[];
   currency: string;
@@ -49,6 +50,11 @@ export function PriceChart({
   title?: string;
   /** The chart's accessible description (the SVG's `<desc>`). */
   desc?: string;
+  /**
+   * A price view (the instrument page): the y axis spans the data (padded) on the right, not
+   * from zero, and day-grained x ticks read as short dates ("Mar 26") instead of ISO strings.
+   */
+  fitToData?: boolean;
 }) {
   const reducedMotion = useReducedMotion();
   const locale = useLocale();
@@ -64,6 +70,22 @@ export function PriceChart({
 
   const formatValue = (v: number) =>
     unit === "percent" ? formatPercentPoints(v, locale, 2) : formatMoney(v, currency, locale);
+
+  const xTicks = fitToData ? monthTicks(points) : undefined;
+  const tickFmt = new Intl.DateTimeFormat(
+    locale,
+    xTicks ? { month: "short", year: "2-digit" } : { day: "numeric", month: "short" },
+  );
+  const formatTick = (v: unknown) =>
+    typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v)
+      ? tickFmt.format(new Date(`${v.slice(0, 10)}T00:00:00`))
+      : String(v);
+  // 8% of the shown span above and below, so the line never touches the box's edges.
+  const pad = fitToData ? (fitPad(points) ?? 0) : 0;
+  const fitDomain: [(min: number) => number, (max: number) => number] = [
+    (min) => min - pad,
+    (max) => max + pad,
+  ];
 
   const dateLabelFmt = new Intl.DateTimeFormat(locale, {
     day: "numeric",
@@ -107,7 +129,14 @@ export function PriceChart({
           {!minimal && (
             <>
               <CartesianGrid {...CHART_GRID} />
-              <XAxis dataKey="date" tick={CHART_AXIS_TICK} tickLine={false} minTickGap={32} />
+              <XAxis
+                dataKey="date"
+                tick={CHART_AXIS_TICK}
+                tickLine={false}
+                minTickGap={32}
+                tickFormatter={fitToData ? formatTick : undefined}
+                ticks={xTicks}
+              />
               {showYAxis && (
                 <YAxis
                   tick={CHART_AXIS_TICK}
@@ -115,6 +144,9 @@ export function PriceChart({
                   axisLine={false}
                   width="auto"
                   tickFormatter={formatValue}
+                  orientation={fitToData ? "right" : "left"}
+                  domain={fitToData ? fitDomain : undefined}
+                  tickCount={fitToData ? 4 : undefined}
                 />
               )}
             </>
@@ -154,4 +186,36 @@ export function PriceChart({
       />
     </div>
   );
+}
+
+/** 8% of the series' span (or of its level when flat): the padding of a fitted y axis. */
+function fitPad(points: readonly { close: number | null }[]): number | null {
+  const vals = points.map((p) => p.close).filter((v): v is number => v !== null);
+  if (vals.length === 0) return null;
+  const lo = Math.min(...vals);
+  const hi = Math.max(...vals);
+  return (hi - lo) * 0.08 || Math.abs(hi) * 0.08 || 1;
+}
+
+/**
+ * One x tick per month (its first day in the series), thinned to at most eight evenly spaced
+ * ones, so a fitted price chart never prints the same month twice. Undefined for a series that
+ * is not day-grained or spans under three months (recharts then picks its own, as days).
+ */
+export function monthTicks(points: readonly { date: string }[]): string[] | undefined {
+  const firsts: string[] = [];
+  let last = "";
+  for (const p of points) {
+    if (!/^\d{4}-\d{2}-\d{2}/.test(p.date)) return undefined;
+    const month = p.date.slice(0, 7);
+    if (month !== last) {
+      firsts.push(p.date);
+      last = month;
+    }
+  }
+  // Under three months (the 1M range) the ticks are days, not months.
+  if (firsts.length < 3) return undefined;
+  if (firsts.length <= 8) return firsts;
+  const step = Math.ceil(firsts.length / 8);
+  return firsts.filter((_, i) => i % step === 0);
 }

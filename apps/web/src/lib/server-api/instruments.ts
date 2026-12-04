@@ -2,12 +2,14 @@ import {
   getServerApi,
   getSelectedPortfolioId,
   loadHoldings,
+  listPortfoliosCached,
   toApiRange,
   type InstrumentPriceRange,
   type InstrumentDetail,
   type InstrumentScope,
 } from "./_shared";
 import { classifyFailure, type DataFailure } from "@/lib/data-status";
+import { instrumentDepots } from "@/lib/instrument-position";
 
 export type InstrumentResult =
   { status: "ok"; data: InstrumentDetail } | { status: "not_found" } | DataFailure;
@@ -47,7 +49,8 @@ export async function loadInstrumentScope(
       ? (holdingsView.holdings.find((h) => h.instrumentId === instrumentId) ?? null)
       : null;
 
-  const aggregate = (await getSelectedPortfolioId()) === null;
+  const selectedPortfolioId = await getSelectedPortfolioId();
+  const aggregate = selectedPortfolioId === null;
 
   const totalMarketValueDisplay =
     holdingsView.status === "ok"
@@ -57,10 +60,30 @@ export async function loadInstrumentScope(
         )
       : null;
 
+  // "Held in": the depots of the scope with an open position, from the per-depot split the
+  // same (cached) valuation call already carries; the portfolio list is cached per request too.
+  const held = holding !== null && Number(holding.quantity) !== 0;
+  let depots: InstrumentScope["depots"] = [];
+  if (held) {
+    try {
+      depots = instrumentDepots({
+        instrumentId,
+        held,
+        byPortfolio: holdingsView.byPortfolio,
+        portfolios: await listPortfoliosCached(),
+        selectedPortfolioId,
+      });
+    } catch {
+      // The row is a label, not a figure: a failed portfolio list leaves it out.
+      depots = [];
+    }
+  }
+
   return {
     holding,
     aggregate,
     displayCurrency: holdingsView.displayCurrency,
     totalMarketValueDisplay,
+    depots,
   };
 }

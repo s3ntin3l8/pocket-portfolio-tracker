@@ -1,12 +1,11 @@
-import { Coins } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { BentoBox } from "@/components/holdings/bento-box";
+import { KvRow } from "@/components/instrument/kv-row";
 
 /**
- * The Instrument-detail "Income from this position" card: a lifetime dividends/coupons
- * figure plus a yield-on-cost mini-stat, or an empty message when the position has never
- * paid income. Pure presentation — the page passes already-translated/formatted strings
- * (mirrors how the rest of this server-rendered page composes `StatCard` etc.) so this
- * needs no client boundary of its own.
+ * The instrument page's "Income from this position" box (the agreed sketch): the lifetime
+ * dividends or coupons as the box's large figure (ink: income is a fact, not a gain or loss),
+ * then key-value rows for yield on cost and, for a bond, its coupon and maturity. Pure
+ * presentation: the section passes already-formatted strings.
  */
 export function InstrumentIncomeCard({
   title,
@@ -17,6 +16,7 @@ export function InstrumentIncomeCard({
   yieldTitle,
   yieldCaption,
   bondInfo,
+  className,
 }: {
   title: string;
   /** Formatted lifetime dividends/coupons received for this instrument, or null when the
@@ -28,45 +28,36 @@ export function InstrumentIncomeCard({
   yieldOnCost: string | null;
   yieldTitle: string;
   yieldCaption: string;
-  /** Bond coupon rate + maturity date (already formatted), shown as a small caption row.
-   *  We surface the *terms*, not a computed next-payment date — no coupon schedule anchor
-   *  (first-payment date) is stored, so a specific "next coupon" date would be a guess. */
+  /** Bond coupon rate + maturity date (already formatted). We surface the *terms*, not a
+   *  computed next-payment date — no coupon schedule anchor (first-payment date) is stored,
+   *  so a specific "next coupon" date would be a guess. */
   bondInfo?: { label: string; couponRate: string; maturityDate: string } | null;
+  className?: string;
 }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {dividendsReceived !== null ? (
-          <>
-            <div className="flex items-baseline gap-2">
-              <span className="tabular text-2xl font-bold text-success">{dividendsReceived}</span>
-              <span className="text-xs text-muted-foreground">{receivedCaption}</span>
-            </div>
-            {yieldOnCost !== null && (
-              <div className="mt-3.5 flex items-center gap-2.5 rounded-xl bg-muted/50 px-3.5 py-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-warning/15 text-warn-strong">
-                  <Coins className="size-4.5" />
-                </span>
-                <div className="flex-1">
-                  <p className="text-sm font-semibold">{yieldTitle}</p>
-                  <p className="text-micro text-muted-foreground">{yieldCaption}</p>
-                </div>
-                <span className="tabular text-sm font-bold text-success">{yieldOnCost}</span>
-              </div>
-            )}
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">{emptyMessage}</p>
-        )}
-        {bondInfo && (
-          <p className="mt-3 text-micro text-muted-foreground">
-            {bondInfo.label}: {bondInfo.couponRate} · {bondInfo.maturityDate}
-          </p>
-        )}
-      </CardContent>
-    </Card>
+    <BentoBox title={title} className={className}>
+      {dividendsReceived !== null ? (
+        <div className="grid gap-0.5">
+          <p className="tabular whitespace-nowrap text-display font-light">{dividendsReceived}</p>
+          <p className="text-body-sm text-muted-foreground">{receivedCaption}</p>
+        </div>
+      ) : (
+        <p className="text-body-sm text-muted-foreground">{emptyMessage}</p>
+      )}
+      {(yieldOnCost !== null && dividendsReceived !== null) || bondInfo ? (
+        <dl className="grid">
+          {yieldOnCost !== null && dividendsReceived !== null && (
+            <KvRow label={yieldTitle} note={yieldCaption}>
+              {yieldOnCost}
+            </KvRow>
+          )}
+          {bondInfo && (
+            <KvRow label={bondInfo.label}>
+              {bondInfo.couponRate} · {bondInfo.maturityDate}
+            </KvRow>
+          )}
+        </dl>
+      ) : null}
+    </BentoBox>
   );
 }

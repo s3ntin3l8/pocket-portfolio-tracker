@@ -1,38 +1,43 @@
 import { describe, it, expect } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import type { LotView } from "@portfolio/api-client";
 import { InstrumentLotsTable } from "../src/components/instrument-lots-table";
+import type { LotsTotal } from "../src/lib/instrument-position";
 
-function renderTable(lots: LotView[], currency = "IDR") {
+function renderTable(lots: LotView[], currency = "IDR", total: LotsTotal | null = null) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <InstrumentLotsTable lots={lots} currency={currency} />
+      <InstrumentLotsTable lots={lots} currency={currency} total={total} />
     </NextIntlClientProvider>,
   );
 }
 
+const TWO: LotView[] = [
+  { acqDate: "2024-01-15", qty: "50", unitCost: "9500", cost: "475000" },
+  { acqDate: "2024-03-01", qty: "20", unitCost: "9700", cost: "194000" },
+];
+
+/** Body rows only (the first rowgroup is the column header row). */
+const bodyRows = () => within(screen.getAllByRole("rowgroup")[1]!).getAllByRole("row");
+
 describe("InstrumentLotsTable", () => {
-  it("renders each open lot in acquisition order", () => {
-    const lots: LotView[] = [
-      { acqDate: "2024-01-15", qty: "50", unitCost: "9500", cost: "475000" },
-      { acqDate: "2024-03-01", qty: "20", unitCost: "9700", cost: "194000" },
-    ];
-    renderTable(lots);
-    const rows = screen.getAllByRole("row").slice(1); // drop header row
+  it("renders each open lot in acquisition order as one named table", () => {
+    renderTable(TWO);
+    expect(screen.getByRole("table", { name: messages.Instrument.openLots })).toBeInTheDocument();
+    const rows = bodyRows();
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("50");
     expect(rows[1]).toHaveTextContent("20");
   });
 
-  it("formats qty/price/cost using the given currency", () => {
-    const lots: LotView[] = [
-      { acqDate: "2024-01-15", qty: "50", unitCost: "9500", cost: "475000" },
-    ];
-    renderTable(lots, "IDR");
-    expect(screen.getAllByText(/475,000/)).toHaveLength(2); // table + mobile card
-    expect(screen.getAllByText(/9,500/)).toHaveLength(2); // table + mobile card
+  it("formats unit price and cost in the given currency, once per figure column", () => {
+    renderTable([TWO[0]!], "IDR");
+    const cells = within(bodyRows()[0]!).getAllByRole("cell");
+    // Quantity (with the narrow layout's price inline), unit price, cost.
+    expect(cells[1]).toHaveTextContent(/9,500/);
+    expect(cells[2]).toHaveTextContent(/475,000/);
   });
 
   it("renders nothing when there are no open lots", () => {
@@ -41,18 +46,25 @@ describe("InstrumentLotsTable", () => {
   });
 
   it("sorts by Cost ascending on click", () => {
-    const lots: LotView[] = [
-      { acqDate: "2024-01-15", qty: "50", unitCost: "9500", cost: "475000" },
-      { acqDate: "2024-03-01", qty: "20", unitCost: "9700", cost: "194000" },
-    ];
-    renderTable(lots);
+    renderTable(TWO);
     fireEvent.click(screen.getByRole("button", { name: /Cost/i }));
-    const rows = screen.getAllByRole("row").slice(1);
+    const rows = bodyRows();
     expect(rows[0]).toHaveTextContent("194,000");
     expect(rows[1]).toHaveTextContent("475,000");
-    expect(screen.getByRole("button", { name: /Cost/i }).closest("th")).toHaveAttribute(
-      "aria-sort",
-      "ascending",
-    );
+    expect(
+      screen.getByRole("button", { name: /Cost/i }).closest('[role="columnheader"]'),
+    ).toHaveAttribute("aria-sort", "ascending");
+  });
+
+  it("adds the total row when one is given, and none otherwise", () => {
+    const { unmount } = renderTable(TWO);
+    expect(screen.queryByTestId("lots-total")).toBeNull();
+    unmount();
+    renderTable(TWO, "IDR", { qty: "70", avgUnitCost: "9557.142857", cost: "669000" });
+    const total = screen.getByTestId("lots-total");
+    expect(total).toHaveTextContent(messages.Instrument.lotsTotal);
+    expect(total).toHaveTextContent("70");
+    expect(total).toHaveTextContent(/669,000/);
+    expect(total).toHaveTextContent(/9,557/);
   });
 });
