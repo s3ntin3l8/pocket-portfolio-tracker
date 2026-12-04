@@ -57,6 +57,11 @@ const LONG_SCALE: Scale = { gain: [0, 4, 8, 15, 25], loss: [-5, -10] };
 const DAY_SCALE: Scale = { gain: [0, 0.5, 1, 2, 3], loss: [-0.5, -1.5] };
 const THRESHOLDS: Record<ShadeBasis, Scale> = { cost: LONG_SCALE, ytd: LONG_SCALE, day: DAY_SCALE };
 
+/** The percent from which a gain takes the strongest step (`gain-5`) on a basis: the legend's top. */
+export function gainScaleTop(basis: ShadeBasis): number {
+  return THRESHOLDS[basis].gain[THRESHOLDS[basis].gain.length - 1]!;
+}
+
 /**
  * Unrealized gain vs cost as a percent (`unrealizedPnLDisplay / costBasisDisplay × 100`), in
  * Decimal arithmetic. Null when either figure is missing or the cost is zero.
