@@ -176,11 +176,25 @@ export async function settle({ page, scene }) {
   // The demo mints the pipeline's own access token at every start, so its visible prefix
   // (Settings › Data & connections) differs between captures: mask it.
   await page.evaluate(() => {
+    // `HAS` (no /g) for tests: a /g regex keeps `lastIndex` between calls and skips matches.
+    const HAS = /pt_[\w-]{4,}/;
+    const TOKEN = /pt_[\w-]{4,}/g;
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      if (/pt_[\w-]{4,}/.test(n.nodeValue ?? ""))
-        n.nodeValue = n.nodeValue.replace(/pt_[\w-]{4,}/g, "pt_masked");
+      if (n.parentElement?.closest("script, style")) continue;
+      if (HAS.test(n.nodeValue ?? "")) n.nodeValue = n.nodeValue.replace(TOKEN, "pt_masked");
     }
+    // Attributes a screenshot or the accessibility tree can show.
+    for (const el of document.body.querySelectorAll("[title], [aria-label], input, textarea")) {
+      for (const attr of ["title", "aria-label", "value", "placeholder"]) {
+        const v = el.getAttribute(attr);
+        if (v && HAS.test(v)) el.setAttribute(attr, v.replace(TOKEN, "pt_masked"));
+      }
+      if ("value" in el && HAS.test(el.value)) el.value = el.value.replace(TOKEN, "pt_masked");
+    }
+    // Fail loudly rather than let an unmasked token make the shots non-deterministic.
+    if (/pt_(?!masked)[\w-]{4,}/.test(document.body.innerText))
+      throw new Error("an access-token prefix is still visible after masking");
   });
   // Recharts' entrance animation, late font swaps and client refetches are not covered by reduced motion
   // or by network idle: wait until every element has held its box (transforms included) for 1.5 s.

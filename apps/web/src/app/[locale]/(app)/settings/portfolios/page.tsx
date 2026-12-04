@@ -9,8 +9,7 @@ import { PortfolioCardLink, PortfolioCardChevron } from "@/components/portfolio-
 import { PortfolioSyncWatcher } from "@/components/portfolio-sync-watcher";
 import { AccountHoldersManager } from "@/components/account-holders-manager";
 import { BrokerageIcon } from "@/components/brokerage-icon";
-import { DepotCode } from "@/components/depot-code";
-import { DepotOwnerLine } from "@/components/holdings/ranked-depots-box";
+import { DepotCode, DepotOwnerLine } from "@/components/depot-code";
 import { depotCode } from "@/lib/holdings-map/depot-code";
 import { Link } from "@/i18n/navigation";
 import {

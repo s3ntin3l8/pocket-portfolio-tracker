@@ -10,14 +10,16 @@ import type { Portfolio, TrConnection, IbkrConnection } from "@portfolio/api-cli
 type ConnectionStatus = "connected" | "awaiting_2fa" | "expired" | "error" | "disconnected";
 
 /**
- * The state pill: a micro label in an inset outline, neutral in every state (colour means gain or
- * loss only, DESIGN.md "The Two Jobs Rule"). A state that needs the user's action is ink and
- * heavier, the others muted, so the pill still reads at a glance without colour.
+ * The state pill: a micro label, neutral in every state (colour means gain or loss only,
+ * DESIGN.md "The Two Jobs Rule"). Three steps tell the states apart without colour: a state that
+ * needs the user's action is ink in an outline, "connected" muted in an outline, and "not
+ * connected" muted with no outline (nothing is there).
  */
+const OUTLINE = "shadow-[inset_0_0_0_1px_var(--line-strong)]";
 const PILL_TONE: Record<"ok" | "pending" | "bad" | "idle", string> = {
-  ok: "text-muted-foreground",
-  pending: "text-foreground",
-  bad: "text-foreground",
+  ok: `text-muted-foreground ${OUTLINE}`,
+  pending: `text-foreground ${OUTLINE}`,
+  bad: `text-foreground ${OUTLINE}`,
   idle: "text-muted-foreground",
 };
 
@@ -53,7 +55,7 @@ function ConnectionCard({
       aside={
         pill && (
           <span
-            className={`shrink-0 rounded-pill px-2.5 py-0.5 text-micro font-semibold uppercase tracking-label shadow-[inset_0_0_0_1px_var(--line-strong)] ${PILL_TONE[pill.tone]}`}
+            className={`shrink-0 rounded-pill px-2.5 py-0.5 text-micro font-semibold uppercase tracking-label ${PILL_TONE[pill.tone]}`}
           >
             {pill.label}
           </span>
