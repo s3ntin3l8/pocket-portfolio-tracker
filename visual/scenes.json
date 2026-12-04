@@ -127,6 +127,48 @@
       "tags": ["check", "audit"]
     },
     {
+      "name": "holdings-depot",
+      "path": "/en/holdings?scope=p:063ebfed-e376-4a54-9e3f-8d12019f2b95",
+      "steps": [{ "waitFor": "role=region[name=\"Depot total\"]" }],
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-depot-id",
+      "path": "/id/holdings?scope=p:063ebfed-e376-4a54-9e3f-8d12019f2b95",
+      "steps": [{ "waitFor": "role=region[name=\"Total depot\"]" }],
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-depot-slim",
+      "path": "/en/holdings?scope=p:f626c7e3-b0d1-4458-a6fa-7b39309651ce",
+      "steps": [{ "waitFor": "role=region[name=\"Depot total\"]" }],
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-person",
+      "path": "/en/holdings?scope=h:a71f933a-eda9-4af8-ad0a-58d46060b3a3",
+      "steps": [{ "waitFor": "role=region[name=\"Person total\"]" }],
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-depot-tr-expired",
+      "path": "/en/holdings?scope=p:a9965551-4128-430a-a219-a1bbc59d5e94",
+      "steps": [{ "waitFor": "role=region[name=\"Depot total\"]" }],
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-empty",
+      "serial": true,
+      "path": "/en/holdings?state=empty",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-fx-missing",
+      "serial": true,
+      "path": "/en/holdings?scope=all",
+      "tags": ["check", "audit"]
+    },
+    {
       "name": "holdings-range",
       "path": "/en/holdings",
       "tags": ["presentation"],
@@ -474,6 +516,20 @@
           "waitFor": "role=heading[level=1][name=\"SBR015T2 Savings Bond\"]"
         }
       ]
+    },
+    {
+      "name": "instrument-income",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=link[name=\"MSFT\"] >> nth=0"
+        },
+        {
+          "waitFor": "role=region[name=\"Income from this position\"]"
+        }
+      ],
+      "target": "role=region[name=\"Income from this position\"]"
     },
     {
       "name": "add-chooser",

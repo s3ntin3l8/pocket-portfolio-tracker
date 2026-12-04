@@ -449,6 +449,30 @@ export interface TaxDistribution {
   remainingToDistribute: string;
   /** True when the depots' total allocation exceeds the cap; year-end Anlage KAP will reconcile. */
   overAllocated: boolean;
+  /**
+   * Every depot of the holder with how much of its own FSA its own bookings have used this
+   * year (the bank's view, docs/tax.md "Per-depot FSA usage"). Match rows by `portfolioId`;
+   * the order means nothing. On GET /networth/tax the `used` figures do NOT sum to
+   * `allowanceUsage.usedYtd` in general: the holder figure nets losses across depots against
+   * one cap. On GET /portfolios/:id/tax, `allowanceUsage` is the depot's own usage (in
+   * `currency`) and its own row here is the same figure in EUR. Optional only for responses
+   * that predate the field.
+   */
+  depots?: TaxDistributionDepot[];
+}
+
+/** One depot's Freistellungsauftrag usage. All amounts are EUR decimal strings, like the rest
+ *  of {@link TaxDistribution}. */
+export interface TaxDistributionDepot {
+  portfolioId: string;
+  /** The depot's allocation (`Portfolio.taxAllowanceAnnual`; "0.00" when unset). */
+  allocated: string;
+  /** How much of it the depot's own gains, income and Vorabpauschale have used: at most
+   *  `allocated`. null when there is no EUR rate (EUR is then in `fxMissingCurrencies`). */
+  used: string | null;
+  /** What the depot's own bookings count beyond its allocation, on which its bank withholds
+   *  tax. Above zero means the depot is over its allocation. null without an EUR rate. */
+  taxableExcess: string | null;
 }
 
 /** Response from GET /portfolios/:id/tax */
@@ -595,7 +619,13 @@ export interface IdIncomeRow {
   /** The instrument's symbol; for cash income a readable English label ("Cash interest · EUR"). */
   symbol: string;
   /** Cash income only (no paying instrument): its type and the currency it was paid in. */
-  cashSource?: { type: "dividend" | "coupon" | "interest"; currency: string } | null;
+  cashSource?: {
+    type: "dividend" | "coupon" | "interest";
+    currency: string;
+    /** The paying portfolio's id; cash rows are split per portfolio. Optional only for
+     *  responses that predate the field. */
+    portfolioId?: string | null;
+  } | null;
   currency: string;
   category: IdIncomeCategory;
   /** The rate applied (decimal string, "0.10"): the category's final rate, "0" when

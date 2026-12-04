@@ -16,7 +16,7 @@ on:
       - ".github/workflows/visual.yml"
   # Every commit on main renders once and caches that render as the base, so a pull request branching from it renders
   # only its own side. No `paths:` filter here: a pull request's merge base can be any main commit. A main run compares
-  # the commit with itself, so its report and health verdict say nothing: it is only there to fill the cache.
+  # the commit with its parent (drift-check), fills the cache and publishes the main report.
   push:
     branches: [main]
 
@@ -29,10 +29,18 @@ concurrency:
 jobs:
   visual-check:
     if: ${{ github.event_name == 'push' || github.event.pull_request.draft == false }}
+    # The shared workflow's publish job (report pages on GitHub Pages) needs contents and pages write; the job
+    # that runs the PR's code keeps a read-only token.
     permissions:
-      contents: read
+      contents: write
+      pages: write
       pull-requests: write
     uses: s3ntin3l8/.github/.github/workflows/visual-check.yml@main
     with:
+      # Each push to main is checked against its parent: a change the merged PR did not show is drift.
+      drift-check: true
+      # drift-check needs the base cache; explicit so that turning it off cannot drop drift silently.
+      base-cache: true
+      pages: true
       node-version: "26"
       timeout-minutes: 45

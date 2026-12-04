@@ -289,7 +289,8 @@ wider screens.
   button in the centre. Switches become native select pickers so the system picker opens.
 
 The right panel ranks one level below the current scope: household shows depots, one person
-shows that person's depots with their positions, one depot shows its positions. A box that
+shows that person's depots with their positions (nested only up to three depots; with more, the
+panel ranks the depots alone so it does not repeat the positions list), one depot shows its positions. A box that
 would hold a single row (one person, one currency, one asset type) is left out. With one or
 two positions there is no right panel and the map is a slim band.
 

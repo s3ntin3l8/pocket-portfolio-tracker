@@ -582,7 +582,7 @@ describe("Indonesian income tax — a rate per income type, foreign income kept 
     withheldAtSource: boolean;
     taxBasis: string | null;
     foreignTaxWithheld: string | null;
-    cashSource?: { type: string; currency: string };
+    cashSource?: { type: string; currency: string; portfolioId?: string };
   };
 
   /** One IDR portfolio with a mixed 2025: an IDX dividend, two IDR bond coupons (one with
@@ -843,6 +843,68 @@ describe("Indonesian income tax — cash interest follows the portfolio's countr
     expect(res.statusCode).toBe(200);
     return res.json().indonesianFinalTax as { incomeByCategory: Cat[] };
   };
+
+  it("splits cash interest per paying portfolio on /networth/tax, by id only", async () => {
+    // Two Indonesian banks paying IDR interest: two rows, each with its portfolio's id (and no
+    // name); the category and the category total are what they were as one row.
+    const t = await token("tax-id-cash-per-depot");
+    await setTaxRegime(t, "ID");
+    const holderId = await createHolder(t, { name: "Per Depot Holder" });
+    const mk = (name: string) =>
+      createPortfolio(t, { name, baseCurrency: "IDR", accountHolderId: holderId, country: "ID" });
+    const bankA = await mk("Bank A savings");
+    const bankB = await mk("Bank B savings");
+    for (const [pid, price] of [
+      [bankA, "100000"],
+      [bankB, "50000"],
+    ] as const) {
+      await seedTransaction(app, pid, auth(t), {
+        type: "interest",
+        quantity: "0",
+        price,
+        currency: "IDR",
+        executedAt: "2025-06-30T00:00:00.000Z",
+      });
+    }
+    const res = await app.inject({
+      method: "GET",
+      url: "/networth/tax?year=2025",
+      headers: auth(t),
+    });
+    expect(res.statusCode).toBe(200);
+    const [entry] = res.json() as {
+      indonesianFinalTax: {
+        income: { symbol: string; category: string; gross: string; cashSource?: unknown }[];
+        incomeByCategory: Cat[];
+      };
+    }[];
+    const id = entry!.indonesianFinalTax;
+    const cash = id.income.filter((r) => r.cashSource);
+    expect(cash).toHaveLength(2);
+    expect(cash).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          category: "deposit_interest",
+          gross: "100000.00",
+          cashSource: { type: "interest", currency: "IDR", portfolioId: bankA },
+        }),
+        expect.objectContaining({
+          category: "deposit_interest",
+          gross: "50000.00",
+          cashSource: { type: "interest", currency: "IDR", portfolioId: bankB },
+        }),
+      ]),
+    );
+    // Balance unknown (no cash movements) -> the full 20% on both, as before the split.
+    expect(id.incomeByCategory).toEqual([
+      expect.objectContaining({
+        category: "deposit_interest",
+        gross: "150000.00",
+        tax: "30000.00",
+      }),
+    ]);
+    expect(JSON.stringify(id)).not.toContain("Bank A");
+  });
 
   it("taxes USD interest at an Indonesian bank as 20% final bank interest", async () => {
     const { t, idBank } = await seedCountries("tax-id-country-1");

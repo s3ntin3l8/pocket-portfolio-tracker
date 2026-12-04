@@ -4,6 +4,7 @@ import { accountHolders, portfolios, users, userPreferences } from "@portfolio/d
 import type { TradeLog } from "@portfolio/core";
 import {
   allowanceUsageYTD,
+  depotAllowanceUsage,
   effectiveCapitalGainsTaxRate,
   harvestSuggestions,
   mergeTradeLogs,
@@ -49,6 +50,7 @@ import {
   carryForwardAppliesToDepot,
   convertLossCarryForward,
   eurTaxAmountsIn,
+  eurTaxRoundTrip,
   lossCarryForwardFor,
   restOfYearForecastGross,
   buildTfRates,
@@ -101,6 +103,14 @@ export function registerTaxRoutes(app: FastifyInstance) {
         churchTax: boolean | null;
       } | null = null;
       let totalAllocatedForHolder = toDecimalSafe(portfolio.taxAllowanceAnnual);
+      // Every depot of the holder (only this one without a holder), for the per-depot FSA usage.
+      let siblings: { id: string; taxAllowanceAnnual: string | null; cashCounted: boolean }[] = [
+        {
+          id: portfolioId,
+          taxAllowanceAnnual: portfolio.taxAllowanceAnnual,
+          cashCounted: portfolio.cashCounted,
+        },
+      ];
       let lossCarryForwardInput: { stock?: string; general?: string } | undefined;
       let carryForwardApplied = false;
 
@@ -116,7 +126,11 @@ export function registerTaxRoutes(app: FastifyInstance) {
             .where(and(eq(accountHolders.id, holderId), eq(accountHolders.userId, id)))
             .limit(1),
           app.db
-            .select({ taxAllowanceAnnual: portfolios.taxAllowanceAnnual })
+            .select({
+              id: portfolios.id,
+              taxAllowanceAnnual: portfolios.taxAllowanceAnnual,
+              cashCounted: portfolios.cashCounted,
+            })
             .from(portfolios)
             .where(and(eq(portfolios.userId, id), eq(portfolios.accountHolderId, holderId))),
           lossCarryForwardFor(app, holderId, year),
@@ -124,6 +138,7 @@ export function registerTaxRoutes(app: FastifyInstance) {
         const [holder] = holderResult;
         if (holder) holderProfile = holder;
 
+        siblings = siblingRows;
         totalAllocatedForHolder = siblingRows.reduce(
           (sum, p) => sum.plus(toDecimalSafe(p.taxAllowanceAnnual)),
           new Decimal(0),
@@ -205,7 +220,7 @@ export function registerTaxRoutes(app: FastifyInstance) {
       // uses. Computed BEFORE the German forecast / tf-rates / allowance work below — those
       // are wasted cycles for ID.
       if (regime === "ID") {
-        const incomeSources = [{ coreTxns, portfolioCountry: portfolio.country }];
+        const incomeSources = [{ portfolioId, coreTxns, portfolioCountry: portfolio.country }];
         const fxProvider = isReadOnlyPat(request) ? null : undefined;
         const idTax = computeIndonesianFinalTaxFromTradeLog({
           tradeLog,
@@ -297,6 +312,70 @@ export function registerTaxRoutes(app: FastifyInstance) {
         usage,
       });
 
+      // Per-depot FSA usage for every depot of the holder (docs/tax.md): each depot's own
+      // trade log against its own allocation, in this portfolio's currency like the rest of the
+      // response. A sibling's log comes from the same cached valuation/trade-log path, built in
+      // this portfolio's currency: it matches the sibling's own `/portfolios/:id/tax` figure when
+      // the two base currencies match (otherwise up to cross-rate differences).
+      const depotLogs = await mapPool(siblings, PORTFOLIO_VALUATION_CONCURRENCY, async (s) => {
+        if (s.id === portfolioId) {
+          return { portfolioId, allocated: s.taxAllowanceAnnual, tradeLog, metaById };
+        }
+        const v = await loadValuation(
+          app,
+          s.id,
+          portfolio.baseCurrency,
+          costBasisMode,
+          s.cashCounted,
+        );
+        const log = await getCachedFifoTradeLog(
+          derivationCacheKey(s.id, portfolio.baseCurrency, costBasisMode, s.cashCounted),
+          v.coreTxns,
+          v.prices,
+          portfolio.baseCurrency,
+          v.metaById,
+          v.corporateActions,
+          v.fxRates,
+          Date.now(),
+          () =>
+            loadEstimatedVorabRows(
+              app.db,
+              v.coreTxns,
+              v.corporateActions,
+              v.metaById,
+              new Date(),
+              app.log,
+            ),
+        );
+        return {
+          portfolioId: s.id,
+          allocated: s.taxAllowanceAnnual,
+          tradeLog: log,
+          metaById: v.metaById,
+        };
+      });
+      const depotMeta = new Map<string, InstrumentMeta>();
+      for (const d of depotLogs) for (const [k, m] of d.metaById) depotMeta.set(k, m);
+      const depots = depotAllowanceUsage({
+        depots: depotLogs.map(({ portfolioId: pid, allocated, tradeLog: log }) => ({
+          portfolioId: pid,
+          allocated,
+          tradeLog: log,
+        })),
+        tfRates: buildTfRates(
+          depotLogs.flatMap((d) => d.tradeLog.trades),
+          depotMeta,
+        ),
+        assetClasses: Object.fromEntries(
+          [...depotMeta.entries()].map(([iid, m]) => [iid, m.assetClass]),
+        ),
+        year,
+        ...(carryForwardApplied
+          ? { lossCarryForward: convertLossCarryForward(lossCarryForwardInput, toLog) }
+          : {}),
+        fx: eurTaxRoundTrip(toLog),
+      });
+
       return {
         year,
         regime: "DE" as const,
@@ -314,6 +393,7 @@ export function registerTaxRoutes(app: FastifyInstance) {
           totalAllocated: totalAllocatedForHolder.toFixed(2),
           remainingToDistribute: remainingToDistribute.toFixed(2),
           overAllocated,
+          depots,
         },
       };
     },
@@ -502,6 +582,8 @@ export function registerTaxRoutes(app: FastifyInstance) {
                 : restOfYearForecastGross(app, coreTxns, summary, display, year, now);
             const forecast = await pfForecast;
             return {
+              portfolioId: p.id,
+              allocated: p.taxAllowanceAnnual,
               log,
               metaById,
               coreTxns,
@@ -547,6 +629,7 @@ export function registerTaxRoutes(app: FastifyInstance) {
             // its Rp7.5M exemption judged by its own portfolio's balance (one portfolio =
             // one bank).
             const incomeSources = perPortfolio.map((p) => ({
+              portfolioId: p.portfolioId,
               coreTxns: p.coreTxns,
               portfolioCountry: p.portfolioCountry,
             }));
@@ -631,6 +714,22 @@ export function registerTaxRoutes(app: FastifyInstance) {
               tfRates,
             ),
           });
+          // Per-depot FSA usage (docs/tax.md): each depot's own trade log against its own
+          // allocation. The holder's carry-forward reaches a depot only when it is the only one.
+          const depots = depotAllowanceUsage({
+            depots: perPortfolio.map((p) => ({
+              portfolioId: p.portfolioId,
+              allocated: p.allocated,
+              tradeLog: p.log,
+            })),
+            tfRates,
+            assetClasses,
+            year,
+            ...(carryForwardAppliesToDepot(pfs.length) && lossCarryForward
+              ? { lossCarryForward }
+              : {}),
+            fx: eurTaxRoundTrip(toLog),
+          });
           const suggestions = harvestSuggestions({
             tradeLog: mergedLog,
             tfRates,
@@ -665,6 +764,7 @@ export function registerTaxRoutes(app: FastifyInstance) {
               totalAllocated: totalAllocated.toFixed(2),
               remainingToDistribute: remainingToDistribute.toFixed(2),
               overAllocated,
+              depots,
             },
           };
         },
