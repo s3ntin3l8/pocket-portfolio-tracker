@@ -211,7 +211,7 @@ export function TaxReportsInbox({
         onChange={setPortfolioId}
         ariaLabel={t("portfolioPicker")}
         depotCodes={depotCodes.size > 0 ? depotCodes : undefined}
-        triggerClassName="h-hit rounded-pill bg-transparent px-4 text-body-sm font-medium shadow-[inset_0_0_0_1px_var(--line-strong)]!"
+        triggerClassName="h-hit min-w-0 rounded-pill bg-transparent px-4 text-body-sm font-medium shadow-[inset_0_0_0_1px_var(--line-strong)]!"
       />
     ) : null;
 
@@ -248,7 +248,9 @@ export function TaxReportsInbox({
           title={t("emptyTitle")}
           description={t("emptyBody")}
           action={
-            <div className="flex flex-wrap items-center justify-center gap-3">
+            // Full width so the picker's `max-w-full` has a width to hold to: a coded depot
+            // label (code, name, owner, country) is longer than a phone's column.
+            <div className="flex w-full min-w-0 flex-wrap items-center justify-center gap-3">
               {portfolioPicker}
               {uploadButton}
             </div>
@@ -260,7 +262,7 @@ export function TaxReportsInbox({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
         {portfolioPicker}
         {uploadButton}
       </div>
