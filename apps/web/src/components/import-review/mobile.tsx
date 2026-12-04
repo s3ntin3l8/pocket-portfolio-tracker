@@ -99,6 +99,8 @@ function DraftCard({
   const pct = Math.round(draft.confidence * 100);
   const kind = draft.likelyDuplicate?.kind;
 
+  // A match note (duplicate or enrichment) and the cost-basis notice are independent: a transfer
+  // can be both, and the desktop row shows both, so the card does too.
   let note: React.ReactNode = null;
   if (kind === "duplicate") {
     note = (
@@ -118,8 +120,10 @@ function DraftCard({
         selected={selected}
       />
     );
-  } else if (wantsCostBasisInput(draft) && (missingCostBasis(draft) || onUpdate)) {
-    note = (
+  }
+  let costNote: React.ReactNode = null;
+  if (wantsCostBasisInput(draft) && (missingCostBasis(draft) || onUpdate)) {
+    costNote = (
       <Note
         warn={missingCostBasis(draft)}
         icon={<AlertTriangle className="text-warning" />}
@@ -194,6 +198,7 @@ function DraftCard({
         <Fact label={t("review.columns.assetClass")}>{classLabel(draft.assetClass) || "—"}</Fact>
       </dl>
       {note}
+      {costNote}
       {draft.isin || draft.wkn ? (
         <span className="tabular pointer-events-none col-span-2 col-start-2 mt-1.5 truncate text-body-sm text-muted-foreground">
           {[draft.isin, draft.wkn].filter(Boolean).join(" · ")}

@@ -149,7 +149,9 @@ export function ImportReview({
       if (assetClassFilter.size && !assetClassFilter.has(d.assetClass)) return false;
       if (actionFilter.size && !actionFilter.has(d.action)) return false;
       if (needsReviewOnly && d.confidence >= LOW_CONFIDENCE_THRESHOLD) return false;
-      if (q && !(d.name ?? "").toLowerCase().includes(q)) return false;
+      // Everything the row shows to name the draft: symbol, name, ISIN, WKN.
+      if (q && ![d.ticker, d.name, d.isin, d.wkn].some((v) => (v ?? "").toLowerCase().includes(q)))
+        return false;
       return true;
     });
     return sort(filtered);

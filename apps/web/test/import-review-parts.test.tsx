@@ -45,6 +45,19 @@ describe("confirmOutcome", () => {
     });
   });
 
+  it("does not count a duplicate that Confirm leaves out as blocking or needing attention", () => {
+    const outcome = confirmOutcome([
+      {
+        ...base,
+        action: "transfer_in",
+        price: "0",
+        confidence: 0.5,
+        likelyDuplicate: { kind: "duplicate", source: "csv", executedAt: "2026-02-01" },
+      },
+    ]);
+    expect(outcome).toMatchObject({ duplicates: 1, costBasis: 0, lowConfidence: 0, attention: 0 });
+  });
+
   it("stops counting a transfer once its cost basis is in", () => {
     expect(confirmOutcome([{ ...base, action: "transfer_in", price: "95.20" }]).costBasis).toBe(0);
   });

@@ -153,6 +153,21 @@ describe("ImportReview", () => {
     expect(table().getByText("Antam Gold")).toBeInTheDocument();
   });
 
+  it("searches the symbol, ISIN and WKN too", () => {
+    renderReview([
+      { ...DRAFTS[0]!, ticker: "ANTM", isin: "ID1000106800" },
+      { ...DRAFTS[1]!, wkn: "865985" },
+      DRAFTS[2]!,
+    ]);
+    const search = screen.getByLabelText(tr.filters.search);
+    fireEvent.change(search, { target: { value: "antm" } });
+    expect(table().getByText("Antam Gold")).toBeInTheDocument();
+    expect(table().queryByText("Apple Inc")).not.toBeInTheDocument();
+    fireEvent.change(search, { target: { value: "865985" } });
+    expect(table().getByText("Apple Inc")).toBeInTheDocument();
+    expect(table().queryByText("Antam Gold")).not.toBeInTheDocument();
+  });
+
   it("confirm-selected passes the right uid even while a filter hides other rows", () => {
     const { onConfirm } = renderReview();
     fireEvent.click(table().getByLabelText(`${tr.selectRow}: FR Bond`));
@@ -472,6 +487,19 @@ describe("ImportReview — inbound transfer without cost basis (audit B4)", () =
         /Enter the cost basis of 1 transfer first: until then Confirm is refused\./,
       ),
     ).toBeInTheDocument();
+  });
+
+  it("a card that is also a match still offers the cost-basis field", () => {
+    const { onUpdate } = renderReview([
+      ...DRAFTS,
+      {
+        ...XFER,
+        likelyDuplicate: { kind: "enrichment", source: "pdf", executedAt: "2026-02-04" },
+      },
+    ]);
+    expect(cards().getByText("Enriches existing · PDF · 4 Feb")).toBeInTheDocument();
+    fireEvent.change(cards().getByLabelText(tr.costBasisLabel), { target: { value: "7" } });
+    expect(onUpdate).toHaveBeenCalledWith("x", { price: "7" });
   });
 
   it("drops the flag once a positive cost basis is set, but keeps the input editable", () => {

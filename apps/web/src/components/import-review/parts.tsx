@@ -40,7 +40,8 @@ export function isLowConfidence(d: Pick<ImportDraft, "confidence">): boolean {
  * What Confirm does with the drafts (the same predicate `useImportConfirm` sends): a plain
  * duplicate is left out, an enrichment is folded into the existing transaction, everything
  * else is added. A transfer without its cost basis is added too, but only once the price is in:
- * until then the server refuses the whole confirm.
+ * until then the server refuses the whole confirm. Cost basis and attention count only the drafts
+ * Confirm sends, so a skipped duplicate never claims to block it.
  */
 export function confirmOutcome(drafts: readonly ImportDraft[]) {
   let added = 0;
@@ -51,8 +52,12 @@ export function confirmOutcome(drafts: readonly ImportDraft[]) {
   let attention = 0;
   for (const d of drafts) {
     const kind = d.likelyDuplicate?.kind;
-    if (kind === "duplicate") duplicates++;
-    else if (kind === "enrichment") enrichments++;
+    // A plain duplicate is not sent, so it can neither block Confirm nor need attention.
+    if (kind === "duplicate") {
+      duplicates++;
+      continue;
+    }
+    if (kind === "enrichment") enrichments++;
     else added++;
     const cb = missingCostBasis(d);
     const low = isLowConfidence(d);
