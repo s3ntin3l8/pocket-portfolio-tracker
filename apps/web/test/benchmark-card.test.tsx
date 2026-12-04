@@ -204,4 +204,27 @@ describe("BenchmarkCard", () => {
       expect(screen.getByText(/Add at least one benchmark/i)).toBeInTheDocument();
     });
   });
+
+  it("shows the portfolio's and the benchmark's cumulative legs, toned, under the caption naming their window", () => {
+    renderCard({
+      symbol: "^GSPC",
+      activeReturn: "-0.5913",
+      portfolioReturn: "0.716",
+      benchmarkReturn: "1.3073",
+      trackingError: "0.13",
+      correlation: "0.75",
+      since: "2021-01-14",
+    });
+    expect(screen.getByText("Portfolio TWR")).toBeInTheDocument();
+    expect(screen.getByText("S&P 500 TWR")).toBeInTheDocument();
+    expect(screen.getByText("+71.60%")).toHaveClass("text-success");
+    expect(screen.getByText("+130.73%")).toHaveClass("text-success");
+    // The window is named once, by the caption the legs sit under.
+    expect(screen.getByText("Active return · cumulative since Jan 2021")).toBeInTheDocument();
+  });
+
+  it("leaves the legs out when an older API omits them", () => {
+    renderCard({ symbol: "^GSPC", activeReturn: "0.01", trackingError: "0.1", correlation: "0.5" });
+    expect(screen.queryByText("Portfolio TWR")).toBeNull();
+  });
 });

@@ -254,7 +254,8 @@
       "smallPeakNote": "The figure is time-weighted, so a small early position can set the peak.",
       "insufficientData": "Insufficient data",
       "titleRisk": "Drawdown and risk",
-      "max": "Max drawdown"
+      "max": "Max drawdown",
+      "underwater": "Drawdown from the running high over time, deepest {pct}"
     },
     "volatility": {
       "title": "Volatility & Risk",
@@ -269,7 +270,9 @@
       "worstRun": "Worst run",
       "bestMonth": "Best month",
       "worstMonth": "Worst month",
-      "positiveMonths": "{pct}% positive months ({pos}/{total})"
+      "positiveMonths": "{pct}% positive months ({pos}/{total})",
+      "heatmap": "Monthly time-weighted return, green gain, red loss",
+      "basis": "monthly time-weighted return"
     },
     "yearlyReturns": {
       "title": "Per-year returns",
@@ -300,7 +303,9 @@
       "setBenchmark": "Set benchmark",
       "setBenchmarkHint": "Choose a benchmark to compare your portfolio against.",
       "noBenchmarks": "Add at least one benchmark to compare against.",
-      "othersNote": "{symbols} is compared year by year in Per-year returns."
+      "othersNote": "{symbols} is compared year by year in Per-year returns.",
+      "portfolioLeg": "Portfolio TWR",
+      "benchmarkLeg": "{symbol} TWR"
     },
     "concentrationTrend": {
       "title": "Concentration trend",
@@ -1575,7 +1580,10 @@
     "integrityAbstain_currency_mismatch": "the pages report in different currencies",
     "integrityAbstain_not_available": "figure not available",
     "integrityAbstain_foreign_currency": "a portfolio is not in your display currency",
-    "integrityAbstain_history_not_collected": "history was not collected"
+    "integrityAbstain_history_not_collected": "history was not collected",
+    "integrityRule_DRAWDOWN_UNDERWATER": "The drawdown chart should reach the max drawdown at its lowest point and end at the current drawdown.",
+    "integrityRule_BENCHMARK_LEGS": "The active return should equal the portfolio's return minus the benchmark's.",
+    "integrityRule_STREAK_MONTHS": "The monthly returns should match the streaks, the best and worst month and the count of positive months."
   },
   "Holdings": {
     "title": "Holdings",

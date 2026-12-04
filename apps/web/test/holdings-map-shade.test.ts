@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   SHADE_CLASS,
   costGainPct,
+  monthShade,
   shadeFor,
   type Shade,
   type ShadeBasis,
@@ -147,5 +148,29 @@ describe("SHADE_CLASS", () => {
     for (const [shade, cls] of Object.entries(SHADE_CLASS)) {
       expect(cls).toBe(`bg-heat-${shade}`);
     }
+  });
+});
+
+describe("monthShade", () => {
+  it("steps a month's return on the monthly scale, from a fraction", () => {
+    expect(monthShade("0.003")).toBe("gain-1");
+    expect(monthShade("0.015")).toBe("gain-2");
+    expect(monthShade("0.03")).toBe("gain-3");
+    expect(monthShade("0.05")).toBe("gain-4");
+    expect(monthShade("0.12")).toBe("gain-5");
+    expect(monthShade("-0.005")).toBe("loss-1");
+    expect(monthShade("-0.02")).toBe("loss-2");
+    expect(monthShade("-0.04")).toBe("loss-3");
+  });
+
+  it("counts a zero month as a gain, as the API's positive-months count does", () => {
+    expect(monthShade("0")).toBe("gain-1");
+    expect(monthShade("0.00001")).toBe("gain-1");
+    expect(monthShade("-0.00004")).toBe("loss-1");
+  });
+
+  it("is null for no figure", () => {
+    expect(monthShade("")).toBeNull();
+    expect(monthShade("x")).toBeNull();
   });
 });
