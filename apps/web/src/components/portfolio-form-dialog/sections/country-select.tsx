@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { COUNTRY_CODES } from "@portfolio/schema";
 import { Label } from "@/components/ui/label";
@@ -29,6 +29,13 @@ export function countryOptions(locale: string, current: string): { code: string;
   return withCurrent(options, current);
 }
 
+const noopSubscribe = () => () => {};
+
+/** Every code as its own name, in list order: identical on the server and in the browser. */
+export function bareCodeOptions(): { code: string; name: string }[] {
+  return COUNTRY_CODES.map((code) => ({ code, name: code }));
+}
+
 /** `options` plus `current` at the end when it is set and not already listed. */
 function withCurrent(
   options: { code: string; name: string }[],
@@ -50,8 +57,19 @@ export function CountrySelect({
 }) {
   const t = useTranslations("PortfolioForm");
   const locale = useLocale();
+  // Country names come from the runtime's ICU data, which differs between Node (the server
+  // render) and the browser, so localized names would not hydrate. Server render and first
+  // client render list the bare codes; the names follow once mounted.
+  const mounted = useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
   // Localize and sort once per locale; a selection only re-checks the out-of-list case.
-  const localized = useMemo(() => countryOptions(locale, ""), [locale]);
+  const localized = useMemo(
+    () => (mounted ? countryOptions(locale, "") : bareCodeOptions()),
+    [locale, mounted],
+  );
   const options = withCurrent(localized, value);
   const hintId = `${id}-hint`;
 
