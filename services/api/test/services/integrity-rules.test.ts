@@ -71,6 +71,7 @@ function bodies(): IntegrityBodies {
       drawdown: {
         maxDrawdownPct: "-0.2",
         currentDrawdownPct: "-0.01",
+        troughDate: "2026-02-17",
         underwater: [
           { date: "2026-01-31", pct: "0" },
           { date: "2026-02-17", pct: "-0.2" },
@@ -553,8 +554,12 @@ describe("integrity rules", () => {
       (p) => p.date !== "2026-02-17",
     );
     const f = checkIntegrity(b).filter((x) => x.rule === "DRAWDOWN_UNDERWATER");
-    expect(f).toHaveLength(1);
-    expect(f[0]).toMatchObject({ expected: "-0.2", actual: "-0.1" });
+    // Both the depth and the day are wrong now.
+    expect(f.map((x) => x.message)).toEqual([
+      "insights underwater minimum is not on troughDate",
+      "insights underwater minimum differs from maxDrawdownPct",
+    ]);
+    expect(f[1]).toMatchObject({ expected: "-0.2", actual: "-0.1" });
   });
 
   it("DRAWDOWN_UNDERWATER: the curve's last point must be currentDrawdownPct", () => {
@@ -564,12 +569,50 @@ describe("integrity rules", () => {
     expect(f?.message).toContain("last point");
   });
 
-  it("DRAWDOWN_UNDERWATER: an empty curve goes with a zero drawdown", () => {
+  it("DRAWDOWN_UNDERWATER: the curve's minimum must sit on troughDate", () => {
+    const b = bodies();
+    // Same depth, wrong day: the trough was sampled away and a later month end reads −0.2.
+    b.insights!.drawdown.underwater = [
+      { date: "2026-01-31", pct: "0" },
+      { date: "2026-02-28", pct: "-0.2" },
+      { date: "2026-04-15", pct: "-0.01" },
+    ];
+    const f = checkIntegrity(b).filter((x) => x.rule === "DRAWDOWN_UNDERWATER");
+    expect(f).toHaveLength(1);
+    expect(f[0]).toMatchObject({ expected: "2026-02-17", actual: "2026-02-28" });
+  });
+
+  it("DRAWDOWN_UNDERWATER: an empty curve is not measured, unless the figure has a drawdown", () => {
     const b = bodies();
     b.insights!.drawdown = { maxDrawdownPct: "0", currentDrawdownPct: "0", underwater: [] };
-    expect(rules(b)).not.toContain("DRAWDOWN_UNDERWATER");
+    const { findings, abstentions } = runIntegrity(b);
+    expect(findings.map((f) => f.rule)).not.toContain("DRAWDOWN_UNDERWATER");
+    expect(abstentions).toContainEqual({
+      rule: "DRAWDOWN_UNDERWATER",
+      scope: "networth",
+      reason: "not_available",
+    });
     b.insights!.drawdown.maxDrawdownPct = "-0.1";
     expect(rules(b)).toContain("DRAWDOWN_UNDERWATER");
+  });
+
+  it("STREAK_MONTHS: no months at all is not measured, not a pass", () => {
+    const b = bodies();
+    b.insights!.streaks = {
+      positiveMonths: 0,
+      negativeMonths: 0,
+      totalMonths: 0,
+      bestMonth: null,
+      worstMonth: null,
+      months: [],
+    };
+    const { findings, abstentions } = runIntegrity(b);
+    expect(findings).toEqual([]);
+    expect(abstentions).toContainEqual({
+      rule: "STREAK_MONTHS",
+      scope: "networth",
+      reason: "not_available",
+    });
   });
 
   it("BENCHMARK_LEGS: activeReturn must be portfolioReturn − benchmarkReturn", () => {

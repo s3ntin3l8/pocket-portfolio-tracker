@@ -147,7 +147,7 @@ describe("streakAnalysis", () => {
       { month: "2026-04", returnPct: "0.5" },
     ]);
     expect(result.months).toHaveLength(result.totalMonths);
-    // The best and worst month are entries of the series, verbatim.
+    // The best and worst month match an entry: the same month (`date` there, `month` here) and return.
     expect(result.months).toContainEqual({
       month: result.bestMonth!.date,
       returnPct: result.bestMonth!.returnPct,

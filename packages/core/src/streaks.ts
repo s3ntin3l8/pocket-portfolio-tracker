@@ -24,7 +24,8 @@ export interface StreakResult {
   totalMonths: number;
   /**
    * Every calendar month's return, oldest first: the month-end series the figures above are
-   * computed from (`totalMonths` entries; `bestMonth`/`worstMonth` are two of them, verbatim).
+   * computed from (`totalMonths` entries). `bestMonth`/`worstMonth` match two of them: the same
+   * month (their `date` is the entry's `month`) and the same return string.
    * A fraction (`"0.0123"` = +1.23%), each month measured from the previous month's last point,
    * so the first month of the series (no previous month end) has no entry.
    */

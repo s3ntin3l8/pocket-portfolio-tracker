@@ -154,6 +154,7 @@ export interface InsightsBody {
   drawdown: {
     maxDrawdownPct: string;
     currentDrawdownPct: string;
+    troughDate?: string | null;
     /** Absent from an API that predates it. */
     underwater?: { date: string; pct: string }[];
   };
@@ -764,10 +765,32 @@ export function checkDrawdownUnderwater(b: IntegrityBodies, skip?: Skip): Findin
     skip?.("DRAWDOWN_UNDERWATER", "networth", "not_available");
     return [];
   }
+  const maxDd = new Decimal(dd.maxDrawdownPct);
+  // No curve and no drawdown: nothing was measured (no snapshots), so this is not a pass.
+  if (dd.underwater.length === 0 && maxDd.isZero()) {
+    skip?.("DRAWDOWN_UNDERWATER", "networth", "not_available");
+    return [];
+  }
   const pts = dd.underwater.map((p) => new Decimal(p.pct));
   const min = pts.reduce((a, x) => Decimal.min(a, x), new Decimal(0));
   const last = pts.at(-1) ?? new Decimal(0);
+  // The deepest point must be the trough itself, not the same depth on another day: the curve
+  // keeps the trough day, and maxDrawdown's trough is the first day that depth is reached.
+  const troughFindings: Finding[] = [];
+  const firstMin = dd.underwater.find((_, i) => pts[i]!.eq(min));
+  if (min.lt(0) && dd.troughDate && firstMin && firstMin.date !== dd.troughDate) {
+    troughFindings.push({
+      rule: "DRAWDOWN_UNDERWATER",
+      scope: "networth",
+      expected: dd.troughDate,
+      actual: firstMin.date,
+      diff: "n/a",
+      tolerance: "0",
+      message: "insights underwater minimum is not on troughDate",
+    });
+  }
   return [
+    ...troughFindings,
     ...compare(
       "DRAWDOWN_UNDERWATER",
       "networth",
@@ -806,11 +829,13 @@ export function checkBenchmarkLegs(b: IntegrityBodies, skip?: Skip): Finding[] {
 
 /**
  * The monthly series is the one the streak figures are computed from: one entry per counted
- * month, a non-negative month counted positive, and the best and worst month two of its entries.
+ * month, a non-negative month counted positive, and the best and worst month two of its entries
+ * (same month and return). No months at all (no snapshots, or a single month) is not a pass: the
+ * rule skips it as not measured.
  */
 export function checkStreakMonths(b: IntegrityBodies, skip?: Skip): Finding[] {
   const st = b.insights?.streaks;
-  if (!st?.months) {
+  if (!st?.months || (st.months.length === 0 && st.totalMonths === 0)) {
     skip?.("STREAK_MONTHS", "networth", "not_available");
     return [];
   }

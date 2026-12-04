@@ -43,14 +43,16 @@ describe("GET /me/integrity", () => {
     // check does not do: that rule reports it skipped the data instead of counting as passed.
     // ... and since the per-portfolio series are not collected either, the ordering check says
     // so for each portfolio rather than silently covering only the aggregate series.
-    // The ledger stores no snapshots, so /insights has no benchmark box to reconcile: that rule
-    // says it compared nothing rather than passing.
+    // The ledger stores no snapshots, so /insights has no curve, no months and no benchmark box:
+    // its three rules say they compared nothing rather than passing.
     const ids = Object.values(l.portfolioIds);
-    expect(body.abstentions).toHaveLength(ids.length + 2);
+    expect(body.abstentions).toHaveLength(ids.length + 4);
     expect(body.abstentions).toEqual(
       expect.arrayContaining([
         { rule: "HISTORY_SUMS_PORTFOLIOS", scope: "networth", reason: "foreign_currency" },
+        { rule: "DRAWDOWN_UNDERWATER", scope: "networth", reason: "not_available" },
         { rule: "BENCHMARK_LEGS", scope: "networth", reason: "not_available" },
+        { rule: "STREAK_MONTHS", scope: "networth", reason: "not_available" },
         ...ids.map((id) => ({
           rule: "HISTORY_ORDERED",
           scope: `portfolio:${id}`,
