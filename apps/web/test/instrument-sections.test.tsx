@@ -138,7 +138,7 @@ describe("Instrument sections", () => {
   it("open lots render in the cost currency, and not at all without lots", async () => {
     render(await InstrumentLotsSection({ id: "i1" }));
     expect(screen.getByTestId("lots")).toHaveTextContent("1|USD|no-total");
-    expect(screen.getByText(/^lotsCount/)).toBeInTheDocument();
+    expect(screen.getByText("lotsCount 1 USD")).toBeInTheDocument();
     cleanup();
     // A US stock bought in EUR: lot costs are EUR even though the quote is USD.
     data.scopeOnce.mockResolvedValueOnce({
@@ -318,7 +318,7 @@ describe("Instrument sections", () => {
       { code: "reconciliation_gap", severity: "warning", scope: "portfolio" },
     ]);
     render(await InstrumentTransactionsSection({ id: "i1", filters }));
-    expect(screen.getByText(/^bannerError/)).toBeInTheDocument();
+    expect(screen.getByText("bannerError 1")).toBeInTheDocument();
     expect(txProps.last).toMatchObject({
       scopeCurrency: "EUR",
       showPortfolio: false,

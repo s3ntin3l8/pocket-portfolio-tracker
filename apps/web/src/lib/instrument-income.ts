@@ -24,9 +24,11 @@ export interface LastPayment {
 /**
  * The instrument's most recent income payment. Events are per transaction, so one payment
  * held in two depots is two rows on one date: each date's rows are summed. A reversal is a
- * negative row (often on the original date), so a day that nets to zero or less is not a
- * payment and the one before it is taken. A day that mixes currencies has no single honest
- * amount, so the row is left out rather than reaching further back.
+ * negative row; the TR CSV importer (the one that emits them) always dates it on the payment's
+ * own date, so that day nets to zero or less and the payment before it is taken. A negative day
+ * AFTER the latest payment (a manual correction, another source) cannot be attributed to one
+ * payment, so nothing is shown rather than a payment that may have been reversed. A day that
+ * mixes currencies has no single honest amount, so it is left out too.
  */
 export function lastPayment(
   events: readonly IncomeEvent[],
@@ -44,6 +46,8 @@ export function lastPayment(
     if (rows.some((e) => e.currency !== currency)) return null;
     const amount = rows.reduce((sum, e) => sum.add(e.amount), new Decimal(0));
     if (amount.gt(0)) return { date, amount: amount.toString(), currency };
+    // A later reversal that is not netted on its own payment's day: unattributable.
+    if (amount.lt(0)) return null;
   }
   return null;
 }

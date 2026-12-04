@@ -58,18 +58,29 @@ describe("lastPayment", () => {
     ).toEqual({ date: "2026-11-25", amount: "3.3", currency: "USD" });
   });
 
-  it("skips a day a reversal nets to zero or less, and takes the payment before it", () => {
+  it("skips a day a same-day reversal nets to zero, and takes the payment before it", () => {
     expect(
       lastPayment(
         [
           event({ date: "2026-08-01", amount: "3" }),
           event({ date: "2026-11-25", amount: "3.91" }),
           event({ date: "2026-11-25", amount: "-3.91" }),
-          event({ date: "2026-11-30", amount: "-1" }),
         ],
         "i1",
       ),
     ).toEqual({ date: "2026-08-01", amount: "3", currency: "USD" });
+  });
+
+  it("shows nothing when a reversal is dated after the latest payment", () => {
+    expect(
+      lastPayment(
+        [
+          event({ date: "2026-11-25", amount: "3.91" }),
+          event({ date: "2026-11-30", amount: "-3.91" }),
+        ],
+        "i1",
+      ),
+    ).toBeNull();
     expect(lastPayment([event({ amount: "-2" })], "i1")).toBeNull();
   });
 

@@ -476,6 +476,20 @@
       ]
     },
     {
+      "name": "instrument-income",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=link[name=\"MSFT\"] >> nth=0"
+        },
+        {
+          "waitFor": "role=region[name=\"Income from this position\"]"
+        }
+      ],
+      "target": "role=region[name=\"Income from this position\"]"
+    },
+    {
       "name": "add-chooser",
       "path": "/en/transactions",
       "tags": ["check", "audit"],
