@@ -25,7 +25,7 @@ describe("BackLink", () => {
     const link = screen.getByRole("link", { name: messages.A11y.back });
     expect(link).toHaveAttribute("href", "/reports");
     expect(link.className).toContain("size-hit");
-    expect(link.className).toContain("rounded-md");
+    expect(link.className).toContain("rounded-pill");
     // Shown at every width: the top bar carries no back chevron.
     expect(link.className).not.toContain("md:hidden");
   });

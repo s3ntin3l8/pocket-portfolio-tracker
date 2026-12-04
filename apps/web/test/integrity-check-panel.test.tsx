@@ -170,11 +170,12 @@ describe("IntegrityCheckPanel", () => {
       expect(container.querySelector(".text-success")).toBeNull();
     });
 
-    it("shows the green shield only when nothing was skipped", async () => {
+    it("shows the shield only when nothing was skipped, in ink (no green)", async () => {
       const { container } = renderPanel(vi.fn(async () => report()));
       run();
       await screen.findByText(/No check found a mismatch/);
-      expect(container.querySelector(".text-success")).not.toBeNull();
+      expect(container.querySelector(".lucide-shield-check")).not.toBeNull();
+      expect(container.querySelector(".text-success")).toBeNull();
       expect(screen.queryByText(/not known to be consistent/)).not.toBeInTheDocument();
     });
 
@@ -182,7 +183,7 @@ describe("IntegrityCheckPanel", () => {
       const { container } = renderPanel(vi.fn(async () => report({ abstentions: undefined })));
       run();
       await screen.findByText(/No check found a mismatch/);
-      expect(container.querySelector(".text-success")).toBeNull();
+      expect(container.querySelector(".lucide-shield-check")).toBeNull();
       expect(screen.queryByText(/not known to be consistent/)).not.toBeInTheDocument();
     });
 

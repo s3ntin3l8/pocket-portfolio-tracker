@@ -47,13 +47,13 @@ export function IntegrityCheckPanel({ client }: { client: IntegrityCheckClient }
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">{t("integrityHint")}</p>
+      <p className="text-body-sm text-muted-foreground">{t("integrityHint")}</p>
 
       <div className="flex items-center gap-3">
         <Button onClick={run} disabled={state.status === "running"}>
           {state.status === "running" ? (
             <>
-              <Spinner className="mr-2 size-4" />
+              <Spinner className="size-4" />
               {t("integrityRunning")}
             </>
           ) : state.status === "idle" ? (
@@ -63,7 +63,7 @@ export function IntegrityCheckPanel({ client }: { client: IntegrityCheckClient }
           )}
         </Button>
         {state.status === "done" && (
-          <span className="text-xs text-muted-foreground">
+          <span className="text-body-sm text-muted-foreground">
             {t("integrityCheckedAt", { when: formatDateTime(state.report.checkedAt, locale) })}
           </span>
         )}
@@ -73,11 +73,12 @@ export function IntegrityCheckPanel({ client }: { client: IntegrityCheckClient }
         {state.status === "error" && <ErrorBanner>{t("integrityError")}</ErrorBanner>}
 
         {state.status === "done" && state.report.findings.length === 0 && (
-          <p className="flex items-center gap-2 text-sm">
-            {/* The green shield is only for "nothing found AND nothing skipped"; an older server
-                that does not report skips, or any skip, gets a neutral icon instead. */}
+          <p className="flex items-center gap-2 text-body">
+            {/* The shield is only for "nothing found AND nothing skipped"; an older server that does
+                not report skips, or any skip, gets the info icon instead. Ink, not green: colour
+                means gain or loss only (DESIGN.md). */}
             {state.report.abstentions?.length === 0 ? (
-              <ShieldCheck className="size-4 shrink-0 text-success" aria-hidden />
+              <ShieldCheck className="size-4 shrink-0 text-foreground" aria-hidden />
             ) : (
               <Info className="size-4 shrink-0 text-muted-foreground" aria-hidden />
             )}
@@ -90,21 +91,21 @@ export function IntegrityCheckPanel({ client }: { client: IntegrityCheckClient }
 
         {state.status === "done" && state.report.findings.length > 0 && (
           <>
-            <p className="text-sm font-bold">
+            <p className="text-body font-medium">
               {t("integrityFound", { count: state.report.findings.length })}
             </p>
-            <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border">
+            <ul className="divide-y divide-line border-y border-line">
               {state.report.findings.map((f, i) => (
-                <li key={`${f.rule}:${f.scope}:${i}`} className="space-y-1 px-4 py-3">
-                  <p className="text-sm font-bold">{ruleText(t, f)}</p>
-                  <p className="text-xs text-muted-foreground">
+                <li key={`${f.rule}:${f.scope}:${i}`} className="space-y-1 py-3">
+                  <p className="text-body font-medium">{ruleText(t, f)}</p>
+                  <p className="text-body-sm text-muted-foreground">
                     {scopeText(t, f.scope)}
                     <span className="mx-1.5" aria-hidden>
                       ·
                     </span>
                     <code>{f.rule}</code>
                   </p>
-                  <dl className="grid grid-cols-3 gap-2 text-xs">
+                  <dl className="grid grid-cols-3 gap-2 text-body-sm">
                     <Figure label={t("integrityExpected")} value={f.expected} />
                     <Figure label={t("integrityActual")} value={f.actual} />
                     <Figure label={t("integrityDiff")} value={f.diff} />
@@ -136,8 +137,8 @@ function Skipped({ t, abstentions }: { t: T; abstentions: IntegrityAbstention[] 
     groups.set(key, g);
   }
   return (
-    <div className="space-y-1 text-xs text-muted-foreground">
-      <p className="font-bold">{t("integrityNotCompared", { count: abstentions.length })}</p>
+    <div className="space-y-1 text-body-sm text-muted-foreground">
+      <p className="font-medium">{t("integrityNotCompared", { count: abstentions.length })}</p>
       <ul className="list-disc space-y-0.5 pl-5">
         {[...groups.values()].map((g) => (
           <li key={`${g.rule}|${g.reason}`}>
@@ -155,7 +156,7 @@ function Figure({ label, value }: { label: string; value: string }) {
     <div className="min-w-0">
       <dt className="text-muted-foreground">{label}</dt>
       {/* The API's own string, untouched: evidence is shown, not recomputed. */}
-      <dd className="truncate font-mono tabular-nums" title={value}>
+      <dd className="tabular truncate font-medium text-foreground" title={value}>
         {value}
       </dd>
     </div>

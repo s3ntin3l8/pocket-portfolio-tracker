@@ -42,7 +42,7 @@ export function InstrumentPicker({
     <div className="space-y-1.5">
       <Label>{label}</Label>
       {selected ? (
-        <div className="flex items-center justify-between rounded-md bg-muted px-3 py-2 text-sm">
+        <div className="flex items-center justify-between rounded-tile bg-muted px-3 py-2 text-body-sm">
           <span>
             <span className="font-medium">{selected.symbol}</span>
             <span className="ml-2 text-muted-foreground">{selected.name}</span>
@@ -66,7 +66,7 @@ export function InstrumentPicker({
             aria-label={label}
           />
           {results.length > 0 && (
-            <ul className="divide-y divide-border rounded-md border border-border">
+            <ul className="divide-y divide-line rounded-tile shadow-[inset_0_0_0_1px_var(--line-strong)]">
               {results.map((i) => (
                 <li key={i.id}>
                   <button
@@ -75,7 +75,7 @@ export function InstrumentPicker({
                       onSelect(i);
                       setResults([]);
                     }}
-                    className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-accent"
+                    className="flex w-full items-center justify-between px-3 py-2 text-left text-body-sm hover:bg-accent"
                   >
                     <span className="font-medium">{i.symbol}</span>
                     <span className="text-muted-foreground">{i.name}</span>

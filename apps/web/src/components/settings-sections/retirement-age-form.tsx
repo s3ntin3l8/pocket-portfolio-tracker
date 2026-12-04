@@ -36,7 +36,7 @@ export function RetirementAgeForm({ age }: { age: number | null }) {
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <label htmlFor={ageId} className="text-xs font-medium text-text-2">
+        <label htmlFor={ageId} className="text-body-sm text-muted-foreground">
           {t("retirementAge")}
         </label>
         <Input
@@ -50,11 +50,10 @@ export function RetirementAgeForm({ age }: { age: number | null }) {
             setSaved(false);
           }}
           placeholder="67"
-          className="h-8 text-sm"
         />
-        <p className="px-0.5 text-xs text-muted-foreground">{t("retirementAgeHint")}</p>
+        <p className="text-body-sm text-muted-foreground">{t("retirementAgeHint")}</p>
       </div>
-      <Button size="sm" disabled={!dirty || saving} onClick={handleSave}>
+      <Button disabled={!dirty || saving} onClick={handleSave}>
         {saving ? t("saving") : saved ? t("saved") : t("save")}
       </Button>
     </div>

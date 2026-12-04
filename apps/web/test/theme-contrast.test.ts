@@ -167,14 +167,18 @@ describe("dark theme primary button hover", () => {
 
 describe("solid fill classes in source", () => {
   it("every destructive button uses the dedicated fill with a /95 hover", () => {
+    for (const [file, src] of FILES(["src/components/ui/button.tsx"])) {
+      expect(src, file).toContain("bg-destructive-fill");
+      expect(src, file).toContain("hover:bg-destructive-fill/95");
+    }
+    // The delete confirmations take that fill from the shared variant, never a local override.
     for (const [file, src] of FILES([
-      "src/components/ui/button.tsx",
       "src/components/portfolio-form-dialog.tsx",
       "src/components/portfolio-edit-form.tsx",
       "src/components/holder-edit-form.tsx",
     ])) {
-      expect(src, file).toContain("bg-destructive-fill");
-      expect(src, file).toContain("hover:bg-destructive-fill/95");
+      expect(src, file).toContain('variant="destructive"');
+      expect(src, file).not.toMatch(/className="[^"]*bg-destructive-fill/);
     }
   });
 

@@ -3,23 +3,18 @@ import { render } from "@testing-library/react";
 import { BrandLogo } from "../src/components/onboarding/brand-logo";
 
 describe("BrandLogo", () => {
-  const tile = (container: HTMLElement) => container.querySelector("svg")!.parentElement!;
-
-  it("draws the fixed light ink mark on the always-dark brand surfaces by default", () => {
-    const { container } = render(<BrandLogo />);
-    expect(tile(container).className).toContain("bg-mint");
-    expect(tile(container).className).toContain("text-mint-foreground");
+  it("prints the frame's spaced uppercase wordmark, with no mark", () => {
+    const { getByText, container } = render(<BrandLogo />);
+    const word = getByText("Pocket");
+    expect(word.className).toContain("uppercase");
+    expect(word.className).toContain("tracking-[0.22em]");
+    expect(container.querySelector("svg")).toBeNull();
   });
 
-  it("follows the theme's ink on a themed surface", () => {
-    const { container } = render(<BrandLogo size="sm" tone="theme" />);
-    expect(tile(container).className).toContain("bg-primary");
-    expect(tile(container).className).toContain("text-primary-foreground");
-    expect(tile(container).className).toContain("rounded-sm");
-  });
-
-  it("prints the wordmark", () => {
-    const { getByText } = render(<BrandLogo />);
-    expect(getByText("Pocket")).toBeTruthy();
+  it("uses the frame's phone size when small", () => {
+    const { getByText } = render(<BrandLogo size="sm" className="text-foreground" />);
+    const word = getByText("Pocket");
+    expect(word.className).toContain("tracking-[0.14em]");
+    expect(word.className).toContain("text-foreground");
   });
 });

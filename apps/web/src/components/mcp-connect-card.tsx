@@ -29,8 +29,8 @@ function Snippet({ label, text }: { label: string; text: string }) {
   const revertCopied = useTimeout();
   return (
     <div>
-      <div className="mb-1 flex items-center justify-between">
-        <p className="text-xs font-bold text-text-2">{label}</p>
+      <div className="mb-1 flex items-center justify-between gap-3">
+        <p className="text-body-sm text-muted-foreground">{label}</p>
         <button
           type="button"
           onClick={async () => {
@@ -39,13 +39,17 @@ function Snippet({ label, text }: { label: string; text: string }) {
               revertCopied.schedule(() => setCopied(false), 1500);
             }
           }}
-          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-bold text-muted-foreground hover:bg-muted"
+          className="inline-flex min-h-hit items-center gap-1.5 rounded-pill px-3 text-body-sm font-semibold uppercase tracking-label text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+          {copied ? (
+            <Check className="size-4" aria-hidden />
+          ) : (
+            <Copy className="size-4" aria-hidden />
+          )}
           {copied ? t("tokensCopied") : t("tokensCopy")}
         </button>
       </div>
-      <pre className="overflow-x-auto rounded-xl bg-muted p-3 text-xs">
+      <pre className="overflow-x-auto rounded-tile bg-muted p-3 text-body-sm">
         <code>{text}</code>
       </pre>
     </div>
@@ -61,10 +65,10 @@ export function McpConnectCard() {
   const t = useTranslations("Settings");
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">{t("mcpHint")}</p>
+      <p className="text-body-sm text-muted-foreground">{t("mcpHint")}</p>
       <Snippet label={t("mcpClaudeCode")} text={CLAUDE_CODE} />
       <Snippet label={t("mcpClaudeDesktop")} text={CLAUDE_DESKTOP} />
-      <p className="text-xs text-muted-foreground">{t("mcpPlaceholders")}</p>
+      <p className="text-body-sm text-muted-foreground">{t("mcpPlaceholders")}</p>
     </div>
   );
 }

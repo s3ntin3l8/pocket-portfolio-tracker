@@ -1,4 +1,5 @@
-import { Card } from "@/components/ui/card";
+import { BentoBox } from "@/components/holdings/bento-box";
+import { SettingRow } from "@/components/settings-sections/setting-row";
 import { getTranslations } from "next-intl/server";
 import { PreferenceChips } from "@/components/preference-chips";
 import { BenchmarkSettingsForm } from "@/components/settings-sections/benchmark-settings-form";
@@ -10,7 +11,7 @@ import type { UserPreferences } from "@portfolio/api-client";
 /**
  * The Settings "Investing" section — real chip controls backed by the global
  * `user_preferences.taxRegime`/`costBasisMode` columns. Tax regime and cost basis
- * are grouped into one block; retirement and benchmarks are separate.
+ * are grouped into one box; retirement, benchmarks and the assistant are boxes of their own.
  */
 export async function InvestingSection({ prefs }: { prefs: UserPreferences | null }) {
   const t = await getTranslations("Settings");
@@ -18,13 +19,10 @@ export async function InvestingSection({ prefs }: { prefs: UserPreferences | nul
   const costBasisMode = prefs?.costBasisMode ?? "purchase_price";
 
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="mb-2 px-0.5 text-xs font-bold uppercase tracking-label text-text-2">
-          {t("investingTaxLabel")}
-        </p>
-        <Card className="divide-y divide-line overflow-hidden">
-          <div className="p-4">
+    <div className="grid gap-3">
+      <BentoBox title={t("investingTaxLabel")}>
+        <div className="divide-y divide-line">
+          <div className="grid gap-2 pb-3">
             <PreferenceChips
               variant="wide"
               prefKey="taxRegime"
@@ -35,12 +33,11 @@ export async function InvestingSection({ prefs }: { prefs: UserPreferences | nul
                 { value: "ID", label: t("taxCodeIndonesia") },
               ]}
             />
-            <p className="mt-2.5 px-0.5 text-xs text-muted-foreground">
+            <p className="text-body-sm text-muted-foreground">
               {taxRegime === "ID" ? t("investingTaxNoteId") : t("investingTaxNoteDe")}
             </p>
           </div>
-          <div className="p-4">
-            <p className="mb-2 text-xs font-semibold text-text-2">{t("investingCostBasisLabel")}</p>
+          <SettingRow label={t("investingCostBasisLabel")} className="pb-0">
             <PreferenceChips
               variant="wide"
               prefKey="costBasisMode"
@@ -51,50 +48,32 @@ export async function InvestingSection({ prefs }: { prefs: UserPreferences | nul
                 { value: "total_paid", label: t("costBasisTotalPaid") },
               ]}
             />
-            <p className="mt-2.5 px-0.5 text-xs text-muted-foreground">
-              {t("investingCostBasisNote")}
-            </p>
-          </div>
-        </Card>
-      </div>
+            <p className="text-body-sm text-muted-foreground">{t("investingCostBasisNote")}</p>
+          </SettingRow>
+        </div>
+      </BentoBox>
 
-      <div>
-        <p className="mb-2 px-0.5 text-xs font-bold uppercase tracking-label text-text-2">
-          {t("retirementLabel")}
-        </p>
-        <Card className="overflow-hidden">
-          <div className="p-4">
-            <RetirementAgeForm age={prefs?.retirementAge ?? null} />
-          </div>
-        </Card>
-      </div>
+      <BentoBox title={t("retirementLabel")}>
+        <RetirementAgeForm age={prefs?.retirementAge ?? null} />
+      </BentoBox>
 
-      <div>
-        <p className="mb-2 px-0.5 text-xs font-bold uppercase tracking-label text-text-2">
-          {t("benchmarkLabel")}
-        </p>
-        <Card className="overflow-hidden">
-          <div className="p-4">
-            <BenchmarkSettingsForm
-              symbols={prefs?.benchmarkSymbols ?? []}
-              rate={prefs?.riskFreeRate ?? null}
-            />
-          </div>
-        </Card>
-      </div>
+      <BentoBox title={t("benchmarkLabel")}>
+        <BenchmarkSettingsForm
+          symbols={prefs?.benchmarkSymbols ?? []}
+          rate={prefs?.riskFreeRate ?? null}
+        />
+      </BentoBox>
 
-      <div>
-        <p className="mb-2 px-0.5 text-xs font-bold uppercase tracking-label text-text-2">
-          {t("assistantLabel")}
-        </p>
-        <Card className="overflow-hidden">
-          <div className="p-4">
+      <BentoBox title={t("assistantLabel")}>
+        <div className="divide-y divide-line">
+          <div className="pb-3">
             <AssistantHistoryToggle enabled={prefs?.assistantSaveHistory ?? false} />
-            <hr className="my-4 border-border" />
+          </div>
+          <div className="pt-3">
             <AssistantAttachmentsToggle enabled={prefs?.assistantAttachments ?? false} />
           </div>
-        </Card>
-      </div>
+        </div>
+      </BentoBox>
     </div>
   );
 }

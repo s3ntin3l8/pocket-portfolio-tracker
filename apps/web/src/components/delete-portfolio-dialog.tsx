@@ -77,7 +77,7 @@ export function DeletePortfolioDialog({
         busy={busy}
         onConfirm={handleDelete}
       >
-        <p className="text-sm text-muted-foreground">{t("deleteRelatedNote")}</p>
+        <p className="text-body-sm text-muted-foreground">{t("deleteRelatedNote")}</p>
 
         {error && <ErrorBanner>{t("error")}</ErrorBanner>}
       </ConfirmActionDialog>

@@ -47,7 +47,7 @@ export function ConnectedCompactRow({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">
+        <p className="text-body-sm text-muted-foreground">
           {t("lastSync")}: {lastSyncAt ? new Date(lastSyncAt).toLocaleString(locale) : t("never")}
         </p>
         <div className="flex items-center gap-1">
@@ -76,8 +76,10 @@ export function ConnectedCompactRow({
         </div>
       </div>
       {details && (
-        <details className="group text-sm">
-          <summary className="cursor-pointer text-xs text-muted-foreground">{t("details")}</summary>
+        <details className="group text-body-sm">
+          <summary className="cursor-pointer text-body-sm text-muted-foreground">
+            {t("details")}
+          </summary>
           <div className="mt-2 space-y-3">{details}</div>
         </details>
       )}

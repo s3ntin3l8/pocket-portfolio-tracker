@@ -71,7 +71,7 @@ export function CountrySelect({
           </option>
         ))}
       </Select>
-      <p id={hintId} className="text-xs text-muted-foreground">
+      <p id={hintId} className="text-body-sm text-muted-foreground">
         {t("countryHint")}
       </p>
     </div>

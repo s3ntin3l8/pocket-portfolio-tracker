@@ -50,12 +50,12 @@ export function HistoryRecheckPanel({ client }: { client: HistoryRecheckClient }
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">{t("historyRecheckHint")}</p>
+      <p className="text-body-sm text-muted-foreground">{t("historyRecheckHint")}</p>
 
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex min-h-hit cursor-pointer items-center gap-3 text-body">
         <input
           type="checkbox"
-          className="size-4"
+          className="size-4 shrink-0 accent-foreground"
           checked={retryDeadFeeds}
           onChange={(e) => setRetryDeadFeeds(e.target.checked)}
         />
@@ -65,7 +65,7 @@ export function HistoryRecheckPanel({ client }: { client: HistoryRecheckClient }
       <Button onClick={run} disabled={state.status === "running"}>
         {state.status === "running" ? (
           <>
-            <Spinner className="mr-2 size-4" />
+            <Spinner className="size-4" />
             {t("historyRecheckRunning")}
           </>
         ) : (
@@ -75,7 +75,7 @@ export function HistoryRecheckPanel({ client }: { client: HistoryRecheckClient }
 
       <div aria-live="polite">
         {state.status === "queued" && (
-          <p className="text-sm text-muted-foreground">{t("historyRecheckQueued")}</p>
+          <p className="text-body-sm text-muted-foreground">{t("historyRecheckQueued")}</p>
         )}
         {state.status === "error" && (
           <ErrorBanner>

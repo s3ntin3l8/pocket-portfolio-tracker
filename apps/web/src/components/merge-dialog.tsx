@@ -115,16 +115,20 @@ export function MergeDialog({
                 type="button"
                 onClick={() => setSurvivorId(row.id)}
                 className={cn(
-                  "w-full rounded-lg border px-3 py-2 text-left text-sm transition-colors",
+                  "min-h-hit w-full rounded-tile px-3 py-2 text-left text-body-sm transition-colors",
+                  // Selected: a 2px ink outline; the rest the 1px control outline (inset, so
+                  // the size never changes).
                   survivorId === row.id
-                    ? "border-primary bg-primary/5"
-                    : "border-input hover:bg-muted/50",
+                    ? "bg-muted shadow-[inset_0_0_0_2px_var(--foreground)]"
+                    : "shadow-[inset_0_0_0_1px_var(--line-strong)] hover:bg-muted/50",
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium">{optionLabel(row)}</span>
                   {survivorId === row.id && (
-                    <span className="shrink-0 text-xs text-primary">{t("survives")}</span>
+                    <span className="shrink-0 text-body-sm font-medium text-foreground">
+                      {t("survives")}
+                    </span>
                   )}
                 </div>
               </button>
@@ -138,7 +142,7 @@ export function MergeDialog({
           )}
 
           {!loadingPreview && preview?.ok && preview.merged && (
-            <div className="space-y-1 rounded-lg border border-border bg-card/60 px-3 py-2 text-sm">
+            <div className="space-y-1 rounded-tile bg-muted px-3 py-2 text-body-sm">
               <div className="font-medium">{t("previewTitle")}</div>
               <div className="text-muted-foreground">
                 {t("previewLine", {
@@ -163,7 +167,7 @@ export function MergeDialog({
           )}
 
           {!loadingPreview && blocked && preview?.blockedReason && (
-            <div className="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+            <div className="rounded-tile px-3 py-2 text-body-sm text-destructive shadow-[inset_0_0_0_1px_var(--line-strong)]">
               {t.has(`blocked.${preview.blockedReason}`)
                 ? t(`blocked.${preview.blockedReason}`)
                 : t("blockedOther")}

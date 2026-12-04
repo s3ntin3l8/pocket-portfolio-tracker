@@ -37,20 +37,11 @@ export function PortfolioFormDialog({
   // slot below — same idiom add-transaction-form.tsx already uses for the same reason.
   const primaryButton =
     mode === "create" && f.createdPortfolio ? (
-      <Button
-        type="button"
-        onClick={() => f.setOpen(false)}
-        className="h-auto w-full py-[15px] text-body font-bold"
-      >
+      <Button type="button" onClick={() => f.setOpen(false)} className="w-full">
         {t("done")}
       </Button>
     ) : (
-      <Button
-        type="submit"
-        form={formId}
-        disabled={f.busy || !f.name.trim()}
-        className="h-auto w-full py-[15px] text-body font-bold"
-      >
+      <Button type="submit" form={formId} disabled={f.busy || !f.name.trim()} className="w-full">
         {f.busy && <Spinner size="sm" />}
         {f.busy
           ? mode === "edit"
@@ -87,7 +78,7 @@ export function PortfolioFormDialog({
           <DialogTitle className="hidden text-lg font-semibold md:mb-1 md:block">
             {title}
           </DialogTitle>
-          <p id={subtitleId} className="mb-4 text-xs font-medium text-text-2">
+          <p id={subtitleId} className="mb-4 text-body-sm text-muted-foreground">
             {t("subtitle")}
           </p>
 
@@ -174,25 +165,27 @@ export function PortfolioFormDialog({
                       type="button"
                       onClick={f.onDelete}
                       disabled={f.busy}
-                      className="h-auto w-full bg-destructive-fill py-[15px] text-body font-bold text-destructive-foreground hover:bg-destructive-fill/95"
+                      variant="destructive"
+                      className="w-full"
                     >
                       {f.busy && <Spinner size="sm" />}
                       {t("confirmDelete")}
                     </Button>
-                    <p className="mt-1.5 text-center text-micro font-medium text-text-2">
+                    <p className="mt-1.5 text-center text-body-sm text-muted-foreground">
                       {t("deleteWarning", { count: portfolio?.transactionCount ?? 0 })}{" "}
                       {t("deleteRelatedNote")}
                     </p>
                   </>
                 ) : (
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
                     onClick={() => f.setConfirmDelete(true)}
                     disabled={f.busy}
-                    className="w-full py-3 text-sm font-bold text-destructive"
+                    className="w-full"
                   >
                     {t("delete")}
-                  </button>
+                  </Button>
                 )}
               </div>
             )}

@@ -40,10 +40,10 @@ export function AssistantHistoryToggle({ enabled }: { enabled: boolean }) {
     <div className="space-y-2">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p id={labelId} className="text-sm font-semibold">
+          <p id={labelId} className="text-body font-medium">
             {t("assistantHistoryLabel")}
           </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">{t("assistantHistoryHint")}</p>
+          <p className="mt-0.5 text-body-sm text-muted-foreground">{t("assistantHistoryHint")}</p>
         </div>
         <Switch
           checked={on}
@@ -53,7 +53,7 @@ export function AssistantHistoryToggle({ enabled }: { enabled: boolean }) {
         />
       </div>
       {error && (
-        <p role="alert" className="text-xs font-semibold text-destructive">
+        <p role="alert" className="text-body-sm text-destructive">
           {t("assistantHistoryError")}
         </p>
       )}

@@ -8,13 +8,11 @@ import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Eyebrow } from "@/components/ui/eyebrow";
+import { BentoBox } from "@/components/holdings/bento-box";
 import { ToggleRow } from "@/components/ui/toggle-row";
 import { HolderTypeChips } from "@/components/holder-type-chips";
 import { useRouter } from "@/i18n/navigation";
 import { useHolderForm } from "@/components/holder-form-dialog/hooks";
-
-const CARD_CLASS = "space-y-3.5 rounded-lg bg-card p-4 shadow-card";
 
 /**
  * The design's inline "Edit account holder" / "New account holder" page
@@ -23,7 +21,7 @@ const CARD_CLASS = "space-y-3.5 rounded-lg bg-card p-4 shadow-card";
  * `⋯` menu → Sheet flow (see `settings/portfolios/holder/[holderId]/page.tsx`).
  *
  * Same `useHolderForm` hook as `HolderFormDialog` (submit/validation/delete untouched),
- * un-Sheeted and re-boxed into the design's cards with an inline footer.
+ * un-Sheeted and re-boxed into two boxes (DESIGN.md "Boxes") with an inline footer.
  */
 export function HolderEditForm({
   mode,
@@ -57,13 +55,11 @@ export function HolderEditForm({
   }
 
   return (
-    <div className="max-w-xl space-y-3.5">
+    <div className="max-w-xl space-y-3">
       {f.error && <ErrorBanner>{t("error")}</ErrorBanner>}
 
-      <form onSubmit={f.submit} className="space-y-3.5">
-        <div className={CARD_CLASS}>
-          <Eyebrow>{t("detailsSection")}</Eyebrow>
-
+      <form onSubmit={f.submit} className="space-y-3">
+        <BentoBox title={t("detailsSection")}>
           <div className="space-y-1.5">
             <Label htmlFor="holder-name">{tf("holderName")}</Label>
             <Input
@@ -91,14 +87,12 @@ export function HolderEditForm({
                 value={f.birthYear}
                 onChange={(e) => f.setBirthYear(e.target.value)}
               />
-              <p className="text-xs text-muted-foreground">{tf("birthYearHint")}</p>
+              <p className="text-body-sm text-muted-foreground">{tf("birthYearHint")}</p>
             </div>
           )}
-        </div>
+        </BentoBox>
 
-        <div className={CARD_CLASS}>
-          <Eyebrow>{t("taxProfileSection")}</Eyebrow>
-
+        <BentoBox title={t("taxProfileSection")} wrapTitle>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="holder-tax-residence">{t("taxResidence")}</Label>
@@ -120,7 +114,7 @@ export function HolderEditForm({
                 value={f.taxAllowance}
                 onChange={(e) => f.setTaxAllowance(e.target.value)}
               />
-              <p className="text-xs text-muted-foreground">{t("taxAllowanceHint")}</p>
+              <p className="text-body-sm text-muted-foreground">{t("taxAllowanceHint")}</p>
             </div>
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="holder-tax-rate">{t("capitalGainsTaxRate")}</Label>
@@ -135,7 +129,7 @@ export function HolderEditForm({
                 value={f.taxRate}
                 onChange={(e) => f.setTaxRate(e.target.value)}
               />
-              <p className="text-xs text-muted-foreground">{t("capitalGainsTaxRateHint")}</p>
+              <p className="text-body-sm text-muted-foreground">{t("capitalGainsTaxRateHint")}</p>
             </div>
           </div>
 
@@ -147,7 +141,7 @@ export function HolderEditForm({
               onCheckedChange={f.setChurchTax}
             />
           </div>
-        </div>
+        </BentoBox>
 
         <div className="flex flex-col-reverse gap-2.5 pt-1 sm:flex-row sm:items-center sm:justify-end">
           {mode === "edit" &&
@@ -155,31 +149,29 @@ export function HolderEditForm({
               <div className="flex flex-col gap-1.5 sm:mr-auto">
                 <Button
                   type="button"
+                  variant="destructive"
                   onClick={handleDelete}
                   disabled={f.busy}
-                  className="h-auto w-full bg-destructive-fill px-4 py-2.5 text-body-sm font-bold text-destructive-foreground hover:bg-destructive-fill/95 sm:w-auto"
+                  className="w-full sm:w-auto"
                 >
                   {f.busy && <Spinner size="sm" />}
                   {t("confirmDelete")}
                 </Button>
-                <p className="text-micro font-medium text-text-2">{t("deleteWarning")}</p>
+                <p className="text-body-sm text-muted-foreground">{t("deleteWarning")}</p>
               </div>
             ) : (
-              <button
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => f.setConfirmDelete(true)}
                 disabled={f.busy}
-                className="text-sm font-bold text-destructive sm:mr-auto"
+                className="w-full sm:mr-auto sm:w-auto"
               >
                 {t("delete")}
-              </button>
+              </Button>
             ))}
 
-          <Button
-            type="submit"
-            disabled={f.busy || !f.name.trim()}
-            className="h-auto w-full py-[15px] text-body font-bold sm:w-auto sm:px-[22px] sm:py-[11px]"
-          >
+          <Button type="submit" disabled={f.busy || !f.name.trim()} className="w-full sm:w-auto">
             {f.busy && <Spinner size="sm" />}
             {mode === "edit" ? tf("save") : t("add")}
           </Button>

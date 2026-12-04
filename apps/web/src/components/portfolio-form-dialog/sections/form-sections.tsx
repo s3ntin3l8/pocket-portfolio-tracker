@@ -111,7 +111,7 @@ export function PortfolioFormSections({
       <div className="space-y-1.5">
         <Label htmlFor={`${uid}-brokerage`}>{t("brokerage")}</Label>
         <div className="flex items-center gap-2">
-          <BrokerageIcon brokerage={brokerage} />
+          <BrokerageIcon brokerage={brokerage} className="rounded-tile grayscale" />
           <Input
             id={`${uid}-brokerage`}
             value={brokerage}
@@ -127,10 +127,10 @@ export function PortfolioFormSections({
           ))}
         </datalist>
         {isTr && !effectivePortfolio && !showTrChildNote && (
-          <p className="text-xs text-muted-foreground">{t("trConnectAfterSave")}</p>
+          <p className="text-body-sm text-muted-foreground">{t("trConnectAfterSave")}</p>
         )}
         {showTrChildNote && (
-          <p className="text-xs text-muted-foreground">{t("trChildUnsupported")}</p>
+          <p className="text-body-sm text-muted-foreground">{t("trChildUnsupported")}</p>
         )}
       </div>
 
@@ -162,10 +162,10 @@ export function PortfolioFormSections({
           ))}
           <option value={NEW_HOLDER}>{t("holderNew")}</option>
         </Select>
-        <p className="text-xs text-muted-foreground">{t("accountHolderHint")}</p>
+        <p className="text-body-sm text-muted-foreground">{t("accountHolderHint")}</p>
 
         {accountHolderId === NEW_HOLDER && (
-          <div className="mt-2 space-y-3 rounded-md border border-border/60 p-3">
+          <div className="mt-2 space-y-3 rounded-tile p-3 shadow-[inset_0_0_0_1px_var(--line)]">
             <div className="space-y-1.5">
               <Label htmlFor={`${uid}-new-holder-name`}>{t("holderName")}</Label>
               <Input
@@ -194,7 +194,7 @@ export function PortfolioFormSections({
                   value={newHolderBirthYear}
                   onChange={(e) => onNewHolderBirthYearChange(e.target.value)}
                 />
-                <p className="text-xs text-muted-foreground">{t("birthYearHint")}</p>
+                <p className="text-body-sm text-muted-foreground">{t("birthYearHint")}</p>
               </div>
             )}
           </div>
@@ -252,7 +252,7 @@ export function PortfolioFormSections({
           <option value="domestic">{t("cryptoTaxVenueDomestic")}</option>
           <option value="foreign">{t("cryptoTaxVenueForeign")}</option>
         </Select>
-        <p className="text-xs text-muted-foreground">{t("cryptoTaxVenueHint")}</p>
+        <p className="text-body-sm text-muted-foreground">{t("cryptoTaxVenueHint")}</p>
       </div>
 
       <div className="space-y-1.5">
@@ -268,7 +268,7 @@ export function PortfolioFormSections({
           placeholder={t("taxAllowanceAnnualPlaceholder")}
         />
         {showFsaHelper && !fsaOverAllocated && (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-body-sm text-muted-foreground">
             {t("taxAllowanceHelper", {
               allocated: totalAllocated.toFixed(0),
               cap: holderAllowanceCap.toFixed(0),
@@ -278,13 +278,16 @@ export function PortfolioFormSections({
           </p>
         )}
         {showFsaHelper && fsaOverAllocated && (
-          <div className="flex items-start gap-1.5 text-xs text-warn-strong">
+          <div
+            role="note"
+            className="flex items-start gap-1.5 text-body-sm font-medium text-foreground"
+          >
             <TriangleAlert className="size-3.5 mt-0.5 shrink-0" />
             <span>{t("taxAllowanceOverAllocated", { cap: holderAllowanceCap.toFixed(0) })}</span>
           </div>
         )}
         {!showFsaHelper && (
-          <p className="text-xs text-muted-foreground">{t("taxAllowanceAnnualHint")}</p>
+          <p className="text-body-sm text-muted-foreground">{t("taxAllowanceAnnualHint")}</p>
         )}
       </div>
 
