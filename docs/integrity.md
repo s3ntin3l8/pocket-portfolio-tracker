@@ -119,6 +119,31 @@ in March, a stale feed, a gate failure, a missing FX rate, a split inside a sile
 undated quote with a split after the last close, and a merged row that disagrees with a depot row.
 Ledgers can seed stored closes through `prices`.
 
+### Insights display series
+
+**Definition.** Three series on `GET /insights` (#1358), each the display form of a figure the
+route already computes on the same chained TWR index (no second walk, no other boundary). All
+three are **fractions** (`"0.05"` = +5%), like the neighbouring `maxDrawdownPct`,
+`currentDrawdownPct`, `streaks.*.returnPct` and `benchmark.activeReturn`:
+
+- `streaks.months`: every calendar month's return (`{ month: "YYYY-MM", returnPct }`), the
+  month-end series `streakAnalysis` computes its streaks, best and worst month and counts from.
+  The first month of the range has no entry (no previous month end). Floating point, as the
+  existing streak figures always were, so it is exact to ~1e-16, not to the decimal.
+- `drawdown.underwater`: each point's drawdown from the running high (`{ date, pct }`, ≤ 0), by
+  the same step `maxDrawdown` uses (`underwaterSeries`, `packages/core/src/drawdown.ts`), sampled at
+  the last point of every month plus the trough day. Its minimum is `maxDrawdownPct` and its last
+  point `currentDrawdownPct`, as the same strings.
+- `benchmark.portfolioReturn` / `benchmark.benchmarkReturn`: the two cumulative legs over the
+  window `activeReturn` is measured on (`since` to the last date both series cover), computed in
+  decimal from the chained `pct` strings; `activeReturn` is their difference, from the same two
+  decimals.
+
+The `insights-series` ledger covers it: a trough in the middle of a month, a benchmark with no
+close on the index's first day (so `since` is one day later and both legs are rebased), and
+terminating daily growths so the drawdown and the legs are exact. Ledgers can seed the user's
+primary benchmark and its closes through `benchmark`.
+
 Adding a ledger: create `ledgers/<name>.ts` exporting the `Ledger` and its expected figures,
 assert them in `golden.test.ts`, and add it to `ledgers/index.ts` so the invariant suite and
 the metamorphic relations (where it fits) run on it too.
@@ -147,6 +172,12 @@ real data and is deliberately absent. A live figure is never compared with a sto
 | `HISTORY_ORDERED`         | every stored-snapshot series (`/networth/history`, `/portfolios/:id/history`) has strictly ascending, unique dates                                                                                                                                                                                                                                                                                                                           |
 | `HISTORY_SUMS_PORTFOLIOS` | the aggregate history's `netWorth` at a date is the sum of that date's portfolio snapshots, a portfolio with none that day keeping its last known value (from the day it first has one; the point must be flagged `netWorthCarried` exactly on those dates); only when every portfolio is already in the display currency, otherwise it abstains. `marketValue` is not compared: the aggregate also substitutes values it judges implausible |
 | `BY_PORTFOLIO_SUMS`       | `/networth`'s `byPortfolio` is the unmerged input of its own merge: Σ `byPortfolio[].netWorth` = `netWorth`, and per instrument the depots' `marketValueDisplay` sum to the merged row's (null-skipped: a depot without an FX rate has none; the merged row is null only when no depot has a value). An instrument on one side only is a finding                                                                                             |
+| `DRAWDOWN_UNDERWATER`     | `/insights`' underwater curve is the drawdown figure's own series (same step, same index): its minimum is `maxDrawdownPct`, first reached on `troughDate`, and its last point `currentDrawdownPct`. An empty curve (no snapshots) is skipped as not measured, unless the figure says there was a drawdown                                                                                                                                    |
+| `BENCHMARK_LEGS`          | `/insights`' `activeReturn` = `portfolioReturn` − `benchmarkReturn`, both measured over the same window (abstains with no benchmark box)                                                                                                                                                                                                                                                                                                     |
+| `STREAK_MONTHS`           | `/insights`' `streaks.months` is the series the streak figures come from: `totalMonths` entries, `positiveMonths` of them ≥ 0, the rest negative (no months at all is skipped as not measured), and `bestMonth`/`worstMonth` match two of its entries (same month and return)                                                                                                                                                                |
+
+The three `/insights` rules read the all-portfolios response only (`/insights?range=all`); a
+per-portfolio `/insights` would chain each portfolio's index again, so the report does not fetch it.
 
 Deliberately absent: a Tax↔Trades Vorabpauschale rule (it depends on year, cost-basis method and the fund's
 Teilfreistellung, so it stays a scenario test: `tax-vorab-estimate-surfaces.test.ts`).

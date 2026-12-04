@@ -266,7 +266,13 @@ export {
   DRIFT_THRESHOLD,
 } from "./anomalies.js";
 export { openLots, type LotView } from "./lots.js";
-export { maxDrawdown, type DrawdownResult, type NetWorthPoint } from "./drawdown.js";
+export {
+  maxDrawdown,
+  underwaterSeries,
+  type DrawdownResult,
+  type NetWorthPoint,
+  type UnderwaterPoint,
+} from "./drawdown.js";
 export {
   dailyReturns,
   annualizedVolatility,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { maxDrawdown, type NetWorthPoint } from "../src/drawdown.js";
+import { maxDrawdown, underwaterSeries, type NetWorthPoint } from "../src/drawdown.js";
 
 function pt(date: string, netWorth: string): NetWorthPoint {
   return { date, netWorth };
@@ -152,5 +152,88 @@ describe("maxDrawdown", () => {
         maxDrawdown([pt("2026-01-01", "0"), pt("2026-01-02", "-5")]).currentPeakDate,
       ).toBeNull();
     });
+  });
+});
+
+describe("underwaterSeries", () => {
+  // A hand-built index whose deepest point falls mid-month (02-14), between two month ends.
+  //   01-15 100                     first point, high 100, drawdown 0
+  //   01-31 110   new high          0                       ← January's last point
+  //   02-10  99   99/110 − 1        −0.1
+  //   02-14  88   88/110 − 1        −0.2   the trough        ← not a month end
+  //   02-28  99   99/110 − 1        −0.1                     ← February's last point
+  //   03-15 121   new high          0
+  //   03-31 108.9 108.9/121 − 1     −0.1                     ← March's last point = last day
+  const series = [
+    pt("2026-01-15", "100"),
+    pt("2026-01-31", "110"),
+    pt("2026-02-10", "99"),
+    pt("2026-02-14", "88"),
+    pt("2026-02-28", "99"),
+    pt("2026-03-15", "121"),
+    pt("2026-03-31", "108.9"),
+  ];
+
+  it("samples month ends and keeps a mid-month trough", () => {
+    expect(underwaterSeries(series)).toEqual([
+      { date: "2026-01-31", pct: "0" },
+      { date: "2026-02-14", pct: "-0.2" },
+      { date: "2026-02-28", pct: "-0.1" },
+      { date: "2026-03-31", pct: "-0.1" },
+    ]);
+  });
+
+  it("has maxDrawdownPct as its minimum and currentDrawdownPct as its last point", () => {
+    const dd = maxDrawdown(series);
+    const uw = underwaterSeries(series);
+    expect(dd.maxDrawdownPct).toBe("-0.2");
+    expect(dd.troughDate).toBe("2026-02-14");
+    const min = uw.reduce((a, b) => (Number(b.pct) < Number(a.pct) ? b : a));
+    expect(min).toEqual({ date: dd.troughDate, pct: dd.maxDrawdownPct });
+    expect(uw.at(-1)).toEqual({ date: "2026-03-31", pct: dd.currentDrawdownPct });
+  });
+
+  it("does not repeat a trough that is already a month end", () => {
+    const s = [pt("2026-01-10", "100"), pt("2026-01-31", "80"), pt("2026-02-05", "90")];
+    // 80/100 − 1 = −0.2 on 01-31 (January's last point); 90/100 − 1 = −0.1 on 02-05.
+    expect(underwaterSeries(s)).toEqual([
+      { date: "2026-01-31", pct: "-0.2" },
+      { date: "2026-02-05", pct: "-0.1" },
+    ]);
+  });
+
+  it("keeps the first of two equally deep points, as maxDrawdown does", () => {
+    const s = [
+      pt("2026-01-10", "100"),
+      pt("2026-01-12", "80"),
+      pt("2026-01-20", "80"),
+      pt("2026-01-31", "90"),
+    ];
+    expect(maxDrawdown(s).troughDate).toBe("2026-01-12");
+    expect(underwaterSeries(s)).toEqual([
+      { date: "2026-01-12", pct: "-0.2" },
+      { date: "2026-01-31", pct: "-0.1" },
+    ]);
+  });
+
+  it("is all zero for a rising series", () => {
+    const s = [pt("2026-01-31", "100"), pt("2026-02-28", "105"), pt("2026-03-31", "110")];
+    expect(underwaterSeries(s).map((p) => p.pct)).toEqual(["0", "0", "0"]);
+    expect(maxDrawdown(s).maxDrawdownPct).toBe("0");
+  });
+
+  it("leaves out the points before the first positive value", () => {
+    const s = [pt("2026-01-31", "0"), pt("2026-02-28", "100"), pt("2026-03-31", "50")];
+    // No high before 02-28; 50/100 − 1 = −0.5.
+    expect(underwaterSeries(s)).toEqual([
+      { date: "2026-02-28", pct: "0" },
+      { date: "2026-03-31", pct: "-0.5" },
+    ]);
+    expect(maxDrawdown(s).maxDrawdownPct).toBe("-0.5");
+  });
+
+  it("is empty without a positive value", () => {
+    expect(underwaterSeries([])).toEqual([]);
+    expect(underwaterSeries([pt("2026-01-31", "0"), pt("2026-02-28", "-5")])).toEqual([]);
   });
 });

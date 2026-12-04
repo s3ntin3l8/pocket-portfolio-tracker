@@ -20,6 +20,7 @@ import { deTax, deTaxExpected } from "./ledgers/de-tax.js";
 import { deTaxPots, deTaxPotsExpected } from "./ledgers/de-tax-pots.js";
 import { history, historyExpected } from "./ledgers/history.js";
 import { twrVPair, twrVPairExpected } from "./ledgers/twr-v-pair.js";
+import { insightsSeries, insightsSeriesExpected } from "./ledgers/insights-series.js";
 import { income, incomeExpected } from "./ledgers/income.js";
 import { ytd, ytdExpected, ytdExpectedByDepot } from "./ledgers/ytd.js";
 import { merger, mergerExpected } from "./ledgers/merger.js";
@@ -473,6 +474,70 @@ describe("twr-v-pair", () => {
     for (const [i, e] of twrVPairExpected.pct.entries()) {
       expectDecimal(h[i]!.pct, e.pct, `${e.date} pct`);
     }
+  });
+});
+
+describe("insights-series", () => {
+  let l: LoadedLedger;
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(insightsSeries.asOf) });
+    l = await loadLedger(app, sign, insightsSeries);
+  }, 60_000);
+
+  it("the underwater curve keeps the mid-month trough; its minimum is the max drawdown", async () => {
+    const body = (await get(l, "/insights?range=all")) as {
+      drawdown: {
+        maxDrawdownPct: string;
+        peakDate: string;
+        troughDate: string;
+        currentDrawdownPct: string;
+        underwater: { date: string; pct: string }[];
+      };
+    };
+    const e = insightsSeriesExpected.drawdown;
+    const dd = body.drawdown;
+    expectDecimal(dd.maxDrawdownPct, e.maxDrawdownPct, "maxDrawdownPct");
+    expect(dd.peakDate).toBe(e.peakDate);
+    expect(dd.troughDate).toBe(e.troughDate);
+    expectDecimal(dd.currentDrawdownPct, e.currentDrawdownPct, "currentDrawdownPct");
+    expect(dd.underwater.map((p) => p.date)).toEqual(e.underwater.map((p) => p.date));
+    for (const [i, p] of e.underwater.entries()) {
+      expectDecimal(dd.underwater[i]!.pct, p.pct, `underwater ${p.date}`);
+    }
+    // The same step on the same index: the trough point is maxDrawdownPct as the same string.
+    expect(dd.underwater.find((p) => p.date === dd.troughDate)!.pct).toBe(dd.maxDrawdownPct);
+    expect(dd.underwater.at(-1)!.pct).toBe(dd.currentDrawdownPct);
+  });
+
+  it("returns every month's return (a fraction, float precision)", async () => {
+    const body = (await get(l, "/insights?range=all")) as {
+      streaks: { months: { month: string; returnPct: string }[]; totalMonths: number };
+    };
+    const e = insightsSeriesExpected.months;
+    expect(body.streaks.months.map((m) => m.month)).toEqual(e.map((m) => m.month));
+    expect(body.streaks.totalMonths).toBe(e.length);
+    for (const [i, m] of e.entries()) {
+      expectDecimal(body.streaks.months[i]!.returnPct, m.returnPct, m.month, ROUNDING);
+    }
+  });
+
+  it("the benchmark legs are measured from the first common date and reconcile exactly", async () => {
+    const body = (await get(l, "/insights?range=all")) as {
+      benchmark: {
+        symbol: string;
+        since: string;
+        portfolioReturn: string;
+        benchmarkReturn: string;
+        activeReturn: string;
+      };
+    };
+    const e = insightsSeriesExpected.benchmark;
+    const bm = body.benchmark;
+    expect(bm.symbol).toBe("INSIGHTS-BM");
+    expect(bm.since).toBe(e.since);
+    expectDecimal(bm.portfolioReturn, e.portfolioReturn, "portfolioReturn");
+    expectDecimal(bm.benchmarkReturn, e.benchmarkReturn, "benchmarkReturn");
+    expectDecimal(bm.activeReturn, e.activeReturn, "activeReturn");
   });
 });
 

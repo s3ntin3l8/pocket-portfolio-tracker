@@ -21,6 +21,13 @@ const valuation = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+const insights = (over: Record<string, unknown> = {}) => ({
+  drawdown: { maxDrawdownPct: "0", currentDrawdownPct: "0", underwater: [] },
+  streaks: { positiveMonths: 0, negativeMonths: 0, totalMonths: 0, months: [] },
+  benchmark: null,
+  ...over,
+});
+
 function getter(
   over: {
     networth?: Record<string, unknown>;
@@ -28,6 +35,7 @@ function getter(
     trades?: unknown;
     income?: unknown;
     history?: unknown;
+    insights?: unknown;
   } = {},
 ) {
   return async (url: string): Promise<unknown> => {
@@ -49,6 +57,7 @@ function getter(
       });
     }
     if (url === "/portfolios/p1/summary") return valuation();
+    if (url === "/insights?range=all") return over.insights ?? insights();
     throw new Error(`unexpected ${url}`);
   };
 }
@@ -163,5 +172,20 @@ describe("collectBodies", () => {
     await expect(collectBodies(getter({ history: { oops: true } }))).rejects.toThrow(
       /history: expected an array/,
     );
+  });
+
+  it("collects the aggregate /insights and rejects a dropped figure by name", async () => {
+    const b = await collectBodies(getter());
+    expect(b.insights?.drawdown.maxDrawdownPct).toBe("0");
+    expect(b.insights?.benchmark).toBeNull();
+    await expect(
+      collectBodies(getter({ insights: insights({ drawdown: { currentDrawdownPct: "0" } }) })),
+    ).rejects.toThrow(/insights drawdown: expected a string "maxDrawdownPct"/);
+    await expect(
+      collectBodies(getter({ insights: insights({ streaks: { totalMonths: 0 } }) })),
+    ).rejects.toThrow(/streaks.positiveMonths/);
+    await expect(
+      collectBodies(getter({ insights: insights({ benchmark: { symbol: "X" } }) })),
+    ).rejects.toThrow(/insights benchmark: expected a string "activeReturn"/);
   });
 });

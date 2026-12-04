@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { Decimal } from "decimal.js";
 import { expect } from "vitest";
 import {
+  benchmarkPrices,
   corporateActions,
   fxRates,
   instruments,
@@ -10,6 +11,7 @@ import {
   portfolioSnapshots,
   prices,
   transactions,
+  userBenchmarkSymbols,
   users,
 } from "@portfolio/db";
 import { buildApp } from "../../src/app.js";
@@ -109,7 +111,7 @@ export interface Ledger {
   prices?: { instrument: string; date: string; close: string }[];
   /**
    * Stored daily snapshots (what the snapshot job writes), in the portfolio's base currency.
-   * Only the history endpoints read them; they are not derived from `transactions`.
+   * The history endpoints and `/insights` read them; they are not derived from `transactions`.
    */
   snapshots?: {
     portfolio: string;
@@ -118,6 +120,12 @@ export interface Ledger {
     marketValue: string;
     effectiveFlow?: string;
   }[];
+  /**
+   * The user's primary benchmark (display order 0) and its stored closes (`benchmark_prices`,
+   * per user). Seed a close within the carry-forward window of every snapshot date, and an exact
+   * one on the last day, or `/insights` tries to fetch the gap from a provider.
+   */
+  benchmark?: { symbol: string; currency: string; closes: { date: string; close: string }[] };
   transactions: LedgerTx[];
 }
 
@@ -265,6 +273,28 @@ export async function loadLedger(
       effectiveFlow: sn.effectiveFlow ?? "0",
       currency: ledger.portfolios[sn.portfolio]!.baseCurrency,
     });
+  }
+
+  if (ledger.benchmark) {
+    const [u] = await app.db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.authSub, sub))
+      .limit(1);
+    const { symbol, currency, closes } = ledger.benchmark;
+    await app.db
+      .insert(userBenchmarkSymbols)
+      .values({ userId: u!.id, symbol, displayName: symbol, displayOrder: 0 });
+    await app.db.insert(benchmarkPrices).values(
+      closes.map((c) => ({
+        userId: u!.id,
+        symbol,
+        date: c.date,
+        close: c.close,
+        currency,
+        source: "ledger",
+      })),
+    );
   }
 
   // A snapshot-only scenario has no transactions; drizzle rejects an empty `values([])`.
