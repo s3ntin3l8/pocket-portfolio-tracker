@@ -14,6 +14,7 @@ vi.mock("recharts", () => ({
   ),
   Bar: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   useXAxisScale: () => undefined,
+  useChartWidth: () => undefined,
   useYAxisScale: () => undefined,
   Cell: ({
     fill,
@@ -44,6 +45,7 @@ import {
   IncomeBarChart,
   IncomeBarChartLegend,
   ChartTooltip,
+  clampLabelX,
   fitBarLabels,
 } from "../src/components/charts/income-bar-chart";
 import { IncomeHeatmap } from "../src/components/charts/income-heatmap";
@@ -99,6 +101,21 @@ describe("IncomeBarChart", () => {
     // diagonal-stripe hatch pattern, not a flat fill.
     const projected = cells[4];
     expect(projected).toHaveAttribute("data-fill", "url(#income-projected-stripe)");
+  });
+});
+
+describe("clampLabelX", () => {
+  it("keeps a label at its bar's centre when it fits", () => {
+    expect(clampLabelX(100, 40, 300)).toBe(100);
+  });
+
+  it("moves the first and last labels in so they are not cut off at the chart's edges", () => {
+    expect(clampLabelX(10, 60, 300)).toBe(30);
+    expect(clampLabelX(295, 60, 300)).toBe(270);
+  });
+
+  it("leaves the label alone before the chart has a width", () => {
+    expect(clampLabelX(10, 60, undefined)).toBe(10);
   });
 });
 

@@ -9,6 +9,7 @@ import {
   YAxis,
   Tooltip,
   ResponsiveContainer,
+  useChartWidth,
   useXAxisScale,
   useYAxisScale,
 } from "recharts";
@@ -121,6 +122,16 @@ export function fitBarLabels(
 }
 
 /**
+ * The x at which a label of width `w` is drawn centred: its bar's centre, moved in just enough
+ * that the label stays inside the chart (`width` wide), so the first or last label of a narrow
+ * chart is not cut off at the edge.
+ */
+export function clampLabelX(x: number, w: number, width: number | undefined): number {
+  if (width === undefined) return x;
+  return Math.min(Math.max(x, w / 2), width - w / 2);
+}
+
+/**
  * Total (received + projected) above each bar, in the label weight at full-strength text colour.
  * All labels sit on one shared line, at the height of the *tallest* bar (not floating
  * individually above each bar's own top), so the row reads cleanly left to right. On a narrow
@@ -140,6 +151,7 @@ function BarTotalLabels({
 }) {
   const xScale = useXAxisScale();
   const yScale = useYAxisScale();
+  const chartWidth = useChartWidth();
   if (!xScale || !yScale) return null;
   const totals = data.map((d) => d.value + (d.projected ?? 0));
   const maxTotal = Math.max(...totals);
@@ -157,7 +169,7 @@ function BarTotalLabels({
         return (
           <text
             key={i}
-            x={x}
+            x={clampLabelX(x, labelWidth(text), chartWidth)}
             y={labelY - 8}
             textAnchor="middle"
             fontSize={11}
