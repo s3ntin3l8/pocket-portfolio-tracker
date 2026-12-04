@@ -41,15 +41,19 @@ export function ReserveText<T extends string>({
 
 /**
  * The legend under the map (DESIGN.md "Holdings map"): the loss and gain scale with the basis
- * named, cash, valued at cost, and the depot code key.
+ * named, cash, valued at cost, and the depot code key (left out when `codePortfolios` is empty:
+ * one depot in scope, no codes on the map).
  */
 export function MapLegend({
   basis,
   codePortfolios,
+  shown,
   text,
 }: {
   basis: ShadeBasis;
   codePortfolios: MapData["codePortfolios"];
+  /** The depots on the map: the key names only their owners and countries. */
+  shown?: readonly string[];
   text: MapText;
 }) {
   return (
@@ -89,7 +93,7 @@ export function MapLegend({
         <i aria-hidden className={cn(SWATCH, "shrink-0", SHADE_CLASS.unmeasured)} />
         {text.t("unmeasuredKey")}
       </span>
-      <DepotCodeLegend portfolios={codePortfolios} />
+      {codePortfolios.length > 0 && <DepotCodeLegend portfolios={codePortfolios} shown={shown} />}
     </div>
   );
 }

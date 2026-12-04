@@ -25,6 +25,9 @@ export function HouseholdTotalBox({
   title,
   countries,
   counts,
+  subject,
+  subline,
+  facts,
   className,
 }: {
   summary: NetWorth;
@@ -32,6 +35,12 @@ export function HouseholdTotalBox({
   countries: readonly CountrySlice[];
   /** Shown on the household scope only. */
   counts?: { people: number; depots: number; positions: number };
+  /** What the total is of, under the heading: the depot (code and name) or the person. */
+  subject?: React.ReactNode;
+  /** A muted line under the figures in place of `counts` ("Owner · Country", "2 depots · …"). */
+  subline?: React.ReactNode;
+  /** Label and value rows at the foot of the box (one depot: positions, cash, last sync). */
+  facts?: readonly { label: string; value: string }[];
   className?: string;
 }) {
   const t = useTranslations("HoldingsBento");
@@ -49,6 +58,9 @@ export function HouseholdTotalBox({
 
   return (
     <BentoBox title={title} className={className}>
+      {subject && (
+        <div className="-mt-1 flex min-w-0 items-center gap-2 font-medium">{subject}</div>
+      )}
       <div className="@container flex flex-col gap-2">
         <p className="tabular whitespace-nowrap text-display font-light @xs:text-hero">
           {formatNetWorth(summary.netWorth, currency, locale)}
@@ -82,7 +94,21 @@ export function HouseholdTotalBox({
             })}
           </p>
         )}
+        {subline && <p className="text-body-sm text-muted-foreground">{subline}</p>}
       </div>
+      {facts && facts.length > 0 && (
+        <dl className="mt-auto grid gap-0.5 pt-1 text-body-sm">
+          {facts.map((f) => (
+            <div
+              key={f.label}
+              className="grid min-h-7 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3"
+            >
+              <dt className="truncate text-muted-foreground">{f.label}</dt>
+              <dd className="tabular whitespace-nowrap text-right font-medium">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {countries.length > 1 && (
         <div className="mt-auto grid gap-2 pt-1">
           <ShareBar

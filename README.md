@@ -135,9 +135,9 @@ visual-kit's `CONTRACT.md`. Docker is required.
 You rarely need to run it: a weekly workflow (`.github/workflows/visual-refresh.yml`, or run it from
 the Actions tab) regenerates the images and, only when one differs by more than 20 px (re-renders
 are never byte-identical), opens or updates a single `chore(web): refresh screenshots` PR from
-`bot/refresh-screenshots`. On a UI PR, comment `/update-baselines` and CI pushes one commit with
-the images that really changed to the PR branch (`.github/workflows/visual-baselines.yml`; write
-access, same-repository branch only). The README shows stills only: the holdings loop is not
+`bot/refresh-screenshots`. Comment `/refresh-visuals` on any PR (write access) to run that refresh
+now: it renders `main` into the rolling PR, not into the PR you comment on, so run it after a UI
+change has merged. The README shows stills only: the holdings loop is not
 committed, `make screenshots-landing` renders it.
 
 Other entry points:
