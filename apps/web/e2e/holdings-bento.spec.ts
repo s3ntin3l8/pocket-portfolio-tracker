@@ -28,9 +28,19 @@ async function bentoProblems(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const problems: string[] = [];
     const main = document.querySelector("#main") ?? document.body;
+    /** Visually hidden on purpose (Tailwind `sr-only`: absolute, 1px): read out, not shown. */
+    const srOnly = (el: Element) => {
+      for (let p: Element | null = el; p && p !== document.body; p = p.parentElement) {
+        if (getComputedStyle(p).position === "absolute" && p.getBoundingClientRect().width <= 1)
+          return true;
+      }
+      return false;
+    };
     const visible = (el: Element) => {
       const r = el.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
+      return (
+        r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden" && !srOnly(el)
+      );
     };
     const name = (el: Element) =>
       (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 60);
@@ -99,7 +109,7 @@ async function bentoProblems(page: Page): Promise<string[]> {
       if (clipped(h)) problems.push(`heading truncated: ${name(h)}`);
 
     // Column headings of the positions list.
-    for (const el of [...main.querySelectorAll("section [aria-hidden] > span")].filter(visible)) {
+    for (const el of [...main.querySelectorAll("section [role=columnheader]")].filter(visible)) {
       if (!el.textContent?.trim()) continue;
       if (wraps(el) || clipped(el)) problems.push(`column heading: ${name(el)}`);
     }

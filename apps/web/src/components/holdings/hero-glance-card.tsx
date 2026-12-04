@@ -57,7 +57,7 @@ export function HeroGlanceCard({
    * Holdings with no market price that are valued at cost basis instead (issue #744), and
    * holdings left out of the totals for lack of an FX rate (audit B2). Surfaced as a count
    * under the headline figure that links to the Holdings list filtered to exactly those
-   * rows (audit G3) — the same rows are individually chipped in `HoldingsTable`.
+   * rows (audit G3) — the same rows are individually tagged in the positions list.
    */
   atCostCount?: number;
   fxMissingCount?: number;

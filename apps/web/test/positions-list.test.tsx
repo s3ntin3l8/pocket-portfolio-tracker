@@ -86,7 +86,7 @@ describe("PositionsList", () => {
     renderList();
     expect(screen.getByRole("heading", { name: "Positions" })).toBeInTheDocument();
     expect(screen.getByText("4 positions in 2 depots, largest first")).toBeInTheDocument();
-    const tr = screen.getByRole("group", { name: "Trade Republic" });
+    const tr = screen.getByRole("rowgroup", { name: "Trade Republic" });
     expect(within(tr).getAllByTestId("position-row")).toHaveLength(3);
     expect(symbols()).toEqual(["VWCE", "MSFT", "cash", "BBRI", "SBR015"]);
   });
@@ -95,7 +95,7 @@ describe("PositionsList", () => {
     renderList();
     fireEvent.click(screen.getByRole("button", { name: "Bonds" }));
     expect(symbols()).toEqual(["SBR015"]);
-    expect(screen.queryByRole("group", { name: "Trade Republic" })).toBeNull();
+    expect(screen.queryByRole("rowgroup", { name: "Trade Republic" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Cash" }));
     expect(symbols()).toEqual(["cash"]);
   });
@@ -151,10 +151,40 @@ describe("PositionsList", () => {
 
   it("marks the depot whose broker login expired", () => {
     renderList({ needsRenewPortfolioId: "sb" });
-    expect(screen.getByRole("group", { name: "Stockbit" })).toHaveTextContent("login expired");
-    expect(screen.getByRole("group", { name: "Trade Republic" })).not.toHaveTextContent(
+    expect(screen.getByRole("rowgroup", { name: "Stockbit" })).toHaveTextContent("login expired");
+    expect(screen.getByRole("rowgroup", { name: "Trade Republic" })).not.toHaveTextContent(
       "login expired",
     );
+  });
+
+  it("is a table: named, with column headers, a rowgroup per depot and a cell per figure", () => {
+    renderList();
+    const table = screen.getByRole("table", { name: "Positions" });
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((h) => h.textContent),
+    ).toEqual(["Position", "Quantity × price", "Value", "Gain vs cost", "Share"]);
+    const tr = within(table).getByRole("rowgroup", { name: "Trade Republic" });
+    const [depotRow, vwce] = within(tr).getAllByRole("row");
+    // The depot header spans the columns it covers, so its cells line up with the headings.
+    const depotCells = [
+      within(depotRow!).getByRole("rowheader"),
+      ...within(depotRow!).getAllByRole("cell"),
+    ];
+    expect(depotCells.map((c) => Number(c.getAttribute("aria-colspan") ?? 1))).toEqual([2, 2, 1]);
+    expect(depotCells[2]).toHaveTextContent("50.0%");
+    // A position row: its name heads the row, then quantity × price, value, gain and share,
+    // under the matching column headers (the decorative logo is out of the table).
+    expect(within(vwce!).getByRole("rowheader")).toHaveTextContent("VWCE");
+    const cells = within(vwce!).getAllByRole("cell");
+    expect(cells).toHaveLength(4);
+    expect(cells[0]).toHaveTextContent("1 × €1.00");
+    expect(cells[1]).toHaveTextContent("€100.00");
+    expect(cells[2]).toHaveTextContent("+11.11%");
+    expect(cells[3]).toHaveTextContent("10.0%");
+    // Share is visually left out of narrow rows, never out of the table.
+    expect(cells[3]!.className).toContain("@max-[60rem]:sr-only");
   });
 
   it("drops the depot header for a scope's single anonymous group", () => {

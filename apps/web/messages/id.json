@@ -1510,14 +1510,7 @@
   "Holdings": {
     "title": "Kepemilikan",
     "titleMobile": "Portofolio",
-    "instrument": "Instrumen",
-    "quantity": "Jumlah",
-    "avgCost": "Rata-rata biaya",
-    "price": "Harga",
-    "value": "Nilai",
-    "pnl": "Untung/Rugi",
     "all": "Semua",
-    "total": "Total",
     "cash": "Kas",
     "exportCsv": "Ekspor CSV",
     "searchPlaceholder": "Cari kepemilikan…",
@@ -1526,15 +1519,9 @@
     "valuedAtCostBadge": "Nilai biaya",
     "valuedAtCostTooltip": "Tidak ada harga pasar; dinilai berdasarkan biaya perolehan",
     "valuedAtCostFooterNote": "Termasuk {count, plural, other {# kepemilikan}} yang ditampilkan berdasarkan biaya perolehan (harga pasar tidak tersedia).",
-    "valuedAtCostPartialBadge": "Sebagian biaya",
-    "valuedAtCostPartialTooltip": "Sebagian kepemilikan tanpa harga pasar dan dinilai pada biaya; L/R mencakup sisanya",
-    "valuedAtCostPartialFooterNote": "{count, plural, other {# kepemilikan}} sebagian dinilai pada biaya: setidaknya satu depot tanpa harga pasar.",
     "fxMissingBadge": "Tanpa kurs",
     "fxMissingTooltip": "Tidak ada kurs; tidak dihitung dalam total",
     "fxMissingFooterNote": "Tidak termasuk {count, plural, other {# kepemilikan}} tanpa kurs yang tersedia.",
-    "fxPartialBadge": "Sebagian",
-    "fxPartialTooltip": "Sebagian kepemilikan (depot tanpa kurs) tidak dihitung; angka mencakup sisanya",
-    "fxPartialFooterNote": "{count, plural, other {# kepemilikan}} sebagian: setidaknya satu depot tanpa kurs tidak dihitung dalam angkanya.",
     "fxMissingCashFooterNote": "Tidak termasuk kas dalam {currencies} (kurs tidak tersedia).",
     "hero": {
       "label": "Total nilai portofolio",
@@ -1546,23 +1533,10 @@
       "benchmarkPillUnavailable": "—",
       "historyLabel": "Nilai dari waktu ke waktu"
     },
-    "allocation": {
-      "title": "Alokasi",
-      "totalLabel": "Total nilai",
-      "allTimeLabel": "Sepanjang masa",
-      "todayLabel": "Hari ini"
-    },
-    "byAssetClass": "Berdasarkan kelas aset",
-    "byRegion": "Berdasarkan wilayah",
-    "byCurrency": "Berdasarkan mata uang",
-    "sparklineRange": "Rentang",
-    "sparklineRangeAria": "Rentang harga {range}",
     "heroAtCostBanner": "{count, plural, other {# kepemilikan berdasarkan biaya perolehan}}",
     "heroNoFxBanner": "{count, plural, other {# kepemilikan tanpa kurs}}",
-    "heroAtCostBannerAria": "Tampilkan kepemilikan yang dinilai berdasarkan biaya perolehan atau tanpa kurs",
     "atCostFilterChip": "Perlu harga atau kurs ({count})",
-    "atCostFilterClear": "Tampilkan semua kepemilikan",
-    "donutAtCostLegend": "Berarsir: dinilai berdasarkan biaya perolehan"
+    "atCostFilterClear": "Tampilkan semua kepemilikan"
   },
   "Chart": {
     "modeLabel": "Mode grafik",

@@ -29,7 +29,7 @@ import { collectFxMissing } from "@/lib/fx-missing";
 import { trRenewState } from "@/lib/tr-renew";
 import { buildHoldingsBento, unmeasuredCounts } from "@/lib/holdings-bento";
 import { BENTO_CONTAINER, BENTO_GRID, bentoPlacement } from "@/lib/holdings-bento-layout";
-import { HOLDINGS_EXPORT_HEADERS, cashExportRow, holdingExportRow } from "@/lib/holdings-export";
+import { HOLDINGS_EXPORT_HEADERS, positionsExportRows } from "@/lib/holdings-export";
 import {
   loadHoldings,
   loadNetWorth,
@@ -162,34 +162,6 @@ export default async function HoldingsPage({
     (key) => key === "all" || (key === "cash" ? hasCash : (classCounts[key] ?? 0) > 0),
   );
 
-  const exportRows: (string | number)[][] = [
-    ...holdings.map((h) => holdingExportRow(h, currency)),
-    // Cash rows for cash-inclusive portfolios (one row per currency).
-    ...Object.entries(cash)
-      .filter(([, v]) => Number(v) !== 0)
-      .map(([ccy, balance]) => cashExportRow(t("cash"), ccy, balance, cashDisplay[ccy], currency)),
-  ];
-
-  // Export moved out of the heading into the positions toolbar (it exports the table, so
-  // it belongs next to the table's own search/filters — see PositionsList below).
-  // Rendered unconditionally there rather than gated on `holdings.length > 0` as before:
-  // that guard also hid it for a cash-only portfolio, even though `exportRows` already
-  // included its cash rows.
-  // Explicit key: this element is created in the server component and handed to the client
-  // `PositionsList`; once serialized across the RSC boundary React treats it as
-  // a list child there, and a keyless one trips the "unique key" warning (audit E8).
-  const exportButton = (
-    <ExportCsvButton
-      key="export-csv"
-      filename="holdings.csv"
-      headers={[...HOLDINGS_EXPORT_HEADERS]}
-      rows={exportRows}
-      label={t("exportCsv")}
-      iconOnly
-      className="shrink-0"
-    />
-  );
-
   const Heading = <PageHeader title={t("title")} mobileTitle={t("titleMobile")} />;
 
   if (result.status !== "ok" && result.status !== "empty") {
@@ -253,6 +225,27 @@ export default async function HoldingsPage({
     portfolios,
     selectedPortfolioId: portfolioId,
   });
+  // The CSV is exactly the rows the positions list shows, per depot (see positionsExportRows).
+  // Explicit key: this element is created in the server component and handed to the client
+  // `PositionsList`; once serialized across the RSC boundary React treats it as a list child
+  // there, and a keyless one trips the "unique key" warning (audit E8).
+  const exportButton = (
+    <ExportCsvButton
+      key="export-csv"
+      filename="holdings.csv"
+      headers={[...HOLDINGS_EXPORT_HEADERS]}
+      rows={positionsExportRows({
+        depots: bento.depots,
+        cash: hasCash ? cash : {},
+        cashDisplay,
+        currency,
+        cashLabel: t("cash"),
+      })}
+      label={t("exportCsv")}
+      iconOnly
+      className="shrink-0"
+    />
+  );
   const household = effectiveScope.kind === "all";
   const renew = trRenewState(trConnection);
   const renewPortfolioId = renew?.portfolioId ?? null;
@@ -307,14 +300,14 @@ export default async function HoldingsPage({
     .filter(([ccy, v]) => Number(v) !== 0 && cashDisplay[ccy] === undefined && ccy !== currency)
     .map(([ccy]) => ccy);
 
-  const legend = portfolios
-    .filter((p) => bento.depots.some((d) => d.portfolioId === p.id))
-    .map((p) => ({
-      id: p.id,
-      accountHolderId: p.accountHolderId,
-      country: p.country,
-      accountHolder: p.accountHolder,
-    }));
+  // The legend reads the FULL list (the codes are computed over it); the positions list narrows
+  // it to the owners and countries of the depots in this scope.
+  const legend = portfolios.map((p) => ({
+    id: p.id,
+    accountHolderId: p.accountHolderId,
+    country: p.country,
+    accountHolder: p.accountHolder,
+  }));
 
   return (
     <div className="space-y-3">

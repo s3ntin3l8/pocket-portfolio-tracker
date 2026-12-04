@@ -87,17 +87,26 @@ function countryName(code: string, locale: string): string {
 /**
  * The legend under the map: each owner and each country with its block lit in a three-block
  * code (the other two blocks unlit), and its name printed beside it.
+ *
+ * `portfolios` must be the user's FULL list, the same one the codes are computed over, so each
+ * block matches the code printed on the depot. `shown` (portfolio ids) narrows the entries to the
+ * owners and countries of the depots in view, each keeping the block it has in the full list.
  */
 export function DepotCodeLegend({
   portfolios,
+  shown,
   className,
 }: {
   portfolios: readonly DepotCodeLegendPortfolio[];
+  shown?: readonly string[];
   className?: string;
 }) {
   const t = useTranslations("DepotCode");
   const locale = useLocale();
-  const { owners, countries } = depotCodeLegend(portfolios);
+  const legend = depotCodeLegend(portfolios);
+  const inView = shown ? portfolios.filter((p) => shown.includes(p.id)) : portfolios;
+  const owners = legend.owners.filter((o) => inView.some((p) => p.accountHolderId === o.key));
+  const countries = legend.countries.filter((c) => inView.some((p) => p.country === c.key));
   const holderName = (id: string | null) =>
     id === null
       ? t("noOwner")

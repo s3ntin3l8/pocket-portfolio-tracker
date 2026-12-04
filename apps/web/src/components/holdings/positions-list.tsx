@@ -39,7 +39,7 @@ export function PositionsList({
   actions?: React.ReactNode;
   initialAtCostOnly?: boolean;
   needsRenewPortfolioId?: string | null;
-  /** Portfolios for the depot-code legend; no legend when there is a single depot. */
+  /** EVERY portfolio of the user (the list the codes are computed over), for the legend. */
   legend?: readonly DepotCodeLegendPortfolio[];
   /** Cash currencies with no FX rate: out of every figure, named under the list. */
   fxMissingCash?: readonly string[];
@@ -61,6 +61,8 @@ export function PositionsList({
     (r) => r.kind === "holding" && noDisplayFigures(r.holding),
   ).length;
   const positionCount = depots.reduce((n, d) => n + d.positionCount, 0);
+  // The legend lists only the owners and countries of the depots in this scope.
+  const shownDepots = depots.flatMap((d) => (d.portfolioId ? [d.portfolioId] : []));
 
   const q = query.trim().toLowerCase();
   const cashLabel = t("cash").toLowerCase();
@@ -104,7 +106,9 @@ export function PositionsList({
         <p className="text-body-sm text-muted-foreground">
           {tb("positionsSummary", { positions: positionCount, depots: depots.length })}
         </p>
-        {legend && legend.length > 1 && <DepotCodeLegend portfolios={legend} className="mt-1" />}
+        {legend && shownDepots.length > 1 && (
+          <DepotCodeLegend portfolios={legend} shown={shownDepots} className="mt-1" />
+        )}
       </div>
 
       <div className="flex flex-col gap-2 px-1.5 tab:flex-row tab:items-center tab:px-0">
@@ -150,16 +154,20 @@ export function PositionsList({
       {groups.length === 0 ? (
         <EmptyState compact icon={SearchX} title={t("noResults")} />
       ) : (
-        <div>
-          <PositionsHeader />
-          <p className="px-1.5 pb-1 text-body-sm text-muted-foreground @min-[60rem]:hidden">
+        <>
+          <p className="px-1.5 text-body-sm text-muted-foreground @min-[60rem]:hidden">
             {tb("gainBasisNote")}
           </p>
-          <div className="grid gap-2">
+          {/* An ARIA table (see POSITION_GRID): every figure is read with its column name, in
+              the two-line rows too. One rowgroup per depot, named after it. */}
+          <div role="table" aria-labelledby="positions-heading" className="grid gap-2">
+            <div role="rowgroup">
+              <PositionsHeader />
+            </div>
             {groups.map(({ depot, rows }) => (
               <div
                 key={depot.portfolioId ?? "scope"}
-                role="group"
+                role="rowgroup"
                 aria-label={depot.name ?? undefined}
               >
                 {showHeaders && (
@@ -182,7 +190,7 @@ export function PositionsList({
               </div>
             ))}
           </div>
-        </div>
+        </>
       )}
 
       <div className="grid gap-1 px-1.5 text-body-sm text-muted-foreground empty:hidden tab:px-0">

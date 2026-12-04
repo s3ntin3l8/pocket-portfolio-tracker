@@ -1510,14 +1510,7 @@
   "Holdings": {
     "title": "Holdings",
     "titleMobile": "Portfolio",
-    "instrument": "Instrument",
-    "quantity": "Quantity",
-    "avgCost": "Avg cost",
-    "price": "Price",
-    "value": "Value",
-    "pnl": "P&L",
     "all": "All",
-    "total": "Total",
     "cash": "Cash",
     "exportCsv": "Export CSV",
     "searchPlaceholder": "Search holdings…",
@@ -1526,15 +1519,9 @@
     "valuedAtCostBadge": "At cost",
     "valuedAtCostTooltip": "No market price; valued at cost",
     "valuedAtCostFooterNote": "Includes {count, plural, one {1 holding} other {# holdings}} shown at cost (no market price available).",
-    "valuedAtCostPartialBadge": "Partly at cost",
-    "valuedAtCostPartialTooltip": "Part of this holding has no market price and is valued at cost; the P&L covers the rest",
-    "valuedAtCostPartialFooterNote": "{count, plural, one {1 holding is} other {# holdings are}} partly valued at cost: at least one depot has no market price.",
     "fxMissingBadge": "No FX rate",
     "fxMissingTooltip": "No FX rate; excluded from totals",
     "fxMissingFooterNote": "Excludes {count, plural, one {1 holding} other {# holdings}} with no exchange rate available.",
-    "fxPartialBadge": "Partial",
-    "fxPartialTooltip": "Part of this holding (a depot with no FX rate) is left out; the figures cover the rest",
-    "fxPartialFooterNote": "{count, plural, one {1 holding is} other {# holdings are}} partial: at least one depot has no exchange rate and is left out of its figures.",
     "fxMissingCashFooterNote": "Excludes cash in {currencies} (no exchange rate available).",
     "hero": {
       "label": "Total portfolio value",
@@ -1546,23 +1533,10 @@
       "benchmarkPillUnavailable": "—",
       "historyLabel": "Value over time"
     },
-    "allocation": {
-      "title": "Allocation",
-      "totalLabel": "Total value",
-      "allTimeLabel": "All-time",
-      "todayLabel": "Today"
-    },
-    "byAssetClass": "By asset class",
-    "byRegion": "By region",
-    "byCurrency": "By currency",
-    "sparklineRange": "Range",
-    "sparklineRangeAria": "Price range {range}",
     "heroAtCostBanner": "{count, plural, one {# holding at cost} other {# holdings at cost}}",
     "heroNoFxBanner": "{count, plural, one {# holding without FX rate} other {# holdings without FX rate}}",
-    "heroAtCostBannerAria": "Show holdings valued at cost or without an FX rate",
     "atCostFilterChip": "Needs price or FX rate ({count})",
-    "atCostFilterClear": "Show all holdings",
-    "donutAtCostLegend": "Hatched: valued at cost"
+    "atCostFilterClear": "Show all holdings"
   },
   "Chart": {
     "modeLabel": "Chart mode",
