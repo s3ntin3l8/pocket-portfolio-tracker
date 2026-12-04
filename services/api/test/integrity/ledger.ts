@@ -54,6 +54,8 @@ export interface LedgerTx {
   tax?: string;
   /** Sub-type tag, e.g. "merger" on both legs of a fund merger pair. */
   kind?: string;
+  /** The broker's Vorabpauschale base on a `tax` / `vorabpauschale` row. */
+  vorabBase?: string;
   currency: string;
   at: string;
 }
@@ -311,6 +313,7 @@ export async function loadLedger(
         fees: t.fees ?? "0",
         tax: t.tax ?? null,
         kind: t.kind ?? null,
+        vorabBase: t.vorabBase ?? null,
         currency: t.currency,
         executedAt: new Date(t.at),
       })),

@@ -3,7 +3,7 @@ import { DepotCode } from "@/components/depot-code";
 import type { TaxDistribution, AllowanceUsage } from "@portfolio/api-client";
 import type { DepotCode as DepotCodeValue } from "@/lib/holdings-map/depot-code";
 import { signToneClass } from "@/lib/tone";
-import { cn, formatMoneyWhole } from "@/lib/utils";
+import { cn, formatMoney, formatMoneyWhole } from "@/lib/utils";
 import { TaxBox, TaxNote } from "./tax-table";
 
 /** The currency German tax amounts (Sparerpauschbetrag, FSA slices) are denominated in. */
@@ -303,12 +303,17 @@ export interface FsaDepot {
   code: DepotCodeValue;
   /** The depot's allocation (decimal string, EUR). */
   allocated: string;
+  /** How much of it the depot's own bookings have used (EUR, from the API's
+   *  `distribution.depots`); null when unknown — shown as "—", never as 0. */
+  used: string | null;
+  /** What the depot's bookings count beyond its allocation (EUR); above zero = over it. */
+  taxableExcess: string | null;
 }
 
 /**
  * The holder's allowance cap, how much of it the depots' FSAs allocate and what is left; then
- * each depot with its allocation (its share of the cap as a bar). The per-depot amount used is
- * not part of the response, so it is not shown.
+ * each depot with "used of allocated" (the API's per-depot figure, docs/tax.md "Per-depot FSA
+ * usage"), the bar filled by usage. A depot over its allocation says so in words, not colour.
  */
 export function DistributionBox({
   distribution: d,
@@ -326,8 +331,10 @@ export function DistributionBox({
   // The cap and the per-depot FSA slices are euro amounts (the Sparerpauschbetrag is set in
   // law in EUR), so they are shown in their own currency — not the page's display currency,
   // which would label €1,000 as e.g. "IDR 1,000". Whole euros drop the ".00".
-  const money = (n: string | number) =>
-    formatMoneyWhole(Number(n), d.currency ?? DE_TAX_AMOUNT_CURRENCY, locale);
+  const euro = d.currency ?? DE_TAX_AMOUNT_CURRENCY;
+  const money = (n: string | number) => formatMoneyWhole(Number(n), euro, locale);
+  // A depot's usage keeps its cents ("€214.60 of €300"), as the bank statement shows it.
+  const moneyCents = (n: string | number) => formatMoney(Number(n), euro, locale);
   const cap = Number(d.holderAllowanceCap);
   const allocPct = cap > 0 ? Math.round((Number(d.totalAllocated) / cap) * 100) : 0;
   const figures = [
@@ -376,14 +383,41 @@ export function DistributionBox({
                 <DepotCode code={p.code} />
                 <span className="truncate">{p.name}</span>
               </span>
-              <span className="tabular whitespace-nowrap font-medium">{money(p.allocated)}</span>
-              <AllowanceBar
-                className="col-span-2 h-1.5"
-                pct={cap > 0 ? (Number(p.allocated) / cap) * 100 : 0}
-              />
+              {Number(p.allocated) > 0 ? (
+                <span className="tabular whitespace-nowrap font-medium">
+                  {p.used == null ? "—" : moneyCents(p.used)}{" "}
+                  <span className="font-normal text-muted-foreground">
+                    {t("distribution.ofAllocated", { allocated: money(p.allocated) })}
+                  </span>
+                </span>
+              ) : (
+                <span className="whitespace-nowrap text-muted-foreground">
+                  {t("distribution.noAllocation")}
+                </span>
+              )}
+              {/* Filled by usage; with no figure (or no allocation) there is nothing to fill:
+                  an empty bar would read as "nothing used". */}
+              {p.used != null && Number(p.allocated) > 0 && (
+                <AllowanceBar
+                  className="col-span-2 h-1.5"
+                  pct={(Number(p.used) / Number(p.allocated)) * 100}
+                />
+              )}
+              {p.taxableExcess != null && Number(p.taxableExcess) > 0 && (
+                <span className="col-span-2 text-body-sm text-muted-foreground">
+                  {Number(p.allocated) > 0
+                    ? t("distribution.overDepot", { excess: moneyCents(p.taxableExcess) })
+                    : t("distribution.noAllocationExcess", {
+                        excess: moneyCents(p.taxableExcess),
+                      })}
+                </span>
+              )}
             </li>
           ))}
         </ul>
+      )}
+      {depots.some((p) => Number(p.taxableExcess ?? 0) > 0) && (
+        <TaxNote>{t("distribution.depotExcessNote")}</TaxNote>
       )}
       {d.overAllocated && (
         <div

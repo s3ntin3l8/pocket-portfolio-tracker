@@ -18,13 +18,14 @@ const wrap = (ui: React.ReactElement) =>
 afterEach(() => vi.restoreAllMocks());
 
 describe("EmptyState", () => {
-  it("renders the framed full-region form by default", () => {
+  it("renders the full-region form as a box by default (no dashed frame)", () => {
     const { container } = render(
       <EmptyState icon={Inbox} title="Nothing here" description="Add one" />,
     );
     expect(screen.getByRole("heading", { name: "Nothing here" })).toBeInTheDocument();
     expect(screen.getByText("Add one")).toBeInTheDocument();
-    expect(container.firstElementChild?.className).toContain("border-dashed");
+    expect(container.firstElementChild?.className).toContain("rounded-box");
+    expect(container.firstElementChild?.className).not.toContain("border-dashed");
   });
 
   it("renders the compact form without a frame and with no description", () => {
@@ -32,7 +33,7 @@ describe("EmptyState", () => {
     expect(screen.getByText("No matches")).toBeInTheDocument();
     // A paragraph, not a heading: the compact form adds no level to heading navigation.
     expect(screen.queryByRole("heading")).toBeNull();
-    expect(container.firstElementChild?.className).not.toContain("border-dashed");
+    expect(container.firstElementChild?.className).not.toContain("rounded-box");
     expect(container.querySelectorAll("p")).toHaveLength(1);
   });
 });

@@ -498,6 +498,9 @@ export interface TaxDividendRow {
   /** Set on cash income with neither an instrument nor a description, whose `symbol` is only
    *  the type key: the table shows a translated label instead. */
   cashType?: IdCashIncomeSource["type"];
+  /** Cash income only (no instrument): the depot that paid it. Cash rows are grouped per
+   *  depot; instrument rows stay merged across depots and carry none. */
+  portfolioId?: string;
   currency: string;
   gross: string;
   tax: string;

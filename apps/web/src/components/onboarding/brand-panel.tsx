@@ -20,13 +20,13 @@ export function BrandPanel({
 
       <div className="mt-auto max-w-105">
         <div key={stepTitle} className="animate-step-in">
-          <h1 className="text-display font-light tracking-tight xl:text-hero">{brandHeadline}</h1>
+          <h1 className="text-display font-light xl:text-hero">{brandHeadline}</h1>
           <p className="mt-4 text-body text-white/62">{brandSub}</p>
           <div className="mt-5.5 flex flex-col gap-2">
             {brandBullets.map((text, i) => (
               <div key={i} className="flex items-start gap-2">
-                <span className="mt-1.75 size-1.25 shrink-0 rounded-full bg-brand-mint" />
-                <span className="text-xs/normal text-white/72">{text}</span>
+                <span className="mt-2 size-1 shrink-0 rounded-pill bg-brand-mint" />
+                <span className="text-body-sm text-white/72">{text}</span>
               </div>
             ))}
           </div>

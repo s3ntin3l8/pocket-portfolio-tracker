@@ -3,13 +3,14 @@ import { retryAfterOf } from "@/lib/data-status";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Briefcase, Plus } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
-import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { PortfolioCardLink, PortfolioCardChevron } from "@/components/portfolio-card-link";
 import { PortfolioSyncWatcher } from "@/components/portfolio-sync-watcher";
 import { AccountHoldersManager } from "@/components/account-holders-manager";
 import { BrokerageIcon } from "@/components/brokerage-icon";
+import { DepotCode, DepotOwnerLine } from "@/components/depot-code";
+import { depotCode } from "@/lib/holdings-map/depot-code";
 import { Link } from "@/i18n/navigation";
 import {
   loadAccountHolders,
@@ -45,6 +46,10 @@ export default async function SettingsPortfoliosPage({
     loadAccountHolders(),
   ]);
 
+  // Depot codes are computed over the full portfolio list, so a depot has the same code here
+  // as on every other page.
+  const allPortfolios = result.portfolios.map((p) => p.portfolio);
+
   const trPortfolioId =
     connection !== null && connection.status !== "disconnected" ? connection.portfolioId : null;
   const ibkrPortfolioId =
@@ -54,11 +59,11 @@ export default async function SettingsPortfoliosPage({
     <>
       <PageHeader title={ts("portfoliosLink")} backHref="/settings" />
 
-      <div className="space-y-6">
+      <div className="space-y-3">
         {result.status !== "ok" ? (
           <DataState status={result.status} retryAfter={retryAfterOf(result)} />
         ) : result.portfolios.length > 0 ? (
-          <div className="grid gap-3.5 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             {result.portfolios.map(({ portfolio, netWorth }) => {
               const isTrBound = portfolio.id === trPortfolioId;
               const isTrConnected = isTrBound && connection?.status === "connected";
@@ -88,12 +93,12 @@ export default async function SettingsPortfoliosPage({
               }
 
               return (
-                <Card
+                <div
                   key={portfolio.id}
-                  className="relative flex flex-col rounded-lg border-border shadow-card transition-colors hover:bg-accent/50"
+                  className="relative flex flex-col rounded-box bg-card p-3.5 text-card-foreground transition-colors hover:bg-muted/40 tab:p-[1.125rem]"
                 >
-                  {/* Overlay link — the whole card opens the inline edit page (design:
-                      chevron affordance, no `⋯` menu). */}
+                  {/* Overlay link — the whole box opens the inline edit page (chevron
+                      affordance, no `⋯` menu). */}
                   <PortfolioCardLink portfolioId={portfolio.id} name={portfolio.name} />
                   {/* Headless — keeps the SYNCING…/CONNECTED badge below auto-updating; the
                       manual "Sync now" trigger now lives on the edit page instead. */}
@@ -105,78 +110,78 @@ export default async function SettingsPortfoliosPage({
                       isIbkrConnected ? { initialSyncing: ibkrConn?.syncing ?? false } : undefined
                     }
                   />
-                  <CardContent className="flex flex-1 flex-col p-[17px]">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <BrokerageIcon brokerage={portfolio.brokerage} />
-                        <div className="min-w-0">
-                          <p className="truncate text-body font-bold">{portfolio.name}</p>
-                          {portfolio.accountHolder && (
-                            <p className="truncate text-xs text-muted-foreground">
-                              {portfolio.accountHolder}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                      <PortfolioCardChevron />
-                    </div>
-                    {statusLabel && (
-                      <div className="mt-2.5">
-                        <span
-                          className={
-                            "inline-flex items-center gap-1.5 rounded-xs px-2 py-1 text-micro font-bold " +
-                            (isSyncing
-                              ? "bg-warning/15 text-warn-strong"
-                              : "bg-success/15 text-success-strong")
-                          }
-                        >
-                          <span
-                            className={
-                              "size-1.5 shrink-0 rounded-full " +
-                              (isSyncing ? "bg-warning" : "bg-success")
-                            }
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-3">
+                      {/* Logos in greyscale: colour is reserved for gain or loss and the
+                          depot code (DESIGN.md "The Two Jobs Rule"). */}
+                      <BrokerageIcon
+                        brokerage={portfolio.brokerage}
+                        className="rounded-tile grayscale"
+                      />
+                      <div className="min-w-0">
+                        <p className="flex min-w-0 items-center gap-2">
+                          <DepotCode code={depotCode(portfolio, allPortfolios)} />
+                          <span className="truncate text-body font-medium">{portfolio.name}</span>
+                        </p>
+                        {/* Owner and country beside every depot code (DESIGN.md "The Blocks
+                            Only Rule": the code never carries its meaning alone). */}
+                        <p className="truncate text-body-sm text-muted-foreground">
+                          <DepotOwnerLine
+                            depot={{
+                              accountHolder: portfolio.accountHolder ?? null,
+                              country: portfolio.country ?? null,
+                            }}
                           />
-                          {statusLabel}
-                        </span>
+                        </p>
                       </div>
-                    )}
-                    <p className="tabular mt-4 text-heading font-bold">
-                      {formatMoney(Number(netWorth), portfolio.baseCurrency, locale)}
-                    </p>
-                    <p className="mt-0.5 text-xs font-semibold text-muted-foreground">
-                      {t("value")}
-                    </p>
-                    {/* Footer flag strip — only rendered when at least one non-default flag is set */}
-                    {flags.length > 0 && (
-                      <>
-                        {/* flex-1 pushes footer to card bottom; min-h-2.5 keeps a minimum gap */}
-                        <div className="min-h-2.5 flex-1" />
-                        <div className="flex flex-wrap gap-x-2.5 gap-y-1.5 border-t border-border pt-2.5">
-                          {flags.map((flag) => (
-                            <span
-                              key={flag}
-                              className="text-micro font-medium text-muted-foreground"
-                            >
-                              {flag}
-                            </span>
-                          ))}
-                        </div>
-                      </>
-                    )}
-                  </CardContent>
-                </Card>
+                    </div>
+                    <PortfolioCardChevron />
+                  </div>
+                  {statusLabel && (
+                    <div className="mt-3">
+                      {/* Neutral status: a micro label in an inset outline (no colour). */}
+                      <span className="inline-flex items-center gap-1.5 rounded-pill px-2.5 py-0.5 text-micro font-semibold uppercase tracking-label text-muted-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]">
+                        {isSyncing && (
+                          <span
+                            aria-hidden
+                            className="size-1.5 shrink-0 rounded-pill bg-foreground motion-safe:animate-pulse"
+                          />
+                        )}
+                        {statusLabel}
+                      </span>
+                    </div>
+                  )}
+                  <p className="tabular mt-4 text-display font-light">
+                    {formatMoney(Number(netWorth), portfolio.baseCurrency, locale)}
+                  </p>
+                  <p className="text-body-sm text-muted-foreground">{t("value")}</p>
+                  {/* Footer flag strip — only rendered when at least one non-default flag is set */}
+                  {flags.length > 0 && (
+                    <>
+                      {/* flex-1 pushes footer to the box bottom; min-h-2.5 keeps a minimum gap */}
+                      <div className="min-h-2.5 flex-1" />
+                      <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-line pt-3">
+                        {flags.map((flag) => (
+                          <span key={flag} className="text-body-sm text-muted-foreground">
+                            {flag}
+                          </span>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </div>
               );
             })}
 
             <Link
               href="/settings/portfolios/new"
-              className="flex min-h-[170px] flex-col items-center justify-center gap-2.5 rounded-lg border-[1.5px] border-dashed border-border p-[18px] text-center text-muted-foreground transition-colors hover:bg-accent/40"
+              className="flex min-h-[170px] flex-col items-center justify-center gap-2 rounded-box p-[1.125rem] text-center text-muted-foreground shadow-[inset_0_0_0_1px_var(--line-strong)] transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <span className="flex size-[42px] items-center justify-center rounded-md bg-success/15 text-success-strong">
-                <Plus className="size-[22px]" />
+              <span className="flex size-hit items-center justify-center rounded-pill bg-primary text-primary-foreground">
+                <Plus aria-hidden className="size-5" />
               </span>
-              <span className="text-sm font-bold text-foreground">{tf("new")}</span>
-              <span className="text-xs text-muted-foreground">{t("newPortfolioHint")}</span>
+              <span className="text-body font-medium text-foreground">{tf("new")}</span>
+              <span className="text-body-sm text-muted-foreground">{t("newPortfolioHint")}</span>
             </Link>
           </div>
         ) : (

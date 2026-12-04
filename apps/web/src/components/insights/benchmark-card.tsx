@@ -5,7 +5,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Pencil } from "lucide-react";
 import { BentoBox } from "@/components/holdings/bento-box";
-import { BoxNote, KvRows } from "@/components/insights/kv-rows";
+import { BoxNote, KvRows, type KvRow } from "@/components/insights/kv-rows";
 import { Button } from "@/components/ui/button";
 import { cn, formatFixed, formatPercent, formatPercentUnsigned } from "@/lib/utils";
 import { benchmarkLabel } from "@/lib/benchmark-labels";
@@ -14,7 +14,8 @@ import type { BenchmarkSymbolEntry, InsightsBenchmark } from "@portfolio/api-cli
 
 /**
  * Benchmark (sketch "vs ^GSPC"): the cumulative active return against the first benchmark as the
- * box's figure, with tracking error and correlation, and a round edit button that opens the
+ * box's figure, the portfolio's and the benchmark's own cumulative time-weighted return over that
+ * window, tracking error and correlation, and a round edit button that opens the
  * benchmark dialog. Without a benchmark the box asks for one. A second benchmark is compared year
  * by year in Per-year returns, which the note says.
  */
@@ -60,6 +61,28 @@ export function BenchmarkCard({
       )
     : null;
   const others = symbols.filter((s) => s.symbol !== benchmark.symbol);
+  // The two cumulative time-weighted legs over the window the caption above names, as the API
+  // sends them (an older API sends neither); `activeReturn` is their difference.
+  const leg = (key: string, label: string, value: string | undefined): KvRow[] => {
+    if (value == null) return [];
+    const n = Number(value);
+    return [
+      {
+        key,
+        label,
+        value: formatPercent(n, locale),
+        valueClassName: signToneClass(n),
+      },
+    ];
+  };
+  const legs = [
+    ...leg("portfolio", t("portfolioLeg"), benchmark.portfolioReturn),
+    ...leg(
+      "benchmark",
+      t("benchmarkLeg", { symbol: benchmarkLabel(benchmark.symbol) }),
+      benchmark.benchmarkReturn,
+    ),
+  ];
 
   return (
     <BentoBox
@@ -87,6 +110,7 @@ export function BenchmarkCard({
       </div>
       <KvRows
         rows={[
+          ...legs,
           {
             key: "te",
             label: t("trackingError"),

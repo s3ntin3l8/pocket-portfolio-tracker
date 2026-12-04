@@ -18,6 +18,8 @@ import {
   TaxTable,
   TaxTh,
 } from "./tax-table";
+import { TaxSource, taxSourceText } from "./tax-source";
+import type { TaxDepotRef } from "@/lib/tax-depot-refs";
 
 const dividendCols = (label: (r: TaxDividendRow) => string): ColDef<TaxDividendRow>[] => [
   { key: "source", get: label, type: "text" },
@@ -36,12 +38,15 @@ const dividendCols = (label: (r: TaxDividendRow) => string): ColDef<TaxDividendR
 export function DividendsTable({
   rows,
   totalsByCurrency,
+  depotRefs,
   locale,
   year,
   className,
 }: {
   rows: TaxDividendRow[];
   totalsByCurrency: TaxCurrencyTotal[];
+  /** Portfolio id → name and code, for a cash row's paying depot (`r.portfolioId`). */
+  depotRefs?: Readonly<Record<string, TaxDepotRef>>;
   locale: string;
   year: number;
   className?: string;
@@ -60,7 +65,7 @@ export function DividendsTable({
       </span>
     ));
   // Cash income with nothing to name it by reads "Cash interest · EUR", not the type key.
-  const sourceLabel = (r: TaxDividendRow) => {
+  const cashLabel = (r: TaxDividendRow) => {
     if (!r.cashType) return r.symbol;
     const key = `cashSource.${r.cashType}`;
     const values = { currency: r.currency.toUpperCase() };
@@ -68,8 +73,15 @@ export function DividendsTable({
     // to the key path.
     return t.has(key) ? t(key, values) : t("cashSourceOther", values);
   };
+  // A cash row (no instrument) names its paying depot first; the column sorts by that text.
+  const depotOf = (r: TaxDividendRow) => (r.portfolioId ? depotRefs?.[r.portfolioId] : undefined);
+  const sourceLabel = (r: TaxDividendRow) => taxSourceText(cashLabel(r), depotOf(r));
   const sort = useTableSort<TaxDividendRow>(dividendCols(sourceLabel));
   const multiCurrency = totalsByCurrency.length > 1;
+  // Cash income split across depots: each depot's row is rounded to the cent, the total once
+  // (as before the split), so the two can differ by a cent. Say so rather than leave it.
+  const cashKeys = rows.filter((r) => r.portfolioId).map((r) => `${r.symbol}:${r.currency}`);
+  const splitCash = new Set(cashKeys).size < cashKeys.length;
 
   return (
     <TaxBox title={t("dividendsTable.title")} className={className}>
@@ -98,7 +110,9 @@ export function DividendsTable({
             <TaxBody>
               {sort.sort(rows).map((r, i) => (
                 <TaxRow key={`${r.symbol}:${r.currency}:${i}`}>
-                  <TaxLeadCell className="truncate font-semibold">{sourceLabel(r)}</TaxLeadCell>
+                  <TaxLeadCell className="truncate font-semibold">
+                    <TaxSource label={cashLabel(r)} depot={depotOf(r)} />
+                  </TaxLeadCell>
                   <TaxCell numeric label={t("dividendsTable.gross")}>
                     {fmt(r.gross, r.currency)}
                   </TaxCell>
@@ -123,6 +137,7 @@ export function DividendsTable({
             </TaxFoot>
           </TaxTable>
           {multiCurrency && <TaxNote>{t("dividendsTable.perCurrency")}</TaxNote>}
+          {splitCash && <TaxNote>{t("dividendsTable.perDepotRounding")}</TaxNote>}
         </>
       )}
     </TaxBox>

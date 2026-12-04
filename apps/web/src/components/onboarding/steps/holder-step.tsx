@@ -1,5 +1,4 @@
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
 import { FieldLabel, FieldError, GLASS_INPUT } from "./field";
 
 export interface HolderCopy {
@@ -32,7 +31,8 @@ export function HolderStep({
       <div className="mb-4">
         <FieldLabel>{copy.nameLabel}</FieldLabel>
         <Input
-          className={cn(GLASS_INPUT, holderNameError && "border-destructive!")}
+          className={GLASS_INPUT}
+          aria-invalid={holderNameError ? true : undefined}
           aria-label={copy.nameLabel}
           placeholder={copy.namePlaceholder}
           value={holderName}
@@ -43,7 +43,8 @@ export function HolderStep({
       <div className="mb-4">
         <FieldLabel>{copy.birthYearLabel}</FieldLabel>
         <Input
-          className={cn(GLASS_INPUT, birthYearError && "border-destructive!")}
+          className={GLASS_INPUT}
+          aria-invalid={birthYearError ? true : undefined}
           aria-label={copy.birthYearLabel}
           placeholder={copy.birthYearPlaceholder}
           inputMode="numeric"
@@ -53,7 +54,7 @@ export function HolderStep({
         {birthYearError ? (
           <FieldError>{birthYearError}</FieldError>
         ) : (
-          <p className="mx-0.5 mt-1.5 text-micro font-medium text-text-3">{copy.birthYearHelper}</p>
+          <p className="mx-0.5 mt-1.5 text-body-sm text-muted-foreground">{copy.birthYearHelper}</p>
         )}
       </div>
     </>

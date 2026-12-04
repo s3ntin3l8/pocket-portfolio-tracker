@@ -116,6 +116,27 @@
       "target": "section:has-text(\"Realized gains · Abgeltungsteuer\")"
     },
     {
+      "name": "tax-fsa-depots",
+      "serial": true,
+      "path": "/en/tax",
+      "tags": ["check", "audit"],
+      "target": "section:has-text(\"FSA distribution across depots\")"
+    },
+    {
+      "name": "tax-income-depots",
+      "serial": true,
+      "path": "/en/tax",
+      "tags": ["check", "audit"],
+      "target": "section:has-text(\"Investment income · tax withheld\")"
+    },
+    {
+      "name": "tax-final-id-income",
+      "serial": true,
+      "path": "/en/tax",
+      "tags": ["check", "audit"],
+      "target": "section:has-text(\"Investment income · final tax by type\")"
+    },
+    {
       "name": "tax-final-id",
       "serial": true,
       "path": "/id/tax",
@@ -124,6 +145,48 @@
     {
       "name": "holdings-tr-expired",
       "path": "/en/holdings",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-depot",
+      "path": "/en/holdings?scope=p:063ebfed-e376-4a54-9e3f-8d12019f2b95",
+      "steps": [{ "waitFor": "role=region[name=\"Depot total\"]" }],
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-depot-id",
+      "path": "/id/holdings?scope=p:063ebfed-e376-4a54-9e3f-8d12019f2b95",
+      "steps": [{ "waitFor": "role=region[name=\"Total depot\"]" }],
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-depot-slim",
+      "path": "/en/holdings?scope=p:f626c7e3-b0d1-4458-a6fa-7b39309651ce",
+      "steps": [{ "waitFor": "role=region[name=\"Depot total\"]" }],
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-person",
+      "path": "/en/holdings?scope=h:a71f933a-eda9-4af8-ad0a-58d46060b3a3",
+      "steps": [{ "waitFor": "role=region[name=\"Person total\"]" }],
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-depot-tr-expired",
+      "path": "/en/holdings?scope=p:a9965551-4128-430a-a219-a1bbc59d5e94",
+      "steps": [{ "waitFor": "role=region[name=\"Depot total\"]" }],
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-empty",
+      "serial": true,
+      "path": "/en/holdings?state=empty",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-fx-missing",
+      "serial": true,
+      "path": "/en/holdings?scope=all",
       "tags": ["check", "audit"]
     },
     {
@@ -211,27 +274,27 @@
     {
       "name": "settings",
       "path": "/en/settings",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
     },
     {
       "name": "settings-portfolios",
       "path": "/en/settings/portfolios",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
     },
     {
       "name": "settings-account",
       "path": "/en/settings/account",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
     },
     {
       "name": "settings-investing",
       "path": "/en/settings/investing",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
     },
     {
       "name": "settings-connections",
       "path": "/en/settings/connections",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
     },
     {
       "name": "admin",
@@ -251,6 +314,45 @@
     {
       "name": "onboarding",
       "path": "/en/onboarding",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "onboarding-id",
+      "path": "/id/onboarding",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "settings-account-id",
+      "path": "/id/settings/account",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "settings-portfolios-id",
+      "path": "/id/settings/portfolios",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "settings-portfolio-edit",
+      "path": "/en/settings/portfolios",
+      "tags": ["check", "audit"],
+      "steps": [
+        { "click": "role=link[name=\"Trade Republic\"] >> nth=0" },
+        { "waitFor": "role=heading[level=1][name=\"Edit portfolio\"]" }
+      ]
+    },
+    {
+      "name": "settings-portfolio-new",
+      "path": "/en/settings/portfolios/new",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "settings-holder-new",
+      "path": "/en/settings/portfolios/holder/new",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "not-found",
+      "path": "/en/settings/portfolios/00000000-0000-4000-8000-000000000000",
       "tags": ["check", "audit"]
     },
     {
@@ -282,6 +384,24 @@
         { "click": "role=region[name=\"Rebalancing\"] >> role=button[name=\"Edit\"]" },
         { "waitFor": "role=button[name=\"Save targets\"]" }
       ]
+    },
+    {
+      "name": "insights-risk",
+      "path": "/en/insights",
+      "tags": ["check", "audit"],
+      "target": "role=region[name=\"Drawdown and risk\"]"
+    },
+    {
+      "name": "insights-streaks",
+      "path": "/en/insights",
+      "tags": ["check", "audit"],
+      "target": "role=region[name=\"Streaks\"]"
+    },
+    {
+      "name": "insights-benchmark-id",
+      "path": "/id/insights",
+      "tags": ["check", "audit"],
+      "target": "role=region[name=/^vs /]"
     },
     {
       "name": "reports-id",
@@ -483,6 +603,20 @@
       ]
     },
     {
+      "name": "instrument-income",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=link[name=\"MSFT\"] >> nth=0"
+        },
+        {
+          "waitFor": "role=region[name=\"Income from this position\"]"
+        }
+      ],
+      "target": "role=region[name=\"Income from this position\"]"
+    },
+    {
       "name": "add-chooser",
       "path": "/en/transactions",
       "tags": ["check", "audit"],
@@ -533,6 +667,32 @@
         },
         {
           "waitFor": "role=button[name=\"Confirm selected\"] >> visible=true"
+        }
+      ]
+    },
+    {
+      "name": "import-review-add-anyway",
+      "path": "/en/transactions/import/9a047c37-6bb4-4199-b561-9eae052512b2",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=/^Add anyway/] >> visible=true"
+        },
+        {
+          "waitFor": "role=button[name=/^Undo/] >> visible=true"
+        }
+      ]
+    },
+    {
+      "name": "import-review-view-match",
+      "path": "/en/transactions/import/9a047c37-6bb4-4199-b561-9eae052512b2",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=/^View/] >> visible=true"
+        },
+        {
+          "waitFor": "role=dialog"
         }
       ]
     }

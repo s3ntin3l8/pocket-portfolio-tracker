@@ -70,30 +70,30 @@ export function BenchmarkSettingsForm({
   return (
     <div className="space-y-4">
       <div className="space-y-2">
-        <label htmlFor={symbolId} className="text-xs font-medium text-text-2">
+        <label htmlFor={symbolId} className="text-body-sm text-muted-foreground">
           {t("benchmarkSymbolLabel")}
         </label>
-        <p className="px-0.5 text-xs text-muted-foreground">{t("benchmarkSymbolHint")}</p>
-        <div className="flex flex-wrap gap-1.5">
+        <p className="text-body-sm text-muted-foreground">{t("benchmarkSymbolHint")}</p>
+        <div className="flex flex-wrap gap-2">
           {list.map((s, i) => (
             <span
               key={s.symbol}
-              className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-xs font-medium"
+              className="inline-flex min-h-hit items-center rounded-pill pl-3.5 text-body-sm font-medium shadow-[inset_0_0_0_1px_var(--line-strong)]"
             >
               {s.displayName}
               <button
                 type="button"
                 onClick={() => removeAt(i)}
-                className="flex size-6 items-center justify-center rounded-full text-text-2 transition-colors hover:text-foreground"
+                className="flex size-hit items-center justify-center rounded-pill text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 aria-label={t("removeBenchmark")}
               >
-                <X className="size-3" />
+                <X className="size-4" aria-hidden />
               </button>
             </span>
           ))}
         </div>
         {list.length < MAX && (
-          <div className="flex gap-1.5">
+          <div className="flex gap-2">
             <Input
               id={symbolId}
               value={draft}
@@ -105,23 +105,16 @@ export function BenchmarkSettingsForm({
                 }
               }}
               placeholder="^GSPC"
-              className="h-8 text-sm"
             />
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={addDraft}
-              disabled={!draft.trim()}
-            >
-              <Plus className="size-3.5" />
+            <Button type="button" variant="outline" onClick={addDraft} disabled={!draft.trim()}>
+              <Plus aria-hidden />
               {t("addBenchmark")}
             </Button>
           </div>
         )}
       </div>
       <div className="space-y-2">
-        <label htmlFor={rateId} className="text-xs font-medium text-text-2">
+        <label htmlFor={rateId} className="text-body-sm text-muted-foreground">
           {t("riskFreeRateLabel")}
         </label>
         <Input
@@ -136,11 +129,10 @@ export function BenchmarkSettingsForm({
             setSaved(false);
           }}
           placeholder="0.03"
-          className="h-8 text-sm"
         />
-        <p className="px-0.5 text-xs text-muted-foreground">{t("riskFreeRateHint")}</p>
+        <p className="text-body-sm text-muted-foreground">{t("riskFreeRateHint")}</p>
       </div>
-      <Button size="sm" disabled={!dirty || saving} onClick={handleSave}>
+      <Button disabled={!dirty || saving} onClick={handleSave}>
         {saving ? t("saving") : saved ? t("saved") : t("save")}
       </Button>
     </div>

@@ -35,6 +35,10 @@ export interface ImportTableProps {
   /** Inline row edits (e.g. a transfer's carried cost basis). */
   onUpdate?: (uid: string, patch: Partial<ImportDraft>) => void;
   onMapIssue?: (issue: ImportIssue) => void;
+  /** Duplicates the user chose to add on Confirm. */
+  addAnyway?: ReadonlySet<string>;
+  onToggleAddAnyway?: (uid: string) => void;
+  onViewMatch?: (transactionId: string) => void;
   className?: string;
 }
 
@@ -58,6 +62,9 @@ export function ImportTable({
   showRemove,
   onUpdate,
   onMapIssue,
+  addAnyway,
+  onToggleAddAnyway,
+  onViewMatch,
   className,
 }: ImportTableProps) {
   const t = useTranslations("Import");
@@ -131,6 +138,9 @@ export function ImportTable({
                 onRemove={onRemove}
                 onUpdate={onUpdate}
                 showRemove={showRemove}
+                addAnyway={addAnyway?.has(d.uid) ?? false}
+                onToggleAddAnyway={onToggleAddAnyway}
+                onViewMatch={onViewMatch}
               />
             </TableRow>
           ))}

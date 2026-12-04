@@ -28,6 +28,9 @@ export function DraftRow({
   onRemove,
   onUpdate,
   showRemove,
+  addAnyway = false,
+  onToggleAddAnyway,
+  onViewMatch,
 }: {
   draft: ReviewDraft;
   isSelected: boolean;
@@ -37,6 +40,9 @@ export function DraftRow({
   /** Inline edits (the carried cost basis of an inbound transfer). Read-only when omitted. */
   onUpdate?: (uid: string, patch: Partial<ImportDraft>) => void;
   showRemove: boolean;
+  addAnyway?: boolean;
+  onToggleAddAnyway?: (uid: string) => void;
+  onViewMatch?: (transactionId: string) => void;
 }) {
   const t = useTranslations("Import");
   const locale = useLocale();
@@ -71,7 +77,12 @@ export function DraftRow({
             {draft.ticker ? <b className="shrink-0 font-semibold">{draft.ticker}</b> : null}
             <span className="truncate text-muted-foreground">{name}</span>
           </span>
-          <DraftFlag draft={draft} />
+          <DraftFlag
+            draft={draft}
+            addAnyway={addAnyway}
+            onToggleAddAnyway={onToggleAddAnyway}
+            onViewMatch={onViewMatch}
+          />
           {missingCostBasis(draft) && (
             <span className="max-w-[34rem] text-body-sm text-muted-foreground">
               {t("review.needsCostBasisHint")}

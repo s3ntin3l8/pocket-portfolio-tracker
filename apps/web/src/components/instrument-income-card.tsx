@@ -1,11 +1,19 @@
 import { BentoBox } from "@/components/holdings/bento-box";
 import { KvRow } from "@/components/instrument/kv-row";
 
+/** One already-formatted key-value row of the income box. */
+export interface IncomeKvRow {
+  label: string;
+  value: string;
+  note?: string | null;
+}
+
 /**
  * The instrument page's "Income from this position" box (the agreed sketch): the lifetime
  * dividends or coupons as the box's large figure (ink: income is a fact, not a gain or loss),
- * then key-value rows for yield on cost and, for a bond, its coupon and maturity. Pure
- * presentation: the section passes already-formatted strings.
+ * then key-value rows for yield on cost, the payment rows (last payment, next ex-dividend, see
+ * `lib/instrument-income.ts`) and, for a bond, its coupon and maturity. Pure
+ * presentation: the section passes already-formatted strings, all in ink (income is not a gain).
  */
 export function InstrumentIncomeCard({
   title,
@@ -15,6 +23,7 @@ export function InstrumentIncomeCard({
   yieldOnCost,
   yieldTitle,
   yieldCaption,
+  paymentRows = [],
   bondInfo,
   className,
 }: {
@@ -28,9 +37,11 @@ export function InstrumentIncomeCard({
   yieldOnCost: string | null;
   yieldTitle: string;
   yieldCaption: string;
+  /** Last payment and the next announced ex-dividend date. */
+  paymentRows?: readonly IncomeKvRow[];
   /** Bond coupon rate + maturity date (already formatted). We surface the *terms*, not a
-   *  computed next-payment date — no coupon schedule anchor (first-payment date) is stored,
-   *  so a specific "next coupon" date would be a guess. */
+   *  computed next-payment date: coupon dates are counted back from maturity, not announced,
+   *  and drift for month-end maturities (#1383), so a "next coupon" date would be a guess. */
   bondInfo?: { label: string; couponRate: string; maturityDate: string } | null;
   className?: string;
 }) {
@@ -44,13 +55,20 @@ export function InstrumentIncomeCard({
       ) : (
         <p className="text-body-sm text-muted-foreground">{emptyMessage}</p>
       )}
-      {(yieldOnCost !== null && dividendsReceived !== null) || bondInfo ? (
+      {(yieldOnCost !== null && dividendsReceived !== null) ||
+      paymentRows.length > 0 ||
+      bondInfo ? (
         <dl className="grid">
           {yieldOnCost !== null && dividendsReceived !== null && (
             <KvRow label={yieldTitle} note={yieldCaption}>
               {yieldOnCost}
             </KvRow>
           )}
+          {paymentRows.map((row) => (
+            <KvRow key={row.label} label={row.label} note={row.note ?? undefined}>
+              {row.value}
+            </KvRow>
+          ))}
           {bondInfo && (
             <KvRow label={bondInfo.label}>
               {bondInfo.couponRate} · {bondInfo.maturityDate}

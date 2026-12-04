@@ -1,6 +1,6 @@
 "use client";
 
-import { Card } from "@/components/ui/card";
+import { SEGMENTED, SEGMENT_ITEM } from "@/components/ui/toggle-group";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -115,32 +115,33 @@ export function ApiTokensManager({
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">{t("tokensHint")}</p>
+      <p className="text-body-sm text-muted-foreground">{t("tokensHint")}</p>
 
       {error && <ErrorBanner>{t("tokensError")}</ErrorBanner>}
 
       {tokens.length > 0 && (
-        <Card className="divide-y divide-border overflow-hidden">
+        <div className="divide-y divide-line border-y border-line">
           {tokens.map((tok) => (
-            <div key={tok.id} className="flex items-center gap-3 px-4 py-3">
-              <span className="flex size-[38px] shrink-0 items-center justify-center rounded-sm bg-background text-foreground">
-                <KeyRound className="size-[18px]" />
+            <div key={tok.id} className="flex items-center gap-3 py-2.5">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-tile bg-muted text-muted-foreground">
+                <KeyRound className="size-[18px]" aria-hidden />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold">{tok.name}</p>
-                <p className="truncate font-mono text-xs text-muted-foreground">
+                <p className="truncate text-body font-medium">{tok.name}</p>
+                <p className="tabular truncate text-body-sm text-muted-foreground">
                   {tok.tokenPrefix}…{" · "}
                   {tok.lastUsedAt
                     ? t("tokensUsedOn", { date: formatDateTime(tok.lastUsedAt, locale) })
                     : t("tokensNever")}
                 </p>
               </div>
+              {/* Neutral scope badge (colour means gain or loss only); write is the ink outline. */}
               <span
                 className={cn(
-                  "shrink-0 rounded-sm px-2 py-1 text-micro font-bold",
+                  "shrink-0 rounded-pill px-2.5 text-micro font-semibold uppercase tracking-label",
                   tok.scope === "write"
-                    ? "bg-gold-fg/15 text-warn-strong"
-                    : "bg-success/15 text-success-strong",
+                    ? "text-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]"
+                    : "text-muted-foreground shadow-[inset_0_0_0_1px_var(--line)]",
                 )}
               >
                 {tok.scope === "write" ? t("tokensScopeWrite") : t("tokensScopeRead")}
@@ -153,21 +154,17 @@ export function ApiTokensManager({
                 onClick={() => revoke(tok.id)}
                 className="shrink-0"
               >
-                <Trash2 className="size-4" />
+                <Trash2 aria-hidden />
               </Button>
             </div>
           ))}
-        </Card>
+        </div>
       )}
 
-      <button
-        type="button"
-        onClick={openCreateModal}
-        className="touch-target relative flex items-center gap-1.5 text-sm font-bold text-success"
-      >
-        <Plus className="size-4" strokeWidth={2.4} />
+      <Button type="button" variant="outline" onClick={openCreateModal}>
+        <Plus aria-hidden />
         {t("tokensCreate")}
-      </button>
+      </Button>
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent
@@ -182,17 +179,16 @@ export function ApiTokensManager({
                   <DialogDescription>{t("tokensCreatedWarning")}</DialogDescription>
                 </DialogHeader>
                 <div className="flex items-center gap-2">
-                  <code className="flex-1 overflow-x-auto rounded bg-background px-2 py-1 font-mono text-xs">
+                  <code className="flex min-h-hit flex-1 items-center overflow-x-auto rounded-tile bg-muted px-3 font-mono text-body-sm">
                     {newSecret}
                   </code>
                   <Button
                     type="button"
                     variant={copied === "ok" ? "default" : "outline"}
-                    size="sm"
                     onClick={copySecret}
                     aria-live="polite"
                   >
-                    {copied === "ok" ? <Check className="size-4" /> : <Copy className="size-4" />}
+                    {copied === "ok" ? <Check aria-hidden /> : <Copy aria-hidden />}
                     {copied === "ok"
                       ? t("tokensCopied")
                       : copied === "fail"
@@ -200,11 +196,7 @@ export function ApiTokensManager({
                         : t("tokensCopy")}
                   </Button>
                 </div>
-                <Button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="h-auto w-full py-3 text-sm font-bold"
-                >
+                <Button type="button" onClick={() => setModalOpen(false)} className="w-full">
                   {t("tokensDone")}
                 </Button>
               </>
@@ -234,7 +226,7 @@ export function ApiTokensManager({
                     <div
                       role="radiogroup"
                       aria-labelledby="token-scope-label"
-                      className="flex w-full gap-[7px]"
+                      className={cn(SEGMENTED, "flex w-full")}
                     >
                       {(["read", "write"] as const).map((s) => (
                         <button
@@ -243,12 +235,8 @@ export function ApiTokensManager({
                           role="radio"
                           aria-checked={scope === s}
                           onClick={() => setScope(s)}
-                          className={cn(
-                            "flex-1 rounded-sm py-[9px] text-center text-body-sm transition-colors",
-                            scope === s
-                              ? "bg-pill font-bold text-pill-foreground"
-                              : "bg-background font-semibold text-foreground",
-                          )}
+                          data-state={scope === s ? "on" : "off"}
+                          className={cn(SEGMENT_ITEM, "flex-1 px-2")}
                         >
                           {s === "read" ? t("tokensScopeRead") : t("tokensScopeWrite")}
                         </button>
@@ -261,7 +249,7 @@ export function ApiTokensManager({
                     <div
                       role="radiogroup"
                       aria-labelledby="token-expiry-label"
-                      className="flex flex-wrap gap-[7px]"
+                      className="flex flex-wrap gap-2"
                     >
                       {EXPIRY_OPTIONS.map((o) => (
                         <button
@@ -270,18 +258,17 @@ export function ApiTokensManager({
                           role="radio"
                           aria-checked={expiresInDays === o.value}
                           onClick={() => setExpiresInDays(o.value)}
+                          data-state={expiresInDays === o.value ? "on" : "off"}
                           className={cn(
-                            "rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors",
-                            expiresInDays === o.value
-                              ? "bg-pill text-pill-foreground"
-                              : "bg-border text-foreground",
+                            SEGMENT_ITEM,
+                            "border-0 px-3.5 shadow-[inset_0_0_0_1px_var(--line-strong)] data-[state=on]:shadow-none",
                           )}
                         >
                           {t(o.labelKey)}
                         </button>
                       ))}
                     </div>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-body-sm text-muted-foreground">
                       {expiresInDays
                         ? t("tokensExpiryNoteDays", { days: expiresInDays })
                         : t("tokensExpiryNoteNever")}
@@ -289,19 +276,10 @@ export function ApiTokensManager({
                   </div>
 
                   <div className="flex items-center justify-end gap-2.5 pt-1">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setModalOpen(false)}
-                      className="h-auto px-4 py-2.5 text-sm font-bold"
-                    >
+                    <Button type="button" variant="outline" onClick={() => setModalOpen(false)}>
                       {t("tokensCancel")}
                     </Button>
-                    <Button
-                      type="submit"
-                      disabled={busy || !name.trim()}
-                      className="h-auto px-4 py-2.5 text-sm font-bold"
-                    >
+                    <Button type="submit" disabled={busy || !name.trim()}>
                       {busy && <Spinner size="sm" />}
                       {t("tokensCreate")}
                     </Button>

@@ -1,6 +1,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { BentoBox } from "@/components/holdings/bento-box";
 import { DepotCode } from "@/components/depot-code";
+import { NestedPositionRows } from "@/components/holdings/ranked-positions";
 import { countryName, type DepotGroup } from "@/lib/holdings-bento";
 import { formatMoney, formatPercentPoints } from "@/lib/utils";
 
@@ -24,20 +25,24 @@ export function DepotOwnerLine({
 }
 
 /**
- * The ranked right panel on the household scope: depots by value, largest first, each with its
+ * The ranked right panel on the household and person scopes: depots by value, largest first, each with its
  * rank, depot code, name, owner and country, a one-line note (positions, or a broker sync that
  * needs renewing), value, share, and a bar relative to the largest depot. A row jumps to that
  * depot's group in the positions list. In a box narrower than 26rem (the desktop rail beside
  * the map below a 1920px window) the value and share go under the name, so names stay readable.
+ * With `nested` (one person with three depots or fewer) each depot's positions follow its row.
  */
 export function RankedDepotsBox({
   depots,
   currency,
   needsRenewPortfolioId,
+  nested = false,
   className,
 }: {
   depots: readonly DepotGroup[];
   currency: string;
+  /** Each depot's positions listed under it (one person with three depots or fewer). */
+  nested?: boolean;
   /** The depot whose broker login expired: its note says so. */
   needsRenewPortfolioId?: string | null;
   className?: string;
@@ -56,6 +61,7 @@ export function RankedDepotsBox({
       }
       className={className}
     >
+      {nested && <p className="-mt-2 text-body-sm text-muted-foreground">{t("gainBasisNote")}</p>}
       <ol className="@container grid flex-1 auto-rows-max">
         {depots.map((d, i) => {
           const width = largest > 0 ? Math.max(0, (Number(d.value) / largest) * 100) : 0;
@@ -105,6 +111,7 @@ export function RankedDepotsBox({
                   />
                 </span>
               </a>
+              {nested && <NestedPositionRows rows={d.rows} currency={currency} />}
             </li>
           );
         })}

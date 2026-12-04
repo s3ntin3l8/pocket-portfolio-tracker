@@ -1,6 +1,7 @@
 "use client";
 
-import { Card } from "@/components/ui/card";
+import { BentoBox } from "@/components/holdings/bento-box";
+import { Button } from "@/components/ui/button";
 import { useTranslations } from "next-intl";
 import { ChevronRight, Plus } from "lucide-react";
 import type { AccountHolder } from "@portfolio/api-client";
@@ -24,35 +25,32 @@ export function AccountHoldersManager({ holders }: { holders: AccountHolder[] })
   const tf = useTranslations("PortfolioForm");
 
   return (
-    <Card className="p-4">
-      <div className="mb-3 flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-base font-semibold">{t("title")}</h2>
-          <p className="mt-0.5 text-xs font-medium text-text-2">{t("subtitle")}</p>
-        </div>
-        {/* Reference: soft-green pill; icon-only on mobile, icon+label on desktop. */}
-        <Link
-          href="/settings/portfolios/holder/new"
-          aria-label={t("add")}
-          className="flex shrink-0 items-center gap-1.5 rounded-sm bg-primary/10 px-[11px] py-[7px] text-xs font-semibold text-primary-strong transition-colors hover:bg-primary/15"
-        >
-          <Plus className="size-[15px]" strokeWidth={2.4} />
-          <span className="hidden sm:inline">{t("add")}</span>
-        </Link>
-      </div>
+    <BentoBox
+      title={t("title")}
+      aside={
+        // Icon-only on phones, icon + label from `sm`; the accessible name is the label.
+        <Button asChild variant="outline" size="sm" className="shrink-0">
+          <Link href="/settings/portfolios/holder/new" aria-label={t("add")}>
+            <Plus aria-hidden />
+            <span className="hidden sm:inline">{t("add")}</span>
+          </Link>
+        </Button>
+      }
+    >
+      <p className="-mt-1 text-body-sm text-muted-foreground">{t("subtitle")}</p>
 
       {holders.length > 0 ? (
-        <div className="flex flex-col gap-2">
+        <div className="divide-y divide-line border-t border-line">
           {holders.map((h) => (
             <Link
               key={h.id}
               href={`/settings/portfolios/holder/${h.id}`}
-              className="flex items-center gap-3 rounded-md bg-card-2 px-[13px] py-[11px] transition-colors hover:bg-card-2/70"
+              className="flex min-h-hit items-center gap-3 py-2.5 transition-colors hover:bg-muted/40"
             >
               <MonogramBadge label={h.name} />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold">{h.name}</p>
-                <p className="truncate text-xs font-medium text-text-2">
+                <p className="truncate text-body font-medium">{h.name}</p>
+                <p className="truncate text-body-sm text-muted-foreground">
                   {/* The holder type is a closed set, but a type added without a
                       catalogue entry would throw at runtime — so the lookup is
                       guarded (R4-F7). */}
@@ -62,14 +60,14 @@ export function AccountHoldersManager({ holders }: { holders: AccountHolder[] })
                   {h.birthYear != null ? ` · ${h.birthYear}` : ""}
                 </p>
               </div>
-              <ChevronRight aria-hidden className="size-[18px] shrink-0 text-muted-foreground/50" />
+              <ChevronRight aria-hidden className="size-[18px] shrink-0 text-muted-foreground" />
             </Link>
           ))}
         </div>
       ) : (
-        <p className="text-sm text-text-2">{t("empty")}</p>
+        <p className="text-body-sm text-muted-foreground">{t("empty")}</p>
       )}
-    </Card>
+    </BentoBox>
   );
 }
 
