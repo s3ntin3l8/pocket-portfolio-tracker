@@ -106,10 +106,16 @@ test.describe("assistant panel", () => {
     expect(d.width).toBeCloseTo(390, 0);
     expect(d.height).toBeCloseTo(844, 0);
 
-    // History sits in the header row beside the back arrow, not on a row of its own.
-    const back = centreY(await box(dialog.getByRole("button", { name: "Back" })));
-    const history = centreY(await box(dialog.getByRole("button", { name: "History" })));
-    expect(Math.abs(back - history)).toBeLessThanOrEqual(1);
+    // History sits in the header row beside the back arrow, not on a row of its own. Polled:
+    // measured while the sheet's entrance animation still runs, the two can be a pixel or two
+    // apart for the first frames.
+    await expect
+      .poll(async () => {
+        const back = centreY(await box(dialog.getByRole("button", { name: "Back" })));
+        const history = centreY(await box(dialog.getByRole("button", { name: "History" })));
+        return Math.abs(back - history);
+      })
+      .toBeLessThanOrEqual(1);
 
     // A real gap under the composer even with no home-indicator inset.
     const input = await box(page.getByLabel("Message to the assistant"));

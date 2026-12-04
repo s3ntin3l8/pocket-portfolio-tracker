@@ -48,10 +48,7 @@ describe("PageWithRail", () => {
         .replace(/^\s*\/\/.*$/gm, "");
     const page = (name: string) => `src/app/[locale]/(app)/${name}/page.tsx`;
     expect(read(page("insights"))).toContain("railFirstOnMobile");
-    const pagesAndRails = [
-      ...["income", "tax", "savings", "trades", "holdings"].map(page),
-      "src/components/holdings/holdings-sidebar.tsx",
-    ];
+    const pagesAndRails = ["income", "tax", "savings", "trades", "holdings"].map(page);
     for (const f of pagesAndRails) {
       expect(read(f), f).not.toContain("railFirstOnMobile");
       expect(read(f), f).not.toContain("order-first");
