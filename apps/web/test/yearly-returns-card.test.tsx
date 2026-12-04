@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { YearlyReturnsCard } from "../src/components/insights/yearly-returns-card";
 import type { BenchmarkSymbolEntry, YearlyReturnRow } from "@portfolio/api-client";
@@ -51,21 +51,34 @@ function renderCard() {
 }
 
 describe("YearlyReturnsCard", () => {
+  it("draws the series in neutral greys only (colour means gain or loss)", () => {
+    const { container } = renderCard();
+    const fills = [...container.querySelectorAll("li i")].map(
+      (i) => (i as HTMLElement).style.background,
+    );
+    expect(fills.length).toBeGreaterThan(0);
+    for (const f of fills) expect(f).toMatch(/var\(--color-chart-[123]\)/);
+  });
+
   it("renders a row per year with portfolio and benchmark columns", () => {
     renderCard();
-    // Header row
-    expect(screen.getByText("Year")).toBeInTheDocument();
-    expect(screen.getByText("Portfolio TWR")).toBeInTheDocument();
-    expect(screen.getByText("Portfolio XIRR")).toBeInTheDocument();
-    // Body rows
-    expect(screen.getByText("2023")).toBeInTheDocument();
-    expect(screen.getByText("2024")).toBeInTheDocument();
+    // Header row of the table (from 760px)
+    const table = screen.getByRole("table");
+    expect(within(table).getByText("Year")).toBeInTheDocument();
+    expect(within(table).getByText("Portfolio TWR")).toBeInTheDocument();
+    expect(within(table).getByText("Portfolio XIRR")).toBeInTheDocument();
+    // Body rows, newest year first
+    const years = within(table)
+      .getAllByRole("rowheader")
+      .map((c) => c.textContent);
+    expect(years).toEqual(["2024YTD", "2023"]);
+    // The phone list carries the same years.
+    expect(screen.getAllByText("2023")).toHaveLength(2);
   });
 
   it("tags the current year with a YTD suffix", () => {
     renderCard();
-    const ytd = screen.getByText(/YTD/);
-    expect(ytd).toBeInTheDocument();
+    expect(screen.getAllByText("YTD").length).toBeGreaterThanOrEqual(2);
   });
 
   it("renders an em-dash for null benchmark cells (no crash, no NaN)", () => {

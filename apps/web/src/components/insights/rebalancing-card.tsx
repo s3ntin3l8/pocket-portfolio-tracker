@@ -2,16 +2,16 @@
 
 import { useState, useCallback } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Pencil, Info } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card } from "@/components/ui/card";
+import { BentoBox } from "@/components/holdings/bento-box";
+import { BoxNote } from "@/components/insights/kv-rows";
 import { useApiClient } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
-import { cn, formatPercentPoints } from "@/lib/utils";
+import { cn, formatFixed, formatPercentPoints } from "@/lib/utils";
 import type { DriftRow, TargetWeight } from "@portfolio/api-client";
-import { ASSET_CLASS_COLOR_PALETTE, assetClassColor } from "@/lib/asset-class-colors";
 
 export interface RebalancingSlice {
   key: string;
@@ -24,8 +24,9 @@ function sum(rows: { targetPct: number }[]): number {
 }
 
 /**
- * Focused inline "Rebalancing" card for the Insights screen: read view (actual → target,
- * signed drift, dots) that flips to an inline edit form on "Edit". Reuses the same
+ * Rebalancing (sketch "Rebalancing"): one row per asset class with its current weight as an ink
+ * bar, the saved target as a mark across it, and the drift in points; it flips to an inline
+ * edit form on "Edit". Reuses the same
  * target-setting API (`getPortfolioTargets`/`putPortfolioTargets` or the networth-scoped
  * equivalents) as {@link TargetDialog} — this is a new presentation over the same
  * persistence, not a second target-setting implementation.
@@ -34,6 +35,7 @@ export function RebalancingCard({
   portfolioId,
   slices,
   drift,
+  className,
 }: {
   /** Undefined = aggregate ("all portfolios") scope; set = single-portfolio scope. */
   portfolioId?: string;
@@ -41,6 +43,7 @@ export function RebalancingCard({
   slices: RebalancingSlice[];
   /** Saved-target drift rows for the `asset_class` dimension, when the user has any. */
   drift?: DriftRow[];
+  className?: string;
 }) {
   const t = useTranslations("Insights.rebalancingCard");
   const td = useTranslations("TargetDialog");
@@ -122,41 +125,39 @@ export function RebalancingCard({
     }
   }
 
-  return (
-    <Card className="p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">{t("title")}</h2>
-        <div className="flex items-center gap-2">
-          {hasTargets && (
-            <span
-              className={cn(
-                "rounded-lg px-[9px] py-1 text-micro font-bold",
-                editing ? "bg-muted text-muted-foreground" : "bg-warning/15 text-warn-strong",
-              )}
-            >
-              {t("drift", { pct: formatPercentPoints(maxAbsDrift, locale, 1) })}
-            </span>
-          )}
-          <Button
-            variant="outline"
-            size="sm"
-            className={cn("h-7 gap-1 text-xs", editing && "pointer-events-none opacity-50")}
-            onClick={startEdit}
-            disabled={editing}
-          >
-            <Pencil className="size-3" />
-            {t("edit")}
-          </Button>
-        </div>
-      </div>
+  const editButton = (
+    <div className="flex shrink-0 items-center gap-2">
+      {hasTargets && (
+        <span className="whitespace-nowrap rounded-pill px-2.5 text-body-sm text-muted-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]">
+          {t("drift", { pct: formatPercentPoints(maxAbsDrift, locale, 1) })}
+        </span>
+      )}
+      <Button
+        variant="outline"
+        size="sm"
+        className="-my-2.5"
+        onClick={startEdit}
+        disabled={editing}
+      >
+        <Pencil />
+        {t("edit")}
+      </Button>
+    </div>
+  );
 
-      <p className="mt-1 text-xs text-muted-foreground">
+  return (
+    <BentoBox title={t("title")} aside={editButton} className={className}>
+      <p className="-mt-2 text-body-sm text-muted-foreground">
         {editing
           ? t("editSubtitle")
           : t("subtitle", { status: onTarget ? t("statusOnTarget") : t("statusDrifting") })}
       </p>
 
-      {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
+      {error && (
+        <p role="alert" className="text-body-sm text-destructive">
+          {error}
+        </p>
+      )}
 
       {editing ? (
         loading ? (
@@ -164,20 +165,14 @@ export function RebalancingCard({
             <Spinner size="md" className="text-muted-foreground" />
           </div>
         ) : (
-          <div className="mt-3 space-y-2">
-            {rows.map((row, i) => (
-              <div key={row.key} className="flex items-center gap-2 text-sm">
-                <span
-                  className="size-2.5 shrink-0 rounded-full"
-                  style={{
-                    background: assetClassColor(
-                      row.key,
-                      ASSET_CLASS_COLOR_PALETTE[i % ASSET_CLASS_COLOR_PALETTE.length],
-                    ),
-                  }}
-                />
-                <span className="flex-1">{row.label}</span>
-                <div className="flex w-24 items-center gap-1">
+          <div className="grid gap-2">
+            {rows.map((row) => (
+              <label
+                key={row.key}
+                className="flex items-center gap-3 border-t border-line pt-2 text-body"
+              >
+                <span className="min-w-0 flex-1 truncate">{row.label}</span>
+                <span className="flex w-28 items-center gap-1.5">
                   <Input
                     type="number"
                     min={0}
@@ -185,23 +180,19 @@ export function RebalancingCard({
                     step={0.1}
                     value={row.targetPct === 0 ? "" : String(row.targetPct)}
                     placeholder="0"
-                    className="h-6 px-2 text-right tabular text-sm"
+                    className="px-3 text-right tabular"
                     onChange={(e) => updateRow(row.key, e.target.value)}
                   />
-                  <span className="shrink-0 text-sm text-muted-foreground">%</span>
-                </div>
-              </div>
+                  <span className="shrink-0 text-body-sm text-muted-foreground">%</span>
+                </span>
+              </label>
             ))}
 
-            <div className="rounded-lg border border-border px-3 py-2">
-              <div className="flex items-center justify-between text-xs">
-                <button
-                  type="button"
-                  onClick={resetToDefault}
-                  className="font-medium text-muted-foreground hover:text-foreground"
-                >
+            <div className="grid gap-2 border-t border-line pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-body-sm">
+                <Button variant="ghost" size="sm" className="-ml-3.5" onClick={resetToDefault}>
                   {t("reset")}
-                </button>
+                </Button>
                 <span
                   className={cn(
                     "tabular",
@@ -212,23 +203,12 @@ export function RebalancingCard({
                   {!sumOk && td("mustEqual100")}
                 </span>
               </div>
-
-              <div className="mt-2 flex justify-end gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-7 text-xs"
-                  onClick={() => setEditing(false)}
-                >
+              <div className="flex justify-end gap-2">
+                <Button variant="outline" size="sm" onClick={() => setEditing(false)}>
                   {td("cancel")}
                 </Button>
-                <Button
-                  size="sm"
-                  className="h-7 text-xs"
-                  onClick={handleSave}
-                  disabled={!sumOk || saving}
-                >
-                  {saving ? <Spinner size="sm" className="mr-1" /> : null}
+                <Button size="sm" onClick={handleSave} disabled={!sumOk || saving}>
+                  {saving ? <Spinner size="sm" /> : null}
                   {td("save")}
                 </Button>
               </div>
@@ -236,58 +216,96 @@ export function RebalancingCard({
           </div>
         )
       ) : (
-        <div className="mt-3 space-y-2">
-          {slices.map((s, i) => {
-            const d = driftByKey.get(s.key);
-            return (
-              <div key={s.key} className="flex items-center gap-2 text-sm">
-                <span
-                  className="size-2.5 shrink-0 rounded-full"
-                  style={{
-                    background: assetClassColor(
-                      s.key,
-                      ASSET_CLASS_COLOR_PALETTE[i % ASSET_CLASS_COLOR_PALETTE.length],
-                    ),
-                  }}
-                />
-                <span className="flex-1 truncate">{s.label}</span>
-                {/* Same server `pct` + formatter the Composition donut legend prints, so the two
-                    Insights cards can't disagree on a class's weight (audit G2). */}
-                <span className="tabular text-muted-foreground">
-                  {formatPercentPoints(s.actualPct, locale, 1)}
-                </span>
-                {d && (
-                  <>
-                    <span className="text-muted-foreground">→</span>
-                    <span className="tabular text-muted-foreground">
-                      {formatPercentPoints(d.targetPct, locale, 1)}
-                    </span>
-                    <span
-                      className={cn(
-                        "tabular w-14 text-right font-medium",
-                        d.status === "over" && "text-warning",
-                        d.status === "under" && "text-destructive",
-                        d.status === "on_target" && "text-success",
+        <>
+          <ul className="grid">
+            {slices.map((s) => {
+              const d = driftByKey.get(s.key);
+              return (
+                <li
+                  key={s.key}
+                  className="grid min-h-hit grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 border-t border-line py-2 tab:grid-cols-[minmax(0,7rem)_minmax(0,1fr)_auto]"
+                >
+                  <span className="truncate text-body">{s.label}</span>
+                  <span className="tabular text-right max-tab:col-start-2 max-tab:row-start-1 tab:col-start-3">
+                    {/* Same server `pct` + formatter the Composition legend prints, so the two
+                        boxes can't disagree on a class's weight (audit G2). */}
+                    <span className="block whitespace-nowrap text-body">
+                      <span>{formatPercentPoints(s.actualPct, locale, 1)}</span>
+                      {d && (
+                        <>
+                          {" → "}
+                          <span>{formatPercentPoints(d.targetPct, locale, 1)}</span>
+                        </>
                       )}
-                    >
-                      {formatPercentPoints(d.driftPct, locale, 1, "pp")}
                     </span>
-                  </>
-                )}
-              </div>
-            );
-          })}
+                    {d && (
+                      <span className="block whitespace-nowrap text-body-sm text-muted-foreground">
+                        {d.status === "over"
+                          ? t("over", { pp: formatFixed(Math.abs(d.driftPct), locale, 1) })
+                          : d.status === "under"
+                            ? t("under", { pp: formatFixed(Math.abs(d.driftPct), locale, 1) })
+                            : t("statusOnTarget")}
+                      </span>
+                    )}
+                  </span>
+                  <WeightTrack
+                    actualPct={s.actualPct}
+                    targetPct={d?.targetPct}
+                    className="col-span-2 tab:col-span-1 tab:col-start-2 tab:row-start-1"
+                  />
+                </li>
+              );
+            })}
+          </ul>
 
-          {!hasTargets && <p className="text-xs text-muted-foreground">{t("noTargets")}</p>}
+          {!hasTargets && <p className="text-body-sm text-muted-foreground">{t("noTargets")}</p>}
 
-          <div className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
-            <div className="flex items-start gap-2">
-              <Info className="mt-0.5 size-3.5 shrink-0" />
-              <span>{t("note")}</span>
-            </div>
-          </div>
-        </div>
+          {hasTargets && (
+            <ul aria-hidden className="flex gap-4 text-body-sm text-muted-foreground">
+              <li className="flex items-center gap-1.5">
+                <i className="h-2 w-4 rounded-pill bg-foreground" />
+                {t("legendCurrent")}
+              </li>
+              <li className="flex items-center gap-1.5">
+                <i className="h-3 w-0.5 bg-foreground" />
+                {t("legendTarget")}
+              </li>
+            </ul>
+          )}
+
+          <BoxNote>{t("note")}</BoxNote>
+        </>
       )}
-    </Card>
+    </BentoBox>
+  );
+}
+
+/**
+ * The current weight as an ink bar on a raised track, the target as a thin ink mark across it.
+ * Decorative: the row prints both figures.
+ */
+function WeightTrack({
+  actualPct,
+  targetPct,
+  className,
+}: {
+  actualPct: number;
+  targetPct?: number;
+  className?: string;
+}) {
+  const clamp = (n: number) => Math.max(0, Math.min(100, n));
+  return (
+    <span aria-hidden className={cn("relative block h-2 rounded-pill bg-card-2", className)}>
+      <i
+        className="absolute inset-y-0 left-0 block rounded-pill bg-foreground"
+        style={{ width: `${clamp(actualPct)}%` }}
+      />
+      {targetPct !== undefined && (
+        <u
+          className="absolute -inset-y-1 block w-0.5 bg-foreground shadow-[0_0_0_2px_var(--card)]"
+          style={{ left: `calc(${clamp(targetPct)}% - 1px)` }}
+        />
+      )}
+    </span>
   );
 }

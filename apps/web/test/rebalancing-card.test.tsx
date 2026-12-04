@@ -52,8 +52,11 @@ describe("RebalancingCard", () => {
     renderCard(DRIFT);
     expect(screen.getByText("Rebalancing")).toBeInTheDocument();
     expect(screen.getByText("62.0%")).toBeInTheDocument();
-    expect(screen.getByText("+7.0 pp")).toBeInTheDocument();
-    expect(screen.getByText("-7.0 pp")).toBeInTheDocument();
+    expect(screen.getByText("7.0 pp over")).toBeInTheDocument();
+    expect(screen.getByText("7.0 pp under")).toBeInTheDocument();
+    // The current → target pair, and no asset-class colour on the row (DESIGN.md).
+    expect(screen.getByText("55.0%")).toBeInTheDocument();
+    expect(document.querySelector("[style*='background']")).toBeNull();
     expect(screen.getByText("Drift 7.0%")).toBeInTheDocument();
   });
 

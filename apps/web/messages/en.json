@@ -185,7 +185,12 @@
       "desc": "How your capital is spread across asset classes, regions and currencies."
     },
     "composition": {
-      "title": "Composition"
+      "title": "Composition",
+      "view": "Composition view",
+      "setTargets": "Set targets",
+      "all": "All",
+      "groups": "By {dimension} · {count, plural, one {# group} other {# groups}}",
+      "openGroup": "Show the positions in {label}"
     },
     "rebalancing": {
       "title": "Rebalancing & targets",
@@ -206,11 +211,18 @@
       "statusDrifting": "drifting",
       "noTargets": "No targets set for this scope yet.",
       "note": "Drift compares your current weights to your saved targets — direct new contributions toward the most under-weight class to converge over time.",
-      "reset": "Reset to default"
+      "reset": "Reset to default",
+      "over": "{pp} pp over",
+      "under": "{pp} pp under",
+      "legendCurrent": "Current weight",
+      "legendTarget": "Target"
     },
     "concentration": {
       "label": "Concentration",
-      "top": "Top: {label} · {tone}"
+      "top": "Top: {label} · {tone}",
+      "title": "Concentration and diversification",
+      "topClass": "Top class",
+      "topClassSub": "{label} · {tone}"
     },
     "diversification": {
       "label": "Diversification",
@@ -218,7 +230,7 @@
       "value": "{count, plural, one {# class} other {# classes}}"
     },
     "bestWorst": {
-      "title": "Best & worst",
+      "title": "Best and worst",
       "timeframe": "24h",
       "best": "Best performer",
       "worst": "Worst performer",
@@ -227,7 +239,9 @@
       "monthlyTitle": "This month",
       "monthlyTimeframe": "MTD",
       "yearlyTitle": "This year",
-      "yearlyTimeframe": "YTD"
+      "yearlyTimeframe": "YTD",
+      "period": "Period",
+      "note": "Price change of each open position over the period."
     },
     "drawdown": {
       "title": "Max Drawdown",
@@ -238,7 +252,9 @@
       "smallPeak": "The {date} high was set when holdings were worth {peak}; today they are worth {current}.",
       "smallPeakShort": "The {date} high was set when holdings were worth {peak}.",
       "smallPeakNote": "The figure is time-weighted, so a small early position can set the peak.",
-      "insufficientData": "Insufficient data"
+      "insufficientData": "Insufficient data",
+      "titleRisk": "Drawdown and risk",
+      "max": "Max drawdown"
     },
     "volatility": {
       "title": "Volatility & Risk",
@@ -264,7 +280,8 @@
       "headerPortfolioXirr": "Portfolio XIRR",
       "headerActiveReturn": "Active vs {symbol}",
       "noData": "—",
-      "insufficientData": "Not enough data for a per-year breakdown yet — keep using the app and check back in a few days."
+      "insufficientData": "Not enough data for a per-year breakdown yet — keep using the app and check back in a few days.",
+      "shortXirr": "XIRR"
     },
     "benchmark": {
       "activeReturn": "Active return",
@@ -282,17 +299,29 @@
       "remove": "Remove",
       "setBenchmark": "Set benchmark",
       "setBenchmarkHint": "Choose a benchmark to compare your portfolio against.",
-      "noBenchmarks": "Add at least one benchmark to compare against."
+      "noBenchmarks": "Add at least one benchmark to compare against.",
+      "othersNote": "{symbols} is compared year by year in Per-year returns."
     },
     "concentrationTrend": {
-      "title": "Concentration Trend",
+      "title": "Concentration trend",
       "topHolding": "Top holding · HHI {hhi}",
       "hhiTrend": "HHI trend",
       "top1Trend": "Top 1%",
       "samples": "{count} monthly samples · {classes} asset classes",
       "insufficientData": "Insufficient data",
-      "note": "HHI (Herfindahl-Hirschman Index) sums the squared weight of every holding, from 0 (perfectly spread out) to 1.0 (a single holding). Rising HHI or Top 1% means your portfolio is concentrating into fewer positions.",
-      "hhiChange": "({delta} since {date})"
+      "note": "HHI sums the squared weight of every holding: 0 is perfectly spread, 100 is a single holding. A rising HHI or top-holding weight means the portfolio is concentrating into fewer positions.",
+      "hhiChange": "({delta} since {date})",
+      "topHoldingLabel": "Top holding",
+      "hhiLabel": "HHI",
+      "change": "{delta} since {date}"
+    },
+    "hero": {
+      "thisYear": "This year · XIRR",
+      "thisYearSub": "Money-weighted, year to date",
+      "twr": "Time-weighted · since {year}",
+      "cumulative": "Cumulative",
+      "active": "Active return vs {symbol}",
+      "activeSince": "Cumulative since {date}"
     }
   },
   "Admin": {
