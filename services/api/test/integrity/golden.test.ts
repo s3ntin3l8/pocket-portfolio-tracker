@@ -26,6 +26,7 @@ import { ytd, ytdExpected, ytdExpectedByDepot } from "./ledgers/ytd.js";
 import { merger, mergerExpected } from "./ledgers/merger.js";
 import { mixedBoundary, mixedBoundaryExpected } from "./ledgers/mixed-boundary.js";
 import { deTaxSlice, deTaxSliceExpected } from "./ledgers/de-tax-slice.js";
+import { deTaxDepots, deTaxDepotsExpected } from "./ledgers/de-tax-depots.js";
 import { anomalies, anomaliesExpected } from "./ledgers/anomalies.js";
 import { metaBase, metaBaseExpected } from "./ledgers/meta-base.js";
 import { multiBase, multiBaseExpected } from "./ledgers/multi-base.js";
@@ -332,6 +333,70 @@ describe("de-tax-slice: the depot's slice, not the holder's cap, is the allowanc
     expectDecimal(t.holderDistribution.holderAllowanceCap, e.holderAllowanceCap, "cap");
     expectDecimal(t.holderDistribution.totalAllocated, e.totalAllocated, "totalAllocated");
     expect(t.holderDistribution.overAllocated).toBe(true);
+  });
+});
+
+describe("de-tax-depots: each depot's FSA usage is its own bookings against its own allocation", () => {
+  let l: LoadedLedger;
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(deTaxDepots.asOf) });
+    l = await loadLedger(app, sign, deTaxDepots);
+  }, 60_000);
+
+  type DepotRow = {
+    portfolioId: string;
+    allocated: string;
+    used: string | null;
+    taxableExcess: string | null;
+  };
+  const byId = (rows: DepotRow[]) => new Map(rows.map((r) => [r.portfolioId, r]));
+
+  it("/networth/tax lists both depots: a over its allocation, b with its loss kept apart", async () => {
+    const e = deTaxDepotsExpected;
+    const [h] = await get(l, `/networth/tax?year=${e.year}`);
+    const u = h.allowanceUsage;
+    expectDecimal(u.stockPot.netGainLoss, e.holder.stockPot, "holder stockPot");
+    expectDecimal(u.generalPot.netGainLoss, e.holder.generalPot, "holder generalPot");
+    expectDecimal(u.usedYtd, e.holder.usedYtd, "holder usedYtd");
+    expectDecimal(u.taxableExcess, e.holder.taxableExcess, "holder taxableExcess");
+
+    const rows = byId(h.distribution.depots);
+    expect(rows.size).toBe(2);
+    for (const key of ["a", "b"] as const) {
+      const row = rows.get(l.portfolioIds[key]!)!;
+      const want = e.depots[key];
+      expect(row.allocated, `${key} allocated`).toBe(want.allocated);
+      expect(row.used, `${key} used`).toBe(want.used);
+      expect(row.taxableExcess, `${key} taxableExcess`).toBe(want.taxableExcess);
+    }
+    // The documented gap: the depots don't sum to the holder figure.
+    const sum = [...rows.values()].reduce((s, r) => s.add(r.used!), new Decimal(0));
+    expectDecimal(new Decimal(u.usedYtd).sub(sum), e.holderMinusDepots, "holder − Σ depots");
+  });
+
+  it("each depot's own /portfolios/:id/tax agrees with its row, and lists the sibling too", async () => {
+    const e = deTaxDepotsExpected;
+    for (const key of ["a", "b"] as const) {
+      const want = e.depots[key];
+      const t = await get(l, `/portfolios/${l.portfolioIds[key]}/tax?year=${e.year}`);
+      const u = t.allowanceUsage;
+      expectDecimal(u.stockPot.netGainLoss, want.stockPot, `${key} stockPot`);
+      expectDecimal(u.generalPot.netGainLoss, want.generalPot, `${key} generalPot`);
+      if ("vorabAccrued" in want) {
+        expectDecimal(u.vorabpauschaleAccrued, want.vorabAccrued, `${key} vorab accrued`);
+      }
+      expectDecimal(u.usedYtd, want.used, `${key} usedYtd`);
+      expectDecimal(u.taxableExcess, want.taxableExcess, `${key} taxableExcess`);
+      const rows = byId(t.holderDistribution.depots);
+      expect(rows.size).toBe(2);
+      for (const other of ["a", "b"] as const) {
+        const row = rows.get(l.portfolioIds[other]!)!;
+        expect(row.used, `${key} view: ${other} used`).toBe(e.depots[other].used);
+        expect(row.taxableExcess, `${key} view: ${other} excess`).toBe(
+          e.depots[other].taxableExcess,
+        );
+      }
+    }
   });
 });
 
