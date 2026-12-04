@@ -14,6 +14,9 @@ import { cn } from "@/lib/utils";
  */
 export default async function Loading() {
   const scope = await getScopeSelection();
+  // Without counts, a household reserves the People box (and the needs-attention box's shorter
+  // span beside it): a household of one person drops both once the page loads, as the share lists
+  // below may differ from the usual two. Only the map's box is exact.
   const layout = holdingsScopeLayout({ scope: scope.kind });
   const place = bentoPlacement({
     ranked: layout.rightPanel !== null,
