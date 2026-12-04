@@ -17,11 +17,11 @@ export default async function AdminAiPage({ params }: { params: Promise<{ locale
   return (
     <>
       <PageHeader title={t("aiProviders")} backHref="/admin" />
-      <p className="mb-4 text-sm text-muted-foreground">{t("aiProvidersHint")}</p>
+      <p className="mb-3 text-body-sm text-muted-foreground">{t("aiProvidersHint")}</p>
       {result.status === "ok" ? (
         <AdminAi initial={result} />
       ) : (
-        <p className="text-sm text-muted-foreground">{t("unavailable")}</p>
+        <p className="text-body-sm text-muted-foreground">{t("unavailable")}</p>
       )}
     </>
   );

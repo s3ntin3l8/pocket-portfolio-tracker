@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
 import { AlertCircle, Pencil } from "lucide-react";
 import type { StorageSecretInput } from "@portfolio/api-client";
 import { CredentialEditorPanel } from "@/components/admin/credential-editor-panel";
@@ -37,11 +38,11 @@ export function SecretCell({
   if (!encryptionEnabled) {
     return (
       <div className="space-y-1.5">
-        <label className="block px-0.5 text-xs font-semibold text-text-2">
+        <label className="block px-0.5 text-body-sm font-medium text-muted-foreground">
           {t("storageSecretKey")}
         </label>
-        <div className="flex items-center gap-1.5 text-xs text-warning">
-          <AlertCircle className="size-3 shrink-0" />
+        <div className="flex items-center gap-1.5 text-body-sm font-medium text-foreground">
+          <AlertCircle className="size-3.5 shrink-0" aria-hidden />
           {t("storageEncryptionRequired")}
         </div>
       </div>
@@ -51,30 +52,36 @@ export function SecretCell({
   return (
     <div>
       <div className="flex items-center gap-1 px-0.5">
-        <label className="text-xs font-semibold text-text-2">{t("storageSecretKey")}</label>
+        <label className="text-body-sm font-medium text-muted-foreground">
+          {t("storageSecretKey")}
+        </label>
         <SourceBadge source={secretSource} />
       </div>
       <div className="mt-1.5 flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate rounded-md border border-border bg-background px-3 py-2 font-mono text-sm text-muted-foreground">
+        <span className="flex min-h-hit min-w-0 flex-1 items-center truncate rounded-pill bg-muted px-4 text-body text-muted-foreground">
           {hasSecret ? secretHint : t("storageSecretNone")}
         </span>
         {hasSecret ? (
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon"
             onClick={() => setEditing((v) => !v)}
             aria-label={t("editCredential")}
-            className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-background text-text-2 hover:text-foreground"
+            className="shrink-0 text-muted-foreground hover:text-foreground"
           >
-            <Pencil className="size-[15px]" />
-          </button>
+            <Pencil aria-hidden />
+          </Button>
         ) : (
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={() => setEditing(true)}
-            className="shrink-0 whitespace-nowrap rounded-sm bg-primary/10 px-2.5 py-2 text-micro font-bold text-primary-strong"
+            className="shrink-0"
           >
             {t("credentialSet")}
-          </button>
+          </Button>
         )}
       </div>
       {editing && (

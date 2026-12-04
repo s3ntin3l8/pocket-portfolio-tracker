@@ -28,7 +28,7 @@ export function UsageCell({
     : null;
   if (!usage || usage.used === null) {
     return paused ? (
-      <span className="text-xs text-amber-600 dark:text-amber-400">{paused}</span>
+      <span className="text-body-sm font-medium text-foreground">{paused}</span>
     ) : (
       <span className="text-muted-foreground">—</span>
     );
@@ -44,10 +44,10 @@ export function UsageCell({
       ? t("usageUsedOfLimit", { used, limit: usage.limit.toLocaleString(locale), window })
       : t("usageUsed", { used, window });
   return (
-    <span className="text-xs tabular-nums text-muted-foreground">
+    <span className="tabular text-body-sm text-muted-foreground">
       {text}
       {usage.source === "local" && ` (${t("usageLocalHint")})`}
-      {paused && <span className="text-amber-600 dark:text-amber-400"> · {paused}</span>}
+      {paused && <span className="font-medium text-foreground"> · {paused}</span>}
     </span>
   );
 }

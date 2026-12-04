@@ -21,14 +21,14 @@ export default async function AdminProvidersPage({
   return (
     <>
       <PageHeader title={t("providers")} backHref="/admin" />
-      <p className="mb-4 text-sm text-muted-foreground">{t("providersHint")}</p>
+      <p className="mb-3 text-body-sm text-muted-foreground">{t("providersHint")}</p>
       {result.status === "ok" ? (
         <AdminProviders
           initialProviders={result.providers}
           encryptionEnabled={result.encryptionEnabled}
         />
       ) : (
-        <p className="text-sm text-muted-foreground">{t("unavailable")}</p>
+        <p className="text-body-sm text-muted-foreground">{t("unavailable")}</p>
       )}
     </>
   );

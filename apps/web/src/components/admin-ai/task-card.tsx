@@ -10,7 +10,7 @@ import type {
   AdminAiTask,
 } from "@portfolio/api-client";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { BentoBox } from "@/components/holdings/bento-box";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Select } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
@@ -121,124 +121,127 @@ export function TaskCard({
         : t("aiPrivacyCloudVision", { provider: connection?.label ?? "" });
 
   return (
-    <Card className="space-y-4 p-4" data-testid={`ai-task-${task}`}>
-      <div>
-        <h2 className="text-sm font-bold">
-          {t(task === "vision" ? "aiVisionTitle" : "aiChatTitle")}
-        </h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">
+    <div data-testid={`ai-task-${task}`}>
+      <BentoBox title={t(task === "vision" ? "aiVisionTitle" : "aiChatTitle")} wrapTitle>
+        <p className="text-body-sm text-muted-foreground">
           {t(task === "vision" ? "aiVisionHint" : "aiChatHint")}
         </p>
-      </div>
 
-      {error && <ErrorBanner>{error}</ErrorBanner>}
+        {error && <ErrorBanner>{error}</ErrorBanner>}
 
-      <div className="space-y-1.5">
-        <label htmlFor={providerId} className="block text-xs font-semibold text-text-2">
-          {t("aiProvider")}
-        </label>
-        <Select
-          id={providerId}
-          value={provider}
-          onChange={(e) => {
-            setProvider(e.target.value);
-            setModel("");
-            setEffort("");
-            setSaved(false);
-          }}
-        >
-          <option value="">{t("aiProviderOff")}</option>
-          {options.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.configured ? c.label : t("aiProviderNotConnected", { label: c.label })}
-            </option>
-          ))}
-        </Select>
-        {options.length === 0 && (
-          <p className="text-xs text-muted-foreground">{t("aiNoConnection")}</p>
-        )}
-      </div>
+        <div className="grid gap-1.5">
+          <label
+            htmlFor={providerId}
+            className="block text-body-sm font-medium text-muted-foreground"
+          >
+            {t("aiProvider")}
+          </label>
+          <Select
+            id={providerId}
+            value={provider}
+            onChange={(e) => {
+              setProvider(e.target.value);
+              setModel("");
+              setEffort("");
+              setSaved(false);
+            }}
+          >
+            <option value="">{t("aiProviderOff")}</option>
+            {options.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.configured ? c.label : t("aiProviderNotConnected", { label: c.label })}
+              </option>
+            ))}
+          </Select>
+          {options.length === 0 && (
+            <p className="text-body-sm text-muted-foreground">{t("aiNoConnection")}</p>
+          )}
+        </div>
 
-      {provider && (
-        <>
-          <div className="space-y-1.5">
-            <div className="text-xs font-semibold text-text-2">{t("aiModel")}</div>
-            <ModelCombobox
-              label={t("aiModel")}
-              value={model}
-              onChange={(m) => {
-                setModel(m);
-                setSaved(false);
-              }}
-              models={models}
-              loading={loading}
-              failed={failed}
-              capability={task === "vision" ? "vision" : "tools"}
-            />
-          </div>
-
-          {showEffort && (
-            <div className="space-y-1.5">
-              <label htmlFor={effortId} className="block text-xs font-semibold text-text-2">
-                {t("aiEffort")}
-              </label>
-              <Select
-                id={effortId}
-                value={effort}
-                onChange={(e) => {
-                  setEffort(e.target.value);
+        {provider && (
+          <>
+            <div className="grid gap-1.5">
+              <div className="text-body-sm font-medium text-muted-foreground">{t("aiModel")}</div>
+              <ModelCombobox
+                label={t("aiModel")}
+                value={model}
+                onChange={(m) => {
+                  setModel(m);
                   setSaved(false);
                 }}
-              >
-                <option value="">{t("aiEffortDefault")}</option>
-                {EFFORTS.map((e) => (
-                  <option key={e} value={e}>
-                    {t(EFFORT_LABEL[e])}
-                  </option>
-                ))}
-              </Select>
+                models={models}
+                loading={loading}
+                failed={failed}
+                capability={task === "vision" ? "vision" : "tools"}
+              />
             </div>
-          )}
 
-          <p
-            className={`flex items-start gap-1.5 text-xs ${local ? "text-text-2" : "text-muted-foreground"}`}
-          >
-            {local ? (
-              <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-success" />
-            ) : (
-              <ShieldAlert className="mt-0.5 size-3.5 shrink-0" />
+            {showEffort && (
+              <div className="grid gap-1.5">
+                <label
+                  htmlFor={effortId}
+                  className="block text-body-sm font-medium text-muted-foreground"
+                >
+                  {t("aiEffort")}
+                </label>
+                <Select
+                  id={effortId}
+                  value={effort}
+                  onChange={(e) => {
+                    setEffort(e.target.value);
+                    setSaved(false);
+                  }}
+                >
+                  <option value="">{t("aiEffortDefault")}</option>
+                  {EFFORTS.map((e) => (
+                    <option key={e} value={e}>
+                      {t(EFFORT_LABEL[e])}
+                    </option>
+                  ))}
+                </Select>
+              </div>
             )}
-            {privacy}
-          </p>
-          {task === "vision" && (provider === "ollama" || provider === "openai-compatible") && (
-            <p className="text-xs text-muted-foreground">{t("aiOllamaPdf")}</p>
-          )}
-        </>
-      )}
 
-      {setting.provider && !setting.usable && !dirty && (
-        <p role="status" className="text-xs text-destructive">
-          {t("aiTaskUnusable")}
-        </p>
-      )}
-      {!setting.provider && !dirty && (
-        <p role="status" className="text-xs text-muted-foreground">
-          {t("aiTaskOff")}
-        </p>
-      )}
-
-      <div className="flex items-center gap-3">
-        <Button type="button" disabled={busy || !canSave} onClick={() => void save()}>
-          {busy && <Spinner size="sm" />}
-          {busy ? t("saving") : t("save")}
-        </Button>
-        {saved && !dirty && (
-          <span className="flex items-center gap-1 text-sm text-muted-foreground">
-            <Check className="size-4" />
-            {t("saved")}
-          </span>
+            <p
+              className={`flex items-start gap-1.5 text-body-sm ${local ? "text-foreground" : "text-muted-foreground"}`}
+            >
+              {local ? (
+                <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
+              ) : (
+                <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+              )}
+              {privacy}
+            </p>
+            {task === "vision" && (provider === "ollama" || provider === "openai-compatible") && (
+              <p className="text-body-sm text-muted-foreground">{t("aiOllamaPdf")}</p>
+            )}
+          </>
         )}
-      </div>
-    </Card>
+
+        {setting.provider && !setting.usable && !dirty && (
+          <p role="status" className="text-body-sm text-destructive">
+            {t("aiTaskUnusable")}
+          </p>
+        )}
+        {!setting.provider && !dirty && (
+          <p role="status" className="text-body-sm text-muted-foreground">
+            {t("aiTaskOff")}
+          </p>
+        )}
+
+        <div className="flex items-center gap-3">
+          <Button type="button" disabled={busy || !canSave} onClick={() => void save()}>
+            {busy && <Spinner size="sm" />}
+            {busy ? t("saving") : t("save")}
+          </Button>
+          {saved && !dirty && (
+            <span className="flex items-center gap-1 text-body-sm text-muted-foreground">
+              <Check className="size-4" />
+              {t("saved")}
+            </span>
+          )}
+        </div>
+      </BentoBox>
+    </div>
   );
 }

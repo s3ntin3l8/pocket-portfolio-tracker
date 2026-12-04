@@ -20,7 +20,7 @@ const STRATEGIES: ImportStrategy[] = ["parser_first", "vision_only"];
  * (screenshots + PDFs). "parser_first" runs the deterministic broker parser before the
  * vision-LLM; "vision_only" always uses the vision-LLM. CSV imports are unaffected.
  *
- * Design (`Admin Settings.dc.html`): one `rounded-lg` card holding both options as
+ * One box holding both options as
  * radio rows — selecting a row saves immediately (no separate Save button). Optimistic:
  * the selection flips right away and rolls back on a failed save, rather than waiting on
  * the request before reflecting the choice.
@@ -61,7 +61,10 @@ export function AdminImportSettingsForm({
     <div className="space-y-2">
       {error && <ErrorBanner>{t("importStrategyError")}</ErrorBanner>}
 
-      <Label id="import-strategy-label" className="block px-0.5">
+      <Label
+        id="import-strategy-label"
+        className="block px-0.5 text-body-sm font-semibold uppercase tracking-label text-muted-foreground"
+      >
         {t("importStrategyLabel")}
       </Label>
       <Card role="radiogroup" aria-labelledby="import-strategy-label" className="overflow-hidden">
@@ -76,27 +79,29 @@ export function AdminImportSettingsForm({
               disabled={busy}
               onClick={() => select(s)}
               className={cn(
-                "flex w-full items-start gap-[13px] px-[15px] py-4 text-left transition-colors disabled:cursor-default",
+                "flex min-h-hit w-full items-start gap-3 px-3.5 py-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring disabled:cursor-default tab:px-[1.125rem]",
                 i > 0 && "border-t border-line",
-                !busy && "hover:bg-background/40",
+                !busy && "hover:bg-muted/50",
               )}
             >
               <span
                 aria-hidden
                 className={cn(
-                  "mt-px flex size-[22px] shrink-0 items-center justify-center rounded-full border-2 transition-colors",
-                  active ? "border-primary" : "border-border",
+                  "flex size-5 shrink-0 items-center justify-center rounded-pill transition-colors",
+                  active
+                    ? "shadow-[inset_0_0_0_2px_var(--foreground)]"
+                    : "shadow-[inset_0_0_0_1px_var(--line-strong)]",
                 )}
               >
-                {active && <span className="size-[11px] rounded-full bg-primary" />}
+                {active && <span className="size-2.5 rounded-pill bg-foreground" />}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-sm font-bold">
+                <span className="block text-body font-medium">
                   {t.has(`importStrategyOption_${s}`)
                     ? t(`importStrategyOption_${s}`)
                     : t("importStrategy")}
                 </span>
-                <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">
+                <span className="mt-0.5 block text-body-sm text-muted-foreground">
                   {t.has(`importStrategyHint_${s}`)
                     ? t(`importStrategyHint_${s}`)
                     : t("importStrategyHint")}

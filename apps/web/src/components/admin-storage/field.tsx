@@ -6,15 +6,16 @@ import { cn } from "@/lib/utils";
 import { SourceBadge } from "./source-badge";
 
 /** A labeled inset text input with a source badge (design: `bg-background` field inset
- *  into the storage card's `bg-card`). Only some fields are monospace in the design
- *  (folder path, access key) — plain fields (endpoint, region, bucket) aren't. */
+ *  into the storage card's `bg-card`). The redesign has one typeface (Jost, no mono face), so
+ *  the fields the old design set in monospace (folder path, access key) are `tabular` instead:
+ *  tabular figures keep their characters aligned. Plain fields (endpoint, region, bucket) aren't. */
 export function Field({
   label,
   value,
   placeholder,
   source,
   type = "text",
-  monospace = false,
+  tabular = false,
   onChange,
 }: {
   label: string;
@@ -22,14 +23,14 @@ export function Field({
   placeholder?: string;
   source: "db" | "env";
   type?: "text" | "number";
-  monospace?: boolean;
+  tabular?: boolean;
   onChange: (v: string) => void;
 }) {
   const id = useId();
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-1 px-0.5">
-        <label htmlFor={id} className="text-xs font-semibold text-text-2">
+        <label htmlFor={id} className="text-body-sm font-medium text-muted-foreground">
           {label}
         </label>
         <SourceBadge source={source} />
@@ -40,7 +41,7 @@ export function Field({
         value={value ?? ""}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className={cn("rounded-md border-border bg-background text-sm", monospace && "font-mono")}
+        className={cn(tabular && "tabular")}
       />
     </div>
   );

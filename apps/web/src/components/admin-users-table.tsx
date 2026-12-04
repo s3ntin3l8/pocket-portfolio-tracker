@@ -6,32 +6,32 @@ import { formatBytes } from "@/lib/utils";
 
 function Pill({ children }: { children: React.ReactNode }) {
   return (
-    <span className="rounded-xs bg-background px-[9px] py-1 text-micro font-semibold tabular-nums text-text-2">
+    <span className="tabular rounded-pill px-2.5 py-0.5 text-body-sm text-muted-foreground shadow-[inset_0_0_0_1px_var(--line)]">
       {children}
     </span>
   );
 }
 
 /**
- * Design (`Admin Settings.dc.html`, USERS section): one card-row list — the same shape
- * at every breakpoint, replacing the old desktop `<table>` / mobile-card split. Each row:
- * email + join date + kebab on one line, name below, then a wrapped row of stat pills.
+ * One box of user rows (DESIGN.md "Boxes", rows divided by a 1px line), the same shape at
+ * every breakpoint. Each row: email + join date + actions on one line, name below, then a
+ * wrapped row of neutral count pills.
  */
 export async function AdminUsersTable({ users }: { users: AdminUser[] }) {
   const t = await getTranslations("Admin");
   const locale = await getLocale();
 
   if (users.length === 0) {
-    return <p className="text-sm italic text-muted-foreground">{t("usersNoUsers")}</p>;
+    return <p className="text-body-sm text-muted-foreground">{t("usersNoUsers")}</p>;
   }
 
   return (
-    <Card className="overflow-hidden">
+    <Card className="overflow-hidden px-3.5 tab:px-[1.125rem]">
       {users.map((u, i) => (
-        <div key={u.id} className={i > 0 ? "border-t border-line px-4 py-3.5" : "px-4 py-3.5"}>
-          <div className="flex items-baseline gap-2.5">
-            <span className="min-w-0 flex-1 truncate text-sm font-bold">{u.email}</span>
-            <span className="shrink-0 text-micro font-medium tabular-nums text-text-2">
+        <div key={u.id} className={i > 0 ? "border-t border-line py-3" : "py-3"}>
+          <div className="flex items-center gap-2.5">
+            <span className="min-w-0 flex-1 truncate text-body font-medium">{u.email}</span>
+            <span className="tabular shrink-0 text-body-sm text-muted-foreground">
               {new Date(u.createdAt).toLocaleDateString(locale)}
             </span>
             <AdminUserActions
@@ -40,8 +40,8 @@ export async function AdminUsersTable({ users }: { users: AdminUser[] }) {
               onboardingCompleted={u.onboardingCompletedAt !== null}
             />
           </div>
-          <div className="mt-0.5 text-xs font-medium text-text-2">{u.name ?? "—"}</div>
-          <div className="mt-2.5 flex flex-wrap gap-[5px]">
+          <div className="text-body-sm text-muted-foreground">{u.name ?? "—"}</div>
+          <div className="mt-2 flex flex-wrap gap-1.5">
             <Pill>
               {u.portfolioCount} {t("usersPortfolios")}
             </Pill>

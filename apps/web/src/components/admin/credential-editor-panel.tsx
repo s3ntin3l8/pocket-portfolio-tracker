@@ -4,6 +4,7 @@ import { useCallback, useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Eye, EyeOff, Lock } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useApiCall } from "@/lib/use-api-call";
 
@@ -75,9 +76,12 @@ export function CredentialEditorPanel({
   const trimmed = value.trim();
 
   return (
-    <div className="border-t border-line bg-card px-3.5 pb-3.5 pt-2.5">
-      <div className="rounded-md border border-border bg-card-2 p-3.5">
-        <label htmlFor={inputId} className="mb-1.5 block px-0.5 text-xs font-semibold text-text-2">
+    <div className="pb-3">
+      <div className="rounded-tile bg-muted p-3.5">
+        <label
+          htmlFor={inputId}
+          className="mb-1.5 block px-0.5 text-body-sm font-medium text-muted-foreground"
+        >
           {isUrl ? t("credentialEditorUrlLabel", { label }) : t("credentialEditorLabel", { label })}
         </label>
         <div className="relative">
@@ -89,7 +93,7 @@ export function CredentialEditorPanel({
             }
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            className="pr-10 font-mono text-sm"
+            className="pr-12"
             autoComplete="off"
             autoFocus
           />
@@ -97,7 +101,7 @@ export function CredentialEditorPanel({
             <button
               type="button"
               onClick={() => setShowValue((v) => !v)}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-2 hover:text-foreground"
+              className="absolute inset-y-0 right-0 flex min-w-hit items-center justify-center rounded-pill text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               aria-label={showValue ? t("credentialHide") : t("credentialShow")}
             >
               {showValue ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
@@ -108,7 +112,7 @@ export function CredentialEditorPanel({
           <div className="mt-2.5">
             <label
               htmlFor={keyId}
-              className="mb-1.5 block px-0.5 text-xs font-semibold text-text-2"
+              className="mb-1.5 block px-0.5 text-body-sm font-medium text-muted-foreground"
             >
               {t("credentialEditorOptionalKeyLabel", { label })}
             </label>
@@ -118,44 +122,37 @@ export function CredentialEditorPanel({
               placeholder={t("credentialPlaceholder")}
               value={key}
               onChange={(e) => setKey(e.target.value)}
-              className="font-mono text-sm"
               autoComplete="off"
             />
             {hasKey && (
-              <p className="mt-1 px-0.5 text-micro text-text-2">{t("credentialOptionalKeyKeep")}</p>
+              <p className="mt-1 px-0.5 text-body-sm text-muted-foreground">
+                {t("credentialOptionalKeyKeep")}
+              </p>
             )}
           </div>
         )}
         <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void save()}
-            disabled={busy || !trimmed}
-            className="rounded-sm bg-primary px-4 py-2 text-body-sm font-bold text-primary-foreground disabled:cursor-default disabled:opacity-50"
-          >
+          <Button type="button" onClick={() => void save()} disabled={busy || !trimmed}>
             {busy && !clearState.busy ? <Spinner size="sm" /> : t("credentialSave")}
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-sm px-3 py-2 text-body-sm font-bold text-text-2"
-          >
+          </Button>
+          <Button type="button" variant="ghost" onClick={onClose}>
             {t("credentialCancel")}
-          </button>
+          </Button>
           <span className="flex-1" />
           {hasCredential && (
-            <button
+            // Destructive: one click deletes the stored credential, with no confirmation step.
+            <Button
               type="button"
+              variant="destructive"
               onClick={() => void clear()}
               disabled={busy}
-              className="rounded-sm bg-destructive/10 px-3.5 py-2 text-body-sm font-bold text-destructive-strong disabled:cursor-default disabled:opacity-50"
             >
               {clearState.busy ? <Spinner size="sm" /> : t("credentialClear")}
-            </button>
+            </Button>
           )}
         </div>
         {error && (
-          <p role="alert" className="mt-2 text-xs text-destructive">
+          <p role="alert" className="mt-2 text-body-sm text-destructive">
             {error}
           </p>
         )}
@@ -164,8 +161,8 @@ export function CredentialEditorPanel({
             (services/api/src/routes/admin/ai.ts gates the credential route on
             `encryption.isEnabled`, not just the key case), so don't claim it's encrypted. */}
         {!isUrl && (
-          <p className="mt-2.5 flex items-center gap-1.5 text-micro text-text-2">
-            <Lock className="size-[13px] shrink-0 text-primary" strokeWidth={2} />
+          <p className="mt-2.5 flex items-center gap-1.5 text-body-sm text-muted-foreground">
+            <Lock className="size-3.5 shrink-0" aria-hidden />
             {t("credentialStoredEncrypted")}
           </p>
         )}

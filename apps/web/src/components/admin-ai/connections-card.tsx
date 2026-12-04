@@ -10,7 +10,8 @@ import type {
 } from "@portfolio/api-client";
 import { CredentialEditorPanel } from "@/components/admin/credential-editor-panel";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import { BentoBox } from "@/components/holdings/bento-box";
+import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
@@ -37,8 +38,8 @@ function StatusLine({
         ) : (
           c.keySource === "env" && <span className="font-mono">{t("keyFromEnv")}</span>
         )}
-        <span className="inline-flex items-center gap-1 text-warning">
-          <ShieldOff className="size-3 shrink-0" />
+        <span className="inline-flex items-center gap-1 font-medium text-foreground">
+          <ShieldOff className="size-3.5 shrink-0" aria-hidden />
           {t("encryptionDisabled")}
         </span>
       </span>
@@ -83,18 +84,20 @@ function TestButton({
   );
   return (
     <>
-      <button
+      <Button
         type="button"
+        variant="outline"
+        size="sm"
         onClick={() => void run()}
         disabled={busy}
-        className="shrink-0 rounded-sm bg-background px-2.5 py-1.5 text-micro font-bold text-text-2 hover:text-foreground disabled:opacity-50"
+        className="shrink-0"
       >
         {busy ? <Spinner size="sm" /> : t("aiTest")}
-      </button>
+      </Button>
       {result && (
         <span
           role="status"
-          className={`basis-full text-xs ${result.error ? "text-destructive" : "text-success-strong"}`}
+          className={`basis-full text-body-sm ${result.error ? "text-destructive" : "text-muted-foreground"}`}
         >
           {result.error ? t("aiTestFailed", { code: result.error }) : t("aiTestOk")}
         </span>
@@ -132,57 +135,56 @@ export function ConnectionsCard({
   }
 
   return (
-    <section className="space-y-2" aria-labelledby="ai-connections">
-      <div>
-        <h2 id="ai-connections" className="text-sm font-bold">
-          {t("aiConnections")}
-        </h2>
-        <p className="mt-0.5 text-xs text-muted-foreground">{t("aiConnectionsHint")}</p>
-      </div>
+    <BentoBox title={t("aiConnections")} wrapTitle>
+      <p className="text-body-sm text-muted-foreground">{t("aiConnectionsHint")}</p>
       {optionError && <ErrorBanner>{t("updateError")}</ErrorBanner>}
-      <Card className="overflow-hidden">
+      <div>
         {connections.map((c, i) => {
           const editing = editingId === c.id;
           const isUrl = c.credential === "url";
           return (
             <div key={c.id} className={i > 0 ? "border-t border-line" : ""}>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-3.5">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-sm font-bold">{c.label}</span>
-                    {c.local === true && <Badge variant="success">{t("aiLocal")}</Badge>}
-                    {c.local === false && <Badge variant="warning">{t("aiRemote")}</Badge>}
+                    <span className="truncate text-body font-medium">{c.label}</span>
+                    {c.local === true && <Badge variant="outline">{t("aiLocal")}</Badge>}
+                    {c.local === false && <Badge variant="outline">{t("aiRemote")}</Badge>}
                   </div>
-                  <div className="mt-0.5 break-words text-xs text-muted-foreground">
+                  <div className="mt-0.5 break-words text-body-sm text-muted-foreground">
                     <StatusLine connection={c} encryptionEnabled={encryptionEnabled} />
                   </div>
                 </div>
                 {c.configured && <TestButton connection={c} client={client} />}
                 {encryptionEnabled && !c.configured && (
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
+                    size="sm"
                     onClick={() => setEditingId(c.id)}
-                    className="shrink-0 whitespace-nowrap rounded-sm bg-primary/10 px-2.5 py-1.5 text-micro font-bold text-primary-strong"
+                    className="shrink-0"
                   >
                     {t("credentialSet")}
-                  </button>
+                  </Button>
                 )}
                 {encryptionEnabled && c.configured && (
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
                     onClick={() => setEditingId(editing ? null : c.id)}
                     aria-label={`${t("editCredential")}: ${c.label}`}
-                    className="flex size-[30px] shrink-0 items-center justify-center rounded-sm bg-background text-text-2 hover:text-foreground"
+                    className="shrink-0 text-muted-foreground hover:text-foreground"
                   >
-                    <Pencil className="size-[15px]" />
-                  </button>
+                    <Pencil aria-hidden />
+                  </Button>
                 )}
               </div>
               {c.id === "openrouter" && (
-                <div className="flex items-start justify-between gap-3 px-4 pb-3.5">
+                <div className="flex items-start justify-between gap-3 pb-3">
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-text-2">{t("aiDataCollection")}</div>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
+                    <div className="text-body-sm font-medium">{t("aiDataCollection")}</div>
+                    <p className="mt-0.5 text-body-sm text-muted-foreground">
                       {t("aiDataCollectionHint")}
                     </p>
                   </div>
@@ -218,7 +220,7 @@ export function ConnectionsCard({
             </div>
           );
         })}
-      </Card>
-    </section>
+      </div>
+    </BentoBox>
   );
 }

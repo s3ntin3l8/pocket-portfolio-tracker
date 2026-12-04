@@ -44,8 +44,8 @@ export function ProviderKeySubline({
     keyNode = (
       <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
         {provider.keySource === "env" && <span className="font-mono">{t("keyFromEnv")}</span>}
-        <span className="inline-flex items-center gap-1 text-warning">
-          <ShieldOff className="size-3 shrink-0" />
+        <span className="inline-flex items-center gap-1 font-medium text-foreground">
+          <ShieldOff className="size-3.5 shrink-0" aria-hidden />
           {t("encryptionDisabled")}
         </span>
       </span>
