@@ -42,7 +42,8 @@ export function DraftRow({
   const locale = useLocale();
   const classLabel = useAssetClassLabel();
   const name = draft.name ?? "—";
-  const label = draft.ticker ? `${draft.ticker} ${name}` : name;
+  // The symbol names the draft in its controls, as on the card (`DraftCards`).
+  const label = draft.ticker ?? name;
   return (
     <>
       <TableCell className="pr-0">

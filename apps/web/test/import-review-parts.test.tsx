@@ -108,7 +108,9 @@ describe("PortfolioPicker", () => {
         />
       </NextIntlClientProvider>,
     );
-    const trigger = screen.getByRole("button", { name: "Import into" });
+    const trigger = screen.getByRole("button", {
+      name: "Import into: Trade Republic · Sample Investor",
+    });
     expect(trigger).toHaveTextContent("Trade Republic · Sample Investor");
     expect(container.querySelectorAll("[data-token]")).toHaveLength(3);
   });

@@ -68,7 +68,13 @@ export function PortfolioPicker({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={ariaLabel}
+        // With codes the trigger shows the depot's full label; the name carries it too, so the
+        // visible text is part of the accessible name (WCAG 2.5.3).
+        aria-label={
+          depotCodes && ariaLabel && selected
+            ? `${ariaLabel}: ${codedPortfolioLabel(selected)}`
+            : ariaLabel
+        }
         className={cn(
           "inline-flex h-9 max-w-full items-center gap-1.5 rounded-sm bg-card py-1.5 pl-1.5 pr-3 text-xs font-semibold text-foreground shadow-card transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           triggerClassName,
