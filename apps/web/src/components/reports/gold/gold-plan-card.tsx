@@ -1,7 +1,7 @@
 import { useTranslations } from "next-intl";
 import type { GoldPlan } from "@portfolio/api-client";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import {
   Table,
   TableBody,
@@ -25,8 +25,10 @@ function formatDate(date: string, locale: string): string {
 function Fact({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
   return (
     <div className="min-w-0">
-      <dt className="text-micro font-semibold text-text-2">{label}</dt>
-      <dd className={`tabular mt-0.5 truncate text-sm font-bold ${muted ? "text-text-2" : ""}`}>
+      <dt className="text-body-sm text-muted-foreground">{label}</dt>
+      <dd
+        className={`tabular truncate text-body font-medium ${muted ? "text-muted-foreground" : ""}`}
+      >
         {value}
       </dd>
     </div>
@@ -57,13 +59,17 @@ export function GoldPlanCard({
   const pct = Math.min(100, Math.round((plan.paidCount / total) * 100));
   const overdue = plan.nextDue?.overdue === true;
 
+  // Status is a fact, not a gain or loss: a neutral badge (colour means gain or loss only).
+  // Three looks without a hue: overdue asks for action (ink outline), a finished plan (paid
+  // off, completed) is a muted outline, and on track is the plain raised fill.
+  const FINISHED = "border-line text-muted-foreground";
   const status = plan.closedAt
-    ? { label: t("statusPaidOff"), variant: "success" as const }
+    ? { label: t("statusPaidOff"), variant: "outline" as const, className: FINISHED }
     : plan.completed
-      ? { label: t("statusCompleted"), variant: "success" as const }
+      ? { label: t("statusCompleted"), variant: "outline" as const, className: FINISHED }
       : overdue
-        ? { label: t("statusOverdue"), variant: "destructive" as const }
-        : { label: t("statusOnTrack"), variant: "default" as const };
+        ? { label: t("statusOverdue"), variant: "outline" as const, className: undefined }
+        : { label: t("statusOnTrack"), variant: "default" as const, className: undefined };
 
   const valueText =
     plan.fxMissing || plan.value === null
@@ -71,24 +77,26 @@ export function GoldPlanCard({
       : formatMoney(Number(plan.value), displayCurrency, locale);
 
   return (
-    <Card>
-      <CardContent className="space-y-4 px-4 py-4 sm:px-5">
+    <Card className="p-3.5 tab:p-[1.125rem]">
+      <div className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="truncate text-base font-bold">
+            <h3 className="truncate text-body font-medium">
               {title ?? plan.contractNo ?? t("planFallbackTitle")}
             </h3>
-            <p className="text-xs text-text-2">
+            <p className="text-body-sm text-muted-foreground">
               {[plan.provider, plan.contractNo].filter(Boolean).join(" · ")}
               {plan.provider || plan.contractNo ? " · " : ""}
               {t("started", { date: formatDate(plan.startDate, locale) })}
             </p>
           </div>
-          <Badge variant={status.variant}>{status.label}</Badge>
+          <Badge variant={status.variant} className={status.className}>
+            {status.label}
+          </Badge>
         </div>
 
         <div>
-          <div className="flex items-baseline justify-between text-xs font-semibold text-text-2">
+          <div className="flex items-baseline justify-between text-body-sm text-muted-foreground">
             <span>{t("progress", { paid: plan.paidCount, total })}</span>
             <span className="tabular">{pct}%</span>
           </div>
@@ -98,12 +106,9 @@ export function GoldPlanCard({
             aria-valuemax={total}
             aria-valuenow={plan.paidCount}
             aria-label={t("progress", { paid: plan.paidCount, total })}
-            className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted"
+            className="mt-1.5 h-1.5 overflow-hidden rounded-pill bg-muted"
           >
-            <div
-              className={`h-full rounded-full ${plan.completed ? "bg-success" : "bg-primary"}`}
-              style={{ width: `${pct}%` }}
-            />
+            <div className="h-full rounded-pill bg-foreground" style={{ width: `${pct}%` }} />
           </div>
         </div>
 
@@ -123,17 +128,17 @@ export function GoldPlanCard({
           <Fact label={t("planDown")} value={money(plan.downPayment)} />
           <Fact label={t("planMargin")} value={money(plan.marginTotal)} />
         </dl>
-        {plan.valuedAtCost && <p className="text-xs text-text-2">{t("valuedAtCostNote")}</p>}
+        {plan.valuedAtCost && (
+          <p className="text-body-sm text-muted-foreground">{t("valuedAtCostNote")}</p>
+        )}
 
         {plan.nextDue && (
           <p
-            className={`rounded-md border px-3 py-2 text-sm ${
-              overdue
-                ? "border-destructive/40 bg-destructive/10 text-destructive-strong"
-                : "bg-muted/40"
+            className={`rounded-tile bg-muted px-3 py-2 text-body-sm ${
+              overdue ? "shadow-[inset_0_0_0_1px_var(--line-strong)]" : ""
             }`}
           >
-            <span className="font-semibold">{overdue ? t("nextOverdue") : t("nextDue")}</span>{" "}
+            <span className="font-medium">{overdue ? t("nextOverdue") : t("nextDue")}</span>{" "}
             {t("nextDueDetail", {
               n: plan.nextDue.n,
               date: formatDate(plan.nextDue.dueDate, locale),
@@ -143,7 +148,7 @@ export function GoldPlanCard({
         )}
 
         {plan.schedule.some((r) => r.skipped) && (
-          <p className="text-xs text-text-2">{t("skippedNote")}</p>
+          <p className="text-body-sm text-muted-foreground">{t("skippedNote")}</p>
         )}
 
         <GoldPlanActions
@@ -157,7 +162,7 @@ export function GoldPlanCard({
 
         {plan.schedule.length > 0 && (
           <details className="group">
-            <summary className="cursor-pointer text-sm font-semibold text-primary">
+            <summary className="flex min-h-hit cursor-pointer items-center text-body-sm font-semibold uppercase tracking-label text-foreground">
               {t("scheduleToggle")}
             </summary>
             <div className="mt-2 overflow-x-auto">
@@ -186,11 +191,7 @@ export function GoldPlanCard({
                       <TableCell className={TABLE_VALUE}>{money(r.sewaModal)}</TableCell>
                       <TableCell className={TABLE_VALUE}>{money(r.angsuran)}</TableCell>
                       <TableCell>
-                        <Badge
-                          variant={
-                            r.paid || r.closed ? "success" : r.overdue ? "destructive" : "outline"
-                          }
-                        >
+                        <Badge variant={r.overdue && !r.paid && !r.closed ? "outline" : "default"}>
                           {r.paid
                             ? t("rowPaid")
                             : r.closed
@@ -219,7 +220,7 @@ export function GoldPlanCard({
             </div>
           </details>
         )}
-      </CardContent>
+      </div>
     </Card>
   );
 }

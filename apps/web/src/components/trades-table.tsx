@@ -97,7 +97,7 @@ export function TradesTable({ trades, currency }: TradesTableProps) {
       />
 
       {visible.length === 0 ? (
-        <Card className="p-8 text-center text-sm text-muted-foreground">{t("noMatches")}</Card>
+        <Card className="p-8 text-center text-body-sm text-muted-foreground">{t("noMatches")}</Card>
       ) : (
         <Card>
           {/* ── Desktop table (lg+) ── */}
@@ -198,7 +198,10 @@ export function TradesTable({ trades, currency }: TradesTableProps) {
               <TableFooter>
                 <TableRow>
                   <TableCell colSpan={4}>{t("totalRealized")}</TableCell>
-                  <TableCell numeric className={cn("text-body-sm", signToneClass(closedTotal))}>
+                  <TableCell
+                    numeric
+                    className={cn("text-body-sm font-medium", signToneClass(closedTotal))}
+                  >
                     {signed(closedTotal)}
                   </TableCell>
                   <TableCell colSpan={3} />
@@ -208,7 +211,7 @@ export function TradesTable({ trades, currency }: TradesTableProps) {
           </div>
 
           {/* ── Mobile list (< lg) ── */}
-          <div className="divide-y divide-border lg:hidden">
+          <div className="divide-y divide-line lg:hidden">
             {visible.map((tr) => (
               <MobileRow key={tradeKey(tr)} tr={tr} currency={currency} onSelect={setDetailTrade} />
             ))}

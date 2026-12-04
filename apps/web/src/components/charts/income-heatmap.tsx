@@ -61,7 +61,7 @@ export function IncomeHeatmap({
     : t("heatmapDefaultSubtitle");
 
   return (
-    <div className="space-y-2 text-xs">
+    <div className="space-y-2 text-body-sm">
       <p className="min-h-4 font-medium text-muted-foreground">{subtitle}</p>
       {/* Months run down the rows and years across the columns, so each cell can be a 44px
           target on a phone; many years scroll sideways rather than shrinking the cells. */}
@@ -114,7 +114,7 @@ export function IncomeHeatmap({
                       listeners.onClick(e);
                     }}
                     className={cn(
-                      "min-h-11 min-w-11 rounded-xs p-0",
+                      "min-h-11 min-w-11 rounded-cell p-0",
                       value > 0 ? "bg-primary" : "bg-muted",
                       isActive && "ring-2 ring-foreground ring-offset-1 ring-offset-background",
                     )}
@@ -129,7 +129,7 @@ export function IncomeHeatmap({
       <div className="flex items-center justify-end gap-1.5 pt-1 text-muted-foreground">
         <span>{t("heatmapLess")}</span>
         {[0.14, 0.4, 0.66, 1].map((opacity) => (
-          <span key={opacity} className="size-2.5 rounded-xs bg-primary" style={{ opacity }} />
+          <span key={opacity} className="size-2.5 rounded-cell bg-primary" style={{ opacity }} />
         ))}
         <span>{t("heatmapMore")}</span>
       </div>

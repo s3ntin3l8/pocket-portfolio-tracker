@@ -84,8 +84,8 @@ export function GoldPlanActions({
 
   if (closedAt) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <span className="text-text-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-body-sm">
+        <span className="text-muted-foreground">
           {t("paidOffOn", {
             date: new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(
               new Date(`${closedAt}T00:00:00Z`),

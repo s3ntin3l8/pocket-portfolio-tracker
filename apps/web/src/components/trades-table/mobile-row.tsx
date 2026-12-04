@@ -29,14 +29,17 @@ export function MobileRow({
     days >= 365 ? `${(days / 365).toFixed(1)}${t("yearsAbbr")}` : `${days}${t("daysAbbr")}`;
 
   return (
-    <div key={tradeKey(tr)} className="flex items-start justify-between gap-3 p-4">
+    <div
+      key={tradeKey(tr)}
+      className="flex items-start justify-between gap-3 px-3.5 py-3 tab:px-[1.125rem]"
+    >
       <div className="flex min-w-0 items-start gap-2.5">
         <InstrumentLogo
           label={tr.instrument?.symbol ?? tr.instrumentId}
           symbol={tr.instrument?.symbol}
           market={tr.instrument?.market}
           assetClass={tr.instrument?.assetClass}
-          className="mt-0.5 size-[42px] rounded-md"
+          className="mt-0.5 size-[42px] rounded-tile"
         />
         <div className="min-w-0">
           <div className="flex items-center gap-2">
@@ -64,12 +67,12 @@ export function MobileRow({
           type="button"
           aria-label={t("showTradeDetail")}
           onClick={() => onSelect(tr)}
-          className="inline-flex size-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+          className="-m-1.5 relative inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-pill text-muted-foreground before:absolute before:-inset-1.5 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          <ChevronRight className="size-3.5" />
+          <ChevronRight className="size-4" aria-hidden />
         </button>
         <div className="text-right tabular">
-          <div className={cn("text-sm font-bold", pnlToneClass(ret))}>{signed(ret)}</div>
+          <div className={cn("text-body font-medium", pnlToneClass(ret))}>{signed(ret)}</div>
           {tr.totalReturnPct !== null && (
             <div className={cn(TABLE_SUBVALUE, pnlToneClass(ret))}>
               {formatPercent(tr.totalReturnPct, locale)}

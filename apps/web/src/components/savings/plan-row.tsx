@@ -2,12 +2,15 @@
 
 import type { DetectedPlan, DriftRow } from "@portfolio/api-client";
 import type { useTranslations } from "next-intl";
-import { Badge } from "@/components/ui/badge";
 import { formatMoney, formatPercentPoints } from "@/lib/utils";
-import { monogram, softTintFor } from "@/lib/brokerages";
+import { monogram } from "@/lib/brokerages";
 import { StepHint } from "./step-hint";
 import { DriftBadge } from "./drift-badge";
 import { cadenceLabel, nextExecution, shortDate } from "./sparplan-utils";
+
+/** A neutral tag beside a plan's name: micro label in an inset `line-strong` outline pill. */
+export const PLAN_TAG =
+  "shrink-0 rounded-pill px-2 text-micro font-semibold uppercase tracking-label text-muted-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]";
 
 export function PlanRow({
   plan,
@@ -23,14 +26,13 @@ export function PlanRow({
   td: ReturnType<typeof useTranslations>;
 }) {
   const label = plan.name ?? plan.symbol ?? plan.instrumentId;
-  const tone = softTintFor(label);
   const amount = formatMoney(Number(plan.currentAmountDisplay), plan.currency, locale);
 
   return (
     <div className="flex items-center gap-3">
+      {/* Monogram in a raised-surface rounded square (DESIGN.md "Position row"), no tint. */}
       <span
-        className="inline-flex size-10 shrink-0 items-center justify-center rounded-md text-xs font-bold"
-        style={{ backgroundColor: tone.bg, color: tone.fg }}
+        className="inline-flex size-10 shrink-0 items-center justify-center rounded-tile bg-muted text-body-sm font-semibold text-foreground"
         aria-hidden
       >
         {monogram(label)}
@@ -38,16 +40,12 @@ export function PlanRow({
 
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="min-w-0 truncate text-body-sm font-bold">{label}</span>
+          <span className="min-w-0 truncate text-body font-medium">{label}</span>
           <StepHint plan={plan} locale={locale} t={t} />
           {driftRow && <DriftBadge driftRow={driftRow} t={t} td={td} />}
-          {plan.source === "heuristic" && (
-            <Badge variant="outline" className="h-4 shrink-0 px-1 text-micro font-semibold">
-              {t("sourceHeuristic")}
-            </Badge>
-          )}
+          {plan.source === "heuristic" && <span className={PLAN_TAG}>{t("sourceHeuristic")}</span>}
         </div>
-        <p className="mt-0.5 truncate text-micro font-medium text-text-2">
+        <p className="mt-0.5 truncate text-body-sm text-muted-foreground">
           {cadenceLabel(plan.cadenceMonths, t)}
           {plan.status === "active" && (
             <>
@@ -60,14 +58,14 @@ export function PlanRow({
       </div>
 
       <div className="shrink-0 text-right">
-        <p className="tabular text-body-sm font-bold">{amount}</p>
+        <p className="tabular text-body font-medium">{amount}</p>
         {driftRow ? (
-          <p className="tabular mt-0.5 text-micro font-semibold text-text-2">
+          <p className="tabular mt-0.5 text-body-sm text-muted-foreground">
             {t("nowPct", { pct: formatPercentPoints(driftRow.actualPct, locale, 0) })}
           </p>
         ) : (
           plan.status === "stopped" && (
-            <p className="mt-0.5 text-micro font-semibold text-text-2">{t("statusStopped")}</p>
+            <p className="mt-0.5 text-body-sm text-muted-foreground">{t("statusStopped")}</p>
           )
         )}
       </div>

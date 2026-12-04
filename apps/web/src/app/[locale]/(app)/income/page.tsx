@@ -88,9 +88,9 @@ export default async function IncomePage({ params }: { params: Promise<{ locale:
     <div className="space-y-5">
       {heading}
 
-      <PageWithRail>
+      <PageWithRail className="gap-3">
         {/* ── Main column: charts + summary + calendar + timeline ── */}
-        <div className="space-y-5">
+        <div className="space-y-3">
           <Suspense fallback={<IncomeCardSkeleton />}>
             <IncomeYearChartSection />
           </Suspense>
@@ -108,8 +108,8 @@ export default async function IncomePage({ params }: { params: Promise<{ locale:
           </Suspense>
         </div>
 
-        {/* ── Sidebar: stat cards + cash interest + allocation donut (sticky on wide containers) ── */}
-        <PageRail className="space-y-3.5">
+        {/* ── Sidebar: headline box + cash interest + allocation donut (sticky on wide containers) ── */}
+        <PageRail className="space-y-3">
           <Suspense fallback={<IncomeStatsSkeleton />}>
             <IncomeStatsSection locale={locale} />
           </Suspense>

@@ -14,6 +14,7 @@ vi.mock("recharts", () => ({
   ),
   Bar: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   useXAxisScale: () => undefined,
+  useChartWidth: () => undefined,
   useYAxisScale: () => undefined,
   Cell: ({
     fill,
@@ -44,6 +45,8 @@ import {
   IncomeBarChart,
   IncomeBarChartLegend,
   ChartTooltip,
+  clampLabelX,
+  fitBarLabels,
 } from "../src/components/charts/income-bar-chart";
 import { IncomeHeatmap } from "../src/components/charts/income-heatmap";
 
@@ -98,6 +101,67 @@ describe("IncomeBarChart", () => {
     // diagonal-stripe hatch pattern, not a flat fill.
     const projected = cells[4];
     expect(projected).toHaveAttribute("data-fill", "url(#income-projected-stripe)");
+  });
+});
+
+describe("clampLabelX", () => {
+  it("keeps a label at its bar's centre when it fits", () => {
+    expect(clampLabelX(100, 40, 300)).toBe(100);
+  });
+
+  it("moves the first and last labels in so they are not cut off at the chart's edges", () => {
+    expect(clampLabelX(10, 60, 300)).toBe(30);
+    expect(clampLabelX(295, 60, 300)).toBe(270);
+  });
+
+  it("leaves the label alone before the chart has a width", () => {
+    expect(clampLabelX(10, 60, undefined)).toBe(10);
+  });
+});
+
+describe("fitBarLabels", () => {
+  const full = (v: number) => `IDR ${v}.00M`; // 11 chars ≈ 73px
+  const short = (v: number) => `${v}M`; // 2 chars ≈ 13px
+
+  it("keeps the full labels when the bars are far enough apart", () => {
+    expect(fitBarLabels([50, 150, 250], [1, 2, 3], [full, short])).toEqual([
+      "IDR 1.00M",
+      "IDR 2.00M",
+      "IDR 3.00M",
+    ]);
+  });
+
+  it("drops to the short format on a narrow chart instead of overlapping", () => {
+    expect(fitBarLabels([20, 65, 110], [1, 2, 3], [full, short])).toEqual(["1M", "2M", "3M"]);
+  });
+
+  it("draws every other label, keeping the newest, when even the short one does not fit", () => {
+    const wide = (v: number) => `${v}.000.000`;
+    // ~59px labels: neighbours 40px apart overlap, every other one (80px apart) fits.
+    expect(fitBarLabels([10, 50, 90, 130], [1, 2, 3, 4], [wide])).toEqual([
+      null,
+      "2.000.000",
+      null,
+      "4.000.000",
+    ]);
+  });
+
+  it("labels only the newest bar when even every other label would overlap", () => {
+    const wide = (v: number) => `${v}.000.000`;
+    expect(fitBarLabels([10, 30, 50, 70], [1, 2, 3, 4], [wide])).toEqual([
+      null,
+      null,
+      null,
+      "4.000.000",
+    ]);
+  });
+
+  it("labels a negative year (corrections outweighing payments)", () => {
+    expect(fitBarLabels([50, 150], [-1, 2], [full])).toEqual(["IDR -1.00M", "IDR 2.00M"]);
+  });
+
+  it("never labels a bar with no income", () => {
+    expect(fitBarLabels([50, 150], [0, 2], [full])).toEqual([null, "IDR 2.00M"]);
   });
 });
 

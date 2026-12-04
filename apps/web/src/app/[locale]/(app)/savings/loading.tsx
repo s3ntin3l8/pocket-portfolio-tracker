@@ -1,6 +1,7 @@
-import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { IncomeCardSkeleton, IncomeStatsSkeleton } from "@/components/income/income-skeletons";
 
+/** Same footprints as the Savings boxes: chart, plans + forecast, and the one headline box. */
 export default function Loading() {
   return (
     <div className="space-y-5">
@@ -8,55 +9,15 @@ export default function Loading() {
         <Skeleton className="h-7 w-1/3" />
         <Skeleton className="h-4 w-2/3" />
       </div>
-      <div className="grid grid-cols-1 gap-5 @xl:grid-cols-[1fr_320px] @xl:items-start">
-        <div className="space-y-5">
-          <Card>
-            <div className="space-y-3 p-6">
-              <Skeleton className="h-5 w-1/3" />
-              <Skeleton className="h-64 w-full" />
-            </div>
-          </Card>
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Card>
-              <div className="space-y-3 p-6">
-                <Skeleton className="h-5 w-2/3" />
-                <Skeleton className="h-48 w-full" />
-              </div>
-            </Card>
-            <Card>
-              <div className="space-y-3 p-6">
-                <Skeleton className="h-5 w-2/3" />
-                <Skeleton className="h-48 w-full" />
-              </div>
-            </Card>
+      <div className="grid grid-cols-1 gap-3 @xl:grid-cols-[1fr_320px] @xl:items-start">
+        <div className="space-y-3">
+          <IncomeCardSkeleton height="h-64" />
+          <div className="grid gap-3 lg:grid-cols-2">
+            <IncomeCardSkeleton />
+            <IncomeCardSkeleton />
           </div>
         </div>
-        <div className="grid grid-cols-1 space-y-2.5 sm:space-y-4">
-          <Card>
-            <div className="space-y-2 p-6">
-              <Skeleton className="h-3 w-2/3" />
-              <Skeleton className="h-7 w-1/2" />
-            </div>
-          </Card>
-          <Card>
-            <div className="space-y-2 p-6">
-              <Skeleton className="h-3 w-2/3" />
-              <Skeleton className="h-7 w-1/2" />
-            </div>
-          </Card>
-          <Card>
-            <div className="space-y-2 p-6">
-              <Skeleton className="h-3 w-2/3" />
-              <Skeleton className="h-7 w-1/2" />
-            </div>
-          </Card>
-          <Card>
-            <div className="space-y-2 p-6">
-              <Skeleton className="h-3 w-2/3" />
-              <Skeleton className="h-7 w-1/2" />
-            </div>
-          </Card>
-        </div>
+        <IncomeStatsSkeleton />
       </div>
     </div>
   );

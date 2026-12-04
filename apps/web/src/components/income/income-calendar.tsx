@@ -1,6 +1,6 @@
 "use client";
 
-import { Card } from "@/components/ui/card";
+import { BentoBox } from "@/components/holdings/bento-box";
 import { useMemo, useRef, useState, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations, useLocale } from "next-intl";
@@ -93,11 +93,8 @@ export function IncomeCalendar({ upcoming }: { upcoming: UpcomingPayment[] }) {
   }, [checkOverflow, upcoming]);
 
   return (
-    <Card className="p-[22px]">
-      <div className="mb-3">
-        <h2 className="text-base font-semibold">{t("calendarTitle")}</h2>
-        <p className="mt-0.5 text-xs font-medium text-text-2">{t("calendarSubtitle")}</p>
-      </div>
+    <BentoBox title={t("calendarTitle")}>
+      <p className="-mt-2 text-body-sm text-muted-foreground">{t("calendarSubtitle")}</p>
 
       {/* ── 12-month horizontal strip ── */}
       <div className="relative">
@@ -119,12 +116,10 @@ export function IncomeCalendar({ upcoming }: { upcoming: UpcomingPayment[] }) {
       </div>
 
       {/* ── Footer: year range + truncation hint ── */}
-      <div className="mt-2.5 text-micro font-semibold text-text-2">
+      <div className="text-micro font-semibold text-muted-foreground">
         <span className="tabular">{yearRange}</span>
         {droppedCount > 0 && (
-          <span className="ml-2 text-text-mute">
-            {t("calendarMoreAfter", { count: droppedCount })}
-          </span>
+          <span className="ml-2">{t("calendarMoreAfter", { count: droppedCount })}</span>
         )}
       </div>
 
@@ -150,6 +145,6 @@ export function IncomeCalendar({ upcoming }: { upcoming: UpcomingPayment[] }) {
           </div>,
           document.body,
         )}
-    </Card>
+    </BentoBox>
   );
 }

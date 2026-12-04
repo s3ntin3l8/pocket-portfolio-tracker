@@ -1,13 +1,12 @@
-import { deltaToneOf, signToneClass, toneBgClass, toneOf } from "@/lib/tone";
+import { signToneClass, toneBgClass, toneOf } from "@/lib/tone";
 import { DataState } from "@/components/data-state";
 import { retryAfterOf } from "@/lib/data-status";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ScrollText } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
-import { StatCard } from "@/components/stat-card";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { TABLE_LABEL, TABLE_VALUE_STRONG } from "@/components/ui/table";
+import { BentoBox } from "@/components/holdings/bento-box";
+import { KvRows } from "@/components/insights/kv-rows";
 import { TradesTable } from "@/components/trades-table";
 import { TradeMethodToggle } from "@/components/trade-method-toggle";
 import { TradesPageCommands } from "@/components/trades-page-commands";
@@ -116,7 +115,6 @@ export default async function TradesPage({
   }
 
   const totalReturn = Number(log.totalReturn);
-  const returnTone = deltaToneOf(totalReturn);
   // Capital-weighted return across all trades (same formula as per-row totalReturnPct).
   const totalInvested = log.trades.reduce((s, tr) => s + Number(tr.invested), 0);
   const totalReturnPct = totalInvested > 0 ? totalReturn / totalInvested : null;
@@ -149,18 +147,15 @@ export default async function TradesPage({
 
       <PageWithRail>
         {/* ── Main column: trades table + tax lens ── */}
-        <div className="min-w-0 space-y-5">
+        <div className="min-w-0 space-y-3">
           <TradesTable trades={log.trades} currency={currency} />
 
           {/* ── Tax lens ── */}
-          <div className="grid gap-4 @lg:grid-cols-2">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle>{t("realizedByYearChartTitle")}</CardTitle>
-              </CardHeader>
-              <CardContent>
+          <div className="grid gap-3 @lg:grid-cols-2">
+            <BentoBox title={t("realizedByYearChartTitle")}>
+              <div>
                 {log.realizedByYear.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t("noRealized")}</p>
+                  <p className="text-body-sm text-muted-foreground">{t("noRealized")}</p>
                 ) : (
                   <YearBars
                     testId="realized-bar"
@@ -176,16 +171,13 @@ export default async function TradesPage({
                     barClassName={(amount) => toneBgClass(toneOf(amount))}
                   />
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </BentoBox>
 
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle>{t("dividendsByYear")}</CardTitle>
-              </CardHeader>
-              <CardContent>
+            <BentoBox title={t("dividendsByYear")}>
+              <div>
                 {log.dividendsByYear.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t("noDividends")}</p>
+                  <p className="text-body-sm text-muted-foreground">{t("noDividends")}</p>
                 ) : (
                   <YearBars
                     testId="dividend-bar"
@@ -197,62 +189,68 @@ export default async function TradesPage({
                     hasPositive={dividendHasPositive}
                     hasNegative={dividendHasNegative}
                     formatValue={(amount) => money(amount)}
-                    barClassName={(amount) => toneBgClass(toneOf(amount))}
+                    // Income is return, not a gain or loss: ink, never green.
+                    barClassName={() => "bg-foreground"}
                   />
                 )}
-              </CardContent>
-            </Card>
+              </div>
+            </BentoBox>
 
             {log.bonusesByYear.length > 0 && (
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle>{t("bonusesByYear")}</CardTitle>
-                  <p className="text-xs font-medium text-text-2">{t("bonusesNote")}</p>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-1">
-                    {log.bonusesByYear.map((b) => (
-                      <div key={b.year} className="flex justify-between">
-                        <span className={TABLE_LABEL}>{b.year}</span>
-                        <span className={cn(TABLE_VALUE_STRONG, "text-success")}>
-                          {money(b.amount)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
+              <BentoBox title={t("bonusesByYear")}>
+                <p className="text-body-sm text-muted-foreground">{t("bonusesNote")}</p>
+                <KvRows
+                  rows={log.bonusesByYear.map((b) => ({
+                    key: String(b.year),
+                    label: b.year,
+                    value: money(b.amount),
+                  }))}
+                />
+              </BentoBox>
             )}
           </div>
 
-          <p className="text-xs text-muted-foreground">{t("taxDisclaimer")}</p>
+          <p className="text-body-sm text-muted-foreground">{t("taxDisclaimer")}</p>
         </div>
 
-        {/* ── Sidebar: KPI cards + charts (sticky on wide containers) ── */}
-        <PageRail className="space-y-5">
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-4 @xl:grid-cols-1">
-            <StatCard
-              label={t("totalReturn")}
-              value={formatSignedMoney(totalReturn, currency, locale)}
-              delta={totalReturnPct !== null ? formatPercent(totalReturnPct, locale) : undefined}
-              deltaTone={returnTone}
+        {/* ── Rail: one total box (DESIGN.md: no row of identical stat cards) ── */}
+        <PageRail>
+          <BentoBox title={t("totalReturn")}>
+            <div className="grid gap-1">
+              <p className={cn("tabular text-hero font-light", signToneClass(totalReturn))}>
+                {formatSignedMoney(totalReturn, currency, locale)}
+              </p>
+              {totalReturnPct !== null && (
+                <p className={cn("tabular text-body-sm", signToneClass(totalReturnPct))}>
+                  {formatPercent(totalReturnPct, locale)}
+                </p>
+              )}
+            </div>
+            <KvRows
+              rows={[
+                { key: "realized", label: t("totalRealized"), value: money(log.totalRealized) },
+                { key: "dividends", label: t("totalDividends"), value: money(log.totalDividends) },
+                {
+                  key: "winloss",
+                  label: t("winLossTitle"),
+                  value: log.winRate === null ? "—" : formatPercentUnsigned(log.winRate, locale),
+                  sub: t("winLossSubtitle", {
+                    winners: winners.length,
+                    total: closedTrades.length,
+                  }),
+                },
+              ]}
             />
-            <StatCard label={t("totalRealized")} value={money(log.totalRealized)} />
-            <StatCard label={t("totalDividends")} value={money(log.totalDividends)} />
-            <Card className="px-5 py-4">
-              <p className="text-xs font-semibold text-muted-foreground">{t("winLossTitle")}</p>
-              <p className="tabular mt-1 text-2xl font-bold">
-                {log.winRate === null ? "—" : formatPercentUnsigned(log.winRate, locale)}
-              </p>
-              <p className="mt-0.5 text-micro font-medium text-text-2">
-                {t("winLossSubtitle", { winners: winners.length, total: closedTrades.length })}
-              </p>
-              <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-muted">
-                <div className="h-full bg-success" style={{ width: `${winPct}%` }} />
-                <div className="h-full bg-destructive" style={{ width: `${100 - winPct}%` }} />
-              </div>
-            </Card>
-          </div>
+            {/* Winners' share of the closed trades' combined outcome: ink on the raised track,
+                no colour (the figure above carries the meaning). */}
+            <div
+              aria-hidden
+              data-testid="win-loss-bar"
+              className="h-1.5 overflow-hidden rounded-pill bg-muted"
+            >
+              <div className="h-full bg-foreground" style={{ width: `${winPct}%` }} />
+            </div>
+          </BentoBox>
         </PageRail>
       </PageWithRail>
     </div>
@@ -309,14 +307,14 @@ function YearBars({
         const direction = amount > 0 ? "up" : amount < 0 ? "down" : "none";
         return (
           <div key={row.year} className="flex h-full flex-1 flex-col items-center gap-1.5">
-            <span className={cn("tabular text-xs font-bold", valueClassName?.(amount))}>
+            <span className={cn("tabular text-micro font-medium", valueClassName?.(amount))}>
               {formatValue(amount)}
             </span>
             {/* Plot area: the zero baseline, with gains above it and losses below it. */}
             <div className="relative w-full flex-1">
               <div
                 aria-hidden
-                className="absolute inset-x-0 border-t border-border"
+                className="absolute inset-x-0 border-t border-line"
                 style={{ bottom: `${baselinePct}%` }}
               />
               {direction !== "none" && (
@@ -338,7 +336,7 @@ function YearBars({
                 />
               )}
             </div>
-            <span className="text-xs text-muted-foreground">{row.year}</span>
+            <span className="text-micro text-muted-foreground">{row.year}</span>
           </div>
         );
       })}

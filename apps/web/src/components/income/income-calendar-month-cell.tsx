@@ -16,12 +16,17 @@ function paymentLabel(payment: Pick<UpcomingPayment, "displayName" | "name" | "s
   return payment.displayName ?? payment.name ?? payment.symbol ?? "—";
 }
 
+/**
+ * Status dots on the neutral chart ramp, one step each, so the states stay apart without a hue
+ * (DESIGN.md "The Two Jobs Rule": a payment is not a gain). Paid is full ink; the label beside
+ * each dot carries the meaning.
+ */
 const STATUS_DOTS: Record<UpcomingPayment["status"], string> = {
+  paid: "var(--chart-1)",
+  announced: "var(--chart-2)",
+  projected: "var(--chart-6)",
   scheduled: "var(--chart-3)",
-  announced: "var(--info)",
-  projected: "var(--warning)",
-  grown: "var(--violet)",
-  paid: "var(--success)",
+  grown: "var(--chart-5)",
 };
 
 export type MonthBucket = {
@@ -72,8 +77,8 @@ function MonthLogo({
       {...listeners}
       aria-label={`${label} — ${t("calendarDayEvents", { count: payments.length })}`}
       className={cn(
-        "inline-flex cursor-pointer items-center justify-center rounded-md bg-muted transition-opacity",
-        "focus:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+        "inline-flex cursor-pointer items-center justify-center rounded-tile bg-muted transition-opacity",
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         isProjected && "opacity-60",
       )}
     >
@@ -82,7 +87,7 @@ function MonthLogo({
         symbol={rep.symbol}
         market={rep.market}
         assetClass={rep.assetClass}
-        className="!size-5 !rounded-md"
+        className="!size-5 !rounded-tile"
       />
     </button>
   );
@@ -101,10 +106,10 @@ export function IncomeCalendarMonthCell({
 }) {
   return (
     <div className={cn("min-w-[58px] flex-1 text-center", monthIdx > 0 && "border-r border-line")}>
-      <p className="text-micro font-bold leading-3.5 text-text-2">
+      <p className="text-micro font-semibold text-muted-foreground">
         {month.label}
         {month.isFirstOfYear && (
-          <span className="text-text-mute"> &apos;{String(month.year).slice(2)}</span>
+          <span className="text-muted-foreground"> &apos;{String(month.year).slice(2)}</span>
         )}
       </p>
       <div className="mt-1.5 flex flex-wrap justify-center gap-1">
@@ -112,7 +117,7 @@ export function IncomeCalendarMonthCell({
           <MonthLogo key={instrumentId} payments={payments} locale={locale} tip={tip} />
         ))}
       </div>
-      {month.payments.size === 0 && <p className="mt-2.5 text-micro text-text-mute">—</p>}
+      {month.payments.size === 0 && <p className="mt-2.5 text-micro text-muted-foreground">—</p>}
     </div>
   );
 }
