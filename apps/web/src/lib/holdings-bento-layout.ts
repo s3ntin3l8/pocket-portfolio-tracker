@@ -41,8 +41,12 @@ export interface BentoPlacement {
   positions: string;
 }
 
-/** The wrapper the desktop steps measure. */
-export const BENTO_CONTAINER = "@container";
+/**
+ * The wrapper the desktop steps measure. Named, so a box that is a container itself (the
+ * holdings map) can still ask for the page column's width (`@min-[72rem]/bento:`); unnamed
+ * queries keep resolving to it as the nearest container.
+ */
+export const BENTO_CONTAINER = "@container/bento";
 
 export const BENTO_GRID =
   "grid grid-cols-1 gap-3 tab:grid-cols-2 @min-[72rem]:grid-cols-14 @min-[72rem]:grid-rows-[auto_auto_minmax(0,1fr)]";

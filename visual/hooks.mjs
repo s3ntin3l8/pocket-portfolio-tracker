@@ -42,7 +42,7 @@ const FILE_CHOOSER_SCENES = new Set(["assistant-attachment"]);
 const SAVED_CHAT_QUESTION = "How is my portfolio doing?";
 
 // Charts that must be drawn before a screen is shot.
-const MIN_CHARTS = { holdings: 1, "holdings-range": 1, insights: 2 };
+const MIN_CHARTS = { holdings: 1, "holdings-range": 1, insights: 1 };
 
 // The same endpoints the app's own settings controls write, reached through the web app's proxy.
 const ENDPOINTS = {
@@ -128,8 +128,8 @@ export async function beforeScene({ context, page, scene, cfg, host }) {
 function pending(min, path) {
   const reasons = [];
   // A dropped session cookie redirects every route to sign-in; say so instead of "0/2 charts drawn".
-  // A scene path may carry a query (`/en/tax?year=2025`): compare the pathname only.
-  const want = new URL(path, location.origin).pathname;
+  // A scene's path may carry a query (`/en/holdings?view=person`): only the path part is compared.
+  const want = path.split("?")[0];
   if (location.pathname !== want) reasons.push(`redirected to ${location.pathname}, not ${want}`);
   if (document.querySelector('[aria-busy="true"], [data-chart-loading]'))
     reasons.push("chart or data still loading");

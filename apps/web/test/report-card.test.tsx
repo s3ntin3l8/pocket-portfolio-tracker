@@ -3,10 +3,9 @@ import { render, screen, fireEvent } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { Coins } from "lucide-react";
 import messages from "../messages/en.json";
-import { ReportCard } from "../src/components/reports/report-card";
+import { ReportCard, ReportsBox } from "../src/components/reports/report-card";
 import { TrendChip } from "../src/components/reports/trend-chip";
 import { MiniSplitBar } from "../src/components/reports/mini-split-bar";
-import { TwoStatFooter } from "../src/components/reports/two-stat-footer";
 
 function wrap(ui: React.ReactNode) {
   return render(
@@ -118,47 +117,50 @@ describe("MiniSplitBar", () => {
   });
 });
 
-describe("TwoStatFooter", () => {
-  it("renders each metric and the open affordance", () => {
-    render(
-      <TwoStatFooter
-        metrics={[
-          { label: "TTM", value: "Rp 1.2jt" },
-          { label: "Lifetime", value: "Rp 9jt" },
-        ]}
-        openLabel="Open"
-      />,
-    );
-    expect(screen.getByText("TTM")).toBeInTheDocument();
-    expect(screen.getByText("Rp 1.2jt")).toBeInTheDocument();
-    expect(screen.getByText("Lifetime")).toBeInTheDocument();
-    expect(screen.getByText("Open")).toBeInTheDocument();
-    // The "Open ›" affordance is the one brand-green action on a report card.
-    expect(screen.getByText("Open").className).toContain("text-primary");
-  });
-});
-
 describe("ReportCard", () => {
-  it("lets a long trend label wrap below the title instead of squeezing it", () => {
+  it("puts a long trend label on its own line below the title instead of squeezing it", () => {
     wrap(
-      <ReportCard
-        icon={Coins}
-        title="Income"
-        trend={{ label: "+118.79% full-year est. vs last year", tone: "up", arrow: true }}
-        value="IDR 860,234"
-        caption="Dividends & coupons, year to date"
-        metrics={[{ label: "TTM", value: "IDR 1.81M" }]}
-        href="/income"
-        openLabel="Open"
-      />,
+      <ul>
+        <ReportCard
+          icon={Coins}
+          title="Income"
+          trend={{ label: "+118.79% full-year est. vs last year", tone: "up", arrow: true }}
+          value="IDR 860,234"
+          caption="Dividends & coupons, year to date"
+          metrics={[{ label: "TTM", value: "IDR 1.81M" }]}
+          href="/income"
+          openLabel="Open"
+        />
+      </ul>,
     );
-    const title = screen.getByText("Income");
+    const title = screen.getByText("Income").parentElement!;
     // The title never shrinks under the chip (it stays on one line); the header row wraps.
     expect(title).toHaveClass("flex-none", "max-w-full", "break-words");
-    // flex-1's 0% basis would let the row "fit" by crushing the title instead of wrapping.
     expect(title).not.toHaveClass("flex-1");
     expect(title.parentElement).toHaveClass("flex-wrap");
-    expect(screen.getByText(/full-year est/).closest(".ml-auto")).not.toBeNull();
+    expect(screen.getByText(/full-year est/).closest(".basis-full")).not.toBeNull();
+  });
+
+  it("is a row of the Reports box, with metrics as a description list", () => {
+    wrap(
+      <ReportsBox label="Reports">
+        <ReportCard
+          icon={Coins}
+          title="Income"
+          value="Rp 0"
+          caption="This year"
+          metrics={[{ label: "Realized all-time", value: "€570.4K" }]}
+          href="/income"
+          openLabel="Open"
+        />
+      </ReportsBox>,
+    );
+    expect(screen.getByRole("region", { name: "Reports" })).toBeInTheDocument();
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.getByRole("term")).toHaveTextContent("Realized all-time");
+    // A figure is never ellipsized.
+    expect(screen.getByText("€570.4K").className).toContain("whitespace-nowrap");
+    expect(screen.getByText("€570.4K").className).not.toContain("truncate");
   });
 
   it("renders as a single link with title, value, caption and metrics", () => {

@@ -21,6 +21,63 @@
       "tags": ["presentation", "check", "audit"]
     },
     {
+      "name": "holdings-map-person",
+      "path": "/en/holdings?view=person&basis=day",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-map-id",
+      "path": "/id/holdings?view=type",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-map-zoom",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=/^Interactive Brokers, .*zoom in/]"
+        },
+        {
+          "waitFor": "role=button[name=/^All, Interactive Brokers, /]"
+        }
+      ]
+    },
+    {
+      "name": "holdings-map-pinned",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=/^NVDA, /]"
+        },
+        {
+          "waitFor": "role=link[name=\"Open position\"]"
+        }
+      ],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "holdings-map-card",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=/^Interactive Brokers, .*zoom in/]"
+        },
+        {
+          "waitFor": "role=button[name=/^All, Interactive Brokers, /]"
+        },
+        {
+          "click": "role=button[name=/^NVDA, /]"
+        },
+        {
+          "waitFor": "[data-testid=map-card]"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
       "name": "activity",
       "path": "/en/transactions",
       "tags": ["presentation", "check", "audit"]
@@ -179,6 +236,31 @@
     {
       "name": "insights-id",
       "path": "/id/insights",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "insights-composition-drill",
+      "path": "/en/insights",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=region[name=\"Composition\"] >> role=button[name=/^Show the positions in/] >> nth=0"
+        },
+        { "waitFor": "role=region[name=\"Composition\"] >> role=button[name=/^All/]" }
+      ]
+    },
+    {
+      "name": "insights-rebalancing-edit",
+      "path": "/en/insights",
+      "tags": ["check", "audit"],
+      "steps": [
+        { "click": "role=region[name=\"Rebalancing\"] >> role=button[name=\"Edit\"]" },
+        { "waitFor": "role=button[name=\"Save targets\"]" }
+      ]
+    },
+    {
+      "name": "reports-id",
+      "path": "/id/reports",
       "tags": ["check", "audit"]
     },
     {

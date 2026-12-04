@@ -5,7 +5,6 @@ import { render } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import { ResponsiveMoney } from "../src/components/ui/responsive-money";
-import { TwoStatFooter } from "../src/components/reports/two-stat-footer";
 import {
   Table,
   TableHeader,
@@ -55,19 +54,6 @@ describe("money never truncates (audit G5)", () => {
     const { container } = render(<ResponsiveMoney full="€12.00" />);
     expect(container.querySelectorAll("span")).toHaveLength(1);
     expect(container.firstElementChild!.className).toContain("whitespace-nowrap");
-  });
-
-  it("the report footer never ellipsizes a value and lets its label wrap", () => {
-    const { getByText } = wrap(
-      <TwoStatFooter
-        metrics={[{ label: "Realized all-time", value: "€570.4K" }]}
-        openLabel="Open"
-      />,
-    );
-    const value = getByText("€570.4K");
-    expect(value.className).toContain("whitespace-nowrap");
-    expect(value.className).not.toContain("truncate");
-    expect(getByText("Realized all-time").className).not.toContain("truncate");
   });
 
   it("table money cells are nowrap", () => {

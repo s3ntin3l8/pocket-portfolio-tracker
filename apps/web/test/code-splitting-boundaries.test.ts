@@ -96,7 +96,7 @@ describe("code-splitting boundaries (audit D11)", () => {
   });
 
   it("chart modules outside lazy.tsx reach heavy sibling charts only through lazy.tsx", () => {
-    // e.g. net-worth-history-chart / contributions-chart -> price-chart, allocation-tabs -> allocation-donut.
+    // e.g. net-worth-history-chart / contributions-chart -> price-chart, income-sections -> allocation-donut.
     const dir = path.join(src, "components/charts");
     for (const f of readdirSync(dir).filter((n) => /\.tsx?$/.test(n) && n !== "lazy.tsx")) {
       const imports = staticImports(path.join(dir, f)).filter((i) => !i.endsWith("-legend"));

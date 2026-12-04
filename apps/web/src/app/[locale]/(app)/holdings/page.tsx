@@ -367,7 +367,7 @@ export default async function HoldingsPage({
           </BentoBox>
 
           <div className={place.map}>
-            <HoldingsMapSlot />
+            <HoldingsMapSlot costBasis={costBasis} />
           </div>
 
           {showRanked && (
