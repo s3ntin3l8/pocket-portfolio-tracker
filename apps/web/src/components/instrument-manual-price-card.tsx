@@ -6,7 +6,7 @@ import type { Instrument } from "@portfolio/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { BentoBox } from "@/components/holdings/bento-box";
 import { Spinner } from "@/components/ui/spinner";
 import { useApiClient } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
@@ -83,52 +83,47 @@ export function InstrumentManualPriceCard({ instrument }: { instrument: Instrume
   if (!faceValue) return null;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{t("manualPriceTitle")}</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <p className="text-xs text-muted-foreground">{t("manualPriceNote")}</p>
-        <div className="flex items-end gap-2">
-          <div className="flex-1 space-y-1.5">
-            <Label htmlFor={`${uid}-manual-pct`}>{t("manualPricePercentLabel")}</Label>
-            <Input
-              id={`${uid}-manual-pct`}
-              inputMode="decimal"
-              value={pct}
-              onChange={(e) => setPct(e.target.value)}
-              placeholder="101.35"
-            />
-          </div>
-          <Button type="button" onClick={save} disabled={busy}>
-            {busy && <Spinner size="sm" />}
-            {t("save")}
-          </Button>
-          {instrument.manualPrice != null && (
-            <Button type="button" variant="ghost" onClick={clear} disabled={busy}>
-              {t("manualPriceClear")}
-            </Button>
-          )}
+    <BentoBox title={t("manualPriceTitle")}>
+      <p className="text-body-sm text-muted-foreground">{t("manualPriceNote")}</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <div className="min-w-40 flex-1 space-y-1.5">
+          <Label htmlFor={`${uid}-manual-pct`}>{t("manualPricePercentLabel")}</Label>
+          <Input
+            id={`${uid}-manual-pct`}
+            inputMode="decimal"
+            value={pct}
+            onChange={(e) => setPct(e.target.value)}
+            placeholder="101.35"
+          />
         </div>
-        {previewAbsolute != null && (
-          <p className="text-xs text-muted-foreground">
-            {t("manualPricePreview", {
-              amount: formatMoney(previewAbsolute, instrument.currency, locale),
-            })}
-          </p>
+        <Button type="button" onClick={save} disabled={busy}>
+          {busy && <Spinner size="sm" />}
+          {t("save")}
+        </Button>
+        {instrument.manualPrice != null && (
+          <Button type="button" variant="ghost" onClick={clear} disabled={busy}>
+            {t("manualPriceClear")}
+          </Button>
         )}
-        {instrument.manualPrice != null && instrument.manualPriceAt && (
-          <p className="text-xs text-muted-foreground">
-            {t("asOfLabel", {
-              date: new Date(instrument.manualPriceAt).toLocaleDateString(locale, {
-                year: "numeric",
-                month: "short",
-                day: "numeric",
-              }),
-            })}
-          </p>
-        )}
-      </CardContent>
-    </Card>
+      </div>
+      {previewAbsolute != null && (
+        <p className="text-body-sm text-muted-foreground">
+          {t("manualPricePreview", {
+            amount: formatMoney(previewAbsolute, instrument.currency, locale),
+          })}
+        </p>
+      )}
+      {instrument.manualPrice != null && instrument.manualPriceAt && (
+        <p className="text-body-sm text-muted-foreground">
+          {t("asOfLabel", {
+            date: new Date(instrument.manualPriceAt).toLocaleDateString(locale, {
+              year: "numeric",
+              month: "short",
+              day: "numeric",
+            }),
+          })}
+        </p>
+      )}
+    </BentoBox>
   );
 }

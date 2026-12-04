@@ -21,6 +21,8 @@ describe("InstrumentIncomeCard", () => {
     expect(screen.getByText("Yield on cost")).toBeInTheDocument();
     expect(screen.getByText("vs current market yield")).toBeInTheDocument();
     expect(screen.getByText("+4.20%")).toBeInTheDocument();
+    // Income is a fact, not a gain: the figure is ink, never the gain colour.
+    expect(screen.getByText("Rp 972.000").className).not.toMatch(/success/);
   });
 
   it("omits the yield-on-cost row when it isn't computable", () => {
@@ -71,7 +73,8 @@ describe("InstrumentIncomeCard", () => {
         }}
       />,
     );
-    expect(screen.getByText("Coupon · maturity: +5.75% · Jun 15, 2030")).toBeInTheDocument();
+    expect(screen.getByText("Coupon · maturity")).toBeInTheDocument();
+    expect(screen.getByText("+5.75% · Jun 15, 2030")).toBeInTheDocument();
   });
 
   it("omits the bond caption when bondInfo is absent (the common case)", () => {

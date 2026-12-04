@@ -26,9 +26,14 @@ import {
 } from "@/components/instrument/instrument-sections";
 import {
   InstrumentCardSkeleton,
+  InstrumentPositionSkeleton,
   InstrumentTransactionsSkeleton,
 } from "@/components/instrument/instrument-skeletons";
-import { PageRail, PageWithRail } from "@/components/page-with-rail";
+import {
+  INSTRUMENT_CONTAINER,
+  INSTRUMENT_GRID,
+  INSTRUMENT_PLACE,
+} from "@/lib/instrument-bento-layout";
 import { routing } from "@/i18n/routing";
 
 const TIMING = typeof process !== "undefined" && process.env?.TIMING_ENABLED === "true";
@@ -181,64 +186,64 @@ export default async function InstrumentPage({
       ? instrument.displayName
       : instrument.name;
 
+  const strip = (
+    <>
+      <Suspense fallback={<InstrumentCardSkeleton />}>
+        <InstrumentLotsSection id={id} />
+      </Suspense>
+      <Suspense fallback={<InstrumentCardSkeleton />}>
+        <InstrumentIncomeSection id={id} locale={locale} />
+      </Suspense>
+      {instrument.assetClass === "bond" && <InstrumentManualPriceCard instrument={instrument} />}
+      <Suspense fallback={<InstrumentCardSkeleton />}>
+        <InstrumentCorporateActionsSection id={id} />
+      </Suspense>
+    </>
+  );
+
+  // The bento of the agreed sketch (see lib/instrument-bento-layout.ts): the position box with
+  // the instrument's identity on top and the price box first, then lots, income and corporate
+  // actions, fundamentals and the transactions. Every box but the identity row streams.
   return (
-    <div className="space-y-6">
+    <div className={INSTRUMENT_CONTAINER}>
       <InstrumentVisitTracker id={id} symbol={instrument.symbol} />
-      <InstrumentHeader
-        instrument={instrument}
-        heroName={heroName}
-        isAdmin={isAdmin}
-        backHref={backTarget}
-      />
-
-      <PageWithRail size="narrow">
-        {/* ── Main column: price chart + fundamentals + lots + transactions ──
-            `min-w-0` is the standard grid-item reset: without it, a child sized to its
-            intrinsic content (chart, wide table) can blow past the 1fr track and produce
-            a horizontal scrollbar on the page — which is what the old layout was doing
-            once the fundamentals card or the DesktopTable had more columns than fit. */}
-        <div className="space-y-6 min-w-0">
-          <Suspense fallback={<InstrumentCardSkeleton height="h-64" />}>
-            <InstrumentPriceSection id={id} />
+      <div className={INSTRUMENT_GRID}>
+        <section
+          aria-label={heroName}
+          className={`${INSTRUMENT_PLACE.position} flex min-w-0 flex-col gap-4 rounded-box bg-card p-3.5 text-card-foreground tab:p-[1.125rem]`}
+        >
+          <InstrumentHeader
+            instrument={instrument}
+            heroName={heroName}
+            isAdmin={isAdmin}
+            backHref={backTarget}
+          />
+          <Suspense fallback={<InstrumentPositionSkeleton />}>
+            <InstrumentPositionSection id={id} />
           </Suspense>
+        </section>
 
-          {/* Fundamentals: PE, market cap, dividend yield, analyst recs, revenue-vs-earnings —
-              client-fetched (self-heals a per-instrument DB cache), so a slow/unreachable
-              provider can't block the rest of the page. Only meaningful for equity/ETF; other
-              asset classes (gold, bond, mutual_fund, crypto, cash) never had a fundamentals
-              concept, so the card isn't even mounted for them. */}
-          {(instrument.assetClass === "equity" || instrument.assetClass === "etf") && (
-            <InstrumentFundamentalsCard instrumentId={id} />
-          )}
+        <Suspense
+          fallback={<InstrumentCardSkeleton height="h-72" className={INSTRUMENT_PLACE.price} />}
+        >
+          <InstrumentPriceSection id={id} className={INSTRUMENT_PLACE.price} />
+        </Suspense>
 
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] gap-4">
-            <Suspense fallback={<InstrumentCardSkeleton />}>
-              <InstrumentLotsSection id={id} />
-            </Suspense>
-            <Suspense fallback={<InstrumentCardSkeleton />}>
-              <InstrumentIncomeSection id={id} locale={locale} />
-            </Suspense>
-            {instrument.assetClass === "bond" && (
-              <InstrumentManualPriceCard instrument={instrument} />
-            )}
-          </div>
+        <div className={INSTRUMENT_PLACE.strip}>{strip}</div>
 
+        {/* Fundamentals: client-fetched (self-heals a per-instrument DB cache), so a slow or
+            unreachable provider can't block the rest of the page. Only equity and ETF have a
+            fundamentals concept; the box isn't mounted for other asset classes. */}
+        {(instrument.assetClass === "equity" || instrument.assetClass === "etf") && (
+          <InstrumentFundamentalsCard instrumentId={id} className={INSTRUMENT_PLACE.full} />
+        )}
+
+        <div className={`${INSTRUMENT_PLACE.full} min-w-0`}>
           <Suspense fallback={<InstrumentTransactionsSkeleton />}>
             <InstrumentTransactionsSection id={id} filters={filters} />
           </Suspense>
-
-          <Suspense fallback={<InstrumentCardSkeleton />}>
-            <InstrumentCorporateActionsSection id={id} />
-          </Suspense>
         </div>
-
-        {/* ── Sidebar: position stats (sticky on wide containers) ── */}
-        <PageRail className="space-y-6">
-          <Suspense fallback={<InstrumentCardSkeleton />}>
-            <InstrumentPositionSection id={id} locale={locale} />
-          </Suspense>
-        </PageRail>
-      </PageWithRail>
+      </div>
     </div>
   );
 }

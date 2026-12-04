@@ -70,6 +70,8 @@ export function TransactionsTable({
   statusFilter,
   draftCount: serverDraftCount,
   actions,
+  heading,
+  listLabel,
 }: {
   rows: TxRow[];
   showPortfolio?: boolean;
@@ -98,6 +100,10 @@ export function TransactionsTable({
   /** Export CSV / export documents buttons — rendered in the filter toolbar, right of
    *  the search input. Optional: the `instruments/[id]` embed doesn't pass one. */
   actions?: React.ReactNode;
+  /** A heading row at the top of the list box (the instrument page's "Transactions"). */
+  heading?: React.ReactNode;
+  /** The list box's accessible name, when the page names it differently from Activity. */
+  listLabel?: string;
 }) {
   const ta = useTranslations("Anomalies");
   const locale = useLocale();
@@ -440,10 +446,11 @@ export function TransactionsTable({
 
         {/* The list box: filters, the bulk-selection bar, then the ledger. */}
         <section
-          aria-label={tBanner("listLabel")}
+          aria-label={listLabel ?? tBanner("listLabel")}
           data-testid="activity-list"
           className="@container min-w-0 space-y-3 rounded-box bg-card p-3.5 @2xl:p-[1.15rem]"
         >
+          {heading}
           <FilterBar
             typeFilter={typeFilter}
             showFlagged={showFlagged}

@@ -114,4 +114,28 @@ describe("InstrumentPriceCard", () => {
     fireEvent.click(screen.getByRole("radio", { name: "1Y" }));
     expect(getInstrumentHistory).not.toHaveBeenCalled();
   });
+
+  it("labels the range line with the window on screen, and keeps it after a failed switch", async () => {
+    renderCard();
+    // 1Y window 100 → 108.
+    expect(screen.getByText(/Range 1Y:/)).toBeInTheDocument();
+    getInstrumentHistory.mockRejectedValue(new Error("offline"));
+    fireEvent.click(screen.getByRole("radio", { name: "6M" }));
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: "1Y" })).toHaveAttribute("aria-checked", "true"),
+    );
+    expect(screen.getByText(/Range 1Y:/)).toBeInTheDocument();
+    expect(screen.queryByText(/Range 6M:/)).toBeNull();
+  });
+
+  it("relabels the range line once a switch has loaded", async () => {
+    getInstrumentHistory.mockResolvedValue([
+      { date: "2026-06-01", close: "90", currency: "IDR" },
+      { date: "2026-07-01", close: "99", currency: "IDR" },
+    ]);
+    renderCard();
+    fireEvent.click(screen.getByRole("radio", { name: "6M" }));
+    await waitFor(() => expect(screen.getByText(/Range 6M:/)).toBeInTheDocument());
+    expect(screen.getByText("+10.00%")).toBeInTheDocument();
+  });
 });
