@@ -1,4 +1,5 @@
-import { Card } from "@/components/ui/card";
+import { BentoBox } from "@/components/holdings/bento-box";
+import { SettingRow } from "@/components/settings-sections/setting-row";
 import { authViaKey } from "@/lib/auth-label";
 import { isDevAuthBypass } from "@/lib/dev-auth";
 import { getTranslations } from "next-intl/server";
@@ -16,7 +17,7 @@ import { APP_VERSION } from "@/lib/version";
 /**
  * The Settings "Account" section content — reused verbatim by both `/settings` (the
  * index route's desktop default) and `/settings/account` (the mobile drill-in target).
- * Preferences are grouped into logical blocks with dividers — no individual Card boxes.
+ * Each group is a box (DESIGN.md "Boxes") whose settings are rows divided by a 1px line.
  */
 export async function AccountSection({
   me,
@@ -31,52 +32,44 @@ export async function AccountSection({
   const t = await getTranslations("Settings");
 
   return (
-    <div className="space-y-6">
-      {me && <UpdateProfile initialName={me.name ?? ""} />}
+    <div className="grid gap-3">
+      {me && (
+        <BentoBox title={t("account")}>
+          <UpdateProfile initialName={me.name ?? ""} />
+        </BentoBox>
+      )}
 
-      <div>
-        <p className="mb-2 px-0.5 text-xs font-bold uppercase tracking-label text-text-2">
-          {t("displayCurrency")}
-        </p>
-        <Card className="divide-y divide-line overflow-hidden">
-          <div className="p-4">
+      <BentoBox title={t("preferences")}>
+        <div className="divide-y divide-line">
+          <SettingRow label={t("displayCurrency")} first>
             <DisplayCurrency current={me?.displayCurrency ?? ""} />
-          </div>
-          <div className="p-4">
-            <p className="mb-2 text-xs font-semibold text-text-2">{t("language")}</p>
+          </SettingRow>
+          <SettingRow label={t("language")}>
             <LocaleSwitcher />
-          </div>
-          <div className="p-4">
-            <p className="mb-2 text-xs font-semibold text-text-2">{t("appearance")}</p>
+          </SettingRow>
+          <SettingRow label={t("appearance")}>
             <ThemeSwitcher />
-          </div>
-          <div className="p-4">
+          </SettingRow>
+          <div className="py-3">
             <ShortcutsToggle />
           </div>
           <PushNotificationsToggle />
-        </Card>
-      </div>
+        </div>
+      </BentoBox>
 
       {localAuthAvailable && me && (
-        <div>
-          <p className="mb-2 px-0.5 text-xs font-bold uppercase tracking-label text-text-2">
-            {t("password")}
-          </p>
-          <Card className="overflow-hidden">
-            <div className="p-4">
-              <ChangePassword email={me.email} />
-            </div>
-          </Card>
-        </div>
+        <BentoBox title={t("password")}>
+          <ChangePassword email={me.email} />
+        </BentoBox>
       )}
 
-      <div className="flex items-center gap-2.5 rounded-xl bg-card px-4 py-3 text-xs text-muted-foreground shadow-card">
-        <Lock className="size-4 shrink-0" />
+      <p className="flex items-center gap-2.5 px-1 text-body-sm text-muted-foreground">
+        <Lock className="size-4 shrink-0" aria-hidden />
         <span>{t(authViaKey(me?.authSub, isDevAuthBypass()), { email: me?.email ?? "" })}</span>
-      </div>
+      </p>
       <AppVersion
         ariaLabel={t("version", { version: APP_VERSION })}
-        className="block text-center text-xs text-muted-foreground"
+        className="block text-center text-body-sm text-muted-foreground"
       />
     </div>
   );

@@ -16,10 +16,10 @@ export function ToggleRow({
   id?: string;
 }) {
   return (
-    <div className="flex items-center justify-between">
-      <div className="space-y-0.5">
+    <div className="flex items-center justify-between gap-4">
+      <div className="min-w-0 space-y-0.5">
         <Label htmlFor={id}>{label}</Label>
-        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+        {hint && <p className="text-body-sm text-muted-foreground">{hint}</p>}
       </div>
       <Switch id={id} checked={checked} onCheckedChange={onCheckedChange} />
     </div>

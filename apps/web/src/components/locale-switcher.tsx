@@ -2,7 +2,6 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { usePathname, useRouter } from "@/i18n/navigation";
-import { cn } from "@/lib/utils";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 const LOCALES = ["en", "id"] as const;
@@ -20,19 +19,10 @@ export function LocaleSwitcher() {
       value={locale}
       onValueChange={(l) => router.replace(pathname, { locale: l })}
       aria-label={t("language")}
-      className="w-full gap-[7px]"
+      className="w-full"
     >
       {LOCALES.map((l) => (
-        <ToggleGroupItem
-          key={l}
-          value={l}
-          className={cn(
-            "flex-1 rounded-sm py-[9px] text-center text-body-sm",
-            locale === l
-              ? "bg-pill font-bold text-pill-foreground"
-              : "bg-background font-semibold text-foreground",
-          )}
-        >
+        <ToggleGroupItem key={l} value={l} className="flex-1 px-2">
           {t.has(`languageOptions.${l}`) ? t(`languageOptions.${l}`) : t("language")}
         </ToggleGroupItem>
       ))}

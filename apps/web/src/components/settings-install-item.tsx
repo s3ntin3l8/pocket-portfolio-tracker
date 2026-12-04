@@ -5,9 +5,7 @@ import { toast } from "sonner";
 import { Download } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePwaInstall } from "@/lib/use-pwa-install";
-import { tint } from "@/lib/tint";
-
-const { bg: ICON_BG, fg: ICON_COLOR } = tint("info");
+import { SHELL_ICON } from "@/components/settings-shell";
 
 /**
  * The "Install app" settings-menu row — a direct action, not a link to a sub-page.
@@ -39,12 +37,9 @@ export function SettingsInstallItem({ variant }: { variant: "rail" | "landing" }
   const icon = (
     <span
       className={cn(
-        "flex shrink-0 items-center justify-center",
-        variant === "rail"
-          ? "size-[30px] rounded-sm [&>svg]:size-4"
-          : "size-9 rounded-xl [&>svg]:size-[18px]",
+        SHELL_ICON,
+        variant === "rail" ? "size-8 [&>svg]:size-4" : "size-9 [&>svg]:size-[18px]",
       )}
-      style={{ background: ICON_BG, color: ICON_COLOR }}
     >
       <Download />
     </span>
@@ -55,7 +50,7 @@ export function SettingsInstallItem({ variant }: { variant: "rail" | "landing" }
       <button
         type="button"
         onClick={handleClick}
-        className="my-0.5 flex w-full items-center gap-2.5 rounded-md px-2.5 py-2.5 text-body-sm font-bold transition-colors hover:bg-background/60"
+        className="flex min-h-hit w-full items-center gap-3 rounded-tile px-2.5 py-1.5 text-body text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
       >
         {icon}
         <span className="min-w-0 flex-1 truncate text-left">{t("navInstall")}</span>
@@ -67,12 +62,12 @@ export function SettingsInstallItem({ variant }: { variant: "rail" | "landing" }
     <button
       type="button"
       onClick={handleClick}
-      className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-muted/50"
+      className="flex min-h-hit w-full items-center gap-3 px-3.5 py-3 text-left transition-colors hover:bg-muted/50"
     >
       {icon}
       <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-bold">{t("navInstall")}</div>
-        <div className="truncate text-xs text-muted-foreground">{t("navInstallSub")}</div>
+        <div className="truncate text-body font-medium">{t("navInstall")}</div>
+        <div className="truncate text-body-sm text-muted-foreground">{t("navInstallSub")}</div>
       </div>
     </button>
   );

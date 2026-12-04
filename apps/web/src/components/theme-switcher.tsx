@@ -1,7 +1,13 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  SEGMENTED,
+  SEGMENT_ITEM,
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@/components/ui/toggle-group";
+import { cn } from "@/lib/utils";
 import { useThemeMode } from "@/lib/use-theme-mode";
 
 const THEMES = ["light", "dark", "system"] as const;
@@ -17,12 +23,9 @@ export function ThemeSwitcher() {
 
   if (!mounted) {
     return (
-      <div role="group" aria-label={t("appearance")} className="flex w-full gap-[7px]">
+      <div role="group" aria-label={t("appearance")} className={cn(SEGMENTED, "w-full")}>
         {THEMES.map((th) => (
-          <div
-            key={th}
-            className="flex-1 rounded-sm py-[9px] text-center text-body-sm bg-background font-semibold text-text-2 select-none"
-          >
+          <div key={th} className={cn(SEGMENT_ITEM, "flex-1 px-2 select-none")}>
             {t.has(`appearanceOptions.${th}`) ? t(`appearanceOptions.${th}`) : t("appearance")}
           </div>
         ))}

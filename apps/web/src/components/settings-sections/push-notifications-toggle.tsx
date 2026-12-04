@@ -111,13 +111,13 @@ export function PushNotificationsToggle() {
   if (availability === "loading" || availability === "off") return null;
 
   return (
-    <div className="space-y-2 p-4">
+    <div className="space-y-2 py-3">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p id={labelId} className="text-sm font-semibold">
+          <p id={labelId} className="text-body font-medium">
             {t("notificationsLabel")}
           </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">
+          <p className="mt-0.5 text-body-sm text-muted-foreground">
             {availability === "unsupported"
               ? t("notificationsUnsupported")
               : t("notificationsHint")}
@@ -142,7 +142,7 @@ export function PushNotificationsToggle() {
         </Button>
       )}
       {message && (
-        <p role="status" className="text-xs text-muted-foreground">
+        <p role="status" className="text-body-sm text-muted-foreground">
           {message}
         </p>
       )}

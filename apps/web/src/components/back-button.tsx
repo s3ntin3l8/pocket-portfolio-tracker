@@ -4,13 +4,13 @@ import { ScopeLink } from "@/components/scope-link";
 import { cn } from "@/lib/utils";
 
 /**
- * The one back-button look: a 36px bordered card-surface square with a chevron. `before:`
- * pads the tap target out to ~44px (the touch-target minimum) without affecting layout.
- * Use `BackLink` for a route back; use this class + `BackIcon` for a custom element (a
- * dialog close, a step-back button).
+ * The one back-button look (DESIGN.md "Buttons", icon button): round, 44px, transparent with an
+ * inset `line-strong` outline (never a border, so the outline does not change its size) and a
+ * chevron; focus is the 2px ink outline at a 2px offset. Use `BackLink` for a route back; use
+ * this class + `BackIcon` for a custom element (a dialog close, a step-back button).
  */
 export const BACK_BUTTON_CLASS =
-  "relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-border bg-card text-foreground transition-colors before:absolute before:-inset-1 hover:bg-accent active:scale-95";
+  "relative flex size-hit shrink-0 cursor-pointer items-center justify-center rounded-pill bg-transparent text-foreground shadow-[inset_0_0_0_1px_var(--line-strong)] transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-95";
 
 export function BackIcon() {
   return <ChevronLeft className="size-[18px]" strokeWidth={2} aria-hidden />;

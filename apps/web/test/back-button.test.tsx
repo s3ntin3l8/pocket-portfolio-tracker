@@ -24,7 +24,7 @@ describe("BackLink", () => {
     wrap(<BackLink href="/reports" />);
     const link = screen.getByRole("link", { name: messages.A11y.back });
     expect(link).toHaveAttribute("href", "/reports");
-    expect(link.className).toContain("size-9");
+    expect(link.className).toContain("size-hit");
     expect(link.className).toContain("rounded-md");
     // Shown at every width: the top bar carries no back chevron.
     expect(link.className).not.toContain("md:hidden");
@@ -47,9 +47,11 @@ describe("BackLink", () => {
 });
 
 describe("BACK_BUTTON_CLASS", () => {
-  it("pads the tap target to the 44px minimum without growing the button", () => {
-    expect(BACK_BUTTON_CLASS).toContain("size-9");
-    expect(BACK_BUTTON_CLASS).toContain("before:-inset-1");
+  it("is the round 44px icon button with an inset outline (DESIGN.md Buttons)", () => {
+    expect(BACK_BUTTON_CLASS).toContain("size-hit");
+    expect(BACK_BUTTON_CLASS).toContain("rounded-pill");
+    expect(BACK_BUTTON_CLASS).toContain("shadow-[inset_0_0_0_1px_var(--line-strong)]");
+    expect(BACK_BUTTON_CLASS).not.toMatch(/\bborder\b/);
   });
 
   it("renders a decorative icon", () => {
