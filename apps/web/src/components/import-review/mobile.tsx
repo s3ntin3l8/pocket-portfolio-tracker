@@ -121,6 +121,7 @@ function DraftCard({
             <Button
               variant="outline"
               aria-pressed={addAnyway}
+              aria-label={`${addAnyway ? t("review.undoAddAnyway") : t("review.addAnyway")}: ${symbol}`}
               onClick={() => onToggleAddAnyway(draft.uid)}
             >
               {addAnyway ? t("review.undoAddAnyway") : t("review.addAnyway")}
@@ -138,7 +139,11 @@ function DraftCard({
         selected={selected}
         action={
           onViewMatch && matchedId ? (
-            <Button variant="outline" onClick={() => onViewMatch(matchedId)}>
+            <Button
+              variant="outline"
+              aria-label={`${t("review.viewMatch")}: ${symbol}`}
+              onClick={() => onViewMatch(matchedId)}
+            >
               {t("review.viewMatch")}
             </Button>
           ) : null

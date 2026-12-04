@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronDown } from "lucide-react";
 import { LOW_CONFIDENCE_THRESHOLD } from "@portfolio/api-client";
@@ -50,6 +50,7 @@ export function ImportReview({
   issues = [],
   onMapIssue,
   onViewMatch,
+  onAddAnywayChange,
   target,
   isSubmitting = false,
 }: ImportReviewProps) {
@@ -119,6 +120,13 @@ export function ImportReview({
       ),
     [drafts, addAnywayMarks],
   );
+
+  // Keyed on the set's content, so a re-render with the same marks does not report again.
+  const addAnywayKey = [...addAnyway].sort().join(",");
+  useEffect(() => {
+    onAddAnywayChange?.(addAnywayKey ? addAnywayKey.split(",") : []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addAnywayKey]);
 
   function toggleAddAnyway(uid: string) {
     setAddAnywayMarks((prev) => {

@@ -238,7 +238,7 @@ describe("DraftReviewClient", () => {
     );
     fireEvent.click(
       within(screen.getByRole("table")).getByRole("button", {
-        name: messages.Import.review.addAnyway,
+        name: new RegExp(`^${messages.Import.review.addAnyway}:`),
       }),
     );
     fireEvent.click(
@@ -289,7 +289,7 @@ describe("DraftReviewClient", () => {
     await waitFor(() => expect(checkImportDuplicates).toHaveBeenCalled());
     fireEvent.click(
       await within(screen.getByRole("table")).findByRole("button", {
-        name: messages.Import.review.viewMatch,
+        name: new RegExp(`^${messages.Import.review.viewMatch}:`),
       }),
     );
     await waitFor(() => expect(listTransactionsByIds).toHaveBeenCalledWith("pf-1", ["tx-9"]));
@@ -315,7 +315,7 @@ describe("DraftReviewClient", () => {
     );
     fireEvent.click(
       within(screen.getByRole("table")).getByRole("button", {
-        name: messages.Import.review.addAnyway,
+        name: new RegExp(`^${messages.Import.review.addAnyway}:`),
       }),
     );
     fireEvent.click(
@@ -326,7 +326,7 @@ describe("DraftReviewClient", () => {
     // The failed Confirm keeps the mark on screen …
     expect(
       await within(screen.getByRole("table")).findByRole("button", {
-        name: messages.Import.review.undoAddAnyway,
+        name: new RegExp(`^${messages.Import.review.undoAddAnyway}:`),
       }),
     ).toBeInTheDocument();
     // … and the retry still sends it as its own transaction.
@@ -365,7 +365,7 @@ describe("DraftReviewClient", () => {
     );
     fireEvent.click(
       await within(screen.getByRole("table")).findByRole("button", {
-        name: messages.Import.review.viewMatch,
+        name: new RegExp(`^${messages.Import.review.viewMatch}:`),
       }),
     );
     expect(await screen.findByText(messages.Import.review.viewMatchFailed)).toBeInTheDocument();
@@ -411,8 +411,48 @@ describe("DraftReviewClient", () => {
     });
     expect(
       await within(screen.getByRole("table")).findByRole("button", {
-        name: messages.Import.review.viewMatch,
+        name: new RegExp(`^${messages.Import.review.viewMatch}:`),
       }),
     ).toBeInTheDocument();
+  });
+
+  it("an Undo after a failed Confirm reaches the banner retry (#1362)", async () => {
+    const flagged: ImportDraft = {
+      ...DRAFT,
+      name: "Flagged Stock",
+      likelyDuplicate: { kind: "duplicate", source: "csv", executedAt: "2026-03-01" },
+    };
+    confirmImport.mockRejectedValueOnce(
+      new ApiError(
+        409,
+        JSON.stringify({ error: "account_mismatch", kind: "no_match", detected: "X1" }),
+      ),
+    );
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <DraftReviewClient importId="imp1" initialPortfolioId={null} drafts={[DRAFT, flagged]} />
+      </NextIntlClientProvider>,
+    );
+    const table = () => within(screen.getByRole("table"));
+    fireEvent.click(
+      table().getByRole("button", { name: `${messages.Import.review.addAnyway}: Flagged Stock` }),
+    );
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
+    const retry = await screen.findByRole("button", {
+      name: messages.Import.accountMismatch.importAnyway,
+    });
+    // Undo, then retry from the banner: the duplicate is no longer sent.
+    fireEvent.click(
+      table().getByRole("button", {
+        name: `${messages.Import.review.undoAddAnyway}: Flagged Stock`,
+      }),
+    );
+    fireEvent.click(retry);
+    await waitFor(() => expect(confirmImport).toHaveBeenCalledTimes(2));
+    expect(confirmImport).toHaveBeenLastCalledWith("imp1", [DRAFT], [], undefined, true, false, []);
   });
 });

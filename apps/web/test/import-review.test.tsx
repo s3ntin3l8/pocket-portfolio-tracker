@@ -528,24 +528,31 @@ describe("ImportReview — inbound transfer without cost basis (audit B4)", () =
     it("marks a duplicate from its row: the skipped count drops and Confirm sends it", () => {
       const { onConfirm } = renderReview([dup, DRAFTS[1]!]);
       expect(pills()).toContain("1already imported, skipped");
-      fireEvent.click(table().getByRole("button", { name: tr.addAnyway }));
+      fireEvent.click(table().getByRole("button", { name: new RegExp(`^${tr.addAnyway}:`) }));
       expect(pills()).toContain("2added as new transactions");
       expect(pills()).not.toContain("1already imported, skipped");
       expect(table().getByText(tr.willAdd)).toBeInTheDocument();
-      expect(table().getByRole("button", { name: tr.undoAddAnyway })).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
+      // The match line stays next to the mark, and the action names its draft.
+      expect(table().getByText("Already imported · CSV · 8 Feb")).toBeInTheDocument();
+      expect(
+        table().getByRole("button", { name: `${tr.undoAddAnyway}: Antam Gold` }),
+      ).toBeInTheDocument();
+      expect(
+        summary().getByText("Includes 1 added anyway, unless already recorded."),
+      ).toBeInTheDocument();
+      expect(
+        table().getByRole("button", { name: new RegExp(`^${tr.undoAddAnyway}:`) }),
+      ).toHaveAttribute("aria-pressed", "true");
       fireEvent.click(endRow().getByRole("button", { name: messages.Import.confirm }));
       expect(onConfirm).toHaveBeenCalledWith(undefined, ["a"]);
     });
 
     it("marks a duplicate from its card, and Undo puts it back to skipped", () => {
       const { onConfirm } = renderReview([dup]);
-      fireEvent.click(cards().getByRole("button", { name: tr.addAnyway }));
+      fireEvent.click(cards().getByRole("button", { name: new RegExp(`^${tr.addAnyway}:`) }));
       expect(cards().getByText(tr.willAdd)).toBeInTheDocument();
       expect(pills()).toContain("1added as a new transaction");
-      fireEvent.click(cards().getByRole("button", { name: tr.undoAddAnyway }));
+      fireEvent.click(cards().getByRole("button", { name: new RegExp(`^${tr.undoAddAnyway}:`) }));
       expect(pills()).toContain("1already imported, skipped");
       fireEvent.click(endRow().getByRole("button", { name: messages.Import.confirm }));
       expect(onConfirm).toHaveBeenCalledWith(undefined, []);
@@ -553,10 +560,12 @@ describe("ImportReview — inbound transfer without cost basis (audit B4)", () =
 
     it("keeps the marks after Confirm, so a failed Confirm can be retried", async () => {
       const { onConfirm } = renderReview([dup]);
-      fireEvent.click(table().getByRole("button", { name: tr.addAnyway }));
+      fireEvent.click(table().getByRole("button", { name: new RegExp(`^${tr.addAnyway}:`) }));
       fireEvent.click(endRow().getByRole("button", { name: messages.Import.confirm }));
       await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
-      expect(table().getByRole("button", { name: tr.undoAddAnyway })).toBeInTheDocument();
+      expect(
+        table().getByRole("button", { name: new RegExp(`^${tr.undoAddAnyway}:`) }),
+      ).toBeInTheDocument();
     });
 
     it("drops the mark when the draft is re-flagged against another transaction", () => {
@@ -565,21 +574,23 @@ describe("ImportReview — inbound transfer without cost basis (audit B4)", () =
         likelyDuplicate: { ...dup.likelyDuplicate!, matchedTransactionId: "t1" },
       };
       const { onConfirm, rerender } = renderReview([withMatch]);
-      fireEvent.click(table().getByRole("button", { name: tr.addAnyway }));
+      fireEvent.click(table().getByRole("button", { name: new RegExp(`^${tr.addAnyway}:`) }));
       rerender([
         {
           ...withMatch,
           likelyDuplicate: { ...withMatch.likelyDuplicate, matchedTransactionId: "t2" },
         },
       ]);
-      expect(table().getByRole("button", { name: tr.addAnyway })).toBeInTheDocument();
+      expect(
+        table().getByRole("button", { name: new RegExp(`^${tr.addAnyway}:`) }),
+      ).toBeInTheDocument();
       fireEvent.click(endRow().getByRole("button", { name: messages.Import.confirm }));
       expect(onConfirm).toHaveBeenCalledWith(undefined, []);
     });
 
     it("drops the mark when the draft is no longer flagged", () => {
       const { onConfirm, rerender } = renderReview([dup]);
-      fireEvent.click(table().getByRole("button", { name: tr.addAnyway }));
+      fireEvent.click(table().getByRole("button", { name: new RegExp(`^${tr.addAnyway}:`) }));
       rerender([{ ...dup, likelyDuplicate: null }]);
       fireEvent.click(endRow().getByRole("button", { name: messages.Import.confirm }));
       expect(onConfirm).toHaveBeenCalledWith(undefined, []);
@@ -601,8 +612,8 @@ describe("ImportReview — inbound transfer without cost basis (audit B4)", () =
           <ImportReview drafts={[enrich]} {...handlers()} onViewMatch={onViewMatch} />
         </NextIntlClientProvider>,
       );
-      fireEvent.click(table().getByRole("button", { name: tr.viewMatch }));
-      fireEvent.click(cards().getByRole("button", { name: tr.viewMatch }));
+      fireEvent.click(table().getByRole("button", { name: new RegExp(`^${tr.viewMatch}:`) }));
+      fireEvent.click(cards().getByRole("button", { name: new RegExp(`^${tr.viewMatch}:`) }));
       expect(onViewMatch).toHaveBeenNthCalledWith(1, "tx-9");
       expect(onViewMatch).toHaveBeenNthCalledWith(2, "tx-9");
     });
@@ -614,7 +625,7 @@ describe("ImportReview — inbound transfer without cost basis (audit B4)", () =
           likelyDuplicate: { kind: "enrichment", source: "pdf", executedAt: "2026-02-08" },
         },
       ]);
-      expect(screen.queryByRole("button", { name: tr.viewMatch })).toBeNull();
+      expect(screen.queryByRole("button", { name: new RegExp(`^${tr.viewMatch}:`) })).toBeNull();
     });
   });
 });

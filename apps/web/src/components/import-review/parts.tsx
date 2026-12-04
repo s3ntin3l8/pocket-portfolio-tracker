@@ -49,6 +49,7 @@ export function confirmOutcome(
   addAnyway: ReadonlySet<string> = new Set(),
 ) {
   let added = 0;
+  let addedAnyway = 0;
   let duplicates = 0;
   let enrichments = 0;
   let costBasis = 0;
@@ -64,13 +65,14 @@ export function confirmOutcome(
     }
     if (kind === "enrichment") enrichments++;
     else added++;
+    if (kind === "duplicate") addedAnyway++;
     const cb = missingCostBasis(d);
     const low = isLowConfidence(d);
     if (cb) costBasis++;
     if (low) lowConfidence++;
     if (cb || low) attention++;
   }
-  return { added, duplicates, enrichments, costBasis, lowConfidence, attention };
+  return { added, addedAnyway, duplicates, enrichments, costBasis, lowConfidence, attention };
 }
 
 /** Quantity without trailing zeros, grouped for the locale. */
@@ -179,6 +181,8 @@ export function DraftFlag({
   const match = useMatchLabel();
   const kind = draft.likelyDuplicate?.kind;
   const matchedId = draft.likelyDuplicate?.matchedTransactionId;
+  // Named per draft, as the row's Edit and Remove are, so two flagged rows stay apart.
+  const label = draft.ticker ?? draft.name ?? "—";
   if (kind === "duplicate" || kind === "enrichment") {
     const Icon = kind === "duplicate" ? ArrowLeftRight : Plus;
     let action: ReactNode = null;
@@ -188,6 +192,7 @@ export function DraftFlag({
           type="button"
           className={FLAG_ACTION}
           aria-pressed={addAnyway}
+          aria-label={`${addAnyway ? t("undoAddAnyway") : t("addAnyway")}: ${label}`}
           onClick={() => onToggleAddAnyway(draft.uid)}
         >
           {addAnyway ? t("undoAddAnyway") : t("addAnyway")}
@@ -195,7 +200,12 @@ export function DraftFlag({
       );
     } else if (kind === "enrichment" && onViewMatch && matchedId) {
       action = (
-        <button type="button" className={FLAG_ACTION} onClick={() => onViewMatch(matchedId)}>
+        <button
+          type="button"
+          className={FLAG_ACTION}
+          aria-label={`${t("viewMatch")}: ${label}`}
+          onClick={() => onViewMatch(matchedId)}
+        >
           {t("viewMatch")}
         </button>
       );
@@ -203,7 +213,13 @@ export function DraftFlag({
     return (
       <span className="inline-flex flex-wrap items-center gap-x-1.5 text-body-sm text-muted-foreground">
         <Icon aria-hidden className="size-3.5 shrink-0" />
-        {kind === "duplicate" && addAnyway ? t("willAdd") : t(kind, match(draft))}
+        {t(kind, match(draft))}
+        {kind === "duplicate" && addAnyway ? (
+          <>
+            <span aria-hidden>·</span>
+            <span className="font-medium text-foreground">{t("willAdd")}</span>
+          </>
+        ) : null}
         {action ? (
           <>
             <span aria-hidden>·</span>

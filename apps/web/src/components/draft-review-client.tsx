@@ -86,6 +86,7 @@ export function DraftReviewClient({
     confirm,
     enrichOneDuplicate,
     resolveDuplicate,
+    setImportAnyway,
   } = useImportConfirm({
     importId,
     drafts,
@@ -252,6 +253,7 @@ export function DraftReviewClient({
         onRemove={removeDraft}
         onRemoveMany={removeMany}
         onConfirm={(uids, importAnyway) => confirm(uids, false, false, importAnyway)}
+        onAddAnywayChange={setImportAnyway}
         onViewMatch={
           portfolioId && annotatedFor === portfolioId ? (id) => void viewMatch(id) : undefined
         }

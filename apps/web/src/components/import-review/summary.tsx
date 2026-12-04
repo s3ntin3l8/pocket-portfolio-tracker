@@ -23,7 +23,14 @@ export function useOutcomeRows(outcome: ConfirmOutcome, mappingCount: number): O
     outcome.lowConfidence > 0 ? t("lowCount", { count: outcome.lowConfidence, pct }) : null,
   ].filter(Boolean);
   const rows: OutcomeRow[] = [
-    { key: "added", count: outcome.added, label: t("added", { count: outcome.added }) },
+    {
+      key: "added",
+      count: outcome.added,
+      label: t("added", { count: outcome.added }),
+      // Marked "Add anyway": still skipped if it is the very same broker record (#1388).
+      note:
+        outcome.addedAnyway > 0 ? t("addedAnywayNote", { count: outcome.addedAnyway }) : undefined,
+    },
     {
       key: "skipped",
       count: outcome.duplicates,

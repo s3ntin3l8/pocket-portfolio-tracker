@@ -37,6 +37,7 @@ describe("confirmOutcome", () => {
     ]);
     expect(outcome).toEqual({
       added: 3,
+      addedAnyway: 0,
       duplicates: 1,
       enrichments: 1,
       costBasis: 1,
@@ -55,6 +56,7 @@ describe("confirmOutcome", () => {
     };
     expect(confirmOutcome([dup, { ...dup, uid: "d2" }], new Set(["d1"]))).toMatchObject({
       added: 1,
+      addedAnyway: 1,
       duplicates: 1,
       costBasis: 1,
       attention: 1,
