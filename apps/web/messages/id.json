@@ -254,7 +254,8 @@
       "smallPeakNote": "Angkanya berbobot waktu, jadi posisi awal yang kecil bisa menjadi puncaknya.",
       "insufficientData": "Data tidak mencukupi",
       "titleRisk": "Penarikan dan risiko",
-      "max": "Penarikan maks"
+      "max": "Penarikan maks",
+      "underwater": "Penarikan dari puncak berjalan dari waktu ke waktu, terdalam {pct}"
     },
     "volatility": {
       "title": "Volatilitas & Risiko",
@@ -269,7 +270,9 @@
       "worstRun": "Terburuk",
       "bestMonth": "Bulan terbaik",
       "worstMonth": "Bulan terburuk",
-      "positiveMonths": "{pct}% bulan positif ({pos}/{total})"
+      "positiveMonths": "{pct}% bulan positif ({pos}/{total})",
+      "heatmap": "Imbal hasil bulanan berbobot waktu, hijau untung, merah rugi",
+      "basis": "imbal hasil bulanan berbobot waktu"
     },
     "yearlyReturns": {
       "title": "Imbal hasil per tahun",
@@ -300,7 +303,9 @@
       "setBenchmark": "Atur benchmark",
       "setBenchmarkHint": "Pilih benchmark untuk membandingkan portofolio Anda.",
       "noBenchmarks": "Tambahkan minimal satu benchmark untuk perbandingan.",
-      "othersNote": "{symbols} dibandingkan per tahun di Imbal hasil per tahun."
+      "othersNote": "{symbols} dibandingkan per tahun di Imbal hasil per tahun.",
+      "portfolioLeg": "TWR portofolio",
+      "benchmarkLeg": "TWR {symbol}"
     },
     "concentrationTrend": {
       "title": "Tren konsentrasi",
@@ -1587,7 +1592,10 @@
     "integrityAbstain_currency_mismatch": "halaman melaporkan dalam mata uang berbeda",
     "integrityAbstain_not_available": "angka tidak tersedia",
     "integrityAbstain_foreign_currency": "ada portofolio yang tidak memakai mata uang tampilan Anda",
-    "integrityAbstain_history_not_collected": "riwayat tidak dikumpulkan"
+    "integrityAbstain_history_not_collected": "riwayat tidak dikumpulkan",
+    "integrityRule_DRAWDOWN_UNDERWATER": "Grafik penarikan seharusnya mencapai penarikan maks di titik terendahnya dan berakhir di penarikan saat ini.",
+    "integrityRule_BENCHMARK_LEGS": "Imbal hasil aktif seharusnya sama dengan imbal hasil portofolio dikurangi imbal hasil benchmark.",
+    "integrityRule_STREAK_MONTHS": "Imbal hasil bulanan seharusnya cocok dengan rentetan, bulan terbaik dan terburuk, serta jumlah bulan positif."
   },
   "Holdings": {
     "title": "Kepemilikan",
