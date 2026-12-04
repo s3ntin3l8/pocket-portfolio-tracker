@@ -183,6 +183,95 @@ describe("Instrument sections", () => {
     expect(incomeProps.last?.bondInfo).toMatchObject({ label: "bondTermsLabel" });
   });
 
+  it("income card gets the last payment and the next announced ex-date, never a projection", async () => {
+    data.incomeStatsOnce.mockResolvedValue({
+      status: "ok",
+      data: {
+        displayCurrency: "EUR",
+        byInstrument: [{ instrumentId: "i1", total: "38.62" }],
+        yields: [],
+        events: [
+          { instrumentId: "i1", date: "2026-08-20", amount: "3.5", currency: "USD" },
+          { instrumentId: "i1", date: "2026-11-25", amount: "3.91", currency: "USD" },
+        ],
+        upcoming: [
+          {
+            instrumentId: "i1",
+            kind: "dividend",
+            status: "projected",
+            date: "2027-01-10",
+            amount: "8",
+            currency: "USD",
+            perShare: "0.8",
+          },
+          {
+            instrumentId: "i1",
+            kind: "dividend",
+            status: "announced",
+            date: "2027-02-19",
+            amount: "8.3",
+            currency: "USD",
+            perShare: "0.83",
+          },
+        ],
+      },
+    });
+    render(await InstrumentIncomeSection({ id: "i1", locale: "en" }));
+    const rows = incomeProps.last?.paymentRows as { label: string; value: string; note: string }[];
+    expect(rows.map((r) => r.label)).toEqual(["lastPaymentLabel", "nextExDividendLabel"]);
+    expect(rows[0]).toMatchObject({ value: "$3.91", note: "Nov 25, 2026" });
+    expect(rows[1]).toMatchObject({ value: "Feb 19, 2027", note: "perShareNote" });
+  });
+
+  it("income card has no payment rows when only projections exist; a bond gets its next coupon", async () => {
+    data.incomeStatsOnce.mockResolvedValue({
+      status: "ok",
+      data: {
+        displayCurrency: "IDR",
+        byInstrument: [],
+        yields: [],
+        events: [],
+        upcoming: [
+          {
+            instrumentId: "i1",
+            kind: "dividend",
+            status: "grown",
+            date: "2027-03-01",
+            amount: "1",
+            currency: "IDR",
+          },
+        ],
+      },
+    });
+    render(await InstrumentIncomeSection({ id: "i1", locale: "en" }));
+    expect(incomeProps.last?.paymentRows).toEqual([]);
+    cleanup();
+    data.incomeStatsOnce.mockResolvedValue({
+      status: "ok",
+      data: {
+        displayCurrency: "IDR",
+        byInstrument: [],
+        yields: [],
+        events: [],
+        upcoming: [
+          {
+            instrumentId: "i1",
+            kind: "coupon",
+            status: "scheduled",
+            date: "2026-12-10",
+            amount: "541667",
+            currency: "IDR",
+          },
+        ],
+      },
+    });
+    render(await InstrumentIncomeSection({ id: "i1", locale: "en" }));
+    const rows = incomeProps.last?.paymentRows as { label: string; value: string; note: string }[];
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ label: "nextCouponLabel", value: "Dec 10, 2026" });
+    expect(rows[0]?.note).toMatch(/541,667/);
+  });
+
   it("shows a floating bond's effective rate today, not a flat rate", async () => {
     // A schedule whose periods bracket today from both sides: the rate that applies
     // today is the announced one, and it is labelled as floating.

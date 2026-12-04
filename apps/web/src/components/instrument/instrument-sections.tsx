@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { AlertCircle, AlertTriangle } from "lucide-react";
 import { BentoBox, BoxHeading } from "@/components/holdings/bento-box";
 import { InstrumentPriceCard } from "@/components/instrument-price-card";
-import { InstrumentIncomeCard } from "@/components/instrument-income-card";
+import { InstrumentIncomeCard, type IncomeKvRow } from "@/components/instrument-income-card";
 import { CorporateActionsManager } from "@/components/corporate-actions-manager";
 import { TransactionsTable, type TxRow } from "@/components/transactions-table";
 import { InstrumentLotsTable } from "@/components/instrument-lots-table";
@@ -19,6 +19,7 @@ import {
 } from "@/components/instrument/instrument-data";
 import { formatMoney, formatPercent, rowAnomalyCounts } from "@/lib/utils";
 import { effectiveRateForDate } from "@/lib/bond-rate";
+import { lastPayment, nextCoupon, nextExDividend } from "@/lib/instrument-income";
 import { lastPriceInfo } from "@/lib/instrument-price";
 import { lotsTotal, mixedCostCurrency } from "@/lib/instrument-position";
 
@@ -117,6 +118,13 @@ export async function InstrumentIncomeSection({ id, locale }: SectionProps) {
   const effectiveRate = instrument.couponRateSchedule
     ? effectiveRateForDate(instrument.couponRateSchedule, todayKey)
     : instrument.couponRate;
+  // Calendar days from the API render as that day in every timezone (no UTC shift).
+  const day = (iso: string) =>
+    new Date(`${iso}T00:00:00`).toLocaleDateString(locale, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
   const bondInfo =
     instrument.assetClass === "bond" && effectiveRate != null && instrument.maturityDate != null
       ? {
@@ -124,13 +132,41 @@ export async function InstrumentIncomeSection({ id, locale }: SectionProps) {
           couponRate:
             formatPercent(Number(effectiveRate), locale) +
             (instrument.couponRateSchedule ? ` · ${tb("floatingBadge")}` : ""),
-          maturityDate: new Date(`${instrument.maturityDate}T00:00:00`).toLocaleDateString(locale, {
-            year: "numeric",
-            month: "short",
-            day: "numeric",
-          }),
+          maturityDate: day(instrument.maturityDate),
         }
       : null;
+  // Payment rows from the same payload; what each pick may and may not claim is documented
+  // in lib/instrument-income.ts (no lifetime count, no tax, no projected date).
+  const paymentRows: IncomeKvRow[] = [];
+  const last = incomeStats ? lastPayment(incomeStats.events ?? [], id) : null;
+  if (last) {
+    paymentRows.push({
+      label: t("lastPaymentLabel"),
+      value: formatMoney(Number(last.amount), last.currency, locale),
+      note: day(last.date),
+    });
+  }
+  const exDiv = incomeStats ? nextExDividend(incomeStats.upcoming ?? [], id) : null;
+  if (exDiv) {
+    paymentRows.push({
+      label: t("nextExDividendLabel"),
+      value: day(exDiv.date),
+      note:
+        exDiv.perShare != null
+          ? t("perShareNote", {
+              amount: formatMoney(Number(exDiv.perShare), exDiv.currency, locale),
+            })
+          : null,
+    });
+  }
+  const coupon = incomeStats ? nextCoupon(incomeStats.upcoming ?? [], id) : null;
+  if (coupon) {
+    paymentRows.push({
+      label: t("nextCouponLabel"),
+      value: day(coupon.date),
+      note: formatMoney(Number(coupon.amount), coupon.currency, locale),
+    });
+  }
   return (
     <InstrumentIncomeCard
       title={t("incomeCardTitle")}
@@ -153,6 +189,7 @@ export async function InstrumentIncomeSection({ id, locale }: SectionProps) {
           ? `${t("yieldOnCostCaption")} ${formatPercent(Number(instrumentYield.yield), locale)}`
           : t("yieldOnCostCaption")
       }
+      paymentRows={paymentRows}
       bondInfo={bondInfo}
     />
   );
