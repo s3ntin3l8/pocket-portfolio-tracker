@@ -22,7 +22,6 @@ export type InstrumentGroup = {
   totalLabel: string;
   hasReceived: boolean;
   hasForecast: boolean;
-  dominantType: string;
   rows: IncomeEventRow[];
 };
 
@@ -55,15 +54,7 @@ export function TimelineColumnHeader() {
 
 /** 36×36 monogram in a raised-surface rounded square (DESIGN.md: neutral, no tint), with a
  *  dashed outline instead of the fill for a forecast row. */
-export function TimelineBadge({
-  label,
-  forecast,
-}: {
-  label: string;
-  /** The payment type; kept for callers, no longer tints the badge. */
-  type?: string;
-  forecast: boolean;
-}) {
+export function TimelineBadge({ label, forecast }: { label: string; forecast: boolean }) {
   return (
     <span
       className={cn(

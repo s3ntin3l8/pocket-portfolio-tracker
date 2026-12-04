@@ -64,7 +64,7 @@ export function IncomeEventsTable({
 
   const instrumentGroups = useMemo(() => {
     if (!groupByInstrument) return null;
-    const map = new Map<string, InstrumentGroup & { typeCounts: Record<string, number> }>();
+    const map = new Map<string, InstrumentGroup>();
     for (const r of rows) {
       const key = r.instrumentId ?? r.symbol ?? "—";
       const existing = map.get(key);
@@ -73,7 +73,6 @@ export function IncomeEventsTable({
           (existing.totalByCurrency[r.currency] ?? 0) + Number(r.amount);
         existing.hasReceived = existing.hasReceived || !r.status;
         existing.hasForecast = existing.hasForecast || Boolean(r.status);
-        existing.typeCounts[r.type] = (existing.typeCounts[r.type] ?? 0) + 1;
         existing.rows.push(r);
       } else {
         map.set(key, {
@@ -84,8 +83,6 @@ export function IncomeEventsTable({
           totalLabel: "",
           hasReceived: !r.status,
           hasForecast: Boolean(r.status),
-          dominantType: r.type,
-          typeCounts: { [r.type]: 1 },
           rows: [r],
         });
       }
@@ -94,7 +91,6 @@ export function IncomeEventsTable({
       g.totalLabel = Object.entries(g.totalByCurrency)
         .map(([cur, amt]) => formatMoney(amt, cur, locale))
         .join(" · ");
-      g.dominantType = Object.entries(g.typeCounts).sort((a, b) => b[1] - a[1])[0][0];
       g.rows.sort((a, b) => b.date.localeCompare(a.date));
     }
     return [...map.values()];
@@ -227,7 +223,7 @@ export function IncomeEventsTable({
                       {dateLabel}
                     </span>
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <TimelineBadge label={label} type={e.type} forecast={forecast} />
+                      <TimelineBadge label={label} forecast={forecast} />
                       <span className="truncate text-body font-medium">{label}</span>
                       {estTag}
                     </div>
@@ -250,7 +246,7 @@ export function IncomeEventsTable({
 
                   {/* Mobile: flex row. */}
                   <div className="flex items-center gap-3 px-0.5 py-[11px] sm:hidden">
-                    <TimelineBadge label={label} type={e.type} forecast={forecast} />
+                    <TimelineBadge label={label} forecast={forecast} />
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <div className="flex items-center gap-1.5">
                         <span className="truncate text-body font-medium">{label}</span>

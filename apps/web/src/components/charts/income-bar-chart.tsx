@@ -111,14 +111,18 @@ export function fitBarLabels(
     }
     return true;
   };
-  const shown = totals.map((v) => v > 0);
+  // A negative year (corrections outweighing payments) still gets its label; only 0 has none.
+  const shown = totals.map((v) => v !== 0);
   for (const format of formats) {
     const labels = totals.map((v, i) => (shown[i] ? format(v) : null));
     if (fits(labels)) return labels;
   }
   const last = formats[formats.length - 1]!;
   const n = totals.length;
-  return totals.map((v, i) => (shown[i] && (n - 1 - i) % 2 === 0 ? last(v) : null));
+  const alternate = totals.map((v, i) => (shown[i] && (n - 1 - i) % 2 === 0 ? last(v) : null));
+  if (fits(alternate)) return alternate;
+  // Even every other label would overlap (many bars on a phone): label only the newest bar.
+  return totals.map((v, i) => (shown[i] && i === n - 1 ? last(v) : null));
 }
 
 /**

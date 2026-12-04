@@ -74,7 +74,7 @@ export function InstrumentGroupRow({
         ) : (
           <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
         )}
-        <TimelineBadge label={label} type={group.dominantType} forecast={allForecast} />
+        <TimelineBadge label={label} forecast={allForecast} />
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
           <span className="truncate text-body font-medium">{label}</span>
           {group.displayName && (

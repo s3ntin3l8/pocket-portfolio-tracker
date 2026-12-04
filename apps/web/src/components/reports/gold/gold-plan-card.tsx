@@ -60,14 +60,16 @@ export function GoldPlanCard({
   const overdue = plan.nextDue?.overdue === true;
 
   // Status is a fact, not a gain or loss: a neutral badge (colour means gain or loss only).
-  // Overdue is the one state that asks for action, so it is the ink-outlined one.
+  // Three looks without a hue: overdue asks for action (ink outline), a finished plan (paid
+  // off, completed) is a muted outline, and on track is the plain raised fill.
+  const FINISHED = "border-line text-muted-foreground";
   const status = plan.closedAt
-    ? { label: t("statusPaidOff"), variant: "default" as const }
+    ? { label: t("statusPaidOff"), variant: "outline" as const, className: FINISHED }
     : plan.completed
-      ? { label: t("statusCompleted"), variant: "default" as const }
+      ? { label: t("statusCompleted"), variant: "outline" as const, className: FINISHED }
       : overdue
-        ? { label: t("statusOverdue"), variant: "outline" as const }
-        : { label: t("statusOnTrack"), variant: "default" as const };
+        ? { label: t("statusOverdue"), variant: "outline" as const, className: undefined }
+        : { label: t("statusOnTrack"), variant: "default" as const, className: undefined };
 
   const valueText =
     plan.fxMissing || plan.value === null
@@ -88,7 +90,9 @@ export function GoldPlanCard({
               {t("started", { date: formatDate(plan.startDate, locale) })}
             </p>
           </div>
-          <Badge variant={status.variant}>{status.label}</Badge>
+          <Badge variant={status.variant} className={status.className}>
+            {status.label}
+          </Badge>
         </div>
 
         <div>

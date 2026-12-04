@@ -16,13 +16,17 @@ function paymentLabel(payment: Pick<UpcomingPayment, "displayName" | "name" | "s
   return payment.displayName ?? payment.name ?? payment.symbol ?? "—";
 }
 
+/**
+ * Status dots on the neutral chart ramp, one step each, so the states stay apart without a hue
+ * (DESIGN.md "The Two Jobs Rule": a payment is not a gain). Paid is full ink; the label beside
+ * each dot carries the meaning.
+ */
 const STATUS_DOTS: Record<UpcomingPayment["status"], string> = {
+  paid: "var(--chart-1)",
+  announced: "var(--chart-2)",
+  projected: "var(--chart-6)",
   scheduled: "var(--chart-3)",
-  announced: "var(--info)",
-  projected: "var(--warning)",
-  grown: "var(--violet)",
-  // Paid is ink, not green: a received payment is not a gain (DESIGN.md "The Two Jobs Rule").
-  paid: "var(--foreground)",
+  grown: "var(--chart-5)",
 };
 
 export type MonthBucket = {

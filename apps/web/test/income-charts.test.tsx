@@ -137,12 +137,27 @@ describe("fitBarLabels", () => {
 
   it("draws every other label, keeping the newest, when even the short one does not fit", () => {
     const wide = (v: number) => `${v}.000.000`;
-    expect(fitBarLabels([10, 30, 50, 70], [1, 2, 3, 4], [wide])).toEqual([
+    // ~59px labels: neighbours 40px apart overlap, every other one (80px apart) fits.
+    expect(fitBarLabels([10, 50, 90, 130], [1, 2, 3, 4], [wide])).toEqual([
       null,
       "2.000.000",
       null,
       "4.000.000",
     ]);
+  });
+
+  it("labels only the newest bar when even every other label would overlap", () => {
+    const wide = (v: number) => `${v}.000.000`;
+    expect(fitBarLabels([10, 30, 50, 70], [1, 2, 3, 4], [wide])).toEqual([
+      null,
+      null,
+      null,
+      "4.000.000",
+    ]);
+  });
+
+  it("labels a negative year (corrections outweighing payments)", () => {
+    expect(fitBarLabels([50, 150], [-1, 2], [full])).toEqual(["IDR -1.00M", "IDR 2.00M"]);
   });
 
   it("never labels a bar with no income", () => {
