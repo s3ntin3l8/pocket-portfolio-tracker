@@ -39,7 +39,7 @@ describe("PageWithRail", () => {
     expect(cls).toContain("gap-6");
   });
 
-  it("only Insights asks for a rail-first mobile order", () => {
+  it("no page asks for a rail-first mobile order (Insights is a bento now)", () => {
     // Comments are stripped so a note mentioning the class cannot trip the scan.
     const read = (p: string) =>
       readFileSync(resolve(__dirname, "..", p), "utf8")
@@ -47,8 +47,7 @@ describe("PageWithRail", () => {
         .replace(/\/\*[\s\S]*?\*\//g, "")
         .replace(/^\s*\/\/.*$/gm, "");
     const page = (name: string) => `src/app/[locale]/(app)/${name}/page.tsx`;
-    expect(read(page("insights"))).toContain("railFirstOnMobile");
-    const pagesAndRails = ["income", "tax", "savings", "trades", "holdings"].map(page);
+    const pagesAndRails = ["insights", "income", "tax", "savings", "trades", "holdings"].map(page);
     for (const f of pagesAndRails) {
       expect(read(f), f).not.toContain("railFirstOnMobile");
       expect(read(f), f).not.toContain("order-first");

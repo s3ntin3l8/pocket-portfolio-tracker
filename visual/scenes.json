@@ -216,6 +216,31 @@
       "tags": ["check", "audit"]
     },
     {
+      "name": "insights-composition-drill",
+      "path": "/en/insights",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=region[name=\"Composition\"] >> role=button[name=/^Show the positions in/] >> nth=0"
+        },
+        { "waitFor": "role=region[name=\"Composition\"] >> role=button[name=/^All/]" }
+      ]
+    },
+    {
+      "name": "insights-rebalancing-edit",
+      "path": "/en/insights",
+      "tags": ["check", "audit"],
+      "steps": [
+        { "click": "role=region[name=\"Rebalancing\"] >> role=button[name=\"Edit\"]" },
+        { "waitFor": "role=button[name=\"Save targets\"]" }
+      ]
+    },
+    {
+      "name": "reports-id",
+      "path": "/id/reports",
+      "tags": ["check", "audit"]
+    },
+    {
       "name": "assistant-empty",
       "path": "/en/holdings",
       "tags": ["check", "audit"],

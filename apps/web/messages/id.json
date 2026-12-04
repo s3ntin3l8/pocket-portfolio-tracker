@@ -185,7 +185,12 @@
       "desc": "Sebaran modal Anda di seluruh kelas aset, wilayah, dan mata uang."
     },
     "composition": {
-      "title": "Komposisi"
+      "title": "Komposisi",
+      "view": "Tampilan komposisi",
+      "setTargets": "Atur target",
+      "all": "Semua",
+      "groups": "Per {dimension} · {count} kelompok",
+      "openGroup": "Tampilkan posisi di"
     },
     "rebalancing": {
       "title": "Penyeimbangan & target",
@@ -206,11 +211,18 @@
       "statusDrifting": "menyimpang",
       "noTargets": "Belum ada target untuk cakupan ini.",
       "note": "Penyimpangan membandingkan bobot Anda saat ini dengan target tersimpan — arahkan kontribusi baru ke kelas yang paling kurang bobot agar konvergen seiring waktu.",
-      "reset": "Kembalikan ke default"
+      "reset": "Kembalikan ke default",
+      "over": "{pp} pp melebihi target",
+      "under": "{pp} pp di bawah target",
+      "legendCurrent": "Bobot saat ini",
+      "legendTarget": "Target"
     },
     "concentration": {
       "label": "Konsentrasi",
-      "top": "Teratas: {label} · {tone}"
+      "top": "Teratas: {label} · {tone}",
+      "title": "Konsentrasi dan diversifikasi",
+      "topClass": "Kelas teratas",
+      "topClassSub": "{label} · {tone}"
     },
     "diversification": {
       "label": "Diversifikasi",
@@ -218,7 +230,7 @@
       "value": "{count} kelas"
     },
     "bestWorst": {
-      "title": "Terbaik & terburuk",
+      "title": "Terbaik dan terburuk",
       "timeframe": "24j",
       "best": "Kinerja terbaik",
       "worst": "Kinerja terburuk",
@@ -227,7 +239,9 @@
       "monthlyTitle": "Bulan ini",
       "monthlyTimeframe": "MTD",
       "yearlyTitle": "Tahun ini",
-      "yearlyTimeframe": "YTD"
+      "yearlyTimeframe": "YTD",
+      "period": "Periode",
+      "note": "Perubahan harga tiap posisi terbuka selama periode."
     },
     "drawdown": {
       "title": "Penarikan Maks",
@@ -238,7 +252,9 @@
       "smallPeak": "Puncak {date} tercapai saat nilai kepemilikan {peak}; kini nilainya {current}.",
       "smallPeakShort": "Puncak {date} tercapai saat nilai kepemilikan {peak}.",
       "smallPeakNote": "Angkanya berbobot waktu, jadi posisi awal yang kecil bisa menjadi puncaknya.",
-      "insufficientData": "Data tidak mencukupi"
+      "insufficientData": "Data tidak mencukupi",
+      "titleRisk": "Penarikan dan risiko",
+      "max": "Penarikan maks"
     },
     "volatility": {
       "title": "Volatilitas & Risiko",
@@ -264,7 +280,8 @@
       "headerPortfolioXirr": "XIRR Portofolio",
       "headerActiveReturn": "Aktif vs {symbol}",
       "noData": "—",
-      "insufficientData": "Belum cukup data untuk rincian per tahun — lanjutkan penggunaan dan cek lagi dalam beberapa hari."
+      "insufficientData": "Belum cukup data untuk rincian per tahun — lanjutkan penggunaan dan cek lagi dalam beberapa hari.",
+      "shortXirr": "XIRR"
     },
     "benchmark": {
       "activeReturn": "Imbal hasil aktif",
@@ -282,17 +299,29 @@
       "remove": "Hapus",
       "setBenchmark": "Atur benchmark",
       "setBenchmarkHint": "Pilih benchmark untuk membandingkan portofolio Anda.",
-      "noBenchmarks": "Tambahkan minimal satu benchmark untuk perbandingan."
+      "noBenchmarks": "Tambahkan minimal satu benchmark untuk perbandingan.",
+      "othersNote": "{symbols} dibandingkan per tahun di Imbal hasil per tahun."
     },
     "concentrationTrend": {
-      "title": "Tren Konsentrasi",
+      "title": "Tren konsentrasi",
       "topHolding": "Holding teratas · HHI {hhi}",
       "hhiTrend": "Tren HHI",
       "top1Trend": "Top 1%",
       "samples": "{count} sampel bulanan · {classes} kelas aset",
       "insufficientData": "Data tidak mencukupi",
-      "note": "HHI (Indeks Herfindahl-Hirschman) menjumlahkan bobot kuadrat setiap holding, dari 0 (tersebar merata) hingga 1,0 (satu holding tunggal). HHI atau Top 1% yang naik berarti portofolio Anda makin terkonsentrasi pada lebih sedikit posisi.",
-      "hhiChange": "({delta} sejak {date})"
+      "note": "HHI menjumlahkan bobot kuadrat setiap holding: 0 tersebar merata, 100 satu holding tunggal. HHI atau bobot holding teratas yang naik berarti portofolio makin terkonsentrasi pada lebih sedikit posisi.",
+      "hhiChange": "({delta} sejak {date})",
+      "topHoldingLabel": "Holding teratas",
+      "hhiLabel": "HHI",
+      "change": "{delta} sejak {date}"
+    },
+    "hero": {
+      "thisYear": "Tahun ini · XIRR",
+      "thisYearSub": "Berbobot uang, disetahunkan, tahun ini",
+      "twr": "Berbobot waktu · sejak {year}",
+      "cumulative": "Kumulatif",
+      "active": "Imbal hasil aktif vs {symbol}",
+      "activeSince": "Kumulatif sejak {date}"
     }
   },
   "Admin": {
