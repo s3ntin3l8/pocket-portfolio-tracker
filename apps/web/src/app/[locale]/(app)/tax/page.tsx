@@ -72,7 +72,13 @@ export default async function TaxPage({
     <PageHeader
       backHref="/reports"
       title={t("titleYear", { year: shownYear })}
-      subtitle={<RegimeIndicator regime={regime} t={t} />}
+      subtitle={
+        <>
+          {/* With one holder there is no switch, so the page says whose tax this is here. */}
+          {holderOptions.length === 1 && <>{holderOptions[0]!.name} · </>}
+          <RegimeIndicator regime={regime} t={t} />
+        </>
+      }
       action={
         holders.length > 0 ? (
           <div className="flex min-w-0 items-center gap-2">

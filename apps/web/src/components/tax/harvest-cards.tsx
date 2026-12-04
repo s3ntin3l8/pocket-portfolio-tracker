@@ -179,7 +179,9 @@ export function HarvestBox({
         <div className="grid content-start gap-3 tab:grid-cols-2">
           <div className="grid content-start gap-1.5 rounded-strip bg-muted p-3.5">
             <span className="text-body-sm text-muted-foreground">{t("allowanceBoxes.left")}</span>
-            <span className="tabular truncate text-display font-light">{money(u.remaining)}</span>
+            <span className="tabular break-words text-display font-light">
+              {money(u.remaining)}
+            </span>
             <AllowanceBar pct={usedPct} className="bg-card" />
             <span className="text-body-sm text-muted-foreground">
               {t("allowanceBoxes.leftDesc", {
@@ -195,7 +197,7 @@ export function HarvestBox({
             <span className="text-body-sm text-muted-foreground">
               {t("allowanceBoxes.taxableGains")}
             </span>
-            <span className="tabular truncate text-display font-light">
+            <span className="tabular break-words text-display font-light">
               {money(u.taxableExcess)}
             </span>
             <span className="text-body-sm text-muted-foreground">

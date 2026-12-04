@@ -2184,7 +2184,6 @@
     },
     "cashSourceOther": "Pendapatan tunai · {currency}",
     "title": "Pajak",
-    "subtitle": "Keuntungan modal & saran panen bebas pajak",
     "defaultHolderName": "Semua portofolio",
     "titleYear": "Pajak · {year}",
     "holderSwitch": "Pemegang akun",
@@ -2288,7 +2287,6 @@
       "id": "Indonesia"
     },
     "id": {
-      "subtitle": "Pajak final Indonesia · {year}",
       "hero": {
         "estimatedTax": "Estimasi pajak · {year}",
         "estimatedTaxDesc": "{withheld} dipotong di sumber · {selfPay} disetor sendiri",

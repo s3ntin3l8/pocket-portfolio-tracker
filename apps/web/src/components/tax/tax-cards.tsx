@@ -69,7 +69,8 @@ function Lead({
       {label && <span className="text-body-sm text-muted-foreground">{label}</span>}
       <p
         className={cn(
-          "tabular truncate font-light",
+          // Money never ends in an ellipsis: a long amount wraps at its space instead.
+          "tabular break-words font-light",
           size === "hero" ? "text-hero" : "text-display",
         )}
       >

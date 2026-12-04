@@ -48,6 +48,17 @@
       "tags": ["check", "audit"]
     },
     {
+      "name": "tax-disposals",
+      "serial": true,
+      "path": "/en/tax?year=2025",
+      "tags": ["check", "audit"],
+      "steps": [
+        { "click": "tr[aria-expanded=false] >> nth=0" },
+        { "waitFor": "tr[aria-expanded=true]" }
+      ],
+      "target": "section:has-text(\"Realized gains · Abgeltungsteuer\")"
+    },
+    {
       "name": "tax-final-id",
       "serial": true,
       "path": "/id/tax",

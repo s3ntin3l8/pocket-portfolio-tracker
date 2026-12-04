@@ -2184,7 +2184,6 @@
     },
     "cashSourceOther": "Cash income · {currency}",
     "title": "Tax",
-    "subtitle": "Capital gains & tax-free harvest suggestions",
     "defaultHolderName": "All portfolios",
     "titleYear": "Tax · {year}",
     "holderSwitch": "Account holder",
@@ -2288,7 +2287,6 @@
       "id": "Indonesia"
     },
     "id": {
-      "subtitle": "Indonesian final tax · {year}",
       "hero": {
         "estimatedTax": "Estimated tax · {year}",
         "estimatedTaxDesc": "{withheld} withheld at source · {selfPay} to pay yourself",

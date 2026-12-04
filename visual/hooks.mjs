@@ -20,6 +20,7 @@ const SETTINGS = {
 const SCENE_SETTINGS = {
   tax: { displayCurrency: "EUR" },
   "tax-id": { displayCurrency: "EUR" },
+  "tax-disposals": { displayCurrency: "EUR" },
   "tax-final-id": { taxRegime: "ID" },
   "assistant-history-saved": { assistantSaveHistory: true },
   "assistant-attachment": { assistantAttachments: true },
