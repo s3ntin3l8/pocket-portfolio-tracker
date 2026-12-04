@@ -773,31 +773,28 @@
   }
 }
 
-/* ── Brand surfaces (onboarding) ─────────────────────────────────────────────────────
-   Onboarding is the one marketing-style screen: an always-dark-green brand panel with
-   gradients, glows and a wave illustration. Those need a few bespoke values that don't
-   belong in the app's semantic ramp, so they live here as a small NAMED set (and the
-   components consume them as utilities) instead of as literals scattered through the TSX.
-   Everything else on the screen uses the regular tokens (foreground, text-2, border, …).
-   Not for use outside components/onboarding. */
+/* ── Brand surfaces (onboarding, landing) ─────────────────────────────────────────────
+   The onboarding brand panel, its mobile intro and the landing hero are always dark, in both
+   themes, and flat (DESIGN.md: depth is tonal, no glows, gradients or decorative art). They
+   use the dark theme's ground and raised surface as a small NAMED set, consumed as utilities,
+   instead of literals scattered through the TSX. Everything else on those screens uses the
+   regular tokens (foreground, text-2, border, …). */
 :root {
-  --brand-mint: var(--mint); /* accent on the dark brand panel: bullets, wave strokes, dots */
-  --brand-deep: var(--primary-deep); /* legacy name, kept for call sites */
-  /* Neutral: the panel is the dark ground and surface, no green. */
-  --brand-grad: linear-gradient(150deg, #151517 0%, #111113 46%, #0b0b0c 100%);
-  --brand-grad-intro: linear-gradient(155deg, #151517 0%, #101012 44%, #0b0b0c 100%);
+  --brand-mint: var(--mint); /* accent on the dark brand panel: the bullets and slide dots */
+  --brand-ground: #0b0b0c; /* the always-dark panel: the dark ground */
+  --brand-raised: #202023; /* a card on it: the dark raised surface (white text 15:1) */
   --onb-panel: #ffffff; /* form-side surface (dark: the dark surface) */
   --shadow-onb-menu: 0 12px 32px rgba(0, 0, 0, 0.14);
 }
 .dark {
-  --brand-grad: linear-gradient(150deg, #151517 0%, #111113 46%, #0b0b0c 100%);
   --onb-panel: #151517;
   --shadow-onb-menu: 0 12px 32px rgba(0, 0, 0, 0.5);
 }
 
 @theme inline {
   --color-brand-mint: var(--brand-mint);
-  --color-brand-deep: var(--brand-deep);
+  --color-brand-ground: var(--brand-ground);
+  --color-brand-raised: var(--brand-raised);
   --color-onb-panel: var(--onb-panel);
 
   --shadow-onb-menu: var(--shadow-onb-menu);
@@ -806,21 +803,12 @@
   --shadow-cta-lg: 0 0 #0000;
   --shadow-brand-card: 0 0 #0000;
   --shadow-done-badge: 0 0 #0000;
-  /* Floating glass cards on the dark intro overlay. */
-  --shadow-float: 0 22px 48px rgb(0 0 0 / 0.4);
 }
 
 @theme {
-  /* Onboarding motion: step entrance, ambient glow drift, wave sway, floating card. */
+  /* Onboarding motion: the step entrance only; the brand surfaces themselves are still. */
   --animate-step-in: onb-step-in 0.25s ease;
   --animate-step-fade: onb-step-fade 0.4s ease both;
-  --animate-drift-glow: onb-drift 14s ease-in-out infinite;
-  --animate-drift-glow-rev: onb-drift 17s ease-in-out infinite reverse;
-  --animate-drift-glow-intro: onb-drift 13s ease-in-out infinite;
-  --animate-drift-glow-intro-rev: onb-drift 16s ease-in-out infinite reverse;
-  --animate-sway-brand: onb-step-in 0.25s ease, onb-sway 9s ease-in-out infinite;
-  --animate-sway-intro: onb-sway 15s ease-in-out infinite;
-  --animate-floaty: onb-floaty 5.5s ease-in-out infinite;
 }
 
 @keyframes onb-step-in {
@@ -843,72 +831,21 @@
     transform: none;
   }
 }
-@keyframes onb-drift {
-  0%,
-  100% {
-    transform: translate(0, 0);
-  }
-  50% {
-    transform: translate(24px, -34px);
-  }
-}
-@keyframes onb-sway {
-  0%,
-  100% {
-    transform: translate(0, 0) scale(1);
-  }
-  50% {
-    transform: translate(-14px, -26px) scale(1.035);
-  }
-}
-@keyframes onb-floaty {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-9px);
-  }
-}
 
-/* Reduced motion: drop the ambient loops and entrance fades; layout/state is unchanged. */
+/* Reduced motion: drop the entrance fades; layout/state is unchanged. */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --animate-step-in: none;
     --animate-step-fade: none;
-    --animate-drift-glow: none;
-    --animate-drift-glow-rev: none;
-    --animate-drift-glow-intro: none;
-    --animate-drift-glow-intro-rev: none;
-    --animate-sway-brand: none;
-    --animate-sway-intro: none;
-    --animate-floaty: none;
   }
 }
 
-/* Brand gradients / glows as named utilities. Glows are drawn at full strength and dimmed
-   with the element's own `opacity-*`, so one gradient serves every intensity. */
+/* The always-dark brand surfaces, flat. `bg-brand-panel` is the panel, `bg-brand-card` a card
+   on it (or the fixed dark preview card on the welcome step), carrying white text in both
+   themes, so neither derives from the theme-inverting ink. */
 @utility bg-brand-panel {
-  background-image: var(--brand-grad);
+  background-color: var(--brand-ground);
 }
-@utility bg-brand-intro {
-  background-image: var(--brand-grad-intro);
-}
-/* The brand card carries white text in both themes, so it is a fixed dark neutral, not
-   derived from the (theme-inverting) ink. */
 @utility bg-brand-card {
-  background-image: linear-gradient(160deg, #2a2a2f, #151517);
-}
-@utility bg-brand-card-glass {
-  background-image: linear-gradient(
-    160deg,
-    color-mix(in srgb, #2a2a2f 92%, transparent),
-    color-mix(in srgb, #151517 92%, transparent)
-  );
-}
-@utility bg-glow-primary {
-  background-image: radial-gradient(circle, var(--primary), transparent 70%);
-}
-@utility bg-glow-mint {
-  background-image: radial-gradient(circle, var(--brand-mint), transparent 70%);
+  background-color: var(--brand-raised);
 }

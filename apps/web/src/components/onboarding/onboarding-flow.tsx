@@ -19,7 +19,6 @@ import {
 import { Icon, ICONS } from "./icon";
 import { BrandLogo } from "./brand-logo";
 import { BrandPanel } from "./brand-panel";
-import { MobileBackdrop } from "./mobile-backdrop";
 import { MobileIntro } from "./mobile-intro";
 import { ThemeTogglePill } from "./theme-toggle-pill";
 import { WelcomeStep } from "./steps/welcome-step";
@@ -304,7 +303,6 @@ export function OnboardingFlow() {
 
         {isDesktop && (
           <BrandPanel
-            step={step}
             stepTitle={stepTitle}
             brandHeadline={brandContent.h}
             brandSub={brandContent.s}
@@ -313,12 +311,10 @@ export function OnboardingFlow() {
         )}
 
         <div className="relative flex min-w-0 flex-1 flex-col justify-start overflow-y-auto bg-white px-5 pt-6 pb-11 max-md:dark:bg-brand-panel md:flex-[1_1_56%] md:justify-center md:bg-onb-panel md:px-[6vw] md:py-12">
-          {!isDesktop && <MobileBackdrop />}
-
           <div className="relative mx-auto w-full max-w-105">
             {!isDesktop && (
               <div className="mb-5.5 flex items-center">
-                <BrandLogo size="sm" className="text-foreground" />
+                <BrandLogo size="sm" tone="theme" className="text-foreground" />
                 <ThemeTogglePill className="ml-auto" />
               </div>
             )}
