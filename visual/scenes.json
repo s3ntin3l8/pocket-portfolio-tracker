@@ -528,6 +528,32 @@
           "waitFor": "role=button[name=\"Confirm selected\"] >> visible=true"
         }
       ]
+    },
+    {
+      "name": "import-review-add-anyway",
+      "path": "/en/transactions/import/9a047c37-6bb4-4199-b561-9eae052512b2",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"Add anyway\"] >> visible=true"
+        },
+        {
+          "waitFor": "role=button[name=\"Undo\"] >> visible=true"
+        }
+      ]
+    },
+    {
+      "name": "import-review-view-match",
+      "path": "/en/transactions/import/9a047c37-6bb4-4199-b561-9eae052512b2",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"View\"] >> visible=true"
+        },
+        {
+          "waitFor": "role=dialog"
+        }
+      ]
     }
   ],
   "viewports": {

@@ -45,6 +45,22 @@ describe("confirmOutcome", () => {
     });
   });
 
+  it("counts a duplicate marked Add anyway as added, with its own attention", () => {
+    const dup = {
+      ...base,
+      uid: "d1",
+      action: "transfer_in",
+      price: "0",
+      likelyDuplicate: { kind: "duplicate" as const, source: "csv", executedAt: "2026-02-01" },
+    };
+    expect(confirmOutcome([dup, { ...dup, uid: "d2" }], new Set(["d1"]))).toMatchObject({
+      added: 1,
+      duplicates: 1,
+      costBasis: 1,
+      attention: 1,
+    });
+  });
+
   it("does not count a duplicate that Confirm leaves out as blocking or needing attention", () => {
     const outcome = confirmOutcome([
       {

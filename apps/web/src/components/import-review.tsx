@@ -32,6 +32,13 @@ export type { ImportReviewProps } from "./import-review/types";
  * buttons sit in a bar above the bottom navigation. Every action keys off the draft's stable
  * `uid`, so selection and edits stay correct while filtering hides rows or removals reindex the
  * underlying array.
+ *
+ * "Add anyway" on a draft flagged as already imported (#1362) does not confirm anything by
+ * itself: it marks the draft, kept here in client state, so the next Confirm includes it. Its
+ * notice then reads "Will be added on Confirm" with an Undo, and the summary's skipped count
+ * drops. Confirm sends the marked drafts with the rest, each with an explicit "import"
+ * resolution (`useImportConfirm`), so imports stay drafts until Confirm and the server's
+ * dedup still applies. "View" on an enrichment opens the transaction it will enrich.
  */
 export function ImportReview({
   drafts,
@@ -42,6 +49,7 @@ export function ImportReview({
   onDiscard,
   issues = [],
   onMapIssue,
+  onViewMatch,
   target,
   isSubmitting = false,
 }: ImportReviewProps) {
@@ -92,6 +100,27 @@ export function ImportReview({
   }
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [addAnywayMarks, setAddAnywayMarks] = useState<Set<string>>(new Set());
+  // Only drafts that are still here and still flagged as duplicates count: a removed draft, or
+  // one the target portfolio's re-check no longer flags, drops out of the set.
+  const addAnyway = useMemo(
+    () =>
+      new Set(
+        drafts
+          .filter((d) => d.likelyDuplicate?.kind === "duplicate" && addAnywayMarks.has(d.uid))
+          .map((d) => d.uid),
+      ),
+    [drafts, addAnywayMarks],
+  );
+
+  function toggleAddAnyway(uid: string) {
+    setAddAnywayMarks((prev) => {
+      const next = new Set(prev);
+      if (next.has(uid)) next.delete(uid);
+      else next.add(uid);
+      return next;
+    });
+  }
   const [confirming, setConfirming] = useState(false);
   const [editingUid, setEditingUid] = useState<string | null>(null);
   const [pending, setPending] = useState<"confirm" | "confirmSelected" | "discard" | null>(null);
@@ -100,9 +129,10 @@ export function ImportReview({
   async function runConfirm(action: "confirm" | "confirmSelected", uids?: string[]) {
     setPending(action);
     try {
-      await onConfirm(uids);
+      await onConfirm(uids, [...addAnyway]);
       clearFilters();
       setSelected(new Set());
+      setAddAnywayMarks(new Set());
     } finally {
       setPending(null);
     }
@@ -217,7 +247,7 @@ export function ImportReview({
   }
 
   const editingDraft = drafts.find((d) => d.uid === editingUid) ?? null;
-  const outcome = useMemo(() => confirmOutcome(drafts), [drafts]);
+  const outcome = useMemo(() => confirmOutcome(drafts, addAnyway), [drafts, addAnyway]);
   const showRemove = drafts.length > 1;
 
   const selection = {
@@ -312,6 +342,9 @@ export function ImportReview({
           showRemove={showRemove}
           onUpdate={onUpdate}
           onMapIssue={openMap}
+          addAnyway={addAnyway}
+          onToggleAddAnyway={toggleAddAnyway}
+          onViewMatch={onViewMatch}
         />
 
         <DraftCards
@@ -323,6 +356,9 @@ export function ImportReview({
           onEdit={setEditingUid}
           onUpdate={onUpdate}
           onMapIssue={openMap}
+          addAnyway={addAnyway}
+          onToggleAddAnyway={toggleAddAnyway}
+          onViewMatch={onViewMatch}
         />
 
         {ignorable.length > 0 && (

@@ -79,12 +79,18 @@ function DraftCard({
   onToggle,
   onEdit,
   onUpdate,
+  addAnyway = false,
+  onToggleAddAnyway,
+  onViewMatch,
 }: {
   draft: ReviewDraft;
   selected: boolean;
   onToggle: (uid: string) => void;
   onEdit: (uid: string) => void;
   onUpdate?: (uid: string, patch: Partial<ImportDraft>) => void;
+  addAnyway?: boolean;
+  onToggleAddAnyway?: (uid: string) => void;
+  onViewMatch?: (transactionId: string) => void;
 }) {
   const t = useTranslations("Import");
   const tc = useTranslations("Import.review.card");
@@ -102,13 +108,25 @@ function DraftCard({
   // A match note (duplicate or enrichment) and the cost-basis notice are independent: a transfer
   // can be both, and the desktop row shows both, so the card does too.
   let note: React.ReactNode = null;
+  const matchedId = draft.likelyDuplicate?.matchedTransactionId;
   if (kind === "duplicate") {
     note = (
       <Note
         icon={<ArrowLeftRight />}
-        title={t("review.duplicate", match(draft))}
-        sub={tc("duplicateSub")}
+        title={addAnyway ? t("review.willAdd") : t("review.duplicate", match(draft))}
+        sub={addAnyway ? t("review.duplicate", match(draft)) : tc("duplicateSub")}
         selected={selected}
+        action={
+          onToggleAddAnyway ? (
+            <Button
+              variant="outline"
+              aria-pressed={addAnyway}
+              onClick={() => onToggleAddAnyway(draft.uid)}
+            >
+              {addAnyway ? t("review.undoAddAnyway") : t("review.addAnyway")}
+            </Button>
+          ) : null
+        }
       />
     );
   } else if (kind === "enrichment") {
@@ -118,6 +136,13 @@ function DraftCard({
         title={t("review.enrichment", match(draft))}
         sub={tc("enrichSub")}
         selected={selected}
+        action={
+          onViewMatch && matchedId ? (
+            <Button variant="outline" onClick={() => onViewMatch(matchedId)}>
+              {t("review.viewMatch")}
+            </Button>
+          ) : null
+        }
       />
     );
   }
@@ -265,13 +290,17 @@ export interface DraftCardsProps {
   onEdit: (uid: string) => void;
   onUpdate?: (uid: string, patch: Partial<ImportDraft>) => void;
   onMapIssue?: (issue: ImportIssue) => void;
+  /** Duplicates the user chose to add on Confirm. */
+  addAnyway?: ReadonlySet<string>;
+  onToggleAddAnyway?: (uid: string) => void;
+  onViewMatch?: (transactionId: string) => void;
   className?: string;
 }
 
 /**
  * The drafts as cards, below the table's width. Tapping a card opens the editor (a stretched
  * button under the checkbox and the notice); a draft's flag is one notice with its single
- * action (the cost-basis field, Map). Removing goes through the editor or the selection.
+ * action (Add anyway or its Undo, View, the cost-basis field, Map). Removing goes through the editor or the selection.
  */
 export function DraftCards({
   view,
@@ -281,6 +310,9 @@ export function DraftCards({
   onEdit,
   onUpdate,
   onMapIssue,
+  addAnyway,
+  onToggleAddAnyway,
+  onViewMatch,
   className,
 }: DraftCardsProps) {
   const t = useTranslations("Import");
@@ -301,6 +333,9 @@ export function DraftCards({
           onToggle={onToggle}
           onEdit={onEdit}
           onUpdate={onUpdate}
+          addAnyway={addAnyway?.has(d.uid) ?? false}
+          onToggleAddAnyway={onToggleAddAnyway}
+          onViewMatch={onViewMatch}
         />
       ))}
       {visibleIssueRows.map((issue) => (

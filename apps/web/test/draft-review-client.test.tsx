@@ -10,12 +10,28 @@ const refresh = vi.fn();
 const confirmImport = vi.fn(async () => ({ confirmed: 1, transactions: [] }));
 const discardImport = vi.fn(async () => undefined);
 const enrichImport = vi.fn(async () => ({ enriched: 1, skipped: [] }));
+const listTransactionsByIds = vi.fn(async (_pf: string, ids: string[]) =>
+  ids.map((id) => ({ id, type: "buy", currency: "EUR", quantity: "3", price: "180" })),
+);
+const checkImportDuplicates = vi.fn(async () => ({ annotations: [] }));
 
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({ push, refresh }),
 }));
 vi.mock("@/lib/api", () => ({
-  useApiClient: () => ({ confirmImport, discardImport, enrichImport }),
+  useApiClient: () => ({
+    confirmImport,
+    discardImport,
+    enrichImport,
+    listTransactionsByIds,
+    checkImportDuplicates,
+  }),
+}));
+
+// The detail sheet has its own tests; here it only has to receive the fetched row.
+vi.mock("@/components/transaction-detail-sheet", () => ({
+  TransactionDetailSheet: ({ tx, open }: { tx: { id: string } | null; open: boolean }) =>
+    open && tx ? <div role="dialog" aria-label={`tx ${tx.id}`} /> : null,
 }));
 
 import { DraftReviewClient } from "../src/components/draft-review-client";
@@ -207,5 +223,76 @@ describe("DraftReviewClient", () => {
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: messages.Duplicates.enrichExisting })).toBeNull(),
     );
+  });
+
+  it("sends a duplicate marked Add anyway with an explicit import resolution (#1362)", async () => {
+    const flagged: ImportDraft = {
+      ...DRAFT,
+      name: "Flagged Stock",
+      likelyDuplicate: { kind: "duplicate", source: "csv", executedAt: "2026-03-01" },
+    };
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <DraftReviewClient importId="imp1" initialPortfolioId={null} drafts={[DRAFT, flagged]} />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(
+      within(screen.getByRole("table")).getByRole("button", {
+        name: messages.Import.review.addAnyway,
+      }),
+    );
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
+    await waitFor(() =>
+      expect(confirmImport).toHaveBeenCalledWith(
+        "imp1",
+        [DRAFT, flagged],
+        [],
+        undefined,
+        false,
+        false,
+        [{ draftIndex: 1, action: "import" }],
+      ),
+    );
+  });
+
+  it("View opens the matched transaction from the import's portfolio (#1362)", async () => {
+    const enrich: ImportDraft = {
+      ...DRAFT,
+      likelyDuplicate: {
+        kind: "enrichment",
+        source: "pdf",
+        executedAt: "2026-03-01",
+        matchedTransactionId: "tx-9",
+      },
+    };
+    // The target portfolio's re-check returns the same enrichment.
+    checkImportDuplicates.mockResolvedValueOnce({
+      annotations: [
+        {
+          draftIndex: 0,
+          kind: "enrichment",
+          matchedTransactionId: "tx-9",
+          matchedSource: "pdf",
+          matchedExecutedAt: "2026-03-01",
+        },
+      ],
+    } as never);
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <DraftReviewClient importId="imp1" initialPortfolioId="pf-1" drafts={[enrich]} />
+      </NextIntlClientProvider>,
+    );
+    await waitFor(() => expect(checkImportDuplicates).toHaveBeenCalled());
+    fireEvent.click(
+      await within(screen.getByRole("table")).findByRole("button", {
+        name: messages.Import.review.viewMatch,
+      }),
+    );
+    await waitFor(() => expect(listTransactionsByIds).toHaveBeenCalledWith("pf-1", ["tx-9"]));
+    expect(await screen.findByRole("dialog", { name: "tx tx-9" })).toBeInTheDocument();
   });
 });

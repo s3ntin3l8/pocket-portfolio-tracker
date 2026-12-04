@@ -6,6 +6,8 @@ import { useTranslations } from "next-intl";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ImportReview } from "@/components/import-review";
+import { TransactionDetailSheet } from "@/components/transaction-detail-sheet";
+import type { TxRow } from "@/components/transactions-table";
 import { DuplicateConflictBanner } from "@/components/duplicate-conflict-banner";
 import { PortfolioPicker } from "@/components/portfolio-picker";
 import { depotCodesById, type CodedPortfolio } from "@/components/transactions-table/row-parts";
@@ -120,6 +122,20 @@ export function DraftReviewClient({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [importId, portfolioId]);
 
+  // "View" on an enrichment draft: the committed transaction it will enrich, opened in the
+  // same detail sheet Activity uses, fetched by id from the portfolio the duplicates were
+  // checked against (the review stays on screen underneath).
+  const [matchTx, setMatchTx] = useState<TxRow | null>(null);
+  async function viewMatch(transactionId: string) {
+    if (!portfolioId) return;
+    try {
+      const rows = await api.listTransactionsByIds(portfolioId, [transactionId]);
+      setMatchTx((rows.find((r) => r.id === transactionId) as TxRow | undefined) ?? null);
+    } catch {
+      // Advisory only: the draft and its notice stay as they are.
+    }
+  }
+
   function updateDraft(uid: string, patch: Partial<ImportDraft>) {
     setDrafts((ds) => ds.map((d) => (d.uid === uid ? { ...d, ...patch } : d)));
   }
@@ -220,7 +236,8 @@ export function DraftReviewClient({
         onUpdate={updateDraft}
         onRemove={removeDraft}
         onRemoveMany={removeMany}
-        onConfirm={confirm}
+        onConfirm={(uids, importAnyway) => confirm(uids, false, false, importAnyway)}
+        onViewMatch={(id) => void viewMatch(id)}
         onDiscard={discard}
         target={
           portfolios.length > 1 ? (
@@ -240,6 +257,17 @@ export function DraftReviewClient({
             />
           ) : undefined
         }
+      />
+      <TransactionDetailSheet
+        tx={matchTx}
+        open={matchTx !== null}
+        onOpenChange={(open) => {
+          if (!open) setMatchTx(null);
+        }}
+        onDeleted={() => {
+          setMatchTx(null);
+          router.refresh();
+        }}
       />
     </div>
   );

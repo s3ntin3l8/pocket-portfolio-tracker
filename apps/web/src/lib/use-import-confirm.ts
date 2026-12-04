@@ -88,10 +88,16 @@ export interface UseImportConfirmResult {
   pendingResolutions: React.MutableRefObject<
     Array<{ uid: string; action: DuplicateResolutionAction }>
   >;
+  /**
+   * Confirm the drafts. `importAnyway` names likely-duplicate drafts the user chose to add
+   * ("Add anyway"): they join a Confirm-all, and each is sent with an explicit per-row
+   * "import" resolution, the same disposition the duplicate-conflict banner records.
+   */
   confirm: (
     uids?: string[],
     acknowledgeMismatch?: boolean,
     acknowledgeDup?: boolean,
+    importAnyway?: string[],
   ) => Promise<void>;
   enrichOneDuplicate: (d: DuplicateMatch) => Promise<void>;
   /** Resolve one duplicate by dropping it (neither written nor folded into anything). */
@@ -121,6 +127,8 @@ export function useImportConfirm({
   const pendingSubset = useRef<ReviewDraft[]>([]);
   const pendingAcknowledgeMismatch = useRef(false);
   const pendingResolutions = useRef<Array<{ uid: string; action: DuplicateResolutionAction }>>([]);
+  /** The drafts whose "import" resolution came from "Add anyway", not from the banner. */
+  const addAnywayRecorded = useRef<Set<string>>(new Set());
 
   /**
    * Find the draft a conflict refers to.
@@ -143,18 +151,45 @@ export function useImportConfirm({
     return byIndex ? { draft: byIndex, index: d.draftIndex } : null;
   }
 
-  async function confirm(uids?: string[], acknowledgeMismatch = false, acknowledgeDup = false) {
+  async function confirm(
+    uids?: string[],
+    acknowledgeMismatch = false,
+    acknowledgeDup = false,
+    importAnyway?: string[],
+  ) {
     setError(null);
     pendingAcknowledgeMismatch.current = acknowledgeMismatch;
 
-    // "Confirm all" excludes plain-duplicate rows (they need explicit user choice), but
-    // includes enrichment rows (auto-applied server-side). An explicit uid list includes
-    // exactly what the user selected.
+    // "Confirm all" excludes plain-duplicate rows (they need explicit user choice) unless the
+    // user chose "Add anyway" on one, and includes enrichment rows (auto-applied server-side).
+    // An explicit uid list includes exactly what the user selected.
+    const forced = new Set(importAnyway ?? []);
+    // The review passes its current "Add anyway" set on every Confirm. A resolution an earlier
+    // (failed) Confirm recorded for a draft the user has since undone must not outlive the
+    // undo. Re-confirms from the conflict banner pass no set and keep what is recorded.
+    if (importAnyway !== undefined) {
+      const undone = [...addAnywayRecorded.current].filter((uid) => !forced.has(uid));
+      pendingResolutions.current = pendingResolutions.current.filter(
+        (r) => !undone.includes(r.uid),
+      );
+      addAnywayRecorded.current = new Set();
+    }
     const subset =
       uids && uids.length
         ? drafts.filter((d) => uids.includes(d.uid))
-        : drafts.filter((d) => d.likelyDuplicate?.kind !== "duplicate");
+        : drafts.filter((d) => d.likelyDuplicate?.kind !== "duplicate" || forced.has(d.uid));
     pendingSubset.current = subset;
+
+    // "Add anyway" is that explicit choice, so it is recorded the way the conflict banner's
+    // per-row "import" is: by the draft's identity, translated to an index below.
+    for (const d of subset) {
+      if (!forced.has(d.uid) || d.likelyDuplicate?.kind !== "duplicate") continue;
+      pendingResolutions.current = [
+        ...pendingResolutions.current.filter((r) => r.uid !== d.uid),
+        { uid: d.uid, action: "import" },
+      ];
+      addAnywayRecorded.current.add(d.uid);
+    }
 
     // The resolutions are held by the draft's *identity* (its uid), and translated to the
     // index the server will see — the index into the array we are sending right now.
@@ -185,6 +220,7 @@ export function useImportConfirm({
       setDuplicateConflict(null);
       setAccountMismatch(null);
       pendingResolutions.current = [];
+      addAnywayRecorded.current = new Set();
 
       // Partial-confirm mode: when enabled and the subset < the full draft list,
       // stay on the review page, drop the confirmed rows, and show a success notice.

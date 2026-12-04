@@ -16,11 +16,15 @@ export interface ImportReviewProps {
   onUpdate: (uid: string, patch: Partial<ImportDraft>) => void;
   onRemove: (uid: string) => void;
   onRemoveMany: (uids: string[]) => void;
-  onConfirm: (uids?: string[]) => void | Promise<void>;
+  /** `importAnyway`: the flagged duplicates the user chose to add ("Add anyway"), sent with
+   *  the drafts Confirm sends anyway (see `useImportConfirm`). */
+  onConfirm: (uids?: string[], importAnyway?: string[]) => void | Promise<void>;
   isSubmitting?: boolean;
   onDiscard: () => void | Promise<void>;
   issues?: ImportIssue[];
   onMapIssue?: (eventId: string, draft: ImportDraft) => void;
+  /** Open the committed transaction an enrichment draft will enrich ("View"). */
+  onViewMatch?: (transactionId: string) => void;
   /** The "Import into" picker, shown in the summary box. */
   target?: ReactNode;
 }
