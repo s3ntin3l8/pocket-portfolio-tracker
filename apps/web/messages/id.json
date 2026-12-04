@@ -978,8 +978,9 @@
       "empty": "Tidak ada draf yang cocok dengan filter Anda.",
       "addAnyway": "Tetap tambahkan",
       "undoAddAnyway": "Urungkan",
-      "willAdd": "Akan ditambahkan saat Konfirmasi",
+      "willAdd": "Ditambahkan saat Konfirmasi kecuali sudah tercatat",
       "viewMatch": "Lihat",
+      "viewMatchFailed": "Transaksi itu tidak dapat dibuka. Coba lagi.",
       "duplicate": "Sudah diimpor · {source} · {date}",
       "enrichment": "Memperkaya yang ada · {source} · {date}",
       "assetClass": {

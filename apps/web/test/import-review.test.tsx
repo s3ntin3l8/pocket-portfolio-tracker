@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { ImportReview } from "../src/components/import-review";
 import type { ReviewDraft } from "../src/components/import-flow/types";
@@ -547,6 +547,32 @@ describe("ImportReview — inbound transfer without cost basis (audit B4)", () =
       expect(pills()).toContain("1added as a new transaction");
       fireEvent.click(cards().getByRole("button", { name: tr.undoAddAnyway }));
       expect(pills()).toContain("1already imported, skipped");
+      fireEvent.click(endRow().getByRole("button", { name: messages.Import.confirm }));
+      expect(onConfirm).toHaveBeenCalledWith(undefined, []);
+    });
+
+    it("keeps the marks after Confirm, so a failed Confirm can be retried", async () => {
+      const { onConfirm } = renderReview([dup]);
+      fireEvent.click(table().getByRole("button", { name: tr.addAnyway }));
+      fireEvent.click(endRow().getByRole("button", { name: messages.Import.confirm }));
+      await waitFor(() => expect(onConfirm).toHaveBeenCalledTimes(1));
+      expect(table().getByRole("button", { name: tr.undoAddAnyway })).toBeInTheDocument();
+    });
+
+    it("drops the mark when the draft is re-flagged against another transaction", () => {
+      const withMatch = {
+        ...dup,
+        likelyDuplicate: { ...dup.likelyDuplicate!, matchedTransactionId: "t1" },
+      };
+      const { onConfirm, rerender } = renderReview([withMatch]);
+      fireEvent.click(table().getByRole("button", { name: tr.addAnyway }));
+      rerender([
+        {
+          ...withMatch,
+          likelyDuplicate: { ...withMatch.likelyDuplicate, matchedTransactionId: "t2" },
+        },
+      ]);
+      expect(table().getByRole("button", { name: tr.addAnyway })).toBeInTheDocument();
       fireEvent.click(endRow().getByRole("button", { name: messages.Import.confirm }));
       expect(onConfirm).toHaveBeenCalledWith(undefined, []);
     });

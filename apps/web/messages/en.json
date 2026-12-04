@@ -978,8 +978,9 @@
       "empty": "No drafts match your filters.",
       "addAnyway": "Add anyway",
       "undoAddAnyway": "Undo",
-      "willAdd": "Will be added on Confirm",
+      "willAdd": "Added on Confirm unless already recorded",
       "viewMatch": "View",
+      "viewMatchFailed": "Could not open that transaction. Try again.",
       "duplicate": "Already imported · {source} · {date}",
       "enrichment": "Enriches existing · {source} · {date}",
       "assetClass": {

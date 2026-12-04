@@ -35,8 +35,8 @@ export type { ImportReviewProps } from "./import-review/types";
  *
  * "Add anyway" on a draft flagged as already imported (#1362) does not confirm anything by
  * itself: it marks the draft, kept here in client state, so the next Confirm includes it. Its
- * notice then reads "Will be added on Confirm" with an Undo, and the summary's skipped count
- * drops. Confirm sends the marked drafts with the rest, each with an explicit "import"
+ * notice then reads "Added on Confirm unless already recorded" with an Undo (the server still
+ * skips the very same broker record), and the summary's skipped count drops. Confirm sends the marked drafts with the rest, each with an explicit "import"
  * resolution (`useImportConfirm`), so imports stay drafts until Confirm and the server's
  * dedup still applies. "View" on an enrichment opens the transaction it will enrich.
  */
@@ -100,14 +100,21 @@ export function ImportReview({
   }
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [addAnywayMarks, setAddAnywayMarks] = useState<Set<string>>(new Set());
-  // Only drafts that are still here and still flagged as duplicates count: a removed draft, or
-  // one the target portfolio's re-check no longer flags, drops out of the set.
+  // Marks are held with the transaction the draft matched when it was marked: a draft that is
+  // re-flagged against another transaction (a portfolio switch) is not added on that old say-so.
+  // Only drafts that are still here and still flagged that way count. Confirm does not clear the
+  // marks: sent drafts leave the list on success, and a failed Confirm must keep them.
+  const [addAnywayMarks, setAddAnywayMarks] = useState<Map<string, string | undefined>>(new Map());
   const addAnyway = useMemo(
     () =>
       new Set(
         drafts
-          .filter((d) => d.likelyDuplicate?.kind === "duplicate" && addAnywayMarks.has(d.uid))
+          .filter(
+            (d) =>
+              d.likelyDuplicate?.kind === "duplicate" &&
+              addAnywayMarks.has(d.uid) &&
+              addAnywayMarks.get(d.uid) === d.likelyDuplicate.matchedTransactionId,
+          )
           .map((d) => d.uid),
       ),
     [drafts, addAnywayMarks],
@@ -115,9 +122,9 @@ export function ImportReview({
 
   function toggleAddAnyway(uid: string) {
     setAddAnywayMarks((prev) => {
-      const next = new Set(prev);
-      if (next.has(uid)) next.delete(uid);
-      else next.add(uid);
+      const next = new Map(prev);
+      if (addAnyway.has(uid)) next.delete(uid);
+      else next.set(uid, drafts.find((d) => d.uid === uid)?.likelyDuplicate?.matchedTransactionId);
       return next;
     });
   }
@@ -132,7 +139,6 @@ export function ImportReview({
       await onConfirm(uids, [...addAnyway]);
       clearFilters();
       setSelected(new Set());
-      setAddAnywayMarks(new Set());
     } finally {
       setPending(null);
     }

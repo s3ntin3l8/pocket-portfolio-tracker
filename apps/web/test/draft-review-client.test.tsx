@@ -295,4 +295,124 @@ describe("DraftReviewClient", () => {
     await waitFor(() => expect(listTransactionsByIds).toHaveBeenCalledWith("pf-1", ["tx-9"]));
     expect(await screen.findByRole("dialog", { name: "tx tx-9" })).toBeInTheDocument();
   });
+
+  it("keeps a marked duplicate through the account-mismatch retry (#1362)", async () => {
+    const flagged: ImportDraft = {
+      ...DRAFT,
+      name: "Flagged Stock",
+      likelyDuplicate: { kind: "duplicate", source: "csv", executedAt: "2026-03-01" },
+    };
+    confirmImport.mockRejectedValueOnce(
+      new ApiError(
+        409,
+        JSON.stringify({ error: "account_mismatch", kind: "no_match", detected: "X1" }),
+      ),
+    );
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <DraftReviewClient importId="imp1" initialPortfolioId={null} drafts={[DRAFT, flagged]} />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(
+      within(screen.getByRole("table")).getByRole("button", {
+        name: messages.Import.review.addAnyway,
+      }),
+    );
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
+    // The failed Confirm keeps the mark on screen …
+    expect(
+      await within(screen.getByRole("table")).findByRole("button", {
+        name: messages.Import.review.undoAddAnyway,
+      }),
+    ).toBeInTheDocument();
+    // … and the retry still sends it as its own transaction.
+    fireEvent.click(
+      await screen.findByRole("button", { name: messages.Import.accountMismatch.importAnyway }),
+    );
+    await waitFor(() => expect(confirmImport).toHaveBeenCalledTimes(2));
+    expect(confirmImport).toHaveBeenLastCalledWith(
+      "imp1",
+      [DRAFT, flagged],
+      [],
+      undefined,
+      true,
+      false,
+      [{ draftIndex: 1, action: "import" }],
+    );
+  });
+
+  it("tells the user when View finds no transaction (#1362)", async () => {
+    listTransactionsByIds.mockResolvedValueOnce([]);
+    checkImportDuplicates.mockResolvedValueOnce({
+      annotations: [
+        {
+          draftIndex: 0,
+          kind: "enrichment",
+          matchedTransactionId: "gone",
+          matchedSource: "pdf",
+          matchedExecutedAt: "2026-03-01",
+        },
+      ],
+    } as never);
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <DraftReviewClient importId="imp1" initialPortfolioId="pf-1" drafts={[DRAFT]} />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(
+      await within(screen.getByRole("table")).findByRole("button", {
+        name: messages.Import.review.viewMatch,
+      }),
+    );
+    expect(await screen.findByText(messages.Import.review.viewMatchFailed)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("offers no View until the flags describe the selected portfolio (#1362)", async () => {
+    let answer: (v: unknown) => void = () => {};
+    checkImportDuplicates.mockImplementationOnce(
+      () => new Promise((resolve) => (answer = resolve)) as never,
+    );
+    const enrich: ImportDraft = {
+      ...DRAFT,
+      likelyDuplicate: {
+        kind: "enrichment",
+        source: "pdf",
+        executedAt: "2026-03-01",
+        matchedTransactionId: "tx-9",
+      },
+    };
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <DraftReviewClient
+          importId="imp1"
+          initialPortfolioId={null}
+          drafts={[enrich]}
+          portfolios={[{ id: "pf-1", name: "One", brokerage: null, accountHolder: null }]}
+        />
+      </NextIntlClientProvider>,
+    );
+    // The upload's flags were computed for no known portfolio: no View yet.
+    expect(screen.queryByRole("button", { name: messages.Import.review.viewMatch })).toBeNull();
+    answer({
+      annotations: [
+        {
+          draftIndex: 0,
+          kind: "enrichment",
+          matchedTransactionId: "tx-9",
+          matchedSource: "pdf",
+          matchedExecutedAt: "2026-03-01",
+        },
+      ],
+    });
+    expect(
+      await within(screen.getByRole("table")).findByRole("button", {
+        name: messages.Import.review.viewMatch,
+      }),
+    ).toBeInTheDocument();
+  });
 });

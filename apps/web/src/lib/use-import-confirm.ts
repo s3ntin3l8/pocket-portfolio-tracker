@@ -129,6 +129,8 @@ export function useImportConfirm({
   const pendingResolutions = useRef<Array<{ uid: string; action: DuplicateResolutionAction }>>([]);
   /** The drafts whose "import" resolution came from "Add anyway", not from the banner. */
   const addAnywayRecorded = useRef<Set<string>>(new Set());
+  /** The "Add anyway" set of the last Confirm that passed one. */
+  const lastImportAnyway = useRef<string[]>([]);
 
   /**
    * Find the draft a conflict refers to.
@@ -163,10 +165,14 @@ export function useImportConfirm({
     // "Confirm all" excludes plain-duplicate rows (they need explicit user choice) unless the
     // user chose "Add anyway" on one, and includes enrichment rows (auto-applied server-side).
     // An explicit uid list includes exactly what the user selected.
-    const forced = new Set(importAnyway ?? []);
-    // The review passes its current "Add anyway" set on every Confirm. A resolution an earlier
-    // (failed) Confirm recorded for a draft the user has since undone must not outlive the
-    // undo. Re-confirms from the conflict banner pass no set and keep what is recorded.
+    // The review passes its current "Add anyway" set on every Confirm. A retry that does not
+    // (the account-mismatch "Import anyway") reuses the last one, so a marked draft is not
+    // dropped from a Confirm-all retry.
+    if (importAnyway !== undefined) lastImportAnyway.current = importAnyway;
+    const forced = new Set(importAnyway ?? lastImportAnyway.current);
+    // A resolution an earlier (failed) Confirm recorded for a draft the user has since undone
+    // must not outlive the undo. Re-confirms from the conflict banner pass no set and keep what
+    // is recorded.
     if (importAnyway !== undefined) {
       const undone = [...addAnywayRecorded.current].filter((uid) => !forced.has(uid));
       pendingResolutions.current = pendingResolutions.current.filter(
@@ -221,6 +227,7 @@ export function useImportConfirm({
       setAccountMismatch(null);
       pendingResolutions.current = [];
       addAnywayRecorded.current = new Set();
+      lastImportAnyway.current = [];
 
       // Partial-confirm mode: when enabled and the subset < the full draft list,
       // stay on the review page, drop the confirmed rows, and show a success notice.
