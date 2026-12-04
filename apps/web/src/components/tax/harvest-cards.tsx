@@ -1,10 +1,14 @@
-import { CircleCheck } from "lucide-react";
-import { InstrumentLogo } from "@/components/instrument-logo";
+import { PositionLogo } from "@/components/position-logo";
+import { buttonVariants } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
-import { tint } from "@/lib/tint";
 import type { HarvestSuggestion } from "@portfolio/api-client";
 import type { HarvestSummary } from "@portfolio/core";
-import type { TaxTranslator } from "./tax-cards";
+import { signToneClass } from "@/lib/tone";
+import { cn } from "@/lib/utils";
+import { AllowanceBar, signedMoney, type TaxTranslator } from "./tax-cards";
+import { TaxBox, TaxEmpty } from "./tax-table";
+
+type Money = (n: string | number) => string;
 
 /** Footer sentence aggregating every harvestable position currently shown. */
 export function HarvestSummaryNote({
@@ -22,7 +26,7 @@ export function HarvestSummaryNote({
    *  the SPECIFIC position(s) actually needed — usually far fewer than `suggestions`,
    *  since one large-enough gain can exhaust the whole remaining allowance on its own. */
   combined: HarvestSummary;
-  money: (n: string | number) => string;
+  money: Money;
   t: TaxTranslator;
 }) {
   const totalHarvestable = Number(combined.combinedHarvestableGross);
@@ -30,9 +34,8 @@ export function HarvestSummaryNote({
   if (totalHarvestable <= 0) return null;
 
   // Name the plan's position(s) by symbol — same fallback HarvestRow uses, so a
-  // suggestion referenced here reads identically to its row further down. Joined with a
-  // plain comma (no locale-specific "and") — mirrors the dividendTotalsByCurrency
-  // "joined, not summed" precedent elsewhere on this page.
+  // suggestion referenced here reads identically to its row. Joined with a plain comma (no
+  // locale-specific "and").
   const nameById = new Map(
     suggestions.map((s) => [s.instrumentId, s.instrument?.symbol ?? s.instrumentId.slice(0, 8)]),
   );
@@ -43,11 +46,8 @@ export function HarvestSummaryNote({
 
   // Partial: some suggestions weren't needed at all — the common case, since the first
   // (best) position(s) usually exhaust the remaining allowance alone. Full: every listed
-  // suggestion is part of the plan (either because together they exactly cover the
-  // allowance, or because total available gains fall short of it). Two partial variants
-  // (not an ICU plural) — `t` here is a directly-injected translator (see TaxTranslator's
-  // doc comment), not guaranteed to run through next-intl's real ICU MessageFormat in
-  // every caller (e.g. this component's unit tests use a plain-substitution stub).
+  // suggestion is part of the plan. Two partial variants (not an ICU plural): `t` here may be
+  // a plain-substitution translator (unit tests).
   const summaryText =
     remainingCount > 0
       ? t(remainingCount === 1 ? "harvest.summary.partialOne" : "harvest.summary.partialMany", {
@@ -64,10 +64,9 @@ export function HarvestSummaryNote({
         });
 
   return (
-    <div className="flex items-start gap-2.5 border-t border-card-2 bg-success/10 px-[22px] py-3.5">
-      <CircleCheck className="mt-px size-[17px] shrink-0 text-success" />
-      <p className="text-xs font-medium leading-5 text-text-mute">{summaryText}</p>
-    </div>
+    <p className="rounded-strip bg-muted px-3.5 py-3 text-body-sm" data-testid="harvest-summary">
+      {summaryText}
+    </p>
   );
 }
 
@@ -77,62 +76,158 @@ export function HarvestRow({
   t,
 }: {
   s: HarvestSuggestion;
-  money: (n: string | number) => string;
+  money: Money;
   t: TaxTranslator;
 }) {
   const tfPct = Math.round(parseFloat(s.tfRate) * 100);
   const label = s.instrument?.symbol ?? s.instrumentId.slice(0, 8);
+  const name = s.instrument?.name;
 
-  // Reference single-row layout: monogram | name + one meta line | gain + sublabel | CTA.
+  // Logo | ticker · name + one meta line | gain + its basis | Harvest. On a phone the button
+  // takes its own line.
   return (
-    <div className="flex items-center gap-3 border-t border-card-2 px-[22px] py-3 first:border-t-0">
-      <InstrumentLogo
+    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-t border-line py-2.5 tab:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
+      <PositionLogo
         label={label}
         symbol={s.instrument?.symbol}
         market={s.instrument?.market}
         assetClass={s.instrument?.assetClass}
         className="size-[38px]"
       />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-body-sm font-bold">{s.instrument?.name ?? label}</p>
-        <p className="truncate text-micro font-medium text-text-2">
+      <span className="grid min-w-0">
+        <span className="truncate">
+          <span className="font-semibold">{label}</span>
+          {name && name !== label && <span className="text-muted-foreground"> · {name}</span>}
+        </span>
+        <span className="text-body-sm text-muted-foreground tab:truncate">
           {t("harvest.metaLine", { offset: money(s.harvestableGross), saving: money(s.taxSaving) })}
-          {tfPct > 0 && (
-            <>
-              {" "}
-              {" · "}
-              {t("harvest.tfApplied", { pct: tfPct })}
-            </>
+          {tfPct > 0 && <> · {t("harvest.tfApplied", { pct: tfPct })}</>}
+        </span>
+      </span>
+      <span className="grid text-right">
+        {/* Our German model harvests unrealized GAINS within the allowance; the sign tones it. */}
+        <span
+          className={cn(
+            "tabular whitespace-nowrap font-medium",
+            signToneClass(Number(s.unrealizedGross)),
           )}
-        </p>
-      </div>
-      <div className="shrink-0 text-right">
-        {/* Our German model harvests unrealized GAINS within the allowance → shown green. */}
-        <p className="tabular text-body-sm font-bold text-success">{money(s.unrealizedGross)}</p>
-        <p className="text-micro font-semibold text-text-2">{t("harvest.unrealized")}</p>
-      </div>
-      {/* Stays on /tax (unlike the retired `/transactions/new` full page) — the shell's
-          `AddTransactionMenu` picks up `?harvestInstrument=` reactively and opens the Add
-          sheet on a prefilled Sell draft, matching the app's one everyday add flow. */}
+        >
+          {signedMoney(s.unrealizedGross, money)}
+        </span>
+        <span className="text-body-sm text-muted-foreground">{t("harvest.unrealized")}</span>
+      </span>
+      {/* Stays on /tax: the shell's `AddTransactionMenu` picks up `?harvestInstrument=`
+          reactively and opens the Add sheet on a prefilled Sell draft. */}
       <Link
         href={`/tax?harvestInstrument=${s.instrumentId}`}
-        className="shrink-0 rounded-sm px-[13px] py-2 text-xs font-bold text-violet transition-transform active:scale-95"
-        style={{ backgroundColor: tint("violet").bg }}
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-tab:col-span-3")}
       >
         {t("harvest.button")}
       </Link>
-    </div>
+    </li>
   );
 }
 
-// ---------------------------------------------------------------------------
-// Indonesian final-tax tables (IdIncomeTable, IdForeignIncomeTable, IdByYearTable) live in
-// ./tax-tables.tsx alongside their German counterparts — both regimes' tables need
-// client-side sort state, so they share a "use client" module. This file stays a
-// server component for the non-table bits (hero card, allowance boxes, harvest
-// rows, distribution card, harvest summary note).
-//
-// `IdSalesTable` (the disposals table) lives in ./disposal-table.tsx alongside its
-// German counterpart `DisposalTable` — both need client-side row-expansion state
-// for the aggregate-disposal/per-lot-detail view.
-// ---------------------------------------------------------------------------
+/**
+ * Harvest suggestions: what is left of the allowance and the taxable gains so far, beside the
+ * open positions that could use it up tax-free.
+ */
+export function HarvestBox({
+  allowanceUsage: u,
+  suggestions,
+  combined,
+  hasForecast,
+  estimatedTax,
+  currency,
+  money,
+  t,
+  className,
+}: {
+  allowanceUsage: {
+    allowanceAnnual: string;
+    usedYtd: string;
+    remaining: string;
+    taxSavingAvailable: string;
+    taxableExcess: string;
+  };
+  suggestions: HarvestSuggestion[];
+  combined: HarvestSummary;
+  hasForecast: boolean;
+  estimatedTax: number;
+  currency: string;
+  money: Money;
+  t: TaxTranslator;
+  className?: string;
+}) {
+  const allowance = Number(u.allowanceAnnual);
+  // No allowance (e.g. it could not be converted without an EUR rate): an empty bar, not a full one.
+  const usedPct = allowance > 0 ? (Number(u.usedYtd) / allowance) * 100 : 0;
+  return (
+    <TaxBox
+      title={t("harvest.title")}
+      aside={
+        <span className="shrink-0 rounded-pill px-2 text-body-sm font-medium shadow-[inset_0_0_0_1px_var(--line-strong)]">
+          {currency}
+        </span>
+      }
+      className={className}
+    >
+      <p className="-mt-1.5 text-body-sm text-muted-foreground">
+        {hasForecast ? t("harvest.subtitle") : t("harvest.subtitleNoForecast")}
+      </p>
+      <div className="grid gap-4 desk:grid-cols-[minmax(0,5fr)_minmax(0,9fr)] desk:gap-8">
+        <div className="grid content-start gap-3 tab:grid-cols-2">
+          <div className="grid content-start gap-1.5 rounded-strip bg-muted p-3.5">
+            <span className="text-body-sm text-muted-foreground">{t("allowanceBoxes.left")}</span>
+            <span className="tabular break-words text-display font-light">
+              {money(u.remaining)}
+            </span>
+            <AllowanceBar pct={usedPct} className="bg-card" />
+            <span className="text-body-sm text-muted-foreground">
+              {t("allowanceBoxes.leftDesc", {
+                used: money(u.usedYtd),
+                annual: money(u.allowanceAnnual),
+              })}
+            </span>
+            <span className="text-body-sm">
+              {t("allowance.taxSaving")}: {money(u.taxSavingAvailable)}
+            </span>
+          </div>
+          <div className="grid content-start gap-1.5 rounded-strip bg-muted p-3.5">
+            <span className="text-body-sm text-muted-foreground">
+              {t("allowanceBoxes.taxableGains")}
+            </span>
+            <span className="tabular break-words text-display font-light">
+              {money(u.taxableExcess)}
+            </span>
+            <span className="text-body-sm text-muted-foreground">
+              {t("allowanceBoxes.taxableGainsDesc", { tax: money(estimatedTax) })}
+            </span>
+          </div>
+        </div>
+        <div className="grid content-start gap-2">
+          <h3 className="text-body-sm font-semibold uppercase tracking-label text-muted-foreground">
+            {t("harvest.positionsEyebrow")}
+          </h3>
+          {suggestions.length > 0 ? (
+            <>
+              <ul className="grid">
+                {suggestions.map((s) => (
+                  <HarvestRow key={s.instrumentId} s={s} money={money} t={t} />
+                ))}
+              </ul>
+              <HarvestSummaryNote
+                suggestions={suggestions}
+                combined={combined}
+                money={money}
+                t={t}
+              />
+            </>
+          ) : (
+            <TaxEmpty>{t("harvest.none")}</TaxEmpty>
+          )}
+        </div>
+      </div>
+    </TaxBox>
+  );
+}

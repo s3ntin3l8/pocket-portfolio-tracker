@@ -2213,8 +2213,9 @@
     },
     "cashSourceOther": "Cash income · {currency}",
     "title": "Tax",
-    "subtitle": "Capital gains & tax-free harvest suggestions",
     "defaultHolderName": "All portfolios",
+    "titleYear": "Tax · {year}",
+    "holderSwitch": "Account holder",
     "empty": {
       "title": "No FSA allocation configured",
       "description": "Add a Freistellungsauftrag (FSA) allocation to at least one portfolio in its settings to see headroom and harvest suggestions."
@@ -2289,7 +2290,8 @@
       "tax": "Tax",
       "net": "Net",
       "total": "Total",
-      "empty": "No investment income in {year}."
+      "empty": "No investment income in {year}.",
+      "perCurrency": "Each row is in its own currency; totals are per currency."
     },
     "allowanceBoxes": {
       "left": "Allowance left",
@@ -2314,7 +2316,6 @@
       "id": "Indonesia"
     },
     "id": {
-      "subtitle": "Indonesian final tax · {year}",
       "hero": {
         "estimatedTax": "Estimated tax · {year}",
         "estimatedTaxDesc": "{withheld} withheld at source · {selfPay} to pay yourself",
@@ -2394,6 +2395,8 @@
       "unavailable": "Indonesian tax breakdown is unavailable."
     },
     "vorabpauschale": {
+      "title": "Vorabpauschale",
+      "estimatedTag": "Estimated",
       "accrued": "Vorabpauschale accrued · YTD",
       "accruedDesc": "Accumulating ETFs — phantom income, no cash received",
       "credited": "Vorabpauschale credited · YTD",
@@ -2424,7 +2427,8 @@
         "abgeltungsteuer": "Abgeltungsteuer ({rate}%)",
         "withheld": "withheld at source",
         "noTax": "No tax owed — losses carried forward",
-        "coveredByFsa": "No tax owed — covered by your FSA allowance"
+        "coveredByFsa": "No tax owed — covered by your FSA allowance",
+        "nothingTaxable": "No tax owed — nothing taxable this year"
       }
     },
     "lossCarryforward": {

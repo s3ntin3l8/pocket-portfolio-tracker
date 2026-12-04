@@ -1,19 +1,23 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableFooter,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { SortableTableHead } from "@/components/ui/sortable-table-head";
 import { useTableSort, type ColDef } from "@/lib/table-sort";
 import { formatMoney, formatPercentPoints } from "@/lib/utils";
 import { ID_INCOME_CATEGORIES, type IdIncomeTax } from "@portfolio/core";
+import {
+  TaxBody,
+  TaxBox,
+  TaxCell,
+  TaxEmpty,
+  TaxFoot,
+  TaxHead,
+  TaxLeadCell,
+  TaxMainCell,
+  TaxNote,
+  TaxRow,
+  TaxTable,
+  TaxTh,
+} from "./tax-table";
 
 type SourceLabel = (r: IdIncomeTax) => string;
 
@@ -63,6 +67,7 @@ export function IdIncomeTable({
   currency,
   locale,
   year,
+  className,
 }: {
   /** Indonesian rows only (callers drop `category === "foreign"`). */
   rows: IdIncomeTax[];
@@ -72,12 +77,12 @@ export function IdIncomeTable({
   currency: string;
   locale: string;
   year: number;
+  className?: string;
 }) {
   const t = useTranslations("Tax");
   const fmt = (n: string | number) => formatMoney(Number(n), currency, locale);
   const sourceLabel = useSourceLabel();
-  const { sortKey, sortDir, toggle, sort } = useTableSort<IdIncomeTax>(idIncomeCols(sourceLabel));
-  const sorted = sort(rows);
+  const sort = useTableSort<IdIncomeTax>(idIncomeCols(sourceLabel));
   // One note per category present, in the categories' display order.
   const notes = ID_INCOME_CATEGORIES.filter(
     (c) => c !== "foreign" && rows.some((r) => r.category === c),
@@ -109,124 +114,85 @@ export function IdIncomeTable({
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{t("id.incomeTable.title")}</CardTitle>
-      </CardHeader>
-      <CardContent className="px-0 pt-0">
-        {rows.length === 0 ? (
-          <p className="px-6 text-sm text-muted-foreground">
-            {t("id.incomeTable.empty", { year })}
-          </p>
-        ) : (
-          <>
-            <Table caption={t("id.incomeTable.title")} edgeAffordance className="min-w-[720px]">
-              <TableHeader>
-                <TableRow>
-                  <SortableTableHead
-                    colKey="source"
-                    sortKey={sortKey}
-                    sortDir={sortDir}
-                    onToggle={toggle}
-                  >
-                    {t("id.incomeTable.source")}
-                  </SortableTableHead>
-                  <SortableTableHead
-                    colKey="type"
-                    sortKey={sortKey}
-                    sortDir={sortDir}
-                    onToggle={toggle}
-                  >
-                    {t("id.incomeTable.type")}
-                  </SortableTableHead>
-                  <SortableTableHead
-                    colKey="gross"
-                    sortKey={sortKey}
-                    sortDir={sortDir}
-                    onToggle={toggle}
-                    align="right"
-                  >
-                    {t("id.incomeTable.gross")}
-                  </SortableTableHead>
-                  <SortableTableHead
-                    colKey="tax"
-                    sortKey={sortKey}
-                    sortDir={sortDir}
-                    onToggle={toggle}
-                    align="right"
-                  >
-                    {t("id.incomeTable.tax")}
-                  </SortableTableHead>
-                  <SortableTableHead
-                    colKey="net"
-                    sortKey={sortKey}
-                    sortDir={sortDir}
-                    onToggle={toggle}
-                    align="right"
-                  >
-                    {t("id.incomeTable.net")}
-                  </SortableTableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sorted.map((r, i) => {
-                  const note = taxNote(r);
-                  const exemption = exemptionLabel(r);
-                  return (
-                    // Merged holder payloads can repeat an instrument: the index keeps keys unique.
-                    <TableRow key={`${r.instrumentId ?? sourceLabel(r)}:${r.category}:${i}`}>
-                      <TableCell className="font-medium">{sourceLabel(r)}</TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {categoryLabel(r)}
-                        {exemption
-                          ? ` · ${exemption}`
-                          : r.rate !== null && ` · ${rateLabel(r.rate, locale)}`}
-                      </TableCell>
-                      <TableCell numeric className="text-muted-foreground">
-                        {fmt(r.gross)}
-                      </TableCell>
-                      <TableCell numeric>
-                        <span className="font-semibold">{fmt(r.tax ?? 0)}</span>
-                        {note && (
-                          <span className="block text-xs font-normal text-muted-foreground">
-                            {note}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell numeric className="text-success">
-                        {fmt(r.net ?? 0)}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-              <TableFooter>
-                <TableRow>
-                  {/* Not colSpan={2}: the first column is pinned while the table scrolls, and a
-                      two-column pinned cell would cover half a phone screen. */}
-                  <TableCell className="font-semibold">{t("id.incomeTable.total")}</TableCell>
-                  <TableCell />
-                  <TableCell numeric className="font-semibold text-muted-foreground">
-                    {fmt(totalIncomeGross)}
-                  </TableCell>
-                  <TableCell numeric className="font-semibold">
-                    {fmt(totalIncomeTax)}
-                  </TableCell>
-                  <TableCell numeric className="font-semibold text-success">
-                    {fmt(totalIncomeNet)}
-                  </TableCell>
-                </TableRow>
-              </TableFooter>
-            </Table>
-            <ul className="mt-3 space-y-1 px-6 text-xs leading-5 text-muted-foreground">
-              {notes.map((c) => (
-                <li key={c}>{t.has(`id.notes.${c}`) ? t(`id.notes.${c}`) : t("id.notesOther")}</li>
-              ))}
-            </ul>
-          </>
-        )}
-      </CardContent>
-    </Card>
+    <TaxBox title={t("id.incomeTable.title")} className={className}>
+      {rows.length === 0 ? (
+        <TaxEmpty>{t("id.incomeTable.empty", { year })}</TaxEmpty>
+      ) : (
+        <>
+          <TaxTable
+            caption={t("id.incomeTable.title")}
+            widths={[undefined, undefined, "9rem", "9rem", "9rem"]}
+          >
+            <TaxHead>
+              <TaxTh colKey="source" sort={sort}>
+                {t("id.incomeTable.source")}
+              </TaxTh>
+              <TaxTh colKey="type" sort={sort}>
+                {t("id.incomeTable.type")}
+              </TaxTh>
+              <TaxTh colKey="gross" sort={sort} align="end">
+                {t("id.incomeTable.gross")}
+              </TaxTh>
+              <TaxTh colKey="tax" sort={sort} align="end">
+                {t("id.incomeTable.tax")}
+              </TaxTh>
+              <TaxTh colKey="net" sort={sort} align="end">
+                {t("id.incomeTable.net")}
+              </TaxTh>
+            </TaxHead>
+            <TaxBody>
+              {sort.sort(rows).map((r, i) => {
+                const note = taxNote(r);
+                const exemption = exemptionLabel(r);
+                return (
+                  // Merged holder payloads can repeat an instrument: the index keeps keys unique.
+                  <TaxRow key={`${r.instrumentId ?? sourceLabel(r)}:${r.category}:${i}`}>
+                    <TaxLeadCell className="font-semibold">{sourceLabel(r)}</TaxLeadCell>
+                    {/* The type reads as part of the row's name on a phone: ink, on its own line. */}
+                    <TaxCell className="max-tab:basis-full max-tab:text-body max-tab:text-foreground">
+                      {categoryLabel(r)}
+                      {exemption
+                        ? ` · ${exemption}`
+                        : r.rate !== null && ` · ${rateLabel(r.rate, locale)}`}
+                    </TaxCell>
+                    <TaxCell numeric label={t("id.incomeTable.gross")}>
+                      {fmt(r.gross)}
+                    </TaxCell>
+                    <TaxCell numeric label={t("id.incomeTable.tax")}>
+                      {Number(r.tax ?? 0) !== 0 ? fmt(r.tax ?? 0) : "—"}
+                      {note && (
+                        <span className="text-muted-foreground max-tab:before:content-['_·_'] tab:block tab:text-body-sm">
+                          {note}
+                        </span>
+                      )}
+                    </TaxCell>
+                    <TaxMainCell>{fmt(r.net ?? 0)}</TaxMainCell>
+                  </TaxRow>
+                );
+              })}
+            </TaxBody>
+            <TaxFoot>
+              <TaxRow kind="total">
+                <TaxLeadCell>{t("id.incomeTable.total")}</TaxLeadCell>
+                <TaxCell empty />
+                <TaxCell numeric label={t("id.incomeTable.gross")}>
+                  {fmt(totalIncomeGross)}
+                </TaxCell>
+                <TaxCell numeric label={t("id.incomeTable.tax")}>
+                  {fmt(totalIncomeTax)}
+                </TaxCell>
+                <TaxMainCell>{fmt(totalIncomeNet)}</TaxMainCell>
+              </TaxRow>
+            </TaxFoot>
+          </TaxTable>
+          <ul className="grid list-disc gap-1 pl-5 text-body-sm text-muted-foreground">
+            {notes.map((c) => (
+              <li key={c}>{t.has(`id.notes.${c}`) ? t(`id.notes.${c}`) : t("id.notesOther")}</li>
+            ))}
+          </ul>
+        </>
+      )}
+    </TaxBox>
   );
 }
 
@@ -240,6 +206,7 @@ export function IdForeignIncomeTable({
   foreignTaxWithheld,
   currency,
   locale,
+  className,
 }: {
   /** Foreign rows only (`category === "foreign"`). */
   rows: IdIncomeTax[];
@@ -247,78 +214,52 @@ export function IdForeignIncomeTable({
   foreignTaxWithheld: string;
   currency: string;
   locale: string;
+  className?: string;
 }) {
   const t = useTranslations("Tax");
   const fmt = (n: string | number) => formatMoney(Number(n), currency, locale);
   const sourceLabel = useSourceLabel();
-  const { sortKey, sortDir, toggle, sort } = useTableSort<IdIncomeTax>(idForeignCols(sourceLabel));
+  const sort = useTableSort<IdIncomeTax>(idForeignCols(sourceLabel));
   if (rows.length === 0) return null;
-  const sorted = sort(rows);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">{t("id.foreignTable.title")}</CardTitle>
-      </CardHeader>
-      <CardContent className="px-0 pt-0">
-        <Table caption={t("id.foreignTable.title")} edgeAffordance className="min-w-[480px]">
-          <TableHeader>
-            <TableRow>
-              <SortableTableHead
-                colKey="source"
-                sortKey={sortKey}
-                sortDir={sortDir}
-                onToggle={toggle}
-              >
-                {t("id.foreignTable.source")}
-              </SortableTableHead>
-              <SortableTableHead
-                colKey="gross"
-                sortKey={sortKey}
-                sortDir={sortDir}
-                onToggle={toggle}
-                align="right"
-              >
-                {t("id.foreignTable.gross")}
-              </SortableTableHead>
-              <SortableTableHead
-                colKey="foreignTax"
-                sortKey={sortKey}
-                sortDir={sortDir}
-                onToggle={toggle}
-                align="right"
-              >
-                {t("id.foreignTable.foreignTax")}
-              </SortableTableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {sorted.map((r, i) => (
-              <TableRow key={`${r.instrumentId ?? sourceLabel(r)}:${i}`}>
-                <TableCell className="font-medium">{sourceLabel(r)}</TableCell>
-                <TableCell numeric>{fmt(r.gross)}</TableCell>
-                <TableCell numeric className="text-muted-foreground">
-                  {fmt(r.foreignTaxWithheld ?? 0)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-          <TableFooter>
-            <TableRow>
-              <TableCell className="font-semibold">{t("id.foreignTable.total")}</TableCell>
-              <TableCell numeric className="font-semibold">
-                {fmt(foreignIncomeGross)}
-              </TableCell>
-              <TableCell numeric className="font-semibold text-muted-foreground">
-                {fmt(foreignTaxWithheld)}
-              </TableCell>
-            </TableRow>
-          </TableFooter>
-        </Table>
-        <p className="mt-3 px-6 text-xs leading-5 text-muted-foreground">
-          {t("id.foreignTable.note")}
-        </p>
-      </CardContent>
-    </Card>
+    <TaxBox title={t("id.foreignTable.title")} className={className}>
+      <TaxTable caption={t("id.foreignTable.title")} widths={[undefined, "9rem", "9rem"]}>
+        <TaxHead>
+          <TaxTh colKey="source" sort={sort}>
+            {t("id.foreignTable.source")}
+          </TaxTh>
+          <TaxTh colKey="gross" sort={sort} align="end">
+            {t("id.foreignTable.gross")}
+          </TaxTh>
+          <TaxTh colKey="foreignTax" sort={sort} align="end">
+            {t("id.foreignTable.foreignTax")}
+          </TaxTh>
+        </TaxHead>
+        <TaxBody>
+          {sort.sort(rows).map((r, i) => (
+            <TaxRow key={`${r.instrumentId ?? sourceLabel(r)}:${i}`}>
+              <TaxLeadCell className="font-semibold">{sourceLabel(r)}</TaxLeadCell>
+              <TaxCell numeric label={t("id.foreignTable.gross")}>
+                {fmt(r.gross)}
+              </TaxCell>
+              <TaxMainCell>
+                {Number(r.foreignTaxWithheld ?? 0) !== 0 ? fmt(r.foreignTaxWithheld ?? 0) : "—"}
+              </TaxMainCell>
+            </TaxRow>
+          ))}
+        </TaxBody>
+        <TaxFoot>
+          <TaxRow kind="total">
+            <TaxLeadCell>{t("id.foreignTable.total")}</TaxLeadCell>
+            <TaxCell numeric label={t("id.foreignTable.gross")}>
+              {fmt(foreignIncomeGross)}
+            </TaxCell>
+            <TaxMainCell>{fmt(foreignTaxWithheld)}</TaxMainCell>
+          </TaxRow>
+        </TaxFoot>
+      </TaxTable>
+      <TaxNote>{t("id.foreignTable.note")}</TaxNote>
+    </TaxBox>
   );
 }

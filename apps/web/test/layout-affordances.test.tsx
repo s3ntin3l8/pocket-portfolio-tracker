@@ -218,7 +218,7 @@ describe("table layout switch", () => {
       expect(code, f).not.toMatch(/md:block|(?:space-y-[\d.]+|divide-line) md:hidden/);
     }
   });
-  it("the tax tables opt into the horizontal-scroll affordance", () => {
+  it("the tax tables restack on a phone instead of scrolling sideways", () => {
     for (const f of [
       "dividends-table",
       "id-income-table",
@@ -227,7 +227,8 @@ describe("table layout switch", () => {
       "year-table",
     ]) {
       const code = src(`src/components/tax/${f}.tsx`);
-      expect(code, f).toContain("edgeAffordance");
+      expect(code, f).toContain("<TaxTable");
+      expect(code, f).not.toMatch(/min-w-\[\d+px\]/);
     }
   });
 });
