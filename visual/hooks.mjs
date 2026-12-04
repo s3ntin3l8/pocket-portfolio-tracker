@@ -140,9 +140,11 @@ export async function beforeScene({ context, page, scene, cfg, host }) {
 function pending(min, path, prefix) {
   const reasons = [];
   // A dropped session cookie redirects every route to sign-in; say so instead of "0/2 charts drawn".
+  // A scene's path may carry a query (`/en/holdings?view=person`): only the path part is compared.
+  const want = path.split("?")[0];
   const at = location.pathname;
-  if (at !== path && !(prefix && at.startsWith(prefix)))
-    reasons.push(`redirected to ${at}, not ${path}${prefix ? ` or ${prefix}…` : ""}`);
+  if (at !== want && !(prefix && at.startsWith(prefix)))
+    reasons.push(`redirected to ${at}, not ${want}${prefix ? ` or ${prefix}…` : ""}`);
   if (document.querySelector('[aria-busy="true"], [data-chart-loading]'))
     reasons.push("chart or data still loading");
   const drawn = [...document.querySelectorAll(".recharts-wrapper")].filter((c) =>

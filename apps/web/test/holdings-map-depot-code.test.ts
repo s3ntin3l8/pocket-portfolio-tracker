@@ -110,6 +110,17 @@ describe("depotCode", () => {
       depot: "code-green",
     });
   });
+
+  it("uses the given portfolio over a stale list entry with the same id", () => {
+    // The list still has p1 under h2 in DE; the portfolio now belongs to a new holder in SG.
+    // p1 sorts first, so SG is the first country seen (ink); h3 is the third holder (orange).
+    const moved = p("p1", "h3", "SG");
+    expect(depotCode(moved, PORTFOLIOS)).toEqual({
+      owner: "code-orange",
+      country: "ink",
+      depot: "code-green",
+    });
+  });
 });
 
 describe("depotCodeLegend", () => {
