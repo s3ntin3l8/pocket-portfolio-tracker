@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { ApiError } from "@portfolio/api-client";
 import messages from "../messages/en.json";
@@ -57,7 +57,11 @@ describe("DraftReviewClient", () => {
 
   it("confirms the (uid-stripped) drafts and returns to the import page", async () => {
     renderClient();
-    fireEvent.click(screen.getByRole("button", { name: messages.Import.confirm }));
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
     await waitFor(() =>
       // The per-row duplicate resolutions travel with every confirm (empty when there are none).
       expect(confirmImport).toHaveBeenCalledWith("imp1", [DRAFT], [], undefined, false, false, []),
@@ -83,7 +87,11 @@ describe("DraftReviewClient", () => {
     );
 
     // Click the global Confirm button (no rows selected).
-    fireEvent.click(screen.getByRole("button", { name: messages.Import.confirm }));
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
     await waitFor(() =>
       // Only the clean DRAFT reaches the API; the likelyDuplicate is excluded.
       // The per-row duplicate resolutions travel with every confirm (empty when there are none).
@@ -102,7 +110,11 @@ describe("DraftReviewClient", () => {
       .mockResolvedValueOnce({ confirmed: 1, transactions: [] });
     renderClient();
 
-    fireEvent.click(screen.getByRole("button", { name: messages.Import.confirm }));
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
 
     // The duplicate banner renders instead of the generic review error.
     const importAnyway = await screen.findByRole("button", {
@@ -136,7 +148,11 @@ describe("DraftReviewClient", () => {
 
   it("discards the import and returns to the import page", async () => {
     renderClient();
-    fireEvent.click(screen.getByRole("button", { name: messages.Import.discard }));
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.discard,
+      }),
+    );
     await waitFor(() => expect(discardImport).toHaveBeenCalledWith("imp1"));
     expect(push).toHaveBeenCalledWith("/transactions");
   });
@@ -166,7 +182,11 @@ describe("DraftReviewClient", () => {
     );
     renderClient();
 
-    fireEvent.click(screen.getByRole("button", { name: messages.Import.confirm }));
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
 
     // Duplicate banner lists the match with "Enrich existing" button.
     const enrichBtn = await screen.findByRole("button", {

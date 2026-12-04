@@ -448,6 +448,29 @@
         }
       ],
       "viewports": ["phone"]
+    },
+    {
+      "name": "import-review",
+      "path": "/en/transactions/import/9a047c37-6bb4-4199-b561-9eae052512b2",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "import-review-id",
+      "path": "/id/transactions/import/9a047c37-6bb4-4199-b561-9eae052512b2",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "import-review-selected",
+      "path": "/en/transactions/import/9a047c37-6bb4-4199-b561-9eae052512b2",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=checkbox[name=\"Select draft: AAPL\"] >> visible=true"
+        },
+        {
+          "waitFor": "role=button[name=\"Confirm selected\"] >> visible=true"
+        }
+      ]
     }
   ],
   "viewports": {
