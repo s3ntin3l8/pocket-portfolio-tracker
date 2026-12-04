@@ -37,7 +37,7 @@ updates:
       interval: "weekly"
 
   # The visual-kit image the screenshots and visual checks render in (visual/Dockerfile).
-  # Pinned to an exact release on purpose: the renderer is part of the baselines, so a
+  # Pinned to an exact release on purpose: the renderer is part of every rendered shot, so a
   # bump is a reviewed PR; on one, also re-read the Makefile's REPEAT_OK, which mirrors
   # the launcher's accepted range.
   - package-ecosystem: "docker"
