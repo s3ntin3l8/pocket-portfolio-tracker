@@ -1,209 +1,306 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
+import { AlertTriangle, ArrowLeftRight, Plus, SearchX } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
-import React from "react";
-import { useTranslations } from "next-intl";
-import { ChevronDown, Trash2, SearchX } from "lucide-react";
-import { LOW_CONFIDENCE_THRESHOLD, transferNeedsCostBasis } from "@portfolio/api-client";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { PortfolioPicker } from "@/components/portfolio-picker";
-import { cn } from "@/lib/utils";
-import type { ReviewDraft } from "./types";
-import type { ImportReviewGroup, ImportTargetPortfolio } from "./types";
-import { fmtQty, fmtAmt } from "./types";
 import { Checkbox } from "@/components/ui/checkbox";
-import { InfoTip } from "@/components/ui/tooltip";
+import { ROW_CHECKBOX } from "@/components/transactions-table/desktop";
+import { cn } from "@/lib/utils";
+import type { ImportDraft, ImportIssue, ReviewDraft } from "./types";
+import {
+  CostBasisInput,
+  FOCUS,
+  LABEL,
+  formatAmount,
+  formatDay,
+  formatQty,
+  isLowConfidence,
+  missingCostBasis,
+  useActionLabel,
+  useAssetClassLabel,
+  useMatchLabel,
+  wantsCostBasisInput,
+} from "./parts";
 
-function MobileDraftCard({
+/** The card grid: checkbox column, then header and value, name, facts, note, identifiers. */
+const CARD =
+  "relative grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-x-2.5 gap-y-0.5 rounded-strip border-t border-line py-3 pl-0.5 pr-2.5 [&.is-selected]:border-transparent [&.is-selected]:bg-card-2 [&.is-selected+*]:border-transparent";
+
+/** One labelled fact. */
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className={cn(LABEL, "text-micro")}>{label}</dt>
+      <dd className="tabular truncate">{children}</dd>
+    </div>
+  );
+}
+
+/** A flag on a card as one notice with its single action. */
+function Note({
+  warn = false,
+  icon,
+  title,
+  sub,
+  action,
+  selected,
+}: {
+  warn?: boolean;
+  icon: React.ReactNode;
+  title: string;
+  sub: string;
+  action?: React.ReactNode;
+  selected?: boolean;
+}) {
+  return (
+    <div
+      className={cn(
+        "relative z-10 col-span-2 col-start-2 mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2.5 gap-y-2 rounded-strip px-3 py-2.5 @2xl:grid-cols-[auto_minmax(0,1fr)_auto] @2xl:items-center",
+        selected ? "bg-card" : "bg-card-2",
+        warn && "shadow-[inset_0_0_0_1.5px_var(--foreground)]",
+      )}
+    >
+      <span aria-hidden className="flex pt-0.5 @2xl:pt-0 [&_svg]:size-4">
+        {icon}
+      </span>
+      <span className="flex min-w-0 flex-col text-body-sm">
+        <b className="text-body font-semibold">{title}</b>
+        <span className="text-muted-foreground">{sub}</span>
+      </span>
+      {action ? <span className="col-start-2 flex @2xl:col-start-3">{action}</span> : null}
+    </div>
+  );
+}
+
+function DraftCard({
   draft,
   selected,
   onToggle,
   onEdit,
-  onRemove,
-  showRemove,
+  onUpdate,
 }: {
   draft: ReviewDraft;
   selected: boolean;
   onToggle: (uid: string) => void;
   onEdit: (uid: string) => void;
-  onRemove: (uid: string) => void;
-  showRemove: boolean;
+  onUpdate?: (uid: string, patch: Partial<ImportDraft>) => void;
 }) {
   const t = useTranslations("Import");
-  const pct = (c: number) => t("confidence", { pct: Math.round(c * 100) });
-  const dateOf = (d: ReviewDraft) => d.executedAt.slice(0, 10);
-  const dupLabel = (d: ReviewDraft) => {
-    if (d.likelyDuplicate?.kind === "enrichment") {
-      return t("review.enrichment", {
-        source: d.likelyDuplicate.source ?? "—",
-        date: (d.likelyDuplicate.executedAt ?? "").slice(0, 10),
-      });
-    }
-    return t("review.duplicate", {
-      source: d.likelyDuplicate?.source ?? "—",
-      date: (d.likelyDuplicate?.executedAt ?? "").slice(0, 10),
-    });
-  };
+  const tc = useTranslations("Import.review.card");
+  const locale = useLocale();
+  const actionLabel = useActionLabel();
+  const classLabel = useAssetClassLabel();
+  const match = useMatchLabel();
+  const name = draft.name ?? "—";
+  const symbol = draft.ticker ?? name;
+  const day = formatDay(draft.executedAt, locale);
+  const low = isLowConfidence(draft);
+  const pct = Math.round(draft.confidence * 100);
+  const kind = draft.likelyDuplicate?.kind;
+
+  let note: React.ReactNode = null;
+  if (kind === "duplicate") {
+    note = (
+      <Note
+        icon={<ArrowLeftRight />}
+        title={t("review.duplicate", match(draft))}
+        sub={tc("duplicateSub")}
+        selected={selected}
+      />
+    );
+  } else if (kind === "enrichment") {
+    note = (
+      <Note
+        icon={<Plus />}
+        title={t("review.enrichment", match(draft))}
+        sub={tc("enrichSub")}
+        selected={selected}
+      />
+    );
+  } else if (wantsCostBasisInput(draft) && (missingCostBasis(draft) || onUpdate)) {
+    note = (
+      <Note
+        warn={missingCostBasis(draft)}
+        icon={<AlertTriangle className="text-warning" />}
+        title={t("review.needsCostBasis")}
+        sub={tc("costBasisSub")}
+        selected={selected}
+        action={
+          onUpdate ? (
+            <CostBasisInput
+              draft={draft}
+              onUpdate={onUpdate}
+              showCurrency
+              className="w-full @2xl:w-52"
+            />
+          ) : null
+        }
+      />
+    );
+  }
+
   return (
-    <div className="rounded-lg border border-border p-3">
-      <div className="flex items-start gap-2">
+    <li className={cn(CARD, selected && "is-selected")}>
+      <button
+        type="button"
+        onClick={() => onEdit(draft.uid)}
+        aria-label={tc("edit", { name: symbol, date: day })}
+        className={cn("absolute inset-0 z-0 cursor-pointer rounded-[inherit]", FOCUS)}
+      />
+      <span className="relative z-10 row-span-2 -mt-2.5 flex justify-center pt-2.5">
         <Checkbox
-          className="mt-1 size-4 shrink-0"
-          aria-label={t("review.selectRow")}
+          className={ROW_CHECKBOX}
+          aria-label={`${t("review.selectRow")}: ${symbol}`}
           checked={selected}
           onCheckedChange={() => onToggle(draft.uid)}
         />
-        <button
-          type="button"
-          className="min-w-0 flex-1 text-left"
-          onClick={() => onEdit(draft.uid)}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate font-medium">{draft.name ?? "—"}</span>
-            <Badge variant={draft.confidence >= LOW_CONFIDENCE_THRESHOLD ? "success" : "warning"}>
-              {pct(draft.confidence)}
-            </Badge>
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
-            <Badge variant="outline">{draft.assetClass}</Badge>
-            <Badge
-              variant={
-                draft.action === "sell" || draft.action === "withdrawal" ? "destructive" : "success"
-              }
-            >
-              {draft.action}
-            </Badge>
-            <span className="text-muted-foreground">{dateOf(draft)}</span>
-            {draft.isin && <span className="font-mono text-muted-foreground">{draft.isin}</span>}
-            {draft.wkn && <span className="font-mono text-muted-foreground">{draft.wkn}</span>}
-            {draft.likelyDuplicate && (
-              <Badge variant={draft.likelyDuplicate.kind === "enrichment" ? "default" : "warning"}>
-                {dupLabel(draft)}
-              </Badge>
-            )}
-            {transferNeedsCostBasis(draft) && (
-              <InfoTip label={t("review.needsCostBasisHint")} focusable>
-                <Badge variant="warning">{t("review.needsCostBasis")}</Badge>
-              </InfoTip>
-            )}
-          </div>
-          <div className="mt-1 tabular text-sm text-muted-foreground">
-            {fmtQty(draft.quantity)} × {fmtAmt(draft.price)} {draft.currency}
-            {draft.total && <span className="ml-2">= {fmtAmt(draft.total)}</span>}
-            {draft.fees && draft.fees !== "0" && (
-              <span className="ml-1">(+{fmtAmt(draft.fees)} fees)</span>
-            )}
-          </div>
-        </button>
-        {showRemove && (
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t("remove")}
-            onClick={() => onRemove(draft.uid)}
-          >
-            <Trash2 className="size-4" />
-          </Button>
+      </span>
+      <span className="pointer-events-none flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+        <span className="text-muted-foreground">{actionLabel(draft.action)}</span>
+        <b className="font-semibold">{symbol}</b>
+        {low ? (
+          <span className="inline-flex items-center gap-1 self-center rounded-pill px-2 text-body-sm font-semibold shadow-[inset_0_0_0_1.5px_var(--foreground)]">
+            <AlertTriangle aria-hidden className="size-3.5 text-warning" />
+            {t("confidence", { pct })}
+          </span>
+        ) : (
+          <span className="text-body-sm text-muted-foreground">
+            <span aria-hidden>{pct}%</span>
+            <span className="sr-only">{t("confidence", { pct })}</span>
+          </span>
         )}
-      </div>
-    </div>
+      </span>
+      <b className="tabular pointer-events-none whitespace-nowrap text-right font-medium">
+        {draft.total && !missingCostBasis(draft) ? (
+          <>
+            {formatAmount(draft.total, locale)}{" "}
+            <span className="text-body-sm font-normal text-muted-foreground">{draft.currency}</span>
+          </>
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        )}
+      </b>
+      <span className="pointer-events-none col-span-2 col-start-2 truncate text-muted-foreground">
+        {name}
+      </span>
+      <dl className="pointer-events-none col-span-2 col-start-2 mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] gap-x-4 gap-y-1.5 @2xl:grid-cols-4">
+        <Fact label={tc("date")}>{day}</Fact>
+        <Fact label={tc("qtyPrice")}>
+          {formatQty(draft.quantity, locale)} ×{" "}
+          {missingCostBasis(draft) ? "—" : formatAmount(draft.price, locale)}
+        </Fact>
+        <Fact label={t("fields.fees")}>{draft.fees ? formatAmount(draft.fees, locale) : "—"}</Fact>
+        <Fact label={t("review.columns.assetClass")}>{classLabel(draft.assetClass) || "—"}</Fact>
+      </dl>
+      {note}
+      {draft.isin || draft.wkn ? (
+        <span className="tabular pointer-events-none col-span-2 col-start-2 mt-1.5 truncate text-body-sm text-muted-foreground">
+          {[draft.isin, draft.wkn].filter(Boolean).join(" · ")}
+        </span>
+      ) : null}
+    </li>
   );
 }
 
-export interface MobileViewProps {
+function IssueCard({ issue, onMap }: { issue: ImportIssue; onMap?: (issue: ImportIssue) => void }) {
+  const t = useTranslations("Import");
+  const tc = useTranslations("Import.review.card");
+  const locale = useLocale();
+  const raw = issue.raw;
+  const name = raw?.name ?? issue.eventType ?? "—";
+  return (
+    <li className={cn(CARD, "opacity-90")}>
+      <span className="row-span-2 -mt-2.5 flex justify-center pt-2.5">
+        <Checkbox
+          className={cn(ROW_CHECKBOX, "opacity-40")}
+          disabled
+          aria-label={`${t("review.selectRow")}: ${name}`}
+          checked={false}
+        />
+      </span>
+      <b className="truncate font-semibold">{name}</b>
+      <span className="text-right text-muted-foreground">—</span>
+      <dl className="col-span-2 col-start-2 mt-2 grid grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] gap-x-4 gap-y-1.5 @2xl:grid-cols-4">
+        <Fact label={tc("date")}>{raw?.executedAt ? formatDay(raw.executedAt, locale) : "—"}</Fact>
+        <Fact label={tc("qtyPrice")}>
+          {raw?.shares != null ? formatQty(String(raw.shares), locale) : "—"} ×{" "}
+          {raw?.amount != null ? formatAmount(String(Math.abs(raw.amount)), locale) : "—"}
+        </Fact>
+        <Fact label={t("fields.fees")}>—</Fact>
+        <Fact label={t("review.columns.assetClass")}>—</Fact>
+      </dl>
+      <Note
+        warn
+        icon={<AlertTriangle className="text-warning" />}
+        title={t("review.issues.mapTitleShort")}
+        sub={tc("mappingSub")}
+        action={
+          onMap ? (
+            <Button variant="outline" onClick={() => onMap(issue)}>
+              {t("review.issues.map")}
+            </Button>
+          ) : null
+        }
+      />
+      {raw?.isin || raw?.wkn ? (
+        <span className="tabular col-span-2 col-start-2 mt-1.5 truncate text-body-sm text-muted-foreground">
+          {[raw?.isin, raw?.wkn].filter(Boolean).join(" · ")}
+        </span>
+      ) : null}
+    </li>
+  );
+}
+
+export interface DraftCardsProps {
   view: ReviewDraft[];
-  draftsLength: number;
-  isGrouped: boolean;
-  groups?: ImportReviewGroup[];
-  collapsed: Set<string>;
-  onToggleCollapse: (importId: string) => void;
-  portfolios?: ImportTargetPortfolio[];
-  portfolioByImport?: Map<string, string>;
-  onPortfolioChange?: (importId: string, portfolioId: string) => void;
+  visibleIssueRows: ImportIssue[];
   selected: Set<string>;
   onToggle: (uid: string) => void;
   onEdit: (uid: string) => void;
-  onRemove: (uid: string) => void;
+  onUpdate?: (uid: string, patch: Partial<ImportDraft>) => void;
+  onMapIssue?: (issue: ImportIssue) => void;
+  className?: string;
 }
 
-export function MobileView({
+/**
+ * The drafts as cards, below the table's width. Tapping a card opens the editor (a stretched
+ * button under the checkbox and the notice); a draft's flag is one notice with its single
+ * action (the cost-basis field, Map). Removing goes through the editor or the selection.
+ */
+export function DraftCards({
   view,
-  draftsLength,
-  isGrouped,
-  groups,
-  collapsed,
-  onToggleCollapse,
-  portfolios,
-  portfolioByImport,
-  onPortfolioChange,
+  visibleIssueRows,
   selected,
   onToggle,
   onEdit,
-  onRemove,
-}: MobileViewProps) {
+  onUpdate,
+  onMapIssue,
+  className,
+}: DraftCardsProps) {
   const t = useTranslations("Import");
+  if (view.length === 0 && visibleIssueRows.length === 0) {
+    return (
+      <div className={className}>
+        <EmptyState compact icon={SearchX} title={t("review.empty")} />
+      </div>
+    );
+  }
   return (
-    <div className="space-y-2 lg:hidden">
-      {isGrouped
-        ? groups!.map((g) => {
-            const isCollapsed = collapsed.has(g.importId);
-            const groupView = view.filter((d) => d.importId === g.importId);
-            return (
-              <React.Fragment key={g.importId}>
-                <div className="flex items-center gap-2 rounded-lg bg-muted/30 px-3 py-2">
-                  <button
-                    type="button"
-                    aria-label={isCollapsed ? t("group.expand") : t("group.collapse")}
-                    onClick={() => onToggleCollapse(g.importId)}
-                    className="flex flex-1 items-center gap-1.5 text-sm font-medium"
-                  >
-                    <ChevronDown
-                      className={cn(
-                        "size-4 shrink-0 transition-transform",
-                        isCollapsed && "-rotate-90",
-                      )}
-                    />
-                    <span className="truncate">{g.filename}</span>
-                    <span className="ml-1 text-xs text-muted-foreground">({groupView.length})</span>
-                  </button>
-                  {portfolios && portfolios.length > 1 && onPortfolioChange && (
-                    <PortfolioPicker
-                      ariaLabel={t("group.portfolio")}
-                      portfolios={portfolios}
-                      value={portfolioByImport?.get(g.importId) ?? portfolios[0]?.id ?? ""}
-                      onChange={(id) => onPortfolioChange(g.importId, id)}
-                      triggerClassName="h-7 w-auto text-xs"
-                    />
-                  )}
-                </div>
-                {!isCollapsed &&
-                  groupView.map((d) => (
-                    <MobileDraftCard
-                      key={d.uid}
-                      draft={d}
-                      selected={selected.has(d.uid)}
-                      onToggle={onToggle}
-                      onEdit={onEdit}
-                      onRemove={onRemove}
-                      showRemove={draftsLength > 1}
-                    />
-                  ))}
-              </React.Fragment>
-            );
-          })
-        : view.map((d) => (
-            <MobileDraftCard
-              key={d.uid}
-              draft={d}
-              selected={selected.has(d.uid)}
-              onToggle={onToggle}
-              onEdit={onEdit}
-              onRemove={onRemove}
-              showRemove={draftsLength > 1}
-            />
-          ))}
-      {view.length === 0 && <EmptyState compact icon={SearchX} title={t("review.empty")} />}
-    </div>
+    <ul aria-label={t("draftsTable")} className={className}>
+      {view.map((d) => (
+        <DraftCard
+          key={d.uid}
+          draft={d}
+          selected={selected.has(d.uid)}
+          onToggle={onToggle}
+          onEdit={onEdit}
+          onUpdate={onUpdate}
+        />
+      ))}
+      {visibleIssueRows.map((issue) => (
+        <IssueCard key={issue.eventId ?? issue.eventType} issue={issue} onMap={onMapIssue} />
+      ))}
+    </ul>
   );
 }

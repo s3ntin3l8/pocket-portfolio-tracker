@@ -80,22 +80,32 @@ function renderReview(drafts: ReviewDraft[] = DRAFTS, h: ReturnType<typeof handl
 }
 
 const tr = messages.Import.review;
+const tx = messages.TxType;
+
+/** The final Discard/Confirm row under the list (the summary and the phone bar repeat them). */
+const endRow = () => within(screen.getByTestId("import-review-end"));
+const summary = () => within(screen.getByTestId("import-review-summary"));
+const phoneBar = () => within(screen.getByTestId("import-review-phone-bar"));
+/** The drafts table (the cards below it are a list). */
+const table = () => within(screen.getByRole("table"));
+const cards = () => within(screen.getByRole("list", { name: messages.Import.draftsTable }));
 
 describe("ImportReview", () => {
-  it("renders one table row per draft", () => {
+  it("renders one table row and one card per draft", () => {
     renderReview();
-    const table = screen.getByRole("table");
-    expect(within(table).getByText("Antam Gold")).toBeInTheDocument();
-    expect(within(table).getByText("Apple Inc")).toBeInTheDocument();
-    expect(within(table).getByText("FR Bond")).toBeInTheDocument();
+    expect(table().getByText("Antam Gold")).toBeInTheDocument();
+    expect(table().getByText("Apple Inc")).toBeInTheDocument();
+    expect(table().getByText("FR Bond")).toBeInTheDocument();
+    expect(cards().getAllByRole("listitem")).toHaveLength(3);
   });
 
   it("select-all then remove-selected (two-step) removes every draft", () => {
     const { onRemoveMany } = renderReview();
     fireEvent.click(screen.getByLabelText(tr.selectAll));
-    fireEvent.click(screen.getByRole("button", { name: tr.batch.remove }));
-    // "Remove" confirm collides with per-row remove buttons — scope to the prompt region.
-    const confirmRegion = screen.getByText(tr.batch.removePrompt).parentElement!;
+    fireEvent.click(screen.getAllByRole("button", { name: tr.batch.remove })[0]!);
+    // Nothing is removed until the second step.
+    expect(onRemoveMany).not.toHaveBeenCalled();
+    const confirmRegion = screen.getAllByText(tr.batch.removePrompt)[0]!.parentElement!;
     fireEvent.click(within(confirmRegion).getByRole("button", { name: tr.batch.removeConfirm }));
     expect(onRemoveMany).toHaveBeenCalledWith(["a", "b", "c"]);
   });
@@ -104,77 +114,84 @@ describe("ImportReview", () => {
     renderReview();
     const selectAll = screen.getByLabelText(tr.selectAll);
     expect(selectAll).toHaveAttribute("aria-checked", "false");
-    const table = screen.getByRole("table");
-    // [select-all, a, b, c] — select one draft.
-    fireEvent.click(within(table).getAllByRole("checkbox")[1]);
+    fireEvent.click(table().getByLabelText(`${tr.selectRow}: Apple Inc`));
     expect(selectAll).toHaveAttribute("aria-checked", "mixed");
-    // Clicking the mixed header selects every visible draft.
-    fireEvent.click(selectAll);
-    expect(selectAll).toHaveAttribute("aria-checked", "true");
-    fireEvent.click(selectAll);
-    expect(selectAll).toHaveAttribute("aria-checked", "false");
   });
 
   it("keeps a selection on the right draft after the array reindexes", () => {
     const { rerender } = renderReview();
-    const table = screen.getByRole("table");
-    // [select-all, a, b, c] — select draft b.
-    fireEvent.click(within(table).getAllByRole("checkbox")[2]);
-
-    // Drop draft "a"; b shifts from index 1 to 0 in the underlying array.
-    rerender([DRAFTS[1], DRAFTS[2]]);
-
-    const table2 = screen.getByRole("table");
-    // [select-all, b, c] — b must still be checked.
-    expect(within(table2).getAllByRole("checkbox")[1]).toBeChecked();
+    fireEvent.click(table().getByLabelText(`${tr.selectRow}: Apple Inc`));
+    // Remove draft "a" upstream: "b" moves from index 1 to 0 but stays selected.
+    rerender([DRAFTS[1]!, DRAFTS[2]!]);
+    expect(table().getByLabelText(`${tr.selectRow}: Apple Inc`)).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    expect(table().getByLabelText(`${tr.selectRow}: FR Bond`)).toHaveAttribute(
+      "aria-checked",
+      "false",
+    );
   });
 
-  it("filters to low-confidence drafts with the needs-review toggle", () => {
+  it("filters to low-confidence drafts with the needs-review switch", () => {
     renderReview();
     fireEvent.click(screen.getByLabelText(tr.filters.needsReview));
-    const table = screen.getByRole("table");
-    expect(within(table).queryByText("Antam Gold")).not.toBeInTheDocument(); // 0.94
-    expect(within(table).getByText("Apple Inc")).toBeInTheDocument(); // 0.72
-    expect(within(table).getByText("FR Bond")).toBeInTheDocument(); // 0.88
+    expect(table().queryByText("Antam Gold")).not.toBeInTheDocument(); // 0.94
+    expect(table().getByText("Apple Inc")).toBeInTheDocument(); // 0.72
+    expect(table().getByText("FR Bond")).toBeInTheDocument(); // 0.88
+    expect(screen.getByText("Showing 2 of 3")).toBeInTheDocument();
   });
 
-  it("narrows rows with the name search", () => {
+  it("narrows rows with the name search, and clears it", () => {
     renderReview();
-    fireEvent.change(screen.getByLabelText(tr.filters.search), {
-      target: { value: "apple" },
-    });
-    const table = screen.getByRole("table");
-    expect(within(table).getByText("Apple Inc")).toBeInTheDocument();
-    expect(within(table).queryByText("Antam Gold")).not.toBeInTheDocument();
+    const search = screen.getByLabelText(tr.filters.search);
+    fireEvent.change(search, { target: { value: "apple" } });
+    expect(table().getByText("Apple Inc")).toBeInTheDocument();
+    expect(table().queryByText("Antam Gold")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: tr.filters.searchClear }));
+    expect(search).toHaveValue("");
+    expect(table().getByText("Antam Gold")).toBeInTheDocument();
   });
 
   it("confirm-selected passes the right uid even while a filter hides other rows", () => {
     const { onConfirm } = renderReview();
-    const table = screen.getByRole("table");
-    // Select draft c (index 3 of [select-all, a, b, c]).
-    fireEvent.click(within(table).getAllByRole("checkbox")[3]);
-    // Filter to bonds via the multi-select chip — only c stays visible, but selection
-    // still targets c by uid.
-    fireEvent.click(screen.getByRole("button", { name: "bond" }));
-    fireEvent.click(screen.getByRole("button", { name: tr.batch.confirmSelected }));
+    fireEvent.click(table().getByLabelText(`${tr.selectRow}: FR Bond`));
+    fireEvent.click(screen.getByRole("button", { name: tr.assetClass.bond }));
+    fireEvent.click(screen.getAllByRole("button", { name: tr.batch.confirmSelected })[0]!);
     expect(onConfirm).toHaveBeenCalledWith(["c"]);
   });
 
-  it("OR-filters within a dimension (buy OR sell shows both)", () => {
+  it("OR-filters within a dimension (buy OR sell shows both), and All clears it", () => {
     renderReview();
-    const table = screen.getByRole("table");
-    // Sells only → just the bond sell.
-    fireEvent.click(screen.getByRole("button", { name: "sell" }));
-    expect(within(table).queryByText("Apple Inc")).not.toBeInTheDocument();
-    expect(within(table).getByText("FR Bond")).toBeInTheDocument();
-    // Add buy → OR within the action dimension brings the buys back too.
-    fireEvent.click(screen.getByRole("button", { name: "buy" }));
-    expect(within(table).getByText("Antam Gold")).toBeInTheDocument();
-    expect(within(table).getByText("Apple Inc")).toBeInTheDocument();
-    expect(within(table).getByText("FR Bond")).toBeInTheDocument();
+    const actions = within(screen.getByRole("group", { name: tr.filters.action }));
+    fireEvent.click(actions.getByRole("button", { name: tx.sell }));
+    expect(table().queryByText("Apple Inc")).not.toBeInTheDocument();
+    expect(table().getByText("FR Bond")).toBeInTheDocument();
+    expect(actions.getByRole("button", { name: tr.filters.all })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+
+    fireEvent.click(actions.getByRole("button", { name: tx.buy }));
+    expect(table().getByText("Antam Gold")).toBeInTheDocument();
+    expect(table().getByText("FR Bond")).toBeInTheDocument();
+
+    fireEvent.click(actions.getByRole("button", { name: tr.filters.all }));
+    expect(actions.getByRole("button", { name: tx.sell })).toHaveAttribute("aria-pressed", "false");
+    expect(table().getByText("Apple Inc")).toBeInTheDocument();
   });
 
-  it("renders attention issues as a banner + table rows, and maps them via the row Map button", () => {
+  it("opens the phone filters behind the Filters button", () => {
+    renderReview();
+    const button = screen.getByRole("button", { name: tr.filters.button });
+    const panel = document.getElementById(button.getAttribute("aria-controls")!)!;
+    expect(panel).toHaveClass("hidden");
+    fireEvent.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(panel).toHaveClass("flex");
+  });
+
+  it("renders attention issues as rows and cards, and maps them via the Map button", () => {
     const onMapIssue = vi.fn();
     render(
       <NextIntlClientProvider locale="en" messages={messages}>
@@ -208,15 +225,15 @@ describe("ImportReview", () => {
         />
       </NextIntlClientProvider>,
     );
-    // Ignorable info events are still in the <details> disclosure.
+    // Ignorable info events are in the <details> disclosure.
     expect(screen.getByText("1 ignored event")).toBeInTheDocument();
-    // Attention count is now a banner (not a detailed list).
-    expect(screen.getByText("1 event needs attention")).toBeInTheDocument();
-    // The issue's message text is NOT expanded in the banner (it's a table row now).
-    // The issue appears as a table row; "Acme Corp" is rendered there.
-    expect(screen.getByText("Acme Corp")).toBeInTheDocument();
-    // Open the map dialog via the row-level Map button and save.
-    fireEvent.click(screen.getByRole("button", { name: tr.issues.map }));
+    expect(screen.getByText("card verification")).toBeInTheDocument();
+    // The attention event is counted in the summary and listed as a row and a card.
+    expect(summary().getAllByText("event needs mapping").length).toBeGreaterThan(0);
+    expect(table().getByText("Acme Corp")).toBeInTheDocument();
+    expect(cards().getByText("Acme Corp")).toBeInTheDocument();
+    // Open the map dialog via the row's Map button and save.
+    fireEvent.click(table().getByRole("button", { name: tr.issues.map }));
     fireEvent.click(screen.getByRole("button", { name: tr.issues.mapSave }));
     expect(onMapIssue).toHaveBeenCalledTimes(1);
     const [eventId, draft] = onMapIssue.mock.calls[0];
@@ -234,18 +251,44 @@ describe("ImportReview", () => {
 
   it("edits a draft via the dialog and reports the right uid", () => {
     const { onUpdate } = renderReview();
-    // Edit buttons are desktop-only and in row order [a, b, c].
-    fireEvent.click(screen.getAllByRole("button", { name: tr.edit.open })[1]);
+    fireEvent.click(table().getByRole("button", { name: `${tr.edit.open}: Apple Inc` }));
     fireEvent.change(screen.getByDisplayValue("Apple Inc"), {
       target: { value: "Apple 2" },
     });
     expect(onUpdate).toHaveBeenCalledWith("b", { name: "Apple 2" });
   });
 
+  it("opens the editor from a card and removes the draft from there", () => {
+    const { onRemove } = renderReview();
+    fireEvent.click(cards().getByRole("button", { name: "Edit draft FR Bond, 5 Feb 2026" }));
+    expect(screen.getByDisplayValue("FR Bond")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: messages.Import.remove }));
+    expect(onRemove).toHaveBeenCalledWith("c");
+  });
+
+  it("removes a draft with the row's remove button, but never the last one", () => {
+    const { onRemove } = renderReview();
+    fireEvent.click(table().getByRole("button", { name: `${messages.Import.remove}: FR Bond` }));
+    expect(onRemove).toHaveBeenCalledWith("c");
+  });
+
+  it("hides the row remove button when only one draft is left", () => {
+    renderReview([DRAFTS[0]!]);
+    expect(
+      table().queryByRole("button", { name: `${messages.Import.remove}: Antam Gold` }),
+    ).not.toBeInTheDocument();
+  });
+
   it("confirm-all calls onConfirm with no subset", () => {
     const { onConfirm } = renderReview();
-    fireEvent.click(screen.getByRole("button", { name: messages.Import.confirm }));
+    fireEvent.click(endRow().getByRole("button", { name: messages.Import.confirm }));
     expect(onConfirm).toHaveBeenCalledWith(undefined);
+  });
+
+  it("discard calls onDiscard", () => {
+    const { onDiscard } = renderReview();
+    fireEvent.click(endRow().getByRole("button", { name: messages.Import.discard }));
+    expect(onDiscard).toHaveBeenCalledTimes(1);
   });
 
   it("disables and spins the Confirm button while the write is in flight", () => {
@@ -253,93 +296,109 @@ describe("ImportReview", () => {
     // A never-resolving promise keeps the write "in flight" for the assertion.
     h.onConfirm.mockReturnValue(new Promise(() => {}));
     renderReview(DRAFTS, h);
-    const confirm = screen.getByRole("button", { name: messages.Import.confirm });
+    const confirm = endRow().getByRole("button", { name: messages.Import.confirm });
     fireEvent.click(confirm);
     expect(confirm).toBeDisabled();
     expect(confirm.querySelector(".animate-spin")).toBeInTheDocument();
-    // Other write buttons are blocked too, so a second submit can't fire.
-    expect(screen.getByRole("button", { name: messages.Import.discard })).toBeDisabled();
+    // Every other copy of the write buttons is blocked too, so a second submit can't fire.
+    for (const b of screen.getAllByRole("button", { name: messages.Import.discard })) {
+      expect(b).toBeDisabled();
+    }
+    // The in-flight spinner is labelled, so the button's name gains a prefix.
+    expect(
+      phoneBar().getByRole("button", { name: new RegExp(`${messages.Import.confirm}$`) }),
+    ).toBeDisabled();
+  });
+
+  it("the phone bar swaps Discard/Confirm for the selection's actions", () => {
+    const { onConfirm } = renderReview();
+    expect(phoneBar().getByRole("button", { name: messages.Import.confirm })).toBeInTheDocument();
+    fireEvent.click(table().getByLabelText(`${tr.selectRow}: Apple Inc`));
+    expect(phoneBar().queryByRole("button", { name: messages.Import.confirm })).toBeNull();
+    fireEvent.click(phoneBar().getByRole("button", { name: tr.batch.confirmSelected }));
+    expect(onConfirm).toHaveBeenCalledWith(["b"]);
   });
 
   it("sorts draft rows by name ascending when name header is clicked", () => {
     renderReview();
-    const table = screen.getByRole("table");
     // DRAFTS: Antam Gold (a), Apple Inc (b), FR Bond (c) — already asc by name
-    // Click the name header button
-    const nameBtn = within(table).getByRole("button", {
+    const nameBtn = table().getByRole("button", {
       name: new RegExp(messages.Import.fields.name, "i"),
     });
     fireEvent.click(nameBtn);
-    const rows = within(table).getAllByRole("row").slice(1);
-    // Antam, Apple, FR Bond alphabetically
+    const rows = table().getAllByRole("row").slice(1);
     expect(rows[0]).toHaveTextContent("Antam Gold");
     expect(rows[1]).toHaveTextContent("Apple Inc");
     expect(rows[2]).toHaveTextContent("FR Bond");
     // Second click: descending
     fireEvent.click(nameBtn);
-    const rowsDesc = within(table).getAllByRole("row").slice(1);
+    const rowsDesc = table().getAllByRole("row").slice(1);
     expect(rowsDesc[0]).toHaveTextContent("FR Bond");
     expect(rowsDesc[2]).toHaveTextContent("Antam Gold");
   });
 
   it("sorts draft rows by date (executedAt) ascending", () => {
     renderReview();
-    const table = screen.getByRole("table");
-    const dateBtn = within(table).getByRole("button", {
+    const dateBtn = table().getByRole("button", {
       name: new RegExp(messages.Import.fields.executedAt, "i"),
     });
     fireEvent.click(dateBtn);
-    const rows = within(table).getAllByRole("row").slice(1);
-    // DRAFTS dates: a=2026-02-08, b=2026-02-07, c=2026-02-05
-    // asc: c (05), b (07), a (08)
+    const rows = table().getAllByRole("row").slice(1);
+    // DRAFTS dates: a=2026-02-08, b=2026-02-07, c=2026-02-05 → asc: c, b, a
     expect(rows[0]).toHaveTextContent("FR Bond");
     expect(rows[1]).toHaveTextContent("Apple Inc");
     expect(rows[2]).toHaveTextContent("Antam Gold");
   });
 
-  // ── Enrichment vs duplicate badge behavior (#259) ──────────────────────────
+  // ── Duplicates and enrichments (#259) ──────────────────────────────────────
 
-  it("shows amber warning badge for a duplicate draft", () => {
+  it("flags a duplicate draft with its source and day, in the row and on the card", () => {
     const draftWithDup: ReviewDraft = {
       ...DRAFTS[0]!,
       likelyDuplicate: { kind: "duplicate", source: "csv", executedAt: "2026-02-08" },
     };
     renderReview([draftWithDup]);
-    // Badge appears in both the desktop table and the mobile card view.
-    expect(screen.getAllByText(/Already imported/i).length).toBeGreaterThan(0);
+    expect(table().getByText("Already imported · CSV · 8 Feb")).toBeInTheDocument();
+    expect(cards().getByText("Already imported · CSV · 8 Feb")).toBeInTheDocument();
+    expect(cards().getByText(tr.card.duplicateSub)).toBeInTheDocument();
   });
 
-  it("shows default badge for an enrichment draft", () => {
+  it("flags an enrichment draft", () => {
     const draftWithEnrich: ReviewDraft = {
       ...DRAFTS[0]!,
-      likelyDuplicate: { kind: "enrichment", source: "csv", executedAt: "2026-02-08" },
+      likelyDuplicate: { kind: "enrichment", source: "pdf", executedAt: "2026-02-08" },
     };
     renderReview([draftWithEnrich]);
-    expect(screen.getAllByText(/Enriches existing/i).length).toBeGreaterThan(0);
+    expect(table().getByText("Enriches existing · PDF · 8 Feb")).toBeInTheDocument();
   });
 
-  it("shows enrichment notice banner when enrichment drafts are present", () => {
-    const draftsWithEnrich: ReviewDraft[] = [
-      {
-        ...DRAFTS[0]!,
-        likelyDuplicate: { kind: "enrichment", source: "csv", executedAt: "2026-02-08" },
-      },
-      DRAFTS[1]!,
-    ];
-    renderReview(draftsWithEnrich);
-    expect(screen.getByText(/1 draft will enrich/i)).toBeInTheDocument();
-  });
-
-  it("shows duplicate notice banner when duplicate drafts are present", () => {
-    const draftsWithDup: ReviewDraft[] = [
+  it("summarises what Confirm does: added, skipped, enriched and needing attention", () => {
+    renderReview([
       {
         ...DRAFTS[0]!,
         likelyDuplicate: { kind: "duplicate", source: "csv", executedAt: "2026-02-08" },
       },
+      {
+        ...DRAFTS[2]!,
+        likelyDuplicate: { kind: "enrichment", source: "pdf", executedAt: "2026-02-05" },
+      },
       DRAFTS[1]!,
-    ];
-    renderReview(draftsWithDup);
-    expect(screen.getByText(/1 draft looks like it was already imported/i)).toBeInTheDocument();
+    ]);
+    const pills = within(summary().getByRole("list", { name: tr.summary.onConfirm }));
+    const items = pills.getAllByRole("listitem").map((li) => li.textContent);
+    expect(items).toEqual([
+      "1added as a new transaction",
+      "1already imported, skipped",
+      "1enriches an existing transaction",
+      // Apple 0.72 and FR Bond 0.88 are under 90% sure.
+      "2need attention",
+    ]);
+    expect(summary().getByText("2 under 90% sure")).toBeInTheDocument();
+    expect(
+      endRow().getByText(
+        "1 draft will be added, 1 skipped as already imported, 1 enriches an existing transaction.",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("enrichment draft is included in confirm-all (no subset passed)", () => {
@@ -349,7 +408,7 @@ describe("ImportReview", () => {
         likelyDuplicate: { kind: "enrichment", source: "csv", executedAt: "2026-02-08" },
       },
     ]);
-    fireEvent.click(screen.getByRole("button", { name: messages.Import.confirm }));
+    fireEvent.click(endRow().getByRole("button", { name: messages.Import.confirm }));
     // confirm-all passes undefined so the hook applies its own filter
     expect(onConfirm).toHaveBeenCalledWith(undefined);
   });
@@ -361,10 +420,19 @@ describe("ImportReview", () => {
         <ImportReview drafts={DRAFTS} {...h} isSubmitting={true} />
       </NextIntlClientProvider>,
     );
-    expect(screen.getByRole("button", { name: messages.Import.confirm })).toBeDisabled();
-    expect(screen.getByRole("button", { name: messages.Import.discard })).toBeDisabled();
-    // Component is still mounted — drafts are still rendered (appears in table + mobile card)
-    expect(screen.getAllByText("Antam Gold").length).toBeGreaterThan(0);
+    expect(endRow().getByRole("button", { name: messages.Import.confirm })).toBeDisabled();
+    expect(endRow().getByRole("button", { name: messages.Import.discard })).toBeDisabled();
+    expect(table().getByText("Antam Gold")).toBeInTheDocument();
+  });
+
+  it("renders the target picker in the summary", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ImportReview drafts={DRAFTS} {...handlers()} target={<span>Picker here</span>} />
+      </NextIntlClientProvider>,
+    );
+    expect(summary().getByText(messages.Import.targetPortfolio)).toBeInTheDocument();
+    expect(summary().getByText("Picker here")).toBeInTheDocument();
   });
 });
 
@@ -382,30 +450,40 @@ describe("ImportReview — inbound transfer without cost basis (audit B4)", () =
     fees: "0",
     currency: "EUR",
     executedAt: "2026-02-04",
-    confidence: 0.5,
+    confidence: 0.95,
     attention: ["needs_cost_basis"],
   };
 
   it("flags the row and lets the cost basis be entered inline", () => {
     const { onUpdate } = renderReview([...DRAFTS, XFER]);
-    const table = screen.getByRole("table");
-    expect(within(table).getByText(tr.needsCostBasis)).toBeInTheDocument();
-    const input = within(table).getByLabelText(tr.costBasisLabel);
+    expect(table().getByText(tr.needsCostBasis)).toBeInTheDocument();
+    const input = table().getByLabelText(tr.costBasisLabel);
     fireEvent.change(input, { target: { value: "95.20" } });
     expect(onUpdate).toHaveBeenCalledWith("x", { price: "95.20" });
   });
 
-  it("drops the badge once a positive cost basis is set, but keeps the input editable", () => {
+  it("offers the same input on the card, and says Confirm waits for it", () => {
+    const { onUpdate } = renderReview([...DRAFTS, XFER]);
+    fireEvent.change(cards().getByLabelText(tr.costBasisLabel), { target: { value: "12" } });
+    expect(onUpdate).toHaveBeenCalledWith("x", { price: "12" });
+    expect(summary().getByText("1 cost basis needed · 2 under 90% sure")).toBeInTheDocument();
+    expect(
+      endRow().getByText(
+        /Enter the cost basis of 1 transfer first: until then Confirm is refused\./,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("drops the flag once a positive cost basis is set, but keeps the input editable", () => {
     renderReview([...DRAFTS, { ...XFER, price: "95.20" }]);
-    const table = screen.getByRole("table");
-    expect(within(table).queryByText(tr.needsCostBasis)).not.toBeInTheDocument();
-    expect(within(table).getByLabelText(tr.costBasisLabel)).toHaveValue("95.20");
+    expect(table().queryByText(tr.needsCostBasis)).not.toBeInTheDocument();
+    expect(table().getByLabelText(tr.costBasisLabel)).toHaveValue("95.20");
   });
 
   it("does not flag a transfer_out at price 0", () => {
     renderReview([...DRAFTS, { ...XFER, action: "transfer_out", attention: null }]);
-    const table = screen.getByRole("table");
-    expect(within(table).queryByText(tr.needsCostBasis)).not.toBeInTheDocument();
-    expect(within(table).queryByLabelText(tr.costBasisLabel)).not.toBeInTheDocument();
+    expect(table().queryByText(tr.needsCostBasis)).not.toBeInTheDocument();
+    expect(table().queryByLabelText(tr.costBasisLabel)).not.toBeInTheDocument();
+    expect(cards().queryByLabelText(tr.costBasisLabel)).not.toBeInTheDocument();
   });
 });

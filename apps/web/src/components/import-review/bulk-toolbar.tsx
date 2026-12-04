@@ -1,9 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { cn } from "@/lib/utils";
 
 export interface BulkToolbarProps {
   selectedCount: number;
@@ -14,8 +14,13 @@ export interface BulkToolbarProps {
   onRequestConfirm: () => void;
   onCancelConfirm: () => void;
   onRemoveConfirm: () => void;
+  className?: string;
 }
 
+/**
+ * Confirm or remove the selected drafts. Removing asks once more. On a phone the same buttons
+ * sit in the bar at the bottom of the screen instead (see `PhoneBar`).
+ */
 export function BulkToolbar({
   selectedCount,
   busy,
@@ -25,36 +30,67 @@ export function BulkToolbar({
   onRequestConfirm,
   onCancelConfirm,
   onRemoveConfirm,
+  className,
 }: BulkToolbarProps) {
-  const t = useTranslations("Import");
+  const t = useTranslations("Import.review.batch");
   if (selectedCount === 0) return null;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card/60 px-4 py-2 text-sm">
-      <span className="text-muted-foreground">
-        {t("review.batch.selected", { count: selectedCount })}
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-2 rounded-box bg-card-2 py-1.5 pl-4 pr-1.5 @2xl:rounded-pill",
+        className,
+      )}
+    >
+      <span className="mr-auto text-body-sm font-semibold">
+        {t("selected", { count: selectedCount })}
       </span>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" disabled={busy} onClick={onConfirmSelected}>
-          {pending === "confirmSelected" && <Spinner size="xs" />}
-          {t("review.batch.confirmSelected")}
-        </Button>
-        {confirming ? (
-          <span className="flex items-center gap-2">
-            <span className="text-muted-foreground">{t("review.batch.removePrompt")}</span>
-            <Button size="sm" variant="destructive" onClick={onRemoveConfirm}>
-              {t("review.batch.removeConfirm")}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={onCancelConfirm}>
-              {t("review.batch.cancel")}
-            </Button>
-          </span>
-        ) : (
-          <Button size="sm" variant="destructive" onClick={onRequestConfirm}>
-            <Trash2 className="size-3.5" />
-            {t("review.batch.remove")}
-          </Button>
-        )}
-      </div>
+      <SelectionActions
+        busy={busy}
+        pending={pending}
+        onConfirmSelected={onConfirmSelected}
+        confirming={confirming}
+        onRequestConfirm={onRequestConfirm}
+        onCancelConfirm={onCancelConfirm}
+        onRemoveConfirm={onRemoveConfirm}
+      />
     </div>
+  );
+}
+
+/** The selection's buttons, shared by the toolbar and the phone bar. */
+export function SelectionActions({
+  busy,
+  pending,
+  onConfirmSelected,
+  confirming,
+  onRequestConfirm,
+  onCancelConfirm,
+  onRemoveConfirm,
+  buttonClassName,
+}: Omit<BulkToolbarProps, "selectedCount" | "className"> & { buttonClassName?: string }) {
+  const t = useTranslations("Import.review.batch");
+  if (confirming) {
+    return (
+      <span className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
+        <span className="text-body-sm text-muted-foreground">{t("removePrompt")}</span>
+        <Button variant="destructive" onClick={onRemoveConfirm} className={buttonClassName}>
+          {t("removeConfirm")}
+        </Button>
+        <Button variant="outline" onClick={onCancelConfirm} className={buttonClassName}>
+          {t("cancel")}
+        </Button>
+      </span>
+    );
+  }
+  return (
+    <>
+      <Button variant="outline" onClick={onRequestConfirm} className={buttonClassName}>
+        {t("remove")}
+      </Button>
+      <Button disabled={busy} onClick={onConfirmSelected} className={buttonClassName}>
+        {pending === "confirmSelected" && <Spinner size="xs" />}
+        {t("confirmSelected")}
+      </Button>
+    </>
   );
 }

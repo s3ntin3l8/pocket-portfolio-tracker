@@ -905,7 +905,9 @@
         "needsReview": "Needs review",
         "search": "Search by name…",
         "showing": "Showing {shown} of {total}",
-        "clear": "Clear filters"
+        "clear": "Clear filters",
+        "button": "Filters",
+        "searchClear": "Clear search"
       },
       "batch": {
         "selected": "{count, plural, one {# selected} other {# selected}}",
@@ -925,7 +927,9 @@
       "columns": {
         "confidence": "Confidence",
         "assetClass": "Class",
-        "action": "Action"
+        "action": "Action",
+        "isinWkn": "ISIN · WKN",
+        "currency": "Ccy"
       },
       "issues": {
         "attention": "{count, plural, one {# event needs attention} other {# events need attention}}",
@@ -933,13 +937,50 @@
         "map": "Map",
         "mapTitle": "Map this event to a transaction",
         "mapSave": "Add to drafts",
-        "attentionHint": "see table rows below (needs review filter)"
+        "flag": "Needs mapping · not a draft yet",
+        "mapTitleShort": "Needs mapping",
+        "ignoredHint": "lines the parser could not read"
       },
       "empty": "No drafts match your filters.",
       "duplicate": "Already imported · {source} · {date}",
-      "duplicateNotice": "{count, plural, one {# draft looks like it was already imported} other {# drafts look like they were already imported}} and won't be added by Confirm. To add one anyway, select it and use \"Confirm selected\".",
       "enrichment": "Enriches existing · {source} · {date}",
-      "enrichmentNotice": "{count, plural, one {# draft will enrich} other {# drafts will enrich}} an existing transaction with additional details (document, tax info) — applied automatically on Confirm."
+      "assetClass": {
+        "equity": "Stock",
+        "etf": "ETF",
+        "gold": "Gold",
+        "bond": "Bond",
+        "mutual_fund": "Mutual fund",
+        "crypto": "Crypto",
+        "derivative": "Derivative",
+        "cash": "Cash"
+      },
+      "card": {
+        "edit": "Edit draft {name}, {date}",
+        "date": "Date",
+        "qtyPrice": "Qty × price",
+        "duplicateSub": "Skipped on Confirm.",
+        "enrichSub": "Adds the document and tax info to it.",
+        "costBasisSub": "Enter what you paid per share, or a later sale counts all proceeds as gain.",
+        "mappingSub": "Not a draft until you map it to an instrument."
+      },
+      "summary": {
+        "drafts": "Drafts",
+        "onConfirm": "What happens on Confirm",
+        "added": "{count, plural, one {added as a new transaction} other {added as new transactions}}",
+        "skipped": "already imported, skipped",
+        "skippedNote": "To add one anyway, select it and use \"Confirm selected\".",
+        "enrich": "{count, plural, one {enriches an existing transaction} other {enrich existing transactions}}",
+        "enrichNote": "Adds the document and tax info, applied automatically.",
+        "attention": "{count, plural, one {needs attention} other {need attention}}",
+        "costBasisCount": "{count} cost basis needed",
+        "lowCount": "{count} under {pct}% sure",
+        "mapping": "{count, plural, one {event needs mapping} other {events need mapping}}",
+        "mappingNote": "Not a draft until you map it.",
+        "sentenceAdded": "{count, plural, one {# draft will be added} other {# drafts will be added}}",
+        "sentenceSkipped": "{count} skipped as already imported",
+        "sentenceEnrich": "{count, plural, one {# enriches an existing transaction} other {# enrich existing transactions}}",
+        "sentenceCostBasis": "{count, plural, one {Enter the cost basis of # transfer first: until then Confirm is refused.} other {Enter the cost basis of # transfers first: until then Confirm is refused.}}"
+      }
     },
     "accountMismatch": {
       "otherPortfolio": "This file (account {account}) looks like it belongs to \"{portfolio}\". Import into the selected portfolio anyway?",

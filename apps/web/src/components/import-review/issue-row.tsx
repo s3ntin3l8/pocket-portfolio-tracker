@@ -1,13 +1,15 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { AlertTriangle } from "lucide-react";
 import { TableCell } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { ImportIssue } from "./types";
-import { fmtQty, fmtAmt } from "./types";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ROW_CHECKBOX } from "@/components/transactions-table/desktop";
+import type { ImportIssue } from "./types";
+import { formatAmount, formatQty } from "./parts";
 
+/** An event the parser could not turn into a draft: dimmed, unselectable, with its Map button. */
 export function IssueRow({
   issue,
   onMap,
@@ -16,48 +18,55 @@ export function IssueRow({
   onMap?: (issue: ImportIssue) => void;
 }) {
   const t = useTranslations("Import");
-  const pct = (c: number) => t("confidence", { pct: Math.round(c * 100) });
+  const locale = useLocale();
+  const raw = issue.raw;
+  const name = raw?.name ?? issue.eventType ?? "—";
+  const dim = "text-muted-foreground";
   return (
     <>
-      <TableCell>
+      <TableCell className="pr-0">
         <Checkbox
-          className="size-4 opacity-40"
+          className={`${ROW_CHECKBOX} opacity-40`}
           disabled
-          aria-label={t("review.selectRow")}
+          aria-label={`${t("review.selectRow")}: ${name}`}
           checked={false}
         />
       </TableCell>
-      <TableCell>
-        <Badge variant="warning">{pct(0)}</Badge>
+      <TableCell className={dim}>—</TableCell>
+      <TableCell className={dim}>—</TableCell>
+      <TableCell className={dim}>—</TableCell>
+      <TableCell className="min-w-56">
+        <div className="flex min-w-0 flex-col">
+          <span className="truncate text-muted-foreground">{name}</span>
+          <span className="inline-flex items-center gap-1.5 text-body-sm font-medium text-foreground">
+            <AlertTriangle aria-hidden className="size-3.5 shrink-0 text-warning" />
+            {t("review.issues.flag")}
+          </span>
+        </div>
       </TableCell>
-      <TableCell>
-        <Badge variant="outline">—</Badge>
-      </TableCell>
-      <TableCell>
-        <Badge variant="outline">—</Badge>
-      </TableCell>
-      <TableCell className="font-medium">{issue.raw?.name ?? issue.eventType ?? "—"}</TableCell>
-      <TableCell className="tabular text-xs text-muted-foreground">
-        {issue.raw?.isin ?? "—"}
-      </TableCell>
-      <TableCell className="tabular text-xs text-muted-foreground">
-        {issue.raw?.wkn ?? "—"}
+      <TableCell className="tabular whitespace-nowrap text-body-sm text-muted-foreground">
+        <span className="block">{raw?.isin ?? "—"}</span>
+        <span className="block">{raw?.wkn ?? "—"}</span>
       </TableCell>
       <TableCell className="tabular whitespace-nowrap text-muted-foreground">
-        {issue.raw?.executedAt?.slice(0, 10) ?? "—"}
+        {raw?.executedAt?.slice(0, 10) ?? "—"}
       </TableCell>
-      <TableCell numeric className="text-muted-foreground">
-        {issue.raw?.shares != null ? fmtQty(String(issue.raw.shares)) : "—"}
+      <TableCell numeric className="whitespace-nowrap text-muted-foreground">
+        {raw?.shares != null ? formatQty(String(raw.shares), locale) : "—"}
       </TableCell>
-      <TableCell numeric className="text-muted-foreground">
-        {issue.raw?.amount != null ? fmtAmt(String(Math.abs(issue.raw.amount))) : "—"}
+      <TableCell numeric className="whitespace-nowrap text-muted-foreground">
+        {raw?.amount != null ? formatAmount(String(Math.abs(raw.amount)), locale) : "—"}
       </TableCell>
-      <TableCell />
-      <TableCell />
-      <TableCell className="text-xs text-muted-foreground">{issue.raw?.currency ?? "—"}</TableCell>
+      <TableCell numeric className={dim}>
+        —
+      </TableCell>
+      <TableCell numeric className={dim}>
+        —
+      </TableCell>
+      <TableCell className="text-body-sm text-muted-foreground">{raw?.currency ?? "—"}</TableCell>
       <TableCell className="text-right">
         {onMap && (
-          <Button size="sm" variant="secondary" onClick={() => onMap(issue)}>
+          <Button variant="outline" onClick={() => onMap(issue)}>
             {t("review.issues.map")}
           </Button>
         )}
