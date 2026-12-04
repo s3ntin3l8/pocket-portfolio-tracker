@@ -37,7 +37,6 @@ import { HouseholdTotalBox } from "../src/components/holdings/household-total-bo
 import { PeopleBox } from "../src/components/holdings/people-box";
 import { RankedDepotsBox } from "../src/components/holdings/ranked-depots-box";
 import { ShareListBox } from "../src/components/holdings/share-list-box";
-import { HoldingsMapSlot } from "../src/components/holdings/holdings-map-slot";
 import { AttentionRow } from "../src/components/holdings/needs-attention";
 
 const wrap = (node: React.ReactNode, locale: "en" | "id" = "en") =>
@@ -258,17 +257,6 @@ describe("ShareListBox at cost", () => {
     );
     expect(screen.getByText("€500.00 of it valued at cost")).toBeInTheDocument();
     expect(screen.getAllByText(/valued at cost/)).toHaveLength(1);
-  });
-});
-
-describe("HoldingsMapSlot", () => {
-  it("holds the map's place under its heading, in both languages", () => {
-    const { unmount } = wrap(<HoldingsMapSlot />);
-    expect(screen.getByRole("region", { name: "Holdings map" })).toBeInTheDocument();
-    expect(screen.getByTestId("holdings-map-placeholder")).toBeInTheDocument();
-    unmount();
-    wrap(<HoldingsMapSlot />, "id");
-    expect(screen.getByRole("region", { name: "Peta kepemilikan" })).toBeInTheDocument();
   });
 });
 

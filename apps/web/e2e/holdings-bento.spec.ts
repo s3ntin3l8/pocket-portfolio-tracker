@@ -92,12 +92,15 @@ async function bentoProblems(page: Page): Promise<string[]> {
       return r.left >= b.left - 1 && r.right <= b.right + 1;
     };
 
-    // Box headings and controls: one line, never clipped.
+    // Box headings and controls: one line, never clipped. A holdings map cell is a button whose
+    // text stacks over several lines by design (and is clipped to the cell): not a label.
     const labels = [
       ...main.querySelectorAll("section h2"),
       ...main.querySelectorAll("section button"),
       ...main.querySelectorAll("section a[class*='min-h-hit'][class*='rounded-pill']"),
-    ].filter(visible);
+    ]
+      .filter(visible)
+      .filter((el) => !el.matches("[data-cell-id]"));
     for (const el of labels) {
       if (wraps(el)) problems.push(`label wraps: ${name(el)}`);
       if (clipped(el) && !el.classList.contains("truncate"))

@@ -89,15 +89,14 @@ export function depotCodeLegend(all: readonly DepotCodePortfolio[]): DepotCodeLe
 
 /**
  * The three blocks of `portfolio`'s code among `allPortfolios` (which should include it; if it
- * does not, it is counted as one of them).
+ * does not, it is counted as one of them). When the list's entry with the same id differs (a
+ * stale list), `portfolio` replaces it, so its own owner and country always have a block.
  */
 export function depotCode(
   portfolio: DepotCodePortfolio,
   allPortfolios: readonly DepotCodePortfolio[],
 ): DepotCode {
-  const all = allPortfolios.some((p) => p.id === portfolio.id)
-    ? allPortfolios
-    : [...allPortfolios, portfolio];
+  const all = [...allPortfolios.filter((p) => p.id !== portfolio.id), portfolio];
   const legend = depotCodeLegend(all);
   const owner = legend.owners.find((o) => o.key === portfolio.accountHolderId)!.token;
   const country = legend.countries.find((c) => c.key === portfolio.country)!.token;

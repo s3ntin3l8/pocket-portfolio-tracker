@@ -321,7 +321,8 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   `getRawScope` (`lib/server-api/_shared.ts`) prefers it over the `pf` cookie (default for
   scope-less URLs, still written by the switcher). Internal links that should keep scope use
   `ScopeLink`/`withScope`. The hero chart range (`?range=`) and the Income year filter
-  (`?year=`) are shallow `history.replaceState` writes (`lib/url-state.ts`); the Tax year
+  (`?year=`) and the holdings map's Group and Colour switches (`?view=`, `?basis=`) are shallow
+  `history.replaceState` writes (`lib/url-state.ts`); the Tax year
   (`PeriodSelect`) is a `router.replace`. Scope changes `router.push`; range/period never add
   history entries. The URL is the source of truth; the `pf` cookie is the fallback for
   scope-less URLs only (written on a switcher click, not on a deep link). The `(app)` layout (scope picker props) is not re-rendered by a

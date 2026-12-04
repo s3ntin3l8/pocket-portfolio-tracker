@@ -21,6 +21,63 @@
       "tags": ["presentation", "check", "audit"]
     },
     {
+      "name": "holdings-map-person",
+      "path": "/en/holdings?view=person&basis=day",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-map-id",
+      "path": "/id/holdings?view=type",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-map-zoom",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=/^Interactive Brokers, .*zoom in/]"
+        },
+        {
+          "waitFor": "role=button[name=/^All, Interactive Brokers, /]"
+        }
+      ]
+    },
+    {
+      "name": "holdings-map-pinned",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=/^NVDA, /]"
+        },
+        {
+          "waitFor": "role=link[name=\"Open position\"]"
+        }
+      ],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "holdings-map-card",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=/^Interactive Brokers, .*zoom in/]"
+        },
+        {
+          "waitFor": "role=button[name=/^All, Interactive Brokers, /]"
+        },
+        {
+          "click": "role=button[name=/^NVDA, /]"
+        },
+        {
+          "waitFor": "[data-testid=map-card]"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
       "name": "activity",
       "path": "/en/transactions",
       "tags": ["presentation", "check", "audit"]
