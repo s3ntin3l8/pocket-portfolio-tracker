@@ -44,6 +44,25 @@ describe("HeroGlanceCard", () => {
     expect(screen.getByText(/IDR\s*1,050,000/)).toBeInTheDocument();
   });
 
+  it("drops the total and the at-cost link under a plain heading when the page prints them", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <HeroGlanceCard
+          netWorth="1050000"
+          currency="IDR"
+          initialHistory={initialWithBenchmark}
+          initialRange="1m"
+          atCostCount={2}
+          showTotal={false}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByRole("heading", { name: "Value over time" })).toBeInTheDocument();
+    expect(screen.queryByText("Total portfolio value")).toBeNull();
+    expect(screen.queryByText(/IDR\s*1,050,000/)).toBeNull();
+    expect(screen.queryByRole("link", { name: /at cost/i })).toBeNull();
+  });
+
   it("shows an at-cost count that links to the filtered Holdings list (audit G3)", () => {
     render(
       <NextIntlClientProvider locale="en" messages={messages}>

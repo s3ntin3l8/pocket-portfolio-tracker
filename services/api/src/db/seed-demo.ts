@@ -26,6 +26,19 @@ import { valuePortfolio } from "../services/valuation.js";
 import { boundaryFlowsAt, fxAtFlowDates } from "../routes/transactions/shared/flows.js";
 
 /**
+ * A demo row's id, derived from the seed's own email and the row's name instead of a random
+ * UUID, so the same demo always gets the same ids. The web orders depots and their owners by id
+ * to assign depot codes (`apps/web/src/lib/holdings-map/depot-code.ts`): with random ids every
+ * fresh demo coloured them differently, and the visual check saw that as a change. Shaped as a
+ * version-4 UUID.
+ */
+function demoId(...parts: string[]): string {
+  const h = createHash("sha256").update(parts.join("\u0000")).digest("hex");
+  const variant = ((parseInt(h[16]!, 16) & 3) | 8).toString(16);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+/**
  * Rich demo dataset for the screenshot pipeline (see `visual/` at the repo root, and the plan doc `.claude/plans/can-we-make-some-distributed-seal.md`).
  * Distinct from `seed.ts` (a single near-empty admin user for a fresh dev DB) — this
  * seeds a full portfolio/transaction/price graph spanning every asset class so every
@@ -274,29 +287,6 @@ export function demoBenchmarkWalk(args: {
 
 // --- seed ------------------------------------------------------------------
 
-/**
- * Stable ids for the demo's account holders and portfolios. Depot codes (DESIGN.md "Depot code")
- * are assigned in portfolio-id order, so random ids would recolour every code on each demo boot
- * and make the visual check non-deterministic. Each id is derived from the seed email and a key,
- * so the same demo always gets the same ids while a second seeded email (`SEED_DEMO_EMAIL`) in
- * the same database gets its own. The seed deletes its user before inserting.
- */
-function demoId(key: string): string {
-  const h = createHash("sha256").update(`${SEED_EMAIL}:${key}`).digest("hex");
-  // Shaped as a version-4 UUID (version and variant bits set) so it passes uuid validation.
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
-}
-
-const DEMO_IDS = {
-  self: demoId("holder:self"),
-  child: demoId("holder:child"),
-  idx: demoId("portfolio:idx"),
-  tr: demoId("portfolio:tr"),
-  gold: demoId("portfolio:gold"),
-  mf: demoId("portfolio:mf"),
-  cash: demoId("portfolio:cash"),
-};
-
 export async function seedDemo(patOutPath?: string): Promise<void> {
   const db = getDb();
 
@@ -358,7 +348,6 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     .insert(accountHolders)
     .values([
       {
-        id: DEMO_IDS.self,
         userId: user.id,
         // Deliberately generic/fictional — this name renders directly in captured
         // screenshots (e.g. the Tax screen's "{holder} — {year}" header), which land
@@ -374,7 +363,6 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         taxResidence: "DE",
       },
       {
-        id: DEMO_IDS.child,
         userId: user.id,
         name: "Sample Child",
         type: "child",
@@ -382,6 +370,12 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       },
     ])
     .returning();
+  // Stable ids (see demoId): re-keyed before anything references them.
+  for (const holder of [self, child]) {
+    const id = demoId(SEED_EMAIL, "account-holder", holder.name);
+    await db.update(accountHolders).set({ id }).where(eq(accountHolders.id, holder.id));
+    holder.id = id;
+  }
 
   // --- Portfolios ------------------------------------------------------------
 
@@ -389,7 +383,6 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     .insert(portfolios)
     .values([
       {
-        id: DEMO_IDS.idx,
         userId: user.id,
         name: "Stockbit — IDX Equities",
         baseCurrency: "IDR",
@@ -399,7 +392,6 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         cashCounted: false,
       },
       {
-        id: DEMO_IDS.tr,
         userId: user.id,
         name: "Trade Republic",
         baseCurrency: "EUR",
@@ -411,7 +403,6 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         taxAllowanceAnnual: "1000",
       },
       {
-        id: DEMO_IDS.gold,
         userId: user.id,
         name: "Pegadaian Gold",
         baseCurrency: "IDR",
@@ -421,7 +412,6 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         cashCounted: false,
       },
       {
-        id: DEMO_IDS.mf,
         userId: user.id,
         name: "Bibit Reksa Dana",
         baseCurrency: "IDR",
@@ -431,7 +421,6 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         cashCounted: false,
       },
       {
-        id: DEMO_IDS.cash,
         userId: user.id,
         name: "DKB Tagesgeld",
         baseCurrency: "EUR",
@@ -443,6 +432,12 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       },
     ])
     .returning();
+  // Stable ids (see demoId): re-keyed before anything references them.
+  for (const p of [idPortfolio, trPortfolio, goldPortfolio, mfPortfolio, cashPortfolio]) {
+    const id = demoId(SEED_EMAIL, "portfolio", p.name);
+    await db.update(portfolios).set({ id }).where(eq(portfolios.id, p.id));
+    p.id = id;
+  }
 
   // An expired Trade Republic login bound to the TR depot, so Holdings shows the renew banner
   // (visual scene `holdings-tr-expired`). The credentials are placeholders: nothing decrypts

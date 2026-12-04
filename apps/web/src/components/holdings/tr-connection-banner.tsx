@@ -15,31 +15,35 @@ import {
 } from "@/components/ui/dialog";
 import { TrConnectFlow } from "@/components/tr-connect-flow";
 import { useApiClient } from "@/lib/api";
+import { cn } from "@/lib/utils";
+import { trRenewState } from "@/lib/tr-renew";
 
 /**
  * Holdings-page notice that the Trade Republic sync stopped because the login expired (or
  * the last sync failed), with a one-tap Renew. Renders nothing for a working, absent or
  * mid-pairing connection. The renew itself is `TrConnectFlow`'s: it reuses the saved
  * credentials, so the user only confirms in the Trade Republic app.
+ *
+ * Three looks, one behaviour: `banner` (a full-width notice), `row` (a row of the Holdings
+ * "Needs attention" box) and `strip` (the phone's alert strip at the top of the page). Neutral
+ * surfaces only: colour is reserved for gains and the depot code (DESIGN.md "The Two Jobs Rule").
  */
-export function TrConnectionBanner({ connection }: { connection: TrConnection | null }) {
+export function TrConnectionBanner({
+  connection,
+  variant = "banner",
+  className,
+}: {
+  connection: TrConnection | null;
+  variant?: "banner" | "row" | "strip";
+  className?: string;
+}) {
   const t = useTranslations("TradeRepublic");
   const api = useApiClient();
   const router = useRouter();
   const [open, setOpen] = useState(false);
 
-  if (!connection || !connection.portfolioId) return null;
-  // A renew the user walked away from leaves `awaiting_2fa` with no pairing behind it. The
-  // server reaps that to `expired` within the hour; until then treat it as expired here so the
-  // prompt never disappears. A first setup (no sync and no error left behind) is not a renew.
-  const abandoned =
-    connection.status === "awaiting_2fa" &&
-    connection.pairingMethod === null &&
-    (connection.lastSyncAt !== null || connection.lastError !== null);
-  if (connection.status !== "expired" && connection.status !== "error" && !abandoned) return null;
-  const flowConnection: TrConnection = abandoned
-    ? { ...connection, status: "expired" }
-    : connection;
+  const flowConnection = trRenewState(connection);
+  if (!connection || !flowConnection || !connection.portfolioId) return null;
 
   const showExpiredCopy = connection.status !== "error";
 
@@ -63,16 +67,24 @@ export function TrConnectionBanner({ connection }: { connection: TrConnection | 
     <>
       <div
         role="status"
-        className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-warning/40 bg-warning/10 px-3 py-2.5 text-sm text-warn-strong"
+        className={cn(
+          variant === "row"
+            ? "flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2"
+            : "flex items-center gap-3 rounded-box bg-card py-2 pl-4 pr-2 shadow-[inset_0_0_0_1px_var(--line-strong)]",
+          variant === "banner" && "flex-wrap",
+          className,
+        )}
       >
-        <AlertTriangle className="size-4 shrink-0" aria-hidden />
-        <span className="min-w-0 flex-1">
-          <span className="font-semibold">
+        {variant === "banner" && <AlertTriangle className="size-4 shrink-0" aria-hidden />}
+        <span className={cn("min-w-0 flex-1", variant === "row" ? "text-body" : "text-body-sm")}>
+          <span className={cn("font-semibold", variant === "row" && "block")}>
             {showExpiredCopy ? t("banner.expired.title") : t("banner.error.title")}
           </span>{" "}
-          {showExpiredCopy ? t("banner.expired.body") : t("banner.error.body")}
+          <span className={cn(variant === "row" && "block text-body-sm text-muted-foreground")}>
+            {showExpiredCopy ? t("banner.expired.body") : t("banner.error.body")}
+          </span>
         </span>
-        <Button type="button" size="sm" onClick={() => setOpen(true)}>
+        <Button type="button" size="sm" className="shrink-0" onClick={() => setOpen(true)}>
           {t("banner.action")}
         </Button>
       </div>

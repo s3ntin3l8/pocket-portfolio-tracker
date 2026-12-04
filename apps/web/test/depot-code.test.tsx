@@ -91,3 +91,18 @@ describe("DepotCodeLegend", () => {
     expect(screen.getAllByRole("listitem")[0]!.textContent).toBe("No owner");
   });
 });
+
+describe("DepotCodeLegend in a narrower scope", () => {
+  it("lists only the owners and countries in view, each with its block from the full list", () => {
+    // One person's scope: only Sam's depot is shown. Over the full list Sam is the second owner
+    // (blue) and Indonesia the second country (red), as on Sam's depot code; computed over the
+    // shown depot alone both would be the first block (yellow, ink).
+    render(wrap(<DepotCodeLegend portfolios={PORTFOLIOS} shown={["p2"]} />));
+    const items = within(screen.getByRole("list", { name: "Depot code" })).getAllByRole("listitem");
+    expect(items.map((li) => li.textContent)).toEqual(["Sam", "Indonesia"]);
+    const code = depotCode(PORTFOLIOS[1]!, PORTFOLIOS);
+    expect(tokens(items[0]!)).toEqual([code.owner, "unlit", "unlit"]);
+    expect(tokens(items[1]!)).toEqual(["unlit", code.country, "unlit"]);
+    expect(code.owner).toBe("code-blue");
+  });
+});

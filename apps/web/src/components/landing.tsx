@@ -123,38 +123,28 @@ export function Landing({
   return (
     <main className="flex min-h-dvh flex-col md:flex-row">
       <PwaRestore />
-      {/* Brand / hero panel */}
-      <section className="relative flex flex-col justify-between overflow-hidden bg-[linear-gradient(150deg,#11211a_0%,#12271c_46%,#0e3123_100%)] p-8 text-white md:w-[54%] md:p-12 dark:bg-[linear-gradient(150deg,#0c1a13_0%,#0f2419_46%,#0b2e21_100%)]">
-        {/* ambient glow */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--primary)_32%,transparent),transparent_70%)]"
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -bottom-24 -left-24 size-72 rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--mint)_10%,transparent),transparent_70%)]"
-        />
-
+      {/* Brand / hero panel: always dark and flat (DESIGN.md), the same surface as onboarding's */}
+      <section className="relative flex flex-col justify-between overflow-hidden bg-brand-panel p-8 text-white md:w-[54%] md:p-12">
         <div className="relative flex items-center gap-2.5">
-          <span className="flex size-9 items-center justify-center rounded-sm bg-primary">
+          <span className="flex size-9 items-center justify-center rounded-sm bg-mint text-mint-foreground">
             <Wallet className="size-[18px]" strokeWidth={2} />
           </span>
-          <span className="text-lg font-bold tracking-tight">Pocket</span>
+          <span className="text-lg font-medium tracking-tight">Pocket</span>
         </div>
 
         <div className="relative mt-10 space-y-6 md:mt-auto">
           <div className="space-y-3">
-            <h1 className="whitespace-pre-line text-[clamp(2rem,3.4vw,3.1rem)] font-bold leading-[1.1] tracking-tight">
+            <h1 className="whitespace-pre-line text-[clamp(2rem,3.4vw,3.1rem)] font-light leading-[1.1] tracking-tight">
               {t("heroHeadline")}
             </h1>
             <p className="max-w-md text-white/70">{t("heroSub")}</p>
           </div>
 
           {/* portfolio glance card */}
-          <div className="max-w-md rounded-xl border border-white/15 bg-white/[0.07] p-6 backdrop-blur">
+          <div className="max-w-md rounded-xl bg-brand-card p-6">
             <div className="text-sm text-white/60">{t("glanceLabel")}</div>
             <div className="mt-1 flex items-center gap-3">
-              <span className="font-mono text-3xl font-bold tabular-nums">{demoAmount}</span>
+              <span className="font-mono text-3xl font-light tabular-nums">{demoAmount}</span>
               <span className="rounded-full bg-mint/20 px-2 py-0.5 text-sm font-semibold text-mint-soft">
                 ▲ {demoGain}
               </span>

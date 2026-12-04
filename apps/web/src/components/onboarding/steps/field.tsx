@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-/** Input skin on the mobile dark brand surface: a frosted glass field instead of the
- *  opaque `bg-card` (the surface behind it is the brand gradient there). */
-export const GLASS_INPUT =
-  "max-md:dark:border-white/14 max-md:dark:bg-white/5 max-md:dark:backdrop-blur-[3px]";
+/** Input skin on the mobile dark brand surface: the flat raised surface instead of the
+ *  opaque `bg-card` (the surface behind it is the brand ground there). The name predates the
+ *  flat brand surfaces, when this was a frosted field over a gradient. */
+export const GLASS_INPUT = "max-md:dark:border-white/14 max-md:dark:bg-brand-card";
 
 export function FieldLabel({ children, className }: { children: ReactNode; className?: string }) {
   return (

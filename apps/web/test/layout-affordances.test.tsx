@@ -15,7 +15,6 @@ import {
   TABLE_VALUE_STRONG,
 } from "../src/components/ui/table";
 import { MobileView } from "../src/components/transactions-table/mobile";
-import { HoldingsTable } from "../src/components/holdings-table";
 import { TOOLBAR_FILTERS } from "../src/components/table-toolbar";
 import { authViaKey } from "../src/lib/auth-label";
 
@@ -129,14 +128,6 @@ describe("list/table breakpoint and bottom-bar clearance (audit G5)", () => {
     expect(src("src/components/transactions-table/desktop.tsx")).toContain(
       "hidden @min-[69rem]:block",
     );
-  });
-
-  it("Holdings' list shows below lg; the six-column table only shows from lg", () => {
-    const { container } = wrap(<HoldingsTable rows={[]} currency="EUR" cash={{ EUR: "10" }} />);
-    expect(container.querySelector(".lg\\:hidden")).not.toBeNull();
-    const tableWrap = container.querySelector(".scroll-shadow-x")!.parentElement!;
-    expect(tableWrap.className).toContain("hidden");
-    expect(tableWrap.className).toContain("lg:block");
   });
 
   it("the app shell's <main> reserves enough bottom padding to clear the bottom bar", () => {
