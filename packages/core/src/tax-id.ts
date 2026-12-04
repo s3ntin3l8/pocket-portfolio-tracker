@@ -388,6 +388,9 @@ export interface IdCashIncomeSource {
   type: (typeof TAXED_INCOME_TYPES)[number];
   /** The transaction's own currency (ISO 4217). */
   currency: string;
+  /** The portfolio that paid it (an id, never a name). Cash rows are grouped per portfolio,
+   *  so interest from two depots in one currency stays two rows. Absent when unknown. */
+  portfolioId?: string | null;
 }
 
 /** Why a row of income carries no tax although its category has a rate. */
@@ -398,7 +401,8 @@ export interface IdIncomeInput {
   /** The paying instrument's id; rows are grouped per (instrument or cash source, category). */
   instrumentId?: string | null;
   symbol: string;
-  /** Set when there is no paying instrument; cash rows are grouped per type and currency. */
+  /** Set when there is no paying instrument; cash rows are grouped per portfolio, type and
+   *  currency. */
   cashSource?: IdCashIncomeSource | null;
   /** The report currency the amounts are in. */
   currency: string;
@@ -894,13 +898,14 @@ export function indonesianFinalTax(input: IndonesianFinalTaxInput): IndonesianFi
     incomeByYear.set(r.year, y);
     if (r.year !== input.year) continue;
 
-    // Cash rows group per type and own currency: EUR and USD interest stay two rows even
-    // though both are reported in the display currency. Exempt and taxed payments of one
-    // source stay apart too, so every row has a single rate.
+    // Cash rows group per paying portfolio, type and own currency: EUR and USD interest stay
+    // two rows even though both are reported in the display currency, and so does interest
+    // from two portfolios in one currency. Instrument rows stay merged across portfolios.
+    // Exempt and taxed payments of one source stay apart too, so every row has a single rate.
     const source = r.instrumentId
       ? r.instrumentId
       : r.cashSource
-        ? `cash:${r.cashSource.type}:${r.cashSource.currency}`
+        ? `cash:${r.cashSource.portfolioId ?? ""}:${r.cashSource.type}:${r.cashSource.currency}`
         : r.symbol;
     const exemption = rowTax?.exemption ?? null;
     const appliedRate =

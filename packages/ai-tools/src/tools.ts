@@ -687,7 +687,14 @@ export function createTools(client: ApiClient, opts: CreateToolsOptions = {}): A
       "withheld and `taxToSelfPay` is what the user pays; never present the whole `estimatedTax` as still owed. Foreign income " +
       "(`foreignIncomeGross`) is not in `estimatedTax`: it is taxed at the user's marginal rate (5–35%) with a credit for " +
       "`foreignTaxWithheld`, which Pocket cannot compute. An income row with no instrument is cash income; its " +
-      "`cashSource` gives the type and the currency it was paid in.",
+      "`cashSource` gives the type, the currency it was paid in and the paying portfolio's id (cash rows are split " +
+      "per portfolio; instrument rows are not). " +
+      "Under the German regime `distribution.depots` (holder view) or `holderDistribution.depots` (one portfolio) " +
+      "lists every depot of the holder with its FSA `allocated`, `used` and `taxableExcess` in EUR: each depot's own " +
+      "bookings against its own allocation, as its bank applies it. On the holder view they do not sum to " +
+      "`allowanceUsage.usedYtd`, which nets losses across depots against the holder's cap (settled at assessment); never " +
+      "add them up as if they did. On one portfolio, `allowanceUsage` is that depot's own usage in `currency`, and its own " +
+      "row is the same figure in EUR.",
     inputSchema: z.object({
       portfolioId: optionalPortfolioId,
       year: z.number().int().min(2000).max(2100).optional(),
@@ -857,8 +864,11 @@ export function createTools(client: ApiClient, opts: CreateToolsOptions = {}): A
     title: "FSA allocation across depots",
     description:
       "How a holder's Freistellungsauftrag (FSA) is split across depots for a tax year: per depot the " +
-      "allocated amount, the allowance used so far and what remains, plus the holder's cap, total " +
-      "allocated and whether it is over-allocated. Use it to suggest, as an illustration, how the user " +
+      "allocated amount, the allowance used so far and what remains (`used`/`remaining` in the depot's own " +
+      "`currency`; `usedEur`/`taxableExcessEur` in EUR like `allocated`, a `taxableExcessEur` above zero meaning the " +
+      "depot's bookings exceed its allocation and its bank withholds tax on the rest), plus the holder's cap, total " +
+      "allocated and whether it is over-allocated. Per-depot usage is each depot's own bookings against its own " +
+      "allocation; it does not net losses across depots, so the depots' figures do not add up to the holder's. Use it to suggest, as an illustration, how the user " +
       "could re-split the allocation (e.g. move allowance from a depot with headroom to one that is " +
       "exhausted). It is advisory only: you cannot change anything. Tell the user to change a depot's tax " +
       "allowance in Settings and, separately, the FSA at the broker. Depots are identified by id and " +
@@ -896,12 +906,17 @@ export function createTools(client: ApiClient, opts: CreateToolsOptions = {}): A
         }
         try {
           const tax = await client.getPortfolioTax(p.id, year);
+          // The per-depot row in EUR (older APIs don't send it).
+          const own = tax.holderDistribution?.depots?.find((d) => d.portfolioId === p.id);
           return {
             depot: {
               ...base,
+              // One format with usedEur/taxableExcessEur when the API sends the EUR row.
+              ...(own ? { allocated: own.allocated } : {}),
               used: tax.allowanceUsage?.usedYtd ?? null,
               remaining: tax.allowanceUsage?.remaining ?? null,
               currency: tax.currency,
+              ...(own ? { usedEur: own.used, taxableExcessEur: own.taxableExcess } : {}),
             },
             distribution: tax.holderDistribution ?? null,
             regime: tax.regime ?? null,

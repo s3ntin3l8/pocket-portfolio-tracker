@@ -3,11 +3,20 @@ name: Visual refresh
 # Weekly: regenerate the README and PWA screenshots (`make screenshots`) and, only when an image changed by more
 # than the pixel tolerance, open or update one rolling pull request from `bot/refresh-screenshots`. The mechanics,
 # the tolerance and the self-approval of the PR's held checks live in the shared workflow in s3ntin3l8/.github
-# (visual-refresh.yml); `workflow_dispatch` runs it on demand.
+# (visual-refresh.yml); `workflow_dispatch` runs it on demand, and so does a `/refresh-visuals` comment (or the older
+# `/refresh-screenshots`) on any pull request. The refresh always renders the default branch into the rolling pull
+# request; it never pushes to the pull request the comment is on. The `if:` below lets only an
+# OWNER/MEMBER/COLLABORATOR comment through, and of those the shared workflow refuses (with a reply on the PR) anyone
+# without write access; any other comment, or one from an author outside those associations (an App, say), is
+# skipped silently. The match is an exact prefix: a leading space or different case is not a match. `issue_comment` runs
+# the workflow from the default branch, so a change to the trigger takes effect only once merged. The PR carries the
+# command in its description (`footer`), since the body is rewritten on every refresh.
 on:
   schedule:
     - cron: "17 5 * * 1"
   workflow_dispatch:
+  issue_comment:
+    types: [created]
 
 permissions:
   contents: write
@@ -16,9 +25,13 @@ permissions:
 
 jobs:
   refresh:
-    if: ${{ !github.event.repository.fork }}
+    if: >-
+      ${{ !github.event.repository.fork && (github.event_name != 'issue_comment' ||
+      (github.event.issue.pull_request && (startsWith(github.event.comment.body, '/refresh-visuals') || startsWith(github.event.comment.body, '/refresh-screenshots')) && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association))) }}
     uses: s3ntin3l8/.github/.github/workflows/visual-refresh.yml@main
     with:
       node-version: "26"
       paths: "docs/screenshots apps/web/public/screenshots"
       title: "chore(web): refresh screenshots"
+      command: /refresh-visuals
+      footer: "Out of date? Comment `/refresh-visuals` on this pull request to regenerate it now (repository writers only)."
