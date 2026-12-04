@@ -229,28 +229,46 @@ export async function settle({ page, scene }) {
       const left = await page.evaluate(`(${pending})(${args.join(", ")})`);
       throw new Error(`${scene.name}: not ready after 60s (${left.join(", ")})`);
     });
-  // The demo mints the pipeline's own access token at every start, so its visible prefix
-  // (Settings › Data & connections) differs between captures: mask it.
+  // Values the demo makes up at every start differ between captures, so mask them: the pipeline's
+  // own access-token prefix (Settings › Data & connections) and the scratch directory the demo
+  // stores its files in (`pocket-demo-XXXXXX`, Admin › Storage).
   await page.evaluate(() => {
-    // `HAS` (no /g) for tests: a /g regex keeps `lastIndex` between calls and skips matches.
-    const HAS = /pt_[\w-]{4,}/;
-    const TOKEN = /pt_[\w-]{4,}/g;
+    // `has` (no /g) for tests: a /g regex keeps `lastIndex` between calls and skips matches.
+    const MASKS = [
+      {
+        has: /pt_[\w-]{4,}/,
+        all: /pt_[\w-]{4,}/g,
+        to: "pt_masked",
+        left: /pt_(?!masked)[\w-]{4,}/,
+      },
+      {
+        has: /pocket-demo-[\w-]{6}/,
+        all: /pocket-demo-[\w-]{6}/g,
+        to: "pocket-demo-masked",
+        left: /pocket-demo-(?!masked)[\w-]{6}/,
+      },
+    ];
+    const mask = (v) =>
+      MASKS.reduce((acc, m) => (m.has.test(acc) ? acc.replace(m.all, m.to) : acc), v);
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       if (n.parentElement?.closest("script, style")) continue;
-      if (HAS.test(n.nodeValue ?? "")) n.nodeValue = n.nodeValue.replace(TOKEN, "pt_masked");
+      const v = n.nodeValue ?? "";
+      const masked = mask(v);
+      if (masked !== v) n.nodeValue = masked;
     }
     // Attributes a screenshot or the accessibility tree can show.
     for (const el of document.body.querySelectorAll("[title], [aria-label], input, textarea")) {
       for (const attr of ["title", "aria-label", "value", "placeholder"]) {
         const v = el.getAttribute(attr);
-        if (v && HAS.test(v)) el.setAttribute(attr, v.replace(TOKEN, "pt_masked"));
+        if (v && mask(v) !== v) el.setAttribute(attr, mask(v));
       }
-      if ("value" in el && HAS.test(el.value)) el.value = el.value.replace(TOKEN, "pt_masked");
+      if ("value" in el && mask(el.value) !== el.value) el.value = mask(el.value);
     }
-    // Fail loudly rather than let an unmasked token make the shots non-deterministic.
-    if (/pt_(?!masked)[\w-]{4,}/.test(document.body.innerText))
-      throw new Error("an access-token prefix is still visible after masking");
+    // Fail loudly rather than let an unmasked value make the shots non-deterministic.
+    const text = document.body.innerText;
+    if (MASKS.some((m) => m.left.test(text)))
+      throw new Error("a per-start demo value is still visible after masking");
   });
   // Recharts' entrance animation, late font swaps and client refetches are not covered by reduced motion
   // or by network idle: wait until every element has held its box (transforms included) for 1.5 s.
