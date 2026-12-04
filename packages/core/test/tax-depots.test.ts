@@ -109,7 +109,21 @@ describe("depotAllowanceUsage", () => {
     expect(row).toEqual({ portfolioId: "a", allocated: "500.00", used: null, taxableExcess: null });
   });
 
-  it("applies a carry-forward it is given (the caller passes it for a sole depot only)", () => {
+  it("ignores a carry-forward when there are several depots", () => {
+    const rows = depotAllowanceUsage({
+      depots: [
+        { portfolioId: "a", allocated: "500", tradeLog: interestLog("300") },
+        { portfolioId: "b", allocated: "500", tradeLog: interestLog("100") },
+      ],
+      tfRates: {},
+      year: 2025,
+      lossCarryForward: { general: "120" },
+      fx: identity,
+    });
+    expect(rows.map((r) => r.used)).toEqual(["300.00", "100.00"]);
+  });
+
+  it("applies a carry-forward to a sole depot", () => {
     const [row] = depotAllowanceUsage({
       depots: [{ portfolioId: "a", allocated: "1000", tradeLog: interestLog("300") }],
       tfRates: {},

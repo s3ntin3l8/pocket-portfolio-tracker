@@ -30,9 +30,9 @@ export interface DepotAllowanceUsageInput {
   assetClasses?: Record<string, string>;
   year: number;
   /**
-   * The holder's loss carry-forward in the trade log's currency. The caller passes it only
-   * when it applies to a depot (the holder has exactly one depot); it is applied to every
-   * depot given here.
+   * The holder's loss carry-forward in the trade log's currency. Applied only when `depots`
+   * holds exactly one depot (the holder's only one): one certificate figure can't be netted
+   * against each of several allocations. Ignored otherwise.
    */
   lossCarryForward?: { stock?: string; general?: string };
   /** EUR → trade-log currency, and back with the same rate; null when there is no EUR rate. */
@@ -47,6 +47,7 @@ export interface DepotAllowanceUsageInput {
  * (docs/tax.md, "Per-depot FSA usage").
  */
 export function depotAllowanceUsage(input: DepotAllowanceUsageInput): DepotAllowanceUsage[] {
+  const soleDepot = input.depots.length === 1;
   return input.depots.map((depot) => {
     const allocatedEur = Decimal.max(ZERO, D(depot.allocated ?? "0"));
     const allocated = allocatedEur.toFixed(2);
@@ -60,7 +61,7 @@ export function depotAllowanceUsage(input: DepotAllowanceUsageInput): DepotAllow
       allowanceAnnual: toLog(allocatedEur.toString()),
       year: input.year,
       ...(input.assetClasses ? { assetClasses: input.assetClasses } : {}),
-      ...(input.lossCarryForward ? { lossCarryForward: input.lossCarryForward } : {}),
+      ...(soleDepot && input.lossCarryForward ? { lossCarryForward: input.lossCarryForward } : {}),
     });
     const excessLog = D(usage.taxableExcess);
     const over = excessLog.gt(ZERO);

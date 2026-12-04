@@ -911,6 +911,8 @@ export function createTools(client: ApiClient, opts: CreateToolsOptions = {}): A
           return {
             depot: {
               ...base,
+              // One format with usedEur/taxableExcessEur when the API sends the EUR row.
+              ...(own ? { allocated: own.allocated } : {}),
               used: tax.allowanceUsage?.usedYtd ?? null,
               remaining: tax.allowanceUsage?.remaining ?? null,
               currency: tax.currency,

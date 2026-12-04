@@ -616,7 +616,7 @@ describe("ai-tools", () => {
         portfolioId: "p1",
         holderId: H1,
         brokerage: "X",
-        allocated: "600",
+        allocated: "600.00",
         used: "200",
         remaining: "400",
         currency: "EUR",
