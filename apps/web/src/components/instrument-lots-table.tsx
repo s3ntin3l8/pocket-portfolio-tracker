@@ -50,11 +50,15 @@ function SortHeader({
       aria-sort={active ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
       className={cn("flex min-w-0", align === "right" && "justify-end")}
     >
+      {/* Below 24rem the header row is visually hidden (the two-line rows label their own
+          figures): the name stays for a screen reader, but the sort button leaves the page, so
+          no invisible control takes keyboard focus. */}
+      <span className="@min-[24rem]:hidden">{label}</span>
       <button
         type="button"
         onClick={() => onToggle(colKey)}
         className={cn(
-          "inline-flex min-h-hit items-center gap-1 whitespace-nowrap uppercase tracking-label hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+          "inline-flex min-h-hit items-center gap-1 whitespace-nowrap uppercase tracking-label hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring @max-[24rem]:hidden",
           active && "text-foreground",
         )}
       >

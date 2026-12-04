@@ -56,6 +56,18 @@ describe("InstrumentLotsTable", () => {
     ).toHaveAttribute("aria-sort", "ascending");
   });
 
+  it("hides the sort buttons below 24rem instead of leaving them focusable but invisible", () => {
+    renderTable(TWO);
+    const header = screen.getAllByRole("columnheader")[3]!;
+    const button = within(header).getByRole("button");
+    // display: none below the breakpoint takes the button out of the tab order; the column's
+    // name stays for a screen reader in its own span.
+    expect(button.className).toContain("@max-[24rem]:hidden");
+    expect(
+      within(header).getByText(messages.Instrument.lotCost, { selector: "span" }),
+    ).toBeTruthy();
+  });
+
   it("adds the total row when one is given, and none otherwise", () => {
     const { unmount } = renderTable(TWO);
     expect(screen.queryByTestId("lots-total")).toBeNull();

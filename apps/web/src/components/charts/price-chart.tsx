@@ -103,7 +103,10 @@ export function PriceChart({
   ) => {
     const d = payload?.[0]?.payload?.date;
     if (!d) return "";
-    return /^\d{4}-\d{2}-\d{2}/.test(d) ? dateLabelFmt.format(new Date(d)) : d;
+    // A calendar day, read as that day in every timezone (a bare ISO date would parse as UTC).
+    return /^\d{4}-\d{2}-\d{2}/.test(d)
+      ? dateLabelFmt.format(new Date(`${d.slice(0, 10)}T00:00:00`))
+      : d;
   };
 
   return (
@@ -192,8 +195,8 @@ export function PriceChart({
 function fitPad(points: readonly { close: number | null }[]): number | null {
   const vals = points.map((p) => p.close).filter((v): v is number => v !== null);
   if (vals.length === 0) return null;
-  const lo = Math.min(...vals);
-  const hi = Math.max(...vals);
+  const lo = vals.reduce((a, b) => Math.min(a, b));
+  const hi = vals.reduce((a, b) => Math.max(a, b));
   return (hi - lo) * 0.08 || Math.abs(hi) * 0.08 || 1;
 }
 

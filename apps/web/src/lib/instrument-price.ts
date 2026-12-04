@@ -52,8 +52,8 @@ export function priceRangeStats(
   const first = closes[0]!;
   const last = closes[closes.length - 1]!;
   return {
-    low: Math.min(...closes),
-    high: Math.max(...closes),
+    low: closes.reduce((a, b) => Math.min(a, b)),
+    high: closes.reduce((a, b) => Math.max(a, b)),
     changePct: closes.length > 1 && first !== 0 ? (last - first) / first : null,
   };
 }

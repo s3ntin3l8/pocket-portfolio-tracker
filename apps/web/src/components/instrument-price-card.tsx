@@ -47,6 +47,9 @@ export function InstrumentPriceCard({
   const isDesktop = useMediaQuery("(min-width: 760px)");
   const [range, setRange] = useState<InstrumentPriceRange>(initialRange);
   const [history, setHistory] = useState<Candle[]>(initialHistory);
+  // The range whose candles are on screen: the caption under the chart describes these, so a
+  // failed switch (which keeps the old candles) never labels them with the new range.
+  const [loadedRange, setLoadedRange] = useState<InstrumentPriceRange>(initialRange);
   const [loading, setLoading] = useState(false);
 
   async function handleChange(next: InstrumentPriceRange) {
@@ -56,8 +59,11 @@ export function InstrumentPriceCard({
     try {
       const data = await api.getInstrumentHistory(instrumentId, toApiRange(next));
       setHistory(data);
+      setLoadedRange(next);
     } catch {
-      // Keep whatever was showing rather than blank the chart on a failed refetch.
+      // Keep whatever was showing rather than blank the chart on a failed refetch, and put the
+      // switch back on the range that is still shown.
+      setRange(loadedRange);
     } finally {
       setLoading(false);
     }
@@ -118,7 +124,7 @@ export function InstrumentPriceCard({
       {stats && history.length > 1 && (
         <p className="tabular text-body-sm text-muted-foreground">
           {t("rangeSummary", {
-            range: tr(range),
+            range: tr(loadedRange),
             low: formatMoney(stats.low, chartCurrency, locale),
             high: formatMoney(stats.high, chartCurrency, locale),
           })}
