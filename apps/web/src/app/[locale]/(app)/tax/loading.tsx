@@ -1,94 +1,48 @@
-import { Card } from "@/components/ui/card";
-import { PageRail, PageWithRail } from "@/components/page-with-rail";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TAX_CONTAINER, TAX_GRID, taxDePlacement } from "@/lib/tax-bento-layout";
+import { cn } from "@/lib/utils";
 
+/** The Tax page's shape while it loads: the header, then the German-regime bento. */
 export default function Loading() {
+  const place = taxDePlacement({ distribution: true, forecast: true, carryForward: true });
+  const box = (className: string, rows: number, key: string) => (
+    <div
+      key={key}
+      className={cn(
+        "grid content-start gap-3 rounded-box bg-card p-3.5 tab:p-[1.125rem]",
+        className,
+      )}
+    >
+      <Skeleton className="h-4 w-1/2" />
+      <Skeleton className="h-10 w-2/3" />
+      {Array.from({ length: rows }).map((_, i) => (
+        <Skeleton key={i} className="h-8 w-full" />
+      ))}
+    </div>
+  );
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <div className="space-y-1">
-          <Skeleton className="h-7 w-1/3" />
-          <Skeleton className="h-4 w-2/3" />
+    <div className="space-y-3">
+      <div className="mb-6 flex items-center gap-3">
+        <Skeleton className="size-hit rounded-pill" />
+        <div className="flex-1 space-y-1">
+          <Skeleton className="h-7 w-40" />
+          <Skeleton className="h-4 w-56" />
         </div>
-        <Skeleton className="h-9 w-40 rounded-md" />
+        <Skeleton className="h-hit w-24 rounded-pill" />
       </div>
-      <div className="flex items-center gap-2">
-        <Skeleton className="size-5 rounded" />
-        <Skeleton className="h-6 w-1/3" />
-      </div>
-      <PageWithRail>
-        <div className="space-y-4">
-          <Card>
-            <div className="space-y-3 p-6">
-              <Skeleton className="h-5 w-1/2" />
-              <Skeleton className="h-24 w-full" />
-              <Skeleton className="h-3 w-3/4" />
-            </div>
-          </Card>
-          <Card>
-            <div className="space-y-3 p-6">
-              <Skeleton className="h-5 w-1/2" />
-              <Skeleton className="h-40 w-full" />
-            </div>
-          </Card>
-          <Card>
-            <div className="space-y-3 p-6">
-              <Skeleton className="h-5 w-1/2" />
-              <Skeleton className="h-32 w-full" />
-            </div>
-          </Card>
+      <div className={TAX_CONTAINER}>
+        <div className={TAX_GRID}>
+          {box(place.hero, 4, "hero")}
+          {box(place.coverage, 4, "coverage")}
+          {box(place.distribution, 3, "distribution")}
+          {box(place.vorab, 2, "vorab")}
+          {box(place.forecast, 2, "forecast")}
+          {box(place.carryForward, 2, "carry")}
+          {box(place.harvest, 3, "harvest")}
+          {box(place.disposals, 4, "disposals")}
+          {box(place.income, 4, "income")}
         </div>
-        <Card>
-          <div className="space-y-4 p-6">
-            <div className="space-y-2">
-              <Skeleton className="h-5 w-2/3" />
-              <Skeleton className="h-3 w-3/4" />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Skeleton className="h-16 rounded-md" />
-              <Skeleton className="h-16 rounded-md" />
-              <Skeleton className="h-16 rounded-md" />
-              <Skeleton className="h-16 rounded-md" />
-            </div>
-            <div className="space-y-2">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="flex gap-3">
-                  <Skeleton className="h-4 w-1/3" />
-                  <Skeleton className="h-4 w-1/4 ml-auto" />
-                </div>
-              ))}
-            </div>
-          </div>
-        </Card>
-        <PageRail className="space-y-2.5 sm:space-y-4">
-          <Card>
-            <div className="space-y-3 p-6">
-              <Skeleton className="h-3 w-2/3" />
-              <Skeleton className="h-10 w-3/4" />
-              <Skeleton className="h-3 w-1/2" />
-            </div>
-          </Card>
-          <Card>
-            <div className="space-y-2 p-6">
-              <Skeleton className="h-3 w-2/3" />
-              <Skeleton className="h-7 w-1/2" />
-            </div>
-          </Card>
-          <Card>
-            <div className="space-y-2 p-6">
-              <Skeleton className="h-3 w-2/3" />
-              <Skeleton className="h-7 w-1/2" />
-            </div>
-          </Card>
-          <Card>
-            <div className="space-y-2 p-6">
-              <Skeleton className="h-3 w-2/3" />
-              <Skeleton className="h-7 w-1/2" />
-            </div>
-          </Card>
-        </PageRail>
-      </PageWithRail>
-      <Skeleton className="h-3 w-3/4" />
+      </div>
     </div>
   );
 }

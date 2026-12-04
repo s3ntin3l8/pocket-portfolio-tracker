@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
@@ -57,15 +58,15 @@ export function PeriodSelect({
     );
   }
 
+  // A picker (DESIGN.md "Switches and pickers"): a native select styled as a 44px pill, so
+  // phones open their own picker. The label is for assistive tech; the year speaks for itself.
   return (
-    <label
-      className={cn("inline-flex items-center gap-2 text-sm text-muted-foreground", className)}
-    >
-      <span>{label}</span>
+    <label className={cn("relative inline-flex min-w-0", className)}>
+      <span className="sr-only">{label}</span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="rounded-md border border-input bg-card px-2 py-1.5 text-sm font-semibold text-foreground"
+        className="h-hit w-full min-w-0 cursor-pointer appearance-none rounded-pill bg-card pl-4 pr-9 text-body-sm font-semibold text-foreground shadow-[inset_0_0_0_1px_var(--line-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {options.map((o) => (
           <option key={o} value={o}>
@@ -73,6 +74,10 @@ export function PeriodSelect({
           </option>
         ))}
       </select>
+      <ChevronDown
+        aria-hidden
+        className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+      />
     </label>
   );
 }

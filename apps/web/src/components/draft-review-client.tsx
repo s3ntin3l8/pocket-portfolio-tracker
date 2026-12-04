@@ -1,14 +1,14 @@
 "use client";
 
 import { ErrorBanner } from "@/components/ui/error-banner";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ImportReview } from "@/components/import-review";
 import { DuplicateConflictBanner } from "@/components/duplicate-conflict-banner";
 import { PortfolioPicker } from "@/components/portfolio-picker";
-import { Label } from "@/components/ui/label";
+import { depotCodesById, type CodedPortfolio } from "@/components/transactions-table/row-parts";
 import {
   withUid,
   type ImportDraft,
@@ -41,7 +41,7 @@ export function DraftReviewClient({
   initialPortfolioId: string | null;
   drafts: ImportDraft[];
   issues?: ImportIssue[];
-  portfolios?: ImportTargetPortfolio[];
+  portfolios?: (ImportTargetPortfolio & Partial<CodedPortfolio>)[];
 }) {
   const t = useTranslations("ImportHistory");
   const ti = useTranslations("Import");
@@ -63,6 +63,7 @@ export function DraftReviewClient({
   const [portfolioId, setPortfolioId] = useState<string>(
     initialPortfolioId ?? portfolios[0]?.id ?? "",
   );
+  const depotCodes = useMemo(() => depotCodesById(portfolios), [portfolios]);
 
   function backToImport() {
     router.push("/transactions");
@@ -167,12 +168,12 @@ export function DraftReviewClient({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-3">
       {error && <ErrorBanner>{error}</ErrorBanner>}
       {importedCount !== null && (
         <div
           role="status"
-          className="flex items-center gap-2 rounded-md border border-success/40 bg-success/10 px-3 py-2 text-sm text-success-strong"
+          className="flex items-center gap-2 rounded-box bg-card px-[1.15rem] py-3 text-body-sm"
         >
           <CheckCircle2 className="size-4 shrink-0" />
           {t("importedBanner", { count: importedCount })}
@@ -182,9 +183,9 @@ export function DraftReviewClient({
       {accountMismatch && (
         <div
           role="alert"
-          className="flex flex-wrap items-center gap-3 rounded-md border border-warning/40 bg-warning/10 px-3 py-2.5 text-sm text-warn-strong"
+          className="flex flex-wrap items-center gap-3 rounded-box bg-card px-[1.15rem] py-3 text-body-sm shadow-[inset_0_0_0_1.5px_var(--foreground)]"
         >
-          <AlertCircle className="size-4 shrink-0" />
+          <AlertCircle className="size-4 shrink-0 text-warning" />
           <span className="flex-1">
             {accountMismatch.kind === "other_portfolio"
               ? ti("accountMismatch.otherPortfolio", {
@@ -193,7 +194,7 @@ export function DraftReviewClient({
                 })
               : ti("accountMismatch.noMatch", { account: accountMismatch.detected })}
           </span>
-          <Button size="sm" variant="outline" onClick={() => void confirm(undefined, true)}>
+          <Button variant="outline" onClick={() => void confirm(undefined, true)}>
             {ti("accountMismatch.importAnyway")}
           </Button>
         </div>
@@ -212,24 +213,6 @@ export function DraftReviewClient({
           }
         />
       )}
-      {portfolios.length > 1 && (
-        <div className="space-y-1.5">
-          <Label>{ti("targetPortfolio")}</Label>
-          <PortfolioPicker
-            portfolios={portfolios}
-            value={portfolioId}
-            onChange={(pid) => {
-              setPortfolioId(pid);
-              void api
-                .checkImportDuplicates(importId, pid)
-                .then(({ annotations }) => applyAnnotations(annotations))
-                .catch(() => {});
-            }}
-            ariaLabel={ti("targetPortfolio")}
-            triggerClassName="w-full"
-          />
-        </div>
-      )}
       <ImportReview
         drafts={drafts}
         issues={issues}
@@ -239,6 +222,24 @@ export function DraftReviewClient({
         onRemoveMany={removeMany}
         onConfirm={confirm}
         onDiscard={discard}
+        target={
+          portfolios.length > 1 ? (
+            <PortfolioPicker
+              portfolios={portfolios}
+              value={portfolioId}
+              depotCodes={depotCodes.size > 0 ? depotCodes : undefined}
+              onChange={(pid) => {
+                setPortfolioId(pid);
+                void api
+                  .checkImportDuplicates(importId, pid)
+                  .then(({ annotations }) => applyAnnotations(annotations))
+                  .catch(() => {});
+              }}
+              ariaLabel={ti("targetPortfolio")}
+              triggerClassName="h-hit w-full rounded-pill bg-card px-4 text-body-sm font-medium shadow-[inset_0_0_0_1px_var(--line-strong)]!"
+            />
+          ) : undefined
+        }
       />
     </div>
   );

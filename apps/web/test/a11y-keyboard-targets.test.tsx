@@ -103,7 +103,9 @@ describe("tax disposal rows", () => {
   it("tones a loss red and a gain green instead of always green", () => {
     renderTable([row("GAIN", "100"), row("LOSS", "-50")], "50");
     const tones = (symbol: string) =>
-      screen.getByText(symbol).closest("tr")!.querySelector("td:last-child span")!.className;
+      [
+        ...screen.getByText(symbol).closest("tr")!.querySelectorAll("td:not([aria-hidden]) span"),
+      ].at(-1)!.className;
     expect(tones("GAIN")).toContain("text-success");
     expect(tones("LOSS")).toContain("text-destructive");
     // Literal class-substring guard only: jsdom does not compile Tailwind, so this cannot see computed colour.

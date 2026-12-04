@@ -932,9 +932,11 @@
         "action": "Aksi",
         "all": "Semua",
         "needsReview": "Perlu diperiksa",
-        "search": "Cari berdasarkan nama…",
+        "search": "Cari nama, simbol, atau ISIN…",
         "showing": "Menampilkan {shown} dari {total}",
-        "clear": "Hapus filter"
+        "clear": "Hapus filter",
+        "button": "Filter",
+        "searchClear": "Hapus pencarian"
       },
       "batch": {
         "selected": "{count, plural, other {# dipilih}}",
@@ -954,7 +956,9 @@
       "columns": {
         "confidence": "Keyakinan",
         "assetClass": "Kelas",
-        "action": "Aksi"
+        "action": "Aksi",
+        "isinWkn": "ISIN · WKN",
+        "currency": "MU"
       },
       "issues": {
         "attention": "{count, plural, one {# peristiwa perlu perhatian} other {# peristiwa perlu perhatian}}",
@@ -962,13 +966,50 @@
         "map": "Petakan",
         "mapTitle": "Petakan peristiwa ini ke transaksi",
         "mapSave": "Tambahkan ke draf",
-        "attentionHint": "lihat baris tabel di bawah (filter perlu diperiksa)"
+        "flag": "Perlu dipetakan · belum menjadi draf",
+        "mapTitleShort": "Perlu dipetakan",
+        "ignoredHint": "baris yang tidak bisa dibaca parser"
       },
       "empty": "Tidak ada draf yang cocok dengan filter Anda.",
       "duplicate": "Sudah diimpor · {source} · {date}",
-      "duplicateNotice": "{count, plural, other {# draf}} sepertinya sudah pernah diimpor dan tidak akan ditambahkan oleh Konfirmasi. Untuk tetap menambahkannya, pilih draf tersebut lalu gunakan \"Konfirmasi terpilih\".",
       "enrichment": "Memperkaya yang ada · {source} · {date}",
-      "enrichmentNotice": "{count, plural, other {# draf akan memperkaya}} transaksi yang sudah ada dengan detail tambahan (dokumen, info pajak) — diterapkan otomatis saat Konfirmasi."
+      "assetClass": {
+        "equity": "Saham",
+        "etf": "ETF",
+        "gold": "Emas",
+        "bond": "Obligasi",
+        "mutual_fund": "Reksa dana",
+        "crypto": "Kripto",
+        "derivative": "Derivatif",
+        "cash": "Kas"
+      },
+      "card": {
+        "edit": "Ubah draf {name}, {date}",
+        "date": "Tanggal",
+        "qtyPrice": "Jumlah × harga",
+        "duplicateSub": "Dilewati saat Konfirmasi.",
+        "enrichSub": "Menambahkan dokumen dan info pajak ke transaksi itu.",
+        "costBasisSub": "Isi harga beli per unit; jika tidak, penjualan berikutnya menghitung seluruh hasil sebagai keuntungan.",
+        "mappingSub": "Belum menjadi draf sampai Anda memetakannya ke instrumen."
+      },
+      "summary": {
+        "drafts": "Draf",
+        "onConfirm": "Yang terjadi saat Konfirmasi",
+        "added": "{count, plural, other {ditambahkan sebagai transaksi baru}}",
+        "skipped": "sudah pernah diimpor, dilewati",
+        "skippedNote": "Untuk tetap menambahkannya, pilih draf tersebut lalu gunakan \"Konfirmasi yang dipilih\".",
+        "enrich": "{count, plural, other {memperkaya transaksi yang sudah ada}}",
+        "enrichNote": "Menambahkan dokumen dan info pajak, diterapkan otomatis.",
+        "attention": "{count, plural, other {perlu perhatian}}",
+        "costBasisCount": "{count} perlu biaya perolehan",
+        "lowCount": "{count} di bawah {pct}% yakin",
+        "mapping": "{count, plural, other {peristiwa perlu dipetakan}}",
+        "mappingNote": "Belum menjadi draf sampai Anda memetakannya.",
+        "sentenceAdded": "{count, plural, other {# draf akan ditambahkan}}",
+        "sentenceSkipped": "{count} dilewati karena sudah diimpor",
+        "sentenceEnrich": "{count, plural, other {# memperkaya transaksi yang sudah ada}}",
+        "sentenceCostBasis": "{count, plural, other {Isi dulu biaya perolehan # transfer: sampai saat itu Konfirmasi ditolak.}}"
+      }
     },
     "accountMismatch": {
       "otherPortfolio": "Berkas ini (rekening {account}) sepertinya milik \"{portfolio}\". Tetap impor ke portofolio yang dipilih?",
@@ -2225,8 +2266,9 @@
     },
     "cashSourceOther": "Pendapatan tunai · {currency}",
     "title": "Pajak",
-    "subtitle": "Keuntungan modal & saran panen bebas pajak",
     "defaultHolderName": "Semua portofolio",
+    "titleYear": "Pajak · {year}",
+    "holderSwitch": "Pemegang akun",
     "empty": {
       "title": "Alokasi FSA belum dikonfigurasi",
       "description": "Tambahkan alokasi Freistellungsauftrag (FSA) pada setidaknya satu portofolio di pengaturannya untuk melihat sisa batas dan saran panen."
@@ -2301,7 +2343,8 @@
       "tax": "Pajak",
       "net": "Bersih",
       "total": "Total",
-      "empty": "Tidak ada pendapatan investasi di {year}."
+      "empty": "Tidak ada pendapatan investasi di {year}.",
+      "perCurrency": "Setiap baris dalam mata uangnya sendiri; total per mata uang."
     },
     "allowanceBoxes": {
       "left": "Sisa batas bebas pajak",
@@ -2326,7 +2369,6 @@
       "id": "Indonesia"
     },
     "id": {
-      "subtitle": "Pajak final Indonesia · {year}",
       "hero": {
         "estimatedTax": "Estimasi pajak · {year}",
         "estimatedTaxDesc": "{withheld} dipotong di sumber · {selfPay} disetor sendiri",
@@ -2406,6 +2448,8 @@
       "unavailable": "Rincian pajak Indonesia tidak tersedia."
     },
     "vorabpauschale": {
+      "title": "Vorabpauschale",
+      "estimatedTag": "Estimasi",
       "accrued": "Vorabpauschale terakumulasi · YTD",
       "accruedDesc": "ETF akumulasi — penghasilan fantasi, tanpa penerimaan kas",
       "credited": "Vorabpauschale dikreditkan · YTD",
@@ -2436,7 +2480,8 @@
         "abgeltungsteuer": "Abgeltungsteuer ({rate}%)",
         "withheld": "dipotong di sumber",
         "noTax": "Tidak ada pajak yang terutang — kerugian ditangguhkan",
-        "coveredByFsa": "Tidak ada pajak yang terutang — ditutupi oleh tunjangan FSA Anda"
+        "coveredByFsa": "Tidak ada pajak yang terutang — ditutupi oleh tunjangan FSA Anda",
+        "nothingTaxable": "Tidak ada pajak yang terutang — tidak ada yang kena pajak tahun ini"
       }
     },
     "lossCarryforward": {

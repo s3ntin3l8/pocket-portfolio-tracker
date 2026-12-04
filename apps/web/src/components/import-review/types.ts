@@ -1,12 +1,8 @@
 import type { ImportDraft, ImportIssue, ReviewDraft } from "@/components/import-flow/types";
+import type { ReactNode } from "react";
 import type { ColDef } from "@/lib/table-sort";
 
 export type { ImportDraft, ImportIssue, ReviewDraft };
-
-export interface ImportReviewGroup {
-  importId: string;
-  filename: string;
-}
 
 export interface ImportTargetPortfolio {
   id: string;
@@ -25,11 +21,8 @@ export interface ImportReviewProps {
   onDiscard: () => void | Promise<void>;
   issues?: ImportIssue[];
   onMapIssue?: (eventId: string, draft: ImportDraft) => void;
-  groups?: ImportReviewGroup[];
-  portfolios?: ImportTargetPortfolio[];
-  portfolioByImport?: Map<string, string>;
-  onPortfolioChange?: (importId: string, portfolioId: string) => void;
-  issuesByImport?: Map<string, ImportIssue[]>;
+  /** The "Import into" picker, shown in the summary box. */
+  target?: ReactNode;
 }
 
 export const MAP_ACTIONS = [
@@ -49,25 +42,10 @@ export const REVIEW_COLS: ColDef<ReviewDraft>[] = [
   { key: "assetClass", get: (d) => d.assetClass, type: "text" },
   { key: "action", get: (d) => d.action, type: "text" },
   { key: "name", get: (d) => d.name ?? "", type: "text" },
-  { key: "isin", get: (d) => d.isin ?? "", type: "text" },
-  { key: "wkn", get: (d) => d.wkn ?? "", type: "text" },
+  { key: "isin", get: (d) => d.isin ?? d.wkn ?? "", type: "text" },
   { key: "executedAt", get: (d) => d.executedAt, type: "date" },
   { key: "quantity", get: (d) => d.quantity, type: "numeric" },
   { key: "price", get: (d) => d.price, type: "numeric" },
   { key: "total", get: (d) => d.total ?? "", type: "numeric" },
   { key: "fees", get: (d) => d.fees ?? "", type: "numeric" },
 ];
-
-export const TABLE_COL_COUNT = 14;
-
-export function fmtQty(s: string): string {
-  const n = parseFloat(s);
-  if (!isFinite(n)) return s;
-  return n.toFixed(4).replace(/\.?0+$/, "") || "0";
-}
-
-export function fmtAmt(s: string): string {
-  const n = parseFloat(s);
-  if (!isFinite(n)) return s;
-  return n.toFixed(2);
-}

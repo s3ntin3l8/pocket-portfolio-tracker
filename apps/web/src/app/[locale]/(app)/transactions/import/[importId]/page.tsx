@@ -3,6 +3,7 @@ import { redirect } from "@/i18n/navigation";
 import { DraftReviewClient } from "@/components/draft-review-client";
 import { PageHeader } from "@/components/page-header";
 import type { ImportDraft, ImportTargetPortfolio } from "@/components/import-flow/types";
+import type { CodedPortfolio } from "@/components/transactions-table/row-parts";
 import { loadImport, loadPortfolioList } from "@/lib/server-api";
 
 export default async function ImportReviewPage({
@@ -22,20 +23,23 @@ export default async function ImportReviewPage({
     return null;
   }
 
-  const portfolios: ImportTargetPortfolio[] = rawPortfolios.map((p) => ({
+  // The code fields ride along so the picker can show each depot's code (DESIGN.md Depot code).
+  const portfolios: (ImportTargetPortfolio & CodedPortfolio)[] = rawPortfolios.map((p) => ({
     id: p.id,
     name: p.name,
     brokerage: p.brokerage,
     accountHolder: p.accountHolder,
+    accountHolderId: p.accountHolderId,
+    country: p.country,
   }));
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-3">
       <PageHeader
         title={t("reviewTitle")}
         subtitle={t("reviewSubtitle")}
         backHref="/transactions"
-        className="mb-0"
+        className="mb-1"
       />
 
       <DraftReviewClient

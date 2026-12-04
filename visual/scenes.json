@@ -99,6 +99,29 @@
       "tags": ["presentation", "check", "audit"]
     },
     {
+      "name": "tax-id",
+      "serial": true,
+      "path": "/id/tax",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "tax-disposals",
+      "serial": true,
+      "path": "/en/tax?year=2025",
+      "tags": ["check", "audit"],
+      "steps": [
+        { "click": "tr[aria-expanded=false] >> nth=0" },
+        { "waitFor": "tr[aria-expanded=true]" }
+      ],
+      "target": "section:has-text(\"Realized gains · Abgeltungsteuer\")"
+    },
+    {
+      "name": "tax-final-id",
+      "serial": true,
+      "path": "/id/tax",
+      "tags": ["check", "audit"]
+    },
+    {
       "name": "holdings-tr-expired",
       "path": "/en/holdings",
       "tags": ["check", "audit"]
@@ -464,6 +487,29 @@
         }
       ],
       "viewports": ["phone"]
+    },
+    {
+      "name": "import-review",
+      "path": "/en/transactions/import/9a047c37-6bb4-4199-b561-9eae052512b2",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "import-review-id",
+      "path": "/id/transactions/import/9a047c37-6bb4-4199-b561-9eae052512b2",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "import-review-selected",
+      "path": "/en/transactions/import/9a047c37-6bb4-4199-b561-9eae052512b2",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=checkbox[name=\"Select draft: AAPL\"] >> visible=true"
+        },
+        {
+          "waitFor": "role=button[name=\"Confirm selected\"] >> visible=true"
+        }
+      ]
     }
   ],
   "viewports": {

@@ -9,6 +9,8 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { BrokerageIcon } from "@/components/brokerage-icon";
+import { DepotCode } from "@/components/depot-code";
+import type { DepotCode as DepotCodeValue } from "@/lib/holdings-map/depot-code";
 import { cn } from "@/lib/utils";
 
 export type PickablePortfolio = Pick<Portfolio, "id" | "name" | "brokerage" | "accountHolder">;
@@ -19,6 +21,14 @@ export function portfolioLabel(p: Pick<Portfolio, "name" | "brokerage" | "accoun
   if (p.brokerage) parts.push(p.brokerage);
   if (p.accountHolder) parts.push(p.accountHolder);
   return parts.join(" · ");
+}
+
+/** The depot-code label: `portfolioLabel`, but a depot named after its broker ("Trade
+ *  Republic") is not named twice. */
+export function codedPortfolioLabel(
+  p: Pick<Portfolio, "name" | "brokerage" | "accountHolder">,
+): string {
+  return portfolioLabel({ ...p, brokerage: p.brokerage === p.name ? null : p.brokerage });
 }
 
 /**
@@ -34,33 +44,55 @@ export function PortfolioPicker({
   onChange,
   ariaLabel,
   triggerClassName,
+  depotCodes,
 }: {
   portfolios: PickablePortfolio[];
   value: string;
   onChange: (id: string) => void;
   ariaLabel?: string;
   triggerClassName?: string;
+  /** Depot codes by portfolio id (the redesign): shown instead of the brokerage logo, and the
+   *  trigger then names the depot in full (`codedPortfolioLabel`). */
+  depotCodes?: Map<string, DepotCodeValue>;
 }) {
   const selected = portfolios.find((p) => p.id === value) ?? portfolios[0];
+  const mark = (p: PickablePortfolio, className: string) => {
+    const code = depotCodes?.get(p.id);
+    return code ? (
+      <DepotCode code={code} size="sm" className="shrink-0" />
+    ) : (
+      <BrokerageIcon brokerage={p.brokerage} className={className} />
+    );
+  };
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={ariaLabel}
+        // With codes the trigger shows the depot's full label; the name carries it too, so the
+        // visible text is part of the accessible name (WCAG 2.5.3).
+        aria-label={
+          depotCodes && ariaLabel && selected
+            ? `${ariaLabel}: ${codedPortfolioLabel(selected)}`
+            : ariaLabel
+        }
         className={cn(
           "inline-flex h-9 max-w-full items-center gap-1.5 rounded-sm bg-card py-1.5 pl-1.5 pr-3 text-xs font-semibold text-foreground shadow-card transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           triggerClassName,
         )}
       >
-        {selected && <BrokerageIcon brokerage={selected.brokerage} className="size-5 rounded-md" />}
-        <span className="truncate">{selected?.name ?? ""}</span>
+        {selected && mark(selected, "size-5 rounded-md")}
+        <span className={cn("truncate", depotCodes && "flex-1 text-left")}>
+          {selected ? (depotCodes ? codedPortfolioLabel(selected) : selected.name) : ""}
+        </span>
         <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-w-[16rem]">
         {portfolios.map((p) => (
           <DropdownMenuItem key={p.id} onSelect={() => onChange(p.id)}>
-            <BrokerageIcon brokerage={p.brokerage} className="size-5" />
-            <span className="truncate">{portfolioLabel(p)}</span>
+            {mark(p, "size-5")}
+            <span className="truncate">
+              {depotCodes ? codedPortfolioLabel(p) : portfolioLabel(p)}
+            </span>
             <Check
               className={cn(
                 "ml-auto size-4 shrink-0",
