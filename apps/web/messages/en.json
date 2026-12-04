@@ -2357,7 +2357,8 @@
       "net": "Net",
       "total": "Total",
       "empty": "No investment income in {year}.",
-      "perCurrency": "Each row is in its own currency; totals are per currency."
+      "perCurrency": "Each row is in its own currency; totals are per currency.",
+      "perDepotRounding": "Cash income from several depots is shown per depot. Each row is rounded to the cent and the total once, so they can differ by a cent."
     },
     "allowanceBoxes": {
       "left": "Allowance left",

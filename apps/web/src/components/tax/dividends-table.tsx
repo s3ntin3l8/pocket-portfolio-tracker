@@ -78,6 +78,10 @@ export function DividendsTable({
   const sourceLabel = (r: TaxDividendRow) => taxSourceText(cashLabel(r), depotOf(r));
   const sort = useTableSort<TaxDividendRow>(dividendCols(sourceLabel));
   const multiCurrency = totalsByCurrency.length > 1;
+  // Cash income split across depots: each depot's row is rounded to the cent, the total once
+  // (as before the split), so the two can differ by a cent. Say so rather than leave it.
+  const cashKeys = rows.filter((r) => r.portfolioId).map((r) => `${r.symbol}:${r.currency}`);
+  const splitCash = new Set(cashKeys).size < cashKeys.length;
 
   return (
     <TaxBox title={t("dividendsTable.title")} className={className}>
@@ -133,6 +137,7 @@ export function DividendsTable({
             </TaxFoot>
           </TaxTable>
           {multiCurrency && <TaxNote>{t("dividendsTable.perCurrency")}</TaxNote>}
+          {splitCash && <TaxNote>{t("dividendsTable.perDepotRounding")}</TaxNote>}
         </>
       )}
     </TaxBox>

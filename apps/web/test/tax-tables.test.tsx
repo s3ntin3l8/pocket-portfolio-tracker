@@ -187,6 +187,18 @@ describe("cash income rows name their paying depot", () => {
     expect(heads).toContain("SAP");
     const a = screen.getAllByRole("rowheader").find((c) => c.textContent?.endsWith("Savings A"))!;
     expect(a.querySelectorAll("[data-token]")).toHaveLength(3);
+    // Two depots' interest in one currency: the rounding note explains the foot.
+    expect(
+      screen.getByText(/Each row is rounded to the cent and the total once/),
+    ).toBeInTheDocument();
+    // Source sorts by what the cell reads first: the label, then the depot name.
+    fireEvent.click(screen.getByRole("button", { name: /Source/i }));
+    const order = screen.getAllByRole("rowheader").map((c) => c.textContent);
+    expect(order.slice(0, 3)).toEqual([
+      "Cash interest · EURSavings A",
+      "Cash interest · EURSavings B",
+      "SAP",
+    ]);
   });
 
   it("ID: the domestic and foreign tables do the same from cashSource.portfolioId", () => {

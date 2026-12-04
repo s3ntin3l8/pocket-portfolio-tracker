@@ -1,10 +1,10 @@
 import { DepotCode } from "@/components/depot-code";
 import type { TaxDepotRef } from "@/lib/tax-depot-refs";
 
-/** A source cell's text: for cash income with a known paying depot, that depot's name before
- *  the label ("Savings · Cash interest · EUR"). The table sorts by this same text. */
+/** A source cell's sort text, in the order the cell reads: the label first (the code before it
+ *  is a colour, not text), then the paying depot's name ("Cash interest · EUR · Savings"). */
 export function taxSourceText(label: string, depot: TaxDepotRef | undefined): string {
-  return depot ? `${depot.name} · ${label}` : label;
+  return depot ? `${label} · ${depot.name}` : label;
 }
 
 /**

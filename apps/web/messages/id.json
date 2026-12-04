@@ -2357,7 +2357,8 @@
       "net": "Bersih",
       "total": "Total",
       "empty": "Tidak ada pendapatan investasi di {year}.",
-      "perCurrency": "Setiap baris dalam mata uangnya sendiri; total per mata uang."
+      "perCurrency": "Setiap baris dalam mata uangnya sendiri; total per mata uang.",
+      "perDepotRounding": "Pendapatan tunai dari beberapa depot ditampilkan per depot. Tiap baris dibulatkan ke sen dan totalnya sekali, sehingga bisa berbeda satu sen."
     },
     "allowanceBoxes": {
       "left": "Sisa batas bebas pajak",
