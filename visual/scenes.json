@@ -296,6 +296,24 @@
       ]
     },
     {
+      "name": "insights-risk",
+      "path": "/en/insights",
+      "tags": ["check", "audit"],
+      "target": "role=region[name=\"Drawdown and risk\"]"
+    },
+    {
+      "name": "insights-streaks",
+      "path": "/en/insights",
+      "tags": ["check", "audit"],
+      "target": "role=region[name=\"Streaks\"]"
+    },
+    {
+      "name": "insights-benchmark-id",
+      "path": "/id/insights",
+      "tags": ["check", "audit"],
+      "target": "role=region[name=/^vs /]"
+    },
+    {
       "name": "reports-id",
       "path": "/id/reports",
       "tags": ["check", "audit"]
