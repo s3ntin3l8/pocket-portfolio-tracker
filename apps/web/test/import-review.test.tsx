@@ -538,7 +538,7 @@ describe("ImportReview — inbound transfer without cost basis (audit B4)", () =
         table().getByRole("button", { name: `${tr.undoAddAnyway}: Antam Gold` }),
       ).toBeInTheDocument();
       expect(
-        summary().getByText("Includes 1 added anyway, unless already recorded."),
+        summary().getByText("1 of them added anyway, unless already recorded."),
       ).toBeInTheDocument();
       expect(
         table().getByRole("button", { name: new RegExp(`^${tr.undoAddAnyway}:`) }),

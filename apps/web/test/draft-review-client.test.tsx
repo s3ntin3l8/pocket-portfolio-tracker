@@ -455,4 +455,74 @@ describe("DraftReviewClient", () => {
     await waitFor(() => expect(confirmImport).toHaveBeenCalledTimes(2));
     expect(confirmImport).toHaveBeenLastCalledWith("imp1", [DRAFT], [], undefined, true, false, []);
   });
+
+  it("an Undo after a duplicate conflict dismisses it, so nothing stale is replayed (#1362)", async () => {
+    const flagged: ImportDraft = {
+      ...DRAFT,
+      name: "Flagged Stock",
+      likelyDuplicate: { kind: "duplicate", source: "csv", executedAt: "2026-03-01" },
+    };
+    confirmImport.mockRejectedValueOnce(
+      new ApiError(
+        409,
+        JSON.stringify({
+          error: "duplicate_transactions",
+          count: 1,
+          duplicates: [
+            {
+              name: "Flagged Stock",
+              action: "buy",
+              quantity: "3",
+              executedAt: "2026-03-01",
+              matchedSource: "csv",
+              matchedExecutedAt: "2026-03-01",
+              draftIndex: 1,
+              matchedTransactionId: "tx-1",
+            },
+          ],
+        }),
+      ),
+    );
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <DraftReviewClient importId="imp1" initialPortfolioId={null} drafts={[DRAFT, flagged]} />
+      </NextIntlClientProvider>,
+    );
+    const table = () => within(screen.getByRole("table"));
+    fireEvent.click(
+      table().getByRole("button", { name: `${messages.Import.review.addAnyway}: Flagged Stock` }),
+    );
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
+    expect(
+      await screen.findByRole("button", { name: messages.Duplicates.enrichExisting }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      table().getByRole("button", {
+        name: `${messages.Import.review.undoAddAnyway}: Flagged Stock`,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: messages.Duplicates.enrichExisting })).toBeNull(),
+    );
+    // Confirm again: only the clean draft goes out.
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
+    await waitFor(() => expect(confirmImport).toHaveBeenCalledTimes(2));
+    expect(confirmImport).toHaveBeenLastCalledWith(
+      "imp1",
+      [DRAFT],
+      [],
+      undefined,
+      false,
+      false,
+      [],
+    );
+  });
 });

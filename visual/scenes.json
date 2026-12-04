@@ -535,10 +535,10 @@
       "tags": ["check", "audit"],
       "steps": [
         {
-          "click": "role=button[name=\"Add anyway\"] >> visible=true"
+          "click": "role=button[name=/^Add anyway/] >> visible=true"
         },
         {
-          "waitFor": "role=button[name=\"Undo\"] >> visible=true"
+          "waitFor": "role=button[name=/^Undo/] >> visible=true"
         }
       ]
     },
@@ -548,7 +548,7 @@
       "tags": ["check", "audit"],
       "steps": [
         {
-          "click": "role=button[name=\"View\"] >> visible=true"
+          "click": "role=button[name=/^View/] >> visible=true"
         },
         {
           "waitFor": "role=dialog"

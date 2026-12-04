@@ -361,6 +361,19 @@ export function useImportConfirm({
     resolveDuplicate,
     setImportAnyway: (uids: string[]) => {
       currentImportAnyway.current = uids;
+      // A draft that is in the pending set only because of a mark the user has now undone
+      // must not be replayed by a banner retry (those resend `pendingSubset`, some with the
+      // blanket duplicate acknowledgement). Drop it, and dismiss a pending duplicate conflict:
+      // its indices name the array that was sent, so the user confirms again instead.
+      const keep = new Set(uids);
+      const undone = [...addAnywayRecorded.current].filter((uid) => !keep.has(uid));
+      if (undone.length === 0) return;
+      pendingResolutions.current = pendingResolutions.current.filter(
+        (r) => !undone.includes(r.uid),
+      );
+      pendingSubset.current = pendingSubset.current.filter((d) => !undone.includes(d.uid));
+      for (const uid of undone) addAnywayRecorded.current.delete(uid);
+      setDuplicateConflict(null);
     },
   };
 }
