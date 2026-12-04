@@ -2254,27 +2254,6 @@
     "onTarget": "Sesuai target",
     "hint": "{over} melebihi · {under} di bawah target"
   },
-  "RebalanceDialog": {
-    "trigger": "Atur target alokasi",
-    "title": "Target alokasi rencana tabungan",
-    "description": "Atur alokasi yang Anda inginkan di antara rencana tabungan. Kami akan merekomendasikan cara membagi kontribusi bulanan Anda untuk mendekati target ini.",
-    "total": "Total",
-    "mustEqual100": "Harus sama dengan 100%",
-    "save": "Simpan target",
-    "cancel": "Batal",
-    "loadError": "Gagal memuat target yang ada.",
-    "saveError": "Gagal menyimpan target.",
-    "recommendedSplit": "Pembagian bulanan yang disarankan",
-    "amount": "Jumlah",
-    "toggleContributions": "Kontribusi saja",
-    "toggleSales": "Termasuk penjualan (pajak-sadar)",
-    "toggleDisabled": "Konfigurasikan Sparerpauschbetrag untuk pemilik portofolio ini untuk mengaktifkan",
-    "tradeActions": "Rekomendasi transaksi",
-    "sell": "Jual",
-    "buy": "Beli",
-    "allowanceUsed": "Menggunakan {used} dari {remaining} sisa tunjangan bebas pajak",
-    "loadSalesError": "Gagal memuat rekomendasi transaksi."
-  },
   "Tax": {
     "cashSource": {
       "dividend": "Dividen tunai · {currency}",
