@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
 vi.mock("next-intl/server", () => ({
-  getTranslations: async () => (key: string) => key,
+  // Parameters are appended so a test can check the values a message is built from.
+  getTranslations: async () => (key: string, params?: Record<string, unknown>) =>
+    params ? `${key} ${Object.values(params).join(" ")}` : key,
 }));
 
 const data = vi.hoisted(() => ({
@@ -136,7 +138,7 @@ describe("Instrument sections", () => {
   it("open lots render in the cost currency, and not at all without lots", async () => {
     render(await InstrumentLotsSection({ id: "i1" }));
     expect(screen.getByTestId("lots")).toHaveTextContent("1|USD|no-total");
-    expect(screen.getByText("lotsCount")).toBeInTheDocument();
+    expect(screen.getByText(/^lotsCount/)).toBeInTheDocument();
     cleanup();
     // A US stock bought in EUR: lot costs are EUR even though the quote is USD.
     data.scopeOnce.mockResolvedValueOnce({
@@ -220,10 +222,10 @@ describe("Instrument sections", () => {
     const rows = incomeProps.last?.paymentRows as { label: string; value: string; note: string }[];
     expect(rows.map((r) => r.label)).toEqual(["lastPaymentLabel", "nextExDividendLabel"]);
     expect(rows[0]).toMatchObject({ value: "$3.91", note: "Nov 25, 2026" });
-    expect(rows[1]).toMatchObject({ value: "Feb 19, 2027", note: "perShareNote" });
+    expect(rows[1]).toMatchObject({ value: "Feb 19, 2027", note: "perShareNote $0.83" });
   });
 
-  it("income card has no payment rows when only projections exist; a bond gets its next coupon", async () => {
+  it("income card has no payment rows when only projections or computed coupons exist", async () => {
     data.incomeStatsOnce.mockResolvedValue({
       status: "ok",
       data: {
@@ -240,20 +242,6 @@ describe("Instrument sections", () => {
             amount: "1",
             currency: "IDR",
           },
-        ],
-      },
-    });
-    render(await InstrumentIncomeSection({ id: "i1", locale: "en" }));
-    expect(incomeProps.last?.paymentRows).toEqual([]);
-    cleanup();
-    data.incomeStatsOnce.mockResolvedValue({
-      status: "ok",
-      data: {
-        displayCurrency: "IDR",
-        byInstrument: [],
-        yields: [],
-        events: [],
-        upcoming: [
           {
             instrumentId: "i1",
             kind: "coupon",
@@ -266,10 +254,7 @@ describe("Instrument sections", () => {
       },
     });
     render(await InstrumentIncomeSection({ id: "i1", locale: "en" }));
-    const rows = incomeProps.last?.paymentRows as { label: string; value: string; note: string }[];
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ label: "nextCouponLabel", value: "Dec 10, 2026" });
-    expect(rows[0]?.note).toMatch(/541,667/);
+    expect(incomeProps.last?.paymentRows).toEqual([]);
   });
 
   it("shows a floating bond's effective rate today, not a flat rate", async () => {
@@ -333,7 +318,7 @@ describe("Instrument sections", () => {
       { code: "reconciliation_gap", severity: "warning", scope: "portfolio" },
     ]);
     render(await InstrumentTransactionsSection({ id: "i1", filters }));
-    expect(screen.getByText("bannerError")).toBeInTheDocument();
+    expect(screen.getByText(/^bannerError/)).toBeInTheDocument();
     expect(txProps.last).toMatchObject({
       scopeCurrency: "EUR",
       showPortfolio: false,

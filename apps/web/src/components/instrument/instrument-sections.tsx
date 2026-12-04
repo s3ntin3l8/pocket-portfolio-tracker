@@ -19,7 +19,7 @@ import {
 } from "@/components/instrument/instrument-data";
 import { formatMoney, formatPercent, rowAnomalyCounts } from "@/lib/utils";
 import { effectiveRateForDate } from "@/lib/bond-rate";
-import { lastPayment, nextCoupon, nextExDividend } from "@/lib/instrument-income";
+import { lastPayment, nextExDividend } from "@/lib/instrument-income";
 import { lastPriceInfo } from "@/lib/instrument-price";
 import { lotsTotal, mixedCostCurrency } from "@/lib/instrument-position";
 
@@ -136,7 +136,7 @@ export async function InstrumentIncomeSection({ id, locale }: SectionProps) {
         }
       : null;
   // Payment rows from the same payload; what each pick may and may not claim is documented
-  // in lib/instrument-income.ts (no lifetime count, no tax, no projected date).
+  // in lib/instrument-income.ts (no lifetime count, no tax, no projected or computed date).
   const paymentRows: IncomeKvRow[] = [];
   const last = incomeStats ? lastPayment(incomeStats.events ?? [], id) : null;
   if (last) {
@@ -157,14 +157,6 @@ export async function InstrumentIncomeSection({ id, locale }: SectionProps) {
               amount: formatMoney(Number(exDiv.perShare), exDiv.currency, locale),
             })
           : null,
-    });
-  }
-  const coupon = incomeStats ? nextCoupon(incomeStats.upcoming ?? [], id) : null;
-  if (coupon) {
-    paymentRows.push({
-      label: t("nextCouponLabel"),
-      value: day(coupon.date),
-      note: formatMoney(Number(coupon.amount), coupon.currency, locale),
     });
   }
   return (

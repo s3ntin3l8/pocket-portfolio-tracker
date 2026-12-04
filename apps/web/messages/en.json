@@ -1220,7 +1220,6 @@
     "lastPaymentLabel": "Last payment",
     "nextExDividendLabel": "Next ex-dividend",
     "perShareNote": "{amount} per share",
-    "nextCouponLabel": "Next coupon",
     "bondTermsLabel": "Coupon · maturity",
     "manualPriceTitle": "Manual price",
     "manualPriceNote": "No live market price is available for this instrument. Enter the current secondary-market quote (as a percent of nominal, e.g. 101.35) to override the par valuation.",

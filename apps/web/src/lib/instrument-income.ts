@@ -11,8 +11,8 @@ import type { IncomeEvent, UpcomingPayment } from "@portfolio/api-client";
  *   FX rates, so the last payment stays in that currency instead of the display currency.
  * - In `upcoming`, only `announced` / `paid` dividend rows carry an issuer's ex-date. A
  *   `projected` / `grown` row's date is an estimated pay date, not an ex-date, so it is never
- *   offered as the next ex-dividend. A `scheduled` coupon comes from the bond's stored terms
- *   (maturity date and coupon frequency).
+ *   offered as the next ex-dividend. A bond's `scheduled` coupon is not shown either: its date
+ *   is counted back from maturity, not announced, and drifts for month-end maturities (#1383).
  */
 
 export interface LastPayment {
@@ -23,21 +23,29 @@ export interface LastPayment {
 
 /**
  * The instrument's most recent income payment. Events are per transaction, so one payment
- * held in two depots is two rows on one date: the latest date's rows are summed. When that
- * date mixes currencies there is no single honest amount, and the row is left out.
+ * held in two depots is two rows on one date: each date's rows are summed. A reversal is a
+ * negative row (often on the original date), so a day that nets to zero or less is not a
+ * payment and the one before it is taken. A day that mixes currencies has no single honest
+ * amount, so the row is left out rather than reaching further back.
  */
 export function lastPayment(
   events: readonly IncomeEvent[],
   instrumentId: string,
 ): LastPayment | null {
-  const own = events.filter((e) => e.instrumentId === instrumentId);
-  if (own.length === 0) return null;
-  const latest = own.reduce((max, e) => (e.date > max ? e.date : max), own[0]!.date);
-  const onLatest = own.filter((e) => e.date === latest);
-  const currency = onLatest[0]!.currency;
-  if (onLatest.some((e) => e.currency !== currency)) return null;
-  const amount = onLatest.reduce((sum, e) => sum.add(e.amount), new Decimal(0));
-  return { date: latest, amount: amount.toString(), currency };
+  const byDate = new Map<string, IncomeEvent[]>();
+  for (const e of events) {
+    if (e.instrumentId !== instrumentId) continue;
+    byDate.set(e.date, [...(byDate.get(e.date) ?? []), e]);
+  }
+  const dates = [...byDate.keys()].sort().reverse();
+  for (const date of dates) {
+    const rows = byDate.get(date)!;
+    const currency = rows[0]!.currency;
+    if (rows.some((e) => e.currency !== currency)) return null;
+    const amount = rows.reduce((sum, e) => sum.add(e.amount), new Decimal(0));
+    if (amount.gt(0)) return { date, amount: amount.toString(), currency };
+  }
+  return null;
 }
 
 const CONFIRMED_DIVIDEND = new Set<UpcomingPayment["status"]>(["announced", "paid"]);
@@ -56,18 +64,6 @@ export function nextExDividend(
         u.instrumentId === instrumentId &&
         u.kind === "dividend" &&
         CONFIRMED_DIVIDEND.has(u.status),
-    ),
-  );
-}
-
-/** The bond's next coupon on its stored schedule, or null. */
-export function nextCoupon(
-  upcoming: readonly UpcomingPayment[],
-  instrumentId: string,
-): UpcomingPayment | null {
-  return earliest(
-    upcoming.filter(
-      (u) => u.instrumentId === instrumentId && u.kind === "coupon" && u.status === "scheduled",
     ),
   );
 }

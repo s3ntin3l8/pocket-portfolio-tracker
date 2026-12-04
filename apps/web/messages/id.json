@@ -1220,7 +1220,6 @@
     "lastPaymentLabel": "Pembayaran terakhir",
     "nextExDividendLabel": "Ex-dividen berikutnya",
     "perShareNote": "{amount} per lembar",
-    "nextCouponLabel": "Kupon berikutnya",
     "bondTermsLabel": "Kupon · jatuh tempo",
     "manualPriceTitle": "Harga manual",
     "manualPriceNote": "Tidak ada harga pasar langsung untuk instrumen ini. Masukkan kuotasi pasar sekunder saat ini (sebagai persen dari nominal, mis. 101,35) untuk mengganti penilaian pada nilai nominal (par).",

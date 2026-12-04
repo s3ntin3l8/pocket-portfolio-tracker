@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { IncomeEvent, UpcomingPayment } from "@portfolio/api-client";
-import { lastPayment, nextCoupon, nextExDividend } from "../src/lib/instrument-income";
+import { lastPayment, nextExDividend } from "../src/lib/instrument-income";
 
 const event = (p: Partial<IncomeEvent>): IncomeEvent => ({
   instrumentId: "i1",
@@ -58,6 +58,34 @@ describe("lastPayment", () => {
     ).toEqual({ date: "2026-11-25", amount: "3.3", currency: "USD" });
   });
 
+  it("skips a day a reversal nets to zero or less, and takes the payment before it", () => {
+    expect(
+      lastPayment(
+        [
+          event({ date: "2026-08-01", amount: "3" }),
+          event({ date: "2026-11-25", amount: "3.91" }),
+          event({ date: "2026-11-25", amount: "-3.91" }),
+          event({ date: "2026-11-30", amount: "-1" }),
+        ],
+        "i1",
+      ),
+    ).toEqual({ date: "2026-08-01", amount: "3", currency: "USD" });
+    expect(lastPayment([event({ amount: "-2" })], "i1")).toBeNull();
+  });
+
+  it("keeps a same-day reissue after a reversal", () => {
+    expect(
+      lastPayment(
+        [
+          event({ date: "2026-11-25", amount: "3.91" }),
+          event({ date: "2026-11-25", amount: "-3.91" }),
+          event({ date: "2026-11-25", amount: "4.1" }),
+        ],
+        "i1",
+      ),
+    ).toEqual({ date: "2026-11-25", amount: "4.1", currency: "USD" });
+  });
+
   it("shows nothing when the latest day mixes currencies, or there is no payment", () => {
     expect(
       lastPayment(
@@ -88,17 +116,5 @@ describe("nextExDividend", () => {
         "i1",
       ),
     ).toBeNull();
-  });
-});
-
-describe("nextCoupon", () => {
-  it("takes the earliest scheduled coupon of the instrument", () => {
-    const rows = [
-      upcoming({ kind: "coupon", status: "scheduled", date: "2027-01-10", amount: "5" }),
-      upcoming({ kind: "coupon", status: "scheduled", date: "2026-12-10", amount: "5" }),
-      upcoming({ date: "2026-12-05" }),
-    ];
-    expect(nextCoupon(rows, "i1")?.date).toBe("2026-12-10");
-    expect(nextCoupon([upcoming({})], "i1")).toBeNull();
   });
 });
