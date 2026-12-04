@@ -203,6 +203,9 @@ export function TaxReportsInbox({
 
   // Only shown with more than one portfolio (matches new-entry-tabs.tsx's convention) —
   // with exactly one, portfolioId is already set from initialPortfolioId and stays fixed.
+  // A coded depot label (code, name, owner, country) is longer than a phone's column. The
+  // empty state centres its action at its content's width, and the label never wraps, so the
+  // trigger is capped to what fits the box at each width and truncates inside it.
   const portfolioPicker =
     portfolios.length > 1 ? (
       <PortfolioPicker
@@ -211,7 +214,7 @@ export function TaxReportsInbox({
         onChange={setPortfolioId}
         ariaLabel={t("portfolioPicker")}
         depotCodes={depotCodes.size > 0 ? depotCodes : undefined}
-        triggerClassName="h-hit min-w-0 rounded-pill bg-transparent px-4 text-body-sm font-medium shadow-[inset_0_0_0_1px_var(--line-strong)]!"
+        triggerClassName="h-hit min-w-0 max-w-[18rem] tab:max-w-[32rem] rounded-pill bg-transparent px-4 text-body-sm font-medium shadow-[inset_0_0_0_1px_var(--line-strong)]!"
       />
     ) : null;
 
@@ -248,9 +251,7 @@ export function TaxReportsInbox({
           title={t("emptyTitle")}
           description={t("emptyBody")}
           action={
-            // Full width so the picker's `max-w-full` has a width to hold to: a coded depot
-            // label (code, name, owner, country) is longer than a phone's column.
-            <div className="flex w-full min-w-0 flex-wrap items-center justify-center gap-3">
+            <div className="flex min-w-0 flex-wrap items-center justify-center gap-3">
               {portfolioPicker}
               {uploadButton}
             </div>
