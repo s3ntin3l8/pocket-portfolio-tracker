@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import type { InboxDocument } from "@portfolio/api-client";
 import type { PickablePortfolio } from "../src/components/portfolio-picker";
 import messages from "../messages/en.json";
+import { depotCode } from "../src/lib/holdings-map/depot-code";
 
 const refresh = vi.fn();
 const listDocuments = vi.fn(
@@ -152,6 +153,41 @@ describe("TaxReportsInbox", () => {
     // Desktop row and mobile card both render in jsdom.
     expect(container.querySelectorAll("[data-token]").length).toBe(6);
     expect(screen.getAllByText("Alex · Germany")).toHaveLength(2);
+  });
+
+  // The headline invariant: codes come from the FULL list, not the scoped picker list. `a0`
+  // sorts before `p1` with the same holder and country, so it takes p1's depot block if the
+  // full list is used; computed over the scoped list alone, p1 would keep the first block.
+  it("assigns codes over the full portfolio list, not the scoped one", () => {
+    const full = [
+      { id: "a0", accountHolderId: "h1", accountHolder: "Alex", country: "DE" },
+      { id: "p1", accountHolderId: "h1", accountHolder: "Alex", country: "DE" },
+    ];
+    const { container } = renderInbox({
+      portfolios: [{ id: "p1", name: "Main", brokerage: null, accountHolder: "Alex" }],
+      codedPortfolios: full,
+      initialDocuments: [
+        {
+          id: "doc1",
+          category: "tax_report",
+          taxYear: 2025,
+          source: "upload",
+          originalFilename: "report.pdf",
+          mimeType: "application/pdf",
+          sizeBytes: 1,
+          portfolioId: "p1",
+          portfolioLabel: "Main",
+          storedAt: "2026-01-15T00:00:00.000Z",
+        },
+      ],
+    });
+    const expected = depotCode(full[1]!, full);
+    const scopedOnly = depotCode(full[1]!, [full[1]!]);
+    expect(expected.depot).not.toBe(scopedOnly.depot);
+    const tokens = [...container.querySelectorAll("[data-token]")]
+      .slice(0, 3)
+      .map((b) => b.getAttribute("data-token"));
+    expect(tokens).toEqual([expected.owner, expected.country, expected.depot]);
   });
 
   it("names the depot without a code when the full portfolio list is missing", () => {

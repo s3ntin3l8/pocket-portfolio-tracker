@@ -70,6 +70,8 @@ export function AuthErrorRecovery({
   // the browser's answer follows right after hydration (#1400: reading sessionStorage in the
   // first render made the hydrated tree differ from the server's). The browser decision is
   // made once and kept, so the auto-retry's own sessionStorage write cannot flip the view.
+  // Never re-decided: `?error` does not change in place on this page (Auth.js lands here with a
+  // full navigation), and the old `useState` initializer kept its first answer the same way.
   const decided = useRef<Phase | null>(null);
   const clientPhase = () => (decided.current ??= browserPhase(error));
   const phase = useSyncExternalStore(noopSubscribe, clientPhase, () => serverPhase(error));

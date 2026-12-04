@@ -16,11 +16,13 @@ export default async function TaxReportsPage({ params }: { params: Promise<{ loc
     // same here as on every other page whatever the scope. No list: no codes, bare names.
     listPortfoliosCached().catch(() => []),
   ]);
+  // `?? null`, as the Holdings map does: `depotCodesById` gives no codes at all when any entry
+  // lacks a field, so one undefined would strip the codes from every row.
   const codedPortfolios = allPortfolios.map((p) => ({
     id: p.id,
-    accountHolderId: p.accountHolderId,
-    accountHolder: p.accountHolder,
-    country: p.country,
+    accountHolderId: p.accountHolderId ?? null,
+    accountHolder: p.accountHolder ?? null,
+    country: p.country ?? null,
   }));
   // The picker and its default stay inside the same scope as the list. A holder scope
   // used to offer every portfolio and default to portfolios[0], which can be another
@@ -30,7 +32,7 @@ export default async function TaxReportsPage({ params }: { params: Promise<{ loc
     name: p.name,
     brokerage: p.brokerage,
     accountHolder: p.accountHolder,
-    country: p.country,
+    country: p.country ?? null,
   }));
   const initialPortfolioId = scope.portfolios[0]?.id ?? "";
 

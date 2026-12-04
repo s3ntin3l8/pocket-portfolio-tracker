@@ -12,7 +12,7 @@ import {
 import { BrokerageIcon } from "@/components/brokerage-icon";
 import { DepotCode } from "@/components/depot-code";
 import type { DepotCode as DepotCodeValue } from "@/lib/holdings-map/depot-code";
-import { countryName } from "@/lib/holdings-bento";
+import { countryName } from "@/lib/country-name";
 import { cn } from "@/lib/utils";
 
 export type PickablePortfolio = Pick<Portfolio, "id" | "name" | "brokerage" | "accountHolder"> & {
