@@ -115,7 +115,7 @@ export function AdminStorageForm({ initial }: AdminStorageFormProps) {
             value={folder.path}
             placeholder={t("storageFolderPathPlaceholder")}
             source={folder.pathSource}
-            monospace
+            tabular
             onChange={(v) => setFolder((p) => ({ ...p, path: v, pathSource: "db" }))}
           />
           {!initial.encryptionEnabled && (
@@ -154,7 +154,7 @@ export function AdminStorageForm({ initial }: AdminStorageFormProps) {
             label={t("storageAccessKeyId")}
             value={s3.accessKeyId}
             source={s3.accessKeyIdSource}
-            monospace
+            tabular
             onChange={(v) => setS3((p) => ({ ...p, accessKeyId: v, accessKeyIdSource: "db" }))}
           />
           <SecretCell
