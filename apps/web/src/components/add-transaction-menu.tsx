@@ -1,6 +1,6 @@
 "use client";
 
-import { BACK_BUTTON_CLASS, BackIcon } from "@/components/back-button";
+import { BackIcon } from "@/components/back-button";
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -9,6 +9,7 @@ import {
   FileSpreadsheet,
   Camera,
   Briefcase,
+  Repeat,
   Sparkles,
   UserPlus,
   X,
@@ -23,7 +24,6 @@ import type { AddTransactionInitial } from "@/components/add-transaction-form";
 import { useRouter, usePathname } from "@/i18n/navigation";
 import { useApiClient } from "@/lib/api";
 import { useMediaQuery } from "@/lib/use-media-query";
-import { cn } from "@/lib/utils";
 import { useRegisterShellAdd } from "@/components/shell-add";
 import {
   pickDefaultPortfolioId,
@@ -41,6 +41,7 @@ import {
 import { MethodCard } from "@/components/add-transaction-menu/method-card";
 import { loadHarvestPrefill } from "@/components/add-transaction-menu/helpers";
 import { NavRail, type DesktopStep } from "@/components/add-transaction-menu/nav-rail";
+import { depotCodesById } from "@/components/transactions-table/row-parts";
 
 /** Every reachable destination of the unified overlay. "choose" is the mobile-only
  *  chooser screen (never entered on a `md:`+ viewport — the rail replaces it there, see
@@ -237,11 +238,16 @@ export function AddTransactionMenu({
       return portfolios;
     }
     const [fetched, holders] = await Promise.all([api.listPortfolios(), api.listAccountHolders()]);
+    // Depot codes over the full list, so a depot keeps the code it has everywhere else. Display
+    // only: the forms submit a portfolio id, never these objects.
+    const codes = depotCodesById(fetched);
     const mapped = fetched.map((p) => ({
       id: p.id,
       name: p.name,
       brokerage: p.brokerage,
       accountHolder: p.accountHolder,
+      country: p.country,
+      depotCode: codes.get(p.id),
     }));
     fetchedRef.current = fetched.map((p) => ({ id: p.id, accountHolderId: p.accountHolderId }));
     setPortfolios(mapped);
@@ -359,15 +365,12 @@ export function AddTransactionMenu({
   const content =
     step === "choose" ? (
       <>
-        <p className="mx-0.5 mb-3.5 text-body-sm font-medium text-text-2">
-          {tm("addMenu.subtitle")}
-        </p>
-        <div className="flex flex-col gap-3">
+        <p className="mb-3.5 text-body-sm text-muted-foreground">{tm("addMenu.subtitle")}</p>
+        <div className="flex flex-col gap-2.5">
           <MethodCard
             icon={Camera}
             title={tm("addMenu.screenshot")}
             description={tm("addMenu.screenshotDesc")}
-            tone="green"
             tag={tm("addMenu.recommended")}
             onClick={() => void openImport("screenshot")}
           />
@@ -375,14 +378,12 @@ export function AddTransactionMenu({
             icon={FileSpreadsheet}
             title={tm("addMenu.csv")}
             description={tm("addMenu.csvDesc")}
-            tone="violet"
             onClick={() => void openImport("csv")}
           />
           <MethodCard
             icon={PenLine}
             title={tm("addMenu.manual")}
             description={tm("addMenu.manualDesc")}
-            tone="gold"
             onClick={() => void openManual()}
           />
           {assistant.available && handOffPortfolio && (
@@ -390,20 +391,26 @@ export function AddTransactionMenu({
               icon={Sparkles}
               title={ta("handOff")}
               description={ta("handOffDesc")}
-              tone="violet"
               onClick={() => handOffToAssistant(handOffPortfolio)}
             />
           )}
         </div>
 
-        <hr className="my-2 border-border" />
+        <hr className="my-3 border-line" />
 
-        <div className="flex flex-col gap-3">
+        {/* The rail's other destinations: an instrument event, a portfolio, and (until one
+            exists) an account holder. */}
+        <div className="flex flex-col gap-2.5">
+          <MethodCard
+            icon={Repeat}
+            title={tm("addMenu.railInstrumentEvent")}
+            description={tm("addMenu.instrumentEventDesc")}
+            onClick={() => void openEvents()}
+          />
           <MethodCard
             icon={Briefcase}
             title={tm("addMenu.createPortfolio")}
             description={tm("addMenu.createPortfolioDesc")}
-            tone="blue"
             onClick={() => setStep("portfolio")}
           />
           {!hasHolders && (
@@ -411,7 +418,6 @@ export function AddTransactionMenu({
               icon={UserPlus}
               title={tm("addMenu.createAccountHolder")}
               description={tm("addMenu.createAccountHolderDesc")}
-              tone="orange"
               onClick={() => setStep("holder")}
             />
           )}
@@ -539,27 +545,36 @@ export function AddTransactionMenu({
           />
 
           <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-            <div className="sticky top-0 z-[2] flex flex-row items-center gap-2.5 border-b border-border bg-background px-5 py-3 md:px-[26px] md:py-[18px]">
+            <div className="sticky top-0 z-[2] flex flex-row items-center gap-2 border-b border-line bg-background px-4 py-2 md:px-[26px] md:py-3">
               {step !== "choose" && (
-                <button
+                <Button
                   type="button"
+                  size="icon"
+                  variant="ghost"
                   onClick={() => setStep("choose")}
                   aria-label={tm("back")}
-                  className={cn(BACK_BUTTON_CLASS, "md:hidden")}
+                  className="-ml-2 md:hidden"
                 >
                   <BackIcon />
-                </button>
+                </Button>
               )}
-              <DialogTitle className="flex-1 text-lg font-semibold leading-none text-foreground">
+              <DialogTitle className="min-w-0 flex-1 truncate text-heading font-medium text-foreground">
                 {headerTitle}
               </DialogTitle>
-              {/* Mobile-only close — desktop has no floating X, only the footer's Cancel
-                  (mirrors the pre-merge desktop shell's `hideClose`). Unlike `dismissible`
-                  above (which only guards Esc/outside-click), this stays clickable even
-                  mid-import — the pre-merge mobile Sheet's built-in close button worked
-                  the same way. */}
-              <DialogClose className={cn(BACK_BUTTON_CLASS, "md:hidden")} aria-label={tA("close")}>
-                <X className="size-[18px]" strokeWidth={2} />
+              {/* Close, at every width (the redesign's header carries it on desktop too,
+                  beside the footer's Cancel). Unlike `dismissible` above (which only guards
+                  Esc/outside-click), this stays clickable even mid-import — the pre-merge
+                  mobile Sheet's built-in close button worked the same way. */}
+              <DialogClose asChild>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  aria-label={tA("close")}
+                  className="-mr-2"
+                >
+                  <X className="size-[18px]" strokeWidth={2} />
+                </Button>
               </DialogClose>
             </div>
 
@@ -578,12 +593,12 @@ export function AddTransactionMenu({
                 </div>
 
                 {showFooter && (
-                  <div className="flex shrink-0 items-center justify-end gap-3 border-t border-border bg-background px-5 py-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-[26px] md:py-4">
+                  <div className="flex shrink-0 items-center justify-end gap-3 border-t border-line bg-background px-5 py-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-[26px] md:py-4">
                     <Button
                       type="button"
                       variant="outline"
                       onClick={() => onAddOpenChange(false)}
-                      className="h-auto max-md:hidden bg-card px-[22px] py-[13px] text-sm font-bold text-foreground hover:bg-card"
+                      className="max-md:hidden"
                     >
                       {tm("addMenu.cancel")}
                     </Button>

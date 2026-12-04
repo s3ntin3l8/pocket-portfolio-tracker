@@ -223,7 +223,7 @@ export function InstrumentField({
               onClick={onToggleCustom}
               aria-expanded={customOpen}
               aria-controls="tx-custom-instrument-panel"
-              className="flex items-center gap-1.5 self-start text-xs font-semibold text-primary"
+              className="flex min-h-hit cursor-pointer items-center gap-1.5 self-start text-xs font-semibold text-primary"
             >
               <ChevronDown
                 className={cn("size-3.5 transition-transform", customOpen && "rotate-180")}

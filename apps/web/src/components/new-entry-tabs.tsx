@@ -81,7 +81,7 @@ export function NewEntryTabs({
           value={portfolioId}
           onChange={setPortfolioId}
           ariaLabel={tt("portfolioPicker")}
-          triggerClassName="w-full sm:max-w-xs"
+          triggerClassName="h-hit w-full gap-2 rounded-pill bg-transparent py-0 pl-3 pr-4 text-body-sm font-medium ring-1 ring-line-strong ring-inset sm:max-w-sm"
         />
       </div>
     ) : null;

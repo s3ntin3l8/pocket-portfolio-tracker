@@ -2,51 +2,40 @@
 
 import { forwardRef } from "react";
 import type { LucideIcon } from "lucide-react";
-import { tint } from "@/lib/tint";
 
-export const TONES = {
-  green: { ...tint("primary") },
-  violet: { ...tint("violet") },
-  gold: { ...tint("gold") },
-  blue: { ...tint("info") },
-  orange: { ...tint("orange") },
-} as const;
-
+/**
+ * One choice on the phone chooser of the add dialog (DESIGN.md: a raised-surface box, a plain
+ * ink icon, no colour). The whole card is the button.
+ */
 export const MethodCard = forwardRef<
   HTMLButtonElement,
   {
     icon: LucideIcon;
     title: string;
     description: string;
-    tone: keyof typeof TONES;
     tag?: string;
     onClick?: () => void;
   }
->(function MethodCard({ icon: Icon, title, description, tone, tag, onClick }, ref) {
+>(function MethodCard({ icon: Icon, title, description, tag, onClick }, ref) {
   return (
     <button
       ref={ref}
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3.5 rounded-xl border border-input bg-card p-4 text-left shadow-hairline transition-transform active:scale-[.97]"
+      className="flex min-h-hit w-full cursor-pointer items-center gap-3.5 rounded-box bg-card-2 px-4 py-3.5 text-left transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[.98]"
     >
-      <span
-        className="flex size-[46px] shrink-0 items-center justify-center rounded-lg"
-        style={{ background: TONES[tone].bg, color: TONES[tone].fg }}
-      >
-        <Icon className="size-[23px]" strokeWidth={1.9} />
-      </span>
+      <Icon aria-hidden className="size-5 shrink-0" strokeWidth={1.8} />
       <span className="min-w-0 flex-1">
-        <span className="block text-body font-bold">{title}</span>
-        <span className="mt-[3px] block text-xs font-medium leading-4 text-text-2">
-          {description}
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body font-medium">
+          {title}
+          {tag && (
+            <span className="inline-flex items-center whitespace-nowrap rounded-pill px-2 text-micro font-medium text-muted-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]">
+              {tag}
+            </span>
+          )}
         </span>
+        <span className="mt-0.5 block text-body-sm text-muted-foreground">{description}</span>
       </span>
-      {tag && (
-        <span className="shrink-0 rounded-xs bg-primary/15 px-2 py-1 text-micro font-bold text-primary-strong">
-          {tag}
-        </span>
-      )}
     </button>
   );
 });

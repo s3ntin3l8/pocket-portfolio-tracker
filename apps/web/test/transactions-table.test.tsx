@@ -416,8 +416,10 @@ describe("TransactionsTable", () => {
         <TransactionsTable rows={ROWS} showPortfolio />
       </NextIntlClientProvider>,
     );
-    expect(screen.getByText("Main")).toBeInTheDocument();
-    expect(screen.getByText("DKB")).toBeInTheDocument();
+    // Named in the table's Portfolio column and on the phone list's second line.
+    const table = screen.getByRole("table");
+    expect(within(table).getByText("Main")).toBeInTheDocument();
+    expect(within(table).getByText("DKB")).toBeInTheDocument();
   });
 
   it("batch-deletes selected rows grouped by portfolio", async () => {
@@ -530,15 +532,15 @@ describe("TransactionsTable", () => {
     expect(screen.getByRole("button", { name: /amount/i })).toBeInTheDocument();
   });
 
-  it("puts Amount right after Transaction so it stays visible when the table scrolls sideways", () => {
+  it("ends with Amount (the table shows only where it fits, so it no longer scrolls sideways)", () => {
     renderTable();
     const order = screen.getAllByRole("columnheader").map((h) => h.textContent?.trim() ?? "");
     const transaction = order.findIndex((t) => t.includes(messages.Transactions.transactionCol));
     const amount = order.findIndex((t) => t.includes(messages.Transactions.amount));
     const price = order.findIndex((t) => t.includes(messages.Transactions.price));
     expect(transaction).toBeGreaterThanOrEqual(0);
-    expect(amount).toBe(transaction + 1);
-    expect(amount).toBeLessThan(price);
+    expect(amount).toBe(order.length - 1);
+    expect(amount).toBeGreaterThan(price);
 
     // The header and the data cells must move together: a header-only move would misalign
     // every row. A data row's cell under "Amount" holds a currency amount, while the cell
@@ -752,7 +754,9 @@ describe("TransactionsTable", () => {
   describe("transaction status", () => {
     it("renders an Archived badge and dims the row for archived transactions", () => {
       renderSingleRow({ ...ROWS[0], status: "archived" });
-      expect(screen.getByText(messages.Manage.status.badgeArchived)).toBeInTheDocument();
+      expect(
+        within(screen.getByRole("table")).getByText(messages.Manage.status.badgeArchived),
+      ).toBeInTheDocument();
       // The row is visually de-emphasised.
       const row = screen.getAllByRole("row").slice(1)[0];
       expect(row.className).toContain("opacity-50");
@@ -760,7 +764,9 @@ describe("TransactionsTable", () => {
 
     it("renders a Cash-neutral badge for cash_neutral transactions", () => {
       renderSingleRow({ ...ROWS[0], status: "cash_neutral" });
-      expect(screen.getByText(messages.Manage.status.badgeCashNeutral)).toBeInTheDocument();
+      expect(
+        within(screen.getByRole("table")).getByText(messages.Manage.status.badgeCashNeutral),
+      ).toBeInTheDocument();
     });
 
     it("exposes a per-row status control in the detail sheet", () => {
@@ -813,12 +819,14 @@ describe("TransactionsTable", () => {
 
     it("renders a Draft badge for draft rows", () => {
       renderSingleRow({ ...ROWS[0], status: "draft" });
-      expect(screen.getByText(md.badgeDraft)).toBeInTheDocument();
+      // The table and the phone list carry the same flags.
+      expect(within(screen.getByRole("table")).getByText(md.badgeDraft)).toBeInTheDocument();
+      expect(screen.getAllByText(md.badgeDraft)).toHaveLength(2);
     });
 
     it("shows a needs-review marker on a low-confidence draft, and not otherwise", () => {
       renderSingleRow({ ...ROWS[0], status: "draft", needsReview: true });
-      expect(screen.getByLabelText(md.needsReview)).toBeInTheDocument();
+      expect(screen.getAllByLabelText(md.needsReview)).toHaveLength(2);
     });
 
     it("does not show the needs-review marker on a confident draft", () => {
@@ -1937,9 +1945,10 @@ describe("TransactionsTable", () => {
 
     it("shows the All banner (Invested/Proceeds/Income tiles) by default", () => {
       renderFilterTable();
-      expect(screen.getByText(b.invested)).toBeInTheDocument();
-      expect(screen.getByText(b.proceeds)).toBeInTheDocument();
-      expect(screen.getByText(b.cashFlowMix)).toBeInTheDocument();
+      // Boxes from 672px and the phone strip both name the figures.
+      expect(screen.getAllByText(b.invested).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(b.proceeds).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(b.cashFlowMix).length).toBeGreaterThan(0);
     });
 
     it("does not render the All banner when there are no rows", () => {
@@ -1954,15 +1963,18 @@ describe("TransactionsTable", () => {
     it("switches to the Income banner when the Income chip is selected", () => {
       renderFilterTable({ typeFilter: "income" });
       expect(screen.queryByText(b.invested)).toBeNull();
-      expect(screen.getByText(b.projected12mo)).toBeInTheDocument();
-      expect(screen.getByText(b.bySource)).toBeInTheDocument();
+      expect(screen.getAllByText(b.projected12mo).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(b.bySource).length).toBeGreaterThan(0);
     });
 
     it("switches to the Buys banner when the Buys chip is selected", () => {
       renderFilterTable({ typeFilter: "buy" });
-      expect(screen.queryByText(b.invested)).toBeNull();
-      expect(screen.getByText(b.averageOrder)).toBeInTheDocument();
-      expect(screen.getByText(b.mostBought)).toBeInTheDocument();
+      // Only the buy figures: the filtered server totals would print Proceeds and Income as 0.
+      expect(screen.getAllByText(b.invested).length).toBeGreaterThan(0);
+      expect(screen.queryByText(b.proceeds)).toBeNull();
+      expect(screen.queryByText(b.cashFlowMix)).toBeNull();
+      expect(screen.getAllByText(b.averageOrder).length).toBeGreaterThan(0);
+      expect(screen.getAllByText(b.mostBought).length).toBeGreaterThan(0);
     });
 
     it("shows the reconciliation banner for a portfolio-scoped anomaly, independent of Show flagged", () => {
