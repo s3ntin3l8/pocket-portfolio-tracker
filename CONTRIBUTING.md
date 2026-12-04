@@ -46,9 +46,9 @@ If you changed what a screen looks like, run `make visual-check ROUTES=<routes>`
 compares the merge base with your tree and writes `visual/.out/check/report/`), put the result in
 the PR's **Visual check** section. The README images are not part of a UI PR: the weekly `visual-refresh`
 workflow regenerates them from `main` and opens or updates one `chore(web): refresh screenshots` PR when they
-drift. Comment `/refresh-visuals` on any PR to run that refresh now, once your change is merged (it renders `main`
-into the rolling PR, never into the PR you comment on); `make screenshots` renders them locally (see "Reproducing
-the screenshots" in the README). The refresh pushes with `GITHUB_TOKEN`, so the PR's checks would wait at
+drift. Comment `/refresh-visuals` on any PR (repository writers; anyone else is skipped silently) to run
+that refresh now, once your change is merged (it renders `main` into the rolling PR, never into the PR you
+comment on); `make screenshots` renders them locally (see "Reproducing the screenshots" in the README). The refresh pushes with `GITHUB_TOKEN`, so the PR's checks would wait at
 `action_required`; the workflow approves them itself, only for the commit it just pushed. If checks never start on such a PR, approve them by hand in
 the Actions tab.
 

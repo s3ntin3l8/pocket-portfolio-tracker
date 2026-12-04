@@ -8,7 +8,7 @@ name: Visual refresh
 # request; it never pushes to the pull request the comment is on. The `if:` below lets only an
 # OWNER/MEMBER/COLLABORATOR comment through, and of those the shared workflow refuses (with a reply on the PR) anyone
 # without write access; any other comment, or one from an author outside those associations (an App, say), is
-# skipped silently. The match is an exact prefix: a leading space or different case is ignored. `issue_comment` runs
+# skipped silently. The match is an exact prefix: a leading space or different case is not a match. `issue_comment` runs
 # the workflow from the default branch, so a change to the trigger takes effect only once merged. The PR carries the
 # command in its description (`footer`), since the body is rewritten on every refresh.
 on:
