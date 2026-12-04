@@ -29,7 +29,10 @@ export function MobileRow({
     days >= 365 ? `${(days / 365).toFixed(1)}${t("yearsAbbr")}` : `${days}${t("daysAbbr")}`;
 
   return (
-    <div key={tradeKey(tr)} className="flex items-start justify-between gap-3 px-3.5 py-3 tab:px-[1.125rem]">
+    <div
+      key={tradeKey(tr)}
+      className="flex items-start justify-between gap-3 px-3.5 py-3 tab:px-[1.125rem]"
+    >
       <div className="flex min-w-0 items-start gap-2.5">
         <InstrumentLogo
           label={tr.instrument?.symbol ?? tr.instrumentId}

@@ -171,7 +171,7 @@
     {
       "name": "trades",
       "path": "/en/trades",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
     },
     {
       "name": "savings",
@@ -179,9 +179,34 @@
       "tags": ["check", "audit"]
     },
     {
+      "name": "savings-id",
+      "path": "/id/savings",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "income-id",
+      "path": "/id/income",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "trades-id",
+      "path": "/id/trades",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "reports-gold",
+      "path": "/en/reports/gold",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "reports-documents-id",
+      "path": "/id/reports/documents",
+      "tags": ["check", "audit"]
+    },
+    {
       "name": "reports-documents",
       "path": "/en/reports/documents",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
     },
     {
       "name": "settings",

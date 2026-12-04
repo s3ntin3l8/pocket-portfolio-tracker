@@ -104,10 +104,7 @@ export function GoldPlanCard({
             aria-label={t("progress", { paid: plan.paidCount, total })}
             className="mt-1.5 h-1.5 overflow-hidden rounded-pill bg-muted"
           >
-            <div
-              className="h-full rounded-pill bg-foreground"
-              style={{ width: `${pct}%` }}
-            />
+            <div className="h-full rounded-pill bg-foreground" style={{ width: `${pct}%` }} />
           </div>
         </div>
 
@@ -190,11 +187,7 @@ export function GoldPlanCard({
                       <TableCell className={TABLE_VALUE}>{money(r.sewaModal)}</TableCell>
                       <TableCell className={TABLE_VALUE}>{money(r.angsuran)}</TableCell>
                       <TableCell>
-                        <Badge
-                          variant={
-                            r.overdue && !r.paid && !r.closed ? "outline" : "default"
-                          }
-                        >
+                        <Badge variant={r.overdue && !r.paid && !r.closed ? "outline" : "default"}>
                           {r.paid
                             ? t("rowPaid")
                             : r.closed

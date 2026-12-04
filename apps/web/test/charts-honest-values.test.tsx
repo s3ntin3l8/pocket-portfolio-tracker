@@ -89,6 +89,14 @@ describe("contributions chart — a value axis and a sign-aware value line (audi
     expect(strokes).not.toContain("var(--color-destructive)");
   });
 
+  it("keeps the gain/loss tone on the band between the lines", () => {
+    const { container } = renderContributions(["900", "800"]);
+    const stops = (id: string) =>
+      [...container.querySelectorAll(`#${id} stop`)].map((s) => s.getAttribute("stop-color"));
+    expect(stops("cv-loss")).toContain("var(--color-destructive)");
+    expect(stops("cv-gain")).toContain("var(--color-success)");
+  });
+
   it("draws the value line in ink when the portfolio is above cost", () => {
     const { container } = renderContributions(["1100", "1200"]);
     const strokes = [...container.querySelectorAll("path")].map((p) => p.getAttribute("stroke"));

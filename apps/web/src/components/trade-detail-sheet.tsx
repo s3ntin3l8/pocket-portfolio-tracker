@@ -158,9 +158,7 @@ export function TradeDetailSheet({ trade, currency, open, onOpenChange }: TradeD
 
           {/* Breakdown — proceeds/cost for closed (back-derives realized); invested/
               unrealized/dividends for open (sums to total return). */}
-          <h3 className={cn(LABEL, "mt-2 mb-1")}>
-            {t("detail.breakdown")}
-          </h3>
+          <h3 className={cn(LABEL, "mt-2 mb-1")}>{t("detail.breakdown")}</h3>
           <div className="border-t border-line">
             {isOpen ? (
               <>
@@ -204,9 +202,7 @@ export function TradeDetailSheet({ trade, currency, open, onOpenChange }: TradeD
           </div>
 
           {/* Trade details */}
-          <h3 className={cn(LABEL, "mt-5 mb-1")}>
-            {t("detail.tradeDetails")}
-          </h3>
+          <h3 className={cn(LABEL, "mt-5 mb-1")}>{t("detail.tradeDetails")}</h3>
           <div className="border-t border-line">
             <Row
               label={t("detail.quantity")}
@@ -245,9 +241,7 @@ export function TradeDetailSheet({ trade, currency, open, onOpenChange }: TradeD
               already surface dividends in the breakdown above. */}
           {hasDividends && !isOpen && (
             <>
-              <h3 className={cn(LABEL, "mt-5 mb-1")}>
-                {t("detail.incomeWhileHeld")}
-              </h3>
+              <h3 className={cn(LABEL, "mt-5 mb-1")}>{t("detail.incomeWhileHeld")}</h3>
               <div className="border-t border-line">
                 <Row
                   label={t("detail.dividendsCollected")}

@@ -198,7 +198,10 @@ export function TradesTable({ trades, currency }: TradesTableProps) {
               <TableFooter>
                 <TableRow>
                   <TableCell colSpan={4}>{t("totalRealized")}</TableCell>
-                  <TableCell numeric className={cn("text-body-sm font-medium", signToneClass(closedTotal))}>
+                  <TableCell
+                    numeric
+                    className={cn("text-body-sm font-medium", signToneClass(closedTotal))}
+                  >
                     {signed(closedTotal)}
                   </TableCell>
                   <TableCell colSpan={3} />

@@ -1,6 +1,5 @@
 "use client";
 
-import { signToneClass } from "@/lib/tone";
 import { useMemo, Fragment } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -87,7 +86,7 @@ export function InstrumentGroupRow({
             </span>
           )}
         </div>
-        <span className="tabular whitespace-nowrap text-right text-body font-medium text-success">
+        <span className="tabular whitespace-nowrap text-right text-body font-medium">
           {group.totalLabel}
         </span>
       </button>
@@ -100,7 +99,13 @@ export function InstrumentGroupRow({
           const typeLabel = tt(e.type);
           const dateLabel = df.format(new Date(e.date));
           const amountLabel = formatMoney(Number(e.amount), e.currency, locale);
-          const amountClass = forecast ? "text-muted-foreground" : signToneClass(Number(e.amount));
+          // Received income is ink, not green: income is return, never a gain (DESIGN.md). Only a
+          // negative correction row reads as a loss.
+          const amountClass = forecast
+            ? "text-muted-foreground"
+            : Number(e.amount) < 0
+              ? "text-destructive"
+              : "";
           const shares =
             e.quantity != null
               ? Number(e.quantity).toLocaleString(locale, { maximumFractionDigits: 4 })

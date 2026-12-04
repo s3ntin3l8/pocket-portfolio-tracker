@@ -206,7 +206,7 @@ export function ContributionsChart({
                 dot={false}
                 strokeDasharray={CHART_SERIES_DASH}
               />
-              {/* Crisp boundary: daily value line — toned by the sign of the gain. */}
+              {/* Crisp boundary: the daily value line, in ink (the band beneath carries the gain or loss). */}
               <Line
                 isAnimationActive={!reducedMotion}
                 type="monotone"

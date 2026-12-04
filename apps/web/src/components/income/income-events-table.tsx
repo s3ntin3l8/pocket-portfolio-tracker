@@ -1,6 +1,5 @@
 "use client";
 
-import { signToneClass } from "@/lib/tone";
 import { useState, useMemo, Fragment } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { formatMoney, formatPercentPoints, cn } from "@/lib/utils";
@@ -151,9 +150,12 @@ export function IncomeEventsTable({
             const typeLabel = tt(e.type);
             const dateLabel = df.format(new Date(e.date));
             const amountLabel = formatMoney(Number(e.amount), e.currency, locale);
+            // Ink, not green: income is return, never a gain; a negative correction reads as a loss.
             const amountClass = forecast
               ? "text-muted-foreground"
-              : signToneClass(Number(e.amount));
+              : Number(e.amount) < 0
+                ? "text-destructive"
+                : "";
             const shares =
               e.quantity != null
                 ? Number(e.quantity).toLocaleString(locale, { maximumFractionDigits: 4 })
