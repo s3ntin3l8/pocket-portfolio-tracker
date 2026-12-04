@@ -208,6 +208,10 @@ export {
   vorabZuflussDate,
   estimateVorabRows,
   type VorabEstimateInput,
+  depotAllowanceUsage,
+  type DepotAllowanceInput,
+  type DepotAllowanceUsage,
+  type DepotAllowanceUsageInput,
 } from "./tax.js";
 export {
   indonesianFinalTax,

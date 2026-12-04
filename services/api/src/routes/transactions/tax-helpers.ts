@@ -93,6 +93,20 @@ export async function eurTaxAmountsIn(
   return (eur) => convert(eur, DE_TAX_AMOUNT_CURRENCY, currency, fx);
 }
 
+/**
+ * {@link eurTaxAmountsIn} plus its inverse, for figures that go back to EUR (the per-depot FSA
+ * usage, docs/tax.md): `toEur` divides by the very rate `toLog` multiplies by, so an amount
+ * converted there and back is unchanged. `null` without a rate, like `toLog`.
+ */
+export function eurTaxRoundTrip(
+  toLog: EurTaxAmountFn | null,
+): { toLog: EurTaxAmountFn; toEur: (amount: string) => string } | null {
+  if (!toLog) return null;
+  const rate = new Decimal(toLog("1"));
+  if (rate.lte(0)) return null;
+  return { toLog, toEur: (amount) => new Decimal(amount).div(rate).toString() };
+}
+
 /** {@link lossCarryForwardFor}'s euro figures in the trade log's currency (none without a rate). */
 export function convertLossCarryForward(
   cf: { stock?: string; general?: string } | undefined,
@@ -444,6 +458,8 @@ export async function foreignTaxCreditForYear(
 
 /** One portfolio's income transactions and its country, the unit cash interest is judged by. */
 export interface IdIncomeSource {
+  /** The portfolio these transactions belong to: a cash income row carries it. */
+  portfolioId: string;
   coreTxns: CoreTransaction[];
   /** The portfolio's country (ISO 3166-1 alpha-2); null when unset. */
   portfolioCountry: string | null;
@@ -942,7 +958,7 @@ export function computeIndonesianFinalTaxFromTradeLog(input: {
   // decides each row's rate from its category (and the recorded withholding), then groups the
   // selected year's rows for display and rolls all years up for `byYear`.
   const income: IdIncomeInput[] = [];
-  for (const { coreTxns, portfolioCountry } of incomeSources) {
+  for (const { portfolioId, coreTxns, portfolioCountry } of incomeSources) {
     // Each bank-interest payment's balance, from this portfolio's own ledger in one walk
     // (keyed by the rows iterated just below, so nothing can re-map them in between).
     const balancesAt = input.depositFxAt
@@ -969,10 +985,12 @@ export function computeIndonesianFinalTaxFromTradeLog(input: {
       const net = convertDated(new Decimal(cashFlow(t).toString()), t.currency, t.executedAt);
       const recordedTax = convertDated(new Decimal(t.tax ?? "0"), t.currency, t.executedAt);
       if (net === null || recordedTax === null) continue;
-      // Cash income (no instrument) carries its type and own currency; its `symbol` is a
-      // readable English label for API/MCP consumers (the web localises from `cashSource`),
-      // never the bare type key ("interest").
-      const cashSource = instrumentId ? null : { type: t.type, currency: t.currency.toUpperCase() };
+      // Cash income (no instrument) carries its type, own currency and paying portfolio (the
+      // id only); its `symbol` is a readable English label for API/MCP consumers (the web
+      // localises from `cashSource`), never the bare type key ("interest") or a name.
+      const cashSource = instrumentId
+        ? null
+        : { type: t.type, currency: t.currency.toUpperCase(), portfolioId };
       income.push({
         instrumentId,
         symbol: instrumentId

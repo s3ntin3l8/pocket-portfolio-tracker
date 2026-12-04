@@ -221,6 +221,10 @@ const client = {
       totalAllocated: "600",
       remainingToDistribute: "400",
       overAllocated: false,
+      depots: [
+        { portfolioId: "p1", allocated: "600.00", used: "200.00", taxableExcess: "0.00" },
+        { portfolioId: "p2", allocated: "0.00", used: "0.00", taxableExcess: "35.00" },
+      ],
     },
     ...leaky,
   }),
@@ -616,6 +620,8 @@ describe("ai-tools", () => {
         used: "200",
         remaining: "400",
         currency: "EUR",
+        usedEur: "200.00",
+        taxableExcessEur: "0.00",
       },
       {
         portfolioId: "p2",

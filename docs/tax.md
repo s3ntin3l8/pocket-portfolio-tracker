@@ -67,6 +67,71 @@ and carry-forward are then unavailable (0, so all income counts as taxable) and 
 `fxMissingCurrencies`. The distribution helper (`holderDistribution` / `distribution`) compares
 euro with euro and says so with `currency: "EUR"`; the web formats it in EUR.
 
+### Per-depot FSA usage (`distribution.depots`)
+
+**What a bank does.** A Freistellungsauftrag is an instruction to one bank. During the year
+each bank applies only its own allocation, and only to what is booked at that bank: realized
+gains, dividends, distributions, interest and the Vorabpauschale of funds held in that depot.
+It nets them in its own two loss pots (one-way, as below) after Teilfreistellung, applies its
+allocation, and withholds Kapitalertragsteuer on everything above it. It knows nothing of the
+holder's other depots. A loss at one bank never reduces what another bank withholds, and an
+unused allocation at one bank never covers income at another. Both are only settled at
+assessment (Anlage KAP, with a Verlustbescheinigung from the bank that holds the loss).
+
+**Definition.** For each portfolio `p` of a holder (every one, including a depot with no
+allocation, shown as allocated `0.00`):
+
+- `allocated`: `portfolios.taxAllowanceAnnual` of `p`, in EUR (`0.00` when unset).
+- `used`: `allowanceUsageYTD`'s `usedYtd`, run on **`p`'s own trade log** with **`p`'s own
+  allocation** as the allowance. This is the same walk and the same function as the holder
+  figure and as `/portfolios/:id/tax`'s own `allowanceUsage.usedYtd` (exactly the same figure when
+  the view's currency is the depot's own; a sibling shown in another portfolio's currency matches
+  up to cross-rate differences). It applies the same
+  Teilfreistellung, the same two pots with one-way netting, Vorabpauschale accrual less the
+  disposal credit, and estimated Vorabpauschale rows for that depot's funds. It is
+  `min(pots counted at p, allocation of p)`, in EUR.
+- `taxableExcess`: what `p`'s pots count beyond its allocation, in EUR: the part that bank
+  withholds tax on. A depot is **over its allocation** when this is above zero. `used` then
+  equals `allocated` exactly (the allocation string itself, not a rate round trip).
+- The loss carry-forward applies to a depot only when the holder has exactly one depot
+  (`carryForwardAppliesToDepot`, the same rule `/portfolios/:id/tax` uses).
+- The foreign-tax credit and the rest-of-year forecast do not change `used`, so neither is
+  part of it.
+
+`core/src/tax/depots.ts` (`depotAllowanceUsage`) computes it. It is returned on
+`/networth/tax` as `distribution.depots` and on `/portfolios/:id/tax` as
+`holderDistribution.depots`. Both list **all** of the holder's depots; a portfolio with no
+holder lists only itself. Rows are matched by `portfolioId`, and the order carries no meaning.
+The amounts are EUR decimal strings, like the rest of the distribution. The trade log is in the
+view's currency (display or base), so `used` and `taxableExcess` are converted back with the
+same EUR rate that converted the allocation into that currency. When that rate is missing, both
+are `null` and `EUR` is in `fxMissingCurrencies`. They are never read 1:1.
+
+**The per-depot `used` figures do not sum to the holder's `usedYtd`.** The holder figure
+(`/networth/tax`'s `allowanceUsage.usedYtd`) is the assessment view: one walk over the merged
+trade log, `min(pots counted over all depots, holder cap)`. `mergeTradeLogs` only concatenates,
+so each pot's subtotal for the holder is exactly the sum of the depots' subtotals. The two figures
+differ only where the bank view and the assessment view differ:
+
+1. **Cap per depot vs. one cap.** A depot over its allocation stops at its allocation, even
+   when another depot's allocation is unused. The holder figure uses the holder cap, so
+   `Σ taxableExcess` beyond what the cap absorbs comes back at assessment.
+2. **No cross-depot loss netting.** A loss at one depot (in either pot) reduces only that
+   depot's count. The holder figure nets the merged pots.
+3. **Carry-forward.** The holder figure always applies the holder's carry-forward. A depot
+   applies it only when it is the holder's only depot.
+4. **Allocations vs. cap.** Income at a depot with no allocation adds to the holder figure
+   but to no depot's `used`. Over- or under-allocation (Σ `allocated` ≠ cap) shifts the two
+   figures apart as well.
+
+Compared in EUR (the holder figure converted at the allocation's rate), they are equal when none
+of these applies: one depot whose allocation is the holder's cap, or
+several depots where no depot has a negative pot, none is over its allocation, nothing is
+carried forward, and the merged total is within the cap. Each figure is rounded to the cent on
+its own, so a sum can differ from the holder figure by a cent per depot. Because they differ by
+design, there is no sum invariant. The `de-tax-depots` golden ledger pins the gap: one depot
+over its allocation, one depot with a loss, and the holder figure.
+
 A portfolio with no FSA configured (`taxAllowanceAnnual` is `null`) can't compute German
 tax at all — the route returns `422 tax_allowance_not_configured`, and the `/sparplan`
 route returns `taxUnavailable: true` instead of erroring.
@@ -272,7 +337,7 @@ coupons), falling back to the realized `remaining` otherwise.
 ### Where it surfaces
 
 - `GET /portfolios/:portfolioId/tax` — single-portfolio allowance usage + harvest
-  suggestions + FSA distribution.
+  suggestions + FSA distribution, with every sibling depot's usage (`holderDistribution.depots`).
 - `GET /networth/tax` — aggregated across all of a holder's portfolios (or filtered by
   `holderId`), merging trade logs with `mergeTradeLogs()` before computing usage.
 - `/tax` page in the web app renders both, including the FSA over-allocation warning.
@@ -544,10 +609,16 @@ is unchanged; the row is taxed as whatever it was booked as.
    `etf` (there is no DIRE class): the distribution is `fund_distribution` at 0%, and the
    sale is not an IDX share sale.
 
-A cash row carries `cashSource: { type, currency }` — its own currency, since every amount is
-in the report currency — and is grouped per type and currency, so EUR and USD interest stay
-two rows. Its `symbol` is a readable English label (`"Cash interest · EUR"`) for API and MCP
-consumers; the web shows the translated label from `cashSource`.
+A cash row carries `cashSource: { type, currency, portfolioId }`: its own currency (every amount
+is in the report currency) and the id of the portfolio that paid it. It is grouped per
+portfolio, type and currency, so EUR and USD interest stay two rows, and so does interest from
+two portfolios in the same currency. Instrument rows stay merged across portfolios. The split
+changes neither the category (cash interest is still classified by its own portfolio's
+country, as before) nor the gross totals, which are exact sums of cent amounts. Tax is
+rounded to the cent per row, so splitting one cash row into two can move `totalIncomeTax` by
+at most a cent. Its `symbol` is a readable English label (`"Cash interest · EUR"`) for API and MCP
+consumers; the web shows the translated label from `cashSource`. Only the id is carried, never a
+portfolio name.
 
 ### Recorded withholding
 
