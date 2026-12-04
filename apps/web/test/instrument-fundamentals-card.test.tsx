@@ -75,7 +75,10 @@ describe("InstrumentFundamentalsCard", () => {
 
     // Analyst recommendations.
     expect(screen.getByText(messages.Instrument.analystRecommendationsLabel)).toBeInTheDocument();
-    expect(screen.getByText(messages.Instrument.recommendation.buy)).toBeInTheDocument();
+    // The consensus as the group's large word, and every count in the ink-only legend.
+    expect(screen.getAllByText(messages.Instrument.recommendation.buy).length).toBeGreaterThan(0);
+    expect(screen.getByText(messages.Instrument.recommendation.strong_sell)).toBeInTheDocument();
+    expect(screen.getByTestId("analyst-bar").innerHTML).not.toMatch(/success|warning|destructive/);
 
     // Revenue vs earnings chart section.
     expect(screen.getByText(messages.Instrument.revenueVsEarningsLabel)).toBeInTheDocument();

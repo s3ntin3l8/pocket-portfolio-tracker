@@ -437,6 +437,45 @@
       "viewports": ["phone"]
     },
     {
+      "name": "instrument",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=link[name=\"MSFT\"] >> nth=0"
+        },
+        {
+          "waitFor": "role=heading[level=1][name=\"Microsoft\"]"
+        }
+      ]
+    },
+    {
+      "name": "instrument-id",
+      "path": "/id/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=link[name=\"MSFT\"] >> nth=0"
+        },
+        {
+          "waitFor": "role=heading[level=1][name=\"Microsoft\"]"
+        }
+      ]
+    },
+    {
+      "name": "instrument-bond",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=link[name=\"SBR015T2\"] >> nth=0"
+        },
+        {
+          "waitFor": "role=heading[level=1][name=\"SBR015T2 Savings Bond\"]"
+        }
+      ]
+    },
+    {
       "name": "add-chooser",
       "path": "/en/transactions",
       "tags": ["check", "audit"],

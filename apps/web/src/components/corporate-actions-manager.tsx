@@ -24,12 +24,14 @@ export function CorporateActionsManager({
   const ca = useCorporateActions({ items: initial, isAdmin });
 
   if (ca.items.length === 0) {
-    return <p className="text-sm text-muted-foreground">{ca.t("noCorporateActions")}</p>;
+    return <p className="text-body-sm text-muted-foreground">{ca.t("noCorporateActions")}</p>;
   }
 
+  // Columns from a 20rem box (the corporate-actions box beside lots and income), two-line rows
+  // below: a container query, so the box's own width decides, not the window's.
   return (
-    <>
-      <div className="hidden lg:block">
+    <div className="@container">
+      <div className="hidden @min-[20rem]:block">
         <Table caption={ca.tc("actionsTable")}>
           <TableHeader>
             <TableRow>
@@ -191,7 +193,7 @@ export function CorporateActionsManager({
         </Table>
       </div>
 
-      <div className="space-y-3 lg:hidden">
+      <div className="grid @min-[20rem]:hidden">
         {ca.sorted.map((c: CorporateAction) => (
           <div
             key={c.id}
@@ -200,7 +202,7 @@ export function CorporateActionsManager({
                   role: "button" as const,
                   tabIndex: 0,
                   className:
-                    "flex cursor-pointer items-center justify-between rounded-lg bg-card shadow-card px-4 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "flex min-h-hit cursor-pointer items-center justify-between gap-3 border-t border-line py-2 first:border-t-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                   onClick: () => ca.openSheet(c),
                   onKeyDown: (e: React.KeyboardEvent) => {
                     if (e.key === "Enter" || e.key === " ") {
@@ -211,12 +213,12 @@ export function CorporateActionsManager({
                 }
               : {
                   className:
-                    "flex items-center justify-between rounded-lg bg-card shadow-card px-4 py-3",
+                    "flex min-h-hit items-center justify-between gap-3 border-t border-line py-2 first:border-t-0",
                 })}
           >
             <div>
               <Badge variant="outline">{ca.tt(c.type)}</Badge>
-              <div className="mt-1 text-xs text-muted-foreground tabular-nums">
+              <div className="tabular mt-1 text-body-sm text-muted-foreground">
                 {c.ratio} · {ca.df.format(new Date(c.exDate))}
               </div>
             </div>
@@ -252,6 +254,6 @@ export function CorporateActionsManager({
           />
         </Dialog>
       )}
-    </>
+    </div>
   );
 }

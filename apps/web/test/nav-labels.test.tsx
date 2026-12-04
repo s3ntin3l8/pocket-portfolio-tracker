@@ -256,6 +256,7 @@ vi.mock("@/components/instrument/instrument-sections", () => ({
 }));
 vi.mock("@/components/instrument/instrument-skeletons", () => ({
   InstrumentCardSkeleton: () => null,
+  InstrumentPositionSkeleton: () => null,
   InstrumentTransactionsSkeleton: () => null,
 }));
 vi.mock("@/components/instrument-fundamentals-card", () => ({

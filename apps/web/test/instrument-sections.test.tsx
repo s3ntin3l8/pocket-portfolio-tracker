@@ -39,15 +39,22 @@ vi.mock("@/components/corporate-actions-manager", () => ({
   ),
 }));
 vi.mock("@/components/transactions-table", () => ({
-  TransactionsTable: (p: Record<string, unknown>) => {
+  TransactionsTable: (p: Record<string, unknown> & { heading?: React.ReactNode }) => {
     txProps.last = p;
-    return <div data-testid="tx" />;
+    return <div data-testid="tx">{p.heading}</div>;
+  },
+}));
+const positionProps = vi.hoisted(() => ({ last: null as Record<string, unknown> | null }));
+vi.mock("@/components/instrument/instrument-position-body", () => ({
+  InstrumentPositionBody: (p: Record<string, unknown>) => {
+    positionProps.last = p;
+    return <div data-testid="position" />;
   },
 }));
 vi.mock("@/components/instrument-lots-table", () => ({
-  InstrumentLotsTable: (p: { lots: unknown[]; currency: string }) => (
+  InstrumentLotsTable: (p: { lots: unknown[]; currency: string; total: unknown }) => (
     <div data-testid="lots">
-      {p.lots.length}|{p.currency}
+      {p.lots.length}|{p.currency}|{p.total === null ? "no-total" : "total"}
     </div>
   ),
 }));
@@ -83,6 +90,7 @@ const filters = { page: 1 };
 beforeEach(() => {
   incomeProps.last = null;
   txProps.last = null;
+  positionProps.last = null;
   data.instrumentOnce.mockResolvedValue({
     status: "ok",
     data: {
@@ -117,7 +125,7 @@ describe("Instrument sections", () => {
     expect(await InstrumentLotsSection({ id: "i1" })).toBeNull();
     expect(await InstrumentIncomeSection({ id: "i1", locale: "en" })).toBeNull();
     expect(await InstrumentCorporateActionsSection({ id: "i1" })).toBeNull();
-    expect(await InstrumentPositionSection({ id: "i1", locale: "en" })).toBeNull();
+    expect(await InstrumentPositionSection({ id: "i1" })).toBeNull();
   });
 
   it("price card gets the last candle as the headline price", async () => {
@@ -127,7 +135,8 @@ describe("Instrument sections", () => {
 
   it("open lots render in the cost currency, and not at all without lots", async () => {
     render(await InstrumentLotsSection({ id: "i1" }));
-    expect(screen.getByTestId("lots")).toHaveTextContent("1|USD");
+    expect(screen.getByTestId("lots")).toHaveTextContent("1|USD|no-total");
+    expect(screen.getByText("lotsCount")).toBeInTheDocument();
     cleanup();
     // A US stock bought in EUR: lot costs are EUR even though the quote is USD.
     data.scopeOnce.mockResolvedValueOnce({
@@ -164,12 +173,13 @@ describe("Instrument sections", () => {
       data: {
         displayCurrency: "EUR",
         byInstrument: [{ instrumentId: "i1", total: "12.5" }],
-        yields: [{ instrumentId: "i1", yieldOnCost: "0.04" }],
+        yields: [{ instrumentId: "i1", yieldOnCost: "0.04", yield: "0.03" }],
       },
     });
     render(await InstrumentIncomeSection({ id: "i1", locale: "en" }));
     expect(incomeProps.last?.dividendsReceived).toMatch(/12\.50/);
     expect(incomeProps.last?.yieldOnCost).toMatch(/4/);
+    expect(incomeProps.last?.yieldCaption).toBe("yieldOnCostCaption +3.00%");
     expect(incomeProps.last?.bondInfo).toMatchObject({ label: "bondTermsLabel" });
   });
 
@@ -268,23 +278,69 @@ describe("Instrument sections", () => {
     expect(screen.getAllByTestId("corp")[1]).toHaveTextContent("1|false");
   });
 
-  it("position card shows value, P&L with its percentage and the portfolio weight", async () => {
-    render(await InstrumentPositionSection({ id: "i1", locale: "en" }));
-    expect(screen.getByText("marketValueLabel")).toBeInTheDocument();
-    expect(screen.getByText("25.0%")).toBeInTheDocument();
+  it("open lots get their total when the lots add up to the position", async () => {
+    data.scopeOnce.mockResolvedValueOnce({
+      holding: {
+        ...holding,
+        quantity: "3",
+        costBasis: "30",
+        lots: [
+          { acqDate: "2024-01-01", qty: "1", unitCost: "10", cost: "10" },
+          { acqDate: "2024-02-01", qty: "2", unitCost: "10", cost: "20" },
+        ],
+      },
+      displayCurrency: "EUR",
+    });
+    render(await InstrumentLotsSection({ id: "i1" }));
+    expect(screen.getByTestId("lots")).toHaveTextContent("2|USD|total");
   });
 
-  it("position card shows an em dash P&L when valued at cost, and the empty state when not held", async () => {
+  it("open lots get no total across depots that bought in different currencies", async () => {
+    data.scopeOnce.mockResolvedValueOnce({
+      holding: {
+        ...holding,
+        quantity: "3",
+        costBasis: "30",
+        lots: [
+          { acqDate: "2024-01-01", qty: "1", unitCost: "10", cost: "10" },
+          { acqDate: "2024-02-01", qty: "2", unitCost: "10", cost: "20" },
+        ],
+      },
+      displayCurrency: "EUR",
+      depots: [{ costCurrency: "EUR" }, { costCurrency: "USD" }],
+    });
+    render(await InstrumentLotsSection({ id: "i1" }));
+    expect(screen.getByTestId("lots")).toHaveTextContent("2|USD|no-total");
+  });
+
+  it("position body gets the holding, its depots, the scope currency and the weight", async () => {
+    const depots = [{ portfolioId: "p1", name: "Depot" }];
     data.scopeOnce.mockResolvedValue({
-      holding: { ...holding, unrealizedPnLDisplay: null, marketValueDisplay: null },
+      holding,
+      aggregate: false,
       displayCurrency: "EUR",
       totalMarketValueDisplay: 400,
+      depots,
     });
-    const { unmount } = render(await InstrumentPositionSection({ id: "i1", locale: "en" }));
-    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(3);
-    unmount();
-    data.scopeOnce.mockResolvedValue({ holding: null, displayCurrency: "EUR" });
-    render(await InstrumentPositionSection({ id: "i1", locale: "en" }));
-    expect(screen.getByText("noPosition")).toBeInTheDocument();
+    render(await InstrumentPositionSection({ id: "i1" }));
+    expect(screen.getByTestId("position")).toBeInTheDocument();
+    expect(positionProps.last).toMatchObject({
+      holding,
+      depots,
+      displayCurrency: "EUR",
+      instrumentCurrency: "USD",
+      portfolioWeight: 0.25,
+    });
+  });
+
+  it("position body gets no weight without a market value", async () => {
+    data.scopeOnce.mockResolvedValue({
+      holding: { ...holding, marketValueDisplay: null },
+      displayCurrency: "EUR",
+      totalMarketValueDisplay: 400,
+      depots: [],
+    });
+    render(await InstrumentPositionSection({ id: "i1" }));
+    expect(positionProps.last?.portfolioWeight).toBeNull();
   });
 });

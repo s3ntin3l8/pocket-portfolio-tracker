@@ -42,7 +42,22 @@ const FILE_CHOOSER_SCENES = new Set(["assistant-attachment"]);
 const SAVED_CHAT_QUESTION = "How is my portfolio doing?";
 
 // Charts that must be drawn before a screen is shot.
-const MIN_CHARTS = { holdings: 1, "holdings-range": 1, insights: 1 };
+const MIN_CHARTS = {
+  holdings: 1,
+  "holdings-range": 1,
+  insights: 1,
+  instrument: 1,
+  "instrument-id": 1,
+};
+
+// Scenes that start on a list and click through to a page whose URL carries a seeded id (random per
+// demo start, so no scene can name it): the route they end on, as a path prefix. `settle` runs on the
+// list (before the steps) and on the page (after them), so either is a valid place to be.
+const END_PREFIX = {
+  instrument: "/en/instruments/",
+  "instrument-id": "/id/instruments/",
+  "instrument-bond": "/en/instruments/",
+};
 
 // The same endpoints the app's own settings controls write, reached through the web app's proxy.
 const ENDPOINTS = {
@@ -125,12 +140,14 @@ export async function beforeScene({ context, page, scene, cfg, host }) {
 }
 
 /** What is still pending on the page, as short reasons (empty when it is ready). */
-function pending(min, path) {
+function pending(min, path, prefix) {
   const reasons = [];
   // A dropped session cookie redirects every route to sign-in; say so instead of "0/2 charts drawn".
   // A scene's path may carry a query (`/en/holdings?view=person`): only the path part is compared.
   const want = path.split("?")[0];
-  if (location.pathname !== want) reasons.push(`redirected to ${location.pathname}, not ${want}`);
+  const at = location.pathname;
+  if (at !== want && !(prefix && at.startsWith(prefix)))
+    reasons.push(`redirected to ${at}, not ${want}${prefix ? ` or ${prefix}…` : ""}`);
   if (document.querySelector('[aria-busy="true"], [data-chart-loading]'))
     reasons.push("chart or data still loading");
   const drawn = [...document.querySelectorAll(".recharts-wrapper")].filter((c) =>
@@ -145,13 +162,14 @@ function pending(min, path) {
 
 export async function settle({ page, scene }) {
   const min = MIN_CHARTS[scene.name] ?? 0;
+  const args = [min, scene.path, END_PREFIX[scene.name] ?? null].map((a) => JSON.stringify(a));
   await page
-    .waitForFunction(`(${pending})(${min}, ${JSON.stringify(scene.path)}).length === 0`, null, {
+    .waitForFunction(`(${pending})(${args.join(", ")}).length === 0`, null, {
       timeout: 60_000,
       polling: 250,
     })
     .catch(async () => {
-      const left = await page.evaluate(`(${pending})(${min}, ${JSON.stringify(scene.path)})`);
+      const left = await page.evaluate(`(${pending})(${args.join(", ")})`);
       throw new Error(`${scene.name}: not ready after 60s (${left.join(", ")})`);
     });
   // Recharts' entrance animation, late font swaps and client refetches are not covered by reduced motion

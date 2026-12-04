@@ -30,6 +30,7 @@ import {
   type ScopeSelection,
 } from "@/lib/portfolio-selection";
 import { toApiRange, type InstrumentPriceRange } from "@/lib/instrument-price-range";
+import type { InstrumentDepot } from "@/lib/instrument-position";
 import { accessTokenFromCookieHeader } from "@/lib/session-token";
 import { firstForwardedHop } from "@/lib/client-ip";
 import { isDevAuthBypass } from "@/lib/dev-auth";
@@ -453,6 +454,11 @@ export interface HoldingsView {
   cashTracked: boolean;
   /** Currencies with no FX rate into `displayCurrency` (audit B2). */
   fxMissingCurrencies: string[];
+  /**
+   * The scope's per-depot valuation (`/networth`'s `byPortfolio`); undefined for a single
+   * portfolio's summary, which has no split.
+   */
+  byPortfolio?: NetWorth["byPortfolio"];
 }
 
 export type PortfolioResult<T> =
@@ -559,6 +565,8 @@ export interface InstrumentScope {
   aggregate: boolean;
   displayCurrency: string;
   totalMarketValueDisplay: number | null;
+  /** The scope's depots that hold the instrument ("Held in"); empty when it is not held. */
+  depots: InstrumentDepot[];
 }
 
 export async function loadHoldings(
@@ -597,9 +605,16 @@ export async function loadHoldings(
     const selected = portfolios.find((p) => p.id === wanted);
     const holderId = selected ? undefined : await resolveHolderScope(portfolios);
     const resolvedCostBasis = normalizeCostBasis(costBasis);
-    const data = selected
-      ? await getSummaryCached(selected.id, resolvedCostBasis)
-      : await getNetWorthCached(resolvedCostBasis, holderId, "max");
+    // Only `/networth` carries the per-depot split; one portfolio's summary has none.
+    let byPortfolio: NetWorth["byPortfolio"];
+    let data: PortfolioSummary | NetWorth;
+    if (selected) {
+      data = await getSummaryCached(selected.id, resolvedCostBasis);
+    } else {
+      const netWorth = await getNetWorthCached(resolvedCostBasis, holderId, "max");
+      byPortfolio = netWorth.byPortfolio;
+      data = netWorth;
+    }
     return {
       status: "ok",
       holdings: data.holdings,
@@ -610,6 +625,7 @@ export async function loadHoldings(
       cashDisplay: data.cashDisplay ?? {},
       cashTracked: data.cashTracked,
       fxMissingCurrencies: data.fxMissingCurrencies ?? [],
+      byPortfolio,
     };
   } catch (err) {
     const failure = classifyFailure(err);
