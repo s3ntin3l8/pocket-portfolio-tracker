@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { AlertTriangle, ArrowLeftRight, Plus } from "lucide-react";
 import { LOW_CONFIDENCE_THRESHOLD, transferNeedsCostBasis } from "@portfolio/api-client";
@@ -39,12 +40,16 @@ export function isLowConfidence(d: Pick<ImportDraft, "confidence">): boolean {
 /**
  * What Confirm does with the drafts (the same predicate `useImportConfirm` sends): a plain
  * duplicate is left out, an enrichment is folded into the existing transaction, everything
- * else is added. A transfer without its cost basis is added too, but only once the price is in:
+ * else is added. A duplicate the user chose to "Add anyway" is added too. A transfer without its cost basis is added too, but only once the price is in:
  * until then the server refuses the whole confirm. Cost basis and attention count only the drafts
  * Confirm sends, so a skipped duplicate never claims to block it.
  */
-export function confirmOutcome(drafts: readonly ImportDraft[]) {
+export function confirmOutcome(
+  drafts: readonly (ImportDraft & { uid?: string })[],
+  addAnyway: ReadonlySet<string> = new Set(),
+) {
   let added = 0;
+  let addedAnyway = 0;
   let duplicates = 0;
   let enrichments = 0;
   let costBasis = 0;
@@ -52,20 +57,22 @@ export function confirmOutcome(drafts: readonly ImportDraft[]) {
   let attention = 0;
   for (const d of drafts) {
     const kind = d.likelyDuplicate?.kind;
-    // A plain duplicate is not sent, so it can neither block Confirm nor need attention.
-    if (kind === "duplicate") {
+    // A plain duplicate is not sent, so it can neither block Confirm nor need attention —
+    // unless the user chose "Add anyway": then it is added like any other draft.
+    if (kind === "duplicate" && !(d.uid && addAnyway.has(d.uid))) {
       duplicates++;
       continue;
     }
     if (kind === "enrichment") enrichments++;
     else added++;
+    if (kind === "duplicate") addedAnyway++;
     const cb = missingCostBasis(d);
     const low = isLowConfidence(d);
     if (cb) costBasis++;
     if (low) lowConfidence++;
     if (cb || low) attention++;
   }
-  return { added, duplicates, enrichments, costBasis, lowConfidence, attention };
+  return { added, addedAnyway, duplicates, enrichments, costBasis, lowConfidence, attention };
 }
 
 /** Quantity without trailing zeros, grouped for the locale. */
@@ -149,17 +156,76 @@ export function useMatchLabel() {
   };
 }
 
-/** The one-line flag under a draft's name in the table: duplicate, enrichment or cost basis. */
-export function DraftFlag({ draft }: { draft: ReviewDraft }) {
+/** The flag's action as an inline text button with a 44px hit area (the row stays one line). */
+const FLAG_ACTION =
+  "relative -my-2 inline-flex min-h-hit items-center rounded-pill px-1 font-semibold text-foreground underline underline-offset-2 hover:no-underline " +
+  FOCUS;
+
+/**
+ * The one-line flag under a draft's name in the table: duplicate, enrichment or cost basis,
+ * with the duplicate's "Add anyway" (or its Undo) and the enrichment's "View".
+ */
+export function DraftFlag({
+  draft,
+  addAnyway = false,
+  onToggleAddAnyway,
+  onViewMatch,
+}: {
+  draft: ReviewDraft;
+  /** The user chose to add this duplicate on Confirm. */
+  addAnyway?: boolean;
+  onToggleAddAnyway?: (uid: string) => void;
+  onViewMatch?: (transactionId: string) => void;
+}) {
   const t = useTranslations("Import.review");
   const match = useMatchLabel();
   const kind = draft.likelyDuplicate?.kind;
+  const matchedId = draft.likelyDuplicate?.matchedTransactionId;
+  // Named per draft, as the row's Edit and Remove are, so two flagged rows stay apart.
+  const label = draft.ticker ?? draft.name ?? "—";
   if (kind === "duplicate" || kind === "enrichment") {
     const Icon = kind === "duplicate" ? ArrowLeftRight : Plus;
+    let action: ReactNode = null;
+    if (kind === "duplicate" && onToggleAddAnyway) {
+      action = (
+        <button
+          type="button"
+          className={FLAG_ACTION}
+          aria-pressed={addAnyway}
+          aria-label={`${addAnyway ? t("undoAddAnyway") : t("addAnyway")}: ${label}`}
+          onClick={() => onToggleAddAnyway(draft.uid)}
+        >
+          {addAnyway ? t("undoAddAnyway") : t("addAnyway")}
+        </button>
+      );
+    } else if (kind === "enrichment" && onViewMatch && matchedId) {
+      action = (
+        <button
+          type="button"
+          className={FLAG_ACTION}
+          aria-label={`${t("viewMatch")}: ${label}`}
+          onClick={() => onViewMatch(matchedId)}
+        >
+          {t("viewMatch")}
+        </button>
+      );
+    }
     return (
-      <span className="inline-flex items-center gap-1.5 text-body-sm text-muted-foreground">
+      <span className="inline-flex flex-wrap items-center gap-x-1.5 text-body-sm text-muted-foreground">
         <Icon aria-hidden className="size-3.5 shrink-0" />
         {t(kind, match(draft))}
+        {kind === "duplicate" && addAnyway ? (
+          <>
+            <span aria-hidden>·</span>
+            <span className="font-medium text-foreground">{t("willAdd")}</span>
+          </>
+        ) : null}
+        {action ? (
+          <>
+            <span aria-hidden>·</span>
+            {action}
+          </>
+        ) : null}
       </span>
     );
   }

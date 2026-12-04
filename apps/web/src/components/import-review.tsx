@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronDown } from "lucide-react";
 import { LOW_CONFIDENCE_THRESHOLD } from "@portfolio/api-client";
@@ -32,6 +32,13 @@ export type { ImportReviewProps } from "./import-review/types";
  * buttons sit in a bar above the bottom navigation. Every action keys off the draft's stable
  * `uid`, so selection and edits stay correct while filtering hides rows or removals reindex the
  * underlying array.
+ *
+ * "Add anyway" on a draft flagged as already imported (#1362) does not confirm anything by
+ * itself: it marks the draft, kept here in client state, so the next Confirm includes it. Its
+ * notice then reads "Added on Confirm unless already recorded" with an Undo (the server still
+ * skips the very same broker record), and the summary's skipped count drops. Confirm sends the marked drafts with the rest, each with an explicit "import"
+ * resolution (`useImportConfirm`), so imports stay drafts until Confirm and the server's
+ * dedup still applies. "View" on an enrichment opens the transaction it will enrich.
  */
 export function ImportReview({
   drafts,
@@ -42,6 +49,8 @@ export function ImportReview({
   onDiscard,
   issues = [],
   onMapIssue,
+  onViewMatch,
+  onAddAnywayChange,
   target,
   isSubmitting = false,
 }: ImportReviewProps) {
@@ -92,6 +101,41 @@ export function ImportReview({
   }
 
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Marks are held with the transaction the draft matched when it was marked: a draft that is
+  // re-flagged against another transaction (a portfolio switch) is not added on that old say-so.
+  // Only drafts that are still here and still flagged that way count. Confirm does not clear the
+  // marks: sent drafts leave the list on success, and a failed Confirm must keep them.
+  const [addAnywayMarks, setAddAnywayMarks] = useState<Map<string, string | undefined>>(new Map());
+  const addAnyway = useMemo(
+    () =>
+      new Set(
+        drafts
+          .filter(
+            (d) =>
+              d.likelyDuplicate?.kind === "duplicate" &&
+              addAnywayMarks.has(d.uid) &&
+              addAnywayMarks.get(d.uid) === d.likelyDuplicate.matchedTransactionId,
+          )
+          .map((d) => d.uid),
+      ),
+    [drafts, addAnywayMarks],
+  );
+
+  // Keyed on the set's content, so a re-render with the same marks does not report again.
+  const addAnywayKey = [...addAnyway].sort().join(",");
+  useEffect(() => {
+    onAddAnywayChange?.(addAnywayKey ? addAnywayKey.split(",") : []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addAnywayKey]);
+
+  function toggleAddAnyway(uid: string) {
+    setAddAnywayMarks((prev) => {
+      const next = new Map(prev);
+      if (addAnyway.has(uid)) next.delete(uid);
+      else next.set(uid, drafts.find((d) => d.uid === uid)?.likelyDuplicate?.matchedTransactionId);
+      return next;
+    });
+  }
   const [confirming, setConfirming] = useState(false);
   const [editingUid, setEditingUid] = useState<string | null>(null);
   const [pending, setPending] = useState<"confirm" | "confirmSelected" | "discard" | null>(null);
@@ -100,7 +144,7 @@ export function ImportReview({
   async function runConfirm(action: "confirm" | "confirmSelected", uids?: string[]) {
     setPending(action);
     try {
-      await onConfirm(uids);
+      await onConfirm(uids, [...addAnyway]);
       clearFilters();
       setSelected(new Set());
     } finally {
@@ -217,7 +261,7 @@ export function ImportReview({
   }
 
   const editingDraft = drafts.find((d) => d.uid === editingUid) ?? null;
-  const outcome = useMemo(() => confirmOutcome(drafts), [drafts]);
+  const outcome = useMemo(() => confirmOutcome(drafts, addAnyway), [drafts, addAnyway]);
   const showRemove = drafts.length > 1;
 
   const selection = {
@@ -312,6 +356,9 @@ export function ImportReview({
           showRemove={showRemove}
           onUpdate={onUpdate}
           onMapIssue={openMap}
+          addAnyway={addAnyway}
+          onToggleAddAnyway={toggleAddAnyway}
+          onViewMatch={onViewMatch}
         />
 
         <DraftCards
@@ -323,6 +370,9 @@ export function ImportReview({
           onEdit={setEditingUid}
           onUpdate={onUpdate}
           onMapIssue={openMap}
+          addAnyway={addAnyway}
+          onToggleAddAnyway={toggleAddAnyway}
+          onViewMatch={onViewMatch}
         />
 
         {ignorable.length > 0 && (

@@ -976,6 +976,11 @@
         "ignoredHint": "lines the parser could not read"
       },
       "empty": "No drafts match your filters.",
+      "addAnyway": "Add anyway",
+      "undoAddAnyway": "Undo",
+      "willAdd": "Added on Confirm unless already recorded",
+      "viewMatch": "View",
+      "viewMatchFailed": "Could not open that transaction. Try again.",
       "duplicate": "Already imported · {source} · {date}",
       "enrichment": "Enriches existing · {source} · {date}",
       "assetClass": {
@@ -1001,8 +1006,9 @@
         "drafts": "Drafts",
         "onConfirm": "What happens on Confirm",
         "added": "{count, plural, one {added as a new transaction} other {added as new transactions}}",
+        "addedAnywayNote": "{count} of them added anyway, unless already recorded.",
         "skipped": "already imported, skipped",
-        "skippedNote": "To add one anyway, select it and use \"Confirm selected\".",
+        "skippedNote": "To add one anyway, use \"Add anyway\" on it: it is then added on Confirm.",
         "enrich": "{count, plural, one {enriches an existing transaction} other {enrich existing transactions}}",
         "enrichNote": "Adds the document and tax info, applied automatically.",
         "attention": "{count, plural, one {needs attention} other {need attention}}",
