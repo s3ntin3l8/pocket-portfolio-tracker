@@ -147,6 +147,11 @@
       "tags": ["check", "audit"]
     },
     {
+      "name": "holdings-depot-tr-expired",
+      "path": "/en/holdings?scope=p:a9965551-4128-430a-a219-a1bbc59d5e94",
+      "tags": ["check", "audit"]
+    },
+    {
       "name": "holdings-empty",
       "serial": true,
       "path": "/en/holdings?state=empty",
@@ -155,7 +160,7 @@
     {
       "name": "holdings-fx-missing",
       "serial": true,
-      "path": "/en/holdings?scope=p:a9965551-4128-430a-a219-a1bbc59d5e94",
+      "path": "/en/holdings?scope=all",
       "tags": ["check", "audit"]
     },
     {

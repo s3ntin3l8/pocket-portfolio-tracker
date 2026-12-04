@@ -320,7 +320,10 @@ export function HoldingsMap({
         <MapSwitches views={views} view={view} basis={basis} onView={onView} onBasis={onBasis} />
       </div>
 
-      <div data-map-wrap className="relative flex flex-col @min-[72rem]/bento:flex-1">
+      <div
+        data-map-wrap
+        className={cn("relative flex flex-col", !slim && "@min-[72rem]/bento:flex-1")}
+      >
         <div
           ref={boxRef}
           role="group"

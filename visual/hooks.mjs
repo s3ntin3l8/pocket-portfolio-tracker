@@ -25,8 +25,8 @@ const SCENE_SETTINGS = {
   "assistant-history-saved": { assistantSaveHistory: true },
   "assistant-attachment": { assistantAttachments: true },
   "settings-assistant-attachments": { assistantAttachments: true },
-  // No CAD rates are seeded: the Trade Republic depot's euro rows have no exchange rate.
-  "holdings-fx-missing": { displayCurrency: "CAD" },
+  // No rates into USD are seeded: only the household's US equities convert, the rest is excluded.
+  "holdings-fx-missing": { displayCurrency: "USD" },
 };
 
 // The Holdings empty state needs a depot with nothing in it, which the seed does not have (adding

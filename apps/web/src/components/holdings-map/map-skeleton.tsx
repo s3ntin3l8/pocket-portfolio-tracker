@@ -39,7 +39,7 @@ export function HoldingsMapSkeleton({
           <Skeleton className="h-hit flex-1 rounded-pill tab:@[30rem]/map:w-72" />
         </div>
       </div>
-      <div className="relative flex flex-col @min-[72rem]/bento:flex-1">
+      <div className={cn("relative flex flex-col", !slim && "@min-[72rem]/bento:flex-1")}>
         <div
           data-testid="holdings-map-skeleton-box"
           className={cn("relative w-full", slim ? MAP_BOX_SLIM : MAP_BOX_FULL)}
