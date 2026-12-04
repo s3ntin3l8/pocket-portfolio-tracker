@@ -932,7 +932,7 @@
         "action": "Aksi",
         "all": "Semua",
         "needsReview": "Perlu diperiksa",
-        "search": "Cari berdasarkan nama…",
+        "search": "Cari nama, simbol, atau ISIN…",
         "showing": "Menampilkan {shown} dari {total}",
         "clear": "Hapus filter",
         "button": "Filter",

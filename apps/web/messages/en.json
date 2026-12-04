@@ -932,7 +932,7 @@
         "action": "Action",
         "all": "All",
         "needsReview": "Needs review",
-        "search": "Search by name…",
+        "search": "Search name, symbol or ISIN…",
         "showing": "Showing {shown} of {total}",
         "clear": "Clear filters",
         "button": "Filters",
