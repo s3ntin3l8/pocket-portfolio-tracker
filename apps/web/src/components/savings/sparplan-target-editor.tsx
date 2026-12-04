@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useApiClient } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
@@ -91,24 +92,25 @@ export function SparplanTargetEditor({
   }
 
   return (
-    <div className="mb-[15px] rounded-lg border border-border bg-card-2 p-3.5">
-      <p className="text-xs font-bold">{t("targetAllocation")}</p>
-      <p className="mb-3 mt-px text-micro font-medium text-text-2">{t("targetHelper")}</p>
+    <div className="rounded-tile bg-muted p-3.5">
+      <p className="text-body font-medium">{t("targetAllocation")}</p>
+      <p className="mb-3 mt-px text-body-sm text-muted-foreground">{t("targetHelper")}</p>
 
       {loading ? (
         <div className="flex justify-center py-4">
-          <Spinner size="sm" className="text-text-2" />
+          <Spinner size="sm" className="text-muted-foreground" />
         </div>
       ) : (
         <>
-          <div className="flex flex-col gap-[9px]">
+          <div className="flex flex-col gap-2">
             {sleeves.map((s) => (
               <div key={s.key} className="flex items-center gap-2.5">
                 <span
-                  className="size-[9px] shrink-0 rounded-xs"
+                  aria-hidden
+                  className="size-2.5 shrink-0 rounded-cell"
                   style={{ backgroundColor: s.color }}
                 />
-                <span className="min-w-0 flex-1 truncate text-xs font-semibold">{s.name}</span>
+                <span className="min-w-0 flex-1 truncate text-body-sm">{s.name}</span>
                 <span className="flex shrink-0 items-center gap-1">
                   <input
                     type="number"
@@ -119,9 +121,9 @@ export function SparplanTargetEditor({
                     placeholder="0"
                     aria-label={s.name}
                     onChange={(e) => setValues((prev) => ({ ...prev, [s.key]: e.target.value }))}
-                    className="tabular h-[30px] w-[60px] rounded-lg border border-input bg-card px-2 text-right text-body-sm font-bold text-foreground focus:outline-none"
+                    className="tabular min-h-hit w-[76px] rounded-pill bg-card px-3 text-right text-body font-medium text-foreground shadow-[inset_0_0_0_1px_var(--line-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   />
-                  <span className="text-xs font-semibold text-text-2">%</span>
+                  <span className="text-body-sm text-muted-foreground">%</span>
                 </span>
               </div>
             ))}
@@ -129,34 +131,33 @@ export function SparplanTargetEditor({
 
           <p
             className={cn(
-              "mt-2.5 text-right text-micro font-bold",
-              sumOk ? "text-text-2" : "text-destructive",
+              "tabular mt-2.5 text-right text-body-sm",
+              sumOk ? "text-muted-foreground" : "font-medium text-destructive",
             )}
           >
             {t("targetTotal", { pct: formatPercentPoints(total, locale, 1) })}
             {!sumOk && t("targetMustEqual")}
           </p>
 
-          {error && <p className="mt-1 text-micro text-destructive">{error}</p>}
+          {error && (
+            <p role="alert" className="mt-1 text-body-sm text-destructive">
+              {error}
+            </p>
+          )}
 
           <div className="mt-3 flex gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-1 rounded-sm border border-input bg-card py-[9px] text-xs font-bold text-text-mute transition-transform active:scale-95"
-            >
+            <Button type="button" variant="outline" onClick={onClose} className="flex-1">
               {t("targetCancel")}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               onClick={handleSave}
               disabled={!sumOk || saving}
-              style={{ opacity: sumOk ? 1 : 0.45 }}
-              className="flex flex-1 items-center justify-center gap-1 rounded-sm bg-pill py-[9px] text-xs font-bold text-pill-foreground transition-transform active:scale-95"
+              className="flex-1"
             >
               {saving && <Spinner size="xs" />}
               {t("targetSave")}
-            </button>
+            </Button>
           </div>
         </>
       )}

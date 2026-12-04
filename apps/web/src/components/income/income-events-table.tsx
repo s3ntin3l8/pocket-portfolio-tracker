@@ -151,7 +151,9 @@ export function IncomeEventsTable({
             const typeLabel = tt(e.type);
             const dateLabel = df.format(new Date(e.date));
             const amountLabel = formatMoney(Number(e.amount), e.currency, locale);
-            const amountClass = forecast ? "text-text-2" : signToneClass(Number(e.amount));
+            const amountClass = forecast
+              ? "text-muted-foreground"
+              : signToneClass(Number(e.amount));
             const shares =
               e.quantity != null
                 ? Number(e.quantity).toLocaleString(locale, { maximumFractionDigits: 4 })
@@ -177,7 +179,7 @@ export function IncomeEventsTable({
                 .join(" · ") || undefined;
 
             const estTag = forecast && (
-              <span className="shrink-0 rounded-xs bg-line px-1.5 py-0.5 text-micro font-bold uppercase tracking-wide text-text-2">
+              <span className="shrink-0 rounded-pill px-2 text-micro font-semibold uppercase tracking-label text-muted-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]">
                 {t("est")}
               </span>
             );
@@ -185,7 +187,7 @@ export function IncomeEventsTable({
             return (
               <Fragment key={`${e.instrumentId}-${e.date}-${i}`}>
                 {showBand && (
-                  <div className="bg-card-2 px-0.5 py-[9px] text-micro font-bold uppercase tracking-label text-text-2">
+                  <div className="bg-muted px-2 py-2 text-body-sm font-semibold uppercase tracking-label text-muted-foreground">
                     {monthFmt!.format(new Date(e.date))}
                     <span className="ml-2 font-normal normal-case">{monthTotals.get(mc)}</span>
                   </div>
@@ -219,24 +221,24 @@ export function IncomeEventsTable({
                       TIMELINE_GRID,
                     )}
                   >
-                    <span className="tabular whitespace-nowrap text-xs font-semibold text-text-2">
+                    <span className="tabular whitespace-nowrap text-body-sm text-muted-foreground">
                       {dateLabel}
                     </span>
                     <div className="flex min-w-0 items-center gap-2.5">
                       <TimelineBadge label={label} type={e.type} forecast={forecast} />
-                      <span className="truncate text-body-sm font-bold">{label}</span>
+                      <span className="truncate text-body font-medium">{label}</span>
                       {estTag}
                     </div>
-                    <span className="truncate text-xs font-medium text-text-2">{typeLabel}</span>
-                    <span className="tabular text-right text-body-sm font-semibold text-text-mute">
+                    <span className="truncate text-body-sm text-muted-foreground">{typeLabel}</span>
+                    <span className="tabular text-right text-body-sm text-muted-foreground">
                       {shares}
                     </span>
-                    <span className="tabular text-right text-body-sm font-semibold text-text-mute">
+                    <span className="tabular text-right text-body-sm text-muted-foreground">
                       {perShare}
                     </span>
                     <span
                       className={cn(
-                        "tabular whitespace-nowrap text-right text-sm font-bold",
+                        "tabular whitespace-nowrap text-right text-body font-medium",
                         amountClass,
                       )}
                     >
@@ -249,14 +251,14 @@ export function IncomeEventsTable({
                     <TimelineBadge label={label} type={e.type} forecast={forecast} />
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <div className="flex items-center gap-1.5">
-                        <span className="truncate text-body-sm font-bold">{label}</span>
+                        <span className="truncate text-body font-medium">{label}</span>
                         {estTag}
                       </div>
-                      <span className="truncate text-micro font-medium text-text-2">
+                      <span className="truncate text-body-sm text-muted-foreground">
                         {typeLabel} {" · "} {dateLabel}
                       </span>
                     </div>
-                    <span className={cn("tabular shrink-0 text-sm font-bold", amountClass)}>
+                    <span className={cn("tabular shrink-0 text-body font-medium", amountClass)}>
                       {amountLabel}
                     </span>
                   </div>

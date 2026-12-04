@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { forecastSeries } from "@portfolio/core";
 import { Button } from "@/components/ui/button";
-import { Card, CardLabel } from "@/components/ui/card";
+import { BentoBox } from "@/components/holdings/bento-box";
 import { Label } from "@/components/ui/label";
 import { LazyForecastChart as ForecastChart } from "@/components/charts/lazy";
 import { formatMoney, formatMoneyCompact, formatPercent } from "@/lib/utils";
@@ -21,7 +21,7 @@ function num(v: string, min: number, max: number): number {
  * browser (pure core math) as the monthly amount, expected return and horizon
  * change — no network round-trip.
  *
- * A neutral card (same surface as Holdings' `HeroGlanceCard`) with muted lever rows, a
+ * A box (DESIGN.md "Boxes") with muted lever rows, a
  * brand-green projection chart and a contributed/growth split footer.
  */
 export function ForecastPanel({
@@ -113,15 +113,17 @@ export function ForecastPanel({
   const returnLabel = `${formatPercent(returnPct / 100, locale)} p.a.`;
 
   return (
-    <Card className="p-5">
-      <p className="text-body font-semibold">{t("forecastTitle")}</p>
-      <CardLabel className="mt-px">{t("forecastSubtitle")}</CardLabel>
+    <BentoBox title={t("forecastTitle")}>
+      <p className="-mt-2 text-body-sm text-muted-foreground">{t("forecastSubtitle")}</p>
 
-      {/* Levers — stacked muted rows, not a grid. */}
-      <div className="mt-4 space-y-2.5">
+      {/* Levers — stacked raised-surface rows, not a grid. */}
+      <div className="space-y-2">
         {/* Monthly top-up: label left, numeric input right. */}
-        <div className="flex items-center justify-between gap-2.5 rounded-md bg-muted px-3 py-2.5">
-          <Label htmlFor="forecast-monthly" className="text-xs font-medium text-muted-foreground">
+        <div className="flex items-center justify-between gap-2.5 rounded-tile bg-muted px-3 py-2">
+          <Label
+            htmlFor="forecast-monthly"
+            className="text-body-sm font-normal text-muted-foreground"
+          >
             {t("monthlyAmount")}
           </Label>
           <input
@@ -131,17 +133,20 @@ export function ForecastPanel({
             inputMode="numeric"
             value={monthly}
             onChange={(e) => setMonthly(num(e.target.value, 0, 1_000_000))}
-            className="tabular h-8 w-[134px] rounded-md border border-input bg-card px-2.5 text-right text-body-sm font-semibold text-foreground focus-visible:border-primary focus-visible:outline-none"
+            className="tabular min-h-hit w-[134px] rounded-pill bg-transparent px-3.5 text-right text-body font-medium text-foreground shadow-[inset_0_0_0_1px_var(--line-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           />
         </div>
 
         {/* Expected return: label + bold value on one row, slider below. */}
-        <div className="rounded-md bg-muted px-3 py-2.5">
+        <div className="rounded-tile bg-muted px-3 py-2.5">
           <div className="mb-1.5 flex items-center justify-between gap-2">
-            <Label htmlFor="forecast-return" className="text-xs font-medium text-muted-foreground">
+            <Label
+              htmlFor="forecast-return"
+              className="text-body-sm font-normal text-muted-foreground"
+            >
               {t("annualReturn")}
             </Label>
-            <span className="tabular text-body-sm font-semibold">{returnLabel}</span>
+            <span className="tabular text-body font-medium">{returnLabel}</span>
           </div>
           <input
             id="forecast-return"
@@ -151,30 +156,33 @@ export function ForecastPanel({
             step={0.5}
             value={returnPct}
             onChange={(e) => setReturnPct(num(e.target.value, 0, 15))}
-            className="h-[22px] w-full accent-primary"
+            className="h-[22px] w-full accent-foreground"
           />
         </div>
 
         {/* Horizon: label (+ optional age-18 preset) + bold value, slider below. */}
-        <div className="rounded-md bg-muted px-3 py-2.5">
+        <div className="rounded-tile bg-muted px-3 py-2.5">
           <div className="mb-1.5 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Label htmlFor="forecast-years" className="text-xs font-medium text-muted-foreground">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+              <Label
+                htmlFor="forecast-years"
+                className="text-body-sm font-normal text-muted-foreground"
+              >
                 {t("horizonYears")}
               </Label>
               {yearsToTarget !== null && (
                 <Button
                   type="button"
                   size="sm"
-                  variant="ghost"
-                  className="h-5 px-1.5 text-micro text-primary hover:bg-primary/10 hover:text-primary-strong"
+                  variant="link"
+                  className="min-h-hit px-0"
                   onClick={() => setYears(yearsToTarget)}
                 >
                   {portfolioType === "child" ? t("toAge18") : t("toRetirement")}
                 </Button>
               )}
             </div>
-            <span className="tabular text-body-sm font-semibold">
+            <span className="tabular shrink-0 text-body font-medium">
               {t("years", { count: years })}
             </span>
           </div>
@@ -186,35 +194,32 @@ export function ForecastPanel({
             step={1}
             value={years}
             onChange={(e) => setYears(num(e.target.value, 1, 50))}
-            className="h-[22px] w-full accent-primary"
+            className="h-[22px] w-full accent-foreground"
           />
         </div>
       </div>
 
       {/* Hero projected figure + assumptions subtitle. */}
-      <div className="mt-[18px]">
-        <CardLabel>{t("projectedInYears", { count: years })}</CardLabel>
-        <p
-          className="tabular mt-0.5 text-hero font-bold leading-tight"
-          data-testid="projected-value"
-        >
+      <div className="grid gap-0.5">
+        <p className="text-body-sm text-muted-foreground">
+          {t("projectedInYears", { count: years })}
+        </p>
+        <p className="tabular text-hero font-light" data-testid="projected-value">
           {m(value)}
         </p>
-        <CardLabel className="mt-1">
+        <p className="text-body-sm text-muted-foreground">
           {t("forecastAssumptions", { amount: m(monthly), rate: returnLabel })}
-        </CardLabel>
+        </p>
       </div>
 
-      <div className="mt-3.5">
-        <ForecastChart series={series} presentValue={currentValue} currency={currency} />
-      </div>
+      <ForecastChart series={series} presentValue={currentValue} currency={currency} />
 
       {/* Contributed / growth split — reference: thick track, translucent fill. */}
-      <div className="mb-2 mt-3">
-        <div className="flex h-2 overflow-hidden rounded-md bg-primary/30">
-          <div className="h-full bg-primary" style={{ width: `${100 - growthPct}%` }} />
+      <div>
+        <div aria-hidden className="flex h-2 overflow-hidden rounded-pill bg-muted">
+          <div className="h-full bg-foreground" style={{ width: `${100 - growthPct}%` }} />
         </div>
-        <div className="mt-2 flex items-center justify-between text-micro font-medium text-muted-foreground">
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 text-body-sm text-muted-foreground">
           <span data-testid="projected-contributed">
             {t("projectedContributed")} {m(totalContributed)}
           </span>
@@ -224,29 +229,26 @@ export function ForecastPanel({
         </div>
       </div>
 
-      <div
-        className="mt-[18px] grid grid-cols-3 gap-2"
-        role="group"
-        aria-label={t("scenariosLabel")}
-      >
+      <div className="grid grid-cols-3 gap-2" role="group" aria-label={t("scenariosLabel")}>
         {scenarios.map((s) => (
           <div
             key={s.rate}
             data-testid="scenario-chip"
             data-active={s.active}
             className={
+              // The active scenario: an inset ink outline on the raised surface (no accent).
               s.active
-                ? "rounded-md border border-primary bg-primary/10 px-3 py-2.5"
-                : "rounded-md border border-transparent bg-muted px-3 py-2.5"
+                ? "min-w-0 rounded-tile bg-muted px-3 py-2.5 shadow-[inset_0_0_0_1px_var(--foreground)]"
+                : "min-w-0 rounded-tile bg-muted px-3 py-2.5"
             }
           >
             <p className="text-micro font-medium text-muted-foreground">
               {formatPercent(s.rate / 100, locale)}
             </p>
-            <p className="tabular mt-0.5 text-body font-bold">{mc(s.value)}</p>
+            <p className="tabular mt-0.5 truncate text-body font-medium">{mc(s.value)}</p>
           </div>
         ))}
       </div>
-    </Card>
+    </BentoBox>
   );
 }

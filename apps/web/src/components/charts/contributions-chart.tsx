@@ -1,7 +1,7 @@
 "use client";
 
 import { CHART_AXIS_TICK, CHART_SERIES_DASH } from "@/lib/chart-style";
-import { signToneClass, toneOf } from "@/lib/tone";
+import { signToneClass } from "@/lib/tone";
 import { useMemo } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { PiggyBank, Info } from "lucide-react";
@@ -101,15 +101,10 @@ export function ContributionsChart({
     const invested = lastPoint.contributed;
     const nowWorth = lastPoint.value;
     const gain = nowWorth - invested;
-    // The value line carries the sign it is supposed to encode: an underwater portfolio's
-    // value line is red, not the hard-coded green the reference sample happened to show.
-    const valueTone = toneOf(gain);
-    const valueStroke =
-      valueTone === "up"
-        ? "var(--color-success)"
-        : valueTone === "down"
-          ? "var(--color-destructive)"
-          : "var(--color-muted-foreground)";
+    // The value line is ink: it is a value, not a gain (DESIGN.md "The Two Jobs Rule"). The gain
+    // or loss against what was put in is the band between the two lines, shaded green above the
+    // contributions and red below them.
+    const valueStroke = "var(--color-foreground)";
 
     return (
       <div className="space-y-3">
@@ -118,7 +113,7 @@ export function ContributionsChart({
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart
               data={overlayData}
-              margin={{ top: 8, right: 8, left: 8, bottom: 0 }}
+              margin={{ top: 22, right: 8, left: 8, bottom: 0 }}
               title={tA11y("chartContributionsTitle")}
               desc={tA11y("chartContributionsDesc", { count: overlayData.length })}
               role="img"
@@ -156,7 +151,14 @@ export function ContributionsChart({
                 axisLine={false}
                 width="auto"
                 tickFormatter={(v: number) => formatMoneyCompact(v, currency, locale)}
-                label={currency}
+                // Above the axis, not across it: a centred label sat on the middle tick.
+                label={{
+                  value: currency,
+                  position: "top",
+                  offset: 10,
+                  fill: "var(--color-muted-foreground)",
+                  fontSize: 11,
+                }}
               />
               <Tooltip content={<OverlayTooltip money={money} t={t} />} />
 
@@ -218,7 +220,7 @@ export function ContributionsChart({
         </div>
 
         {carriedDays > 0 && (
-          <p className="text-micro font-medium text-text-mute">
+          <p className="text-body-sm text-muted-foreground">
             {t("carriedNote", { count: carriedDays })}
           </p>
         )}
@@ -226,21 +228,21 @@ export function ContributionsChart({
         {/* Invested / Gain / Now worth footer — reference shows this row under the chart.
             Even 3-col spread on mobile (a fixed gap-6 flex row left-clusters into ~80% of
             the width on a phone); back to the reference's flex row once there's room. */}
-        <div className="grid grid-cols-3 gap-4 border-t border-border pt-3 sm:flex sm:items-center sm:gap-6">
+        <div className="grid grid-cols-3 gap-4 border-t border-line pt-3 sm:flex sm:items-center sm:gap-6">
           <div>
-            <p className="text-xs text-muted-foreground">{t("footerInvested")}</p>
-            <p className="tabular mt-0.5 text-sm font-bold">{money(invested)}</p>
+            <p className="text-body-sm text-muted-foreground">{t("footerInvested")}</p>
+            <p className="tabular mt-0.5 text-body font-medium">{money(invested)}</p>
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">{t("footerGain")}</p>
-            <p className={`tabular mt-0.5 text-sm font-bold ${signToneClass(gain)}`}>
+            <p className="text-body-sm text-muted-foreground">{t("footerGain")}</p>
+            <p className={`tabular mt-0.5 text-body font-medium ${signToneClass(gain)}`}>
               {gain > 0 ? "+" : ""}
               {money(gain)}
             </p>
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">{t("footerNowWorth")}</p>
-            <p className="tabular mt-0.5 text-sm font-bold">{money(nowWorth)}</p>
+            <p className="text-body-sm text-muted-foreground">{t("footerNowWorth")}</p>
+            <p className="tabular mt-0.5 text-body font-medium">{money(nowWorth)}</p>
           </div>
         </div>
       </div>
@@ -265,7 +267,7 @@ export function ContributionsChart({
         title={tA11y("chartContributionsTitle")}
         desc={tA11y("chartContributionsDesc", { count: degradedPoints.length })}
       />
-      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <p className="flex items-center gap-1.5 text-body-sm text-muted-foreground">
         <Info className="h-3.5 w-3.5 shrink-0" />
         {t("chartValueUnavailable")}
       </p>

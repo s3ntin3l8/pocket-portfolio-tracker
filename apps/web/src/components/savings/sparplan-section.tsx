@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronRight, Target } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { BentoBox } from "@/components/holdings/bento-box";
+import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/utils";
 import {
   SparplanTargetEditor,
@@ -61,44 +62,49 @@ export function SparplanSection({
       : null;
 
   return (
-    <Card className="min-w-0 rounded-lg p-5">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">{t("sparplanTitle")}</h2>
-        <div className="flex shrink-0 items-center gap-2">
+    <BentoBox
+      title={t("sparplanTitle")}
+      aside={
+        activePlans.length > 0 && (
+          // A count, not a status: neutral (DESIGN.md "The Two Jobs Rule").
+          <span className="tabular shrink-0 text-body-sm text-muted-foreground">
+            {t("activeCount", { count: activePlans.length })}
+          </span>
+        )
+      }
+    >
+      {(data.activePlanCount > 0 || portfolioId) && (
+        <div className="-mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          {data.activePlanCount > 0 && (
+            <p className="min-w-0 text-body-sm text-muted-foreground">
+              {t("planTotalMonthly", { amount: monthlyTotal })}
+              {nextDue && (
+                <>
+                  {" "}
+                  {" · "}
+                  {t("planNext", { date: shortDate(nextDue, locale) })}
+                </>
+              )}
+            </p>
+          )}
           {portfolioId && (
-            <button
+            <Button
               type="button"
+              size="sm"
+              variant="outline"
               onClick={() => setTargetsOpen((v) => !v)}
               aria-expanded={targetsOpen}
-              className="flex items-center gap-1.5 rounded-sm border border-input bg-card px-2.5 py-1 text-micro font-bold text-text-mute transition-transform active:scale-95"
+              className="ml-auto"
             >
-              <Target className="size-3" />
+              <Target aria-hidden />
               {t("setTargets")}
-            </button>
-          )}
-          {activePlans.length > 0 && (
-            <span className="shrink-0 rounded-lg bg-success/15 px-2 py-1 text-micro font-bold text-success-strong">
-              {t("activeCount", { count: activePlans.length })}
-            </span>
+            </Button>
           )}
         </div>
-      </div>
-
-      {data.activePlanCount > 0 && (
-        <p className="mt-0.5 text-xs font-medium text-text-2">
-          {t("planTotalMonthly", { amount: monthlyTotal })}
-          {nextDue && (
-            <>
-              {" "}
-              {" · "}
-              {t("planNext", { date: shortDate(nextDue, locale) })}
-            </>
-          )}
-        </p>
       )}
 
       {portfolioId && targetsOpen && (
-        <div className="mt-4">
+        <div>
           <SparplanTargetEditor
             portfolioId={portfolioId}
             sleeves={targetSleeves}
@@ -108,7 +114,7 @@ export function SparplanSection({
       )}
 
       {activePlans.length > 0 && (
-        <div className="mt-4 space-y-3">
+        <div className="space-y-3">
           {activePlans.map((plan) => (
             <PlanRow
               key={`${plan.instrumentId}-${plan.firstExecution}`}
@@ -123,9 +129,12 @@ export function SparplanSection({
       )}
 
       {stoppedPlans.length > 0 && (
-        <details className="group mt-3">
-          <summary className="flex cursor-pointer select-none items-center gap-1 text-xs font-medium text-text-2 hover:text-foreground">
-            <ChevronRight className="size-3 transition-transform group-open:rotate-90" />
+        <details className="group">
+          <summary className="flex min-h-hit cursor-pointer select-none items-center gap-1 text-body-sm text-muted-foreground hover:text-foreground">
+            <ChevronRight
+              aria-hidden
+              className="size-4 transition-transform group-open:rotate-90"
+            />
             {t("stoppedPlans", { count: stoppedPlans.length })}
           </summary>
           <div className="mt-3 space-y-3">
@@ -155,6 +164,6 @@ export function SparplanSection({
           t={t}
         />
       )}
-    </Card>
+    </BentoBox>
   );
 }

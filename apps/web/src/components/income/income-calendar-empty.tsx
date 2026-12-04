@@ -1,6 +1,6 @@
 "use client";
 
-import { Card } from "@/components/ui/card";
+import { BentoBox } from "@/components/holdings/bento-box";
 import { useTranslations } from "next-intl";
 import { CalendarClock } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
@@ -13,18 +13,13 @@ import { EmptyState } from "@/components/empty-state";
 export function IncomeCalendarEmpty() {
   const t = useTranslations("Income");
   return (
-    <Card className="p-[22px]">
-      <div className="mb-1.5 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-base font-semibold">{t("calendarTitle")}</h2>
-          <p className="mt-0.5 text-xs font-medium text-text-2">{t("calendarSubtitle")}</p>
-        </div>
-      </div>
+    <BentoBox title={t("calendarTitle")}>
+      <p className="-mt-2 text-body-sm text-muted-foreground">{t("calendarSubtitle")}</p>
       <EmptyState
         icon={CalendarClock}
         title={t("calendarEmptyTitle")}
         description={t("calendarEmptyBody")}
       />
-    </Card>
+    </BentoBox>
   );
 }

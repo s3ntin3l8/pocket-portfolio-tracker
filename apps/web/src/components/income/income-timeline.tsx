@@ -1,6 +1,6 @@
 "use client";
 
-import { Card } from "@/components/ui/card";
+import { BentoBox } from "@/components/holdings/bento-box";
 import { EmptyState } from "@/components/empty-state";
 import { type ReactNode, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -26,7 +26,6 @@ import {
   TimelineColumnHeader,
   type IncomeEventRow,
 } from "@/components/income/income-events-table";
-import { tint } from "@/lib/tint";
 
 /** Sum a year's events per currency (income can span currencies). */
 function totalsByCurrency(events: IncomeEventRow[]): Record<string, number> {
@@ -267,24 +266,21 @@ export function IncomeTimeline({
   const nextOlder = yearFilter === "all" && !hasActiveTextFilter ? sortedOlder[0] : null;
 
   return (
-    <Card className="p-[22px]">
-      <div className="mb-1.5 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-base font-semibold">{t("paymentsTimelineTitle")}</h2>
-          <p className="mt-0.5 text-xs font-medium text-text-2">{t("paymentsTimelineSubtitle")}</p>
-        </div>
-        <div className="flex shrink-0 items-center gap-3.5 text-micro font-semibold text-text-2">
+    <BentoBox title={t("paymentsTimelineTitle")}>
+      <div className="-mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <p className="min-w-0 text-body-sm text-muted-foreground">
+          {t("paymentsTimelineSubtitle")}
+        </p>
+        {/* Ink, not green: received income is not a gain (DESIGN.md "The Two Jobs Rule"). */}
+        <div className="flex shrink-0 items-center gap-3.5 text-micro font-medium text-muted-foreground">
           <span className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-xs bg-success" />
+            <span aria-hidden className="size-2.5 rounded-cell bg-foreground" />
             {t("legendReceived")}
           </span>
           <span className="flex items-center gap-1.5">
             <span
-              className="size-2.5 rounded-xs"
-              style={{
-                backgroundColor: tint("primary", 12).bg,
-                border: "1.5px dashed var(--primary)",
-              }}
+              aria-hidden
+              className="size-2.5 rounded-cell border-[1.5px] border-dashed border-foreground"
             />
             {t("legendForecast")}
           </span>
@@ -293,7 +289,7 @@ export function IncomeTimeline({
 
       {/* Filters — chips + year dropdown + group-by + search (same standardized toolbar
           shape as the Activity/transactions and Trades pages). */}
-      <div className="mt-3">
+      <div>
         <TableToolbar
           filters={
             <div className={TOOLBAR_FILTERS}>
@@ -325,10 +321,14 @@ export function IncomeTimeline({
                     <button
                       type="button"
                       aria-label={t("filterYear")}
-                      className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-input bg-card pl-3 pr-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted/50 focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                      className={cn(
+                        CHIP_BASE,
+                        CHIP_INACTIVE,
+                        "shrink-0 gap-1.5 pr-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                      )}
                     >
                       {yearFilter === "all" ? t("allYears") : yearFilter}
-                      <ChevronDown className="size-3.5 shrink-0 text-text-2" />
+                      <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="min-w-[9rem]">
@@ -342,7 +342,7 @@ export function IncomeTimeline({
                         className="justify-between gap-3"
                       >
                         {y === "all" ? t("allYears") : y}
-                        {yearFilter === y && <Check className="size-4 text-primary" />}
+                        {yearFilter === y && <Check className="size-4" />}
                       </DropdownMenuItem>
                     ))}
                   </DropdownMenuContent>
@@ -350,32 +350,25 @@ export function IncomeTimeline({
               )}
               {/* Group-by is a display mode, not a filter — a distinct, smaller pill
                   pair kept last so the search still lands at the far right. */}
-              <div className="flex shrink-0 items-center gap-1.5">
-                <span className="whitespace-nowrap text-micro font-semibold text-text-2">
-                  {t("groupByLabel")}
-                </span>
+              <div className="flex shrink-0 items-center">
                 <ToggleGroup
                   value={groupByInstrument ? "instrument" : "date"}
                   onValueChange={(v) => setGroupByInstrument(v === "instrument")}
                   aria-label={t("groupByLabel")}
-                  className="items-center gap-1.5"
                 >
+                  <span
+                    aria-hidden
+                    className="inline-flex items-center pr-1 pl-4 text-body-sm font-semibold tracking-label text-muted-foreground uppercase"
+                  >
+                    {t("groupByLabel")}
+                  </span>
                   {(
                     [
                       ["date", t("groupByDate")],
                       ["instrument", t("groupByInstrument")],
                     ] as const
                   ).map(([val, label]) => (
-                    <ToggleGroupItem
-                      key={val}
-                      value={val}
-                      className={cn(
-                        "whitespace-nowrap rounded-full px-3 py-[5px] text-micro",
-                        (val === "instrument") === groupByInstrument
-                          ? "bg-pill font-bold text-pill-foreground"
-                          : "border border-border bg-card font-semibold text-foreground",
-                      )}
-                    >
+                    <ToggleGroupItem key={val} value={val}>
                       {label}
                     </ToggleGroupItem>
                   ))}
@@ -407,7 +400,7 @@ export function IncomeTimeline({
             const displayRows = hasRows ? g.rows! : lazyRows;
 
             return (
-              <div key={g.year} className="mt-3.5">
+              <div key={g.year}>
                 <button
                   type="button"
                   aria-expanded={isOpen}
@@ -415,36 +408,36 @@ export function IncomeTimeline({
                     toggle(g.year);
                     if (!hasRows && !lazyRows && loadingYear !== g.year) loadYear(g.year);
                   }}
-                  className="sticky top-0 z-[2] flex w-full items-baseline justify-between material-chrome border-b border-border bg-card/95 py-2 backdrop-blur-sm text-left hover:bg-muted/30"
+                  className="sticky top-0 z-[2] flex min-h-hit w-full items-center justify-between material-chrome border-b border-line bg-card/95 py-2 backdrop-blur-sm text-left hover:bg-muted/30"
                 >
-                  <div className="flex items-baseline gap-2.5 min-w-0">
+                  <div className="flex min-w-0 items-baseline gap-2.5">
                     {loadingYear === g.year && !lazyRows ? (
-                      <Spinner size="sm" className="shrink-0 text-text-2" />
+                      <Spinner size="sm" className="shrink-0 text-muted-foreground" />
                     ) : isOpen ? (
-                      <ChevronDown className="size-4 shrink-0 text-text-2" />
+                      <ChevronDown className="size-4 shrink-0 self-center text-muted-foreground" />
                     ) : (
-                      <ChevronRight className="size-4 shrink-0 text-text-2" />
+                      <ChevronRight className="size-4 shrink-0 self-center text-muted-foreground" />
                     )}
-                    <span className="text-body font-bold">{g.year}</span>
+                    <span className="tabular text-body font-medium">{g.year}</span>
                     {g.subtitle && (
-                      <span className="truncate text-micro font-semibold text-text-2">
+                      <span className="truncate text-body-sm text-muted-foreground">
                         {g.subtitle}
                       </span>
                     )}
                   </div>
                   {g.subtotal && (
-                    <span className="tabular shrink-0 text-body-sm font-bold text-text-mute">
-                      {g.subtotal}
-                    </span>
+                    <span className="tabular shrink-0 text-body font-medium">{g.subtotal}</span>
                   )}
                 </button>
 
                 {isOpen && (
                   <>
-                    {g.assumptions && <p className="pt-2 text-xs text-text-2">{g.assumptions}</p>}
+                    {g.assumptions && (
+                      <p className="pt-2 text-body-sm text-muted-foreground">{g.assumptions}</p>
+                    )}
                     {loadingYear === g.year && !lazyRows ? (
                       <div className="flex justify-center py-6">
-                        <Spinner size="md" className="text-text-2" />
+                        <Spinner size="md" className="text-muted-foreground" />
                       </div>
                     ) : displayRows ? (
                       <IncomeEventsTable
@@ -463,7 +456,7 @@ export function IncomeTimeline({
             <button
               type="button"
               onClick={() => loadYear(nextOlder)}
-              className="mt-4 flex w-full items-center justify-center gap-2 py-3 text-sm font-semibold text-text-2 hover:text-foreground"
+              className="flex min-h-hit w-full items-center justify-center gap-2 text-body-sm font-medium text-muted-foreground hover:text-foreground"
             >
               {loadingYear === nextOlder ? (
                 <Spinner size="sm" />
@@ -474,6 +467,6 @@ export function IncomeTimeline({
           )}
         </>
       )}
-    </Card>
+    </BentoBox>
   );
 }

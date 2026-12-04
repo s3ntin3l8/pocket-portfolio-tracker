@@ -2,14 +2,7 @@
 
 import type { DriftRow } from "@portfolio/api-client";
 import { useLocale, type useTranslations } from "next-intl";
-import { tintStyle } from "@/lib/tint";
 import { formatFixed, formatPercentPoints } from "@/lib/utils";
-
-const DRIFT_BADGE_STYLE: Record<DriftRow["status"], { color: string; background: string }> = {
-  on_target: tintStyle("primary"),
-  over: tintStyle("destructive"),
-  under: tintStyle("gold"),
-};
 
 export function DriftBadge({
   driftRow,
@@ -26,10 +19,9 @@ export function DriftBadge({
   const label =
     status === "on_target" ? t("driftOnTarget") : formatPercentPoints(driftPct, locale, 1, "pp");
   return (
-    <span
-      className="shrink-0 rounded-xs px-1.5 py-0.5 text-micro font-bold"
-      style={DRIFT_BADGE_STYLE[status]}
-    >
+    // Neutral: drift from a target is not a gain or loss (DESIGN.md "The Two Jobs Rule"); the
+    // signed figure and the screen-reader text say which way it drifts.
+    <span className="tabular shrink-0 rounded-pill px-2 text-micro font-semibold text-muted-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]">
       {label}
       {status !== "on_target" && (
         <span className="sr-only">

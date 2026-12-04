@@ -44,6 +44,7 @@ import {
   IncomeBarChart,
   IncomeBarChartLegend,
   ChartTooltip,
+  fitBarLabels,
 } from "../src/components/charts/income-bar-chart";
 import { IncomeHeatmap } from "../src/components/charts/income-heatmap";
 
@@ -98,6 +99,37 @@ describe("IncomeBarChart", () => {
     // diagonal-stripe hatch pattern, not a flat fill.
     const projected = cells[4];
     expect(projected).toHaveAttribute("data-fill", "url(#income-projected-stripe)");
+  });
+});
+
+describe("fitBarLabels", () => {
+  const full = (v: number) => `IDR ${v}.00M`; // 11 chars ≈ 73px
+  const short = (v: number) => `${v}M`; // 2 chars ≈ 13px
+
+  it("keeps the full labels when the bars are far enough apart", () => {
+    expect(fitBarLabels([50, 150, 250], [1, 2, 3], [full, short])).toEqual([
+      "IDR 1.00M",
+      "IDR 2.00M",
+      "IDR 3.00M",
+    ]);
+  });
+
+  it("drops to the short format on a narrow chart instead of overlapping", () => {
+    expect(fitBarLabels([20, 65, 110], [1, 2, 3], [full, short])).toEqual(["1M", "2M", "3M"]);
+  });
+
+  it("draws every other label, keeping the newest, when even the short one does not fit", () => {
+    const wide = (v: number) => `${v}.000.000`;
+    expect(fitBarLabels([10, 30, 50, 70], [1, 2, 3, 4], [wide])).toEqual([
+      null,
+      "2.000.000",
+      null,
+      "4.000.000",
+    ]);
+  });
+
+  it("never labels a bar with no income", () => {
+    expect(fitBarLabels([50, 150], [0, 2], [full])).toEqual([null, "IDR 2.00M"]);
   });
 });
 

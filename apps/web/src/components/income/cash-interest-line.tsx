@@ -1,9 +1,9 @@
-import { Card, CardContent } from "@/components/ui/card";
+import { BentoBox } from "@/components/holdings/bento-box";
+import { KvRows } from "@/components/insights/kv-rows";
 
 /**
- * Cash-interest subtotal — rendered as a StatCard-style tile with a title and
- * three value lines (YTD, TTM, lifetime). Fits naturally in the income sidebar
- * alongside the other stat cards.
+ * Cash-interest subtotal: a box (DESIGN.md "Boxes") headed by its label, with the three
+ * figures (YTD, TTM, lifetime) as rows divided by a 1px line.
  *
  * Pure/presentational: no `useTranslations` — the caller passes already-translated
  * labels and pre-formatted money strings, so this renders identically wherever it's
@@ -27,24 +27,14 @@ export function CashInterestLine({
   lifetime: string;
 }) {
   return (
-    <Card>
-      <CardContent className="px-3.5 py-3.5 sm:px-[18px] sm:py-4">
-        <p className="text-micro font-semibold text-text-2 sm:text-xs">{label}</p>
-        <div className="mt-1.5 space-y-0.5">
-          <p className="tabular text-xs sm:text-sm">
-            <span className="text-text-mute">{ytdLabel}:</span>{" "}
-            <span className="font-bold text-foreground">{ytd}</span>
-          </p>
-          <p className="tabular text-xs sm:text-sm">
-            <span className="text-text-mute">{ttmLabel}:</span>{" "}
-            <span className="font-bold text-foreground">{ttm}</span>
-          </p>
-          <p className="tabular text-xs sm:text-sm">
-            <span className="text-text-mute">{lifetimeLabel}:</span>{" "}
-            <span className="font-bold text-foreground">{lifetime}</span>
-          </p>
-        </div>
-      </CardContent>
-    </Card>
+    <BentoBox title={label}>
+      <KvRows
+        rows={[
+          { key: "ytd", label: ytdLabel, value: ytd },
+          { key: "ttm", label: ttmLabel, value: ttm },
+          { key: "lifetime", label: lifetimeLabel, value: lifetime },
+        ]}
+      />
+    </BentoBox>
   );
 }

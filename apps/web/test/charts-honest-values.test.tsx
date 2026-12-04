@@ -79,17 +79,21 @@ describe("contributions chart — a value axis and a sign-aware value line (audi
     expect(svg?.textContent).toContain("EUR");
   });
 
-  it("draws the value line in the loss tone when the portfolio is underwater", () => {
+  // The value line is a value, not a gain: ink in both cases (DESIGN.md "The Two Jobs Rule").
+  // The gain or loss is the band between the lines, and only that carries a tone.
+  it("draws the value line in ink when the portfolio is underwater", () => {
     const { container } = renderContributions(["900", "800"]);
     const strokes = [...container.querySelectorAll("path")].map((p) => p.getAttribute("stroke"));
-    expect(strokes).toContain("var(--color-destructive)");
+    expect(strokes).toContain("var(--color-foreground)");
     expect(strokes).not.toContain("var(--color-success)");
+    expect(strokes).not.toContain("var(--color-destructive)");
   });
 
-  it("draws the value line in the gain tone when the portfolio is above cost", () => {
+  it("draws the value line in ink when the portfolio is above cost", () => {
     const { container } = renderContributions(["1100", "1200"]);
     const strokes = [...container.querySelectorAll("path")].map((p) => p.getAttribute("stroke"));
-    expect(strokes).toContain("var(--color-success)");
+    expect(strokes).toContain("var(--color-foreground)");
+    expect(strokes).not.toContain("var(--color-success)");
     expect(strokes).not.toContain("var(--color-destructive)");
   });
 });

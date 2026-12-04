@@ -37,7 +37,8 @@ const INBOX_COLS: ColDef<InboxDocument>[] = [
 /** Source badge: "pytr" (fetched from Trade Republic) vs "upload" (user-provided). */
 function SourceBadge({ source }: { source: string | null }) {
   const t = useTranslations("TaxReports");
-  if (source === "pytr") return <Badge variant="success">{t("sourcePytr")}</Badge>;
+  // Where a report came from is a fact, not a gain: neutral (colour means gain or loss only).
+  if (source === "pytr") return <Badge variant="default">{t("sourcePytr")}</Badge>;
   return <Badge variant="outline">{t("sourceUpload")}</Badge>;
 }
 
@@ -148,7 +149,7 @@ export function TaxReportsInbox({
         value={portfolioId}
         onChange={setPortfolioId}
         ariaLabel={t("portfolioPicker")}
-        triggerClassName="h-8"
+        triggerClassName="h-hit rounded-pill bg-transparent px-4 text-body-sm font-medium shadow-[inset_0_0_0_1px_var(--line-strong)]!"
       />
     ) : null;
 
@@ -167,12 +168,12 @@ export function TaxReportsInbox({
           if (file) void handleUpload(file);
         }}
       />
-      <Button size="sm" disabled={!canUpload} onClick={() => fileInputRef.current?.click()}>
+      <Button disabled={!canUpload} onClick={() => fileInputRef.current?.click()}>
         {uploading ? <Spinner size="sm" /> : <Upload />}
         {t("upload")}
       </Button>
       {portfolios.length === 0 && (
-        <p className="text-xs text-muted-foreground">{t("noPortfolio")}</p>
+        <p className="text-body-sm text-muted-foreground">{t("noPortfolio")}</p>
       )}
     </>
   );
@@ -185,7 +186,7 @@ export function TaxReportsInbox({
           title={t("emptyTitle")}
           description={t("emptyBody")}
           action={
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3">
               {portfolioPicker}
               {uploadButton}
             </div>
@@ -196,15 +197,15 @@ export function TaxReportsInbox({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-3">
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-3">
         {portfolioPicker}
         {uploadButton}
       </div>
 
       {/* Desktop table */}
       <Card className="hidden overflow-hidden lg:block">
-        <Table caption={t("title")}>
+        <Table caption={t("title")} className="[&_th]:uppercase [&_th]:tracking-label">
           <TableHeader>
             <TableRow>
               <SortableTableHead
@@ -262,7 +263,7 @@ export function TaxReportsInbox({
           <TableBody>
             {sortedDocs.map((doc) => (
               <TableRow key={doc.id}>
-                <TableCell className="flex items-center gap-2 font-medium">
+                <TableCell className="flex min-h-hit items-center gap-2 font-medium">
                   <FileText className="size-4 shrink-0 text-muted-foreground" />
                   <span className="truncate">{doc.originalFilename ?? t("untitled")}</span>
                 </TableCell>
@@ -305,26 +306,28 @@ export function TaxReportsInbox({
       </Card>
 
       {/* Mobile cards */}
-      <div className="space-y-2 lg:hidden">
+      <Card className="divide-y divide-line overflow-hidden lg:hidden">
         {sortedDocs.map((doc) => (
-          <Card key={doc.id} className="flex items-center gap-3 p-3">
-            <FileText className="size-8 shrink-0 text-muted-foreground" />
+          <div key={doc.id} className="flex items-center gap-3 px-3.5 py-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-tile bg-muted text-muted-foreground">
+              <FileText className="size-[18px]" aria-hidden />
+            </span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">
+              <p className="truncate text-body font-medium">
                 {doc.originalFilename ?? t("untitled")}
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-body-sm text-muted-foreground">
                 {doc.taxYear ?? "—"} · {formatBytes(doc.sizeBytes)} ·{" "}
                 {df.format(new Date(doc.storedAt))}
               </p>
               <div className="mt-1 flex items-center gap-2">
                 <SourceBadge source={doc.source} />
                 {doc.portfolioLabel && (
-                  <span className="text-xs text-muted-foreground">{doc.portfolioLabel}</span>
+                  <span className="text-body-sm text-muted-foreground">{doc.portfolioLabel}</span>
                 )}
               </div>
             </div>
-            <div className="flex shrink-0 flex-col gap-1">
+            <div className="flex shrink-0 gap-1">
               <Button
                 variant="ghost"
                 size="icon"
@@ -343,9 +346,9 @@ export function TaxReportsInbox({
                 {busyId === doc.id ? <Spinner size="sm" /> : <Trash2 />}
               </Button>
             </div>
-          </Card>
+          </div>
         ))}
-      </div>
+      </Card>
     </div>
   );
 }

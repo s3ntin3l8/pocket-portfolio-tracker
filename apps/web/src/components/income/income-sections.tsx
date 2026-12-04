@@ -1,7 +1,6 @@
-import { deltaToneOf } from "@/lib/tone";
 import { getLocale, getTranslations } from "next-intl/server";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { StatCard } from "@/components/stat-card";
+import { BentoBox, ShareBar, ShareSwatch } from "@/components/holdings/bento-box";
+import { KvRows } from "@/components/insights/kv-rows";
 import {
   LazyAllocationDonut as AllocationDonut,
   LazyIncomeBarChart as IncomeBarChart,
@@ -62,15 +61,10 @@ export async function IncomeYearChartSection() {
   ];
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center gap-x-3 gap-y-1.5 pb-2">
-        <CardTitle>{t("perYearTitle")}</CardTitle>
-        <IncomeBarChartLegend />
-      </CardHeader>
-      <CardContent>
-        <IncomeBarChart data={yearBars} currency={currency} />
-      </CardContent>
-    </Card>
+    <BentoBox title={t("perYearTitle")}>
+      <IncomeBarChartLegend />
+      <IncomeBarChart data={yearBars} currency={currency} />
+    </BentoBox>
   );
 }
 
@@ -79,14 +73,9 @@ export async function IncomeSeasonalitySection() {
   const [t, s] = await Promise.all([getTranslations("Income"), load()]);
   if (!s || s.monthly.length === 0) return null;
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle>{t("seasonalityTitle")}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <IncomeHeatmap monthly={s.monthly} currency={s.displayCurrency} />
-      </CardContent>
-    </Card>
+    <BentoBox title={t("seasonalityTitle")}>
+      <IncomeHeatmap monthly={s.monthly} currency={s.displayCurrency} />
+    </BentoBox>
   );
 }
 
@@ -98,13 +87,10 @@ export async function IncomeSummarySection({ locale }: SectionProps) {
   const m = (n: number) => formatMoney(n, s.displayCurrency, locale);
 
   return (
-    <div className="@container grid gap-4 @2xl:grid-cols-2 @2xl:items-start">
+    <div className="@container grid gap-3 @2xl:grid-cols-2 @2xl:items-start">
       {s.byInstrument.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("topContributorsTitle")}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
+        <BentoBox title={t("topContributorsTitle")}>
+          <div className="space-y-3">
             {s.byInstrument.slice(0, 8).map((c) => (
               <div key={c.instrumentId ?? c.symbol ?? "—"} className="space-y-1">
                 <div className="flex items-baseline justify-between gap-3">
@@ -116,29 +102,24 @@ export async function IncomeSummarySection({ locale }: SectionProps) {
                   </div>
                   <span className={cn("shrink-0", TABLE_VALUE_STRONG)}>
                     {m(Number(c.total))}{" "}
-                    <span className="text-text-mute">({formatPercent(c.pct, locale)})</span>
+                    <span className="text-muted-foreground">({formatPercent(c.pct, locale)})</span>
                   </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                <div aria-hidden className="h-1.5 w-full overflow-hidden rounded-pill bg-muted">
                   <div
-                    className="h-full rounded-full bg-primary"
+                    className="h-full rounded-pill bg-foreground"
                     style={{ width: `${Math.max(2, c.pct * 100)}%` }}
                   />
                 </div>
               </div>
             ))}
-          </CardContent>
-        </Card>
+          </div>
+        </BentoBox>
       )}
       {s.yields.length > 0 && (
-        <Card className="overflow-hidden">
-          <CardHeader className="pb-2">
-            <CardTitle>{t("yieldTitle")}</CardTitle>
-          </CardHeader>
-          <CardContent className="px-0 pb-0">
-            <YieldsTable rows={s.yields} />
-          </CardContent>
-        </Card>
+        <BentoBox title={t("yieldTitle")} className="overflow-hidden">
+          <YieldsTable rows={s.yields} />
+        </BentoBox>
       )}
     </div>
   );
@@ -191,7 +172,11 @@ export async function IncomeTimelineSection({ locale }: SectionProps) {
   return <IncomeTimeline rows={timelineRows} locale={locale} olderYears={olderYears} />;
 }
 
-/** Sidebar headline stat cards. */
+/**
+ * The rail's headline box (DESIGN.md: one box, not a column of identical stat cards): this
+ * year's full-year estimate as the box's large figure with its change against last year under
+ * it, then the trailing, forecast, lifetime and payment figures as rows.
+ */
 export async function IncomeStatsSection({ locale }: SectionProps) {
   const [t, s] = await Promise.all([getTranslations("Income"), load()]);
   if (!s) return null;
@@ -204,33 +189,43 @@ export async function IncomeStatsSection({ locale }: SectionProps) {
   const deltaPct = lastYearTotal > 0 ? deltaAbs / lastYearTotal : null;
 
   return (
-    <div className="grid grid-cols-2 gap-2.5 sm:gap-4 @xl:grid-cols-1">
-      <StatCard
-        // The value is the full-year estimate (received so far + rest-of-year forecast),
-        // not actuals, so the label says so.
-        label={t("thisYearEstimate")}
-        value={m(thisFullYear)}
-        delta={
-          deltaPct !== null
-            ? `${formatPercent(deltaPct, locale)} ${t("vsLastYear", { year: lastYearLabel })}`
-            : undefined
-        }
-        deltaTone={deltaToneOf(deltaAbs)}
+    // The value is the full-year estimate (received so far + rest-of-year forecast), not
+    // actuals, so the heading says so.
+    <BentoBox title={t("thisYearEstimate")}>
+      <div className="grid gap-1">
+        <p className="tabular text-hero font-light">{m(thisFullYear)}</p>
+        {deltaPct !== null && (
+          // A change in income, not a gain or loss: neutral (DESIGN.md "The Two Jobs Rule").
+          <p className="tabular text-body-sm text-muted-foreground">
+            {formatPercent(deltaPct, locale)} {t("vsLastYear", { year: lastYearLabel })}
+          </p>
+        )}
+      </div>
+      <KvRows
+        rows={[
+          { key: "ttm", label: t("ttm"), value: m(Number(s.ttm)) },
+          { key: "next", label: t("forecastNext12"), value: m(Number(s.forecastNextYear)) },
+          {
+            key: "lifetime",
+            // The basis goes under the label: as a sub line under the value it would widen
+            // the value column and squeeze the label.
+            label: (
+              <>
+                {t("lifetime")}
+                <span className="block">{t("lifetimeBasis")}</span>
+              </>
+            ),
+            value: m(Number(s.lifetimeTotal)),
+          },
+          {
+            key: "payments",
+            label: t("payments"),
+            value: String(s.paymentCount),
+            sub: t("avgPerPayment", { avg: m(Number(s.averagePerPayment)) }),
+          },
+        ]}
       />
-      <StatCard label={t("ttm")} value={m(Number(s.ttm))} />
-      <StatCard label={t("forecastNext12")} value={m(Number(s.forecastNextYear))} />
-      <StatCard
-        label={t("lifetime")}
-        value={m(Number(s.lifetimeTotal))}
-        basis={t("lifetimeBasis")}
-      />
-      <StatCard
-        label={t("payments")}
-        value={String(s.paymentCount)}
-        delta={t("avgPerPayment", { avg: m(Number(s.averagePerPayment)) })}
-        className="col-span-2 @xl:col-span-1"
-      />
-    </div>
+    </BentoBox>
   );
 }
 
@@ -268,16 +263,13 @@ export async function IncomeAllocationSection() {
   }));
   if (classSlices.length === 0) return null;
   return (
-    <Card className="@container px-6 py-5">
-      <p className="mb-3 text-micro font-semibold uppercase tracking-label text-text-2">
-        {t("byClassTitle")}
-      </p>
+    <BentoBox title={t("byClassTitle")} className="@container">
       <AllocationDonut
         data={classSlices}
         currency={s.displayCurrency}
         total={Number(s.lifetimeTotal)}
       />
-    </Card>
+    </BentoBox>
   );
 }
 
@@ -285,21 +277,19 @@ export async function IncomeCurrencySection() {
   const [t, s, locale] = await Promise.all([getTranslations("Income"), load(), activeLocale()]);
   if (!s || s.byCurrency.length <= 1) return null;
   return (
-    <Card className="@container px-6 py-5">
-      <p className="mb-3 text-micro font-semibold uppercase tracking-label text-text-2">
-        {t("currencyTitle")}
-      </p>
+    <BentoBox title={t("currencyTitle")} className="@container">
+      <ShareBar
+        segments={s.byCurrency.map((c) => ({
+          key: c.currency,
+          value: Number(c.totalNormalized),
+        }))}
+      />
       <div className="grid grid-cols-1 gap-x-5 gap-y-2.5 @sm:grid-cols-2 @sm:gap-x-7 @lg:grid-cols-3">
         {s.byCurrency.map((c, i) => (
-          <div key={c.currency} className="flex items-center gap-[9px]">
-            <span
-              className="size-[9px] shrink-0 rounded-xs"
-              style={{
-                background: `var(--color-chart-${(i % 5) + 1})`,
-              }}
-            />
-            <span className="min-w-0 flex-1 truncate text-body-sm font-semibold">{c.currency}</span>
-            <span className="tabular shrink-0 text-body-sm font-bold text-text-2">
+          <div key={c.currency} className="flex items-center gap-2">
+            <ShareSwatch index={i} />
+            <span className="min-w-0 flex-1 truncate text-body-sm font-medium">{c.currency}</span>
+            <span className="tabular shrink-0 text-body-sm text-muted-foreground">
               {Number(s.lifetimeTotal) > 0
                 ? formatPercentPoints(
                     (Number(c.totalNormalized) / Number(s.lifetimeTotal)) * 100,
@@ -311,6 +301,6 @@ export async function IncomeCurrencySection() {
           </div>
         ))}
       </div>
-    </Card>
+    </BentoBox>
   );
 }

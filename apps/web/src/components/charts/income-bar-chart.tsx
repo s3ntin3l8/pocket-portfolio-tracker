@@ -76,17 +76,68 @@ export function ChartTooltip({
   return <ChartTooltipPanel title={label} rows={rows} />;
 }
 
+/** Approximate advance of one character of the 11px semibold label (Jost's figures and caps). */
+const LABEL_CHAR_PX = 6.6;
+/** The least room between two neighbouring labels. */
+const LABEL_GAP_PX = 6;
+
+/** Estimated rendered width of a bar label. */
+export function labelWidth(text: string): number {
+  return text.length * LABEL_CHAR_PX;
+}
+
 /**
- * Total (received + projected) above each bar — reference: 700/11px, full-strength
- * text color. All labels sit on one shared line, at the height of the *tallest* bar
- * (not floating individually above each bar's own top), so the row reads cleanly
- * left to right. Rendered from the axis scales directly rather than a `Bar`'s
+ * Which labels to draw above the bars so no two overlap: each candidate format is tried in
+ * order (e.g. "IDR 4.25M", then "4.25M") and the first one where every pair of neighbours fits
+ * between their bar centres wins. When even the shortest format does not fit, every other label
+ * is drawn (the newest bar always keeps its label); the tooltip still carries every figure.
+ * Returns one entry per bar: the text to draw, or null for no label.
+ */
+export function fitBarLabels(
+  centers: readonly (number | undefined)[],
+  totals: readonly number[],
+  formats: readonly ((v: number) => string)[],
+): (string | null)[] {
+  const fits = (labels: readonly (string | null)[]) => {
+    let prev: { x: number; w: number } | null = null;
+    for (let i = 0; i < labels.length; i++) {
+      const text = labels[i];
+      const x = centers[i];
+      if (text === null || x === undefined) continue;
+      const w = labelWidth(text);
+      if (prev && x - prev.x < (prev.w + w) / 2 + LABEL_GAP_PX) return false;
+      prev = { x, w };
+    }
+    return true;
+  };
+  const shown = totals.map((v) => v > 0);
+  for (const format of formats) {
+    const labels = totals.map((v, i) => (shown[i] ? format(v) : null));
+    if (fits(labels)) return labels;
+  }
+  const last = formats[formats.length - 1]!;
+  const n = totals.length;
+  return totals.map((v, i) => (shown[i] && (n - 1 - i) % 2 === 0 ? last(v) : null));
+}
+
+/**
+ * Total (received + projected) above each bar, in the label weight at full-strength text colour.
+ * All labels sit on one shared line, at the height of the *tallest* bar (not floating
+ * individually above each bar's own top), so the row reads cleanly left to right. On a narrow
+ * chart the labels drop the currency code, then every other one, rather than overlap
+ * ({@link fitBarLabels}). Rendered from the axis scales directly rather than a `Bar`'s
  * `LabelList`: recharts drops any *stacked* rectangle with 0 height (an optimization
  * in `Bar.js`), which would silently drop the label for every bar whose `projected`
  * segment happens to be empty — i.e. every year but the current one. Reading the
  * scales sidesteps that filtering entirely.
  */
-function BarTotalLabels({ data, format }: { data: IncomeBar[]; format: (v: number) => string }) {
+function BarTotalLabels({
+  data,
+  formats,
+}: {
+  data: IncomeBar[];
+  formats: readonly ((v: number) => string)[];
+}) {
   const xScale = useXAxisScale();
   const yScale = useYAxisScale();
   if (!xScale || !yScale) return null;
@@ -95,12 +146,14 @@ function BarTotalLabels({ data, format }: { data: IncomeBar[]; format: (v: numbe
   if (maxTotal <= 0) return null;
   const labelY = yScale(maxTotal);
   if (labelY === undefined) return null;
+  const centers = data.map((d) => xScale(d.label, { position: "middle" }));
+  const labels = fitBarLabels(centers, totals, formats);
   return (
     <>
       {data.map((d, i) => {
-        if (totals[i] === 0) return null;
-        const x = xScale(d.label, { position: "middle" });
-        if (x === undefined) return null;
+        const text = labels[i];
+        const x = centers[i];
+        if (text === null || text === undefined || x === undefined) return null;
         return (
           <text
             key={i}
@@ -111,7 +164,7 @@ function BarTotalLabels({ data, format }: { data: IncomeBar[]; format: (v: numbe
             fontWeight={600}
             fill="var(--color-foreground)"
           >
-            {format(totals[i])}
+            {text}
           </text>
         );
       })}
@@ -132,6 +185,10 @@ export function IncomeBarChart({ data, currency }: { data: IncomeBar[]; currency
   const tA11y = useTranslations("A11y");
   const money = (v: number) => formatMoney(v, currency, locale);
   const moneyCompact = (v: number) => formatMoneyCompact(v, currency, locale);
+  // The same figure without the currency code, for a chart too narrow for the full label
+  // (the box's tooltip and the rail still name the currency).
+  const numberCompact = (v: number) =>
+    new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 2 }).format(v);
 
   return (
     <div className="h-[224px] w-full">
@@ -200,7 +257,7 @@ export function IncomeBarChart({ data, currency }: { data: IncomeBar[]; currency
               <Cell key={i} fill="url(#income-projected-stripe)" />
             ))}
           </Bar>
-          <BarTotalLabels data={data} format={moneyCompact} />
+          <BarTotalLabels data={data} formats={[moneyCompact, numberCompact]} />
         </BarChart>
       </ResponsiveContainer>
     </div>

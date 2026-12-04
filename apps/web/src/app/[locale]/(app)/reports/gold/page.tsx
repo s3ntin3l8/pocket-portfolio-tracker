@@ -7,8 +7,8 @@ import { toneOf } from "@/lib/tone";
 import { PageHeader } from "@/components/page-header";
 import { GoldHoldingsTable } from "@/components/reports/gold/gold-holdings-table";
 import { GoldPlanCard } from "@/components/reports/gold/gold-plan-card";
-import { StatCard } from "@/components/stat-card";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { BentoBox } from "@/components/holdings/bento-box";
+import { KvRows } from "@/components/insights/kv-rows";
 import { retryAfterOf } from "@/lib/data-status";
 import { collectFxMissing } from "@/lib/fx-missing";
 import { loadGoldReport } from "@/lib/server-api";
@@ -68,50 +68,74 @@ export default async function GoldReportPage({ params }: { params: Promise<{ loc
   const nameByInstrument = new Map(data.holdings.map((h) => [h.instrumentId, h.name]));
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       {heading}
       <FxMissingBanner currencies={collectFxMissing(data)} />
 
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 @xl:grid-cols-4">
-        <StatCard
-          label={t("statGrams")}
-          value={formatQuantity(Number(data.totals.grams), "grams", locale)}
-        />
-        <StatCard label={t("statValue")} value={m(data.totals.value)} basis={t("statValueBasis")} />
-        {/* Spans the row on narrow containers: amount + percent need the width. */}
-        <Card className="col-span-2 @xl:col-span-1">
-          <CardContent className="px-3.5 py-3.5 sm:px-[18px] sm:py-4">
-            <p className="text-micro font-semibold text-text-2 sm:text-xs">{t("statGain")}</p>
+      <div className="grid gap-3 @3xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] @3xl:items-start">
+        {/* The one total box (the sketch's "Depot total"): the buyback value as the page's figure,
+            the gain vs cost under it, then the other totals as rows. */}
+        <BentoBox title={t("statValue")}>
+          <div className="grid gap-1">
+            <p className="tabular text-hero font-light">{m(data.totals.value)}</p>
+            <p className="text-body-sm text-muted-foreground">{t("statValueBasis")}</p>
+          </div>
+          <div className="grid gap-0.5">
+            <p className="text-body-sm text-muted-foreground">{t("statGain")}</p>
             {measuredCost > 0 ? (
               <GainFigure
                 amount={formatSignedMoney(unrealized, currency, locale)}
                 pct={gainPct !== null ? formatPercent(gainPct, locale) : null}
                 tone={toneOf(unrealized)}
                 basis="cost"
-                className="mt-1"
+                amountClassName="text-body font-medium"
+                pctClassName="font-medium"
               />
             ) : (
-              <p className="mt-1 text-xl font-bold text-text-2">—</p>
+              <p className="tabular text-body font-medium text-muted-foreground">—</p>
             )}
-          </CardContent>
-        </Card>
-        <StatCard
-          label={t("statOutstanding")}
-          value={outstanding || "—"}
-          caption={t("statOutstandingCaption", { count: openPlans.length })}
-          className="col-span-2 @xl:col-span-1"
-        />
+          </div>
+          <KvRows
+            rows={[
+              {
+                key: "grams",
+                label: t("statGrams"),
+                value: formatQuantity(Number(data.totals.grams), "grams", locale),
+              },
+              {
+                key: "outstanding",
+                label: t("statOutstanding"),
+                value: outstanding || "—",
+                sub: t("statOutstandingCaption", { count: openPlans.length }),
+              },
+            ]}
+          />
+        </BentoBox>
+
+        {data.holdings.length > 0 && (
+          <BentoBox title={t("holdingsTitle")}>
+            <p className="text-body-sm text-muted-foreground">{t("holdingsSubtitle")}</p>
+            <GoldHoldingsTable
+              holdings={data.holdings}
+              displayCurrency={currency}
+              locale={locale}
+            />
+          </BentoBox>
+        )}
       </div>
 
       {data.plans.length > 0 && (
         <section className="space-y-3" aria-labelledby="gold-plans">
-          <div>
-            <h2 id="gold-plans" className="text-base font-semibold">
+          <div className="px-1">
+            <h2
+              id="gold-plans"
+              className="text-body-sm font-semibold uppercase tracking-label text-muted-foreground"
+            >
               {t("plansTitle")}
             </h2>
-            <p className="text-xs text-text-2">{t("plansSubtitle")}</p>
+            <p className="text-body-sm text-muted-foreground">{t("plansSubtitle")}</p>
           </div>
-          <div className="grid gap-4 @3xl:grid-cols-2">
+          <div className="grid gap-3 @3xl:grid-cols-2">
             {data.plans.map((p) => (
               <GoldPlanCard
                 key={p.loanId}
@@ -123,22 +147,6 @@ export default async function GoldReportPage({ params }: { params: Promise<{ loc
             ))}
           </div>
         </section>
-      )}
-
-      {data.holdings.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("holdingsTitle")}</CardTitle>
-            <p className="text-xs text-text-2">{t("holdingsSubtitle")}</p>
-          </CardHeader>
-          <CardContent>
-            <GoldHoldingsTable
-              holdings={data.holdings}
-              displayCurrency={currency}
-              locale={locale}
-            />
-          </CardContent>
-        </Card>
       )}
     </div>
   );

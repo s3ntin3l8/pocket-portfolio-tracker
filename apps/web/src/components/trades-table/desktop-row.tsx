@@ -69,9 +69,9 @@ export function DesktopRow({
             type="button"
             aria-label={t("showTradeDetail")}
             onClick={() => onDetail(tr)}
-            className="ml-auto inline-flex size-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
+            className="ml-auto relative inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-pill text-muted-foreground before:absolute before:-inset-1.5 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <ChevronRight className="size-3.5" />
+            <ChevronRight className="size-4" aria-hidden />
           </button>
         </div>
       </TableCell>
@@ -88,7 +88,9 @@ export function DesktopRow({
             </div>
           </InfoTip>
         )}
-        {tr.longTerm && <div className={cn(TABLE_SUBVALUE, "text-success")}>{t("longTerm")}</div>}
+        {tr.longTerm && (
+          <div className={cn(TABLE_SUBVALUE, "text-muted-foreground")}>{t("longTerm")}</div>
+        )}
       </TableCell>
       <TableCell className={cn(TABLE_VALUE, "whitespace-nowrap")}>
         {money(Number(tr.invested))}

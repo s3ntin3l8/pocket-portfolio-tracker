@@ -1,11 +1,10 @@
 "use client";
 
-import { toneClass } from "@/lib/tone";
 import { InfoTip } from "@/components/ui/tooltip";
 import type { DetectedPlan } from "@portfolio/api-client";
 import type { useTranslations } from "next-intl";
 import { TrendingUp, TrendingDown } from "lucide-react";
-import { cn, formatMoney } from "@/lib/utils";
+import { formatMoney } from "@/lib/utils";
 
 export function StepHint({
   plan,
@@ -29,12 +28,9 @@ export function StepHint({
         date: curr.since.slice(0, 7),
       })}
     >
-      <span
-        className={cn(
-          "inline-flex shrink-0 items-center gap-0.5",
-          toneClass(isIncrease ? "up" : "down"),
-        )}
-      >
+      {/* Muted: a change of the plan amount is not a gain or loss (DESIGN.md "The Two Jobs
+          Rule"); the arrow's direction and the tip say which way it went. */}
+      <span className="inline-flex shrink-0 items-center gap-0.5 text-muted-foreground">
         {isIncrease ? <TrendingUp className="size-3" /> : <TrendingDown className="size-3" />}
       </span>
     </InfoTip>

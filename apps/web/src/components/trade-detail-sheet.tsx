@@ -4,7 +4,7 @@ import { deltaToneOf, toneClass, type DeltaTone } from "@/lib/tone";
 import { useLocale, useTranslations } from "next-intl";
 import type { Trade } from "@portfolio/api-client";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { monogram, tintFor } from "@/lib/brokerages";
+import { monogram } from "@/lib/brokerages";
 import {
   formatMoney,
   formatPercent,
@@ -27,6 +27,9 @@ interface TradeDetailSheetProps {
   onOpenChange: (open: boolean) => void;
 }
 
+/** A section label (DESIGN.md "Label"): uppercase, letter-spaced, muted. */
+const LABEL = "text-body-sm font-semibold uppercase tracking-label text-muted-foreground";
+
 function Row({
   label,
   value,
@@ -43,24 +46,19 @@ function Row({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-3 px-4 py-3",
-        divider && "border-t border-border",
+        "flex items-baseline justify-between gap-3 py-2",
+        divider && "border-t border-line",
       )}
     >
       <span
-        className={cn("text-sm", bold ? "font-semibold text-foreground" : "text-muted-foreground")}
+        className={cn(
+          "text-body-sm",
+          bold ? "font-medium text-foreground" : "text-muted-foreground",
+        )}
       >
         {label}
       </span>
-      <span
-        className={cn(
-          "tabular text-sm",
-          bold ? "font-bold" : "font-semibold",
-          tone === "up" && "text-success",
-          tone === "down" && "text-destructive",
-          !tone && !bold && "text-foreground",
-        )}
-      >
+      <span className={cn("tabular text-body font-medium", tone ? toneClass(tone) : "")}>
         {value}
       </span>
     </div>
@@ -130,15 +128,14 @@ export function TradeDetailSheet({ trade, currency, open, onOpenChange }: TradeD
               lives here regardless of breakpoint, just visually hidden below md. */}
           <div className="hidden items-center gap-3 md:mb-1 md:flex">
             <span
-              className="flex size-11 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-foreground"
-              style={{ backgroundColor: tintFor(symbol) }}
+              className="flex size-11 shrink-0 items-center justify-center rounded-tile bg-muted text-body-sm font-semibold text-foreground"
               aria-hidden
             >
               {monogram(symbol)}
             </span>
-            <DialogTitle className="text-lg font-semibold">{symbol}</DialogTitle>
+            <DialogTitle className="text-heading font-medium">{symbol}</DialogTitle>
           </div>
-          <p className="mb-4 text-sm text-muted-foreground">
+          <p className="mb-4 text-body-sm text-muted-foreground">
             {name ? `${name} · ` : ""}
             {isOpen
               ? t("detail.openSince", { date: formatDate(trade.entryDate, locale) })
@@ -149,28 +146,22 @@ export function TradeDetailSheet({ trade, currency, open, onOpenChange }: TradeD
 
           {/* Hero — realized P&L for closed, total return for open (unrealized + dividends) */}
           <div className="py-4 text-center">
-            <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
-              {isOpen ? t("detail.totalReturn") : t("detail.realizedPnl")}
+            <p className={LABEL}>{isOpen ? t("detail.totalReturn") : t("detail.realizedPnl")}</p>
+            <p className={cn("tabular mt-1 text-hero font-light", toneClass(tone))}>
+              {signed(hero)}
             </p>
-            <p className={cn("tabular mt-1 text-4xl font-bold", toneClass(tone))}>{signed(hero)}</p>
-            <p className="mt-2">
-              <span
-                className={cn(
-                  "tabular inline-block rounded-full bg-muted px-3 py-1 text-xs font-bold",
-                  toneClass(tone),
-                )}
-              >
-                {pct(heroPct)} · {heldLabel(trade.holdingDays)} {t("detail.held")}
-              </span>
+            <p className="tabular mt-1 text-body-sm text-muted-foreground">
+              <span className={toneClass(tone)}>{pct(heroPct)}</span> ·{" "}
+              {heldLabel(trade.holdingDays)} {t("detail.held")}
             </p>
           </div>
 
           {/* Breakdown — proceeds/cost for closed (back-derives realized); invested/
               unrealized/dividends for open (sums to total return). */}
-          <h3 className="mb-2 mt-2 px-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+          <h3 className={cn(LABEL, "mt-2 mb-1")}>
             {t("detail.breakdown")}
           </h3>
-          <div className="overflow-hidden rounded-lg border border-border">
+          <div className="border-t border-line">
             {isOpen ? (
               <>
                 <Row label={t("detail.invested")} value={money(invested)} />
@@ -192,7 +183,6 @@ export function TradeDetailSheet({ trade, currency, open, onOpenChange }: TradeD
                   <Row
                     label={t("detail.dividendsCollected")}
                     value={money(Number(trade.dividends))}
-                    tone="up"
                     divider
                   />
                 )}
@@ -214,10 +204,10 @@ export function TradeDetailSheet({ trade, currency, open, onOpenChange }: TradeD
           </div>
 
           {/* Trade details */}
-          <h3 className="mb-2 mt-5 px-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+          <h3 className={cn(LABEL, "mt-5 mb-1")}>
             {t("detail.tradeDetails")}
           </h3>
-          <div className="overflow-hidden rounded-lg border border-border">
+          <div className="border-t border-line">
             <Row
               label={t("detail.quantity")}
               value={formatQuantity(Number(trade.quantity), trade.instrument?.unit, locale)}
@@ -255,14 +245,13 @@ export function TradeDetailSheet({ trade, currency, open, onOpenChange }: TradeD
               already surface dividends in the breakdown above. */}
           {hasDividends && !isOpen && (
             <>
-              <h3 className="mb-2 mt-5 px-1 text-xs font-bold uppercase tracking-wide text-muted-foreground">
+              <h3 className={cn(LABEL, "mt-5 mb-1")}>
                 {t("detail.incomeWhileHeld")}
               </h3>
-              <div className="overflow-hidden rounded-lg border border-border">
+              <div className="border-t border-line">
                 <Row
                   label={t("detail.dividendsCollected")}
                   value={money(Number(trade.dividends))}
-                  tone="up"
                 />
                 <Row
                   label={t("detail.totalReturnIncome")}

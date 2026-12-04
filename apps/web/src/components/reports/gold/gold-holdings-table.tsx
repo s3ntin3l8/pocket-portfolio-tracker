@@ -16,6 +16,12 @@ import {
 import { signToneClass } from "@/lib/tone";
 import { cn, formatMoney, formatQuantity, formatSignedMoney } from "@/lib/utils";
 
+/** Column headings in the label style (uppercase, letter-spaced), as the rebuilt tables. */
+const HEAD = "text-body-sm font-semibold uppercase tracking-label";
+/** Inside a box the box already pads the edges: the first and last columns sit flush with it. */
+const IN_BOX =
+  "[&_td:first-child]:pl-0 [&_th:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th:last-child]:pr-0";
+
 /**
  * Every gold holding valued at its buyback rate. A row valued at cost (no usable price) or
  * without an FX rate has no measured gain, so its P&L cell is "—" rather than a green
@@ -33,17 +39,17 @@ export function GoldHoldingsTable({
   const t = useTranslations("GoldReport");
   return (
     <div className="overflow-x-auto">
-      <Table caption={t("holdingsTitle")}>
+      <Table caption={t("holdingsTitle")} className={IN_BOX}>
         <TableHeader>
           <TableRow>
-            <TableHead>{t("colGold")}</TableHead>
-            <TableHead className="text-right">{t("colGrams")}</TableHead>
+            <TableHead className={HEAD}>{t("colGold")}</TableHead>
+            <TableHead className={cn(HEAD, "text-right")}>{t("colGrams")}</TableHead>
             {/* The per-gram rate is the first thing to go on a phone, so Value and Gain stay in view. */}
-            <TableHead className="hidden text-right sm:table-cell">
+            <TableHead className={cn(HEAD, "hidden text-right sm:table-cell")}>
               {t("colPricePerGram")}
             </TableHead>
-            <TableHead className="text-right">{t("colValue")}</TableHead>
-            <TableHead className="text-right">{t("colGain")}</TableHead>
+            <TableHead className={cn(HEAD, "text-right")}>{t("colValue")}</TableHead>
+            <TableHead className={cn(HEAD, "text-right")}>{t("colGain")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
