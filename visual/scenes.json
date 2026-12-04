@@ -249,27 +249,27 @@
     {
       "name": "settings",
       "path": "/en/settings",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
     },
     {
       "name": "settings-portfolios",
       "path": "/en/settings/portfolios",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
     },
     {
       "name": "settings-account",
       "path": "/en/settings/account",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
     },
     {
       "name": "settings-investing",
       "path": "/en/settings/investing",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
     },
     {
       "name": "settings-connections",
       "path": "/en/settings/connections",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
     },
     {
       "name": "admin",
@@ -289,6 +289,45 @@
     {
       "name": "onboarding",
       "path": "/en/onboarding",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "onboarding-id",
+      "path": "/id/onboarding",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "settings-account-id",
+      "path": "/id/settings/account",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "settings-portfolios-id",
+      "path": "/id/settings/portfolios",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "settings-portfolio-edit",
+      "path": "/en/settings/portfolios",
+      "tags": ["check", "audit"],
+      "steps": [
+        { "click": "role=link[name=\"Trade Republic\"] >> nth=0" },
+        { "waitFor": "role=heading[level=1][name=\"Edit portfolio\"]" }
+      ]
+    },
+    {
+      "name": "settings-portfolio-new",
+      "path": "/en/settings/portfolios/new",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "settings-holder-new",
+      "path": "/en/settings/portfolios/holder/new",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "not-found",
+      "path": "/en/settings/portfolios/00000000-0000-4000-8000-000000000000",
       "tags": ["check", "audit"]
     },
     {

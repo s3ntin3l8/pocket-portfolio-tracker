@@ -6,14 +6,6 @@ import { Button } from "@/components/ui/button";
 import { PositionLogo } from "@/components/position-logo";
 import { instrumentLogoTransitionName } from "@/lib/instrument-logo-transition";
 import { InstrumentEditDialog } from "@/components/instrument-edit-dialog";
-import { cn } from "@/lib/utils";
-
-/**
- * The redesign's back button (DESIGN.md "Buttons": round, 44px, an inset `line-strong` outline),
- * laid over the shared `BackLink` so the scope-preserving link and its label stay one component.
- */
-export const ROUND_BACK_CLASS =
-  "size-hit rounded-pill border-0 bg-transparent shadow-[inset_0_0_0_1px_var(--line-strong)] before:hidden hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export async function InstrumentBackButton({
   className,
@@ -34,7 +26,7 @@ export async function InstrumentBackButton({
     <BackLink
       href={backHref ?? "/holdings"}
       label={backHref ? tA11y("back") : tA11y("backToHoldings")}
-      className={cn(ROUND_BACK_CLASS, className)}
+      className={className}
     />
   );
 }

@@ -60,7 +60,7 @@ export function CorporateActionsManager({
                 {ca.tc("exDate")}
               </SortableTableHead>
               {ca.isAdmin && (
-                <TableCell className="h-10 px-3 text-left align-middle text-xs font-medium text-muted-foreground">
+                <TableCell className="h-10 px-3 text-left align-middle text-body-sm font-medium text-muted-foreground">
                   <span className="sr-only">{ca.tc("edit")}</span>
                 </TableCell>
               )}
@@ -73,7 +73,7 @@ export function CorporateActionsManager({
                   <TableCell colSpan={ca.isAdmin ? 4 : 3}>
                     <div className="flex flex-wrap items-end gap-2">
                       <div className="space-y-1">
-                        <span className="text-xs text-muted-foreground">{ca.tc("type")}</span>
+                        <span className="text-body-sm text-muted-foreground">{ca.tc("type")}</span>
                         <Select
                           aria-label={ca.tc("type")}
                           value={ca.type}
@@ -89,7 +89,7 @@ export function CorporateActionsManager({
                         </Select>
                       </div>
                       <div className="space-y-1">
-                        <span className="text-xs text-muted-foreground">{ca.tc("ratio")}</span>
+                        <span className="text-body-sm text-muted-foreground">{ca.tc("ratio")}</span>
                         <Input
                           aria-label={ca.tc("ratio")}
                           inputMode="decimal"
@@ -99,7 +99,9 @@ export function CorporateActionsManager({
                         />
                       </div>
                       <div className="space-y-1">
-                        <span className="text-xs text-muted-foreground">{ca.tc("exDate")}</span>
+                        <span className="text-body-sm text-muted-foreground">
+                          {ca.tc("exDate")}
+                        </span>
                         <DatePicker
                           label={ca.tc("exDate")}
                           className="w-40"

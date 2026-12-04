@@ -56,7 +56,7 @@ export function PageHeader({
           />
         )}
         <div className="min-w-0 flex-1">
-          <Heading className="truncate text-heading font-semibold">
+          <Heading className="truncate text-heading font-medium">
             {mobileTitle ? (
               <>
                 <span className="sm:hidden">{mobileTitle}</span>
@@ -88,5 +88,5 @@ export function PageTitle({
   children: React.ReactNode;
   className?: string;
 }) {
-  return <h1 className={cn("text-heading font-semibold", className)}>{children}</h1>;
+  return <h1 className={cn("text-heading font-medium", className)}>{children}</h1>;
 }

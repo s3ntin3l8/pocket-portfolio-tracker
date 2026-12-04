@@ -7,6 +7,7 @@ import type { Portfolio } from "@portfolio/api-client";
 import { useApiClient } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
 import { Spinner } from "@/components/ui/spinner";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useMediaQuery } from "@/lib/use-media-query";
@@ -298,8 +299,8 @@ export function OnboardingFlow() {
 
   return (
     <ImportTasksProvider>
-      <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-white md:flex-row dark:bg-background">
-        {isDesktop && <ThemeTogglePill className="absolute top-5.5 right-5.5 z-5" />}
+      <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-card md:flex-row dark:bg-background">
+        {isDesktop && <ThemeTogglePill className="absolute top-5 right-5 z-5" />}
 
         {isDesktop && (
           <BrandPanel
@@ -310,38 +311,35 @@ export function OnboardingFlow() {
           />
         )}
 
-        <div className="relative flex min-w-0 flex-1 flex-col justify-start overflow-y-auto bg-white px-5 pt-6 pb-11 max-md:dark:bg-brand-panel md:flex-[1_1_56%] md:justify-center md:bg-onb-panel md:px-[6vw] md:py-12">
+        <div className="relative flex min-w-0 flex-1 flex-col justify-start overflow-y-auto bg-card px-5 pt-6 pb-11 max-md:dark:bg-brand-panel md:flex-[1_1_56%] md:justify-center md:bg-onb-panel md:px-[6vw] md:py-12">
           <div className="relative mx-auto w-full max-w-105">
             {!isDesktop && (
               <div className="mb-5.5 flex items-center">
-                <BrandLogo size="sm" tone="theme" className="text-foreground" />
+                <BrandLogo size="sm" className="text-foreground" />
                 <ThemeTogglePill className="ml-auto" />
               </div>
             )}
 
             {showChrome ? (
               <>
-                <div className="mb-4.5 flex min-h-7 items-center justify-between">
+                <div className="mb-4 flex min-h-hit items-center justify-between">
                   {showBack ? (
-                    <button
-                      type="button"
-                      onClick={handleBack}
-                      className="touch-target relative flex cursor-pointer items-center gap-[5px] text-body-sm font-bold text-text-mute"
-                    >
+                    <Button type="button" variant="ghost" onClick={handleBack} className="-ml-3">
                       <Icon d={ICONS.back} size={15} strokeWidth={2.2} />
                       {t("back")}
-                    </button>
+                    </Button>
                   ) : (
                     <span />
                   )}
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
                     onClick={() => void handleSkipSetup()}
                     disabled={exiting}
-                    className="touch-target relative cursor-pointer text-body-sm font-semibold text-text-3"
+                    className="-mr-3 text-muted-foreground"
                   >
                     {t("skipSetup")}
-                  </button>
+                  </Button>
                 </div>
 
                 <div className="mb-6 flex gap-1.5">
@@ -349,23 +347,21 @@ export function OnboardingFlow() {
                     <span
                       key={i}
                       className={cn(
-                        "h-1.25 w-5.5 rounded-full transition-colors duration-200",
-                        i <= step ? "bg-primary" : "bg-input",
+                        "h-1 w-6 rounded-pill transition-colors duration-200",
+                        i <= step ? "bg-foreground" : "bg-line-strong",
                       )}
                     />
                   ))}
                 </div>
 
                 <div key={stepTitle} className="animate-step-in">
-                  <div className="text-xs font-bold tracking-label text-success uppercase">
+                  <div className="text-body-sm font-semibold tracking-label text-muted-foreground uppercase">
                     {stepKickerByIndex[step]}
                   </div>
-                  <h2 className="mt-2.5 mb-1.5 text-2xl font-bold tracking-tight text-foreground">
+                  <h2 className="mt-2 mb-1.5 text-heading font-medium text-foreground">
                     {stepTitle}
                   </h2>
-                  <p className="mb-6.5 text-sm/relaxed font-medium text-text-2">
-                    {stepSubByIndex[step]}
-                  </p>
+                  <p className="mb-6 text-body text-muted-foreground">{stepSubByIndex[step]}</p>
 
                   {step === 0 && (
                     <WelcomeStep
@@ -517,18 +513,15 @@ export function OnboardingFlow() {
                   )}
 
                   {showPrimaryCta && (
-                    <button
+                    <Button
                       type="button"
                       onClick={handlePrimaryCta}
                       disabled={creating}
-                      className={cn(
-                        "mt-2 flex w-full items-center justify-center gap-[7px] rounded-lg bg-primary p-[15px] text-body font-bold text-primary-foreground shadow-cta",
-                        creating ? "cursor-default opacity-70" : "cursor-pointer",
-                      )}
+                      className="mt-2 w-full"
                     >
                       {creating ? <Spinner size="sm" /> : primaryCtaLabel}
                       {!creating && <Icon d={ICONS.arrowRight} size={16} strokeWidth={2.2} />}
-                    </button>
+                    </Button>
                   )}
                 </div>
               </>
@@ -595,7 +588,7 @@ export function OnboardingFlow() {
       <Dialog open={importOpen} onOpenChange={setImportOpen}>
         <DialogContent size="lg" mobileHeader={{ title: t("addData.importSheetTitle") }}>
           <div className="p-5 md:p-6">
-            <DialogTitle className="hidden text-xl font-bold md:mb-3 md:block">
+            <DialogTitle className="hidden text-heading font-medium md:mb-3 md:block">
               {t("addData.importSheetTitle")}
             </DialogTitle>
             {importOpen && createdPortfolio && (
@@ -625,7 +618,7 @@ export function OnboardingFlow() {
           footer={true}
         >
           <div className="p-5 md:p-6">
-            <DialogTitle className="hidden text-xl font-bold md:mb-3 md:block">
+            <DialogTitle className="hidden text-heading font-medium md:mb-3 md:block">
               {t("addData.manualSheetTitle")}
             </DialogTitle>
             {manualOpen && createdPortfolio && (

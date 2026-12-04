@@ -22,8 +22,8 @@ interface Props {
   prefKey: "taxRegime" | "costBasisMode";
   current: string;
   options: ChipOption[];
-  /** "compact" = the Tax screen's nested pill toggle; "wide" = the Settings screens'
-   *  full-width segmented chips (reference ccyOn/ccyOff: flex-1, 13px, 11px radius). */
+  /** "compact" = a segmented switch as wide as its options; "wide" = the Settings screens'
+   *  full-width switch, the options sharing the row equally. */
   variant?: "compact" | "wide";
   /** Extra classes for the wrapping pill. */
   className?: string;
@@ -67,35 +67,10 @@ export function PreferenceChips({
       onValueChange={select}
       disabled={pending !== null}
       aria-label={ariaLabel}
-      className={
-        wide
-          ? cn("w-full gap-[7px]", className)
-          : cn(
-              "inline-flex items-center gap-1 rounded-md border border-border bg-card p-[3px] shadow-card",
-              className,
-            )
-      }
+      className={cn(wide && "w-full", className)}
     >
       {options.map((o) => (
-        <ToggleGroupItem
-          key={o.value}
-          value={o.value}
-          className={
-            wide
-              ? cn(
-                  "touch-target relative flex-1 rounded-sm py-[9px] text-center text-body-sm disabled:opacity-60",
-                  current === o.value
-                    ? "bg-pill font-bold text-pill-foreground"
-                    : "bg-background font-semibold text-foreground",
-                )
-              : cn(
-                  "touch-target relative rounded-sm px-3.5 py-1.5 text-xs font-bold disabled:opacity-60",
-                  current === o.value
-                    ? "bg-foreground text-background"
-                    : "text-muted-foreground hover:text-foreground",
-                )
-          }
-        >
+        <ToggleGroupItem key={o.value} value={o.value} className={cn(wide && "flex-1 px-2")}>
           {o.label}
         </ToggleGroupItem>
       ))}

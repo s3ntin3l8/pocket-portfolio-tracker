@@ -4,7 +4,6 @@ import { LineChart, Sparkles, ArrowDownUp, HardDrive, Database, Clock, Users } f
 import { SettingsShell, type ShellNavItem } from "@/components/settings-shell";
 import { AdminGateFailure } from "@/components/admin-gate-failure";
 import { requireAdmin, loadAdminUnmappedEventTypes } from "@/lib/server-api";
-import { tint } from "@/lib/tint";
 
 /**
  * Shared master-detail layout for every `/admin/*` route — the same `SettingsShell`
@@ -43,7 +42,6 @@ export default async function AdminLayout({
       icon: <LineChart />,
       title: t("providers"),
       subtitle: t("providersHint"),
-      ...tint("primary"),
     },
     {
       key: "ai",
@@ -51,7 +49,6 @@ export default async function AdminLayout({
       icon: <Sparkles />,
       title: t("aiProviders"),
       subtitle: t("aiProvidersHint"),
-      ...tint("violet"),
     },
     {
       key: "imports",
@@ -59,7 +56,6 @@ export default async function AdminLayout({
       icon: <ArrowDownUp />,
       title: t("importStrategy"),
       subtitle: t("importStrategyHint"),
-      ...tint("teal"),
     },
     {
       key: "storage",
@@ -67,7 +63,6 @@ export default async function AdminLayout({
       icon: <HardDrive />,
       title: t("storage"),
       subtitle: t("storageHint"),
-      ...tint("info"),
     },
     {
       key: "database",
@@ -75,7 +70,6 @@ export default async function AdminLayout({
       icon: <Database />,
       title: t("stats"),
       subtitle: t("statsHint"),
-      ...tint("gold"),
     },
     {
       key: "users",
@@ -83,7 +77,6 @@ export default async function AdminLayout({
       icon: <Users />,
       title: t("users"),
       subtitle: t("usersHint"),
-      ...tint("warning"),
     },
     {
       key: "jobs",
@@ -91,7 +84,6 @@ export default async function AdminLayout({
       icon: <Clock />,
       title: t("jobs"),
       subtitle: t("jobsHint"),
-      ...tint("destructive"),
       badge: unmappedCount > 0 ? String(unmappedCount) : undefined,
     },
   ];
@@ -105,8 +97,8 @@ export default async function AdminLayout({
         <div className="mb-4 flex items-center gap-3">
           <BackLink href="/settings" />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-heading font-semibold">{t("title")}</p>
-            <p className="truncate text-xs text-muted-foreground">{t("subtitle")}</p>
+            <p className="truncate text-heading font-medium">{t("title")}</p>
+            <p className="truncate text-body-sm text-muted-foreground">{t("subtitle")}</p>
           </div>
         </div>
       }

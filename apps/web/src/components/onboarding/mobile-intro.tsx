@@ -96,7 +96,7 @@ export function MobileIntro({
         <button
           type="button"
           onClick={onEnter}
-          className="ml-auto cursor-pointer px-1 py-1.5 text-body-sm font-semibold text-white/60"
+          className="-mr-3 ml-auto flex min-h-hit cursor-pointer items-center rounded-pill px-3 text-body-sm font-semibold tracking-label text-white/60 uppercase"
         >
           {copy.skip}
         </button>
@@ -105,15 +105,17 @@ export function MobileIntro({
       <div key={`m-${slide}`} className="relative z-1 flex flex-1 flex-col animate-step-fade">
         {cur.kind === "card" && (
           <div className="mt-9.5">
-            <div className="rounded-xl bg-brand-card px-5 py-4.5">
+            <div className="rounded-box bg-brand-card p-[1.125rem]">
               <div className="flex items-start justify-between gap-2.5">
                 <div>
-                  <div className="text-micro font-semibold text-white/78">{copy.netWorthLabel}</div>
-                  <div className="mt-1.25 text-2xl font-bold text-white tabular-nums">
+                  <div className="text-body-sm font-semibold tracking-label text-white/72 uppercase">
+                    {copy.netWorthLabel}
+                  </div>
+                  <div className="tabular mt-1 text-display font-light text-white">
                     {copy.netWorthValue}
                   </div>
                 </div>
-                <span className="rounded-full bg-white/20 px-2 py-1 text-micro font-bold whitespace-nowrap text-white">
+                <span className="rounded-pill px-2 text-micro font-semibold tracking-label whitespace-nowrap text-white/72 uppercase ring-1 ring-white/45 ring-inset">
                   {copy.netWorthPill}
                 </span>
               </div>
@@ -139,19 +141,19 @@ export function MobileIntro({
         )}
         {cur.kind === "glyph" && (
           <div className="mt-11 flex">
-            <span className="flex size-19.5 items-center justify-center rounded-xl bg-brand-card">
+            <span className="flex size-19.5 items-center justify-center rounded-box bg-brand-card">
               {curGlyph && <Icon d={curGlyph} size={38} strokeWidth={1.9} className="text-white" />}
             </span>
           </div>
         )}
         <div className="mt-auto">
-          <h1 className="text-3xl/[1.15] font-light tracking-tight">{cur.h}</h1>
+          <h1 className="text-hero font-light">{cur.h}</h1>
           <p className="mt-4 text-body text-white/66">{cur.s}</p>
           <div className="mt-5 flex flex-col gap-2.5">
             {cur.bullets.map((text, i) => (
               <div key={i} className="flex items-start gap-2.5">
-                <span className="mt-2 size-1.25 shrink-0 rounded-full bg-brand-mint" />
-                <span className="text-body-sm/normal text-white/74">{text}</span>
+                <span className="mt-2 size-1 shrink-0 rounded-pill bg-brand-mint" />
+                <span className="text-body-sm text-white/74">{text}</span>
               </div>
             ))}
           </div>
@@ -168,11 +170,11 @@ export function MobileIntro({
               type="button"
               onClick={() => onGoToSlide(k)}
               aria-label={tA("goToSlide", { n: k + 1 })}
-              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full"
+              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-pill"
             >
               <span
                 className={cn(
-                  "block h-1.75 rounded-full transition-[width,background-color] duration-250",
+                  "block h-1.75 rounded-pill transition-[width,background-color] duration-250",
                   k === slide ? "w-5.5 bg-brand-mint" : "w-1.75 bg-white/24",
                 )}
               />
@@ -183,7 +185,7 @@ export function MobileIntro({
           <button
             type="button"
             onClick={onEnter}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-mint p-4 text-base font-bold text-mint-foreground shadow-cta-lg"
+            className="flex min-h-hit w-full cursor-pointer items-center justify-center gap-2 rounded-pill bg-mint px-[1.1rem] text-body-sm font-semibold tracking-label text-mint-foreground uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             {copy.getStarted}
             <Icon d={ICONS.arrowRight} size={17} strokeWidth={2.2} />
@@ -194,7 +196,7 @@ export function MobileIntro({
           <button
             type="button"
             onClick={onEnter}
-            className="w-full cursor-pointer p-1.5 text-sm font-bold text-white/82"
+            className="min-h-hit w-full cursor-pointer rounded-pill text-body-sm font-semibold tracking-label text-white/82 uppercase"
           >
             {copy.haveAccount}
           </button>

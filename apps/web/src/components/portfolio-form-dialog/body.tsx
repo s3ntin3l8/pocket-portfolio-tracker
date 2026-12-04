@@ -48,11 +48,7 @@ export function PortfolioFormBody({
 
   const footerButton =
     mode === "create" && f.createdPortfolio ? (
-      <Button
-        type="button"
-        onClick={() => onDone?.()}
-        className="h-auto max-md:w-full max-md:py-[15px] md:px-[26px] md:py-[13px] text-sm font-bold"
-      >
+      <Button type="button" onClick={() => onDone?.()} className="max-md:w-full">
         {t("done")}
       </Button>
     ) : (
@@ -60,7 +56,7 @@ export function PortfolioFormBody({
         type="submit"
         form={formId}
         disabled={f.busy || !f.name.trim()}
-        className="h-auto max-md:w-full max-md:py-[15px] md:px-[26px] md:py-[13px] text-sm font-bold"
+        className="max-md:w-full"
       >
         {f.busy && <Spinner size="sm" />}
         {f.busy
@@ -108,7 +104,7 @@ export function PortfolioFormBody({
         aria-describedby={subtitleId}
         className="flex max-w-[600px] flex-col gap-[13px]"
       >
-        <p id={subtitleId} className="text-xs font-medium text-text-2">
+        <p id={subtitleId} className="text-body-sm text-muted-foreground">
           {t("subtitle")}
         </p>
 

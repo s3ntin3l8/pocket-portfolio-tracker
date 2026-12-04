@@ -10,7 +10,6 @@ import { AppVersion } from "@/components/app-version";
 import { Link } from "@/i18n/navigation";
 import { loadMe, loadPortfoliosList, loadAccountHolders } from "@/lib/server-api";
 import { APP_VERSION } from "@/lib/version";
-import { tint } from "@/lib/tint";
 
 /**
  * Shared master-detail layout for every `/settings/*` route: a persistent desktop rail
@@ -45,7 +44,6 @@ export default async function SettingsLayout({
       icon: <UserRound />,
       title: t("navAccount"),
       subtitle: t("navAccountSub"),
-      ...tint("primary"),
     },
     {
       key: "investing",
@@ -53,7 +51,6 @@ export default async function SettingsLayout({
       icon: <TrendingUp />,
       title: t("navInvesting"),
       subtitle: t("navInvestingSub"),
-      ...tint("teal"),
     },
     {
       key: "portfolios",
@@ -64,7 +61,6 @@ export default async function SettingsLayout({
         portfolios: portfoliosResult.portfolios.length,
         holders: holders.length,
       }),
-      ...tint("violet"),
     },
     {
       key: "data",
@@ -72,7 +68,6 @@ export default async function SettingsLayout({
       icon: <KeyRound />,
       title: t("navData"),
       subtitle: t("navDataSub"),
-      ...tint("gold"),
     },
   ];
 
@@ -88,7 +83,6 @@ export default async function SettingsLayout({
       icon: <ShieldCheck />,
       title: t("adminLink"),
       subtitle: t("adminDesc"),
-      ...tint("info"),
       badge: t("adminBadge"),
       hideFromRail: true,
     });
@@ -99,12 +93,12 @@ export default async function SettingsLayout({
 
   const identityCard = me && (
     <div className="flex items-center gap-3">
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-foreground text-sm font-bold text-background">
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-tile bg-muted text-body-sm font-semibold tracking-label text-foreground">
         {initials}
       </span>
       <div className="min-w-0">
-        <p className="truncate text-body font-bold">{me.name || me.email}</p>
-        <p className="truncate text-xs text-muted-foreground">{me.email}</p>
+        <p className="truncate text-body font-medium">{me.name || me.email}</p>
+        <p className="truncate text-body-sm text-muted-foreground">{me.email}</p>
       </div>
     </div>
   );
@@ -122,13 +116,13 @@ export default async function SettingsLayout({
         // Mobile has no desktop rail, so surface sign-out here — with the auth/identity
         // line directly above it (matches the desktop account section's footer note).
         <div className="space-y-2 pt-1">
-          <p className="px-1 text-center text-xs text-muted-foreground">
+          <p className="px-1 text-center text-body-sm text-muted-foreground">
             {t(authViaKey(me?.authSub, isDevAuthBypass()), { email: me?.email ?? "" })}
           </p>
           <SignOutButton />
           <AppVersion
             ariaLabel={t("version", { version: APP_VERSION })}
-            className="block text-center text-xs text-muted-foreground"
+            className="block text-center text-body-sm text-muted-foreground"
           />
         </div>
       }
@@ -138,7 +132,7 @@ export default async function SettingsLayout({
           {identityCard && (
             <Link
               href="/settings/account"
-              className="mb-4 flex items-center gap-3.5 rounded-lg bg-card p-4 shadow-card transition-colors hover:bg-muted/50"
+              className="mb-4 flex items-center gap-3.5 rounded-box bg-card p-3.5 transition-colors hover:bg-muted/50"
             >
               {identityCard}
             </Link>

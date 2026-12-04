@@ -4,7 +4,8 @@ import { resolveBrokerage, monogram, tintFor } from "@/lib/brokerages";
 /**
  * Visual identifier for a portfolio's brokerage. Renders the bundled logo when the
  * brokerage is recognized (light/dark variants swapped via Tailwind `dark:` utilities,
- * so no theme JS is needed), otherwise a deterministic colored monogram. Renders nothing
+ * so no theme JS is needed) in greyscale (DESIGN.md "The Two Jobs Rule": logos carry no colour),
+ * otherwise a neutral monogram. Renders nothing
  * for an empty/missing brokerage.
  *
  * Logos live in `public/brokerages/` — see `scripts/fetch-brokerage-icons.ts`.
@@ -20,7 +21,7 @@ export function BrokerageIcon({
   if (!name) return null;
 
   const box = cn(
-    "inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md",
+    "inline-flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-tile",
     className,
   );
   const def = resolveBrokerage(name);
@@ -28,7 +29,7 @@ export function BrokerageIcon({
   if (def?.icon) {
     const base = `/brokerages/${def.key}`;
     return (
-      <span className={cn(box, "bg-muted")} role="img" aria-label={name} title={name}>
+      <span className={cn(box, "bg-muted grayscale")} role="img" aria-label={name} title={name}>
         {def.icon.variants ? (
           <>
             {/* eslint-disable-next-line @next/next/no-img-element -- small bundled static SVG */}

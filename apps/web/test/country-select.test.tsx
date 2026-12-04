@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import en from "../messages/en.json";
 import id from "../messages/id.json";
@@ -31,6 +32,18 @@ describe("countryOptions", () => {
 });
 
 describe("CountrySelect", () => {
+  // Node's and the browser's ICU data name countries differently, so the server render must not
+  // depend on them (a hydration error on /settings/portfolios/new): codes first, names on mount.
+  it("server-renders bare codes, so it hydrates the same in every runtime", () => {
+    const html = renderToString(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <CountrySelect id="c" value="DE" onChange={() => {}} />
+      </NextIntlClientProvider>,
+    );
+    expect(html).toContain(">DE</option>");
+    expect(html).not.toContain(">Germany</option>");
+  });
+
   it("renders the 'not set' option, the localized names, and reports a change", () => {
     const onChange = vi.fn();
     render(

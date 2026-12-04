@@ -1,4 +1,4 @@
-import { Card } from "@/components/ui/card";
+import { BentoBox } from "@/components/holdings/bento-box";
 import { getTranslations } from "next-intl/server";
 import type { ApiToken, IbkrConnection, TrConnection } from "@portfolio/api-client";
 import { FileInput } from "lucide-react";
@@ -65,84 +65,59 @@ export async function DataConnectionsSection({
   ];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="mb-2 px-0.5 text-xs font-bold uppercase tracking-label text-text-2">
-          {t("tokens")}
-        </p>
-        <Card className="overflow-hidden">
-          <div className="p-4">
-            <ApiTokens initialTokens={apiTokens} />
-          </div>
-        </Card>
-      </div>
+    <div className="grid gap-3">
+      <BentoBox title={t("tokens")}>
+        <ApiTokens initialTokens={apiTokens} />
+      </BentoBox>
 
-      <div>
-        <p className="mb-2 px-0.5 text-xs font-bold uppercase tracking-label text-text-2">
-          {t("mcpTitle")}
-        </p>
-        <Card className="overflow-hidden">
-          <div className="p-4">
-            <McpConnectCard />
-          </div>
-        </Card>
-      </div>
+      <BentoBox title={t("mcpTitle")}>
+        <McpConnectCard />
+      </BentoBox>
 
-      <div>
-        <p className="mb-2 px-0.5 text-xs font-bold uppercase tracking-label text-text-2">
-          {t("integrityTitle")}
-        </p>
-        <Card className="overflow-hidden">
-          <div className="p-4">
-            <IntegrityCheck />
-          </div>
-        </Card>
-      </div>
+      <BentoBox title={t("integrityTitle")}>
+        <IntegrityCheck />
+      </BentoBox>
 
-      <div>
-        <p className="mb-2 px-0.5 text-xs font-bold uppercase tracking-label text-text-2">
-          {t("historyRecheckTitle")}
-        </p>
-        <Card className="overflow-hidden">
-          <div className="p-4">
-            <HistoryRecheck />
-          </div>
-        </Card>
-      </div>
+      <BentoBox title={t("historyRecheckTitle")}>
+        <HistoryRecheck />
+      </BentoBox>
 
-      <div>
-        <p className="mb-2 px-0.5 text-xs font-bold uppercase tracking-label text-text-2">
-          {t("dataSourcesLabel")}
-        </p>
-        <Card className="divide-y divide-border overflow-hidden">
+      <BentoBox title={t("dataSourcesLabel")}>
+        <ul className="divide-y divide-line">
           {sources.map((s) => (
-            <div key={s.key} className="flex items-center gap-3 px-4 py-3">
+            <li
+              key={s.key}
+              className="flex min-h-hit items-center gap-3 py-2.5 first:pt-0 last:pb-0"
+            >
               {s.key === "import" ? (
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-                  <FileInput className="size-5" />
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-tile bg-muted text-muted-foreground">
+                  <FileInput className="size-5" aria-hidden />
                 </span>
               ) : (
                 <BrokerageIcon
                   brokerage={s.key === "tr" ? "Trade Republic" : "Interactive Brokers"}
-                  className="size-10 rounded-xl"
+                  className="size-10 rounded-tile"
                 />
               )}
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold">{s.label}</p>
-                <p className="truncate text-xs text-muted-foreground">{s.hint}</p>
+                <p className="truncate text-body font-medium">{s.label}</p>
+                <p className="truncate text-body-sm text-muted-foreground">{s.hint}</p>
               </div>
+              {/* Neutral status (colour means gain or loss only): "on" is an ink outline, "off" muted. */}
               <span
                 className={cn(
-                  "shrink-0 rounded-md px-2 py-1 text-micro font-bold",
-                  s.on ? "bg-success/15 text-success-strong" : "bg-muted text-muted-foreground",
+                  "shrink-0 rounded-pill px-2.5 text-micro font-semibold uppercase tracking-label",
+                  s.on
+                    ? "text-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]"
+                    : "text-muted-foreground shadow-[inset_0_0_0_1px_var(--line)]",
                 )}
               >
                 {s.on ? t("dataSourceOn") : t("dataSourceOff")}
               </span>
-            </div>
+            </li>
           ))}
-        </Card>
-      </div>
+        </ul>
+      </BentoBox>
     </div>
   );
 }

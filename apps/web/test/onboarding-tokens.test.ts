@@ -43,13 +43,26 @@ describe("the brand surfaces are flat and neutral (DESIGN.md)", () => {
 });
 
 describe("choiceCardClass", () => {
-  it("highlights the selected card with the primary border", () => {
-    expect(choiceCardClass(true)).toContain("border-primary");
-    expect(choiceCardClass(true)).not.toContain("border-border");
+  it("outlines the selected card in ink on the raised surface (no accent colour)", () => {
+    expect(choiceCardClass(true)).toContain("shadow-[inset_0_0_0_2px_var(--foreground)]");
+    expect(choiceCardClass(true)).toContain("bg-muted");
+    expect(choiceCardClass(true)).not.toMatch(/primary|success/);
   });
 
-  it("uses the neutral border when unselected", () => {
-    expect(choiceCardClass(false)).toContain("border-border");
-    expect(choiceCardClass(false)).not.toContain("border-primary");
+  it("uses the inset line-strong outline when unselected, never a border", () => {
+    expect(choiceCardClass(false)).toContain("shadow-[inset_0_0_0_1px_var(--line-strong)]");
+    expect(choiceCardClass(false)).not.toMatch(/\bborder\b/);
+  });
+});
+
+describe("onboarding carries no accent colour (DESIGN.md Two Jobs Rule)", () => {
+  it.each(
+    sources(ROOT)
+      .filter((f) => /\.tsx?$/.test(f))
+      .map((f) => [f.split("/src/")[1], f]),
+  )("%s", (_name, file) => {
+    expect(readFileSync(file, "utf8")).not.toMatch(
+      /text-(success|primary)\b|bg-primary\b|border-primary|bg-success/,
+    );
   });
 });
