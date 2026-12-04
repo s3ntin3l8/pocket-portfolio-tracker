@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, usePathname } from "@/i18n/navigation";
 import { useSearchParams } from "next/navigation";
+import Decimal from "decimal.js";
 import { formatMoney } from "@/lib/utils";
 import { useApiClient } from "@/lib/api";
 import {
@@ -106,9 +107,10 @@ export function useTransactionBanners(
       const proceedsTotal = Number(summary.totalProceeds ?? 0);
       const incomeTotal = Number(summary.totalIncome ?? 0);
       const max = Math.max(investedTotal, proceedsTotal, incomeTotal, 1);
-      // The cash-flow mix of the same three server totals (a null total has no share).
+      // The cash-flow mix of the same three server totals. A null, zero or negative total
+      // has no share, so it gets no row; decided on the exact decimal ("0.00" is truthy).
       const mixRow = (label: string, total: string | null, n: number) =>
-        total
+        total != null && new Decimal(total).gt(0)
           ? [
               {
                 label,

@@ -116,8 +116,8 @@ function BreakdownRows({ breakdown, locale }: { breakdown: SummaryBreakdown; loc
 
 /**
  * The Activity summary (DESIGN.md Boxes, issue #1323): the headline figures for the filtered
- * period, then the breakdown box. From a 672px content width the figures are boxes (two per
- * row, then all in one row with the breakdown wider from 1152px). Narrower, it is one compact
+ * period and their breakdown. From a 672px content width it is one box: the figures side by
+ * side, the breakdown below them (beside them from 1152px). Narrower, it is one compact
  * strip, collapsed by default, so the first transactions stay on the first screen: the figures
  * as label and exact amount lines plus the mix bar; expanding adds the notes and the
  * breakdown. Amounts are exact (the Compact Money Rule keeps compact amounts to the map), so
@@ -142,37 +142,40 @@ export function ActivitySummary({
 
   return (
     <section aria-label={toggleLabel} data-testid="activity-summary">
-      {/* Boxes, from a 672px content width. */}
+      {/* One box, from a 672px content width (a 760px window): the figures side by side, the
+          breakdown below them, and beside them from 1152px (a 1200px window). One box, not a
+          row of identical stat cards (DESIGN.md Don'ts). */}
       <div
-        className={cn(
-          "hidden gap-3 @2xl:grid @2xl:grid-cols-2",
-          figures.length === 3 &&
-            "@6xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)]",
-          figures.length === 2 && "@6xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]",
-          figures.length === 1 && "@6xl:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]",
-        )}
+        data-testid="activity-summary-box"
+        className="hidden flex-col gap-4 rounded-box bg-card p-[1.15rem] @2xl:flex @6xl:flex-row @6xl:gap-6"
       >
-        {figures.map((f, i) => (
-          <div key={i} className="min-w-0 rounded-box bg-card p-[1.15rem]">
-            <h2 className={LABEL}>{f.label}</h2>
-            <p className="tabular mt-2 whitespace-nowrap text-display font-light @6xl:text-heading @6xl:font-normal">
-              {f.value}
-            </p>
-            {f.sub ? (
-              <p className={cn("tabular mt-1 text-body-sm", TONE_CLASS[f.tone ?? "neutral"])}>
-                {f.sub}
+        <div
+          className={cn(
+            "grid min-w-0 flex-1 gap-4",
+            figures.length === 3 && "grid-cols-3",
+            figures.length === 2 && "grid-cols-2",
+            figures.length === 1 && "grid-cols-1",
+          )}
+        >
+          {figures.map((f, i) => (
+            <div key={i} className="min-w-0">
+              <h2 className={LABEL}>{f.label}</h2>
+              <p className="tabular mt-2 whitespace-nowrap text-heading font-light @min-[84rem]:text-display">
+                {f.value}
               </p>
-            ) : null}
-            {f.basis ? <BasisLabel>{f.basis}</BasisLabel> : null}
-          </div>
-        ))}
+              {f.sub ? (
+                <p className={cn("tabular mt-1 text-body-sm", TONE_CLASS[f.tone ?? "neutral"])}>
+                  {f.sub}
+                </p>
+              ) : null}
+              {f.basis ? <BasisLabel>{f.basis}</BasisLabel> : null}
+            </div>
+          ))}
+        </div>
         {showBreakdown ? (
           <div
-            className={cn(
-              "min-w-0 rounded-box bg-card p-[1.15rem]",
-              figures.length % 2 === 0 ? "@2xl:col-span-2" : "",
-              "@6xl:col-span-1",
-            )}
+            data-testid="activity-summary-breakdown"
+            className="min-w-0 border-t border-line pt-4 @6xl:w-[22rem] @6xl:shrink-0 @6xl:border-t-0 @6xl:border-l @6xl:pt-0 @6xl:pl-6"
           >
             <h2 className={LABEL}>{breakdown.label}</h2>
             {breakdown.kind === "mix" ? <MixBar rows={breakdown.rows} className="mt-3" /> : null}

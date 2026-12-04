@@ -59,6 +59,16 @@ describe("useTransactionBanners", () => {
       expect(b.mix.map((m) => m.label)).toEqual(["banner:buys", "banner:sells", "banner:income"]);
     });
 
+    it("leaves a zero or negative total out of the mix, decided on the decimal string", () => {
+      const summary = { totalInvested: "50000", totalProceeds: "0.00", totalIncome: "-12.5" };
+      const { result } = renderHook(() =>
+        useTransactionBanners("all", summary, rows, "EUR", "de", tBanner, undefined),
+      );
+      expect(result.current.allBanner!.mix.map((m) => m.label)).toEqual(["banner:buys"]);
+      // The tiles still show every total, zero included.
+      expect(result.current.allBanner!.tiles[1].value).toContain("0,00");
+    });
+
     it("leaves a null summary total out of the mix", () => {
       const summary = { totalInvested: "50000", totalProceeds: null, totalIncome: "5000" };
       const { result } = renderHook(() =>

@@ -1,16 +1,12 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-/** Activity's loading shape: title, the summary (boxes from 672px, the strip below), the list box. */
+/** Activity's loading shape: title, the summary (one box from 672px, the strip below), the list box. */
 export default function Loading() {
   return (
     <div className="space-y-5">
       <Skeleton className="h-7 w-1/3" />
       <div className="space-y-3">
-        <div className="hidden gap-3 @2xl:grid @2xl:grid-cols-2 @6xl:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-32 rounded-box" />
-          ))}
-        </div>
+        <Skeleton className="hidden h-44 rounded-box @2xl:block @6xl:h-32" />
         <Skeleton className="h-24 rounded-box @2xl:hidden" />
         <div className="space-y-3 rounded-box bg-card p-3.5 @2xl:p-[1.15rem]">
           <div className="flex flex-wrap gap-2">

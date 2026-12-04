@@ -175,6 +175,70 @@ describe("ActivitySummary", () => {
     expect(within(details).getByText("t:cashFlowMix")).toBeInTheDocument();
   });
 
+  it("is one box on desktop: the figures in a row, the breakdown beside them", () => {
+    render(
+      <ActivitySummary
+        figures={model.figures}
+        breakdown={model.breakdown}
+        locale="en"
+        toggleLabel="Summary"
+      />,
+    );
+    const box = screen.getByTestId("activity-summary-box");
+    // Not a row of identical stat cards: a single box holds every figure and the mix.
+    expect(box.className).toContain("rounded-box");
+    expect(box.querySelectorAll(".rounded-box")).toHaveLength(0);
+    const figures = box.firstElementChild!;
+    expect(figures.className).toContain("grid-cols-3");
+    expect(figures.children).toHaveLength(3);
+    // Below the figures, beside them from 1152px.
+    expect(box.className).toContain("@6xl:flex-row");
+    const breakdown = within(box).getByTestId("activity-summary-breakdown");
+    expect(breakdown.className).toContain("@6xl:w-[22rem]");
+  });
+
+  it("fills the box with three figures when there is no breakdown (no empty track)", () => {
+    render(
+      <ActivitySummary
+        figures={model.figures}
+        breakdown={null}
+        locale="en"
+        toggleLabel="Summary"
+      />,
+    );
+    const box = screen.getByTestId("activity-summary-box");
+    expect(within(box).queryByTestId("activity-summary-breakdown")).toBeNull();
+    expect(box.children).toHaveLength(1);
+    const figures = box.firstElementChild!;
+    expect(figures.className).toContain("grid-cols-3");
+    expect(figures.className).toContain("flex-1");
+  });
+
+  it("lays out two and one figures in as many columns", () => {
+    const { rerender } = render(
+      <ActivitySummary
+        figures={model.figures.slice(0, 2)}
+        breakdown={null}
+        locale="en"
+        toggleLabel="Summary"
+      />,
+    );
+    expect(screen.getByTestId("activity-summary-box").firstElementChild!.className).toContain(
+      "grid-cols-2",
+    );
+    rerender(
+      <ActivitySummary
+        figures={model.figures.slice(0, 1)}
+        breakdown={null}
+        locale="en"
+        toggleLabel="Summary"
+      />,
+    );
+    expect(screen.getByTestId("activity-summary-box").firstElementChild!.className).toContain(
+      "grid-cols-1",
+    );
+  });
+
   it("draws a list breakdown with a bar per row instead of shares", () => {
     const breakdown: SummaryBreakdown = {
       kind: "list",
