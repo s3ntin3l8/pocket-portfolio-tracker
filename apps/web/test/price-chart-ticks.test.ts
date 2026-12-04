@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { monthTicks } from "../src/components/charts/price-chart";
+import { monthTicks, pointDate } from "../src/components/charts/price-chart";
 
 const days = (from: string, n: number) => {
   const start = new Date(`${from}T00:00:00Z`).getTime();
@@ -23,5 +23,16 @@ describe("monthTicks", () => {
   it("leaves short or non-daily series to the chart's own ticks", () => {
     expect(monthTicks(days("2026-11-03", 30))).toBeUndefined();
     expect(monthTicks([{ date: "14:30" }, { date: "15:00" }])).toBeUndefined();
+  });
+});
+
+describe("pointDate", () => {
+  it("reads a bare calendar day as that local day, whatever the timezone", () => {
+    const d = pointDate("2026-03-01");
+    expect([d.getFullYear(), d.getMonth(), d.getDate(), d.getHours()]).toEqual([2026, 2, 1, 0]);
+  });
+
+  it("keeps the time of a full timestamp", () => {
+    expect(pointDate("2026-03-01T14:30:00Z").toISOString()).toBe("2026-03-01T14:30:00.000Z");
   });
 });

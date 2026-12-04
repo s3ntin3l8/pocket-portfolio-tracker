@@ -78,7 +78,7 @@ export function PriceChart({
   );
   const formatTick = (v: unknown) =>
     typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v)
-      ? tickFmt.format(new Date(`${v.slice(0, 10)}T00:00:00`))
+      ? tickFmt.format(pointDate(v))
       : String(v);
   // 8% of the shown span above and below, so the line never touches the box's edges.
   const pad = fitToData ? (fitPad(points) ?? 0) : 0;
@@ -103,10 +103,7 @@ export function PriceChart({
   ) => {
     const d = payload?.[0]?.payload?.date;
     if (!d) return "";
-    // A calendar day, read as that day in every timezone (a bare ISO date would parse as UTC).
-    return /^\d{4}-\d{2}-\d{2}/.test(d)
-      ? dateLabelFmt.format(new Date(`${d.slice(0, 10)}T00:00:00`))
-      : d;
+    return /^\d{4}-\d{2}-\d{2}/.test(d) ? dateLabelFmt.format(pointDate(d)) : d;
   };
 
   return (
@@ -221,4 +218,13 @@ export function monthTicks(points: readonly { date: string }[]): string[] | unde
   if (firsts.length <= 8) return firsts;
   const step = Math.ceil(firsts.length / 8);
   return firsts.filter((_, i) => i % step === 0);
+}
+
+/**
+ * A point's ISO date as a `Date`. A bare calendar day ("2026-03-01") is that day at local
+ * midnight, so it reads as the same day in every timezone (`new Date` would take it as UTC and a
+ * UTC-negative zone would show the day before); a full timestamp keeps its time.
+ */
+export function pointDate(iso: string): Date {
+  return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T00:00:00`) : new Date(iso);
 }
