@@ -27,13 +27,16 @@ import {
   DEFAULT_BASIS,
   DEFAULT_VIEW,
   labelBox,
+  MAP_BOX_FULL,
+  MAP_BOX_SLIM,
   mapGeometry,
   nextCell,
   parseBasis,
   parseView,
   placeCard,
 } from "./logic";
-import { groupPositions, type MapData, type MapPosition, type MapView } from "./model";
+import { groupPositions, MAP_VIEWS, type MapData, type MapPosition, type MapView } from "./model";
+import { clampMapView, SLIM_MAX_POSITIONS } from "@/lib/holdings-scope-layout";
 import { MapSwitches } from "./switches";
 import { useMapText } from "./use-map-text";
 
@@ -84,12 +87,26 @@ const KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home",
 export function HoldingsMap({
   data,
   initialSize,
+  views = MAP_VIEWS,
+  slim = data.positions.length <= SLIM_MAX_POSITIONS,
+  depotCodes = true,
 }: {
   data: MapData;
   initialSize?: { width: number; height: number };
+  /**
+   * The Group options the scope offers, the first the default (`holdingsScopeLayout`). A `?view=`
+   * the scope does not offer shows the default; the URL is left as it is.
+   */
+  views?: readonly MapView[];
+  /** A slim band instead of the full map (one or two positions). */
+  slim?: boolean;
+  /** Cells and the legend carry depot codes (more than one depot in scope). */
+  depotCodes?: boolean;
 }) {
   const search = useSearchParams();
-  const [view, setView] = useState<MapView>(() => parseView(search?.get("view")));
+  const [view, setView] = useState<MapView>(() =>
+    clampMapView(parseView(search?.get("view"), views[0]), views),
+  );
   const [basis, setBasis] = useState<ShadeBasis>(() => parseBasis(search?.get("basis")));
   const [zoom, setZoom] = useState<string | null>(null);
   const [pinned, setPinned] = useState<string | null>(null);
@@ -198,7 +215,7 @@ export function HoldingsMap({
     zoomTo(null, false);
     resetInteraction();
     setView(v);
-    replaceUrlParam("view", v === DEFAULT_VIEW ? null : v);
+    replaceUrlParam("view", v === (views[0] ?? DEFAULT_VIEW) ? null : v);
   };
   const onBasis = (b: ShadeBasis) => {
     setBasis(b);
@@ -274,7 +291,6 @@ export function HoldingsMap({
 
   if (data.positions.length === 0) return null;
 
-  const slim = data.positions.length <= 2;
   return (
     <section
       ref={rootRef}
@@ -301,26 +317,20 @@ export function HoldingsMap({
             />
           </p>
         </div>
-        <MapSwitches view={view} basis={basis} onView={onView} onBasis={onBasis} />
+        <MapSwitches views={views} view={view} basis={basis} onView={onView} onBasis={onBasis} />
       </div>
 
-      <div data-map-wrap className="relative flex flex-col @min-[72rem]/bento:flex-1">
+      <div
+        data-map-wrap
+        className={cn("relative flex flex-col", !slim && "@min-[72rem]/bento:flex-1")}
+      >
         <div
           ref={boxRef}
           role="group"
           aria-label={text.t("mapLabel", { count: data.positions.length })}
           data-testid="holdings-map-box"
           onPointerLeave={() => setPreview(null)}
-          className={cn(
-            "relative w-full overflow-hidden",
-            // The bento's sizes for the map (DESIGN.md Layout): tall on a phone, by width on a
-            // tablet. On the desktop grid it fills its cell beside the rail, at least the
-            // window-height size; the cell's height does not depend on any interaction, so the
-            // box still keeps its size through zoom, pin and switches.
-            slim
-              ? "h-40 shrink-0"
-              : "h-[clamp(34rem,160vw,41rem)] shrink-0 tab:h-[clamp(26rem,58vw,44rem)] @min-[72rem]/bento:h-auto @min-[72rem]/bento:min-h-[max(24rem,min(calc(100vh-31rem),38rem))] @min-[72rem]/bento:flex-1",
-          )}
+          className={cn("relative w-full overflow-hidden", slim ? MAP_BOX_SLIM : MAP_BOX_FULL)}
         >
           {geometry.map((g) => {
             const group = groupById.get(g.id);
@@ -379,7 +389,11 @@ export function HoldingsMap({
                       box={local}
                       shade={shadeFor(p.shade, basis)}
                       text={text}
-                      code={view === "depot" ? null : (text.depot(p.portfolioId)?.code ?? null)}
+                      code={
+                        view === "depot" || !depotCodes
+                          ? null
+                          : (text.depot(p.portfolioId)?.code ?? null)
+                      }
                       selected={pinned === p.id || card === p.id}
                       tabIndex={activeId === p.id ? 0 : -1}
                       onFocus={() => {
@@ -450,7 +464,12 @@ export function HoldingsMap({
         {announce}
       </div>
 
-      <MapLegend basis={basis} codePortfolios={data.codePortfolios} text={text} />
+      <MapLegend
+        basis={basis}
+        codePortfolios={depotCodes ? data.codePortfolios : []}
+        shown={data.depots.map((d) => d.id)}
+        text={text}
+      />
       {data.omitted > 0 && (
         <p className="text-body-sm text-muted-foreground">
           {text.t("omitted", { count: data.omitted })}

@@ -25,7 +25,42 @@ const SCENE_SETTINGS = {
   "assistant-history-saved": { assistantSaveHistory: true },
   "assistant-attachment": { assistantAttachments: true },
   "settings-assistant-attachments": { assistantAttachments: true },
+  // No rates into USD are seeded: only the household's US equities convert, the rest is excluded.
+  "holdings-fx-missing": { displayCurrency: "USD" },
 };
+
+// The Holdings empty state needs a depot with nothing in it, which the seed does not have (adding
+// one would change every scene's scope picker). This scene creates it through the API and selects
+// it with the `pf` cookie (its id is random); every other scene deletes it first, so no scene
+// depends on the order the scenes ran in. The scene is `"serial": true` so nothing renders beside it.
+const EMPTY_DEPOT = "Empty depot";
+const EMPTY_DEPOT_SCENES = new Set(["holdings-empty"]);
+// One removal per demo (keyed by session and origin, like `warmed`), shared by every scene that starts while it runs: a scene must never delete
+// the depot while a scene beside it is already rendering (its page would lose a depot mid-request).
+const emptyDepotRemoved = new Map();
+
+async function findEmptyDepot(page, origin) {
+  const res = await page.request.fetch(`${origin}/api/backend/portfolios`);
+  if (!res.ok()) throw new Error(`GET /portfolios failed with HTTP ${res.status()}`);
+  return (await res.json()).find((p) => p.name === EMPTY_DEPOT) ?? null;
+}
+
+function removeEmptyDepot(page, origin, key) {
+  if (!emptyDepotRemoved.has(key)) {
+    const removal = (async () => {
+      const empty = await findEmptyDepot(page, origin);
+      if (!empty) return;
+      const res = await page.request.fetch(`${origin}/api/backend/portfolios/${empty.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok()) throw new Error(`DELETE /portfolios failed with HTTP ${res.status()}`);
+    })();
+    // A failed removal is retried by the next scene instead of being remembered as done.
+    removal.catch(() => emptyDepotRemoved.delete(key));
+    emptyDepotRemoved.set(key, removal);
+  }
+  return emptyDepotRemoved.get(key);
+}
 
 // Scenes have no upload step, so the paperclip's file chooser is answered here: the scene clicks it,
 // this hands the chooser a tiny PNG. The scripted chat provider ignores the bytes.
@@ -100,6 +135,23 @@ export async function beforeScene({ context, page, scene, cfg, host }) {
     const echoed = body[key];
     if (String(echoed) !== String(value))
       throw new Error(`setting ${key} to ${value} did not stick (API answered ${echoed})`);
+  }
+
+  if (EMPTY_DEPOT_SCENES.has(scene.name)) {
+    let empty = await findEmptyDepot(page, origin);
+    if (!empty) {
+      const res = await page.request.fetch(`${origin}/api/backend/portfolios`, {
+        method: "POST",
+        data: { name: EMPTY_DEPOT, baseCurrency: "EUR", country: "DE" },
+      });
+      if (!res.ok()) throw new Error(`POST /portfolios failed with HTTP ${res.status()}`);
+      empty = await res.json();
+    }
+    // The next scene removes it again, once (see removeEmptyDepot).
+    emptyDepotRemoved.delete(`${cookie.value}${origin}`);
+    await context.addCookies([{ name: "pf", value: empty.id, url: origin, sameSite: "Lax" }]);
+  } else {
+    await removeEmptyDepot(page, origin, `${cookie.value}${origin}`);
   }
 
   if (FILE_CHOOSER_SCENES.has(scene.name)) {
