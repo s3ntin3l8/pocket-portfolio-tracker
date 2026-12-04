@@ -7,6 +7,7 @@ import {
   type DepotCodePortfolio,
   type DepotCodeToken,
 } from "@/lib/holdings-map/depot-code";
+import { countryName } from "@/lib/country-name";
 import { cn } from "@/lib/utils";
 
 /** Fill class per block token. Literal strings, so Tailwind sees every class. */
@@ -73,15 +74,6 @@ export function DepotCode({
 /** A portfolio as the legend needs it: the code fields plus the holder's name. */
 export interface DepotCodeLegendPortfolio extends DepotCodePortfolio {
   accountHolder: string | null;
-}
-
-/** A country code's name in `locale`, or the code itself when the runtime cannot name it. */
-function countryName(code: string, locale: string): string {
-  try {
-    return new Intl.DisplayNames([locale], { type: "region" }).of(code) ?? code;
-  } catch {
-    return code;
-  }
 }
 
 /**

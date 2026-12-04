@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
@@ -32,6 +32,24 @@ const RETRY_WINDOW_MS = 30_000;
 // Anything not explicitly non-recoverable is treated as a stale-code case worth one retry.
 const NON_RECOVERABLE = new Set(["AccessDenied", "Verification"]);
 
+type Phase = "retrying" | "manual";
+
+/** What the server (no sessionStorage) and the first client render show: the optimistic
+ *  "retrying" view, unless the error is never auto-retried. */
+function serverPhase(error: string): Phase {
+  return NON_RECOVERABLE.has(error) ? "manual" : "retrying";
+}
+
+/** The real decision, in the browser: a retry inside the window means the exchange is really
+ *  failing, so stop the redirect loop. */
+function browserPhase(error: string): Phase {
+  if (NON_RECOVERABLE.has(error)) return "manual";
+  const last = Number(sessionStorage.getItem(RETRY_KEY) ?? "0");
+  return Date.now() - last < RETRY_WINDOW_MS ? "manual" : "retrying";
+}
+
+const noopSubscribe = () => () => {};
+
 export function AuthErrorRecovery({
   authentikAvailable = true,
 }: {
@@ -47,16 +65,16 @@ export function AuthErrorRecovery({
   const t = useTranslations("AuthError");
   const router = useRouter();
   const error = useSearchParams().get("error") ?? "";
-  // Decide "retrying" (bounce to Authentik) vs "manual" (show a button) during render,
-  // not in an effect. Recoverable + not-just-retried → retry; a retry inside the window
-  // means the exchange is really failing, so stop the redirect loop. Guarded for SSR
-  // (no sessionStorage there) — falls back to the optimistic "retrying" view.
-  const [phase] = useState<"retrying" | "manual">(() => {
-    if (NON_RECOVERABLE.has(error)) return "manual";
-    if (typeof window === "undefined") return "retrying";
-    const last = Number(sessionStorage.getItem(RETRY_KEY) ?? "0");
-    return Date.now() - last < RETRY_WINDOW_MS ? "manual" : "retrying";
-  });
+  // "retrying" (bounce to Authentik) vs "manual" (show a button). The server cannot read
+  // sessionStorage, so the server render and the hydrating render both use `serverPhase`;
+  // the browser's answer follows right after hydration (#1400: reading sessionStorage in the
+  // first render made the hydrated tree differ from the server's). The browser decision is
+  // made once and kept, so the auto-retry's own sessionStorage write cannot flip the view.
+  // Never re-decided: `?error` does not change in place on this page (Auth.js lands here with a
+  // full navigation), and the old `useState` initializer kept its first answer the same way.
+  const decided = useRef<Phase | null>(null);
+  const clientPhase = () => (decided.current ??= browserPhase(error));
+  const phase = useSyncExternalStore(noopSubscribe, clientPhase, () => serverPhase(error));
   const startSignIn = () => {
     if (authentikAvailable) {
       void signIn("authentik", { callbackUrl: "/holdings" });
@@ -70,7 +88,9 @@ export function AuthErrorRecovery({
   const started = useRef(false);
 
   useEffect(() => {
-    if (started.current || phase !== "retrying") return;
+    // Decide from the browser's answer, not `phase`: the hydrating render still shows the
+    // server's "retrying", and a retry inside the window must not fire another sign-in.
+    if (started.current || clientPhase() !== "retrying") return;
     started.current = true;
     sessionStorage.setItem(RETRY_KEY, String(Date.now()));
     startSignIn();

@@ -21,6 +21,13 @@ import { SortableTableHead } from "@/components/ui/sortable-table-head";
 import { useTableSort, type ColDef } from "@/lib/table-sort";
 import { EmptyState } from "@/components/empty-state";
 import { PortfolioPicker, type PickablePortfolio } from "@/components/portfolio-picker";
+import { DepotOwnerLine } from "@/components/depot-code";
+import {
+  DepotName,
+  depotCodesById,
+  type CodedPortfolio,
+} from "@/components/transactions-table/row-parts";
+import type { DepotCode as DepotCodeValue } from "@/lib/holdings-map/depot-code";
 import { useApiClient } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
 import { formatBytes as formatBytesLocale } from "@/lib/utils";
@@ -42,6 +49,34 @@ function SourceBadge({ source }: { source: string | null }) {
   return <Badge variant="outline">{t("sourceUpload")}</Badge>;
 }
 
+const NO_CODED_PORTFOLIOS: never[] = [];
+
+/** What the inbox knows about a depot to name it: its code, owner and country. */
+type DepotInfo = {
+  code?: DepotCodeValue;
+  accountHolder: string | null;
+  country: string | null;
+};
+
+/**
+ * The depot a document belongs to, as every page names a depot (DESIGN.md "The Blocks Only
+ * Rule"): its code, then its name, with owner and country on the line below. A document with no
+ * portfolio reads "—"; without the full portfolio list there is no code and no owner line.
+ */
+function DocumentDepot({ label, depot }: { label: string | null; depot?: DepotInfo }) {
+  if (!label) return <>—</>;
+  return (
+    <span className="grid min-w-0">
+      <DepotName name={label} code={depot?.code} />
+      {depot && (
+        <span className="truncate text-body-sm text-muted-foreground">
+          <DepotOwnerLine depot={depot} />
+        </span>
+      )}
+    </span>
+  );
+}
+
 /**
  * The tax-reports inbox list + upload — account-level documents (the annual TR tax report,
  * plus user uploads) that don't belong to any single transaction. Mirrors the visual
@@ -57,6 +92,7 @@ export function TaxReportsInbox({
   portfolios,
   initialPortfolioId,
   scopedPortfolioIds = null,
+  codedPortfolios = NO_CODED_PORTFOLIOS,
 }: {
   initialDocuments: InboxDocument[];
   portfolios: PickablePortfolio[];
@@ -67,6 +103,14 @@ export function TaxReportsInbox({
    * not download every portfolio's inbox and then drop rows in the browser (#1155).
    */
   scopedPortfolioIds?: string[] | null;
+  /**
+   * EVERY portfolio with its owner and country, not only the scope's: depot codes are assigned
+   * over the full list so a depot keeps its code on every page. Empty: bare names.
+   */
+  codedPortfolios?: (CodedPortfolio & {
+    accountHolder?: string | null;
+    country?: string | null;
+  })[];
 }) {
   const t = useTranslations("TaxReports");
   const locale = useLocale();
@@ -78,6 +122,23 @@ export function TaxReportsInbox({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [portfolioId, setPortfolioId] = useState(initialPortfolioId);
   const df = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
+  const depotCodes = useMemo(() => depotCodesById(codedPortfolios), [codedPortfolios]);
+  const depots = useMemo(
+    () =>
+      new Map<string, DepotInfo>(
+        codedPortfolios.map((p) => [
+          p.id,
+          {
+            code: depotCodes.get(p.id),
+            accountHolder: p.accountHolder ?? null,
+            country: p.country ?? null,
+          },
+        ]),
+      ),
+    [codedPortfolios, depotCodes],
+  );
+  const depotOf = (doc: InboxDocument) =>
+    doc.portfolioId ? depots.get(doc.portfolioId) : undefined;
   const formatBytes = (n: number | null) => (n == null ? "—" : formatBytesLocale(n, locale));
   const canUpload = Boolean(portfolioId) && !uploading;
   const { sortKey, sortDir, toggle, sort } = useTableSort<InboxDocument>(INBOX_COLS);
@@ -142,6 +203,9 @@ export function TaxReportsInbox({
 
   // Only shown with more than one portfolio (matches new-entry-tabs.tsx's convention) —
   // with exactly one, portfolioId is already set from initialPortfolioId and stays fixed.
+  // A coded depot label (code, name, owner, country) is longer than a phone's column. The
+  // empty state centres its action at its content's width, and the label never wraps, so the
+  // trigger is capped to what fits the box at each width and truncates inside it.
   const portfolioPicker =
     portfolios.length > 1 ? (
       <PortfolioPicker
@@ -149,7 +213,8 @@ export function TaxReportsInbox({
         value={portfolioId}
         onChange={setPortfolioId}
         ariaLabel={t("portfolioPicker")}
-        triggerClassName="h-hit rounded-pill bg-transparent px-4 text-body-sm font-medium shadow-[inset_0_0_0_1px_var(--line-strong)]!"
+        depotCodes={depotCodes.size > 0 ? depotCodes : undefined}
+        triggerClassName="h-hit min-w-0 max-w-[18rem] tab:max-w-[32rem] rounded-pill bg-transparent px-4 text-body-sm font-medium shadow-[inset_0_0_0_1px_var(--line-strong)]!"
       />
     ) : null;
 
@@ -186,7 +251,7 @@ export function TaxReportsInbox({
           title={t("emptyTitle")}
           description={t("emptyBody")}
           action={
-            <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className="flex min-w-0 flex-wrap items-center justify-center gap-3">
               {portfolioPicker}
               {uploadButton}
             </div>
@@ -198,7 +263,7 @@ export function TaxReportsInbox({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
         {portfolioPicker}
         {uploadButton}
       </div>
@@ -271,7 +336,9 @@ export function TaxReportsInbox({
                 <TableCell>
                   <SourceBadge source={doc.source} />
                 </TableCell>
-                <TableCell className="text-muted-foreground">{doc.portfolioLabel ?? "—"}</TableCell>
+                <TableCell>
+                  <DocumentDepot label={doc.portfolioLabel} depot={depotOf(doc)} />
+                </TableCell>
                 <TableCell className="text-muted-foreground">
                   {formatBytes(doc.sizeBytes)}
                 </TableCell>
@@ -320,10 +387,10 @@ export function TaxReportsInbox({
                 {doc.taxYear ?? "—"} · {formatBytes(doc.sizeBytes)} ·{" "}
                 {df.format(new Date(doc.storedAt))}
               </p>
-              <div className="mt-1 flex items-center gap-2">
+              <div className="mt-1 flex min-w-0 items-start gap-2">
                 <SourceBadge source={doc.source} />
                 {doc.portfolioLabel && (
-                  <span className="text-body-sm text-muted-foreground">{doc.portfolioLabel}</span>
+                  <DocumentDepot label={doc.portfolioLabel} depot={depotOf(doc)} />
                 )}
               </div>
             </div>

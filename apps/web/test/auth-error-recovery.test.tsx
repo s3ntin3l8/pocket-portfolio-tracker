@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { act, render, screen, fireEvent } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { hydrateRoot } from "react-dom/client";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 
@@ -69,5 +71,61 @@ describe("AuthErrorRecovery", () => {
       callbackUrl: "/holdings",
     });
     expect(sessionStorage.getItem("auth-callback-retry-at")).toBeNull();
+  });
+});
+
+// #1400: the server cannot read sessionStorage, so the hydrating render must match the server
+// render; the browser's retry decision follows after hydration.
+describe("AuthErrorRecovery hydration", () => {
+  const tree = () => (
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <AuthErrorRecovery />
+    </NextIntlClientProvider>
+  );
+
+  async function hydrate() {
+    const container = document.createElement("div");
+    // The server has no sessionStorage: render the server HTML with it hidden.
+    const storage = window.sessionStorage;
+    Object.defineProperty(window, "sessionStorage", { value: undefined, configurable: true });
+    try {
+      container.innerHTML = renderToString(tree());
+    } finally {
+      // Restore even when the render throws, or the next test fails on a missing storage.
+      Object.defineProperty(window, "sessionStorage", { value: storage, configurable: true });
+    }
+    document.body.appendChild(container);
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const recoverable: unknown[] = [];
+    await act(async () => {
+      hydrateRoot(container, tree(), { onRecoverableError: (e) => recoverable.push(e) });
+    });
+    const logged = errors.mock.calls.map((c) => String(c[0]));
+    errors.mockRestore();
+    return { container, recoverable, logged };
+  }
+
+  it("hydrates without a mismatch after a retry inside the window, then shows Try again", async () => {
+    sessionStorage.setItem("auth-callback-retry-at", String(Date.now()));
+    search.value = "error=Configuration";
+    const { container, recoverable, logged } = await hydrate();
+
+    expect(recoverable).toEqual([]);
+    expect(logged.some((m) => /hydrat/i.test(m))).toBe(false);
+    expect(signInMock).not.toHaveBeenCalled();
+    expect(container.textContent).toContain(messages.AuthError.title);
+    container.remove();
+  });
+
+  it("hydrates without a mismatch on a first visit and retries exactly once", async () => {
+    search.value = "error=Configuration";
+    const { container, recoverable, logged } = await hydrate();
+
+    expect(recoverable).toEqual([]);
+    expect(logged.some((m) => /hydrat/i.test(m))).toBe(false);
+    expect(signInMock).toHaveBeenCalledTimes(1);
+    // The retry's own sessionStorage write must not flip the view to the manual state.
+    expect(container.textContent).toContain(messages.AuthError.retrying);
+    container.remove();
   });
 });
