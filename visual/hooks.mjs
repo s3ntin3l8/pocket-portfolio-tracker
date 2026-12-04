@@ -35,6 +35,32 @@ const SCENE_SETTINGS = {
 // depends on the order the scenes ran in. The scene is `"serial": true` so nothing renders beside it.
 const EMPTY_DEPOT = "Empty depot";
 const EMPTY_DEPOT_SCENES = new Set(["holdings-empty"]);
+// One removal per demo (keyed by session and origin, like `warmed`), shared by every scene that starts while it runs: a scene must never delete
+// the depot while a scene beside it is already rendering (its page would lose a depot mid-request).
+const emptyDepotRemoved = new Map();
+
+async function findEmptyDepot(page, origin) {
+  const res = await page.request.fetch(`${origin}/api/backend/portfolios`);
+  if (!res.ok()) throw new Error(`GET /portfolios failed with HTTP ${res.status()}`);
+  return (await res.json()).find((p) => p.name === EMPTY_DEPOT) ?? null;
+}
+
+function removeEmptyDepot(page, origin, key) {
+  if (!emptyDepotRemoved.has(key)) {
+    const removal = (async () => {
+      const empty = await findEmptyDepot(page, origin);
+      if (!empty) return;
+      const res = await page.request.fetch(`${origin}/api/backend/portfolios/${empty.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok()) throw new Error(`DELETE /portfolios failed with HTTP ${res.status()}`);
+    })();
+    // A failed removal is retried by the next scene instead of being remembered as done.
+    removal.catch(() => emptyDepotRemoved.delete(key));
+    emptyDepotRemoved.set(key, removal);
+  }
+  return emptyDepotRemoved.get(key);
+}
 
 // Scenes have no upload step, so the paperclip's file chooser is answered here: the scene clicks it,
 // this hands the chooser a tiny PNG. The scripted chat provider ignores the bytes.
@@ -111,10 +137,8 @@ export async function beforeScene({ context, page, scene, cfg, host }) {
       throw new Error(`setting ${key} to ${value} did not stick (API answered ${echoed})`);
   }
 
-  const listed = await page.request.fetch(`${origin}/api/backend/portfolios`);
-  if (!listed.ok()) throw new Error(`GET /portfolios failed with HTTP ${listed.status()}`);
-  let empty = (await listed.json()).find((p) => p.name === EMPTY_DEPOT);
   if (EMPTY_DEPOT_SCENES.has(scene.name)) {
+    let empty = await findEmptyDepot(page, origin);
     if (!empty) {
       const res = await page.request.fetch(`${origin}/api/backend/portfolios`, {
         method: "POST",
@@ -123,14 +147,11 @@ export async function beforeScene({ context, page, scene, cfg, host }) {
       if (!res.ok()) throw new Error(`POST /portfolios failed with HTTP ${res.status()}`);
       empty = await res.json();
     }
+    // The next scene removes it again, once (see removeEmptyDepot).
+    emptyDepotRemoved.delete(`${cookie.value}${origin}`);
     await context.addCookies([{ name: "pf", value: empty.id, url: origin, sameSite: "Lax" }]);
-  } else if (empty) {
-    const res = await page.request.fetch(`${origin}/api/backend/portfolios/${empty.id}`, {
-      method: "DELETE",
-    });
-    // A scene beside this one may have deleted it already.
-    if (!res.ok() && res.status() !== 404)
-      throw new Error(`DELETE /portfolios failed with HTTP ${res.status()}`);
+  } else {
+    await removeEmptyDepot(page, origin, `${cookie.value}${origin}`);
   }
 
   if (FILE_CHOOSER_SCENES.has(scene.name)) {
