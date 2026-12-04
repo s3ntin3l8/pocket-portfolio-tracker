@@ -173,6 +173,15 @@ export async function settle({ page, scene }) {
       const left = await page.evaluate(`(${pending})(${args.join(", ")})`);
       throw new Error(`${scene.name}: not ready after 60s (${left.join(", ")})`);
     });
+  // The demo mints the pipeline's own access token at every start, so its visible prefix
+  // (Settings › Data & connections) differs between captures: mask it.
+  await page.evaluate(() => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (/pt_[\w-]{4,}/.test(n.nodeValue ?? ""))
+        n.nodeValue = n.nodeValue.replace(/pt_[\w-]{4,}/g, "pt_masked");
+    }
+  });
   // Recharts' entrance animation, late font swaps and client refetches are not covered by reduced motion
   // or by network idle: wait until every element has held its box (transforms included) for 1.5 s.
   await page
