@@ -2254,27 +2254,6 @@
     "onTarget": "On target",
     "hint": "{over} over · {under} under target"
   },
-  "RebalanceDialog": {
-    "trigger": "Set target split",
-    "title": "Target split for savings plans",
-    "description": "Set your desired allocation across savings plans. We'll recommend how to split your monthly contribution to converge toward these targets.",
-    "total": "Total",
-    "mustEqual100": "Must equal 100%",
-    "save": "Save targets",
-    "cancel": "Cancel",
-    "loadError": "Could not load existing targets.",
-    "saveError": "Could not save targets.",
-    "recommendedSplit": "Recommended monthly split",
-    "amount": "Amount",
-    "toggleContributions": "Contributions only",
-    "toggleSales": "Include sales (tax-aware)",
-    "toggleDisabled": "Configure a Sparerpauschbetrag for this portfolio's holder to enable",
-    "tradeActions": "Trade recommendations",
-    "sell": "Sell",
-    "buy": "Buy",
-    "allowanceUsed": "Uses {used} of {remaining} remaining allowance tax-free",
-    "loadSalesError": "Could not load trade recommendations."
-  },
   "Tax": {
     "cashSource": {
       "dividend": "Cash dividend · {currency}",

@@ -15,7 +15,6 @@ vi.mock("@/lib/api", () => ({
   }),
 }));
 
-import { RebalanceDialog } from "../src/components/savings/rebalance-dialog";
 import { TargetDialog } from "../src/components/allocation/target-dialog";
 import { ApiTokensManager } from "../src/components/api-tokens-manager";
 
@@ -43,21 +42,6 @@ function wrap(ui: React.ReactNode) {
 }
 
 describe("task-tier dialogs use DialogContent's size scale", () => {
-  it("RebalanceDialog", async () => {
-    render(
-      wrap(
-        <RebalanceDialog
-          portfolioId="pf-1"
-          plans={[]}
-          activeMonthlyTotalDisplay="0"
-          currency="EUR"
-        />,
-      ),
-    );
-    fireEvent.click(screen.getByRole("button", { name: /set target split/i }));
-    await waitFor(() => expectScaleSized(screen.getByRole("dialog")));
-  });
-
   it("TargetDialog", async () => {
     render(
       wrap(
