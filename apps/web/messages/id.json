@@ -317,7 +317,7 @@
     },
     "hero": {
       "thisYear": "Tahun ini · XIRR",
-      "thisYearSub": "Berbobot uang, sejak awal tahun",
+      "thisYearSub": "Berbobot uang, disetahunkan, tahun ini",
       "twr": "Berbobot waktu · sejak {year}",
       "cumulative": "Kumulatif",
       "active": "Imbal hasil aktif vs {symbol}",

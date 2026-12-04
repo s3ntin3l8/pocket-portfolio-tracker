@@ -16,7 +16,12 @@ import { useReducedMotion } from "@/lib/use-reduced-motion";
  * Neutral series (DESIGN.md "The Two Jobs Rule": a chart carries no colour of its own): the
  * portfolio in ink, each benchmark a lighter grey. Gain and loss colour is on the figures only.
  */
-const SERIES = ["var(--color-chart-1)", "var(--color-chart-2)", "var(--color-chart-3)"];
+const SERIES = [
+  "var(--color-chart-1)",
+  "var(--color-chart-2)",
+  "var(--color-chart-3)",
+  "var(--color-chart-4)",
+];
 const seriesFill = (i: number) => SERIES[Math.min(i, SERIES.length - 1)]!;
 
 interface YearlyReturnsCardProps {

@@ -53,4 +53,12 @@ describe("ConcentrationTrendCard", () => {
     // Two ink sparklines.
     expect(container.querySelectorAll("svg polyline")).toHaveLength(2);
   });
+
+  it("leaves out a change that rounds to zero", () => {
+    renderCard([
+      { date: "2026-01", hhi: 0.25, top1Pct: 42.48, classCount: 3 },
+      { date: "2026-02", hhi: 0.2504, top1Pct: 42.5, classCount: 3 },
+    ]);
+    expect(screen.queryByText(/since Jan 2026/)).toBeNull();
+  });
 });

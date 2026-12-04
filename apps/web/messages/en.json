@@ -317,7 +317,7 @@
     },
     "hero": {
       "thisYear": "This year · XIRR",
-      "thisYearSub": "Money-weighted, year to date",
+      "thisYearSub": "Money-weighted, annualised, this year",
       "twr": "Time-weighted · since {year}",
       "cumulative": "Cumulative",
       "active": "Active return vs {symbol}",

@@ -151,7 +151,8 @@ export default async function InsightsPage({ params }: { params: Promise<{ local
 
   const shown = new Set<InsightsBoxKey>(["hero", "rebalancing"]);
   if (insightsData) {
-    for (const k of ["yearly", "risk", "streaks", "benchmark"] as const) shown.add(k);
+    for (const k of ["risk", "streaks", "benchmark"] as const) shown.add(k);
+    if (insightsData.yearlyReturns.length > 0) shown.add("yearly");
   }
   if (hasBestWorst) shown.add("bestWorst");
   if (allocation) {
@@ -186,7 +187,7 @@ export default async function InsightsPage({ params }: { params: Promise<{ local
 
           {/* The chart is code-split; the wrapper holds the grid placement so the loading
             skeleton already sits where the box will. */}
-          {insightsData && (
+          {insightsData && insightsData.yearlyReturns.length > 0 && (
             <div className={cn("flex", place.yearly)}>
               <YearlyReturnsCard
                 rows={insightsData.yearlyReturns}

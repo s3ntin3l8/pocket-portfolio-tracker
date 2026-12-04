@@ -54,6 +54,8 @@ describe("RebalancingCard", () => {
     expect(screen.getByText("62.0%")).toBeInTheDocument();
     expect(screen.getByText("7.0 pp over")).toBeInTheDocument();
     expect(screen.getByText("7.0 pp under")).toBeInTheDocument();
+    // A class inside the band still shows its drift, not only "on target".
+    expect(screen.getByText("0.0 pp · on target")).toBeInTheDocument();
     // The current → target pair, and no asset-class colour on the row (DESIGN.md).
     expect(screen.getByText("55.0%")).toBeInTheDocument();
     expect(document.querySelector("[style*='background']")).toBeNull();

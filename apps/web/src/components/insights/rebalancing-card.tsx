@@ -244,7 +244,7 @@ export function RebalancingCard({
                           ? t("over", { pp: formatFixed(Math.abs(d.driftPct), locale, 1) })
                           : d.status === "under"
                             ? t("under", { pp: formatFixed(Math.abs(d.driftPct), locale, 1) })
-                            : t("statusOnTarget")}
+                            : `${formatPercentPoints(d.driftPct, locale, 1, "pp")} · ${t("statusOnTarget")}`}
                       </span>
                     )}
                   </span>

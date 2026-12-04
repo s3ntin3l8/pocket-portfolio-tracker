@@ -73,8 +73,12 @@ export function ConcentrationTrendCard({
   const latest = trend.length > 0 ? trend[trend.length - 1]! : null;
   const first = trend.length > 1 ? trend[0]! : null;
   const since = first ? formatMonth(first.date.slice(0, 7), locale) : null;
-  const signed = (n: number, digits: number) =>
-    `${n > 0 ? "+" : ""}${formatFixed(n, locale, digits)}`;
+  /** The change since the first sample, or nothing when it rounds to zero. */
+  const change = (n: number) => {
+    if (!first || !since || Math.abs(n) < 0.05) return undefined;
+    const delta = `${n > 0 ? "+" : ""}${formatFixed(n, locale, 1)}`;
+    return t("concentrationTrend.change", { delta, date: since });
+  };
 
   return (
     <BentoBox title={t("concentration.title")} className={className}>
@@ -120,14 +124,7 @@ export function ConcentrationTrendCard({
               <Figure
                 label={t("concentrationTrend.topHoldingLabel")}
                 value={formatPercentPoints(latest.top1Pct, locale, 1)}
-                sub={
-                  first && since
-                    ? t("concentrationTrend.change", {
-                        delta: signed(latest.top1Pct - first.top1Pct, 1),
-                        date: since,
-                      })
-                    : undefined
-                }
+                sub={first ? change(latest.top1Pct - first.top1Pct) : undefined}
               />
               <Sparkline data={trend.map((p) => p.top1Pct)} />
             </div>
@@ -135,14 +132,7 @@ export function ConcentrationTrendCard({
               <Figure
                 label={t("concentrationTrend.hhiLabel")}
                 value={formatFixed(latest.hhi * 100, locale, 1)}
-                sub={
-                  first && since
-                    ? t("concentrationTrend.change", {
-                        delta: signed((latest.hhi - first.hhi) * 100, 1),
-                        date: since,
-                      })
-                    : undefined
-                }
+                sub={first ? change((latest.hhi - first.hhi) * 100) : undefined}
               />
               <Sparkline data={trend.map((p) => p.hhi)} />
             </div>

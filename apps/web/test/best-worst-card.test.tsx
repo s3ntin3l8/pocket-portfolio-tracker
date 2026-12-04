@@ -44,6 +44,9 @@ describe("BestWorstCard", () => {
     expect(within(day).getByText("-1.80%")).toHaveClass("text-destructive");
     expect(within(rows[2]!).getByText("MTD")).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Best performer" })).toBeInTheDocument();
+    // Phones hide the header row, so each cell carries its own label too.
+    expect(within(day).getByText("Best performer")).toBeInTheDocument();
+    expect(within(day).getByText("Worst performer")).toBeInTheDocument();
   });
 
   it("shows a period's stale-price message in place of its pair", () => {

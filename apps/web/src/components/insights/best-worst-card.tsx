@@ -86,10 +86,16 @@ export function BestWorstCard({
             </span>
             {p.best && p.worst ? (
               <>
-                <span role="cell" className="min-w-0">
+                <span role="cell" className="grid min-w-0 gap-1">
+                  <span className="text-body-sm text-muted-foreground tab:sr-only">
+                    {t("best")}
+                  </span>
                   <MoverCell mover={p.best} />
                 </span>
-                <span role="cell" className="min-w-0">
+                <span role="cell" className="grid min-w-0 gap-1">
+                  <span className="text-body-sm text-muted-foreground tab:sr-only">
+                    {t("worst")}
+                  </span>
                   <MoverCell mover={p.worst} />
                 </span>
               </>
