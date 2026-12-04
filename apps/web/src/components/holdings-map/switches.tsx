@@ -44,8 +44,9 @@ function Picker<T extends string>({
 /**
  * The Group switch (Depot, Person, Type) and the Colour switch (Vs cost, Today, This year):
  * segmented switches from 760px, native selects below (DESIGN.md "Switches and pickers"). The
- * segmented switches also need the map box itself to be at least 40rem wide: in a narrower page
- * column they would not fit, so the pickers stay there too.
+ * segmented switches also need the map box itself to be at least 30rem wide (each switch on its
+ * own row when the box is narrower than both side by side): in a narrower page column they would
+ * not fit, so the pickers stay there too.
  */
 export function MapSwitches({
   view,
@@ -61,7 +62,7 @@ export function MapSwitches({
   const t = useTranslations("HoldingsMap");
   return (
     <>
-      <div className="hidden flex-wrap items-center justify-end gap-2 tab:@[40rem]/map:flex">
+      <div className="hidden flex-wrap items-center justify-end gap-2 tab:@[30rem]/map:flex">
         <ToggleGroup value={view} onValueChange={onView} aria-label={t("groupBy")}>
           <span
             aria-hidden
@@ -89,7 +90,7 @@ export function MapSwitches({
           ))}
         </ToggleGroup>
       </div>
-      <div className="flex w-full gap-2 tab:@[40rem]/map:hidden">
+      <div className="flex w-full gap-2 tab:@[30rem]/map:hidden">
         <Picker
           label={t("groupBy")}
           value={view}

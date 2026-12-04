@@ -280,7 +280,7 @@ export function HoldingsMap({
       ref={rootRef}
       aria-labelledby="holdings-map-title"
       onKeyDown={onRootKeyDown}
-      className="@container/map grid h-full grid-cols-[minmax(0,1fr)] content-start gap-3 rounded-box bg-card p-3.5 [overflow-anchor:none] tab:p-[1.125rem]"
+      className="@container/map flex h-full min-w-0 flex-col gap-3 rounded-box bg-card p-3.5 [overflow-anchor:none] tab:p-[1.125rem]"
       translate="no"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -304,7 +304,7 @@ export function HoldingsMap({
         <MapSwitches view={view} basis={basis} onView={onView} onBasis={onBasis} />
       </div>
 
-      <div data-map-wrap className="relative">
+      <div data-map-wrap className="relative flex flex-col @min-[72rem]/bento:flex-1">
         <div
           ref={boxRef}
           role="group"
@@ -314,10 +314,12 @@ export function HoldingsMap({
           className={cn(
             "relative w-full overflow-hidden",
             // The bento's sizes for the map (DESIGN.md Layout): tall on a phone, by width on a
-            // tablet, and by the window's height once the page column is a desktop grid.
+            // tablet. On the desktop grid it fills its cell beside the rail, at least the
+            // window-height size; the cell's height does not depend on any interaction, so the
+            // box still keeps its size through zoom, pin and switches.
             slim
-              ? "h-40"
-              : "h-[clamp(34rem,160vw,41rem)] tab:h-[clamp(26rem,58vw,44rem)] @min-[72rem]/bento:h-[max(24rem,min(calc(100vh-31rem),38rem))]",
+              ? "h-40 shrink-0"
+              : "h-[clamp(34rem,160vw,41rem)] shrink-0 tab:h-[clamp(26rem,58vw,44rem)] @min-[72rem]/bento:h-auto @min-[72rem]/bento:min-h-[max(24rem,min(calc(100vh-31rem),38rem))] @min-[72rem]/bento:flex-1",
           )}
         >
           {geometry.map((g) => {
