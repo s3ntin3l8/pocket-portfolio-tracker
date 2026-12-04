@@ -1,6 +1,8 @@
 "use client";
 
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { AlertCircle, Check, CheckCircle, XCircle } from "lucide-react";
@@ -9,7 +11,6 @@ import type { StorageSettingsUpdate } from "@portfolio/api-client";
 import { Switch } from "@/components/ui/switch";
 import { useRouter } from "@/i18n/navigation";
 import { useApiClient } from "@/lib/api";
-import { cn } from "@/lib/utils";
 import type { AdminStorageClient, AdminStorageFormProps, Provider } from "./admin-storage/types";
 import { SourceBadge } from "./admin-storage/source-badge";
 import { SecretCell } from "./admin-storage/secret-cell";
@@ -80,29 +81,31 @@ export function AdminStorageForm({ initial }: AdminStorageFormProps) {
   }
 
   return (
-    <Card className="p-4">
+    <Card className="p-3.5 tab:p-[1.125rem]">
       <div className="mb-3.5 space-y-1.5">
         <div className="flex items-center gap-1 px-0.5">
-          <label htmlFor="storage-provider" className="text-xs font-semibold text-text-2">
+          <label
+            htmlFor="storage-provider"
+            className="text-body-sm font-medium text-muted-foreground"
+          >
             {t("storageProvider")}
           </label>
           <SourceBadge source={initial.activeProviderSource} />
         </div>
-        <select
+        <Select
           id="storage-provider"
           value={activeProvider}
           onChange={(e) => {
             const next = PROVIDER_OPTIONS.find((o) => o.value === e.target.value)?.value;
             if (next) setActiveProvider(next);
           }}
-          className="w-full appearance-none rounded-md border border-input bg-background px-3.5 py-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {PROVIDER_OPTIONS.map((o) => (
             <option key={o.value} value={o.value}>
               {t(o.labelKey)}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
 
       {activeProvider === "folder" && (
@@ -116,8 +119,8 @@ export function AdminStorageForm({ initial }: AdminStorageFormProps) {
             onChange={(v) => setFolder((p) => ({ ...p, path: v, pathSource: "db" }))}
           />
           {!initial.encryptionEnabled && (
-            <div className="flex items-center gap-1.5 text-xs text-warning">
-              <AlertCircle className="size-3 shrink-0" />
+            <div className="flex items-center gap-1.5 text-body-sm font-medium text-foreground">
+              <AlertCircle className="size-3.5 shrink-0" aria-hidden />
               {t("storageEncryptionRequired")}
             </div>
           )}
@@ -172,7 +175,7 @@ export function AdminStorageForm({ initial }: AdminStorageFormProps) {
           />
           <div className="flex items-center justify-between gap-2 px-0.5">
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-semibold text-text-2">
+              <span className="text-body-sm font-medium text-muted-foreground">
                 {t("storageForcePathStyle")}
               </span>
               <SourceBadge source={s3.forcePathStyleSource} />
@@ -199,24 +202,24 @@ export function AdminStorageForm({ initial }: AdminStorageFormProps) {
             }
           />
           <div className="flex items-center gap-3">
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={handleTestConnection}
               disabled={testState === "testing"}
-              className="flex items-center gap-1.5 rounded-md border border-input bg-background px-4 py-2.5 text-body-sm font-bold disabled:cursor-default disabled:opacity-60"
             >
               {testState === "testing" && <Spinner size="sm" />}
               {testState === "testing" ? t("storageTesting") : t("storageTestConnection")}
-            </button>
+            </Button>
             {testState === "ok" && (
-              <span className="flex items-center gap-1 text-xs font-bold text-primary">
-                <CheckCircle className="size-[15px]" />
+              <span className="flex items-center gap-1 text-body-sm font-medium text-foreground">
+                <CheckCircle className="size-4" aria-hidden />
                 {t("storageTestOk")}
               </span>
             )}
             {testState === "failed" && (
-              <span className="flex items-center gap-1 text-xs font-bold text-destructive">
-                <XCircle className="size-[15px]" />
+              <span className="flex items-center gap-1 text-body-sm font-medium text-destructive">
+                <XCircle className="size-4" aria-hidden />
                 {t("storageTestFailed")}
                 {testError && <span className="font-mono font-normal">{testError}</span>}
               </span>
@@ -225,29 +228,21 @@ export function AdminStorageForm({ initial }: AdminStorageFormProps) {
         </div>
       )}
 
-      <div className="my-4 h-px bg-line" />
+      <div className="my-3.5 h-px bg-line" />
 
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          onClick={handleSave}
-          disabled={busy}
-          className={cn(
-            "flex items-center gap-1.5 rounded-md bg-primary px-5 py-2.5 text-sm font-bold text-primary-foreground",
-            busy && "cursor-default opacity-70",
-          )}
-        >
+        <Button type="button" onClick={handleSave} disabled={busy}>
           {busy && <Spinner size="sm" />}
           {busy ? t("saving") : t("storageSave")}
-        </button>
+        </Button>
         {saved && !saveError && (
-          <span className="flex items-center gap-1 text-sm text-primary">
+          <span className="flex items-center gap-1 text-body-sm text-muted-foreground">
             <Check className="size-4" />
             {t("saved")}
           </span>
         )}
         {saveError && (
-          <span role="alert" className="flex items-center gap-1 text-sm text-destructive">
+          <span role="alert" className="flex items-center gap-1 text-body-sm text-destructive">
             <AlertCircle className="size-4" />
             {saveError}
           </span>

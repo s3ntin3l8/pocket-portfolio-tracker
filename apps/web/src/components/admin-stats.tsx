@@ -1,17 +1,15 @@
-import { Card } from "@/components/ui/card";
+import { BentoBox } from "@/components/holdings/bento-box";
+import { KvRows, type KvRow } from "@/components/insights/kv-rows";
 import { getLocale, getTranslations } from "next-intl/server";
 import { formatBytes as formatBytesLocale } from "@/lib/utils";
 import { Info } from "lucide-react";
 import type { AdminStats as AdminStatsData } from "@portfolio/api-client";
 
 /**
- * `/admin/database`. Design (`Admin Settings.dc.html`, "DATABASE / STATS" section): two
- * `rounded-lg` stat tiles (Database size / Rows est.), an uppercase "TABLES" eyebrow
- * over a `rounded-lg` table-list card, and — the design's one deviation from real
- * data — a static "Object storage not used" callout. This app's storage backend is
- * real and configurable (see PR B2's `admin-storage-form.tsx`), so that callout only
- * shows when storage genuinely isn't configured; when it is, the real usage stats render
- * in the same card style instead of the mock's hardcoded copy.
+ * `/admin/database`: boxes (DESIGN.md "Boxes"). The database box carries its size as the
+ * figure and the row estimate under it; the tables box lists every table with its rows and
+ * size; object storage gets its own box of figures when it is configured, or a note that it
+ * is not used.
  */
 export async function AdminStats({ stats }: { stats: AdminStatsData }) {
   const t = await getTranslations("Admin");
@@ -30,103 +28,105 @@ export async function AdminStats({ stats }: { stats: AdminStatsData }) {
       ? db.tables.reduce((sum, table) => sum + table.rows!, 0)
       : null;
 
-  return (
-    <div className="space-y-4">
-      <div className="flex gap-3">
-        <Card className="flex-1 p-[14px_15px]">
-          <div className="text-xs font-medium text-text-2">{t("statsDatabaseSize")}</div>
-          <div className="mt-0.5 text-heading font-bold tabular-nums">
-            {db.sizeBytes !== null ? formatBytes(db.sizeBytes) : t("statsSizeUnavailable")}
-          </div>
-        </Card>
-        <Card className="flex-1 p-[14px_15px]">
-          <div className="text-xs font-medium text-text-2">{t("statsRowsEstimate")}</div>
-          <div className="mt-0.5 text-heading font-bold tabular-nums">{formatRows(rowsTotal)}</div>
-        </Card>
-      </div>
+  const storageRows: KvRow[] = [];
+  if (objectStorage.configured && !("error" in objectStorage && objectStorage.error)) {
+    if (objectStorage.provider)
+      storageRows.push({
+        key: "provider",
+        label: t("statsProviderLabel"),
+        value: objectStorage.provider,
+      });
+    if (objectStorage.objectCount !== undefined)
+      storageRows.push({
+        key: "count",
+        label: t("storageObjectCount"),
+        value: objectStorage.objectCount.toLocaleString(locale),
+      });
+    if (objectStorage.totalBytes !== undefined)
+      storageRows.push({
+        key: "total",
+        label: t("storageTotalBytes"),
+        value: formatBytes(objectStorage.totalBytes),
+      });
+    if (objectStorage.freeBytes !== undefined)
+      storageRows.push({
+        key: "free",
+        label: t("storageFreeBytes"),
+        value: formatBytes(objectStorage.freeBytes),
+      });
+    if (objectStorage.diskTotalBytes !== undefined)
+      storageRows.push({
+        key: "disk",
+        label: t("storageDiskTotal"),
+        value: formatBytes(objectStorage.diskTotalBytes),
+      });
+  }
 
-      <div className="px-0.5 text-xs font-bold uppercase tracking-label text-text-2">
-        {t("statsTablesLabel")}
-      </div>
-      {db.tables.length > 0 ? (
-        <Card className="overflow-hidden">
-          <div className="hidden items-center gap-3 bg-background px-[15px] py-2.5 text-micro font-bold uppercase tracking-label text-text-2 md:flex">
-            <span className="flex-1">{t("statsColumnTable")}</span>
-            <span className="w-[100px] text-right">{t("statsRowsEstimate")}</span>
-            <span className="w-[74px] text-right">{t("statsColumnSize")}</span>
-          </div>
-          {db.tables.map((table, i) => (
-            <div
-              key={table.name}
-              className="flex items-center gap-3 px-[15px] py-[11px] max-md:justify-between"
-              style={i > 0 ? { borderTop: "1px solid var(--line)" } : undefined}
-            >
-              <span className="font-mono text-body-sm font-semibold md:flex-1">{table.name}</span>
-              <span className="tabular-nums text-xs text-text-2 md:w-[100px] md:text-right">
-                {formatRows(table.rows)}
-              </span>
-              <span className="tabular-nums text-xs text-text-2 md:w-[74px] md:text-right">
-                {formatBytes(table.sizeBytes)}
-              </span>
-            </div>
-          ))}
-        </Card>
-      ) : (
-        <p className="text-xs italic text-muted-foreground">
-          {t("statsTableBreakdownUnavailable")}
+  return (
+    <div className="grid gap-3">
+      {/* One box for the database: its size as the box's figure, the row estimate under it
+          (DESIGN.md: no row of identical stat cards). */}
+      <BentoBox title={t("statsDatabaseSize")}>
+        <p className="tabular text-display font-light">
+          {db.sizeBytes !== null ? formatBytes(db.sizeBytes) : t("statsSizeUnavailable")}
         </p>
-      )}
+        <KvRows
+          rows={[{ key: "rows", label: t("statsRowsEstimate"), value: formatRows(rowsTotal) }]}
+        />
+      </BentoBox>
+
+      <BentoBox title={t("statsTablesLabel")}>
+        {db.tables.length > 0 ? (
+          <div>
+            <div className="hidden items-center gap-3 pb-2 text-body-sm font-semibold uppercase tracking-label text-muted-foreground md:flex">
+              <span className="flex-1">{t("statsColumnTable")}</span>
+              <span className="w-[120px] text-right">{t("statsRowsEstimate")}</span>
+              <span className="w-[84px] text-right">{t("statsColumnSize")}</span>
+            </div>
+            {db.tables.map((table) => (
+              <div
+                key={table.name}
+                className="flex items-center gap-3 border-t border-line py-2 max-md:justify-between"
+              >
+                <span className="min-w-0 break-all text-body font-medium md:flex-1">
+                  {table.name}
+                </span>
+                <span className="tabular text-body-sm text-muted-foreground md:w-[120px] md:text-right">
+                  {formatRows(table.rows)}
+                </span>
+                <span className="tabular text-body-sm text-muted-foreground md:w-[84px] md:text-right">
+                  {formatBytes(table.sizeBytes)}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-body-sm text-muted-foreground">
+            {t("statsTableBreakdownUnavailable")}
+          </p>
+        )}
+      </BentoBox>
 
       {!objectStorage.configured ? (
-        <div className="flex items-start gap-2.5 rounded-lg border border-border bg-background p-3.5">
-          <Info className="mt-px size-[17px] shrink-0 text-text-2" strokeWidth={1.9} />
-          <p className="text-xs leading-5 text-text-2">
-            <span className="font-bold text-foreground">{t("statsObjectStorageNotUsedTitle")}</span>{" "}
+        <div className="flex items-start gap-2.5 rounded-box bg-card p-3.5 text-card-foreground tab:p-[1.125rem]">
+          <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <p className="text-body-sm text-muted-foreground">
+            <span className="font-medium text-foreground">
+              {t("statsObjectStorageNotUsedTitle")}
+            </span>{" "}
             — {t("statsObjectStorageNotUsedBody")}
           </p>
         </div>
       ) : (
-        <div className="rounded-lg border border-border bg-background p-3.5">
-          <div className="text-xs font-bold text-foreground">{t("statsObjectStorage")}</div>
+        <BentoBox title={t("statsObjectStorage")}>
           {"error" in objectStorage && objectStorage.error ? (
-            <p className="mt-1 text-xs text-destructive">{objectStorage.error}</p>
+            <p role="alert" className="text-body-sm text-destructive">
+              {objectStorage.error}
+            </p>
           ) : (
-            <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-              {objectStorage.provider && (
-                <>
-                  <dt className="text-text-2">{t("statsProviderLabel")}</dt>
-                  <dd className="font-mono tabular-nums">{objectStorage.provider}</dd>
-                </>
-              )}
-              {objectStorage.objectCount !== undefined && (
-                <>
-                  <dt className="text-text-2">{t("storageObjectCount")}</dt>
-                  <dd className="tabular-nums">
-                    {objectStorage.objectCount.toLocaleString(locale)}
-                  </dd>
-                </>
-              )}
-              {objectStorage.totalBytes !== undefined && (
-                <>
-                  <dt className="text-text-2">{t("storageTotalBytes")}</dt>
-                  <dd className="tabular-nums">{formatBytes(objectStorage.totalBytes)}</dd>
-                </>
-              )}
-              {objectStorage.freeBytes !== undefined && (
-                <>
-                  <dt className="text-text-2">{t("storageFreeBytes")}</dt>
-                  <dd className="tabular-nums">{formatBytes(objectStorage.freeBytes)}</dd>
-                </>
-              )}
-              {objectStorage.diskTotalBytes !== undefined && (
-                <>
-                  <dt className="text-text-2">{t("storageDiskTotal")}</dt>
-                  <dd className="tabular-nums">{formatBytes(objectStorage.diskTotalBytes)}</dd>
-                </>
-              )}
-            </dl>
+            <KvRows rows={storageRows} />
           )}
-        </div>
+        </BentoBox>
       )}
     </div>
   );

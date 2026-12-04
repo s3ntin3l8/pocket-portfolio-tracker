@@ -21,11 +21,11 @@ export default async function AdminDatabasePage({
   return (
     <>
       <PageHeader title={t("stats")} backHref="/admin" />
-      <p className="mb-4 text-sm text-muted-foreground">{t("statsHint")}</p>
+      <p className="mb-3 text-body-sm text-muted-foreground">{t("statsHint")}</p>
       {result.status === "ok" ? (
         <AdminStats stats={result.stats} />
       ) : (
-        <p className="text-sm text-muted-foreground">{t("unavailable")}</p>
+        <p className="text-body-sm text-muted-foreground">{t("unavailable")}</p>
       )}
     </>
   );

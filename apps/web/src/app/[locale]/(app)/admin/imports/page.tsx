@@ -21,11 +21,11 @@ export default async function AdminImportsPage({
   return (
     <>
       <PageHeader title={t("importStrategy")} backHref="/admin" />
-      <p className="mb-4 text-sm text-muted-foreground">{t("importStrategyHint")}</p>
+      <p className="mb-3 text-body-sm text-muted-foreground">{t("importStrategyHint")}</p>
       {result.status === "ok" ? (
         <AdminImportSettings initialStrategy={result.strategy} />
       ) : (
-        <p className="text-sm text-muted-foreground">{t("unavailable")}</p>
+        <p className="text-body-sm text-muted-foreground">{t("unavailable")}</p>
       )}
     </>
   );

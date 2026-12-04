@@ -21,7 +21,7 @@ export default async function AdminJobsPage({ params }: { params: Promise<{ loca
   return (
     <>
       <PageHeader title={t("jobs")} backHref="/admin" />
-      <p className="mb-4 text-sm text-muted-foreground">{t("jobsHint")}</p>
+      <p className="mb-3 text-body-sm text-muted-foreground">{t("jobsHint")}</p>
 
       <div className="space-y-3">
         {unmappedByUser.map((u) => (
@@ -29,11 +29,11 @@ export default async function AdminJobsPage({ params }: { params: Promise<{ loca
         ))}
       </div>
 
-      <div className="mt-4">
+      <div className="mt-3">
         {result.status === "ok" ? (
           <AdminJobs initialJobs={result.jobs} schedulerAvailable={result.schedulerAvailable} />
         ) : (
-          <p className="text-sm text-muted-foreground">{t("unavailable")}</p>
+          <p className="text-body-sm text-muted-foreground">{t("unavailable")}</p>
         )}
       </div>
     </>

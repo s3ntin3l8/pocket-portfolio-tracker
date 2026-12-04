@@ -29,7 +29,7 @@ export function Field({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-1 px-0.5">
-        <label htmlFor={id} className="text-xs font-semibold text-text-2">
+        <label htmlFor={id} className="text-body-sm font-medium text-muted-foreground">
           {label}
         </label>
         <SourceBadge source={source} />
@@ -40,7 +40,7 @@ export function Field({
         value={value ?? ""}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className={cn("rounded-md border-border bg-background text-sm", monospace && "font-mono")}
+        className={cn(monospace && "tabular")}
       />
     </div>
   );

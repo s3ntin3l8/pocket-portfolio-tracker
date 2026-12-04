@@ -130,15 +130,15 @@ export function AdminProvidersForm({
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="space-y-3">
       {error && <ErrorBanner>{t("updateError")}</ErrorBanner>}
 
       {encryptionEnabled && (
-        <div className="flex items-center gap-2.5 rounded-lg border border-primary/20 bg-primary/10 px-3.5 py-2.5">
-          <Lock className="size-[17px] shrink-0 text-primary" strokeWidth={2} />
-          <p className="text-xs">
-            <span className="font-semibold text-foreground">{t("credentialEncrypted")}</span>{" "}
-            <span className="font-medium text-text-2">· {t("credentialEncryptedMeta")}</span>
+        <div className="flex items-center gap-2.5 px-1">
+          <Lock className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <p className="text-body-sm">
+            <span className="font-medium text-foreground">{t("credentialEncrypted")}</span>{" "}
+            <span className="text-muted-foreground">· {t("credentialEncryptedMeta")}</span>
           </p>
         </div>
       )}
@@ -156,7 +156,7 @@ export function AdminProvidersForm({
         onDragEnd={handleDragEnd}
       >
         <SortableContext items={rows.map((r) => r.id)} strategy={verticalListSortingStrategy}>
-          <Card className="overflow-hidden">
+          <Card className="overflow-hidden px-3.5 tab:px-[1.125rem]">
             {rows.map((p, i) => {
               const editable = canEditCredential(p, encryptionEnabled);
               const editing = editingId === p.id;
@@ -168,14 +168,14 @@ export function AdminProvidersForm({
                 >
                   {({ handleProps }) => (
                     <>
-                      <div className="flex items-center gap-3 px-4 py-3.5">
+                      <div className="flex items-center gap-3 py-3">
                         {/* Lead grip — desktop only, always draggable there. */}
                         <button
                           type="button"
                           {...handleProps.attrs}
                           {...handleProps.listeners}
                           aria-label={t("dragHandle")}
-                          className="touch-target relative hidden shrink-0 cursor-grab items-center justify-center text-text-2 hover:text-text-2 active:cursor-grabbing md:flex"
+                          className="touch-target relative hidden shrink-0 cursor-grab items-center justify-center text-muted-foreground hover:text-foreground active:cursor-grabbing md:flex"
                         >
                           <GripVertical className="size-4" />
                         </button>
@@ -186,17 +186,17 @@ export function AdminProvidersForm({
                             {...handleProps.attrs}
                             {...handleProps.listeners}
                             aria-label={t("dragHandle")}
-                            className="touch-target relative flex size-8 shrink-0 cursor-grab items-center justify-center text-text-2 active:cursor-grabbing md:hidden"
+                            className="relative flex size-hit shrink-0 cursor-grab items-center justify-center text-muted-foreground active:cursor-grabbing md:hidden"
                           >
                             <GripVertical className="size-5" />
                           </button>
                         )}
-                        <span className="flex size-[26px] shrink-0 items-center justify-center rounded-lg bg-background text-micro font-bold text-text-2">
+                        <span className="tabular flex size-7 shrink-0 items-center justify-center rounded-tile bg-muted text-body-sm font-medium text-muted-foreground">
                           {i + 1}
                         </span>
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm font-bold">{p.label}</div>
-                          <div className="mt-0.5 truncate text-xs text-muted-foreground">
+                          <div className="truncate text-body font-medium">{p.label}</div>
+                          <div className="mt-0.5 truncate text-body-sm text-muted-foreground">
                             <ProviderKeySubline
                               provider={p}
                               encryptionEnabled={encryptionEnabled}
@@ -217,25 +217,28 @@ export function AdminProvidersForm({
                               old dialog-based cell, which offered no editor trigger at all
                               in that case; `ProviderKeySubline` already explains why. */}
                           {!p.configured && editable && (
-                            <button
+                            <Button
                               type="button"
+                              variant="outline"
+                              size="sm"
                               onClick={() => setEditingId(p.id)}
-                              className="whitespace-nowrap rounded-sm bg-primary/10 px-2.5 py-1.5 text-micro font-bold text-primary-strong"
                             >
                               {t("credentialSet")}
-                            </button>
+                            </Button>
                           )}
                           {editable && p.configured ? (
-                            <button
+                            <Button
                               type="button"
+                              variant="ghost"
+                              size="icon"
                               onClick={() => setEditingId(editing ? null : p.id)}
                               aria-label={t("editCredential")}
-                              className="flex size-[30px] items-center justify-center rounded-sm bg-background text-text-2 hover:text-foreground"
+                              className="text-muted-foreground hover:text-foreground"
                             >
-                              <Pencil className="size-[15px]" />
-                            </button>
+                              <Pencil aria-hidden />
+                            </Button>
                           ) : editable ? (
-                            <span className="size-[30px] shrink-0" />
+                            <span className="size-hit shrink-0" />
                           ) : null}
                         </div>
                       </div>
@@ -263,7 +266,7 @@ export function AdminProvidersForm({
           {busy ? t("saving") : t("save")}
         </Button>
         {saved && !dirty && (
-          <span className="flex items-center gap-1 text-sm text-muted-foreground">
+          <span className="flex items-center gap-1 text-body-sm text-muted-foreground">
             <Check className="size-4" />
             {t("saved")}
           </span>

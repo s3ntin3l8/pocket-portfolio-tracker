@@ -62,15 +62,15 @@ export function AdminUserActions({
           <button
             type="button"
             aria-label={t("usersActions")}
-            className="flex size-7 shrink-0 items-center justify-center rounded-lg text-text-2 hover:bg-background hover:text-text-2"
+            className="flex size-hit shrink-0 items-center justify-center rounded-pill text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <MoreVertical className="size-4" />
+            <MoreVertical className="size-4" aria-hidden />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-[186px] rounded-md p-0">
+        <DropdownMenuContent align="end" className="min-w-[186px] p-0">
           <DropdownMenuItem
             onSelect={selectItem(setRevokeOpen)}
-            className="gap-2.5 rounded-none px-3.5 py-3 text-body-sm font-semibold"
+            className="min-h-hit gap-2.5 rounded-none px-3.5 py-2 text-body"
           >
             <History className="size-[15px]" />
             {t("revokeTokens")}
@@ -78,7 +78,7 @@ export function AdminUserActions({
           {onboardingCompleted && (
             <DropdownMenuItem
               onSelect={selectItem(setResetOpen)}
-              className="gap-2.5 rounded-none border-t border-line px-3.5 py-3 text-body-sm font-semibold"
+              className="min-h-hit gap-2.5 rounded-none border-t border-line px-3.5 py-2 text-body"
             >
               <RotateCw className="size-[15px]" />
               {t("resetOnboarding")}
@@ -86,7 +86,7 @@ export function AdminUserActions({
           )}
           <DropdownMenuItem
             onSelect={selectItem(setDeleteOpen)}
-            className="gap-2.5 rounded-none border-t border-line px-3.5 py-3 text-body-sm font-semibold text-destructive focus:text-destructive"
+            className="min-h-hit gap-2.5 rounded-none border-t border-line px-3.5 py-2 text-body text-destructive focus:text-destructive"
           >
             <Trash2 className="size-[15px]" />
             {t("deleteUser")}
@@ -212,13 +212,13 @@ function UserActionConfirm({
       onConfirm={() => void handleConfirm()}
     >
       {entityLabel && (
-        <p className="rounded-md border border-border bg-muted/30 px-3 py-2 text-sm font-medium text-foreground">
+        <p className="rounded-tile bg-muted px-3 py-2 text-body-sm font-medium text-foreground">
           {entityLabel}
         </p>
       )}
       {requiresTyping && (
         <div className="space-y-1.5">
-          <label className="text-xs text-muted-foreground" htmlFor={inputId}>
+          <label className="text-body-sm text-muted-foreground" htmlFor={inputId}>
             {t("confirmActionTypeToConfirm", { word: confirmWord })}
           </label>
           <Input

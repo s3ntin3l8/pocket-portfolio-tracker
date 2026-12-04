@@ -17,11 +17,11 @@ export default async function AdminUsersPage({ params }: { params: Promise<{ loc
   return (
     <>
       <PageHeader title={t("users")} backHref="/admin" />
-      <p className="mb-4 text-sm text-muted-foreground">{t("usersHint")}</p>
+      <p className="mb-3 text-body-sm text-muted-foreground">{t("usersHint")}</p>
       {result.status === "ok" ? (
         <AdminUsersTable users={result.users} />
       ) : (
-        <p className="text-sm text-muted-foreground">{t("usersUnavailable")}</p>
+        <p className="text-body-sm text-muted-foreground">{t("usersUnavailable")}</p>
       )}
     </>
   );

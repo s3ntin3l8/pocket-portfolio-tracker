@@ -81,7 +81,7 @@ export function ModelCombobox({
           aria-haspopup="listbox"
           aria-labelledby={labelId}
           disabled={disabled}
-          className="flex h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3.5 text-left text-base font-medium transition-colors focus-visible:border-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
+          className="flex min-h-hit w-full items-center justify-between gap-2 rounded-pill bg-card px-4 text-left text-base font-medium shadow-[inset_0_0_0_1px_var(--line-strong)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 sm:text-sm"
         >
           <span className={cn("truncate", !value && "font-normal text-muted-foreground")}>
             {value || t("aiModelPlaceholder")}
@@ -89,7 +89,7 @@ export function ModelCombobox({
           {loading ? (
             <Spinner size="sm" />
           ) : (
-            <ChevronsUpDown className="size-4 shrink-0 text-text-2" />
+            <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           )}
         </button>
       </PopoverTrigger>
@@ -102,7 +102,9 @@ export function ModelCombobox({
             aria-label={t("aiModelSearch")}
           />
           <CommandList id={listId}>
-            {failed && <p className="px-3 py-2 text-xs text-warning">{t("aiModelsFailed")}</p>}
+            {failed && (
+              <p className="px-3 py-2 text-body-sm text-muted-foreground">{t("aiModelsFailed")}</p>
+            )}
             {!offerCustom && <CommandEmpty>{t("aiModelNone")}</CommandEmpty>}
             <CommandGroup>
               {items.map((m) => (

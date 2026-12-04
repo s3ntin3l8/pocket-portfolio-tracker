@@ -29,7 +29,7 @@ export function AdminAiForm({
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <ConnectionsCard
         connections={view.connections}
         encryptionEnabled={view.encryptionEnabled}

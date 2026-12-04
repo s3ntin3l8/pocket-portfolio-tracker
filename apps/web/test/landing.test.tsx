@@ -119,7 +119,9 @@ describe("Landing (Pocket split-hero sign-in)", () => {
   it("defaults the demo figure to an Indonesian Rupiah example, formatted for the locale", () => {
     renderLanding();
     expect(screen.getByText("IDR 40,650,000")).toBeInTheDocument();
-    expect(screen.getByText("▲ 18.2%")).toBeInTheDocument();
+    // A signed gain with its basis beside it (DESIGN.md "The Basis Rule").
+    expect(screen.getByText("+18.2%")).toBeInTheDocument();
+    expect(screen.getByText(messages.Landing.glanceBasis)).toBeInTheDocument();
   });
 
   it("formats the demo figure in the returning user's currency", () => {

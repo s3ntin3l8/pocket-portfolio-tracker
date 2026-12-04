@@ -5,6 +5,7 @@ import { InfoTip } from "@/components/ui/tooltip";
 import { useState, useRef } from "react";
 import { useApiClient } from "@/lib/api";
 import { useInterval } from "@/lib/use-interval";
+import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
@@ -22,17 +23,17 @@ function formatRelative(iso: string | null): string {
   return `${days}d ago`;
 }
 
-/** Design: capitalized "Completed"/"Failed" pills, distinct from the generic shadcn
- *  `Badge` (which showed the raw lowercase status in the old table layout). */
+/** The last run's status as a neutral outline pill (DESIGN.md: no status colours); a failed
+ *  run reads in the error red, like any other error the app reports. */
 function StatusBadge({ status }: { status: AdminJob["lastStatus"] }) {
   const t = useTranslations("Admin");
-  if (!status) return <span className="text-xs text-text-2">—</span>;
+  if (!status) return <span className="text-body-sm text-muted-foreground">—</span>;
   const failed = status === "failed";
   return (
     <span
       className={cn(
-        "shrink-0 rounded-sm px-2.5 py-1 text-micro font-bold tracking-wide",
-        failed ? "bg-destructive/10 text-destructive-strong" : "bg-primary/10 text-primary-strong",
+        "shrink-0 rounded-pill px-2.5 py-0.5 text-micro font-semibold uppercase tracking-label shadow-[inset_0_0_0_1px_var(--line-strong)]",
+        failed ? "text-destructive" : "text-muted-foreground",
       )}
     >
       {failed ? t("jobStatusFailed") : t("jobStatusCompleted")}
@@ -72,31 +73,32 @@ function TriggerButton({ name, supportsForce, onTriggered, currentLastRunAt }: T
   return (
     <div className="flex shrink-0 flex-col items-end gap-1">
       <div className="flex gap-2">
-        <button
+        <Button
           type="button"
+          size="sm"
           onClick={() => void trigger(false)}
           disabled={pending || forcePending}
-          className="flex items-center gap-1 rounded-sm bg-primary px-3.5 py-1.5 text-xs font-bold text-primary-foreground disabled:opacity-60"
         >
           {pending && <Spinner size="sm" />}
           {pending ? t("jobRunning") : t("jobRunNow")}
-        </button>
+        </Button>
         {supportsForce && (
           <InfoTip label={t("jobForce")}>
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => void trigger(true)}
               disabled={pending || forcePending}
               aria-label={t("jobForce")}
-              className="flex items-center gap-1 rounded-sm border border-input bg-card px-3.5 py-1.5 text-xs font-bold disabled:opacity-60"
             >
               {forcePending && <Spinner size="sm" />}
               {forcePending ? t("jobRunning") : t("jobForce")}
-            </button>
+            </Button>
           </InfoTip>
         )}
       </div>
-      {error && <span className="text-xs text-destructive">{error}</span>}
+      {error && <span className="text-body-sm text-destructive">{error}</span>}
     </div>
   );
 }
@@ -128,10 +130,9 @@ interface AdminJobsProps {
 }
 
 /**
- * Design (`Admin Settings.dc.html`, JOBS section): one `rounded-lg` card-row list —
- * replacing the old desktop `<table>` / mobile-card split — with capitalized status
- * pills and a green "Run now" / white-bordered "Force re-run". The poll-for-completion
- * state machine (queued/timed-out) is unchanged from the old layout, just restyled.
+ * One box of job rows (DESIGN.md "Boxes", rows divided by a 1px line) with a neutral status
+ * pill, a primary "Run now" and an outline "Force re-run". The poll-for-completion state
+ * machine (queued/timed-out) is unchanged, just restyled.
  */
 export function AdminJobs({ initialJobs, schedulerAvailable }: AdminJobsProps) {
   const t = useTranslations("Admin");
@@ -205,37 +206,36 @@ export function AdminJobs({ initialJobs, schedulerAvailable }: AdminJobsProps) {
   );
 
   if (!schedulerAvailable) {
-    return <p className="text-sm italic text-muted-foreground">{t("schedulerUnavailable")}</p>;
+    return <p className="text-body-sm text-muted-foreground">{t("schedulerUnavailable")}</p>;
   }
 
   return (
-    <Card className="overflow-hidden">
+    <Card className="overflow-hidden px-3.5 tab:px-[1.125rem]">
       {jobs.map((job, i) => {
         const entry = pending[job.name];
         const isPending = Boolean(entry) && !entry?.timedOut;
         const timedOut = Boolean(entry?.timedOut);
         return (
-          <div
-            key={job.name}
-            className={i > 0 ? "border-t border-line px-4 py-3.5" : "px-4 py-3.5"}
-          >
+          <div key={job.name} className={i > 0 ? "border-t border-line py-3.5" : "py-3.5"}>
             <div className="flex items-start gap-2.5">
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-bold">{job.label}</div>
+                <div className="text-body font-medium">{job.label}</div>
                 {job.description && (
-                  <div className="mt-0.5 text-xs text-muted-foreground">{job.description}</div>
+                  <div className="mt-0.5 text-body-sm text-muted-foreground">{job.description}</div>
                 )}
               </div>
               <StatusBadge status={job.lastStatus} />
             </div>
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              <code className="rounded-xs bg-background px-2 py-1 font-mono text-micro text-text-2">
+              <code className="tabular rounded-pill bg-muted px-2.5 py-0.5 font-sans text-body-sm text-muted-foreground">
                 {job.cron ?? "on-demand"}
               </code>
-              <span className="text-xs text-text-2">·</span>
+              <span aria-hidden className="text-body-sm text-muted-foreground">
+                ·
+              </span>
               <span aria-live="polite">
                 {isPending ? (
-                  <span className="text-xs font-bold text-primary">
+                  <span className="text-body-sm font-medium text-foreground">
                     {entry?.fanOutRemaining
                       ? t("jobFanOutRemaining", { count: entry.fanOutRemaining })
                       : entry?.inProgress
@@ -243,9 +243,13 @@ export function AdminJobs({ initialJobs, schedulerAvailable }: AdminJobsProps) {
                         : t("jobQueued")}
                   </span>
                 ) : timedOut ? (
-                  <span className="text-xs font-medium text-warning">{t("jobPollTimedOut")}</span>
+                  <span className="text-body-sm font-medium text-foreground">
+                    {t("jobPollTimedOut")}
+                  </span>
                 ) : (
-                  <span className="text-xs text-text-2">{formatRelative(job.lastRunAt)}</span>
+                  <span className="text-body-sm text-muted-foreground">
+                    {formatRelative(job.lastRunAt)}
+                  </span>
                 )}
               </span>
               <span className="flex-1" />

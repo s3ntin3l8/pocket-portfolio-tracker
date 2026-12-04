@@ -19,26 +19,27 @@ export async function UnmappedTypesAlert({
   if (!types.length) return null;
   const t = await getTranslations("unmappedTypes");
   return (
-    <div
-      role="alert"
-      className="rounded-lg border border-warning/40 bg-warning/10 p-4 text-warn-strong"
-    >
+    <div role="alert" className="rounded-box bg-card p-3.5 text-card-foreground tab:p-[1.125rem]">
       <div className="flex items-start gap-3">
-        <AlertTriangle className="mt-0.5 size-5 shrink-0" />
+        <AlertTriangle className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
         <div className="min-w-0 space-y-2">
-          <p className="font-medium">{t("title", { count: types.length })}</p>
-          {owner ? <p className="text-sm font-medium">{t("owner", { email: owner })}</p> : null}
-          <p className="text-sm opacity-90">{t(owner ? "ownerDescription" : "description")}</p>
-          <ul className="space-y-1.5 text-sm">
+          <p className="text-body font-medium">{t("title", { count: types.length })}</p>
+          {owner ? (
+            <p className="text-body-sm font-medium">{t("owner", { email: owner })}</p>
+          ) : null}
+          <p className="text-body-sm text-muted-foreground">
+            {t(owner ? "ownerDescription" : "description")}
+          </p>
+          <ul className="space-y-1.5 text-body-sm">
             {types.map((x) => (
               <li key={`${x.code}:${x.eventType ?? x.message}`}>
                 <span className="font-mono font-medium">{x.eventType ?? t("unparseable")}</span>{" "}
-                <span className="opacity-70">× {x.count}</span>
+                <span className="text-muted-foreground">× {x.count}</span>
                 <details className="mt-0.5">
-                  <summary className="cursor-pointer text-xs opacity-70 hover:opacity-100">
+                  <summary className="flex min-h-hit cursor-pointer items-center text-body-sm text-muted-foreground hover:text-foreground">
                     {t("debug")}
                   </summary>
-                  <pre className="mt-1 overflow-x-auto rounded bg-black/5 p-2 text-xs dark:bg-white/5">
+                  <pre className="mt-1 overflow-x-auto rounded-tile bg-muted p-2 text-body-sm">
                     {JSON.stringify(
                       { code: x.code, message: x.message, lastSeen: x.lastSeen, sample: x.sample },
                       null,
