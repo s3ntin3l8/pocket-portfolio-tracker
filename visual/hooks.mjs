@@ -25,7 +25,16 @@ const SCENE_SETTINGS = {
   "assistant-history-saved": { assistantSaveHistory: true },
   "assistant-attachment": { assistantAttachments: true },
   "settings-assistant-attachments": { assistantAttachments: true },
+  // No CAD rates are seeded: the Trade Republic depot's euro rows have no exchange rate.
+  "holdings-fx-missing": { displayCurrency: "CAD" },
 };
+
+// The Holdings empty state needs a depot with nothing in it, which the seed does not have (adding
+// one would change every scene's scope picker). This scene creates it through the API and selects
+// it with the `pf` cookie (its id is random); every other scene deletes it first, so no scene
+// depends on the order the scenes ran in. The scene is `"serial": true` so nothing renders beside it.
+const EMPTY_DEPOT = "Empty depot";
+const EMPTY_DEPOT_SCENES = new Set(["holdings-empty"]);
 
 // Scenes have no upload step, so the paperclip's file chooser is answered here: the scene clicks it,
 // this hands the chooser a tiny PNG. The scripted chat provider ignores the bytes.
@@ -100,6 +109,28 @@ export async function beforeScene({ context, page, scene, cfg, host }) {
     const echoed = body[key];
     if (String(echoed) !== String(value))
       throw new Error(`setting ${key} to ${value} did not stick (API answered ${echoed})`);
+  }
+
+  const listed = await page.request.fetch(`${origin}/api/backend/portfolios`);
+  if (!listed.ok()) throw new Error(`GET /portfolios failed with HTTP ${listed.status()}`);
+  let empty = (await listed.json()).find((p) => p.name === EMPTY_DEPOT);
+  if (EMPTY_DEPOT_SCENES.has(scene.name)) {
+    if (!empty) {
+      const res = await page.request.fetch(`${origin}/api/backend/portfolios`, {
+        method: "POST",
+        data: { name: EMPTY_DEPOT, baseCurrency: "EUR", country: "DE" },
+      });
+      if (!res.ok()) throw new Error(`POST /portfolios failed with HTTP ${res.status()}`);
+      empty = await res.json();
+    }
+    await context.addCookies([{ name: "pf", value: empty.id, url: origin, sameSite: "Lax" }]);
+  } else if (empty) {
+    const res = await page.request.fetch(`${origin}/api/backend/portfolios/${empty.id}`, {
+      method: "DELETE",
+    });
+    // A scene beside this one may have deleted it already.
+    if (!res.ok() && res.status() !== 404)
+      throw new Error(`DELETE /portfolios failed with HTTP ${res.status()}`);
   }
 
   if (FILE_CHOOSER_SCENES.has(scene.name)) {

@@ -1,5 +1,6 @@
 import { HoldingsMap } from "@/components/holdings-map/holdings-map";
 import { buildMapData } from "@/components/holdings-map/model";
+import type { HoldingsScopeLayout } from "@/lib/holdings-scope-layout";
 import { loadAccountHolders, loadNetWorth, loadPreferences } from "@/lib/server-api";
 import { getSelectedPortfolioId, listPortfoliosCached } from "@/lib/server-api/_shared";
 
@@ -14,8 +15,11 @@ import { getSelectedPortfolioId, listPortfoliosCached } from "@/lib/server-api/_
  */
 export async function HoldingsMapSlot({
   costBasis,
+  layout,
 }: {
   costBasis?: "purchase_price" | "total_paid";
+  /** The scope's map decisions (`holdingsScopeLayout`); without them, the household's. */
+  layout?: Pick<HoldingsScopeLayout, "mapViews" | "slimMap" | "depotCodes">;
 } = {}) {
   const basis = costBasis ?? (await loadPreferences())?.costBasisMode ?? "purchase_price";
   const [netWorth, holders, portfolios, selectedId] = await Promise.all([
@@ -30,5 +34,13 @@ export async function HoldingsMapSlot({
   if (data.positions.length === 0) return null;
   // Keyed on the depots in scope: a scope change (a search-param navigation keeps this mounted)
   // starts the map afresh instead of keeping a zoom or pin from the previous scope.
-  return <HoldingsMap key={data.depots.map((d) => d.id).join(",")} data={data} />;
+  return (
+    <HoldingsMap
+      key={data.depots.map((d) => d.id).join(",")}
+      data={data}
+      views={layout?.mapViews}
+      slim={layout?.slimMap}
+      depotCodes={layout?.depotCodes}
+    />
+  );
 }

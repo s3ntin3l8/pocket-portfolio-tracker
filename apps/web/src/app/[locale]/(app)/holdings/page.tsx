@@ -3,7 +3,7 @@ import { DataState } from "@/components/data-state";
 import { retryAfterOf } from "@/lib/data-status";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { redirect } from "@/i18n/navigation";
-import { Layers, Plus } from "lucide-react";
+import { FileUp, Layers, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/empty-state";
 import { ExportCsvButton } from "@/components/export-csv-button";
@@ -13,7 +13,10 @@ import { PositionsList } from "@/components/holdings/positions-list";
 import { HoldingsMapSlot } from "@/components/holdings/holdings-map-slot";
 import { HouseholdTotalBox } from "@/components/holdings/household-total-box";
 import { PeopleBox } from "@/components/holdings/people-box";
-import { RankedDepotsBox } from "@/components/holdings/ranked-depots-box";
+import { DepotOwnerLine, RankedDepotsBox } from "@/components/holdings/ranked-depots-box";
+import { RankedPositionsBox } from "@/components/holdings/ranked-positions";
+import { DepotCode } from "@/components/depot-code";
+import { ScopeLink } from "@/components/scope-link";
 import { ShareListBox, type ShareListRow } from "@/components/holdings/share-list-box";
 import { BentoBox } from "@/components/holdings/bento-box";
 import { AttentionAnomalyRows, AttentionRow } from "@/components/holdings/needs-attention";
@@ -29,6 +32,7 @@ import { collectFxMissing } from "@/lib/fx-missing";
 import { trRenewState } from "@/lib/tr-renew";
 import { buildHoldingsBento, unmeasuredCounts } from "@/lib/holdings-bento";
 import { BENTO_CONTAINER, BENTO_GRID, bentoPlacement } from "@/lib/holdings-bento-layout";
+import { holdingsScopeLayout, multiRow } from "@/lib/holdings-scope-layout";
 import { HOLDINGS_EXPORT_HEADERS, positionsExportRows } from "@/lib/holdings-export";
 import {
   loadHoldings,
@@ -45,6 +49,8 @@ import {
   resolveEffectiveScope,
 } from "@/lib/server-api/_shared";
 import { PageHeader } from "@/components/page-header";
+import Decimal from "decimal.js";
+import { formatDateTime, formatMoney } from "@/lib/utils";
 
 const CLASS_TABS = [
   "all",
@@ -75,6 +81,7 @@ export default async function HoldingsPage({
   const t = await getTranslations("Holdings");
   const te = await getTranslations("Empty");
   const tf = await getTranslations("PortfolioForm");
+  const ti = await getTranslations("Import");
 
   // `?portfolio=<id>` was the Holdings page's own drill-in parameter. It overrode ONLY the
   // positions table while the hero chart, the allocation donut and the sidebar net worth
@@ -195,7 +202,16 @@ export default async function HoldingsPage({
                 }
               />
             ) : (
-              <AddTransactionMenu autoOpenFromParams={false} isAdmin={isAdmin} />
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <AddTransactionMenu autoOpenFromParams={false} isAdmin={isAdmin} />
+                {/* The shell's add menu opens its import step on `?entry=import`. */}
+                <Button variant="outline" asChild>
+                  <ScopeLink href="/holdings?entry=import">
+                    <FileUp className="size-4" />
+                    {ti("menu.import")}
+                  </ScopeLink>
+                </Button>
+              </div>
             )
           }
         />
@@ -246,8 +262,19 @@ export default async function HoldingsPage({
       className="shrink-0"
     />
   );
-  const household = effectiveScope.kind === "all";
-  const renew = trRenewState(trConnection);
+  // Every scope-dependent choice (right panel, People, map grouping, slim map, depot codes) is
+  // one pure decision over what the scope shows.
+  const layout = holdingsScopeLayout({
+    scope: effectiveScope.kind,
+    depots: bento.depots.length,
+    positions: bento.depots.reduce((n, d) => n + d.rows.length, 0),
+    people: bento.people.length,
+  });
+  const depot = layout.kind === "depot" ? (bento.depots[0] ?? null) : null;
+  // An expired broker login is this page's concern only when its depot is in the scope.
+  const trRenew = trRenewState(trConnection);
+  const renew =
+    trRenew && bento.depots.some((d) => d.portfolioId === trRenew.portfolioId) ? trRenew : null;
   const renewPortfolioId = renew?.portfolioId ?? null;
 
   // Rows valued at cost or without any FX-converted figure: no measured gain. Counted on the
@@ -278,14 +305,59 @@ export default async function HoldingsPage({
       rows: shareRows(allocation?.byAssetClass, (k) => tc(k), unmeasured.atCostByClass),
     },
     { title: ta("regions"), rows: shareRows(allocation?.byRegion, (k) => tr(k)) },
-  ].filter((l) => l.rows.length > 1);
-  const showRanked = bento.depots.length > 1;
-  const showPeople = bento.people.length > 1;
+  ];
+  const shownShareLists = multiRow(shareLists);
+  const showRanked = layout.rightPanel !== null;
+  const showPeople = layout.people && bento.people.length > 1;
   const place = bentoPlacement({
     ranked: showRanked,
     people: showPeople,
-    shareLists: shareLists.length,
+    shareLists: shownShareLists.length,
   });
+
+  // The Total box names what it totals: the household, one person, or one depot.
+  const tDepot = await getTranslations("DepotCode");
+  const personName = bento.people[0]?.name ?? tDepot("noOwner");
+  const depotCash = depot?.rows
+    .filter((r) => r.kind === "cash")
+    .reduce((sum, r) => (r.kind === "cash" ? sum.plus(r.value) : sum), new Decimal(0));
+  const depotSyncedAt =
+    depot && trConnection?.portfolioId === depot.portfolioId ? trConnection.lastSyncAt : null;
+  const totalBox =
+    layout.kind === "depot" && depot
+      ? {
+          title: ta("depotTotal"),
+          subject: (
+            <>
+              {depot.code && <DepotCode code={depot.code} />}
+              <span className="truncate">{depot.name}</span>
+            </>
+          ),
+          subline: <DepotOwnerLine depot={depot} />,
+          facts: [
+            { label: ta("positions"), value: String(depot.positionCount) },
+            {
+              label: t("cash"),
+              value:
+                depotCash && !depotCash.isZero()
+                  ? formatMoney(depotCash.toNumber(), currency, locale)
+                  : "—",
+            },
+            ...(depotSyncedAt
+              ? [{ label: ta("lastSync"), value: formatDateTime(depotSyncedAt, locale) }]
+              : []),
+          ],
+        }
+      : layout.kind === "person"
+        ? {
+            title: ta("personTotal"),
+            subject: <span className="truncate">{personName}</span>,
+            subline: ta("personCounts", {
+              depots: bento.depots.length,
+              positions: bento.positionCount,
+            }),
+          }
+        : { title: ta("householdTotal") };
 
   const atCostCount = unmeasured.atCost;
   const noFxCount = unmeasured.noFx;
@@ -320,10 +392,10 @@ export default async function HoldingsPage({
           {summary && (
             <HouseholdTotalBox
               summary={summary}
-              title={household ? ta("householdTotal") : ta("total")}
+              {...totalBox}
               countries={bento.countries}
               counts={
-                household
+                layout.kind === "household"
                   ? {
                       people: bento.people.length,
                       depots: bento.depots.length,
@@ -367,14 +439,18 @@ export default async function HoldingsPage({
           </BentoBox>
 
           <div className={place.map}>
-            <HoldingsMapSlot costBasis={costBasis} />
+            <HoldingsMapSlot costBasis={costBasis} layout={layout} />
           </div>
 
-          {showRanked && (
+          {layout.rightPanel === "positions" && depot && (
+            <RankedPositionsBox rows={depot.rows} currency={currency} className={place.ranked} />
+          )}
+          {(layout.rightPanel === "depots" || layout.rightPanel === "depots-nested") && (
             <RankedDepotsBox
               depots={bento.depots}
               currency={currency}
               needsRenewPortfolioId={renewPortfolioId}
+              nested={layout.rightPanel === "depots-nested"}
               className={place.ranked}
             />
           )}
@@ -399,7 +475,7 @@ export default async function HoldingsPage({
             <PeopleBox people={bento.people} currency={currency} className={place.people} />
           )}
 
-          {shareLists.map((l, i) => (
+          {shownShareLists.map((l, i) => (
             <ShareListBox
               key={l.title}
               title={l.title}
