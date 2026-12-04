@@ -93,6 +93,34 @@ describe("seedDemo — admin bootstrap", () => {
       "Interactive Brokers": "DE",
     });
   }, 30_000);
+
+  it("gives the demo's people and depots the same ids on every seed, so depot codes are stable", async () => {
+    await ensureDb();
+    const db = getDb();
+    const ids = async () => {
+      const [user] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, "seed-demo-admin-test@example.com"));
+      const pfs = await db
+        .select({ id: portfolios.id, holder: portfolios.accountHolderId, name: portfolios.name })
+        .from(portfolios)
+        .where(eq(portfolios.userId, user.id))
+        .orderBy(asc(portfolios.name));
+      return pfs;
+    };
+    await seedDemo();
+    const first = await ids();
+    await seedDemo();
+    const second = await ids();
+    expect(first).toHaveLength(7);
+    expect(second).toEqual(first);
+    // Still UUIDs, and every portfolio points at a re-keyed holder.
+    for (const p of first) {
+      expect(p.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+      expect(p.holder).toMatch(/^[0-9a-f]{8}-/);
+    }
+  }, 60_000);
 });
 
 describe("seedDemo — snapshot history anchored to the live valuation (#989)", () => {

@@ -27,6 +27,21 @@ describe("onboarding sits on the design system", () => {
   });
 });
 
+describe("the brand surfaces are flat and neutral (DESIGN.md)", () => {
+  // Onboarding's brand panel and mobile intro, and the landing hero: no glows, gradients,
+  // ambient motion, blurred glass, floating shadows, inline styles or literal colours.
+  const files = [
+    ...sources(ROOT).filter((f) => /\.tsx?$/.test(f)),
+    join(__dirname, "../src/components/landing.tsx"),
+  ];
+  const banned =
+    /bg-glow|radial-gradient|linear-gradient|animate-(drift|sway|floaty)|\bblur-|backdrop-blur|shadow-float|#(?:[0-9a-fA-F]{3}){1,2}\b|rgba?\(|style=\{\{/;
+
+  it.each(files.map((f) => [f.split("/src/")[1], f]))("%s", (_name, file) => {
+    expect(readFileSync(file, "utf8")).not.toMatch(banned);
+  });
+});
+
 describe("choiceCardClass", () => {
   it("highlights the selected card with the primary border", () => {
     expect(choiceCardClass(true)).toContain("border-primary");

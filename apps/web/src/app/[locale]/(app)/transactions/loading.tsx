@@ -1,41 +1,32 @@
-import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
+/** Activity's loading shape: title, the summary (one box from 672px, the strip below), the list box. */
 export default function Loading() {
   return (
     <div className="space-y-5">
-      <div className="space-y-1">
-        <div className="flex items-center justify-between gap-3">
-          <Skeleton className="h-7 w-1/3" />
-          <Skeleton className="size-9 rounded-md" />
-        </div>
-        <Skeleton className="h-4 w-1/4" />
-      </div>
-      <Card>
-        <div className="space-y-3 p-6">
-          <div className="flex gap-4">
-            <Skeleton className="h-4 w-20" />
-            <Skeleton className="h-4 w-20" />
-            <Skeleton className="h-4 w-24" />
-            <Skeleton className="h-4 w-16" />
-            <Skeleton className="h-4 w-20" />
-            <Skeleton className="h-4 w-16" />
-            <Skeleton className="h-4 w-28 ml-auto" />
+      <Skeleton className="h-7 w-1/3" />
+      <div className="space-y-3">
+        <Skeleton className="hidden h-44 rounded-box @2xl:block @6xl:h-32" />
+        <Skeleton className="h-24 rounded-box @2xl:hidden" />
+        <div className="space-y-3 rounded-box bg-card p-3.5 @2xl:p-[1.15rem]">
+          <div className="flex flex-wrap gap-2">
+            <Skeleton className="h-hit w-40 rounded-pill" />
+            <Skeleton className="h-hit w-28 rounded-pill" />
+            <Skeleton className="h-hit flex-1 rounded-pill @2xl:ml-auto @2xl:w-64 @2xl:flex-none" />
           </div>
-          {Array.from({ length: 12 }).map((_, i) => (
-            <div key={i} className="flex gap-4">
-              <Skeleton className="h-5 w-20" />
-              <Skeleton className="h-5 w-16" />
-              <Skeleton className="h-5 w-20" />
-              <Skeleton className="h-5 w-24" />
-              <Skeleton className="h-5 w-16" />
-              <Skeleton className="h-5 w-16" />
-              <Skeleton className="h-5 w-16" />
-              <Skeleton className="h-5 w-20 ml-auto" />
+          <Skeleton className="h-10 rounded-tile" />
+          {Array.from({ length: 10 }).map((_, i) => (
+            <div key={i} className="flex items-center gap-3">
+              <Skeleton className="size-9 rounded-tile" />
+              <div className="flex-1 space-y-1.5">
+                <Skeleton className="h-4 w-1/2" />
+                <Skeleton className="h-3 w-1/3" />
+              </div>
+              <Skeleton className="h-4 w-20" />
             </div>
           ))}
         </div>
-      </Card>
+      </div>
     </div>
   );
 }

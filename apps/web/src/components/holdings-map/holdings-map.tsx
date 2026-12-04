@@ -280,7 +280,7 @@ export function HoldingsMap({
       ref={rootRef}
       aria-labelledby="holdings-map-title"
       onKeyDown={onRootKeyDown}
-      className="@container/map grid grid-cols-[minmax(0,1fr)] gap-3 rounded-box bg-card p-3.5 [overflow-anchor:none] tab:p-4.5"
+      className="@container/map grid h-full grid-cols-[minmax(0,1fr)] content-start gap-3 rounded-box bg-card p-3.5 [overflow-anchor:none] tab:p-[1.125rem]"
       translate="no"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -313,7 +313,11 @@ export function HoldingsMap({
           onPointerLeave={() => setPreview(null)}
           className={cn(
             "relative w-full overflow-hidden",
-            slim ? "h-40" : "h-[34rem] tab:h-[30rem] desk:h-[36rem]",
+            // The bento's sizes for the map (DESIGN.md Layout): tall on a phone, by width on a
+            // tablet, and by the window's height once the page column is a desktop grid.
+            slim
+              ? "h-40"
+              : "h-[clamp(34rem,160vw,41rem)] tab:h-[clamp(26rem,58vw,44rem)] @min-[72rem]/bento:h-[max(24rem,min(calc(100vh-31rem),38rem))]",
           )}
         >
           {geometry.map((g) => {

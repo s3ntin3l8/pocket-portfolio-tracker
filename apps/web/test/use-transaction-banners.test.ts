@@ -46,15 +46,35 @@ describe("useTransactionBanners", () => {
       expect(result.current.allBanner!.mix.length).toBeGreaterThan(0);
     });
 
-    it("builds tiles from summary totals and leaves mix empty", () => {
+    it("builds tiles and the cash-flow mix from the summary totals, in exact amounts", () => {
       const summary = { totalInvested: "50000", totalProceeds: "30000", totalIncome: "5000" };
       const { result } = renderHook(() =>
         useTransactionBanners("all", summary, rows, "EUR", "de", tBanner, undefined),
       );
       const b = result.current.allBanner!;
-      expect(b.mix.length).toBe(0);
       expect(b.tiles.length).toBe(3);
-      expect(b.tiles[0].value).toContain("50.000");
+      // Exact, not compact (DESIGN.md "The Compact Money Rule": compact is for the map only).
+      expect(b.tiles[0].value).toContain("50.000,00");
+      expect(b.mix.map((m) => m.amount)).toEqual([50000, 30000, 5000]);
+      expect(b.mix.map((m) => m.label)).toEqual(["banner:buys", "banner:sells", "banner:income"]);
+    });
+
+    it("leaves a zero or negative total out of the mix, decided on the decimal string", () => {
+      const summary = { totalInvested: "50000", totalProceeds: "0.00", totalIncome: "-12.5" };
+      const { result } = renderHook(() =>
+        useTransactionBanners("all", summary, rows, "EUR", "de", tBanner, undefined),
+      );
+      expect(result.current.allBanner!.mix.map((m) => m.label)).toEqual(["banner:buys"]);
+      // The tiles still show every total, zero included.
+      expect(result.current.allBanner!.tiles[1].value).toContain("0,00");
+    });
+
+    it("leaves a null summary total out of the mix", () => {
+      const summary = { totalInvested: "50000", totalProceeds: null, totalIncome: "5000" };
+      const { result } = renderHook(() =>
+        useTransactionBanners("all", summary, rows, "EUR", "de", tBanner, undefined),
+      );
+      expect(result.current.allBanner!.mix.map((m) => m.amount)).toEqual([50000, 5000]);
     });
 
     it("labels the summary Income tile with its definition (audit G2)", () => {
@@ -96,6 +116,25 @@ describe("useTransactionBanners", () => {
         useTransactionBanners("income", null, rows, "IDR", "en", tBanner),
       );
       expect(result.current.incomeBanner).not.toBeNull();
+    });
+
+    it("has no server headline without a summary (the holder scope's rows are complete)", () => {
+      const { result } = renderHook(() =>
+        useTransactionBanners("income", null, rows, "IDR", "en", tBanner),
+      );
+      expect(result.current.incomeBanner!.headline).toBeUndefined();
+    });
+
+    it("heads with the server's filter-wide income total, not the loaded page", () => {
+      const summary = { totalInvested: "0", totalProceeds: "0", totalIncome: "5000" };
+      const { result } = renderHook(() =>
+        useTransactionBanners("income", summary, rows, "EUR", "de", tBanner, "2025"),
+      );
+      expect(result.current.incomeBanner!.headline).toEqual({
+        label: "2025",
+        value: expect.stringContaining("5.000,00"),
+        basis: "banner:incomeBasis",
+      });
     });
 
     it("returns null when mode is not income", () => {

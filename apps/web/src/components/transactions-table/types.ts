@@ -1,4 +1,3 @@
-import { tintStyle } from "@/lib/tint";
 import {
   ScanLine,
   FileSpreadsheet,
@@ -33,57 +32,34 @@ export const SOURCE_ICON: Record<string, LucideIcon> = {
   ibkr: Landmark,
 };
 
-export const TYPE_ICON: Record<
-  string,
-  { icon: LucideIcon; tone: "success" | "destructive" | "warning" | "violet" | "teal" }
-> = {
-  buy: { icon: ArrowDownToLine, tone: "success" },
-  savings_plan: { icon: ArrowDownToLine, tone: "success" },
-  sell: { icon: ArrowUpFromLine, tone: "destructive" },
-  dividend: { icon: Coins, tone: "warning" },
-  coupon: { icon: Coins, tone: "warning" },
-  deposit: { icon: ArrowDownCircle, tone: "success" },
-  interest: { icon: ArrowDownCircle, tone: "success" },
-  bonus_cash: { icon: ArrowDownCircle, tone: "success" },
-  loan_drawdown: { icon: ArrowDownCircle, tone: "success" },
-  withdrawal: { icon: ArrowUpCircle, tone: "destructive" },
-  fee: { icon: ArrowUpCircle, tone: "destructive" },
-  tax: { icon: ArrowUpCircle, tone: "destructive" },
-  loan_repayment: { icon: ArrowUpCircle, tone: "destructive" },
-  bonus: { icon: Gem, tone: "violet" },
-  rights: { icon: Gem, tone: "violet" },
-  split: { icon: Split, tone: "violet" },
-  transfer_in: { icon: ArrowRightLeft, tone: "teal" },
-  transfer_out: { icon: ArrowLeftRight, tone: "teal" },
-  merger: { icon: GitMerge, tone: "teal" },
-  adjustment: { icon: Scale, tone: "teal" },
+export const TYPE_ICON: Record<string, { icon: LucideIcon }> = {
+  buy: { icon: ArrowDownToLine },
+  savings_plan: { icon: ArrowDownToLine },
+  sell: { icon: ArrowUpFromLine },
+  dividend: { icon: Coins },
+  coupon: { icon: Coins },
+  deposit: { icon: ArrowDownCircle },
+  interest: { icon: ArrowDownCircle },
+  bonus_cash: { icon: ArrowDownCircle },
+  loan_drawdown: { icon: ArrowDownCircle },
+  withdrawal: { icon: ArrowUpCircle },
+  fee: { icon: ArrowUpCircle },
+  tax: { icon: ArrowUpCircle },
+  loan_repayment: { icon: ArrowUpCircle },
+  bonus: { icon: Gem },
+  rights: { icon: Gem },
+  split: { icon: Split },
+  transfer_in: { icon: ArrowRightLeft },
+  transfer_out: { icon: ArrowLeftRight },
+  merger: { icon: GitMerge },
+  adjustment: { icon: Scale },
 };
 
-export const KIND_ICON: Record<
-  string,
-  { icon: LucideIcon; tone: "success" | "destructive" | "warning" | "violet" | "teal" }
-> = {
-  saveback: { icon: Gift, tone: "violet" },
-  roundup: { icon: PiggyBank, tone: "success" },
-  crypto_bonus: { icon: Sparkles, tone: "violet" },
-  reinvestment: { icon: RefreshCw, tone: "success" },
-};
-
-export const TYPE_TONE_CLASSES = {
-  success: "bg-success/10 text-success-strong",
-  destructive: "bg-destructive/10 text-destructive-strong",
-  warning: "bg-warning/10 text-warn-strong",
-  violet: "bg-violet/15 text-violet",
-  teal: "bg-chart-3/15 text-chart-3",
-} as const;
-
-export const SRC_TONES: Record<string, React.CSSProperties> = {
-  csv: tintStyle("teal"),
-  pdf: tintStyle("destructive"),
-  screenshot: tintStyle("violet"),
-  pytr: tintStyle("teal"),
-  ibkr: tintStyle("teal"),
-  manual: { background: "var(--border)", color: "var(--text-mute)" },
+export const KIND_ICON: Record<string, { icon: LucideIcon }> = {
+  saveback: { icon: Gift },
+  roundup: { icon: PiggyBank },
+  crypto_bonus: { icon: Sparkles },
+  reinvestment: { icon: RefreshCw },
 };
 
 export function sourceTypesFor(tx: TxRow): string[] {

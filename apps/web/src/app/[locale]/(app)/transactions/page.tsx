@@ -258,7 +258,7 @@ export default async function TransactionsPage({
         rows={exportRows}
         label={t("exportCsv")}
         iconOnly
-        className="shrink-0 md:size-8"
+        className="shrink-0"
       />
       {singlePortfolio?.documentRetention && (
         <ExportDocumentsButton
@@ -266,7 +266,7 @@ export default async function TransactionsPage({
           portfolioName={singlePortfolio.name}
           label={t("exportDocuments")}
           iconOnly
-          className="shrink-0 md:size-8"
+          className="shrink-0"
         />
       )}
     </>

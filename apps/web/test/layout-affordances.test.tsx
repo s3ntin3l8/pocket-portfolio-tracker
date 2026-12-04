@@ -15,7 +15,6 @@ import {
   TABLE_VALUE_STRONG,
 } from "../src/components/ui/table";
 import { MobileView } from "../src/components/transactions-table/mobile";
-import { HoldingsTable } from "../src/components/holdings-table";
 import { TOOLBAR_FILTERS } from "../src/components/table-toolbar";
 import { authViaKey } from "../src/lib/auth-label";
 
@@ -102,10 +101,13 @@ describe("tables never clip silently (audit G5)", () => {
 });
 
 describe("list/table breakpoint and bottom-bar clearance (audit G5)", () => {
-  it("Activity's list switches to the table at lg, not md", () => {
+  it("Activity's list switches to the table by its own box width (1104px), not the window", () => {
     const { container } = wrap(
       <MobileView
-        dayGroups={[]}
+        rows={[]}
+        monthFmt={new Intl.DateTimeFormat("en", { month: "long", year: "numeric" })}
+        groupByMonth
+        showPortfolio={false}
         selectionMode={false}
         selected={new Set()}
         anomalyByTxId={new Map()}
@@ -121,15 +123,11 @@ describe("list/table breakpoint and bottom-bar clearance (audit G5)", () => {
       />,
     );
     const list = container.firstElementChild!;
-    expect(list.className).toContain("lg:hidden");
-  });
-
-  it("Holdings' list shows below lg; the six-column table only shows from lg", () => {
-    const { container } = wrap(<HoldingsTable rows={[]} currency="EUR" cash={{ EUR: "10" }} />);
-    expect(container.querySelector(".lg\\:hidden")).not.toBeNull();
-    const tableWrap = container.querySelector(".scroll-shadow-x")!.parentElement!;
-    expect(tableWrap.className).toContain("hidden");
-    expect(tableWrap.className).toContain("lg:block");
+    // A container query: the docked assistant narrows the page without changing the window.
+    expect(list.className).toContain("@min-[69rem]:hidden");
+    expect(src("src/components/transactions-table/desktop.tsx")).toContain(
+      "hidden @min-[69rem]:block",
+    );
   });
 
   it("the app shell's <main> reserves enough bottom padding to clear the bottom bar", () => {
@@ -212,7 +210,7 @@ describe("Table stickyHeader", () => {
   });
 
   it("is opted into by the Activity and Trades desktop tables", () => {
-    expect(src("src/components/transactions-table/desktop.tsx")).toContain("<Table stickyHeader");
+    expect(src("src/components/transactions-table/desktop.tsx")).toMatch(/<Table\s+stickyHeader/);
     expect(src("src/components/trades-table.tsx")).toContain("<Table stickyHeader");
   });
 });

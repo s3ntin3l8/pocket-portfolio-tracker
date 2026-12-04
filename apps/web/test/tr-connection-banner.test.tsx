@@ -28,6 +28,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn() }
 vi.mock("@/lib/api", () => ({ useApiClient: () => api }));
 
 import { TrConnectionBanner } from "../src/components/holdings/tr-connection-banner";
+import { trRenewState } from "../src/lib/tr-renew";
 
 const base: TrConnection = {
   status: "expired",
@@ -143,5 +144,28 @@ describe("TrConnectionBanner", () => {
   it("flags a failed sync with its own wording", () => {
     renderBanner({ ...base, status: "error" });
     expect(screen.getByText(/sync needs attention/)).toBeTruthy();
+  });
+
+  it.each(["row", "strip"] as const)("has the same text and Renew action as a %s", (variant) => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <TrConnectionBanner connection={base} variant={variant} className="extra" />
+      </NextIntlClientProvider>,
+    );
+    const status = screen.getByRole("status");
+    expect(status).toHaveClass("extra");
+    expect(status).toHaveTextContent("Trade Republic login expired.");
+    expect(screen.getByRole("button", { name: "Renew" })).toBeTruthy();
+  });
+});
+
+describe("trRenewState", () => {
+  it("is null when nothing needs renewing, and an abandoned renew reads as expired", () => {
+    expect(trRenewState(null)).toBeNull();
+    expect(trRenewState({ ...base, status: "connected" })).toBeNull();
+    expect(trRenewState(base)).toBe(base);
+    expect(trRenewState({ ...base, status: "awaiting_2fa", pairingMethod: null })?.status).toBe(
+      "expired",
+    );
   });
 });

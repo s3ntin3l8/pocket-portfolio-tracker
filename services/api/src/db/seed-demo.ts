@@ -26,6 +26,19 @@ import { valuePortfolio } from "../services/valuation.js";
 import { boundaryFlowsAt, fxAtFlowDates } from "../routes/transactions/shared/flows.js";
 
 /**
+ * A demo row's id, derived from the seed's own email and the row's name instead of a random
+ * UUID, so the same demo always gets the same ids. The web orders depots and their owners by id
+ * to assign depot codes (`apps/web/src/lib/holdings-map/depot-code.ts`): with random ids every
+ * fresh demo coloured them differently, and the visual check saw that as a change. Shaped as a
+ * version-4 UUID.
+ */
+function demoId(...parts: string[]): string {
+  const h = createHash("sha256").update(parts.join("\u0000")).digest("hex");
+  const variant = ((parseInt(h[16]!, 16) & 3) | 8).toString(16);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+/**
  * Rich demo dataset for the screenshot pipeline (see `visual/` at the repo root, and the plan doc `.claude/plans/can-we-make-some-distributed-seal.md`).
  * Distinct from `seed.ts` (a single near-empty admin user for a fresh dev DB) — this
  * seeds a full portfolio/transaction/price graph spanning every asset class so every
@@ -51,17 +64,6 @@ const DEMO_AUTH_SUB = SEED_PASSWORD ? `local|${SEED_EMAIL}` : "demo|pocket";
 // --- date/number helpers --------------------------------------------------
 
 const NOW = new Date();
-
-/**
- * A fixed id for a demo row, derived from the seed's email and a label: the same on every run,
- * so anything ordered by id (the depot code's owner and depot blocks) renders the same in every
- * screenshot, and distinct for two demo users seeded into one database.
- */
-function demoId(label: string): string {
-  const h = createHash("sha256").update(`${SEED_EMAIL}:${label}`).digest("hex");
-  const variant = ((parseInt(h[16]!, 16) & 0x3) | 0x8).toString(16);
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
-}
 
 /** `n` days before `NOW`, at a fixed intraday hour so ordering is stable. */
 function daysAgo(n: number, hour = 10): Date {
@@ -346,7 +348,6 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     .insert(accountHolders)
     .values([
       {
-        id: demoId("holder:self"),
         userId: user.id,
         // Deliberately generic/fictional — this name renders directly in captured
         // screenshots (e.g. the Tax screen's "{holder} — {year}" header), which land
@@ -362,7 +363,6 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         taxResidence: "DE",
       },
       {
-        id: demoId("holder:child"),
         userId: user.id,
         name: "Sample Child",
         type: "child",
@@ -370,6 +370,12 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       },
     ])
     .returning();
+  // Stable ids (see demoId): re-keyed before anything references them.
+  for (const holder of [self, child]) {
+    const id = demoId(SEED_EMAIL, "account-holder", holder.name);
+    await db.update(accountHolders).set({ id }).where(eq(accountHolders.id, holder.id));
+    holder.id = id;
+  }
 
   // --- Portfolios ------------------------------------------------------------
 
@@ -385,7 +391,6 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     .insert(portfolios)
     .values([
       {
-        id: demoId("portfolio:stockbit"),
         userId: user.id,
         name: "Stockbit — IDX Equities",
         baseCurrency: "IDR",
@@ -395,7 +400,6 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         cashCounted: false,
       },
       {
-        id: demoId("portfolio:tr"),
         userId: user.id,
         name: "Trade Republic",
         baseCurrency: "EUR",
@@ -407,7 +411,6 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         taxAllowanceAnnual: "1000",
       },
       {
-        id: demoId("portfolio:gold"),
         userId: user.id,
         name: "Pegadaian Gold",
         baseCurrency: "IDR",
@@ -417,7 +420,6 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         cashCounted: false,
       },
       {
-        id: demoId("portfolio:bibit"),
         userId: user.id,
         name: "Bibit Reksa Dana",
         baseCurrency: "IDR",
@@ -427,7 +429,6 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         cashCounted: false,
       },
       {
-        id: demoId("portfolio:dkb"),
         userId: user.id,
         name: "DKB Tagesgeld",
         baseCurrency: "EUR",
@@ -439,7 +440,6 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       },
       // The holdings map's busy depot: many US equities, so the map has a group of small cells.
       {
-        id: demoId("portfolio:ibkr"),
         userId: user.id,
         name: "Interactive Brokers",
         baseCurrency: "EUR",
@@ -451,7 +451,6 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       // The child's second depot (Germany), so grouping by person and the depot code have an
       // owner with depots in two countries, and the map has a small group in its own row.
       {
-        id: demoId("portfolio:tr-kid"),
         userId: user.id,
         name: "Trade Republic Kinderdepot",
         baseCurrency: "EUR",
@@ -462,6 +461,20 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       },
     ])
     .returning();
+  // Stable ids (see demoId): re-keyed before anything references them.
+  for (const p of [
+    idPortfolio,
+    trPortfolio,
+    goldPortfolio,
+    mfPortfolio,
+    cashPortfolio,
+    ibkrPortfolio,
+    kidPortfolio,
+  ]) {
+    const id = demoId(SEED_EMAIL, "portfolio", p.name);
+    await db.update(portfolios).set({ id }).where(eq(portfolios.id, p.id));
+    p.id = id;
+  }
 
   // An expired Trade Republic login bound to the TR depot, so Holdings shows the renew banner
   // (visual scene `holdings-tr-expired`). The credentials are placeholders: nothing decrypts

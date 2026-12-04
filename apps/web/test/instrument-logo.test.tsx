@@ -28,6 +28,17 @@ describe("InstrumentLogo", () => {
     expect(img?.getAttribute("src")).toContain("token=pk_test123");
   });
 
+  it("draws the logo greyscale in a rounded square (DESIGN.md: logos carry no colour)", () => {
+    const { container } = render(
+      <InstrumentLogo label="AAPL" symbol="AAPL" market="US" assetClass="equity" />,
+    );
+    const img = container.querySelector("img")!;
+    expect(img.className).toContain("grayscale");
+    const tile = img.parentElement!;
+    expect(tile.className).toContain("rounded-sm");
+    expect(tile.className).not.toContain("rounded-full");
+  });
+
   it("looks up a Xetra equity with the .DE suffix", () => {
     const { container } = render(
       <InstrumentLogo label="SAP" symbol="SAP" market="XETRA" assetClass="equity" />,
