@@ -1,5 +1,7 @@
 "use client";
 
+import { TEXT_HIT_AREA } from "@/lib/a11y";
+import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { MoreHorizontal, RefreshCw } from "lucide-react";
@@ -77,7 +79,9 @@ export function ConnectedCompactRow({
       </div>
       {details && (
         <details className="group text-body-sm">
-          <summary className="cursor-pointer text-body-sm text-muted-foreground">
+          <summary
+            className={cn(TEXT_HIT_AREA, "cursor-pointer text-body-sm text-muted-foreground")}
+          >
             {t("details")}
           </summary>
           <div className="mt-2 space-y-3">{details}</div>

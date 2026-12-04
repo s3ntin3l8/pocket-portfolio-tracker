@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import { DisposalTable } from "../src/components/tax/disposal-table";
@@ -13,7 +13,16 @@ import { InstrumentLotsTable } from "../src/components/instrument-lots-table";
 import { MobileIntro, type MobileSlideCopy } from "../src/components/onboarding/mobile-intro";
 import { BenchmarkSettingsForm } from "../src/components/settings-sections/benchmark-settings-form";
 import { GlobalSearch } from "../src/components/global-search";
-import { onActivateKey } from "../src/lib/a11y";
+import { ConnectedCompactRow } from "../src/components/broker/connected-compact-row";
+import { TrConnectFlow, type TrConnectClient } from "../src/components/tr-connect-flow";
+import { IbkrConnectFlow, type IbkrConnectClient } from "../src/components/ibkr-connect-flow";
+import {
+  RecordCorporateActionForm,
+  type RecordCorpActionClient,
+} from "../src/components/record-corporate-action-form";
+import { InstrumentPicker } from "../src/components/record-corporate-action/instrument-picker";
+import type { Instrument } from "@portfolio/api-client";
+import { onActivateKey, TEXT_HIT_AREA } from "../src/lib/a11y";
 import { signToneClass as signTone } from "../src/lib/tone";
 import type { TaxDisposalRow } from "../src/lib/server-api";
 
@@ -191,7 +200,7 @@ function expectTablesNamed(container: HTMLElement) {
 }
 
 describe("target size (WCAG 2.5.8)", () => {
-  it("gives every onboarding slide dot a 24x24 hit area", () => {
+  it("gives every onboarding slide dot a 44x44 hit area", () => {
     const slides: MobileSlideCopy[] = [
       { h: "Net worth", s: "One number", kind: "card", bullets: [] },
       { h: "Holders", s: "Everyone", kind: "glyph", bullets: [] },
@@ -218,11 +227,7 @@ describe("target size (WCAG 2.5.8)", () => {
     );
     const dots = screen.getAllByRole("button", { name: /go to slide/i });
     expect(dots).toHaveLength(slides.length);
-    for (const dot of dots) {
-      const box = declaredBoxPx(dot);
-      expect(box.width).toBeGreaterThanOrEqual(24);
-      expect(box.height).toBeGreaterThanOrEqual(24);
-    }
+    for (const dot of dots) expectHit(dot);
   });
 
   it("gives the remove-benchmark button a 24x24 hit area", () => {
@@ -238,6 +243,165 @@ describe("target size (WCAG 2.5.8)", () => {
     const box = declaredBoxPx(remove);
     expect(box.width).toBeGreaterThanOrEqual(24);
     expect(box.height).toBeGreaterThanOrEqual(24);
+  });
+});
+
+/** DESIGN.md: every interactive control is at least 44px tall, on desktop too (#1379). */
+/**
+ * A one-line `text-body-sm` (19px line) control whose hit area is an invisible `::before`
+ * extending `before:-inset-y-[Npx]` above and below it (`TEXT_HIT_AREA`): 19 + 2N px tall.
+ */
+function expectTextHit(el: Element) {
+  for (const c of TEXT_HIT_AREA.split(" ")) expect(el).toHaveClass(c);
+  expect(el).toHaveClass("text-body-sm");
+  const inset = /before:-inset-y-\[(\d+)px\]/.exec(TEXT_HIT_AREA);
+  expect(19 + 2 * Number(inset?.[1] ?? 0)).toBeGreaterThanOrEqual(44);
+}
+
+function expectHit(el: Element, axes: ("height" | "width")[] = ["height", "width"]) {
+  const box = declaredBoxPx(el);
+  for (const axis of axes) expect(box[axis] ?? 0).toBeGreaterThanOrEqual(44);
+}
+
+const SEARCH_HIT: Instrument = {
+  id: "i1",
+  isin: null,
+  wkn: null,
+  symbol: "ACME",
+  market: "XETRA",
+  assetClass: "etf",
+  unit: "shares",
+  currency: "EUR",
+  name: "Acme World",
+};
+
+describe("44px hit areas (#1379)", () => {
+  // Full-width rows and text buttons: the height is the hit area; the width is the row or label.
+  const tall = ["height"] as ("height" | "width")[];
+
+  it("gives the compact broker row's Details summary a 44px hit area", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ConnectedCompactRow
+          lastSyncAt={null}
+          syncLabel="Sync now"
+          onSync={() => {}}
+          busy={false}
+          menuItems={[]}
+          details={<p>details</p>}
+        />
+      </NextIntlClientProvider>,
+    );
+    const summary = screen.getByText(messages.BrokerConnection.details);
+    expect(summary.tagName).toBe("SUMMARY");
+    expectTextHit(summary);
+  });
+
+  it("gives the Trade Republic text buttons a 44px hit area", () => {
+    const client = {} as TrConnectClient;
+    const base = {
+      portfolioId: null,
+      lastSyncAt: null,
+      lastError: null,
+      lastReconciliation: null,
+      syncing: false,
+    };
+    const { unmount } = render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <TrConnectFlow
+          client={client}
+          portfolioId="p1"
+          cashCounted={false}
+          initial={{ ...base, status: "disconnected" }}
+        />
+      </NextIntlClientProvider>,
+    );
+    expectTextHit(screen.getByRole("button", { name: messages.TradeRepublic.advanced }));
+    unmount();
+
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <TrConnectFlow
+          client={client}
+          portfolioId="p1"
+          cashCounted={false}
+          initial={{ ...base, portfolioId: "p1", status: "connected" }}
+        />
+      </NextIntlClientProvider>,
+    );
+    expectTextHit(screen.getByRole("button", { name: messages.TradeRepublic.reprocess.action }));
+    expectTextHit(screen.getByRole("button", { name: messages.TradeRepublic.reimport.action }));
+  });
+
+  it("gives the Interactive Brokers re-import text button a 44px hit area", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <IbkrConnectFlow
+          client={{} as IbkrConnectClient}
+          portfolioId="p1"
+          initial={{
+            status: "connected",
+            portfolioId: "p1",
+            flexAccountId: null,
+            lastSyncAt: null,
+            lastError: null,
+            lastReconciliation: null,
+            syncing: false,
+          }}
+        />
+      </NextIntlClientProvider>,
+    );
+    expectTextHit(
+      screen.getByRole("button", { name: messages.InteractiveBrokers.reimport.action }),
+    );
+  });
+
+  it("gives the corporate-action search result rows a 44px hit area", async () => {
+    const client: RecordCorpActionClient = {
+      searchInstruments: vi.fn(async () => [SEARCH_HIT]),
+      lookupInstruments: vi.fn(async () => [
+        {
+          symbol: "NEWCO",
+          name: "Newco",
+          market: "XETRA",
+          assetClass: "equity",
+          currency: "EUR",
+          source: "test",
+        },
+      ]),
+      createCorporateAction: vi.fn(),
+      createMerger: vi.fn(),
+    } as unknown as RecordCorpActionClient;
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <RecordCorporateActionForm
+          client={client}
+          onPortfolioChange={() => {}}
+          onSuccess={() => {}}
+          isAdmin
+        />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.change(screen.getByLabelText(messages.CorpAction.search), {
+      target: { value: "acme" },
+    });
+    expectHit(await screen.findByRole("button", { name: /ACME/ }), tall);
+    expectHit(await screen.findByRole("button", { name: /NEWCO/ }, { timeout: 3000 }), tall);
+  });
+
+  it("gives the instrument picker's result rows a 44px hit area", async () => {
+    render(
+      <InstrumentPicker
+        label="From"
+        placeholder="Search"
+        selected={null}
+        onSelect={() => {}}
+        search={async () => [SEARCH_HIT]}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "acme" } });
+    const list = await screen.findByRole("list");
+    expectHit(within(list).getByRole("button", { name: /ACME/ }), tall);
   });
 });
 

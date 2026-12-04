@@ -539,6 +539,26 @@
       "viewports": ["phone"]
     },
     {
+      "name": "activity-detail-sheet",
+      "path": "/en/transactions",
+      "tags": ["check", "audit"],
+      "steps": [
+        { "click": "[data-testid=activity-row] >> visible=true >> nth=0" },
+        { "waitFor": "role=dialog" }
+      ],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "activity-detail-sheet-id",
+      "path": "/id/transactions",
+      "tags": ["check", "audit"],
+      "steps": [
+        { "click": "[data-testid=activity-row] >> visible=true >> nth=0" },
+        { "waitFor": "role=dialog" }
+      ],
+      "viewports": ["phone"]
+    },
+    {
       "name": "instrument",
       "path": "/en/holdings",
       "tags": ["check", "audit"],

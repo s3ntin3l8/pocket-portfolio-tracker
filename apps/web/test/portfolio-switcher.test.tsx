@@ -36,7 +36,9 @@ function renderSwitcher(props: {
   );
 }
 
-const trigger = () => screen.getByRole("button", { name: messages.PortfolioSwitcher.label });
+// The trigger is named by its content: a hidden "Portfolio:" prefix plus the visible scope.
+const triggerName = new RegExp(`^${messages.PortfolioSwitcher.label}: `);
+const trigger = () => screen.getByRole("button", { name: triggerName });
 
 // Radix opens its dropdown on pointer/keyboard events, not a synthetic click; Enter on
 // the focused trigger is the most reliable opener under jsdom.
@@ -67,10 +69,10 @@ describe("PortfolioSwitcher", () => {
       selectedId: null,
     });
     // The single-portfolio scope indicator is non-interactive — no dropdown trigger.
-    expect(
-      screen.queryByRole("button", { name: messages.PortfolioSwitcher.label }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByText("Main")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: triggerName })).not.toBeInTheDocument();
+    expect(screen.getByTitle("Main")).toHaveTextContent(
+      `${messages.PortfolioSwitcher.label}: Main`,
+    );
   });
 
   it("shows the selected portfolio on the trigger, falling back to All", () => {
@@ -95,6 +97,21 @@ describe("PortfolioSwitcher", () => {
       </NextIntlClientProvider>,
     );
     expect(trigger()).toHaveTextContent("DKB");
+  });
+
+  it("names the trigger with its visible scope (WCAG 2.5.3 label in name)", () => {
+    renderSwitcher({
+      portfolios: [
+        { id: "p1", name: "Main", brokerage: null, accountHolder: null },
+        { id: "p2", name: "Euro", brokerage: "Trade Republic", accountHolder: null },
+      ],
+      selectedId: "p2",
+    });
+    const el = trigger();
+    // No aria-label: an author name that omits the visible text is what axe's
+    // label-content-name-mismatch flags; the content name always contains it.
+    expect(el).not.toHaveAttribute("aria-label");
+    expect(el).toHaveAccessibleName(`${messages.PortfolioSwitcher.label}: Euro · Trade Republic`);
   });
 
   it("lists an All option plus each portfolio, appending the brokerage", () => {

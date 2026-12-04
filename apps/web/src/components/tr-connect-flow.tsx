@@ -1,5 +1,7 @@
 "use client";
 
+import { TEXT_HIT_AREA } from "@/lib/a11y";
+import { cn } from "@/lib/utils";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -344,7 +346,7 @@ export function TrConnectFlow({
           </div>
           <button
             type="button"
-            className="text-body-sm text-muted-foreground underline"
+            className={cn(TEXT_HIT_AREA, "text-body-sm text-muted-foreground underline")}
             onClick={() => setShowAdvanced((v) => !v)}
           >
             {t("advanced")}
@@ -509,7 +511,7 @@ export function TrConnectFlow({
             ) : (
               <button
                 type="button"
-                className="text-body-sm text-muted-foreground underline"
+                className={cn(TEXT_HIT_AREA, "text-body-sm text-muted-foreground underline")}
                 onClick={reprocess}
                 disabled={busy}
               >
@@ -540,7 +542,7 @@ export function TrConnectFlow({
             ) : (
               <button
                 type="button"
-                className="text-body-sm text-muted-foreground underline"
+                className={cn(TEXT_HIT_AREA, "text-body-sm text-muted-foreground underline")}
                 onClick={() => setConfirmingReimport(true)}
               >
                 {t("reimport.action")}

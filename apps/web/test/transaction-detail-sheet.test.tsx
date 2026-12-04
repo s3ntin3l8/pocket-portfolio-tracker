@@ -281,6 +281,25 @@ describe("TransactionDetailSheet", () => {
     expect(screen.getByRole("button", { name: messages.Manage.delete.label })).toBeInTheDocument();
   });
 
+  it("#1392: wraps the footer row instead of letting two one-line labels overflow a phone", () => {
+    // jsdom has no layout: the classes are the contract. The row wraps, each button grows from its
+    // one-line label width (so a wrapped button takes the full row) and keeps the 44px pill.
+    const footer = (el: HTMLElement) => {
+      for (const c of ["grow", "basis-auto", "whitespace-nowrap", "min-h-hit"]) {
+        expect(el).toHaveClass(c);
+      }
+      expect(el).not.toHaveClass("flex-1");
+      expect(el.parentElement).toHaveClass("flex", "flex-wrap");
+    };
+    renderSheet({ onEdit: vi.fn() });
+    footer(screen.getByRole("button", { name: messages.Manage.edit }));
+    const del = screen.getByRole("button", { name: messages.Manage.delete.label });
+    footer(del);
+    fireEvent.click(del);
+    footer(screen.getByRole("button", { name: messages.Manage.delete.confirm }));
+    footer(screen.getByRole("button", { name: messages.Manage.delete.cancel }));
+  });
+
   it("does not render the sheet content when open=false", () => {
     // Radix Dialog unmounts hidden content, so type badge should not appear
     render(

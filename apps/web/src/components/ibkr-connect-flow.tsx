@@ -1,5 +1,7 @@
 "use client";
 
+import { TEXT_HIT_AREA } from "@/lib/a11y";
+import { cn } from "@/lib/utils";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -254,7 +256,7 @@ export function IbkrConnectFlow({
             ) : (
               <button
                 type="button"
-                className="text-body-sm text-muted-foreground underline"
+                className={cn(TEXT_HIT_AREA, "text-body-sm text-muted-foreground underline")}
                 onClick={() => setConfirmingReimport(true)}
               >
                 {t("reimport.action")}

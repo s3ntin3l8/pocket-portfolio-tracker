@@ -25,12 +25,13 @@ export default async function Loading() {
     shareLists: 2,
   });
   const box = "flex flex-col gap-3 rounded-box bg-card p-3.5 tab:p-[1.125rem]";
-  // A box heading (`text-body-sm` line) and `n` rows of the given height.
+  // A box heading (`text-body-sm` line, a <div>: Skeleton is a <div>, invalid in a <p>) and `n`
+  // rows of the given height.
   const rows = (n: number, row: string) => (
     <>
-      <p className="text-body-sm">
+      <div className="text-body-sm">
         <Skeleton className="inline-block h-3 w-1/3 align-middle" />
-      </p>
+      </div>
       {Array.from({ length: n }).map((_, i) => (
         <Skeleton key={i} className={cn("w-full", row)} />
       ))}
