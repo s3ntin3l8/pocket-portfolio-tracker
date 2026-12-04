@@ -116,6 +116,27 @@
       "target": "section:has-text(\"Realized gains · Abgeltungsteuer\")"
     },
     {
+      "name": "tax-fsa-depots",
+      "serial": true,
+      "path": "/en/tax",
+      "tags": ["check", "audit"],
+      "target": "section:has-text(\"FSA distribution across depots\")"
+    },
+    {
+      "name": "tax-income-depots",
+      "serial": true,
+      "path": "/en/tax",
+      "tags": ["check", "audit"],
+      "target": "section:has-text(\"Investment income · tax withheld\")"
+    },
+    {
+      "name": "tax-final-id-income",
+      "serial": true,
+      "path": "/en/tax",
+      "tags": ["check", "audit"],
+      "target": "section:has-text(\"Investment income · final tax by type\")"
+    },
+    {
       "name": "tax-final-id",
       "serial": true,
       "path": "/id/tax",

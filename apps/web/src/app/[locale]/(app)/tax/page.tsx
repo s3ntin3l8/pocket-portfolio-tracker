@@ -15,6 +15,7 @@ import { listPortfoliosCached } from "@/lib/server-api/_shared";
 import { formatMoney } from "@/lib/utils";
 import { TAX_CONTAINER, TAX_GRID } from "@/lib/tax-bento-layout";
 import { fsaDepots } from "@/lib/tax-fsa-depots";
+import { taxDepotRefs } from "@/lib/tax-depot-refs";
 import { TaxHolderDe, TaxHolderId } from "./tax-detail-section";
 
 const TIMING = typeof process !== "undefined" && process.env?.TIMING_ENABLED === "true";
@@ -119,8 +120,10 @@ export default async function TaxPage({
     );
   }
 
-  // The full portfolio list, so a depot's code is the same here as on every other page.
-  const portfolios = regime === "DE" ? await listPortfoliosCached() : [];
+  // The full portfolio list, so a depot's code is the same here as on every other page (the FSA
+  // rows under DE, and the paying depot before a cash income row under both regimes).
+  const portfolios = await listPortfoliosCached();
+  const depotRefs = taxDepotRefs(portfolios);
 
   return (
     <TaxHolderTabs holders={holderOptions}>
@@ -149,7 +152,9 @@ export default async function TaxPage({
                     depots={fsaDepots(
                       { accountHolderId: entry.accountHolderId, entryId: entry.holder.id },
                       portfolios,
+                      entry.distribution?.depots,
                     )}
+                    depotRefs={depotRefs}
                     locale={locale}
                     t={t}
                   />
@@ -160,6 +165,7 @@ export default async function TaxPage({
                     currency={currency}
                     locale={locale}
                     year={entry.year}
+                    depotRefs={depotRefs}
                     t={t}
                   />
                 )}

@@ -467,22 +467,23 @@ describe("DistributionBox", () => {
     expect(screen.queryByText(/IDR|Rp/)).not.toBeInTheDocument();
   });
 
-  it("lists each depot with its code and allocation, in EUR", () => {
+  const depotA = {
+    id: "p1",
+    name: "Depot A",
+    code: { owner: "code-yellow", country: "ink", depot: "code-green" },
+  } as const;
+  const depotB = {
+    id: "p2",
+    name: "Depot B",
+    code: { owner: "code-yellow", country: "ink", depot: "code-orange" },
+  } as const;
+
+  it('lists each depot with its code and "used of allocated", in EUR', () => {
     render(
       <DistributionBox
         depots={[
-          {
-            id: "p1",
-            name: "Depot A",
-            code: { owner: "code-yellow", country: "ink", depot: "code-green" },
-            allocated: "600",
-          },
-          {
-            id: "p2",
-            name: "Depot B",
-            code: { owner: "code-yellow", country: "ink", depot: "code-orange" },
-            allocated: "400.5",
-          },
+          { ...depotA, allocated: "300", used: "214.6", taxableExcess: "0.00" },
+          { ...depotB, allocated: "400.5", used: "0.00", taxableExcess: "0.00" },
         ]}
         distribution={{ ...distribution, currency: "EUR" }}
         locale="en"
@@ -491,9 +492,61 @@ describe("DistributionBox", () => {
     );
     const items = screen.getAllByRole("listitem");
     expect(items).toHaveLength(2);
-    expect(items[0]).toHaveTextContent("Depot A€600");
-    expect(items[1]).toHaveTextContent("Depot B€400.50");
+    expect(items[0]).toHaveTextContent("Depot A€214.60 of €300");
+    expect(items[1]).toHaveTextContent("Depot B€0.00 of €400.50");
     expect(items[0]!.querySelectorAll("[data-token]")).toHaveLength(3);
+    // The bar is filled by usage (214.60 / 300), not by the depot's share of the cap.
+    const fill = items[0]!.querySelector("[data-testid=allowance-bar] i") as HTMLElement;
+    expect(parseFloat(fill.style.width)).toBeCloseTo((214.6 / 300) * 100, 3);
+    expect(screen.queryByText(/taxed at its bank/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Each bank applies only its own FSA/)).not.toBeInTheDocument();
+  });
+
+  it("says in words when a depot is over its allocation", () => {
+    render(
+      <DistributionBox
+        depots={[{ ...depotA, allocated: "300", used: "300.00", taxableExcess: "340.00" }]}
+        distribution={{ ...distribution, currency: "EUR" }}
+        locale="en"
+        t={t}
+      />,
+    );
+    const [item] = screen.getAllByRole("listitem");
+    expect(item).toHaveTextContent("€300.00 of €300");
+    expect(item).toHaveTextContent("€340.00 above its allowance, taxed at its bank");
+    expect(screen.getByText(/Each bank applies only its own FSA/)).toBeInTheDocument();
+    const fill = item!.querySelector("[data-testid=allowance-bar] i") as HTMLElement;
+    expect(fill.style.width).toBe("100%");
+  });
+
+  it("names a depot without an FSA whose bank withholds tax, with no bar", () => {
+    render(
+      <DistributionBox
+        depots={[{ ...depotB, allocated: "0", used: "0.00", taxableExcess: "147.24" }]}
+        distribution={{ ...distribution, currency: "EUR" }}
+        locale="en"
+        t={t}
+      />,
+    );
+    const [item] = screen.getAllByRole("listitem");
+    expect(item).toHaveTextContent("Depot BNo FSA");
+    expect(item).toHaveTextContent("€147.24 taxed at its bank");
+    expect(item!.querySelector("[data-testid=allowance-bar]")).toBeNull();
+  });
+
+  it('shows an unknown usage as "—" with no bar, never as 0', () => {
+    render(
+      <DistributionBox
+        depots={[{ ...depotA, allocated: "300", used: null, taxableExcess: null }]}
+        distribution={{ ...distribution, currency: "EUR" }}
+        locale="en"
+        t={t}
+      />,
+    );
+    const [item] = screen.getAllByRole("listitem");
+    expect(item).toHaveTextContent("— of €300");
+    expect(item).not.toHaveTextContent("€0");
+    expect(item!.querySelector("[data-testid=allowance-bar]")).toBeNull();
   });
 
   it("defaults to EUR for a response that predates the currency field", () => {

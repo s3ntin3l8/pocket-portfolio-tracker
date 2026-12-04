@@ -2288,7 +2288,12 @@
       "allocated": "Allocated",
       "remaining": "Still to distribute",
       "remainingDesc": "Unallocated to a depot",
-      "overAllocated": "Total depot allocation exceeds the personal cap. The excess withholding will be reconciled at year-end via Anlage KAP."
+      "overAllocated": "Total depot allocation exceeds the personal cap. The excess withholding will be reconciled at year-end via Anlage KAP.",
+      "ofAllocated": "of {allocated}",
+      "overDepot": "{excess} above its allowance, taxed at its bank",
+      "noAllocation": "No FSA",
+      "noAllocationExcess": "{excess} taxed at its bank",
+      "depotExcessNote": "Each bank applies only its own FSA. Unused allowance at another depot is credited only in the tax return (Anlage KAP)."
     },
     "allowance": {
       "taxSaving": "Tax saving available"

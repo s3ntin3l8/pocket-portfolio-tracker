@@ -24,6 +24,7 @@ import type { TaxYearDetail } from "@/lib/server-api";
 import type { TaxSummaryHolderWithCarryForward } from "@/lib/server-api/_shared";
 import { taxDePlacement, taxIdPlacement } from "@/lib/tax-bento-layout";
 import { formatMoneyWhole } from "@/lib/utils";
+import type { TaxDepotRef } from "@/lib/tax-depot-refs";
 
 /**
  * One holder's boxes under the German regime, in the order a phone stacks them (see
@@ -34,12 +35,15 @@ export function TaxHolderDe({
   entry,
   detail,
   depots,
+  depotRefs,
   locale,
   t,
 }: {
   entry: TaxSummaryHolderWithCarryForward;
   detail: TaxYearDetail | null;
   depots: readonly FsaDepot[];
+  /** Portfolio id → name and code, for the paying depot of a cash income row. */
+  depotRefs?: Readonly<Record<string, TaxDepotRef>>;
   locale: string;
   t: TaxTranslator;
 }) {
@@ -133,6 +137,7 @@ export function TaxHolderDe({
             className={place.income}
             rows={detail.dividendRows}
             totalsByCurrency={detail.dividendTotalsByCurrency}
+            depotRefs={depotRefs}
             locale={locale}
             year={entry.year}
           />
@@ -158,6 +163,7 @@ export function TaxHolderId({
   currency,
   locale,
   year,
+  depotRefs,
   t,
 }: {
   detail: TaxYearDetail | null;
@@ -165,6 +171,7 @@ export function TaxHolderId({
   currency: string;
   locale: string;
   year: number;
+  depotRefs?: Readonly<Record<string, TaxDepotRef>>;
   t: TaxTranslator;
 }) {
   // Indonesian final-tax breakdown, computed server-side by /portfolios/:id/tax and
@@ -234,6 +241,7 @@ export function TaxHolderId({
         totalIncomeGross={idTax.totalIncomeGross}
         totalIncomeTax={idTax.totalIncomeTax}
         totalIncomeNet={idTax.totalIncomeNet}
+        depotRefs={depotRefs}
         currency={currency}
         locale={locale}
         year={year}
@@ -243,6 +251,7 @@ export function TaxHolderId({
         rows={foreignIncome}
         foreignIncomeGross={idTax.foreignIncomeGross}
         foreignTaxWithheld={idTax.foreignTaxWithheld}
+        depotRefs={depotRefs}
         currency={currency}
         locale={locale}
       />
