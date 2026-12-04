@@ -264,17 +264,45 @@ export default async function HoldingsPage({
   );
   // Every scope-dependent choice (right panel, People, map grouping, slim map, depot codes) is
   // one pure decision over what the scope shows.
+  // A depot id that is not one of the user's (a stale link) loads the household: lay it out as one.
+  const scopeKind =
+    effectiveScope.kind === "portfolio" &&
+    !portfolios.some((p) => p.id === effectiveScope.portfolioId)
+      ? "all"
+      : effectiveScope.kind;
+  const cashCounted = new Set(portfolios.filter((p) => p.cashCounted).map((p) => p.id));
   const layout = holdingsScopeLayout({
-    scope: effectiveScope.kind,
+    scope: scopeKind,
     depots: bento.depots.length,
-    positions: bento.depots.reduce((n, d) => n + d.rows.length, 0),
+    // The map's own cells: priced rows, and cash only where the depot counts it.
+    positions: bento.depots.reduce(
+      (n, d) =>
+        n +
+        d.rows.filter((r) =>
+          r.kind === "cash"
+            ? d.portfolioId !== null && cashCounted.has(d.portfolioId)
+            : Number(r.holding.marketValueDisplay ?? 0) > 0,
+        ).length,
+      0,
+    ),
     people: bento.people.length,
   });
   const depot = layout.kind === "depot" ? (bento.depots[0] ?? null) : null;
-  // An expired broker login is this page's concern only when its depot is in the scope.
+  // An expired broker login is this page's concern only when its depot is in the scope (every
+  // depot of the scope, not only those with rows: a sold-out depot still needs its login).
+  const scopeDepotIds = new Set(
+    portfolios
+      .filter((p) =>
+        effectiveScope.kind === "portfolio" && scopeKind === "portfolio"
+          ? p.id === effectiveScope.portfolioId
+          : effectiveScope.kind === "holder"
+            ? p.accountHolderId === effectiveScope.holderId
+            : true,
+      )
+      .map((p) => p.id),
+  );
   const trRenew = trRenewState(trConnection);
-  const renew =
-    trRenew && bento.depots.some((d) => d.portfolioId === trRenew.portfolioId) ? trRenew : null;
+  const renew = trRenew && scopeDepotIds.has(trRenew.portfolioId ?? "") ? trRenew : null;
   const renewPortfolioId = renew?.portfolioId ?? null;
 
   // Rows valued at cost or without any FX-converted figure: no measured gain. Counted on the

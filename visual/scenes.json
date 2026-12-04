@@ -128,22 +128,22 @@
     },
     {
       "name": "holdings-depot",
-      "path": "/en/holdings?scope=p:b1a828a2-c052-4ba5-8b10-2045f52648db",
+      "path": "/en/holdings?scope=p:063ebfed-e376-4a54-9e3f-8d12019f2b95",
       "tags": ["check", "audit"]
     },
     {
       "name": "holdings-depot-id",
-      "path": "/id/holdings?scope=p:b1a828a2-c052-4ba5-8b10-2045f52648db",
+      "path": "/id/holdings?scope=p:063ebfed-e376-4a54-9e3f-8d12019f2b95",
       "tags": ["check", "audit"]
     },
     {
       "name": "holdings-depot-slim",
-      "path": "/en/holdings?scope=p:837a9899-b723-4ae0-9673-b963cd941362",
+      "path": "/en/holdings?scope=p:f626c7e3-b0d1-4458-a6fa-7b39309651ce",
       "tags": ["check", "audit"]
     },
     {
       "name": "holdings-person",
-      "path": "/en/holdings?scope=h:45d06d43-48ed-4088-88d1-fd4e9088f6b7",
+      "path": "/en/holdings?scope=h:a71f933a-eda9-4af8-ad0a-58d46060b3a3",
       "tags": ["check", "audit"]
     },
     {
