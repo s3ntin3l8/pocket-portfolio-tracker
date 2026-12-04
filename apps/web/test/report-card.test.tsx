@@ -118,7 +118,7 @@ describe("MiniSplitBar", () => {
 });
 
 describe("ReportCard", () => {
-  it("lets a long trend label wrap below the title instead of squeezing it", () => {
+  it("puts a long trend label on its own line below the title instead of squeezing it", () => {
     wrap(
       <ul>
         <ReportCard
@@ -138,7 +138,7 @@ describe("ReportCard", () => {
     expect(title).toHaveClass("flex-none", "max-w-full", "break-words");
     expect(title).not.toHaveClass("flex-1");
     expect(title.parentElement).toHaveClass("flex-wrap");
-    expect(screen.getByText(/full-year est/).closest(".ml-auto")).not.toBeNull();
+    expect(screen.getByText(/full-year est/).closest(".basis-full")).not.toBeNull();
   });
 
   it("is a row of the Reports box, with metrics as a description list", () => {

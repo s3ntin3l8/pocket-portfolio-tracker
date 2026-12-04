@@ -190,7 +190,7 @@
       "setTargets": "Atur target",
       "all": "Semua",
       "groups": "Per {dimension} · {count} kelompok",
-      "openGroup": "Tampilkan posisi di {label}"
+      "openGroup": "Tampilkan posisi di"
     },
     "rebalancing": {
       "title": "Penyeimbangan & target",

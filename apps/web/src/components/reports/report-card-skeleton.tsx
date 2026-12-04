@@ -6,7 +6,7 @@ export function ReportCardSkeleton() {
   return (
     <li
       aria-hidden
-      className="grid gap-x-6 gap-y-3 border-t border-line py-4 first:border-t-0 @[52rem]:grid-cols-[minmax(0,13rem)_minmax(0,15rem)_minmax(0,1fr)_auto] @[52rem]:items-center"
+      className="grid gap-x-6 gap-y-3 border-t border-line py-4 first:border-t-0 @[52rem]:grid-cols-[minmax(0,17rem)_minmax(0,15rem)_minmax(0,1fr)_auto] @[52rem]:items-center"
     >
       <div className="flex items-center gap-2">
         <Skeleton className="size-7 shrink-0 rounded-sm" />

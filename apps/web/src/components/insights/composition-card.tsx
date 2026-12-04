@@ -54,7 +54,8 @@ function ShareRows({
   rows: readonly Row[];
   currency: string;
   onOpen?: (key: string) => void;
-  openLabel?: (label: string) => string;
+  /** A screen-reader prefix that names what a row button does ("Show the positions in"). */
+  openLabel?: string;
 }) {
   const locale = useLocale();
   if (rows.length === 0) return <p className="text-body-sm text-muted-foreground">—</p>;
@@ -65,6 +66,7 @@ function ShareRows({
         {rows.map((r, i) => {
           const body = (
             <>
+              {openLabel && <span className="sr-only">{openLabel} </span>}
               <span className="flex min-w-0 items-center gap-2">
                 <ShareSwatch index={i} />
                 <span className="truncate" title={r.label}>
@@ -87,7 +89,6 @@ function ShareRows({
                 <button
                   type="button"
                   onClick={() => onOpen(r.key)}
-                  aria-label={openLabel?.(r.label)}
                   className={cn(
                     cls,
                     "cursor-pointer hover:bg-accent/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
@@ -255,7 +256,7 @@ export function CompositionCard({
             rows={rows}
             currency={currency}
             onOpen={holdings ? setOpened : undefined}
-            openLabel={(label) => t("openGroup", { label })}
+            openLabel={holdings ? t("openGroup") : undefined}
           />
         </div>
       )}

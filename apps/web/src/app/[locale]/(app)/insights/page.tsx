@@ -118,11 +118,7 @@ export default async function InsightsPage({ params }: { params: Promise<{ local
 
   const periodOf = (
     p: NonNullable<typeof insightsData>["bestWorstMonthly"],
-  ): {
-    best: ReturnType<typeof periodToMover> | null;
-    worst: ReturnType<typeof periodToMover> | null;
-    staleMessage?: string;
-  } => ({
+  ): Pick<BestWorstPeriod, "best" | "worst" | "staleMessage"> => ({
     best: p.best ? periodToMover(p.best) : null,
     worst: p.worst ? periodToMover(p.worst) : null,
     staleMessage: p.reason === "stale_prices" ? t("bestWorst.staleData") : undefined,

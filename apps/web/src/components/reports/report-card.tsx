@@ -45,25 +45,27 @@ export function ReportCard({
     <li className="min-w-0 border-t border-line first:border-t-0">
       <ScopeLink
         href={href}
-        className="group grid min-w-0 gap-x-6 gap-y-3 py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring @[52rem]:grid-cols-[minmax(0,13rem)_minmax(0,15rem)_minmax(0,1fr)_auto] @[52rem]:items-center"
+        className="group grid min-w-0 gap-x-6 gap-y-3 py-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring @[52rem]:grid-cols-[minmax(0,17rem)_minmax(0,15rem)_minmax(0,1fr)_auto] @[52rem]:items-center"
       >
         {/* Title and trend. `flex-none` keeps the title whole; a long trend label wraps below. */}
-        <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 @[52rem]:grid @[52rem]:justify-items-start">
+        <div className="flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2 @[52rem]:grid @[52rem]:grid-cols-[minmax(0,1fr)] @[52rem]:justify-items-start">
           <span className="flex max-w-full flex-none items-center gap-2 break-words text-body font-medium">
             <span className="flex size-7 shrink-0 items-center justify-center rounded-sm bg-muted text-muted-foreground">
               <Icon className="size-4" strokeWidth={1.9} aria-hidden />
             </span>
             <span>{title}</span>
           </span>
+          <ChevronRight
+            aria-hidden
+            className="ml-auto size-5 shrink-0 text-muted-foreground @[52rem]:hidden"
+          />
+          {/* On a phone the trend gets its own line under the title, so a long label never pushes
+              the chevron off the title row. */}
           {trend && (
-            <span className="ml-auto min-w-0 max-w-full @[52rem]:ml-0">
+            <span className="min-w-0 max-w-full basis-full @[52rem]:basis-auto">
               <TrendChip label={trend.label} tone={trend.tone} arrow={trend.arrow} />
             </span>
           )}
-          <ChevronRight
-            aria-hidden
-            className={`size-5 shrink-0 text-muted-foreground @[52rem]:hidden ${trend ? "" : "ml-auto"}`}
-          />
         </div>
 
         <div className="grid min-w-0 gap-0.5">

@@ -60,7 +60,7 @@ describe("CompositionCard", () => {
 
   it("opens a group's positions and returns with All", () => {
     renderCard();
-    fireEvent.click(screen.getByRole("button", { name: "Show the positions in ETFs" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Show the positions in ?ETFs/ }));
     expect(screen.getByText("WLD")).toBeInTheDocument();
     expect(screen.getByText("100.0%")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /All/ }));

@@ -223,7 +223,7 @@ export function RebalancingCard({
               return (
                 <li
                   key={s.key}
-                  className="grid min-h-hit grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 border-t border-line py-2 tab:grid-cols-[minmax(0,7rem)_minmax(0,1fr)_auto]"
+                  className="grid min-h-hit grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 border-t border-line py-2 tab:grid-cols-[minmax(0,7rem)_minmax(0,1fr)_10rem]"
                 >
                   <span className="truncate text-body">{s.label}</span>
                   <span className="tabular text-right max-tab:col-start-2 max-tab:row-start-1 tab:col-start-3">

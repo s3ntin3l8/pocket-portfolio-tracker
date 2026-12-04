@@ -190,7 +190,7 @@
       "setTargets": "Set targets",
       "all": "All",
       "groups": "By {dimension} · {count, plural, one {# group} other {# groups}}",
-      "openGroup": "Show the positions in {label}"
+      "openGroup": "Show the positions in"
     },
     "rebalancing": {
       "title": "Rebalancing & targets",
@@ -267,8 +267,8 @@
       "title": "Streaks",
       "bestRun": "Best run",
       "worstRun": "Worst run",
-      "bestMonth": "Best mo",
-      "worstMonth": "Worst mo",
+      "bestMonth": "Best month",
+      "worstMonth": "Worst month",
       "positiveMonths": "{pct}% positive months ({pos}/{total})"
     },
     "yearlyReturns": {
