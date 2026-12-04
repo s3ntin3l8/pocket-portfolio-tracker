@@ -234,12 +234,20 @@ export function HoldingsMap({
   }, [card]);
   useEffect(() => {
     if (!card) return;
+    const id = card;
+    // Closing returns focus to the cell only when it was in the card: a tap on another control
+    // keeps the focus it gives that control.
+    const dismiss = () => {
+      const inCard = cardRef.current?.contains(document.activeElement) ?? false;
+      setCard(null);
+      if (inCard) cellRefs.current.get(id)?.focus({ preventScroll: true });
+    };
     const close = (e: Event) => {
       const target = e.target as Element | null;
       if (target?.closest?.("[data-testid='map-card'], [data-cell-id]")) return;
-      setCard(null);
+      dismiss();
     };
-    const onResize = () => setCard(null);
+    const onResize = () => dismiss();
     document.addEventListener("pointerdown", close);
     window.addEventListener("resize", onResize);
     return () => {
@@ -419,6 +427,7 @@ export function HoldingsMap({
             p={cardPos}
             text={text}
             style={cardStyle}
+            placed={cardStyle.visibility !== "hidden"}
             onClose={() => {
               const id = card;
               setCard(null);

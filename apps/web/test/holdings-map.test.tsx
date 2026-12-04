@@ -274,6 +274,58 @@ describe("HoldingsMap", () => {
     expect(document.querySelectorAll("[data-group-id]")).toHaveLength(1);
   });
 
+  it("shows an unpriced position's quantity and the At cost tag, never 'Cash balance'", () => {
+    const atCost: MapData = {
+      ...DATA,
+      positions: DATA.positions.map((p) =>
+        p.id === "p1:ccc" ? { ...p, price: null, shade: { valuedAtCost: true } } : p,
+      ),
+    };
+    const { unmount } = renderMap(atCost);
+    act(() => cell("p1:ccc").focus());
+    const strip = screen.getByTestId("map-strip");
+    expect(strip).toHaveTextContent("Quantity × price2At cost");
+    expect(strip).not.toHaveTextContent("Cash balance");
+    unmount();
+
+    media.desktop = false;
+    renderMap(atCost);
+    fireEvent.click(cell("p1:ccc"));
+    const card = screen.getByTestId("map-card");
+    expect(card).toHaveTextContent("At cost");
+    expect(card).not.toHaveTextContent("Cash balance");
+  });
+
+  it("shows the missing-value dash when an unpriced position has no quantity either", () => {
+    renderMap({
+      ...DATA,
+      positions: DATA.positions.map((p) =>
+        p.id === "p1:ccc"
+          ? { ...p, price: null, quantity: null, shade: { valuedAtCost: true } }
+          : p,
+      ),
+    });
+    act(() => cell("p1:ccc").focus());
+    expect(screen.getByTestId("map-strip")).toHaveTextContent("Quantity × price—At cost");
+  });
+
+  it("moves focus into the phone card and back to the cell when it closes", () => {
+    media.desktop = false;
+    renderMap();
+    fireEvent.click(cell("p1:aaa"));
+    const close = within(screen.getByTestId("map-card")).getByRole("button", { name: "Close" });
+    expect(document.activeElement).toBe(close);
+
+    fireEvent.keyDown(close, { key: "Escape" });
+    expect(screen.queryByTestId("map-card")).toBeNull();
+    expect(document.activeElement).toBe(cell("p1:aaa"));
+
+    fireEvent.click(cell("p1:bbb"));
+    fireEvent.click(within(screen.getByTestId("map-card")).getByRole("button", { name: "Close" }));
+    expect(screen.queryByTestId("map-card")).toBeNull();
+    expect(document.activeElement).toBe(cell("p1:bbb"));
+  });
+
   it("is a slim band with one or two positions and renders nothing without any", () => {
     const { unmount } = renderMap({ ...DATA, positions: DATA.positions.slice(0, 1), omitted: 0 });
     expect(screen.getByTestId("holdings-map-box").className).toContain("h-40");

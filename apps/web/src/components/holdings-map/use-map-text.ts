@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { NO_FIGURE, parseDecimal } from "@/lib/holdings-map/decimal";
 import { formatMapAmount } from "@/lib/holdings-map/format";
 import type { LabelTier } from "@/lib/holdings-map/label-tier";
 import type { ShadeBasis } from "@/lib/holdings-map/shade";
@@ -25,6 +26,7 @@ export type GainText =
 export function useMapText(data: MapData, basis: ShadeBasis) {
   const t = useTranslations("HoldingsMap");
   const tc = useTranslations("AssetClass");
+  const th = useTranslations("Holdings");
   const locale = useLocale();
   return useMemo(() => {
     const depotById = new Map<string, MapDepot>(data.depots.map((d) => [d.id, d]));
@@ -95,8 +97,26 @@ export function useMapText(data: MapData, basis: ShadeBasis) {
       return `${qty} × ${formatMoney(Number(p.price), p.priceCurrency, locale)}`;
     };
 
+    /**
+     * The "Quantity × price" line of the strip and the card. Cash says it is a cash balance; a
+     * position without a price (valued at cost) shows its quantity alone, or the missing-value
+     * dash, and carries the "At cost" tag the positions list shows (`atCost`).
+     */
+    const qtyLine = (p: MapPosition): { text: string; atCost: boolean } => {
+      if (p.cash) return { text: t("cashBalance"), atCost: false };
+      const atCost = Boolean(p.shade.valuedAtCost);
+      const qp = qtyPrice(p);
+      if (qp) return { text: qp, atCost };
+      const q = parseDecimal(p.quantity);
+      if (!q) return { text: NO_FIGURE, atCost };
+      const n = new Intl.NumberFormat(locale, { maximumFractionDigits: 4 }).format(q.toNumber());
+      return { text: p.unit === "grams" ? `${n} g` : n, atCost };
+    };
+
     return {
       t,
+      atCostTag: th("valuedAtCostBadge"),
+      qtyLine,
       locale,
       money,
       compact,
@@ -109,7 +129,7 @@ export function useMapText(data: MapData, basis: ShadeBasis) {
       qtyPrice,
       depot: (id: string) => depotById.get(id),
     };
-  }, [data, basis, t, tc, locale]);
+  }, [data, basis, t, tc, th, locale]);
 }
 
 export type MapText = ReturnType<typeof useMapText>;

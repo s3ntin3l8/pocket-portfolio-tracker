@@ -2080,7 +2080,9 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
   // Trade Republic Kinderdepot (EUR, child, Germany) — a VWCE savings plan started this year,
   // so no completed year needs a Vorabpauschale estimate.
   // =========================================================================
-  // Days since 1 January: a plan date that would fall in last year is moved to this year's start.
+  // Days since 1 January. The plan runs 240, 180, 120 and 60 days back; earlier in the year than
+  // that, the same four dates are scaled into the part of the year that has passed, so they stay
+  // apart instead of collapsing onto 1 January (on the demo clock, 15 October, nothing moves).
   const daysIntoYear = Math.floor(
     (NOW.getTime() - Date.UTC(NOW.getUTCFullYear(), 0, 1)) / 86_400_000,
   );
@@ -2098,7 +2100,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       price,
       fees: "0",
       currency: "EUR",
-      executedAt: daysAgo(Math.min(days, daysIntoYear)),
+      executedAt: daysAgo(daysIntoYear >= 240 ? days : Math.floor((days * daysIntoYear) / 240)),
     });
   }
 

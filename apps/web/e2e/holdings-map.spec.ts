@@ -121,6 +121,48 @@ test.describe("holdings map, desktop", () => {
   });
 });
 
+test.describe("holdings map, tablet strip", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  for (const width of [768, 1024]) {
+    test(`keeps every strip item on one row, unclipped, at ${width}px`, async ({ page }) => {
+      await openMap(page, width, 1024);
+      // Pin the largest cell (first in layout order) so the strip shows a full position.
+      const cell = box(page).locator("[data-cell-id]").first();
+      await cell.click();
+      await expect(cell).toHaveAttribute("aria-pressed", "true");
+      const problems = await strip(page).evaluate((el) => {
+        const out: string[] = [];
+        const s = el.getBoundingClientRect();
+        const grid = el.firstElementChild as HTMLElement;
+        const items = [...grid.children].filter((c) => getComputedStyle(c).display !== "none");
+        const rows = new Set<number>();
+        for (const c of items) {
+          const r = c.getBoundingClientRect();
+          if (r.width === 0) continue;
+          rows.add(Math.round(r.top + r.height / 2));
+          if (
+            r.left < s.left - 1 ||
+            r.right > s.right + 1 ||
+            r.top < s.top - 1 ||
+            r.bottom > s.bottom + 1
+          )
+            out.push(`${(c.textContent ?? "").slice(0, 30)} outside the strip`);
+        }
+        const centres = [...rows];
+        if (Math.max(...centres) - Math.min(...centres) > 2)
+          out.push(`items on ${centres.length} rows`);
+        if (grid.scrollHeight > grid.clientHeight + 1) out.push("strip content clipped");
+        return out;
+      });
+      expect(problems).toEqual([]);
+      const open = strip(page).getByRole("link", { name: "Open position" });
+      await open.scrollIntoViewIfNeeded();
+      await expect(open).toBeInViewport({ ratio: 1 });
+    });
+  }
+});
+
 test("zooms with the view transition when motion is allowed", async ({ page }) => {
   await openMap(page, 1280, 900);
   const mapSize = await size(box(page));

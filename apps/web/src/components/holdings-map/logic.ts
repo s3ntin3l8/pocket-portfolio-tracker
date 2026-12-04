@@ -96,20 +96,6 @@ export function mapGeometry(
   ).groups;
 }
 
-/**
- * Shrinks `r` by half of `gap` on every side that touches a neighbour (not the edge of the
- * `width` × `height` box), so neighbours end up `gap` apart and the outer edges stay flush.
- * Never below 1px.
- */
-export function insetRect(r: MapRect, gap: number, width: number, height: number): MapRect {
-  const h = gap / 2;
-  const left = r.x + (r.x > 0.5 ? h : 0);
-  const top = r.y + (r.y > 0.5 ? h : 0);
-  const right = r.x + r.width - (r.x + r.width < width - 0.5 ? h : 0);
-  const bottom = r.y + r.height - (r.y + r.height < height - 0.5 ? h : 0);
-  return { x: left, y: top, width: Math.max(1, right - left), height: Math.max(1, bottom - top) };
-}
-
 /** The gap between two cells of this size: hairline for very thin cells. */
 export function cellGap(r: MapRect): number {
   return Math.min(r.width, r.height) < THIN_CELL ? 1 : CELL_GAP;

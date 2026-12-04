@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { forwardRef } from "react";
+import { forwardRef, useEffect, useRef } from "react";
 import { DepotCode } from "@/components/depot-code";
 import { Link } from "@/i18n/navigation";
 import { toneClass } from "@/lib/tone";
@@ -40,6 +40,21 @@ function Title({ p, text }: { p: MapPosition; text: MapText }) {
   );
 }
 
+/** The quantity line with the "At cost" tag when the position has no market price. */
+function QtyLine({ p, text }: { p: MapPosition; text: MapText }) {
+  const line = text.qtyLine(p);
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap tabular-nums">
+      {line.text}
+      {line.atCost && (
+        <span className="inline-block rounded-pill bg-border px-1.5 text-micro font-semibold tracking-label text-muted-foreground uppercase">
+          {text.atCostTag}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function OpenLink({ p, text, className }: { p: MapPosition; text: MapText; className?: string }) {
   if (!p.instrumentId) return null;
   return (
@@ -71,15 +86,16 @@ export function MapStrip({ p, text }: { p: MapPosition | null; text: MapText }) 
       </div>
     );
   }
-  const qp = text.qtyPrice(p);
   return (
     <div data-testid="map-strip" className="@container h-18 overflow-hidden rounded-strip bg-muted">
-      <div className="grid h-full grid-cols-[minmax(7rem,1fr)_auto_auto] items-center gap-x-6 pr-3 pl-4 @[46rem]:grid-cols-[minmax(7rem,1fr)_auto_auto_auto_auto]">
+      {/* One column per visible item at every width (3, 4 from 34rem, 5 from 46rem), so no item
+          wraps to a second row that the fixed height would clip. */}
+      <div className="grid h-full grid-cols-[minmax(7rem,1fr)_auto_auto] items-center gap-x-6 pr-3 pl-4 @[34rem]:grid-cols-[minmax(7rem,1fr)_auto_auto_auto] @[46rem]:grid-cols-[minmax(7rem,1fr)_auto_auto_auto_auto]">
         <Title p={p} text={text} />
         <div className="hidden min-w-0 @[46rem]:grid">
           <span className="text-body-sm text-muted-foreground">{text.t("qtyPrice")}</span>
-          <span className="text-body whitespace-nowrap tabular-nums">
-            {qp ?? text.t("cashBalance")}
+          <span className="text-body">
+            <QtyLine p={p} text={text} />
           </span>
         </div>
         <div className="hidden min-w-0 @[34rem]:grid">
@@ -110,9 +126,17 @@ export const MapCard = forwardRef<
     p: MapPosition;
     text: MapText;
     style: React.CSSProperties;
+    /** The card has been placed (it is visible): focus moves into it then. */
+    placed: boolean;
     onClose: () => void;
   }
->(function MapCard({ p, text, style, onClose }, ref) {
+>(function MapCard({ p, text, style, placed, onClose }, ref) {
+  // A dialog takes focus when it opens: the close button, so Escape and Tab start inside it.
+  // The map returns focus to the cell when it closes (close button, Escape, a tap elsewhere).
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (placed) closeRef.current?.focus({ preventScroll: true });
+  }, [placed, p.id]);
   return (
     <div
       ref={ref}
@@ -125,6 +149,7 @@ export const MapCard = forwardRef<
       <div className="flex items-start gap-2">
         <Title p={p} text={text} />
         <button
+          ref={closeRef}
           type="button"
           onClick={onClose}
           aria-label={text.t("close")}
@@ -146,6 +171,9 @@ export const MapCard = forwardRef<
           )}
         </span>
       </div>
+      <span className="text-body-sm text-muted-foreground">
+        <QtyLine p={p} text={text} />
+      </span>
       <OpenLink p={p} text={text} className="bg-pill text-pill-foreground shadow-none" />
     </div>
   );

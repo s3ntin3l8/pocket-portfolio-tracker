@@ -7,7 +7,6 @@ import {
   clickZooms,
   formatPct,
   GROUP_GAP,
-  insetRect,
   labelBox,
   mapGeometry,
   nextCell,
@@ -77,15 +76,6 @@ describe("mapGeometry (zoom state)", () => {
 });
 
 describe("gaps", () => {
-  it("insets only sides with a neighbour", () => {
-    expect(insetRect({ x: 0, y: 0, width: 100, height: 50 }, 8, 200, 50)).toEqual({
-      x: 0,
-      y: 0,
-      width: 96,
-      height: 50,
-    });
-  });
-
   it("puts a group gap at a group edge and a cell gap inside it", () => {
     const g = { x: 100, y: 0, width: 100, height: 100 };
     const c = cellBox({ x: 100, y: 44, width: 50, height: 56 }, g, 200, 100);
