@@ -134,7 +134,8 @@ export function useImportConfirm({
   const pendingResolutions = useRef<Array<{ uid: string; action: DuplicateResolutionAction }>>([]);
   /** The drafts whose "import" resolution came from "Add anyway", not from the banner. */
   const addAnywayRecorded = useRef<Set<string>>(new Set());
-  /** Drafts sent because of a mark the user undid afterwards: banner retries leave them out. */
+  /** Drafts sent because of a mark the user undid afterwards: banner retries leave them out.
+   *  Cleared by a successful confirm and by every confirm the review starts. */
   const undoneMarks = useRef<Set<string>>(new Set());
   /** The review's current "Add anyway" marks (see `setImportAnyway`). */
   const currentImportAnyway = useRef<string[]>([]);
@@ -247,6 +248,7 @@ export function useImportConfirm({
       setAccountMismatch(null);
       pendingResolutions.current = [];
       addAnywayRecorded.current = new Set();
+      undoneMarks.current = new Set();
 
       // Partial-confirm mode: when enabled and the subset < the full draft list,
       // stay on the review page, drop the confirmed rows, and show a success notice.
