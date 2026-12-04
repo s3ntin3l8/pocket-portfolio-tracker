@@ -18,12 +18,21 @@ import {
   TaxTable,
   TaxTh,
 } from "./tax-table";
+import { TaxSource, taxSourceText } from "./tax-source";
+import type { TaxDepotRef } from "@/lib/tax-depot-refs";
 
 type SourceLabel = (r: IdIncomeTax) => string;
+type DepotRefs = Readonly<Record<string, TaxDepotRef>>;
 
-/** The Source cell's text: the instrument symbol, or for cash income (no instrument) its
+/** The paying depot of a cash income row, when the API names one and it is in `refs`. */
+function cashDepot(r: IdIncomeTax, refs: DepotRefs | undefined): TaxDepotRef | undefined {
+  const id = r.cashSource?.portfolioId;
+  return id ? refs?.[id] : undefined;
+}
+
+/** The Source cell's label: the instrument symbol, or for cash income (no instrument) its
  *  translated type and own currency ("Cash interest · EUR") — never the API's fallback. */
-function useSourceLabel(): SourceLabel {
+function useCashLabel(): SourceLabel {
   const t = useTranslations("Tax");
   return (r) => {
     if (!r.cashSource) return r.symbol;
@@ -33,6 +42,13 @@ function useSourceLabel(): SourceLabel {
     // to the key path.
     return t.has(key) ? t(key, values) : t("cashSourceOther", values);
   };
+}
+
+/** The Source cell's full text (the paying depot's name first for cash income), which the
+ *  column also sorts by. */
+function useSourceLabel(refs: DepotRefs | undefined): SourceLabel {
+  const label = useCashLabel();
+  return (r) => taxSourceText(label(r), cashDepot(r, refs));
 }
 
 // Sorting by Source follows the label the reader sees, so the columns take it as an argument.
@@ -64,6 +80,7 @@ export function IdIncomeTable({
   totalIncomeGross,
   totalIncomeTax,
   totalIncomeNet,
+  depotRefs,
   currency,
   locale,
   year,
@@ -74,6 +91,8 @@ export function IdIncomeTable({
   totalIncomeGross: string;
   totalIncomeTax: string;
   totalIncomeNet: string;
+  /** Portfolio id → name and code, for a cash row's paying depot. */
+  depotRefs?: DepotRefs;
   currency: string;
   locale: string;
   year: number;
@@ -81,7 +100,8 @@ export function IdIncomeTable({
 }) {
   const t = useTranslations("Tax");
   const fmt = (n: string | number) => formatMoney(Number(n), currency, locale);
-  const sourceLabel = useSourceLabel();
+  const cashLabel = useCashLabel();
+  const sourceLabel = useSourceLabel(depotRefs);
   const sort = useTableSort<IdIncomeTax>(idIncomeCols(sourceLabel));
   // One note per category present, in the categories' display order.
   const notes = ID_INCOME_CATEGORIES.filter(
@@ -147,7 +167,9 @@ export function IdIncomeTable({
                 return (
                   // Merged holder payloads can repeat an instrument: the index keeps keys unique.
                   <TaxRow key={`${r.instrumentId ?? sourceLabel(r)}:${r.category}:${i}`}>
-                    <TaxLeadCell className="font-semibold">{sourceLabel(r)}</TaxLeadCell>
+                    <TaxLeadCell className="font-semibold">
+                      <TaxSource label={cashLabel(r)} depot={cashDepot(r, depotRefs)} />
+                    </TaxLeadCell>
                     {/* The type reads as part of the row's name on a phone: ink, on its own line. */}
                     <TaxCell className="max-tab:basis-full max-tab:text-body max-tab:text-foreground">
                       {categoryLabel(r)}
@@ -204,6 +226,7 @@ export function IdForeignIncomeTable({
   rows,
   foreignIncomeGross,
   foreignTaxWithheld,
+  depotRefs,
   currency,
   locale,
   className,
@@ -212,13 +235,16 @@ export function IdForeignIncomeTable({
   rows: IdIncomeTax[];
   foreignIncomeGross: string;
   foreignTaxWithheld: string;
+  /** Portfolio id → name and code, for a cash row's paying depot. */
+  depotRefs?: DepotRefs;
   currency: string;
   locale: string;
   className?: string;
 }) {
   const t = useTranslations("Tax");
   const fmt = (n: string | number) => formatMoney(Number(n), currency, locale);
-  const sourceLabel = useSourceLabel();
+  const cashLabel = useCashLabel();
+  const sourceLabel = useSourceLabel(depotRefs);
   const sort = useTableSort<IdIncomeTax>(idForeignCols(sourceLabel));
   if (rows.length === 0) return null;
 
@@ -239,7 +265,9 @@ export function IdForeignIncomeTable({
         <TaxBody>
           {sort.sort(rows).map((r, i) => (
             <TaxRow key={`${r.instrumentId ?? sourceLabel(r)}:${i}`}>
-              <TaxLeadCell className="font-semibold">{sourceLabel(r)}</TaxLeadCell>
+              <TaxLeadCell className="font-semibold">
+                <TaxSource label={cashLabel(r)} depot={cashDepot(r, depotRefs)} />
+              </TaxLeadCell>
               <TaxCell numeric label={t("id.foreignTable.gross")}>
                 {fmt(r.gross)}
               </TaxCell>

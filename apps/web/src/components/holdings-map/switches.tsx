@@ -49,33 +49,39 @@ function Picker<T extends string>({
  * not fit, so the pickers stay there too.
  */
 export function MapSwitches({
+  views = MAP_VIEWS,
   view,
   basis,
   onView,
   onBasis,
 }: {
+  /** The Group options the scope offers; with one, the Group switch is left out. */
+  views?: readonly MapView[];
   view: MapView;
   basis: ShadeBasis;
   onView: (v: MapView) => void;
   onBasis: (b: ShadeBasis) => void;
 }) {
   const t = useTranslations("HoldingsMap");
+  const grouped = views.length > 1;
   return (
     <>
       <div className="hidden flex-wrap items-center justify-end gap-2 tab:@[30rem]/map:flex">
-        <ToggleGroup value={view} onValueChange={onView} aria-label={t("groupBy")}>
-          <span
-            aria-hidden
-            className="inline-flex items-center pl-4 pr-1 text-body-sm font-semibold tracking-label text-muted-foreground uppercase"
-          >
-            {t("group")}
-          </span>
-          {MAP_VIEWS.map((v) => (
-            <ToggleGroupItem key={v} value={v}>
-              {t(VIEW_KEY[v])}
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
+        {grouped && (
+          <ToggleGroup value={view} onValueChange={onView} aria-label={t("groupBy")}>
+            <span
+              aria-hidden
+              className="inline-flex items-center pl-4 pr-1 text-body-sm font-semibold tracking-label text-muted-foreground uppercase"
+            >
+              {t("group")}
+            </span>
+            {views.map((v) => (
+              <ToggleGroupItem key={v} value={v}>
+                {t(VIEW_KEY[v])}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        )}
         <ToggleGroup value={basis} onValueChange={onBasis} aria-label={t("colourBy")}>
           <span
             aria-hidden
@@ -91,12 +97,14 @@ export function MapSwitches({
         </ToggleGroup>
       </div>
       <div className="flex w-full gap-2 tab:@[30rem]/map:hidden">
-        <Picker
-          label={t("groupBy")}
-          value={view}
-          onChange={onView}
-          options={MAP_VIEWS.map((v) => ({ value: v, label: t(VIEW_PICK_KEY[v]) }))}
-        />
+        {grouped && (
+          <Picker
+            label={t("groupBy")}
+            value={view}
+            onChange={onView}
+            options={views.map((v) => ({ value: v, label: t(VIEW_PICK_KEY[v]) }))}
+          />
+        )}
         <Picker
           label={t("colourBy")}
           value={basis}

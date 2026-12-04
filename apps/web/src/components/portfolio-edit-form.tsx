@@ -46,11 +46,11 @@ export function PortfolioEditForm({
   }
 
   return (
-    <div className="max-w-xl space-y-3.5">
+    <div className="max-w-xl space-y-3">
       {f.error && <ErrorBanner>{t("error")}</ErrorBanner>}
 
       {(f.showTrSection || f.showIbkrSection) && (
-        <div className="space-y-3.5">
+        <div className="space-y-3">
           {f.showTrSection && (
             <TrConnectionSection
               trConnection={f.trConnection}
@@ -76,49 +76,52 @@ export function PortfolioEditForm({
         </div>
       )}
 
-      <form onSubmit={f.submit} className="space-y-3.5">
-        <PortfolioFormSections
-          name={f.name}
-          brokerage={f.brokerage}
-          accountHolderId={f.accountHolderId}
-          holders={f.holders}
-          newHolderName={f.newHolderName}
-          newHolderType={f.newHolderType}
-          newHolderBirthYear={f.newHolderBirthYear}
-          isTr={f.isTr}
-          showTrChildNote={f.showTrChildNote}
-          effectivePortfolio={f.effectivePortfolio}
-          accountNumber={f.accountNumber}
-          iban={f.iban}
-          currency={f.currency}
-          country={f.country}
-          cryptoTaxVenue={f.cryptoTaxVenue}
-          taxAllowanceAnnual={f.taxAllowanceAnnual}
-          showFsaHelper={f.showFsaHelper}
-          fsaOverAllocated={f.fsaOverAllocated}
-          totalAllocated={f.totalAllocated}
-          holderAllowanceCap={f.holderAllowanceCap}
-          fsaRemainingForHolder={f.fsaRemainingForHolder}
-          selectedHolderName={f.selectedHolderObj?.name ?? null}
-          cashCounted={f.cashCounted}
-          allowNegativeCash={f.allowNegativeCash}
-          documentRetention={f.documentRetention}
-          onNameChange={f.setName}
-          onBrokerageChange={f.setBrokerage}
-          onAccountHolderChange={f.setAccountHolderId}
-          onNewHolderNameChange={f.setNewHolderName}
-          onNewHolderTypeChange={f.setNewHolderType}
-          onNewHolderBirthYearChange={f.setNewHolderBirthYear}
-          onAccountNumberChange={f.setAccountNumber}
-          onIbanChange={f.setIban}
-          onCurrencyChange={f.setCurrency}
-          onCountryChange={f.setCountry}
-          onCryptoTaxVenueChange={f.setCryptoTaxVenue}
-          onTaxAllowanceChange={f.setTaxAllowanceAnnual}
-          onCashCountedChange={f.setCashCounted}
-          onAllowNegativeCashChange={f.setAllowNegativeCash}
-          onDocumentRetentionChange={f.setDocumentRetention}
-        />
+      {/* The fields sit in one box (DESIGN.md "Boxes"); the actions follow it. */}
+      <form onSubmit={f.submit} className="space-y-3">
+        <div className="rounded-box bg-card p-3.5 text-card-foreground tab:p-[1.125rem]">
+          <PortfolioFormSections
+            name={f.name}
+            brokerage={f.brokerage}
+            accountHolderId={f.accountHolderId}
+            holders={f.holders}
+            newHolderName={f.newHolderName}
+            newHolderType={f.newHolderType}
+            newHolderBirthYear={f.newHolderBirthYear}
+            isTr={f.isTr}
+            showTrChildNote={f.showTrChildNote}
+            effectivePortfolio={f.effectivePortfolio}
+            accountNumber={f.accountNumber}
+            iban={f.iban}
+            currency={f.currency}
+            country={f.country}
+            cryptoTaxVenue={f.cryptoTaxVenue}
+            taxAllowanceAnnual={f.taxAllowanceAnnual}
+            showFsaHelper={f.showFsaHelper}
+            fsaOverAllocated={f.fsaOverAllocated}
+            totalAllocated={f.totalAllocated}
+            holderAllowanceCap={f.holderAllowanceCap}
+            fsaRemainingForHolder={f.fsaRemainingForHolder}
+            selectedHolderName={f.selectedHolderObj?.name ?? null}
+            cashCounted={f.cashCounted}
+            allowNegativeCash={f.allowNegativeCash}
+            documentRetention={f.documentRetention}
+            onNameChange={f.setName}
+            onBrokerageChange={f.setBrokerage}
+            onAccountHolderChange={f.setAccountHolderId}
+            onNewHolderNameChange={f.setNewHolderName}
+            onNewHolderTypeChange={f.setNewHolderType}
+            onNewHolderBirthYearChange={f.setNewHolderBirthYear}
+            onAccountNumberChange={f.setAccountNumber}
+            onIbanChange={f.setIban}
+            onCurrencyChange={f.setCurrency}
+            onCountryChange={f.setCountry}
+            onCryptoTaxVenueChange={f.setCryptoTaxVenue}
+            onTaxAllowanceChange={f.setTaxAllowanceAnnual}
+            onCashCountedChange={f.setCashCounted}
+            onAllowNegativeCashChange={f.setAllowNegativeCash}
+            onDocumentRetentionChange={f.setDocumentRetention}
+          />
+        </div>
 
         <div className="flex flex-col-reverse gap-2.5 pt-1 sm:flex-row sm:items-center sm:justify-end">
           {mode === "edit" &&
@@ -126,43 +129,41 @@ export function PortfolioEditForm({
               <div className="flex flex-col gap-1.5 sm:mr-auto">
                 <Button
                   type="button"
+                  variant="destructive"
                   onClick={handleDelete}
                   disabled={f.busy}
-                  className="h-auto w-full bg-destructive-fill px-4 py-2.5 text-body-sm font-bold text-destructive-foreground hover:bg-destructive-fill/95 sm:w-auto"
+                  className="w-full sm:w-auto"
                 >
                   {f.busy && <Spinner size="sm" />}
                   {t("confirmDelete")}
                 </Button>
-                <p className="text-micro font-medium text-text-2">
+                <p className="text-body-sm text-muted-foreground">
                   {t("deleteWarning", { count: portfolio?.transactionCount ?? 0 })}{" "}
                   {t("deleteRelatedNote")}
                 </p>
               </div>
             ) : (
-              <button
+              <Button
                 type="button"
+                variant="outline"
                 onClick={() => f.setConfirmDelete(true)}
                 disabled={f.busy}
-                className="text-sm font-bold text-destructive sm:mr-auto"
+                className="w-full sm:mr-auto sm:w-auto"
               >
                 {t("delete")}
-              </button>
+              </Button>
             ))}
 
           {mode === "create" && f.createdPortfolio ? (
             <Button
               type="button"
               onClick={() => router.push("/settings/portfolios")}
-              className="h-auto w-full py-[15px] text-body font-bold sm:w-auto sm:px-[22px] sm:py-[11px]"
+              className="w-full sm:w-auto"
             >
               {t("done")}
             </Button>
           ) : (
-            <Button
-              type="submit"
-              disabled={f.busy || !f.name.trim()}
-              className="h-auto w-full py-[15px] text-body font-bold sm:w-auto sm:px-[22px] sm:py-[11px]"
-            >
+            <Button type="submit" disabled={f.busy || !f.name.trim()} className="w-full sm:w-auto">
               {f.busy && <Spinner size="sm" />}
               {f.busy
                 ? mode === "edit"

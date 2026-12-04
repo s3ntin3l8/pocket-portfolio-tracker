@@ -30,6 +30,17 @@ export const SLIVER_GROUP = 88;
 
 /** The URL values of the two switches; the default of each is an absent param. */
 export const DEFAULT_VIEW: MapView = "depot";
+
+/**
+ * The map box's size (DESIGN.md Layout): tall on a phone, by width on a tablet; on the desktop grid
+ * it fills its cell beside the rail, at least the window-height size. The cell's height does not
+ * depend on any interaction, so the box keeps its size through zoom, pin and switches. Shared with
+ * the loading skeleton, so the page does not move when the map arrives.
+ */
+export const MAP_BOX_FULL =
+  "h-[clamp(34rem,160vw,41rem)] shrink-0 tab:h-[clamp(26rem,58vw,44rem)] @min-[72rem]/bento:h-auto @min-[72rem]/bento:min-h-[max(24rem,min(calc(100vh-31rem),38rem))] @min-[72rem]/bento:flex-1";
+/** The slim band for one or two positions. */
+export const MAP_BOX_SLIM = "h-40 shrink-0";
 export const DEFAULT_BASIS: ShadeBasis = "cost";
 export const BASES: readonly ShadeBasis[] = ["cost", "day", "ytd"];
 
@@ -47,8 +58,9 @@ export const BASIS_OPTION_KEY = {
 } as const;
 export const BASIS_KEY = { cost: "basis.cost", day: "basis.day", ytd: "basis.ytd" } as const;
 
-export function parseView(v: string | null | undefined): MapView {
-  return v === "person" || v === "type" ? v : DEFAULT_VIEW;
+/** A `?view=` value, or `fallback` (the scope's default grouping) when absent or unknown. */
+export function parseView(v: string | null | undefined, fallback: MapView = DEFAULT_VIEW): MapView {
+  return v === "depot" || v === "person" || v === "type" ? v : fallback;
 }
 export function parseBasis(v: string | null | undefined): ShadeBasis {
   return v === "day" || v === "ytd" ? v : DEFAULT_BASIS;

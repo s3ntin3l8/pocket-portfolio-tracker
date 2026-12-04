@@ -116,8 +116,8 @@ export function IbkrConnectFlow({
 
       {phase === "form" && (
         <form onSubmit={connect} className="space-y-4">
-          {expired && <p className="text-sm text-muted-foreground">{t("expiredHint")}</p>}
-          <p className="text-xs text-muted-foreground">{t("setupHint")}</p>
+          {expired && <p className="text-body-sm text-muted-foreground">{t("expiredHint")}</p>}
+          <p className="text-body-sm text-muted-foreground">{t("setupHint")}</p>
           <div className="space-y-1.5">
             <Label htmlFor="ibkr-token">{t("flexToken")}</Label>
             <Input
@@ -173,7 +173,7 @@ export function IbkrConnectFlow({
             details={
               <>
                 {initial.flexAccountId && (
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-body-sm text-muted-foreground">
                     {t("accountId")}: <span className="font-mono">{initial.flexAccountId}</span>
                   </p>
                 )}
@@ -207,16 +207,16 @@ export function IbkrConnectFlow({
 
       {phase === "connected" && !(compact && initial.status === "connected") && (
         <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">{t("connectedHint")}</p>
+          <p className="text-body-sm text-muted-foreground">{t("connectedHint")}</p>
 
           {initial.flexAccountId && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-body-sm text-muted-foreground">
               {t("accountId")}: <span className="font-mono">{initial.flexAccountId}</span>
             </p>
           )}
 
           {initial.lastSyncAt && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-body-sm text-muted-foreground">
               {t("lastSync")}: {new Date(initial.lastSyncAt).toLocaleString(locale)}
             </p>
           )}
@@ -236,7 +236,7 @@ export function IbkrConnectFlow({
 
           <div className="border-t pt-3">
             {confirmingReimport ? (
-              <div className="flex flex-wrap items-center gap-2 text-sm">
+              <div className="flex flex-wrap items-center gap-2 text-body-sm">
                 <span className="text-muted-foreground">{t("reimport.warning")}</span>
                 <Button variant="destructive" size="sm" onClick={reimport} disabled={busy}>
                   {busy && <Spinner size="xs" />}
@@ -254,7 +254,7 @@ export function IbkrConnectFlow({
             ) : (
               <button
                 type="button"
-                className="text-xs text-muted-foreground underline"
+                className="text-body-sm text-muted-foreground underline"
                 onClick={() => setConfirmingReimport(true)}
               >
                 {t("reimport.action")}

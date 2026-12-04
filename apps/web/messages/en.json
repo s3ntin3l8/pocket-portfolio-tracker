@@ -255,7 +255,8 @@
       "smallPeakNote": "The figure is time-weighted, so a small early position can set the peak.",
       "insufficientData": "Insufficient data",
       "titleRisk": "Drawdown and risk",
-      "max": "Max drawdown"
+      "max": "Max drawdown",
+      "underwater": "Drawdown from the running high over time, deepest {pct}"
     },
     "volatility": {
       "title": "Volatility & Risk",
@@ -270,7 +271,9 @@
       "worstRun": "Worst run",
       "bestMonth": "Best month",
       "worstMonth": "Worst month",
-      "positiveMonths": "{pct}% positive months ({pos}/{total})"
+      "positiveMonths": "{pct}% positive months ({pos}/{total})",
+      "heatmap": "Monthly time-weighted return, green gain, red loss",
+      "basis": "monthly time-weighted return"
     },
     "yearlyReturns": {
       "title": "Per-year returns",
@@ -301,7 +304,9 @@
       "setBenchmark": "Set benchmark",
       "setBenchmarkHint": "Choose a benchmark to compare your portfolio against.",
       "noBenchmarks": "Add at least one benchmark to compare against.",
-      "othersNote": "{symbols} is compared year by year in Per-year returns."
+      "othersNote": "{symbols} is compared year by year in Per-year returns.",
+      "portfolioLeg": "Portfolio TWR",
+      "benchmarkLeg": "{symbol} TWR"
     },
     "concentrationTrend": {
       "title": "Concentration trend",
@@ -972,6 +977,11 @@
         "ignoredHint": "lines the parser could not read"
       },
       "empty": "No drafts match your filters.",
+      "addAnyway": "Add anyway",
+      "undoAddAnyway": "Undo",
+      "willAdd": "Added on Confirm unless already recorded",
+      "viewMatch": "View",
+      "viewMatchFailed": "Could not open that transaction. Try again.",
       "duplicate": "Already imported · {source} · {date}",
       "enrichment": "Enriches existing · {source} · {date}",
       "assetClass": {
@@ -997,8 +1007,9 @@
         "drafts": "Drafts",
         "onConfirm": "What happens on Confirm",
         "added": "{count, plural, one {added as a new transaction} other {added as new transactions}}",
+        "addedAnywayNote": "{count} of them added anyway, unless already recorded.",
         "skipped": "already imported, skipped",
-        "skippedNote": "To add one anyway, select it and use \"Confirm selected\".",
+        "skippedNote": "To add one anyway, use \"Add anyway\" on it: it is then added on Confirm.",
         "enrich": "{count, plural, one {enriches an existing transaction} other {enrich existing transactions}}",
         "enrichNote": "Adds the document and tax info, applied automatically.",
         "attention": "{count, plural, one {needs attention} other {need attention}}",
@@ -1213,6 +1224,9 @@
     "incomeEmpty": "No income recorded for this position yet.",
     "yieldOnCostLabel": "Yield on cost",
     "yieldOnCostCaption": "vs current market yield",
+    "lastPaymentLabel": "Last payment",
+    "nextExDividendLabel": "Next ex-dividend",
+    "perShareNote": "{amount} per share",
     "bondTermsLabel": "Coupon · maturity",
     "manualPriceTitle": "Manual price",
     "manualPriceNote": "No live market price is available for this instrument. Enter the current secondary-market quote (as a percent of nominal, e.g. 101.35) to override the par valuation.",
@@ -1588,7 +1602,10 @@
     "integrityAbstain_currency_mismatch": "the pages report in different currencies",
     "integrityAbstain_not_available": "figure not available",
     "integrityAbstain_foreign_currency": "a portfolio is not in your display currency",
-    "integrityAbstain_history_not_collected": "history was not collected"
+    "integrityAbstain_history_not_collected": "history was not collected",
+    "integrityRule_DRAWDOWN_UNDERWATER": "The drawdown chart should reach the max drawdown at its lowest point and end at the current drawdown.",
+    "integrityRule_BENCHMARK_LEGS": "The active return should equal the portfolio's return minus the benchmark's.",
+    "integrityRule_STREAK_MONTHS": "The monthly returns should match the streaks, the best and worst month and the count of positive months."
   },
   "Holdings": {
     "title": "Holdings",
@@ -2281,7 +2298,12 @@
       "allocated": "Allocated",
       "remaining": "Still to distribute",
       "remainingDesc": "Unallocated to a depot",
-      "overAllocated": "Total depot allocation exceeds the personal cap. The excess withholding will be reconciled at year-end via Anlage KAP."
+      "overAllocated": "Total depot allocation exceeds the personal cap. The excess withholding will be reconciled at year-end via Anlage KAP.",
+      "ofAllocated": "of {allocated}",
+      "overDepot": "{excess} above its allowance, taxed at its bank",
+      "noAllocation": "No FSA",
+      "noAllocationExcess": "{excess} taxed at its bank",
+      "depotExcessNote": "Each bank applies only its own FSA. Unused allowance at another depot is credited only in the tax return (Anlage KAP)."
     },
     "allowance": {
       "taxSaving": "Tax saving available"
@@ -2345,7 +2367,8 @@
       "net": "Net",
       "total": "Total",
       "empty": "No investment income in {year}.",
-      "perCurrency": "Each row is in its own currency; totals are per currency."
+      "perCurrency": "Each row is in its own currency; totals are per currency.",
+      "perDepotRounding": "Cash income from several depots is shown per depot. Each row is rounded to the cent and the total once, so they can differ by a cent."
     },
     "allowanceBoxes": {
       "left": "Allowance left",
@@ -3136,6 +3159,11 @@
     "depotCount": "{count, plural, one {# depot} other {# depots}}",
     "positionCount": "{count, plural, one {# position} other {# positions}}",
     "depotsByValue": "Depots by value",
+    "depotTotal": "Depot total",
+    "personTotal": "Person total",
+    "personCounts": "{depots, plural, one {# depot} other {# depots}} · {positions, plural, one {# position} other {# positions}}",
+    "positionsByValue": "Positions by value",
+    "lastSync": "Last sync",
     "loginExpired": "Login expired, syncing paused",
     "loginExpiredShort": "login expired",
     "currencies": "Currencies",

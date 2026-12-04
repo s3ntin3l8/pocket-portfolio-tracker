@@ -46,7 +46,13 @@ export function StickyTableWrapper({
   return (
     <div
       ref={ref}
-      className={cn("relative w-full", fits ? "overflow-x-clip" : "scroll-shadow-x", className)}
+      // While it scrolls, the header must not stay sticky: inside a scroll container its
+      // `top: var(--topbar-h)` would offset it down into the table, leaving an empty band above.
+      className={cn(
+        "relative w-full",
+        fits ? "overflow-x-clip" : "scroll-shadow-x [&_thead_th]:static!",
+        className,
+      )}
     >
       {children}
     </div>

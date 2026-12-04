@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
 vi.mock("next-intl/server", () => ({
-  getTranslations: async () => (key: string) => key,
+  // Parameters are appended so a test can check the values a message is built from.
+  getTranslations: async () => (key: string, params?: Record<string, unknown>) =>
+    params ? `${key} ${Object.values(params).join(" ")}` : key,
 }));
 
 const data = vi.hoisted(() => ({
@@ -136,7 +138,7 @@ describe("Instrument sections", () => {
   it("open lots render in the cost currency, and not at all without lots", async () => {
     render(await InstrumentLotsSection({ id: "i1" }));
     expect(screen.getByTestId("lots")).toHaveTextContent("1|USD|no-total");
-    expect(screen.getByText("lotsCount")).toBeInTheDocument();
+    expect(screen.getByText("lotsCount 1 USD")).toBeInTheDocument();
     cleanup();
     // A US stock bought in EUR: lot costs are EUR even though the quote is USD.
     data.scopeOnce.mockResolvedValueOnce({
@@ -181,6 +183,78 @@ describe("Instrument sections", () => {
     expect(incomeProps.last?.yieldOnCost).toMatch(/4/);
     expect(incomeProps.last?.yieldCaption).toBe("yieldOnCostCaption +3.00%");
     expect(incomeProps.last?.bondInfo).toMatchObject({ label: "bondTermsLabel" });
+  });
+
+  it("income card gets the last payment and the next announced ex-date, never a projection", async () => {
+    data.incomeStatsOnce.mockResolvedValue({
+      status: "ok",
+      data: {
+        displayCurrency: "EUR",
+        byInstrument: [{ instrumentId: "i1", total: "38.62" }],
+        yields: [],
+        events: [
+          { instrumentId: "i1", date: "2026-08-20", amount: "3.5", currency: "USD" },
+          { instrumentId: "i1", date: "2026-11-25", amount: "3.91", currency: "USD" },
+        ],
+        upcoming: [
+          {
+            instrumentId: "i1",
+            kind: "dividend",
+            status: "projected",
+            date: "2027-01-10",
+            amount: "8",
+            currency: "USD",
+            perShare: "0.8",
+          },
+          {
+            instrumentId: "i1",
+            kind: "dividend",
+            status: "announced",
+            date: "2027-02-19",
+            amount: "8.3",
+            currency: "USD",
+            perShare: "0.83",
+          },
+        ],
+      },
+    });
+    render(await InstrumentIncomeSection({ id: "i1", locale: "en" }));
+    const rows = incomeProps.last?.paymentRows as { label: string; value: string; note: string }[];
+    expect(rows.map((r) => r.label)).toEqual(["lastPaymentLabel", "nextExDividendLabel"]);
+    expect(rows[0]).toMatchObject({ value: "$3.91", note: "Nov 25, 2026" });
+    expect(rows[1]).toMatchObject({ value: "Feb 19, 2027", note: "perShareNote $0.83" });
+  });
+
+  it("income card has no payment rows when only projections or computed coupons exist", async () => {
+    data.incomeStatsOnce.mockResolvedValue({
+      status: "ok",
+      data: {
+        displayCurrency: "IDR",
+        byInstrument: [],
+        yields: [],
+        events: [],
+        upcoming: [
+          {
+            instrumentId: "i1",
+            kind: "dividend",
+            status: "grown",
+            date: "2027-03-01",
+            amount: "1",
+            currency: "IDR",
+          },
+          {
+            instrumentId: "i1",
+            kind: "coupon",
+            status: "scheduled",
+            date: "2026-12-10",
+            amount: "541667",
+            currency: "IDR",
+          },
+        ],
+      },
+    });
+    render(await InstrumentIncomeSection({ id: "i1", locale: "en" }));
+    expect(incomeProps.last?.paymentRows).toEqual([]);
   });
 
   it("shows a floating bond's effective rate today, not a flat rate", async () => {
@@ -244,7 +318,7 @@ describe("Instrument sections", () => {
       { code: "reconciliation_gap", severity: "warning", scope: "portfolio" },
     ]);
     render(await InstrumentTransactionsSection({ id: "i1", filters }));
-    expect(screen.getByText("bannerError")).toBeInTheDocument();
+    expect(screen.getByText("bannerError 1")).toBeInTheDocument();
     expect(txProps.last).toMatchObject({
       scopeCurrency: "EUR",
       showPortfolio: false,

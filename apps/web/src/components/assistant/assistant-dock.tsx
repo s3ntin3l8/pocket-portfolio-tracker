@@ -71,14 +71,16 @@ export function AssistantDock({
     <aside
       aria-label={t("title")}
       className={cn(
-        "material-chrome z-40 hidden shrink-0 flex-col border-l border-border bg-card md:flex",
+        "material-chrome z-40 hidden shrink-0 flex-col border-l border-line bg-card md:flex",
         "max-xl:fixed max-xl:inset-y-0 max-xl:right-0 max-xl:shadow-modal",
         wide ? "w-[400px] 2xl:w-[640px]" : "w-[400px]",
         "max-w-full",
       )}
     >
-      <header className="flex min-h-[62px] shrink-0 items-center justify-between gap-2 border-b border-border px-4 md:px-5">
-        <h2 className="text-lg font-semibold">{t("title")}</h2>
+      <header className="flex min-h-[62px] shrink-0 items-center justify-between gap-2 border-b border-line pr-2 pl-4 md:pl-5">
+        <h2 className="truncate text-body-sm font-semibold uppercase tracking-label text-muted-foreground">
+          {t("title")}
+        </h2>
         <AssistantHeaderActions
           state={state}
           onClose={onClose}

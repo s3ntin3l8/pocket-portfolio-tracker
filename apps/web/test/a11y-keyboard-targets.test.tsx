@@ -153,6 +153,8 @@ const TAILWIND_UNIT_PX = 4;
 
 /** The px value of one Tailwind spacing token (`6` → 24px, `1.75` → 7px). */
 function tokenPx(token: string): number | null {
+  // `--hit` (globals.css): the 44px control height, 2.75rem at the 16px root.
+  if (token === "hit") return 44;
   const arbitrary = /^\[(\d+(?:\.\d+)?)px\]$/.exec(token);
   if (arbitrary) return Number(arbitrary[1]);
   if (!/^\d+(\.\d+)?$/.test(token)) return null;

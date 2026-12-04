@@ -135,3 +135,23 @@ export function DepotCodeLegend({
     </ul>
   );
 }
+
+/**
+ * "Owner · Country" for a depot, printed beside its code wherever a depot is listed (DESIGN.md
+ * "The Blocks Only Rule": the code never carries its meaning alone). Missing values read "No
+ * owner" / "No country" rather than leaving the line short.
+ */
+export function DepotOwnerLine({
+  depot,
+}: {
+  depot: { accountHolder: string | null; country: string | null };
+}) {
+  const tDepot = useTranslations("DepotCode");
+  const locale = useLocale();
+  return (
+    <>
+      {depot.accountHolder ?? tDepot("noOwner")} ·{" "}
+      {depot.country ? countryName(depot.country, locale) : tDepot("noCountry")}
+    </>
+  );
+}

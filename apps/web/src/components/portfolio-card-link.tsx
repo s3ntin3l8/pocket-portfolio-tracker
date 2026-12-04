@@ -14,7 +14,7 @@ export function PortfolioCardLink({ portfolioId, name }: { portfolioId: string; 
   return (
     <Link
       href={`/settings/portfolios/${portfolioId}`}
-      className="absolute inset-0 z-10 cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      className="absolute inset-0 z-10 cursor-pointer rounded-box focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       aria-label={name}
     />
   );
@@ -24,7 +24,5 @@ export function PortfolioCardLink({ portfolioId, name }: { portfolioId: string; 
  *  old `⋯` overflow menu). Purely decorative; the whole card is the click target via
  *  {@link PortfolioCardLink} above. */
 export function PortfolioCardChevron() {
-  return (
-    <ChevronRight aria-hidden className="mt-0.5 size-[18px] shrink-0 text-muted-foreground/50" />
-  );
+  return <ChevronRight aria-hidden className="mt-0.5 size-[18px] shrink-0 text-muted-foreground" />;
 }

@@ -91,4 +91,44 @@ describe("InstrumentIncomeCard", () => {
     );
     expect(screen.queryByText(/Coupon/)).toBeNull();
   });
+
+  it("renders the payment rows in ink after yield on cost", () => {
+    render(
+      <InstrumentIncomeCard
+        title="Income from this position"
+        dividendsReceived="€38.62"
+        receivedCaption="received · lifetime"
+        emptyMessage="No income recorded for this position yet."
+        yieldOnCost="1.0%"
+        yieldTitle="Yield on cost"
+        yieldCaption="vs current market yield"
+        paymentRows={[
+          { label: "Last payment", value: "$3.91", note: "Nov 25, 2026" },
+          { label: "Next ex-dividend", value: "Feb 19, 2027", note: "$0.83 per share" },
+        ]}
+      />,
+    );
+    const labels = screen.getAllByRole("term").map((el) => el.textContent);
+    expect(labels).toEqual(["Yield on cost", "Last payment", "Next ex-dividend"]);
+    expect(screen.getByText("$3.91")).toBeInTheDocument();
+    expect(screen.getByText("$0.83 per share")).toBeInTheDocument();
+    expect(screen.getByText("$3.91").className).not.toMatch(/success|destructive/);
+  });
+
+  it("renders payment rows even with no income received yet (a new position)", () => {
+    render(
+      <InstrumentIncomeCard
+        title="Income from this position"
+        dividendsReceived={null}
+        receivedCaption="received · lifetime"
+        emptyMessage="No income recorded for this position yet."
+        yieldOnCost={null}
+        yieldTitle="Yield on cost"
+        yieldCaption="vs current market yield"
+        paymentRows={[{ label: "Next ex-dividend", value: "Feb 19, 2027" }]}
+      />,
+    );
+    expect(screen.getByText("No income recorded for this position yet.")).toBeInTheDocument();
+    expect(screen.getByText("Next ex-dividend")).toBeInTheDocument();
+  });
 });

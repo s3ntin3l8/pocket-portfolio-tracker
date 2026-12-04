@@ -362,51 +362,71 @@ export async function loadTaxYearDetail(
           {
             symbol: string;
             cashType?: TaxDividendRow["cashType"];
+            portfolioId?: string;
             currency: string;
             net: Decimal;
             tax: Decimal;
           }
         >();
+        // The per-currency totals keep their old grouping (cash merged across depots): each group
+        // rounded to the cent, then summed per currency, exactly as before the per-depot split, so
+        // splitting cash rows can't move a total by a cent.
+        const totalGroups = new Map<string, { currency: string; net: Decimal; tax: Decimal }>();
         for (const t of incomeTxns) {
           const qty = new Decimal(t.quantity);
           const net = (qty.gt(0) ? qty.mul(t.price) : new Decimal(t.price)).sub(t.fees ?? "0");
-          const key = `${t.instrumentId ?? t.description ?? t.type}:${t.currency}`;
+          // Cash income (no instrument) is grouped per paying depot as well: two depots' interest
+          // in one currency is two rows. Instrument rows stay merged across depots.
+          const cash = !t.instrumentId;
+          const key = `${cash ? `${t.portfolioId}:` : ""}${t.instrumentId ?? t.description ?? t.type}:${t.currency}`;
           const symbol =
             t.instrument?.symbol ?? t.description ?? t.instrumentId?.slice(0, 8) ?? t.type;
           const bucket = byInstrument.get(key) ?? {
             symbol,
             ...(!t.instrumentId && !t.description ? { cashType: t.type } : {}),
+            ...(cash && t.portfolioId ? { portfolioId: t.portfolioId } : {}),
             currency: t.currency,
             net: new Decimal(0),
             tax: new Decimal(0),
           };
           bucket.net = bucket.net.add(net);
-          bucket.tax = bucket.tax.add(new Decimal(t.tax ?? "0"));
+          const tax = new Decimal(t.tax ?? "0");
+          bucket.tax = bucket.tax.add(tax);
           byInstrument.set(key, bucket);
+          const groupKey = `${t.instrumentId ?? t.description ?? t.type}:${t.currency}`;
+          const group = totalGroups.get(groupKey) ?? {
+            currency: t.currency,
+            net: new Decimal(0),
+            tax: new Decimal(0),
+          };
+          group.net = group.net.add(net);
+          group.tax = group.tax.add(tax);
+          totalGroups.set(groupKey, group);
+        }
+        const totalsByCurrencyMap = new Map<
+          string,
+          { gross: Decimal; tax: Decimal; net: Decimal }
+        >();
+        for (const g of totalGroups.values()) {
+          const total = totalsByCurrencyMap.get(g.currency) ?? {
+            gross: new Decimal(0),
+            tax: new Decimal(0),
+            net: new Decimal(0),
+          };
+          total.gross = total.gross.add(g.net.add(g.tax).toFixed(2));
+          total.tax = total.tax.add(g.tax.toFixed(2));
+          total.net = total.net.add(g.net.toFixed(2));
+          totalsByCurrencyMap.set(g.currency, total);
         }
         const dividendRows: TaxDividendRow[] = [...byInstrument.values()].map((b) => ({
           symbol: b.symbol,
           ...(b.cashType ? { cashType: b.cashType } : {}),
+          ...(b.portfolioId ? { portfolioId: b.portfolioId } : {}),
           currency: b.currency,
           gross: b.net.add(b.tax).toFixed(2),
           tax: b.tax.toFixed(2),
           net: b.net.toFixed(2),
         }));
-        const totalsByCurrencyMap = new Map<
-          string,
-          { gross: Decimal; tax: Decimal; net: Decimal }
-        >();
-        for (const r of dividendRows) {
-          const t = totalsByCurrencyMap.get(r.currency) ?? {
-            gross: new Decimal(0),
-            tax: new Decimal(0),
-            net: new Decimal(0),
-          };
-          t.gross = t.gross.add(r.gross);
-          t.tax = t.tax.add(r.tax);
-          t.net = t.net.add(r.net);
-          totalsByCurrencyMap.set(r.currency, t);
-        }
         const dividendTotalsByCurrency: TaxCurrencyTotal[] = [...totalsByCurrencyMap.entries()]
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([currency, t]) => ({

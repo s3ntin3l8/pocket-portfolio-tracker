@@ -255,7 +255,8 @@
       "smallPeakNote": "Angkanya berbobot waktu, jadi posisi awal yang kecil bisa menjadi puncaknya.",
       "insufficientData": "Data tidak mencukupi",
       "titleRisk": "Penarikan dan risiko",
-      "max": "Penarikan maks"
+      "max": "Penarikan maks",
+      "underwater": "Penarikan dari puncak berjalan dari waktu ke waktu, terdalam {pct}"
     },
     "volatility": {
       "title": "Volatilitas & Risiko",
@@ -270,7 +271,9 @@
       "worstRun": "Terburuk",
       "bestMonth": "Bulan terbaik",
       "worstMonth": "Bulan terburuk",
-      "positiveMonths": "{pct}% bulan positif ({pos}/{total})"
+      "positiveMonths": "{pct}% bulan positif ({pos}/{total})",
+      "heatmap": "Imbal hasil bulanan berbobot waktu, hijau untung, merah rugi",
+      "basis": "imbal hasil bulanan berbobot waktu"
     },
     "yearlyReturns": {
       "title": "Imbal hasil per tahun",
@@ -301,7 +304,9 @@
       "setBenchmark": "Atur benchmark",
       "setBenchmarkHint": "Pilih benchmark untuk membandingkan portofolio Anda.",
       "noBenchmarks": "Tambahkan minimal satu benchmark untuk perbandingan.",
-      "othersNote": "{symbols} dibandingkan per tahun di Imbal hasil per tahun."
+      "othersNote": "{symbols} dibandingkan per tahun di Imbal hasil per tahun.",
+      "portfolioLeg": "TWR portofolio",
+      "benchmarkLeg": "TWR {symbol}"
     },
     "concentrationTrend": {
       "title": "Tren konsentrasi",
@@ -972,6 +977,11 @@
         "ignoredHint": "baris yang tidak bisa dibaca parser"
       },
       "empty": "Tidak ada draf yang cocok dengan filter Anda.",
+      "addAnyway": "Tetap tambahkan",
+      "undoAddAnyway": "Urungkan",
+      "willAdd": "Ditambahkan saat Konfirmasi kecuali sudah tercatat",
+      "viewMatch": "Lihat",
+      "viewMatchFailed": "Transaksi itu tidak dapat dibuka. Coba lagi.",
       "duplicate": "Sudah diimpor · {source} · {date}",
       "enrichment": "Memperkaya yang ada · {source} · {date}",
       "assetClass": {
@@ -997,8 +1007,9 @@
         "drafts": "Draf",
         "onConfirm": "Yang terjadi saat Konfirmasi",
         "added": "{count, plural, other {ditambahkan sebagai transaksi baru}}",
+        "addedAnywayNote": "{count} di antaranya tetap ditambahkan, kecuali sudah tercatat.",
         "skipped": "sudah pernah diimpor, dilewati",
-        "skippedNote": "Untuk tetap menambahkannya, pilih draf tersebut lalu gunakan \"Konfirmasi yang dipilih\".",
+        "skippedNote": "Untuk tetap menambahkannya, pilih \"Tetap tambahkan\" pada draf tersebut: draf itu lalu ditambahkan saat Konfirmasi.",
         "enrich": "{count, plural, other {memperkaya transaksi yang sudah ada}}",
         "enrichNote": "Menambahkan dokumen dan info pajak, diterapkan otomatis.",
         "attention": "{count, plural, other {perlu perhatian}}",
@@ -1213,6 +1224,9 @@
     "incomeEmpty": "Belum ada pendapatan tercatat untuk posisi ini.",
     "yieldOnCostLabel": "Yield atas biaya",
     "yieldOnCostCaption": "vs yield pasar saat ini",
+    "lastPaymentLabel": "Pembayaran terakhir",
+    "nextExDividendLabel": "Ex-dividen berikutnya",
+    "perShareNote": "{amount} per lembar",
     "bondTermsLabel": "Kupon · jatuh tempo",
     "manualPriceTitle": "Harga manual",
     "manualPriceNote": "Tidak ada harga pasar langsung untuk instrumen ini. Masukkan kuotasi pasar sekunder saat ini (sebagai persen dari nominal, mis. 101,35) untuk mengganti penilaian pada nilai nominal (par).",
@@ -1588,7 +1602,10 @@
     "integrityAbstain_currency_mismatch": "halaman melaporkan dalam mata uang berbeda",
     "integrityAbstain_not_available": "angka tidak tersedia",
     "integrityAbstain_foreign_currency": "ada portofolio yang tidak memakai mata uang tampilan Anda",
-    "integrityAbstain_history_not_collected": "riwayat tidak dikumpulkan"
+    "integrityAbstain_history_not_collected": "riwayat tidak dikumpulkan",
+    "integrityRule_DRAWDOWN_UNDERWATER": "Grafik penarikan seharusnya mencapai penarikan maks di titik terendahnya dan berakhir di penarikan saat ini.",
+    "integrityRule_BENCHMARK_LEGS": "Imbal hasil aktif seharusnya sama dengan imbal hasil portofolio dikurangi imbal hasil benchmark.",
+    "integrityRule_STREAK_MONTHS": "Imbal hasil bulanan seharusnya cocok dengan rentetan, bulan terbaik dan terburuk, serta jumlah bulan positif."
   },
   "Holdings": {
     "title": "Kepemilikan",
@@ -2281,7 +2298,12 @@
       "allocated": "Dialokasikan",
       "remaining": "Belum didistribusikan",
       "remainingDesc": "Belum dialokasikan ke depot",
-      "overAllocated": "Total alokasi depot melebihi plafon pribadi. Kelebihan pemotongan akan direkonsiliasi akhir tahun melalui Anlage KAP."
+      "overAllocated": "Total alokasi depot melebihi plafon pribadi. Kelebihan pemotongan akan direkonsiliasi akhir tahun melalui Anlage KAP.",
+      "ofAllocated": "dari {allocated}",
+      "overDepot": "{excess} di atas alokasinya, dipotong pajak oleh banknya",
+      "noAllocation": "Tanpa FSA",
+      "noAllocationExcess": "{excess} dipotong pajak oleh banknya",
+      "depotExcessNote": "Tiap bank hanya menerapkan FSA-nya sendiri. Alokasi yang tidak terpakai di depot lain baru diperhitungkan di SPT Jerman (Anlage KAP)."
     },
     "allowance": {
       "taxSaving": "Penghematan pajak tersedia"
@@ -2345,7 +2367,8 @@
       "net": "Bersih",
       "total": "Total",
       "empty": "Tidak ada pendapatan investasi di {year}.",
-      "perCurrency": "Setiap baris dalam mata uangnya sendiri; total per mata uang."
+      "perCurrency": "Setiap baris dalam mata uangnya sendiri; total per mata uang.",
+      "perDepotRounding": "Pendapatan tunai dari beberapa depot ditampilkan per depot. Tiap baris dibulatkan ke sen dan totalnya sekali, sehingga bisa berbeda satu sen."
     },
     "allowanceBoxes": {
       "left": "Sisa batas bebas pajak",
@@ -3136,6 +3159,11 @@
     "depotCount": "{count} depot",
     "positionCount": "{count} posisi",
     "depotsByValue": "Depot menurut nilai",
+    "depotTotal": "Total depot",
+    "personTotal": "Total orang",
+    "personCounts": "{depots} depot · {positions} posisi",
+    "positionsByValue": "Posisi menurut nilai",
+    "lastSync": "Sinkronisasi terakhir",
     "loginExpired": "Login kedaluwarsa, sinkronisasi dijeda",
     "loginExpiredShort": "login kedaluwarsa",
     "currencies": "Mata uang",

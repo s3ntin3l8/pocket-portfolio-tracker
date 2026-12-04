@@ -183,10 +183,12 @@ ink. Colour is reserved for two jobs: the gain or loss shade of a position, and 
 ### Secondary
 
 - **Gain greens** (`heat-gain-1` to `heat-gain-5`): map tiles, the heat tab on a position row,
-  the legend. Five steps, light to strong. Tile text is ink in the light theme on every
+  the legend, and the month cells of the Insights Streaks heatmap (on its own monthly scale,
+  `monthShade`, where a month of exactly 0 counts as a gain, as the positive-months count does). Five steps, light to strong. Tile text is ink in the light theme on every
   shade; in the dark theme it is light on steps 1 to 3 and on the loss shades, and dark on
   gain steps 4 and 5.
-- **Loss reds** (`heat-loss-1` to `heat-loss-3`): the same places, three steps.
+- **Loss reds** (`heat-loss-1` to `heat-loss-3`): the same places (the heatmap included), three
+  steps.
 - **Hatch** (`heat-hatch`): the stripe colour of the "valued at cost" hatch (a position with no
   measured gain), ink at reduced opacity drawn over the raised surface. Tile text on it is ink.
 - **Gain and loss text** (`gain-text`, `loss-text`): signed figures in lists and the strip.
@@ -287,7 +289,8 @@ wider screens.
   button in the centre. Switches become native select pickers so the system picker opens.
 
 The right panel ranks one level below the current scope: household shows depots, one person
-shows that person's depots with their positions, one depot shows its positions. A box that
+shows that person's depots with their positions (nested only up to three depots; with more, the
+panel ranks the depots alone so it does not repeat the positions list), one depot shows its positions. A box that
 would hold a single row (one person, one currency, one asset type) is left out. With one or
 two positions there is no right panel and the map is a slim band.
 

@@ -48,10 +48,12 @@ export function AssistantAttachmentsToggle({ enabled }: { enabled: boolean }) {
     <div className="space-y-2">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p id={labelId} className="text-sm font-semibold">
+          <p id={labelId} className="text-body font-medium">
             {t("assistantAttachmentsLabel")}
           </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">{t("assistantAttachmentsHint")}</p>
+          <p className="mt-0.5 text-body-sm text-muted-foreground">
+            {t("assistantAttachmentsHint")}
+          </p>
         </div>
         <Switch
           checked={on}
@@ -61,11 +63,11 @@ export function AssistantAttachmentsToggle({ enabled }: { enabled: boolean }) {
           onCheckedChange={(next) => void save(next)}
         />
       </div>
-      <p id={warningId} className="text-xs font-semibold text-text-2">
+      <p id={warningId} className="text-body-sm text-muted-foreground">
         {warning}
       </p>
       {error && (
-        <p role="alert" className="text-xs font-semibold text-destructive">
+        <p role="alert" className="text-body-sm text-destructive">
           {t("assistantAttachmentsError")}
         </p>
       )}

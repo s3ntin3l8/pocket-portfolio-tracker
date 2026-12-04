@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useApiClient } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
-import { cn } from "@/lib/utils";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 const CURRENCIES = ["IDR", "USD", "EUR", "SGD"];
@@ -45,24 +44,15 @@ export function DisplayCurrency({ current }: { current: string }) {
         onValueChange={select}
         disabled={pending !== null}
         aria-label={t("displayCurrency")}
-        className="w-full gap-[7px]"
+        className="w-full"
       >
         {CURRENCIES.map((c) => (
-          <ToggleGroupItem
-            key={c}
-            value={c}
-            className={cn(
-              "flex-1 rounded-sm py-[9px] text-center text-body-sm disabled:opacity-60",
-              value === c
-                ? "bg-pill font-bold text-pill-foreground"
-                : "bg-background font-semibold text-foreground",
-            )}
-          >
+          <ToggleGroupItem key={c} value={c} className="flex-1 px-2">
             {c}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      <p className="text-xs text-muted-foreground">{t("displayCurrencyHint")}</p>
+      <p className="text-body-sm text-muted-foreground">{t("displayCurrencyHint")}</p>
     </div>
   );
 }

@@ -30,16 +30,16 @@ export function TaxStep({
           >
             <div className="flex items-center justify-between gap-2.5">
               <span className="flex items-center gap-2.5">
-                <span className="rounded-xs bg-muted px-2 py-1 font-mono text-xs font-bold text-success">
+                <span className="rounded-pill px-2 text-micro font-semibold tracking-label text-muted-foreground uppercase shadow-[inset_0_0_0_1px_var(--line-strong)]">
                   {o.code}
                 </span>
-                <span className="text-sm font-bold text-foreground">{o.name}</span>
+                <span className="text-body font-medium text-foreground">{o.name}</span>
               </span>
               {selected && (
-                <Icon d={ICONS.check} size={18} strokeWidth={2.4} className="text-primary" />
+                <Icon d={ICONS.check} size={18} strokeWidth={2.4} className="text-foreground" />
               )}
             </div>
-            <p className="mt-2 text-xs/normal font-medium text-text-2">{o.desc}</p>
+            <p className="mt-1.5 text-body-sm text-muted-foreground">{o.desc}</p>
           </button>
         );
       })}

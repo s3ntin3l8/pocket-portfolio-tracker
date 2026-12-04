@@ -1,5 +1,6 @@
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { SEGMENTED, SEGMENT_ITEM } from "@/components/ui/toggle-group";
 import { Icon, ICONS } from "../icon";
 import { choiceCardClass } from "../choice-card";
 import { FieldLabel, FieldError, GLASS_INPUT } from "./field";
@@ -76,7 +77,8 @@ export function PortfolioStep({
       <div className="mb-4.5">
         <FieldLabel>{copy.nameLabel}</FieldLabel>
         <Input
-          className={cn(GLASS_INPUT, portfolioNameError && "border-destructive!")}
+          className={GLASS_INPUT}
+          aria-invalid={portfolioNameError ? true : undefined}
           aria-label={copy.nameLabel}
           placeholder={copy.namePlaceholder}
           value={portfolioName}
@@ -88,7 +90,7 @@ export function PortfolioStep({
       <div className="relative mb-4.5">
         <FieldLabel>
           {copy.brokerageLabel}{" "}
-          <span className="font-medium text-text-3">{copy.brokerageOptional}</span>
+          <span className="text-muted-foreground/80">{copy.brokerageOptional}</span>
         </FieldLabel>
         <div className="relative">
           <Input
@@ -105,7 +107,7 @@ export function PortfolioStep({
             aria-label={copy.brokerageLabel}
             aria-expanded={brokerageOpen}
             onClick={onBrokerageToggle}
-            className="absolute top-0 right-0 flex h-full w-10 cursor-pointer items-center justify-center text-text-3"
+            className="absolute top-0 right-0 flex h-full w-11 cursor-pointer items-center justify-center rounded-pill text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <svg
               width={16}
@@ -124,7 +126,7 @@ export function PortfolioStep({
           </button>
         </div>
         {brokerageOpen && (
-          <div className="absolute inset-x-0 top-[calc(100%+6px)] z-10 max-h-56 overflow-y-auto rounded-md border border-border bg-onb-panel p-1.5 shadow-onb-menu">
+          <div className="absolute inset-x-0 top-[calc(100%+6px)] z-10 max-h-56 overflow-y-auto rounded-tile bg-popover p-1.5 shadow-modal">
             {matches.map((name) => (
               <button
                 key={name}
@@ -133,12 +135,12 @@ export function PortfolioStep({
                   e.preventDefault();
                   onSelectBrokerage(name);
                 }}
-                className="flex w-full cursor-pointer items-center gap-2.5 rounded-sm px-2.5 py-2 text-left transition-colors hover:bg-muted"
+                className="flex min-h-hit w-full cursor-pointer items-center gap-2.5 rounded-tile px-2.5 text-left transition-colors hover:bg-muted"
               >
-                <span className="flex size-6.5 shrink-0 items-center justify-center rounded-xs bg-muted">
-                  <Icon d={ICONS.building} size={14} className="text-success" />
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-tile bg-muted">
+                  <Icon d={ICONS.building} size={14} className="text-muted-foreground" />
                 </span>
-                <span className="text-body-sm font-semibold text-foreground">{name}</span>
+                <span className="text-body font-medium text-foreground">{name}</span>
               </button>
             ))}
           </div>
@@ -147,20 +149,18 @@ export function PortfolioStep({
 
       <div className="mb-5.5">
         <FieldLabel className="mb-2">{copy.currencyLabel}</FieldLabel>
-        <div className="flex gap-1.75">
+        {/* The shared segmented switch's look (DESIGN.md), kept as plain toggle buttons. */}
+        <div className={cn(SEGMENTED, "w-full")}>
           {CURRENCY_OPTIONS.map((code) => {
             const selected = code === currency;
             return (
               <button
                 key={code}
                 type="button"
+                aria-pressed={selected}
+                data-state={selected ? "on" : "off"}
                 onClick={() => onCurrencyChange(code)}
-                className={cn(
-                  "cursor-pointer rounded-sm px-3.5 py-2 text-xs font-bold transition-colors",
-                  selected
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-muted text-text-mute dark:text-text-2",
-                )}
+                className={cn(SEGMENT_ITEM, "flex-1 px-2")}
               >
                 {code}
               </button>
@@ -182,17 +182,17 @@ export function PortfolioStep({
                 className={choiceCardClass(selected)}
               >
                 <div className="flex items-center justify-between gap-2.5">
-                  <span className="text-sm font-bold text-foreground">{o.title}</span>
+                  <span className="text-body font-medium text-foreground">{o.title}</span>
                   {selected && (
-                    <Icon d={ICONS.check} size={17} strokeWidth={2.4} className="text-primary" />
+                    <Icon d={ICONS.check} size={17} strokeWidth={2.4} className="text-foreground" />
                   )}
                 </div>
-                <p className="mt-1.5 text-xs/normal font-medium text-text-2">{o.desc}</p>
+                <p className="mt-1 text-body-sm text-muted-foreground">{o.desc}</p>
               </button>
             );
           })}
         </div>
-        <p className="mx-0.5 mt-2.5 text-micro font-medium text-text-3">{copy.cashHelper}</p>
+        <p className="mx-0.5 mt-2.5 text-body-sm text-muted-foreground">{copy.cashHelper}</p>
       </div>
     </>
   );

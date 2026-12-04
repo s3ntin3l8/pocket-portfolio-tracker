@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import idMessages from "../messages/id.json";
-import { DepotCode, DepotCodeLegend } from "../src/components/depot-code";
+import { DepotCode, DepotCodeLegend, DepotOwnerLine } from "../src/components/depot-code";
 import { depotCode } from "../src/lib/holdings-map/depot-code";
 
 const PORTFOLIOS = [
@@ -104,5 +104,18 @@ describe("DepotCodeLegend in a narrower scope", () => {
     expect(tokens(items[0]!)).toEqual([code.owner, "unlit", "unlit"]);
     expect(tokens(items[1]!)).toEqual(["unlit", code.country, "unlit"]);
     expect(code.owner).toBe("code-blue");
+  });
+});
+
+describe("DepotOwnerLine", () => {
+  it("prints owner and country, with fallbacks when either is missing", () => {
+    const { container, rerender } = render(
+      wrap(<DepotOwnerLine depot={{ accountHolder: "Alex", country: "DE" }} />),
+    );
+    expect(container.textContent).toBe("Alex · Germany");
+    rerender(wrap(<DepotOwnerLine depot={{ accountHolder: null, country: null }} />));
+    expect(container.textContent).toBe(
+      `${messages.DepotCode.noOwner} · ${messages.DepotCode.noCountry}`,
+    );
   });
 });

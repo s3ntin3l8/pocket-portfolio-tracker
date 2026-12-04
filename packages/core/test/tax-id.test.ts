@@ -489,6 +489,66 @@ describe("indonesianFinalTax", () => {
     expect(result.income.find((r) => r.cashSource?.currency === "USD")?.gross).toBe("16000.00");
   });
 
+  it("keeps cash income apart per paying portfolio, instrument rows merged, totals unchanged", () => {
+    // Interest from two portfolios in one currency: two rows, one per portfolio. A dividend of
+    // one instrument from both portfolios stays one row. Category and every total are the
+    // same as with the portfolio left out (rows of whole cents, 20% and 10% exact here).
+    const income = [
+      row({
+        symbol: "Cash interest · IDR",
+        cashSource: { type: "interest", currency: "IDR", portfolioId: "p1" },
+        category: "deposit_interest",
+        gross: "100000",
+      }),
+      row({
+        symbol: "Cash interest · IDR",
+        cashSource: { type: "interest", currency: "IDR", portfolioId: "p2" },
+        category: "deposit_interest",
+        gross: "50000",
+      }),
+      row({
+        symbol: "Cash interest · IDR",
+        cashSource: { type: "interest", currency: "IDR", portfolioId: "p1" },
+        category: "deposit_interest",
+        gross: "20000",
+      }),
+      row({ instrumentId: "bbca", symbol: "BBCA", category: "domestic_dividend", gross: "300" }),
+      row({ instrumentId: "bbca", symbol: "BBCA", category: "domestic_dividend", gross: "700" }),
+    ];
+    const split = indonesianFinalTax({ ...empty, income });
+    const merged = indonesianFinalTax({
+      ...empty,
+      income: income.map((r) =>
+        r.cashSource ? { ...r, cashSource: { type: r.cashSource.type, currency: "IDR" } } : r,
+      ),
+    });
+    const cash = split.income.filter((r) => r.cashSource);
+    expect(cash).toHaveLength(2);
+    expect(cash.find((r) => r.cashSource?.portfolioId === "p1")).toMatchObject({
+      category: "deposit_interest",
+      gross: "120000.00",
+      tax: "24000.00",
+    });
+    expect(cash.find((r) => r.cashSource?.portfolioId === "p2")).toMatchObject({
+      category: "deposit_interest",
+      gross: "50000.00",
+      tax: "10000.00",
+    });
+    expect(split.income.filter((r) => r.instrumentId === "bbca")).toHaveLength(1);
+    expect(merged.income.filter((r) => r.cashSource)).toHaveLength(1);
+    for (const k of [
+      "totalIncomeGross",
+      "totalIncomeTax",
+      "totalIncomeNet",
+      "estimatedTax",
+      "taxWithheldAtSource",
+      "taxToSelfPay",
+    ] as const) {
+      expect(split[k], k).toBe(merged[k]);
+    }
+    expect(split.incomeByCategory).toEqual(merged.incomeByCategory);
+  });
+
   it("leaves cashSource off instrument rows", () => {
     const result = indonesianFinalTax({
       ...empty,

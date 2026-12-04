@@ -83,6 +83,9 @@ export const TAX_CONCEPT_TEXT: Record<TaxConcept, TaxConceptText> = {
       "It is allocated per depot (broker), while the legal limit belongs to the person: the Sparerpauschbetrag.",
       "Allocations across a person's depots should add up to at most that limit. Pocket warns about " +
         "over-allocation but nothing blocks it; the year-end tax return reconciles the difference.",
+      "Each bank applies only its own FSA, to what is booked at that bank: a loss at one bank does not reduce " +
+        "what another withholds, and unused allowance at one bank does not cover income at another. Both are " +
+        "settled in the tax return, so the depots' usage need not add up to the person's.",
       "A depot with no FSA configured cannot have its German tax computed in Pocket.",
       "Changing an FSA is done in Pocket's Settings (the depot's tax allowance) and, separately, with the broker.",
     ],
