@@ -166,8 +166,8 @@ describe("IntegrityCheckPanel", () => {
         screen.getByText(new RegExp(m.integrityRule_HISTORY_SUMS_PORTFOLIOS)),
       ).toBeInTheDocument();
       expect(screen.getByText(new RegExp(m.integrityAbstain_foreign_currency))).toBeInTheDocument();
-      // No green all-clear shield: something was not compared.
-      expect(container.querySelector(".text-success")).toBeNull();
+      // No all-clear shield: something was not compared.
+      expect(container.querySelector(".lucide-shield-check")).toBeNull();
     });
 
     it("shows the shield only when nothing was skipped, in ink (no green)", async () => {

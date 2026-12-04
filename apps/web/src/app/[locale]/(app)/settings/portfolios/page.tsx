@@ -10,6 +10,7 @@ import { PortfolioSyncWatcher } from "@/components/portfolio-sync-watcher";
 import { AccountHoldersManager } from "@/components/account-holders-manager";
 import { BrokerageIcon } from "@/components/brokerage-icon";
 import { DepotCode } from "@/components/depot-code";
+import { DepotOwnerLine } from "@/components/holdings/ranked-depots-box";
 import { depotCode } from "@/lib/holdings-map/depot-code";
 import { Link } from "@/i18n/navigation";
 import {
@@ -123,11 +124,16 @@ export default async function SettingsPortfoliosPage({
                           <DepotCode code={depotCode(portfolio, allPortfolios)} />
                           <span className="truncate text-body font-medium">{portfolio.name}</span>
                         </p>
-                        {portfolio.accountHolder && (
-                          <p className="truncate text-body-sm text-muted-foreground">
-                            {portfolio.accountHolder}
-                          </p>
-                        )}
+                        {/* Owner and country beside every depot code (DESIGN.md "The Blocks
+                            Only Rule": the code never carries its meaning alone). */}
+                        <p className="truncate text-body-sm text-muted-foreground">
+                          <DepotOwnerLine
+                            depot={{
+                              accountHolder: portfolio.accountHolder ?? null,
+                              country: portfolio.country ?? null,
+                            }}
+                          />
+                        </p>
                       </div>
                     </div>
                     <PortfolioCardChevron />
@@ -139,7 +145,7 @@ export default async function SettingsPortfoliosPage({
                         {isSyncing && (
                           <span
                             aria-hidden
-                            className="size-1.5 shrink-0 animate-pulse rounded-pill bg-foreground"
+                            className="size-1.5 shrink-0 rounded-pill bg-foreground motion-safe:animate-pulse"
                           />
                         )}
                         {statusLabel}

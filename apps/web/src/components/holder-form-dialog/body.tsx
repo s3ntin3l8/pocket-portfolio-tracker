@@ -101,7 +101,7 @@ export function HolderFormBody({
 
         {/* German tax profile (DE only, optional) */}
         <details className="rounded-tile px-3.5 py-2 text-body-sm shadow-[inset_0_0_0_1px_var(--line-strong)]">
-          <summary className="flex min-h-10 cursor-pointer items-center font-medium text-muted-foreground select-none">
+          <summary className="flex min-h-hit cursor-pointer items-center font-medium text-muted-foreground select-none">
             {t("taxProfileSection")}
           </summary>
           <div className="mt-3 space-y-3">
