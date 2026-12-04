@@ -57,6 +57,7 @@ const END_PREFIX = {
   instrument: "/en/instruments/",
   "instrument-id": "/id/instruments/",
   "instrument-bond": "/en/instruments/",
+  "instrument-income": "/en/instruments/",
 };
 
 // The same endpoints the app's own settings controls write, reached through the web app's proxy.
