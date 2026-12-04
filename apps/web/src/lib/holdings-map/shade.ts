@@ -88,8 +88,11 @@ export function shadePct(row: ShadeRow, basis: ShadeBasis): Decimal | null {
 
 /** Maps a percent to its step on the given basis' scale. */
 export function shadeForPct(pct: Decimal, basis: ShadeBasis): Shade {
+  return stepOn(pct, THRESHOLDS[basis]);
+}
+
+function stepOn(pct: Decimal, { gain, loss }: Scale): Shade {
   if (pct.isZero()) return "flat";
-  const { gain, loss } = THRESHOLDS[basis];
   if (pct.gt(0)) {
     let step = 1;
     for (let i = 1; i < gain.length; i++) if (pct.gte(gain[i]!)) step = i + 1;
@@ -130,3 +133,21 @@ export const SHADE_CLASS: Record<Shade, string> = {
   cash: "bg-heat-cash",
   unmeasured: "bg-heat-unmeasured",
 };
+
+/**
+ * The scale for one calendar month's time-weighted return (Insights › Streaks heatmap): a month
+ * moves far less than a holding does since purchase, so it has its own steps. Not a map basis
+ * (the map's `?basis=` never selects it).
+ */
+const MONTH_SCALE: Scale = { gain: [0, 1, 2, 4, 8], loss: [-1, -3] };
+
+/**
+ * The shade of one month's return, given as a fraction ("0.012" = +1.2%). A month of exactly 0
+ * takes the lightest gain step: the API counts a month as positive when its return is ≥ 0, so
+ * the green cells add up to the card's "positive months". Null when unparsable.
+ */
+export function monthShade(returnFraction: string): Shade | null {
+  const f = dec(returnFraction);
+  if (!f) return null;
+  return f.isZero() ? "gain-1" : stepOn(f.times(100), MONTH_SCALE);
+}
