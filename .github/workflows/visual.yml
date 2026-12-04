@@ -39,6 +39,8 @@ jobs:
     with:
       # Each push to main is checked against its parent: a change the merged PR did not show is drift.
       drift-check: true
+      # drift-check needs the base cache; explicit so that turning it off cannot drop drift silently.
+      base-cache: true
       pages: true
       node-version: "26"
       timeout-minutes: 45
