@@ -71,12 +71,16 @@ export function UnderwaterChart({
           vectorEffect="non-scaling-stroke"
         />
       </svg>
-      <div aria-hidden className="relative h-[0.9375rem] text-micro text-muted-foreground">
+      <div
+        aria-hidden
+        className="relative h-(--text-micro--line-height) text-micro text-muted-foreground"
+      >
         {ticks.map((tk) => (
           <span
             key={tk.year}
             className="tabular absolute top-0"
-            style={{ left: `${tk.at * 100}%` }}
+            // Clamped so a label near the right edge stays inside the box.
+            style={{ left: `min(${tk.at * 100}%, calc(100% - 2rem))` }}
           >
             {tk.year}
           </span>
