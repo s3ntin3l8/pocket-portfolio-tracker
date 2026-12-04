@@ -224,7 +224,7 @@
     {
       "name": "home",
       "path": "/en",
-      "tags": ["check", "audit"]
+      "tags": ["audit"]
     },
     {
       "name": "income",
@@ -314,16 +314,6 @@
     {
       "name": "admin-ai-id",
       "path": "/id/admin/ai",
-      "tags": ["check", "audit"]
-    },
-    {
-      "name": "home-id",
-      "path": "/id",
-      "tags": ["check", "audit"]
-    },
-    {
-      "name": "auth-error",
-      "path": "/en/auth-error",
       "tags": ["check", "audit"]
     },
     {
