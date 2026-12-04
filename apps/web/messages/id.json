@@ -2291,7 +2291,12 @@
       "allocated": "Dialokasikan",
       "remaining": "Belum didistribusikan",
       "remainingDesc": "Belum dialokasikan ke depot",
-      "overAllocated": "Total alokasi depot melebihi plafon pribadi. Kelebihan pemotongan akan direkonsiliasi akhir tahun melalui Anlage KAP."
+      "overAllocated": "Total alokasi depot melebihi plafon pribadi. Kelebihan pemotongan akan direkonsiliasi akhir tahun melalui Anlage KAP.",
+      "ofAllocated": "dari {allocated}",
+      "overDepot": "{excess} di atas alokasinya, dipotong pajak oleh banknya",
+      "noAllocation": "Tanpa FSA",
+      "noAllocationExcess": "{excess} dipotong pajak oleh banknya",
+      "depotExcessNote": "Tiap bank hanya menerapkan FSA-nya sendiri. Alokasi yang tidak terpakai di depot lain baru diperhitungkan di SPT Jerman (Anlage KAP)."
     },
     "allowance": {
       "taxSaving": "Penghematan pajak tersedia"
@@ -2355,7 +2360,8 @@
       "net": "Bersih",
       "total": "Total",
       "empty": "Tidak ada pendapatan investasi di {year}.",
-      "perCurrency": "Setiap baris dalam mata uangnya sendiri; total per mata uang."
+      "perCurrency": "Setiap baris dalam mata uangnya sendiri; total per mata uang.",
+      "perDepotRounding": "Pendapatan tunai dari beberapa depot ditampilkan per depot. Tiap baris dibulatkan ke sen dan totalnya sekali, sehingga bisa berbeda satu sen."
     },
     "allowanceBoxes": {
       "left": "Sisa batas bebas pajak",
