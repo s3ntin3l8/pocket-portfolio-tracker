@@ -3,6 +3,7 @@ import { benchmarkPrices, userBenchmarkSymbols } from "@portfolio/db";
 import {
   chainIndex,
   convert,
+  D,
   fxAvailable,
   periodsPerYear,
   type DailyValueFlow,
@@ -415,7 +416,12 @@ export function computeActiveReturn(
   portfolioIndex: { date: string; pct: string }[],
   benchmarkIndex: { date: string; pct: string }[],
 ): {
+  /** `portfolioReturn − benchmarkReturn`, computed from those two strings (a fraction). */
   activeReturn: string;
+  /** The portfolio's cumulative return from `since` to the last common date (a fraction). */
+  portfolioReturn: string;
+  /** The benchmark's cumulative return over the same window (a fraction). */
+  benchmarkReturn: string;
   /** Null when the series' sampling frequency can't be measured (no positive date span). */
   trackingError: string | null;
   correlation: string;
@@ -424,12 +430,12 @@ export function computeActiveReturn(
 } | null {
   if (portfolioIndex.length === 0 || benchmarkIndex.length === 0) return null;
 
-  const bmByDate = new Map(benchmarkIndex.map((p) => [p.date, Number(p.pct)]));
-  const raw: { date: string; pf: number; bm: number }[] = [];
+  const bmByDate = new Map(benchmarkIndex.map((p) => [p.date, p.pct]));
+  const raw: { date: string; pf: number; bm: number; pfPct: string; bmPct: string }[] = [];
   for (const p of portfolioIndex) {
     const bmPct = bmByDate.get(p.date);
     if (bmPct !== undefined) {
-      raw.push({ date: p.date, pf: Number(p.pct), bm: bmPct });
+      raw.push({ date: p.date, pf: Number(p.pct), bm: Number(bmPct), pfPct: p.pct, bmPct });
     }
   }
   if (raw.length < 2) return null;
@@ -445,8 +451,8 @@ export function computeActiveReturn(
   // (chainIndex's base), which don't necessarily coincide with the first date they
   // both actually have data for — e.g. the portfolio's earliest snapshot falling on a
   // weekend/holiday the benchmark market was closed, or benchmark history not yet
-  // backfilled all the way to the portfolio's start. Left uncorrected, "pfFinal -
-  // bmFinal" would compare the portfolio's return since ITS base against the
+  // backfilled all the way to the portfolio's start. Left uncorrected, "last pf −
+  // last bm" would compare the portfolio's return since ITS base against the
   // benchmark's return since a DIFFERENT (later) base — an apples-to-oranges number
   // that can be wildly wrong. Rebase both series to their first common date so every
   // downstream figure (active return, tracking error, correlation) measures the same
@@ -456,10 +462,18 @@ export function computeActiveReturn(
   const rebase = (pct: number, base: number) => ((1 + pct / 100) / (1 + base / 100) - 1) * 100;
   const common = raw.map(({ pf, bm }) => ({ pf: rebase(pf, pfBase), bm: rebase(bm, bmBase) }));
 
-  // Active return = portfolio total return - benchmark total return (at end of series)
-  const pfFinal = common[common.length - 1].pf;
-  const bmFinal = common[common.length - 1].bm;
-  const activeReturn = pfFinal - bmFinal;
+  // The two cumulative legs over the common window, as fractions: each series' last common
+  // level over its level on the first common date, from the chained pct strings in decimal
+  // (pct is ×100: (1 + last/100) / (1 + first/100) − 1). Active return is their difference,
+  // taken from the same two decimals, so `portfolioReturn − benchmarkReturn` reproduces
+  // `activeReturn` exactly rather than within float noise.
+  const first = raw[0];
+  const last = raw[raw.length - 1];
+  const leg = (end: string, base: string) =>
+    D(end).div(100).add(1).div(D(base).div(100).add(1)).sub(1);
+  const portfolioReturn = leg(last.pfPct, first.pfPct);
+  const benchmarkReturn = leg(last.bmPct, first.bmPct);
+  const activeReturn = portfolioReturn.sub(benchmarkReturn);
 
   // `common[i].pf`/`.bm` are CUMULATIVE returns (in percentage points) since the common
   // base date — not daily returns. The true daily return between two index levels is
@@ -508,14 +522,16 @@ export function computeActiveReturn(
   }
   const correlation = varPf > 0 && varBm > 0 ? cov / Math.sqrt(varPf * varBm) : 0;
 
-  // `pf`/`bm` (and thus activeReturn/trackingError above) are in percentage-POINT
-  // units, because chainIndex's `pct` is already ×100 (e.g. 12.5 meaning +12.5%).
-  // Divide by 100 here so both come out as fractions, matching every other rate the
-  // API returns (and what the web card's formatPercent — an Intl percent formatter
-  // that itself multiplies by 100 — expects). Correlation is a dimensionless Pearson
-  // r and is scale-invariant, so it's returned as-is.
+  // `pf`/`bm` (and thus trackingError above) are in percentage-POINT units, because
+  // chainIndex's `pct` is already ×100 (e.g. 12.5 meaning +12.5%). Divide by 100 here so it
+  // comes out as a fraction, like the legs and activeReturn (already fractions), matching
+  // every other rate the API returns (and what the web card's formatPercent — an Intl percent
+  // formatter that itself multiplies by 100 — expects). Correlation is a dimensionless
+  // Pearson r and is scale-invariant, so it's returned as-is.
   return {
-    activeReturn: String(activeReturn / 100),
+    activeReturn: activeReturn.toString(),
+    portfolioReturn: portfolioReturn.toString(),
+    benchmarkReturn: benchmarkReturn.toString(),
     trackingError: trackingError === null ? null : String(trackingError / 100),
     correlation: String(correlation),
     since: raw[0].date,

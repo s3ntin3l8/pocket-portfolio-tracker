@@ -4,6 +4,7 @@ import { allInDisplayCurrency } from "./rules.js";
 import type {
   HistoryPoint,
   HoldingBody,
+  InsightsBody,
   IntegrityBodies,
   NetWorthBody,
   NetWorthPortfolioBody,
@@ -135,6 +136,28 @@ function asHistory(body: unknown, what: string): HistoryPoint[] {
   });
 }
 
+/**
+ * The `/insights` fields the display-series rules read. The figures they check are required; the
+ * series themselves are optional (an older API has none), so a rule abstains instead of failing.
+ */
+function asInsights(body: unknown): InsightsBody {
+  const b = body as {
+    drawdown?: unknown;
+    streaks?: Record<string, unknown>;
+    benchmark?: unknown;
+  } | null;
+  needStrings(b?.drawdown, ["maxDrawdownPct", "currentDrawdownPct"], "/insights drawdown");
+  for (const key of ["positiveMonths", "negativeMonths", "totalMonths"]) {
+    if (typeof b?.streaks?.[key] !== "number") {
+      throw new Error(
+        `/insights: expected a number "streaks.${key}", got ${JSON.stringify(b?.streaks?.[key])}`,
+      );
+    }
+  }
+  if (b!.benchmark !== null) needStrings(b!.benchmark, ["activeReturn"], "/insights benchmark");
+  return b as unknown as InsightsBody;
+}
+
 /** The parity endpoints for one scope: `base` is `/networth` or `/portfolios/:id`. */
 async function collectParity(
   get: (url: string) => Promise<unknown>,
@@ -170,7 +193,7 @@ async function collectParity(
  *
  * Cost: per portfolio this is the summary plus the contributions, trades and anomalies
  * endpoints (and its history series when every portfolio is in the display currency), and the
- * aggregate adds the same three plus `/networth/history`, all drawn from the caller's own
+ * aggregate adds the same three plus `/networth/history` and `/insights`, all drawn from the caller's own
  * rate-limit bucket and valuation work (`/portfolios/:id/contributions` has no derivation
  * cache). On a big account a 429/502 from here is this fan-out, not a data problem.
  */
@@ -225,8 +248,11 @@ export async function collectBodies(
         ),
       )
     : null;
+  // The aggregate only: every per-portfolio /insights would re-chain that portfolio's index.
+  const insights = asInsights(await get("/insights?range=all"));
   return {
     networth,
+    insights,
     networthParity,
     networthHistory,
     portfolios: portfolios.map((p, i) => ({ ...p, history: histories ? histories[i]! : null })),

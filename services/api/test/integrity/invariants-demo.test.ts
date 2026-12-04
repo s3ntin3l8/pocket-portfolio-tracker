@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { generateKeyPair } from "jose";
 import { buildApp } from "../../src/app.js";
 import { ensureDb, closeDb } from "../../src/db/client.js";
-import { checkIntegrity, collectBodies } from "../../src/services/integrity/index.js";
+import { collectBodies, runIntegrity } from "../../src/services/integrity/index.js";
 
 // The demo dataset (several portfolios, FX, lots, transfers, income, both boundaries) is the
 // closest thing to a real user's data in the test suite. Its dates are relative to the run
@@ -43,6 +43,15 @@ describe("invariants over the demo dataset", () => {
       return res.json();
     });
     expect(bodies.portfolios.length).toBeGreaterThan(1);
-    expect(checkIntegrity(bodies)).toEqual([]);
+    const { findings, abstentions } = runIntegrity(bodies);
+    expect(findings).toEqual([]);
+    // The /insights display series (#1358) are compared on real-shaped data, not skipped: the demo
+    // has a drawdown, a benchmark and many months, so these rules must not pass by abstaining.
+    const insightsRules = ["DRAWDOWN_UNDERWATER", "BENCHMARK_LEGS", "STREAK_MONTHS"];
+    expect(abstentions.filter((a) => insightsRules.includes(a.rule))).toEqual([]);
+    expect(Number(bodies.insights!.drawdown.maxDrawdownPct)).toBeLessThan(0);
+    expect(bodies.insights!.drawdown.underwater!.length).toBeGreaterThan(2);
+    expect(bodies.insights!.streaks.months!.length).toBeGreaterThan(2);
+    expect(bodies.insights!.benchmark).not.toBeNull();
   }, 120_000);
 });

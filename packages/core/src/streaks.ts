@@ -22,6 +22,13 @@ export interface StreakResult {
   positiveMonths: number;
   negativeMonths: number;
   totalMonths: number;
+  /**
+   * Every calendar month's return, oldest first: the month-end series the figures above are
+   * computed from (`totalMonths` entries; `bestMonth`/`worstMonth` are two of them, verbatim).
+   * A fraction (`"0.0123"` = +1.23%), each month measured from the previous month's last point,
+   * so the first month of the series (no previous month end) has no entry.
+   */
+  months: { month: string; returnPct: string }[];
 }
 
 /**
@@ -139,5 +146,6 @@ export function streakAnalysis(points: IndexPoint[]): StreakResult {
     positiveMonths,
     negativeMonths,
     totalMonths: months.length,
+    months: months.map((m) => ({ month: m.date.slice(0, 7), returnPct: String(m.returnPct) })),
   };
 }

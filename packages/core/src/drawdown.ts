@@ -1,3 +1,4 @@
+import type { Decimal } from "decimal.js";
 import { D, ZERO } from "./decimal.js";
 
 export interface NetWorthPoint {
@@ -16,6 +17,70 @@ export interface DrawdownResult {
    *  `peakDate` only when the deepest drawdown was also measured from the all-time high. Null when
    *  the series has no positive value. */
   currentPeakDate: string | null;
+}
+
+/** One point of the drawdown walk: the running (positive) peak and the drawdown from it. */
+interface DrawdownStep {
+  date: string;
+  peak: Decimal;
+  peakDate: string;
+  /** `value / peak − 1`: a fraction, ≤ 0. */
+  dd: Decimal;
+}
+
+/**
+ * The per-point step `maxDrawdown` and `underwaterSeries` share, so the curve and the figure can
+ * never disagree: peak tracking starts at the first positive value (`firstPositive`), a new peak
+ * needs a strictly higher value, and the drawdown is `value / peak − 1`.
+ */
+function* drawdownSteps(series: NetWorthPoint[], firstPositive: number): Generator<DrawdownStep> {
+  let peak = D(series[firstPositive].netWorth);
+  let peakDate = series[firstPositive].date;
+  for (const point of series.slice(firstPositive)) {
+    const value = D(point.netWorth);
+    if (value.gt(peak)) {
+      peak = value;
+      peakDate = point.date;
+    }
+    yield { date: point.date, peak, peakDate, dd: value.div(peak).sub(1) };
+  }
+}
+
+export interface UnderwaterPoint {
+  date: string;
+  /** Drawdown from the running high, a fraction (`"-0.12"` = 12% below the high), ≤ 0. */
+  pct: string;
+}
+
+/**
+ * The underwater curve of `series`: each point's drawdown from the running high, by the same step
+ * `maxDrawdown` uses, sampled at the last point of every calendar month, plus the deepest point
+ * (the first point where `maxDrawdown` finds its trough, when that falls mid-month). The last
+ * point of the series is the last point of its month, so it is always included and its `pct` is
+ * `currentDrawdownPct`; the minimum `pct` is `maxDrawdownPct`, as the same string.
+ *
+ * Points before the first positive value have no running high and are left out, as
+ * `maxDrawdown` leaves them out; a series with no positive value gives `[]`.
+ */
+export function underwaterSeries(series: NetWorthPoint[]): UnderwaterPoint[] {
+  const firstPositive = series.findIndex((p) => D(p.netWorth).gt(0));
+  if (firstPositive === -1) return [];
+  const steps = [...drawdownSteps(series, firstPositive)];
+  // The trough as maxDrawdown picks it: the first step strictly below every earlier one.
+  let troughAt = -1;
+  let deepest = ZERO;
+  steps.forEach((s, i) => {
+    if (s.dd.lt(deepest)) {
+      deepest = s.dd;
+      troughAt = i;
+    }
+  });
+  const out: UnderwaterPoint[] = [];
+  steps.forEach((s, i) => {
+    const monthEnd = i === steps.length - 1 || steps[i + 1].date.slice(0, 7) !== s.date.slice(0, 7);
+    if (monthEnd || i === troughAt) out.push({ date: s.date, pct: s.dd.toString() });
+  });
+  return out;
 }
 
 export function maxDrawdown(series: NetWorthPoint[]): DrawdownResult {
@@ -57,18 +122,14 @@ export function maxDrawdown(series: NetWorthPoint[]): DrawdownResult {
 
   const lastValue = D(series[series.length - 1].netWorth);
 
-  for (const point of series.slice(firstPositive)) {
-    const value = D(point.netWorth);
-    if (value.gt(peak)) {
-      peak = value;
-      peakDate = point.date;
-    }
-    const dd = value.div(peak).sub(1);
-    if (dd.lt(maxDd)) {
-      maxDd = dd;
-      maxDdPeakDate = peakDate;
-      maxDdTroughDate = point.date;
-      peakAtMaxDd = peak;
+  for (const step of drawdownSteps(series, firstPositive)) {
+    peak = step.peak;
+    peakDate = step.peakDate;
+    if (step.dd.lt(maxDd)) {
+      maxDd = step.dd;
+      maxDdPeakDate = step.peakDate;
+      maxDdTroughDate = step.date;
+      peakAtMaxDd = step.peak;
     }
   }
 

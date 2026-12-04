@@ -18,6 +18,7 @@ import { history } from "./history.js";
 import { twrVPair } from "./twr-v-pair.js";
 import { income } from "./income.js";
 import { ytd } from "./ytd.js";
+import { insightsSeries } from "./insights-series.js";
 
 /** Every golden ledger; the invariant suite must hold on all of them. */
 export const allLedgers: Ledger[] = [
@@ -41,4 +42,5 @@ export const allLedgers: Ledger[] = [
   twrVPair,
   income,
   ytd,
+  insightsSeries,
 ];

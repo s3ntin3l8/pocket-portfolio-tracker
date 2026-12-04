@@ -128,4 +128,38 @@ describe("streakAnalysis", () => {
     expect(result.totalMonths).toBe(2);
     expect(result.bestStreak?.length).toBe(2);
   });
+
+  it("returns every month's return as a fraction string, from month-end points", () => {
+    // Month-end points: Jan 100 (01-31), Feb 150 (02-28; 02-10 is mid-month), Mar 75, Apr 112.5
+    // (04-15, the last point). Returns: 150/100 − 1 = 0.5, 75/150 − 1 = −0.5, 112.5/75 − 1 = 0.5.
+    // January has no previous month end, so it has no entry.
+    const result = streakAnalysis([
+      { date: "2026-01-05", index: "100" },
+      { date: "2026-01-31", index: "100" },
+      { date: "2026-02-10", index: "140" },
+      { date: "2026-02-28", index: "150" },
+      { date: "2026-03-31", index: "75" },
+      { date: "2026-04-15", index: "112.5" },
+    ]);
+    expect(result.months).toEqual([
+      { month: "2026-02", returnPct: "0.5" },
+      { month: "2026-03", returnPct: "-0.5" },
+      { month: "2026-04", returnPct: "0.5" },
+    ]);
+    expect(result.months).toHaveLength(result.totalMonths);
+    // The best and worst month are entries of the series, verbatim.
+    expect(result.months).toContainEqual({
+      month: result.bestMonth!.date,
+      returnPct: result.bestMonth!.returnPct,
+    });
+    expect(result.months).toContainEqual({
+      month: result.worstMonth!.date,
+      returnPct: result.worstMonth!.returnPct,
+    });
+  });
+
+  it("returns no months for an empty or single-month series", () => {
+    expect(streakAnalysis([]).months).toEqual([]);
+    expect(streakAnalysis([{ date: "2026-01-31", index: "100" }]).months).toEqual([]);
+  });
 });
