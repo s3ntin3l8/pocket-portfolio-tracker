@@ -140,7 +140,13 @@ export function CredentialEditorPanel({
           </Button>
           <span className="flex-1" />
           {hasCredential && (
-            <Button type="button" variant="outline" onClick={() => void clear()} disabled={busy}>
+            // Destructive: one click deletes the stored credential, with no confirmation step.
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => void clear()}
+              disabled={busy}
+            >
               {clearState.busy ? <Spinner size="sm" /> : t("credentialClear")}
             </Button>
           )}

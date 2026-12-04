@@ -161,7 +161,7 @@
     {
       "name": "home",
       "path": "/en",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
     },
     {
       "name": "income",
@@ -211,7 +211,7 @@
     {
       "name": "admin",
       "path": "/en/admin",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
     },
     {
       "name": "admin-ai",
@@ -221,7 +221,52 @@
     {
       "name": "admin-jobs",
       "path": "/en/admin/jobs",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "admin-providers",
+      "path": "/en/admin/providers",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "admin-imports",
+      "path": "/en/admin/imports",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "admin-storage",
+      "path": "/en/admin/storage",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "admin-database",
+      "path": "/en/admin/database",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "admin-users",
+      "path": "/en/admin/users",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "admin-ai-id",
+      "path": "/id/admin/ai",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "home-id",
+      "path": "/id",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "auth-error",
+      "path": "/en/auth-error",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "offline",
+      "path": "/en/offline",
+      "tags": ["check", "audit"]
     },
     {
       "name": "onboarding",

@@ -1,5 +1,5 @@
 import { getTranslations } from "next-intl/server";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, ChevronRight } from "lucide-react";
 import type { UnmappedEventType } from "@portfolio/api-client";
 
 /**
@@ -35,8 +35,12 @@ export async function UnmappedTypesAlert({
               <li key={`${x.code}:${x.eventType ?? x.message}`}>
                 <span className="font-mono font-medium">{x.eventType ?? t("unparseable")}</span>{" "}
                 <span className="text-muted-foreground">× {x.count}</span>
-                <details className="mt-0.5">
-                  <summary className="flex min-h-hit cursor-pointer items-center text-body-sm text-muted-foreground hover:text-foreground">
+                <details className="group mt-0.5">
+                  <summary className="flex min-h-hit cursor-pointer list-none items-center gap-1 text-body-sm text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+                    <ChevronRight
+                      aria-hidden
+                      className="size-4 shrink-0 transition-transform group-open:rotate-90"
+                    />
                     {t("debug")}
                   </summary>
                   <pre className="mt-1 overflow-x-auto rounded-tile bg-muted p-2 text-body-sm">
