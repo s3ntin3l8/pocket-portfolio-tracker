@@ -75,7 +75,7 @@ export function InstrumentPicker({
                       onSelect(i);
                       setResults([]);
                     }}
-                    className="flex w-full items-center justify-between px-3 py-2 text-left text-body-sm hover:bg-accent"
+                    className="flex min-h-hit w-full items-center justify-between px-3 py-2 text-left text-body-sm hover:bg-accent"
                   >
                     <span className="font-medium">{i.symbol}</span>
                     <span className="text-muted-foreground">{i.name}</span>

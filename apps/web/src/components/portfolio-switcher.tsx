@@ -123,9 +123,11 @@ export function PortfolioSwitcher({
   if (portfolios.length === 1 && holders.length === 0) {
     const only = portfolios[0];
     return (
-      <div className={SCOPE_PILL} aria-label={t("label")} title={portfolioLabel(only)}>
+      <div className={SCOPE_PILL} title={portfolioLabel(only)}>
         <BrokerageIcon brokerage={only.brokerage} className="size-6 shrink-0 rounded-xs" />
-        <span className="min-w-0 truncate">{portfolioLabel(only)}</span>
+        <span className="min-w-0 truncate">
+          <span className="sr-only">{t("label")}:</span> {portfolioLabel(only)}
+        </span>
       </div>
     );
   }
@@ -135,7 +137,12 @@ export function PortfolioSwitcher({
   const triggerIcon = selectedHolder ? (
     <Users className="size-4 shrink-0 text-muted-foreground max-tab:hidden" />
   ) : selectedPortfolio ? (
-    <BrokerageIcon brokerage={selectedPortfolio.brokerage} className="size-6 shrink-0 rounded-xs" />
+    // The label already names the broker; the logo's own name would only repeat it.
+    <BrokerageIcon
+      brokerage={selectedPortfolio.brokerage}
+      className="size-6 shrink-0 rounded-xs"
+      decorative
+    />
   ) : (
     <Layers className="size-4 shrink-0 text-muted-foreground max-tab:hidden" />
   );
@@ -147,15 +154,18 @@ export function PortfolioSwitcher({
 
   return (
     <DropdownMenu>
+      {/* Named by its content, not an aria-label: the name must contain the visible scope
+          (WCAG 2.5.3, axe label-content-name-mismatch), so "Portfolio" is a hidden prefix. */}
       <DropdownMenuTrigger
-        aria-label={t("label")}
         className={cn(
           SCOPE_PILL,
           "cursor-pointer transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         )}
       >
         {triggerIcon}
-        <span className="min-w-0 truncate">{triggerLabel}</span>
+        <span className="min-w-0 truncate">
+          <span className="sr-only">{t("label")}:</span> {triggerLabel}
+        </span>
         <ChevronDown className="size-3.5 shrink-0 text-text-2" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-w-[16rem]">

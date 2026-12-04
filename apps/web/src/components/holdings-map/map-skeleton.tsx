@@ -2,12 +2,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { MAP_BOX_FULL, MAP_BOX_SLIM } from "./logic";
 
-/** A placeholder bar inside a line of `text-body-sm`, so the line keeps its real height. */
+/**
+ * A placeholder bar inside a line of `text-body-sm`, so the line keeps its real height. A `<div>`,
+ * not a `<p>`: `Skeleton` is a `<div>`, which a `<p>` cannot contain (a hydration error).
+ */
 function Line({ className }: { className: string }) {
   return (
-    <p className="text-body-sm">
+    <div className="text-body-sm">
       <Skeleton className={cn("inline-block h-3 align-middle", className)} />
-    </p>
+    </div>
   );
 }
 

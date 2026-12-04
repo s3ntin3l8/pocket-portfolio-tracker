@@ -161,16 +161,18 @@ export function MobileIntro({
       </div>
 
       <div className="relative z-[3] mt-6.5">
-        {/* The dots are 24×24 hit areas (WCAG 2.5.8) with the visual dot centred
-            inside; the 4px gap keeps the 24px spacing circles from intersecting. */}
-        <div className="mb-5 flex gap-1">
+        {/* The dots are 44×44 hit areas (DESIGN.md: every control is at least 44px) with the
+            visual dot centred inside, so the dots sit 44px apart (overlapping targets would make
+            a tap ambiguous). The negative margins hand back the extra height and keep the first
+            dot on the text edge, so the row's vertical footprint is unchanged. */}
+        <div className="-my-2.5 mb-2.5 -ml-2.5 flex">
           {slides.map((_, k) => (
             <button
               key={k}
               type="button"
               onClick={() => onGoToSlide(k)}
               aria-label={tA("goToSlide", { n: k + 1 })}
-              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-pill"
+              className="flex size-hit cursor-pointer items-center justify-center rounded-pill"
             >
               <span
                 className={cn(

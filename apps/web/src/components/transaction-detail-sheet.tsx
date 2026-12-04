@@ -20,7 +20,7 @@ import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu
 import { TransactionSourcesSection } from "@/components/transaction-sources-section";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useApiClient } from "@/lib/api";
-import { formatMoney, anomalyLabel, type AnomalyTranslator } from "@/lib/utils";
+import { cn, formatMoney, anomalyLabel, type AnomalyTranslator } from "@/lib/utils";
 import { txAmount, txNetAmount, SOURCE_ICON } from "@/components/transactions-table";
 import type { TxRow } from "@/components/transactions-table";
 import type { PickablePortfolio } from "@/components/portfolio-picker";
@@ -40,6 +40,13 @@ import {
 import { OverflowMenuContent } from "./transaction-detail-sheet/overflow-menu";
 import { useTransactionActions } from "./transaction-detail-sheet/action-hooks";
 import { mergeTaxComponents } from "./transaction-detail-sheet/merge-tax-components";
+
+// Footer actions: one-line labels, side by side where both fit, each growing from its label
+// width. Where they do not (a 390px phone, the 480px desktop sheet with the longer ID labels) the
+// row wraps and each button takes the full width, so a label never breaks or runs past the sheet
+// edge (#1392). Each keeps the 44px pill height of the button.
+const FOOTER_ROW = "mt-5 flex flex-wrap gap-2.5";
+const FOOTER_BUTTON = "grow basis-auto";
 
 interface TransactionDetailSheetProps {
   tx: TxRow | null;
@@ -332,9 +339,9 @@ export function TransactionDetailSheet({
         )}
 
         {status === "draft" && onResolve && (
-          <div className="mt-5 flex gap-2.5">
+          <div className={FOOTER_ROW}>
             <Button
-              className="flex-1"
+              className={FOOTER_BUTTON}
               disabled={resolving}
               onClick={() => onResolve(tx, "confirm")}
             >
@@ -343,7 +350,7 @@ export function TransactionDetailSheet({
             </Button>
             <Button
               variant="outline"
-              className="flex-1"
+              className={FOOTER_BUTTON}
               disabled={resolving}
               onClick={() => onResolve(tx, "discard")}
             >
@@ -354,10 +361,10 @@ export function TransactionDetailSheet({
         )}
 
         {confirmingDelete ? (
-          <div className="mt-5 flex gap-2.5">
+          <div className={FOOTER_ROW}>
             <Button
               variant="destructive"
-              className="flex-1"
+              className={FOOTER_BUTTON}
               disabled={deleting}
               onClick={handleDelete}
             >
@@ -366,7 +373,7 @@ export function TransactionDetailSheet({
             </Button>
             <Button
               variant="outline"
-              className="flex-1"
+              className={FOOTER_BUTTON}
               disabled={deleting}
               onClick={() => setConfirmingDelete(false)}
             >
@@ -374,11 +381,11 @@ export function TransactionDetailSheet({
             </Button>
           </div>
         ) : (
-          <div className="mt-5 flex gap-2.5">
+          <div className={FOOTER_ROW}>
             {onEdit ? (
               <Button
                 variant="outline"
-                className="flex-1 border-border bg-card hover:bg-secondary"
+                className={cn(FOOTER_BUTTON, "border-border bg-card hover:bg-secondary")}
                 onClick={() => onEdit(tx)}
               >
                 <Pencil className="size-4" />
@@ -387,7 +394,7 @@ export function TransactionDetailSheet({
             ) : (
               <Button
                 variant="outline"
-                className="flex-1 border-border bg-card hover:bg-secondary"
+                className={cn(FOOTER_BUTTON, "border-border bg-card hover:bg-secondary")}
                 asChild
               >
                 <Link href={`/transactions/${tx.id}/edit`}>
@@ -397,7 +404,10 @@ export function TransactionDetailSheet({
               </Button>
             )}
             <Button
-              className="flex-1 border-none bg-destructive/15 text-destructive-strong hover:bg-destructive/20"
+              className={cn(
+                FOOTER_BUTTON,
+                "border-none bg-destructive/15 text-destructive-strong hover:bg-destructive/20",
+              )}
               aria-label={td("label")}
               onClick={() => setConfirmingDelete(true)}
             >
