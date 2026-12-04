@@ -42,7 +42,7 @@ const SAVED_CHAT_QUESTION = "How is my portfolio doing?";
 const MIN_CHARTS = {
   holdings: 1,
   "holdings-range": 1,
-  insights: 2,
+  insights: 1,
   instrument: 1,
   "instrument-id": 1,
 };
