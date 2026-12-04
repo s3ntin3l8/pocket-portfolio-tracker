@@ -30,6 +30,7 @@ export default async function TaxReportsPage({ params }: { params: Promise<{ loc
     name: p.name,
     brokerage: p.brokerage,
     accountHolder: p.accountHolder,
+    country: p.country,
   }));
   const initialPortfolioId = scope.portfolios[0]?.id ?? "";
 

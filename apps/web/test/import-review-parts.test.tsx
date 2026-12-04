@@ -8,7 +8,11 @@ import {
   formatQty,
   wantsCostBasisInput,
 } from "../src/components/import-review/parts";
-import { PortfolioPicker, codedPortfolioLabel } from "../src/components/portfolio-picker";
+import {
+  PortfolioPicker,
+  codedPickerLabel,
+  codedPortfolioLabel,
+} from "../src/components/portfolio-picker";
 import { depotCode } from "../src/lib/holdings-map/depot-code";
 import type { ImportDraft } from "../src/components/import-flow/types";
 import messages from "../messages/en.json";
@@ -120,6 +124,18 @@ describe("PortfolioPicker", () => {
   it("names a depot named after its broker once", () => {
     expect(codedPortfolioLabel(portfolios[0]!)).toBe("Trade Republic · Sample Investor");
     expect(codedPortfolioLabel(portfolios[1]!)).toBe("Kids · Bibit · Sample Child");
+  });
+
+  // DESIGN.md "The Blocks Only Rule": with a code, owner AND country are printed (#1380).
+  it("adds the country to a coded label when the portfolio carries one", () => {
+    const p = { id: "p", name: "Main", brokerage: null, accountHolder: "Sam" };
+    expect(codedPickerLabel(p, "en", "No country")).toBe("Main · Sam");
+    expect(codedPickerLabel({ ...p, country: "DE" }, "en", "No country")).toBe(
+      "Main · Sam · Germany",
+    );
+    expect(codedPickerLabel({ ...p, country: null }, "en", "No country")).toBe(
+      "Main · Sam · No country",
+    );
   });
 
   it("shows the depot code and the full label when codes are given", () => {

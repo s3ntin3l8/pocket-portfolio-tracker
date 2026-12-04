@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, ChevronDown } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import type { Portfolio } from "@portfolio/api-client";
 import {
   DropdownMenu,
@@ -11,9 +12,14 @@ import {
 import { BrokerageIcon } from "@/components/brokerage-icon";
 import { DepotCode } from "@/components/depot-code";
 import type { DepotCode as DepotCodeValue } from "@/lib/holdings-map/depot-code";
+import { countryName } from "@/lib/holdings-bento";
 import { cn } from "@/lib/utils";
 
-export type PickablePortfolio = Pick<Portfolio, "id" | "name" | "brokerage" | "accountHolder">;
+export type PickablePortfolio = Pick<Portfolio, "id" | "name" | "brokerage" | "accountHolder"> & {
+  /** The depot's country. When given, a coded label prints it (DESIGN.md "The Blocks Only
+   *  Rule": the code never carries owner or country alone). */
+  country?: string | null;
+};
 
 /** `name · brokerage · accountHolder`, skipping the blanks. Mirrors PortfolioSwitcher. */
 export function portfolioLabel(p: Pick<Portfolio, "name" | "brokerage" | "accountHolder">): string {
@@ -29,6 +35,14 @@ export function codedPortfolioLabel(
   p: Pick<Portfolio, "name" | "brokerage" | "accountHolder">,
 ): string {
   return portfolioLabel({ ...p, brokerage: p.brokerage === p.name ? null : p.brokerage });
+}
+
+/** `codedPortfolioLabel` plus the country when the portfolio carries one (a missing country
+ *  reads `noCountry`), so the depot code is never the only sign of it. */
+export function codedPickerLabel(p: PickablePortfolio, locale: string, noCountry: string): string {
+  const base = codedPortfolioLabel(p);
+  if (p.country === undefined) return base;
+  return `${base} · ${p.country ? countryName(p.country, locale) : noCountry}`;
 }
 
 /**
@@ -55,6 +69,9 @@ export function PortfolioPicker({
    *  trigger then names the depot in full (`codedPortfolioLabel`). */
   depotCodes?: Map<string, DepotCodeValue>;
 }) {
+  const locale = useLocale();
+  const tDepot = useTranslations("DepotCode");
+  const coded = (p: PickablePortfolio) => codedPickerLabel(p, locale, tDepot("noCountry"));
   const selected = portfolios.find((p) => p.id === value) ?? portfolios[0];
   const mark = (p: PickablePortfolio, className: string) => {
     const code = depotCodes?.get(p.id);
@@ -71,9 +88,7 @@ export function PortfolioPicker({
         // With codes the trigger shows the depot's full label; the name carries it too, so the
         // visible text is part of the accessible name (WCAG 2.5.3).
         aria-label={
-          depotCodes && ariaLabel && selected
-            ? `${ariaLabel}: ${codedPortfolioLabel(selected)}`
-            : ariaLabel
+          depotCodes && ariaLabel && selected ? `${ariaLabel}: ${coded(selected)}` : ariaLabel
         }
         className={cn(
           "inline-flex h-9 max-w-full items-center gap-1.5 rounded-sm bg-card py-1.5 pl-1.5 pr-3 text-xs font-semibold text-foreground shadow-card transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -82,7 +97,7 @@ export function PortfolioPicker({
       >
         {selected && mark(selected, "size-5 rounded-md")}
         <span className={cn("truncate", depotCodes && "flex-1 text-left")}>
-          {selected ? (depotCodes ? codedPortfolioLabel(selected) : selected.name) : ""}
+          {selected ? (depotCodes ? coded(selected) : selected.name) : ""}
         </span>
         <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
       </DropdownMenuTrigger>
@@ -90,9 +105,7 @@ export function PortfolioPicker({
         {portfolios.map((p) => (
           <DropdownMenuItem key={p.id} onSelect={() => onChange(p.id)}>
             {mark(p, "size-5")}
-            <span className="truncate">
-              {depotCodes ? codedPortfolioLabel(p) : portfolioLabel(p)}
-            </span>
+            <span className="truncate">{depotCodes ? coded(p) : portfolioLabel(p)}</span>
             <Check
               className={cn(
                 "ml-auto size-4 shrink-0",

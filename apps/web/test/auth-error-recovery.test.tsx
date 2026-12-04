@@ -88,8 +88,12 @@ describe("AuthErrorRecovery hydration", () => {
     // The server has no sessionStorage: render the server HTML with it hidden.
     const storage = window.sessionStorage;
     Object.defineProperty(window, "sessionStorage", { value: undefined, configurable: true });
-    container.innerHTML = renderToString(tree());
-    Object.defineProperty(window, "sessionStorage", { value: storage, configurable: true });
+    try {
+      container.innerHTML = renderToString(tree());
+    } finally {
+      // Restore even when the render throws, or the next test fails on a missing storage.
+      Object.defineProperty(window, "sessionStorage", { value: storage, configurable: true });
+    }
     document.body.appendChild(container);
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
     const recoverable: unknown[] = [];
