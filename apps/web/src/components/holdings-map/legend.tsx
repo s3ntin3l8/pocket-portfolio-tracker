@@ -47,10 +47,13 @@ export function ReserveText<T extends string>({
 export function MapLegend({
   basis,
   codePortfolios,
+  shown,
   text,
 }: {
   basis: ShadeBasis;
   codePortfolios: MapData["codePortfolios"];
+  /** The depots on the map: the key names only their owners and countries. */
+  shown?: readonly string[];
   text: MapText;
 }) {
   return (
@@ -90,7 +93,7 @@ export function MapLegend({
         <i aria-hidden className={cn(SWATCH, "shrink-0", SHADE_CLASS.unmeasured)} />
         {text.t("unmeasuredKey")}
       </span>
-      {codePortfolios.length > 0 && <DepotCodeLegend portfolios={codePortfolios} />}
+      {codePortfolios.length > 0 && <DepotCodeLegend portfolios={codePortfolios} shown={shown} />}
     </div>
   );
 }

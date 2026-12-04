@@ -464,7 +464,12 @@ export function HoldingsMap({
         {announce}
       </div>
 
-      <MapLegend basis={basis} codePortfolios={depotCodes ? data.codePortfolios : []} text={text} />
+      <MapLegend
+        basis={basis}
+        codePortfolios={depotCodes ? data.codePortfolios : []}
+        shown={data.depots.map((d) => d.id)}
+        text={text}
+      />
       {data.omitted > 0 && (
         <p className="text-body-sm text-muted-foreground">
           {text.t("omitted", { count: data.omitted })}

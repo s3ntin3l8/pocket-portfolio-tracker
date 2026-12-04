@@ -31,6 +31,9 @@ import { RankedPositionsBox } from "../src/components/holdings/ranked-positions"
 import { MapSwitches } from "../src/components/holdings-map/switches";
 import { HoldingsMapSkeleton } from "../src/components/holdings-map/map-skeleton";
 import { MAP_BOX_FULL, MAP_BOX_SLIM, parseView } from "../src/components/holdings-map/logic";
+import { MapLegend } from "../src/components/holdings-map/legend";
+import { useMapText } from "../src/components/holdings-map/use-map-text";
+import type { MapData } from "../src/components/holdings-map/model";
 
 const wrap = (node: React.ReactNode, locale: "en" | "id" = "en") =>
   render(
@@ -264,5 +267,43 @@ describe("HoldingsMapSkeleton", () => {
     );
     for (const c of MAP_BOX_SLIM.split(" ")) expect(box()!.classList).toContain(c);
     expect(container.querySelectorAll(".h-hit")).toHaveLength(1);
+  });
+});
+
+describe("MapLegend depot code key", () => {
+  const PORTFOLIOS = [
+    { id: "a", accountHolderId: "h1", country: "DE", accountHolder: "Holder One" },
+    { id: "b", accountHolderId: "h2", country: "ID", accountHolder: "Holder Two" },
+  ];
+  const DATA = {
+    currency: "EUR",
+    depots: [],
+    positions: [],
+    codePortfolios: PORTFOLIOS,
+    omitted: 0,
+  } as unknown as MapData;
+
+  function Legend(props: { codes: boolean; shown?: string[] }) {
+    const text = useMapText(DATA, "cost");
+    return (
+      <MapLegend
+        basis="cost"
+        codePortfolios={props.codes ? PORTFOLIOS : []}
+        shown={props.shown}
+        text={text}
+      />
+    );
+  }
+
+  it("names only the owners and countries of the depots on the map", () => {
+    wrap(<Legend codes shown={["b"]} />);
+    expect(screen.getByText("Holder Two")).toBeInTheDocument();
+    expect(screen.queryByText("Holder One")).toBeNull();
+  });
+
+  it("leaves the key out with no depot codes (one depot)", () => {
+    wrap(<Legend codes={false} />);
+    expect(screen.queryByRole("list", { name: /depot code/i })).toBeNull();
+    expect(screen.queryByText("Holder One")).toBeNull();
   });
 });
