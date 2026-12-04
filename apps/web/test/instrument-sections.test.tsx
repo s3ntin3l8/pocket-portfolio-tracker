@@ -173,12 +173,13 @@ describe("Instrument sections", () => {
       data: {
         displayCurrency: "EUR",
         byInstrument: [{ instrumentId: "i1", total: "12.5" }],
-        yields: [{ instrumentId: "i1", yieldOnCost: "0.04" }],
+        yields: [{ instrumentId: "i1", yieldOnCost: "0.04", yield: "0.03" }],
       },
     });
     render(await InstrumentIncomeSection({ id: "i1", locale: "en" }));
     expect(incomeProps.last?.dividendsReceived).toMatch(/12\.50/);
     expect(incomeProps.last?.yieldOnCost).toMatch(/4/);
+    expect(incomeProps.last?.yieldCaption).toBe("yieldOnCostCaption +3.00%");
     expect(incomeProps.last?.bondInfo).toMatchObject({ label: "bondTermsLabel" });
   });
 

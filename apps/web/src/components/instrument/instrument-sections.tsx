@@ -147,7 +147,12 @@ export async function InstrumentIncomeSection({ id, locale }: SectionProps) {
           : null
       }
       yieldTitle={t("yieldOnCostLabel")}
-      yieldCaption={t("yieldOnCostCaption")}
+      // The comparison the caption names: the trailing yield on today's market value.
+      yieldCaption={
+        instrumentYield?.yield != null
+          ? `${t("yieldOnCostCaption")} ${formatPercent(Number(instrumentYield.yield), locale)}`
+          : t("yieldOnCostCaption")
+      }
       bondInfo={bondInfo}
     />
   );
