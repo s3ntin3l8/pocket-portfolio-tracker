@@ -106,12 +106,15 @@ export async function beforeScene({ context, page, scene, cfg, host }) {
   const key = `${cookie.value}${scene.path}`;
   // With `workers` > 1 the other variants of a scene start while the first still warms its route: they wait for
   // that warm-up instead of loading a route that is still compiling. A failed warm-up fails only the variant that
-  // ran it, as before; the others go on to their own shot.
+  // ran it, as before; the variants waiting on it go on to their own shot, and the next one to start warms again.
   const running = warmed.get(key);
   if (running) return running.catch(() => {});
   const warming = warmUp(context, new URL(scene.path, origin).toString());
   warmed.set(key, warming);
-  await warming;
+  await warming.catch((err) => {
+    warmed.delete(key);
+    throw err;
+  });
 }
 
 async function warmUp(context, url) {
@@ -157,11 +160,12 @@ function pending(min, path) {
 function stuckState() {
   const wrappers = document.querySelectorAll(".recharts-wrapper").length;
   const surfaces = document.querySelectorAll(".recharts-surface").length;
-  const text = (document.querySelector("main")?.innerText ?? document.body.innerText ?? "")
+  // `||`, not `??`: an error boundary or a failed loader can leave `<main>` present but empty.
+  const text = (document.querySelector("main")?.innerText || document.body.innerText || "")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 160);
-  return `page ${document.visibilityState}, ${wrappers} chart wrapper(s), ${surfaces} surface(s), main reads "${text}"`;
+  return `page ${document.visibilityState}, ${wrappers} chart wrapper(s), ${surfaces} surface(s), main reads ${JSON.stringify(text)}`;
 }
 
 export async function settle({ page, scene }) {
@@ -172,10 +176,13 @@ export async function settle({ page, scene }) {
       polling: 250,
     })
     .catch(async () => {
-      const left = await page.evaluate(`(${pending})(${min}, ${JSON.stringify(scene.path)})`);
+      // Both guarded: a crashed or closed page (one way to draw no charts) still fails with the scene's name.
+      const left = await page
+        .evaluate(`(${pending})(${min}, ${JSON.stringify(scene.path)})`)
+        .catch((err) => [`reasons unreadable: ${err.message.split("\n")[0]}`]);
       const state = await page
         .evaluate(`(${stuckState})()`)
-        .catch((err) => `state unreadable: ${err.message}`);
+        .catch((err) => `state unreadable: ${err.message.split("\n")[0]}`);
       throw new Error(`${scene.name}: not ready after 60s (${left.join(", ")}; ${state})`);
     });
   // Recharts' entrance animation, late font swaps and client refetches are not covered by reduced motion
@@ -217,6 +224,8 @@ export async function settle({ page, scene }) {
     return parts.join(" ").replace(/\s+/g, " ").trim().slice(0, 200);
   });
   if (issues !== null)
-    throw new Error(`${scene.name}: the Next dev overlay reports issues ("${issues}")`);
+    throw new Error(
+      `${scene.name}: the Next dev overlay reports issues (${JSON.stringify(issues)})`,
+    );
   await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
 }
