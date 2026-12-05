@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.12](https://github.com/s3ntin3l8/pocket-portfolio-tracker/compare/v0.2.11...v0.2.12) (2026-12-05)
+
+
+### Features
+
+* **api:** month returns, underwater series and benchmark legs on /insights ([#1370](https://github.com/s3ntin3l8/pocket-portfolio-tracker/issues/1370)) ([08e3688](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/08e368827a0a535c2a0de38d63e2f133530cb3f5))
+* **api:** per-depot FSA usage and portfolio id on cash income rows ([#1386](https://github.com/s3ntin3l8/pocket-portfolio-tracker/issues/1386)) ([455dc49](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/455dc49348f490b9f4ac08498e6847eb8b0a2f1d))
+* **api:** return holdings per depot in the household valuation ([#1327](https://github.com/s3ntin3l8/pocket-portfolio-tracker/issues/1327)) ([47d4106](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/47d4106609a5080533987c13c4289877ba60373f))
+* **api:** year-to-date price change per holding ([#1331](https://github.com/s3ntin3l8/pocket-portfolio-tracker/issues/1331)) ([e66d653](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/e66d653f4c22e2f8238aaaa8ee238d8ea2285285))
+
+
+### Bug Fixes
+
+* **visual:** name a stuck scene's state and let parallel variants wait for the warm-up ([#1403](https://github.com/s3ntin3l8/pocket-portfolio-tracker/issues/1403)) ([9cccdef](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/9cccdeff9f80cc2d3c2540ad06c388a9ccc24258))
+
 ## [0.2.11](https://github.com/s3ntin3l8/pocket-portfolio-tracker/compare/v0.2.10...v0.2.11) (2026-11-30)
 
 
