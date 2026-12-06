@@ -59,6 +59,11 @@ import type { Ledger } from "../ledger.js";
 //   (the IDS 10 is foreign) → estimated − withheld = 89.73 − 94.41 = −4.68, includes not
 //   itemised.
 //
+// TRANSACTIONS BEHIND EACH BUCKET (`withheld.transactionIds`, `byCountry[].transactionIds`), by
+//   instrument and type: KapESt and Soli SHA's sell and SHC's dividend; KiSt none; Quellensteuer
+//   SHC's and SHD's dividends; not itemised IDS's and SHE's dividends and ETF2's tax row.
+//   CH = SHD's dividend, ID = IDS's, US = SHC's. Already credited by the bank: not derivable.
+//
 // TEILFREISTELLUNG: ETF 60 + 15 = 75; ETF2 6; ETF3 4.809 → 4.81; total 85.809 → 85.81.
 //
 // FILING: capital income 100 + 140 + 675 + 25.221 = 940.221 → 940.22; stock gains 100;
@@ -541,6 +546,14 @@ export const deTaxSummaryExpected = {
     split: "statutory",
     splitUnavailable: null,
   },
+  withheldIds: {
+    kapitalertragsteuer: ["SHA:sell", "SHC:dividend"],
+    solidaritaetszuschlag: ["SHA:sell", "SHC:dividend"],
+    kirchensteuer: [],
+    quellensteuer: ["SHC:dividend", "SHD:dividend"],
+    notItemised: ["ETF2:tax", "IDS:dividend", "SHE:dividend"],
+  },
+  byCountryIds: { CH: ["SHD:dividend"], ID: ["IDS:dividend"], US: ["SHC:dividend"] },
   withheldVsEstimated: {
     germanTaxWithheld: "94.41",
     estimatedTax: "89.73",

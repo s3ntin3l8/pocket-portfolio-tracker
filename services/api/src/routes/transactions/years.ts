@@ -39,12 +39,24 @@ export interface YearRow {
   /** The current calendar year: every figure is year to date. */
   ytd: boolean;
   netContributed: string;
-  income: { net: string; taxWithheld: string; gross: string; payments: number };
+  /** `/income`'s `byYear` (docs/years.md): every income row, cash interest included. */
+  income: {
+    net: string;
+    taxWithheld: string;
+    gross: string;
+    payments: number;
+    /** Of `net`: account interest (no paying instrument). Already inside `net`. */
+    cashInterest: string;
+  };
   realizedGains: string;
   /** The year's costs by kind (`/fees`' `byYear`; all zero in a year without any). */
   fees: FeeTotals;
   tax: {
     estimated: string | null;
+    /** DE: the Sparerpauschbetrag the year used, summed over the holders in scope
+     *  (`allowanceUsage.usedYtd`, on today's settings as `basis.currentSettings` says); null
+     *  under the ID regime and whenever `estimated` is unavailable. */
+    allowanceUsed: string | null;
     /** Why `estimated` is null: no portfolio in scope has an FSA allocation (DE), or a
      *  single portfolio's ledger (tax is a holder figure). */
     unavailable: "no_tax_allowance" | "holder_level" | null;
@@ -83,7 +95,13 @@ interface Sources {
   /** Inclusive: the year of the first transaction in scope, else none. */
   firstYear: number | null;
   contributions: Pick<ContributionStats, "series">;
-  incomeByYear: { year: string; total: string; paymentCount: number; taxWithheld: string }[];
+  incomeByYear: {
+    year: string;
+    total: string;
+    paymentCount: number;
+    taxWithheld: string;
+    cashInterest: string;
+  }[];
   tradeLog: Pick<TradeLog, "realizedByYear">;
   feesByYear: (FeeTotals & { year: number })[];
   /** Tax for a year, or null with a reason. */
@@ -123,6 +141,7 @@ async function assemble(s: Sources): Promise<YearLedger> {
           taxWithheld: tax.toString(),
           gross: net.add(tax).toString(),
           payments: income?.paymentCount ?? 0,
+          cashInterest: income?.cashInterest ?? "0",
         },
         realizedGains: s.tradeLog.realizedByYear.find((r) => r.year === year)?.amount ?? "0",
         fees: feeTotalsOf(s.feesByYear.find((f) => f.year === year)),
@@ -292,22 +311,43 @@ export function registerYearsRoutes(app: FastifyInstance) {
             if (plans.length === 0) {
               return {
                 estimated: null,
+                allowanceUsed: null,
                 unavailable: regime === "DE" ? "no_tax_allowance" : null,
                 partial,
               };
             }
             let total = new Decimal(0);
+            let used = new Decimal(0);
             for (const plan of plans) {
-              const estimated =
-                regime === "DE"
-                  ? (await deUsageForYear(app, plan, deInputs.get(plan)!, year, display, toLog))
-                      .usage.estimatedTax
-                  : (await idTaxForYear(app, plan, year, display, readOnly ? null : undefined))
-                      .estimatedTax;
-              total = total.add(estimated);
+              if (regime === "DE") {
+                const { usage } = await deUsageForYear(
+                  app,
+                  plan,
+                  deInputs.get(plan)!,
+                  year,
+                  display,
+                  toLog,
+                );
+                total = total.add(usage.estimatedTax);
+                used = used.add(usage.usedYtd);
+              } else {
+                const id = await idTaxForYear(
+                  app,
+                  plan,
+                  year,
+                  display,
+                  readOnly ? null : undefined,
+                );
+                total = total.add(id.estimatedTax);
+              }
             }
-            // Each holder's estimate is in cents, as /networth/tax reports it.
-            return { estimated: total.toFixed(2), unavailable: null, partial };
+            // Each holder's figures are in cents, as /networth/tax reports them.
+            return {
+              estimated: total.toFixed(2),
+              allowanceUsed: regime === "DE" ? used.toFixed(2) : null,
+              unavailable: null,
+              partial,
+            };
           };
           return assemble({
             currency: display,
@@ -392,7 +432,12 @@ export function registerYearsRoutes(app: FastifyInstance) {
             // The per-portfolio trades cache stores the attached log loosely typed.
             tradeLog: tradeLog as unknown as Pick<TradeLog, "realizedByYear">,
             feesByYear: fees.byYear,
-            taxFor: async () => ({ estimated: null, unavailable: "holder_level", partial: false }),
+            taxFor: async () => ({
+              estimated: null,
+              allowanceUsed: null,
+              unavailable: "holder_level",
+              partial: false,
+            }),
             netWorth: series.netWorth,
             yearly: await yearlyReturns(
               app,

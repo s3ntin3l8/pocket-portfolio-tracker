@@ -115,8 +115,16 @@ describe("GET /networth/years and /portfolios/:id/years", () => {
     );
     const y2025 = body.years[0]!;
     // 300 of interest, allowance 100: excess 200 × 26.375% = 52.75.
-    expect(y2025.tax).toEqual({ estimated: "52.75", unavailable: null, partial: false });
+    // The 100 allowance is used up by the 300.
+    expect(y2025.tax).toEqual({
+      estimated: "52.75",
+      allowanceUsed: "100.00",
+      unavailable: null,
+      partial: false,
+    });
     expect(y2025.income.net).toBe("300");
+    // Account interest (no paying instrument): all of the year's income is cash interest.
+    expect(y2025.income.cashInterest).toBe("300");
     expect(body.years.at(-1)!.ytd).toBe(true);
 
     const other = await token("years-other");
@@ -162,7 +170,12 @@ describe("GET /networth/years and /portfolios/:id/years", () => {
     const t = await token("years-no-fsa");
     await depot(t);
     const [row] = (await years(t)).years;
-    expect(row!.tax).toEqual({ estimated: null, unavailable: "no_tax_allowance", partial: true });
+    expect(row!.tax).toEqual({
+      estimated: null,
+      allowanceUsed: null,
+      unavailable: "no_tax_allowance",
+      partial: true,
+    });
   });
 
   it("under the Indonesian regime the estimate is the regime's own", async () => {
@@ -179,7 +192,13 @@ describe("GET /networth/years and /portfolios/:id/years", () => {
     expect(body.regime).toBe("ID");
     const [row] = body.years;
     // EUR interest with no portfolio country is foreign income: outside the final tax.
-    expect(row!.tax).toEqual({ estimated: "0.00", unavailable: null, partial: false });
+    // No Sparerpauschbetrag under the ID regime.
+    expect(row!.tax).toEqual({
+      estimated: "0.00",
+      allowanceUsed: null,
+      unavailable: null,
+      partial: false,
+    });
     const pf = await years(t, `/portfolios/${portfolioId}/years`);
     expect(pf.years[0]!.tax.unavailable).toBe("holder_level");
   });

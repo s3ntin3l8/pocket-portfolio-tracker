@@ -81,10 +81,11 @@ describe("aggregateIncome", () => {
 
   it("totals income per calendar year (FX-normalized) with payment counts", () => {
     expect(stats.byYear).toEqual([
-      { year: "2024", total: "100", paymentCount: 1, taxWithheld: "0" },
-      { year: "2025", total: "250", paymentCount: 2, taxWithheld: "0" },
+      // Instrument payments only: no cash interest.
+      { year: "2024", total: "100", paymentCount: 1, taxWithheld: "0", cashInterest: "0" },
+      { year: "2025", total: "250", paymentCount: 2, taxWithheld: "0", cashInterest: "0" },
       // 300 IDR + 1 EUR×17000 = 17300
-      { year: "2026", total: "17300", paymentCount: 2, taxWithheld: "0" },
+      { year: "2026", total: "17300", paymentCount: 2, taxWithheld: "0", cashInterest: "0" },
     ]);
   });
 
@@ -847,7 +848,8 @@ describe("aggregateIncome — non-instrument income (#1167)", () => {
     });
     // 15 + 5 + 1 EUR × 17,000 + 20 = 17,040; the net is unchanged.
     expect(withTax.byYear).toEqual([
-      { year: "2026", total: "170130", paymentCount: 3, taxWithheld: "17040" },
+      // The 50 IDR account interest is the year's cash interest (net, inside `total`).
+      { year: "2026", total: "170130", paymentCount: 3, taxWithheld: "17040", cashInterest: "50" },
     ]);
   });
 
@@ -856,8 +858,17 @@ describe("aggregateIncome — non-instrument income (#1167)", () => {
     expect(stats.thisYear).toBe("170130");
     expect(stats.ttm).toBe("170130");
     expect(stats.byYear).toEqual([
-      { year: "2026", total: "170130", paymentCount: 3, taxWithheld: "0" },
+      { year: "2026", total: "170130", paymentCount: 3, taxWithheld: "0", cashInterest: "50" },
     ]);
+    // Interest paid by an instrument (a bond's interest row) is income but not cash interest.
+    const bondInterest = aggregateIncome({
+      events: [],
+      otherEvents: [{ ...other[0]!, instrumentId: "bond" }],
+      displayCurrency: "IDR",
+      fx,
+      now: NOW,
+    });
+    expect(bondInterest.byYear[0]).toMatchObject({ total: "50", cashInterest: "0" });
     expect(stats.monthly).toEqual([
       { month: "2026-03", total: "100" },
       { month: "2026-04", total: "50" },

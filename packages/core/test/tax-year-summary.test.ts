@@ -190,10 +190,17 @@ describe("deTaxYearSummary", () => {
       rateSettings: {},
       tradeLog: log(),
       withholding: [
-        { kapitalertragsteuer: "25", solidaritaetszuschlag: "1.37", kirchensteuer: "2" },
-        { quellensteuer: "15" },
-        { notItemised: "10", notItemisedForeign: true },
-        { notItemised: "5" },
+        {
+          kapitalertragsteuer: "25",
+          solidaritaetszuschlag: "1.37",
+          kirchensteuer: "2",
+          transactionId: "w1",
+        },
+        { quellensteuer: "15", transactionId: "w2" },
+        { notItemised: "10", notItemisedForeign: true, transactionId: "w3" },
+        { notItemised: "5", transactionId: "w4" },
+        // A zero itemised amount lists the row under no kind.
+        { kapitalertragsteuer: "0", transactionId: "w5" },
       ],
     });
     expect(summary.withheld).toEqual({
@@ -203,7 +210,16 @@ describe("deTaxYearSummary", () => {
       quellensteuer: "15.00",
       notItemised: "15.00",
       total: "58.37",
-      transactions: { itemised: 2, notItemised: 2 },
+      transactions: { itemised: 3, notItemised: 2 },
+      // Each kind lists the rows with a non-zero amount of it; one itemised row under each of
+      // its kinds.
+      transactionIds: {
+        kapitalertragsteuer: ["w1"],
+        solidaritaetszuschlag: ["w1"],
+        kirchensteuer: ["w1"],
+        quellensteuer: ["w2"],
+        notItemised: ["w3", "w4"],
+      },
     });
     expect(summary.withheldVsEstimated).toEqual({
       germanTaxWithheld: "33.37",
@@ -220,9 +236,10 @@ describe("deTaxYearSummary", () => {
       rateSettings: {},
       tradeLog: log({ dividendsByYear: [{ year: 2025, amount: "140", tax: "0" }] }),
       foreign: [
-        { country: "US", withheld: "15", creditable: "15" },
-        { country: null, withheld: "5", creditable: "5" },
-        { country: "CH", withheld: "20", creditable: "10" },
+        { country: "US", withheld: "15", creditable: "15", transactionId: "f1" },
+        { country: null, withheld: "5", creditable: "5", transactionId: "f2" },
+        { country: "CH", withheld: "20", creditable: "10", transactionId: "f3" },
+        { country: "US", withheld: "0", creditable: "0", transactionId: "f4" },
       ],
     });
     expect(usage.foreignTaxCredit).toBe("10.00");
@@ -237,6 +254,16 @@ describe("deTaxYearSummary", () => {
       ["US", "5.00"],
       [null, "1.67"],
     ]);
+    expect(summary.foreignTax.byCountry.map((c) => [c.country, c.transactionIds])).toEqual([
+      ["CH", ["f3"]],
+      ["US", ["f1", "f4"]],
+      [null, ["f2"]],
+    ]);
+    // Not derivable from the stored data, for any broker.
+    expect(summary.foreignTax.bankCredited).toEqual({
+      status: "unavailable",
+      reason: "not_in_source_documents",
+    });
     // KapESt 10 fully credited: no tax left, so nothing to split.
     expect(summary.estimatedTax).toMatchObject({
       total: "0.00",
@@ -260,6 +287,7 @@ describe("deTaxYearSummary", () => {
         creditableBeforeCap: "0.00",
         credited: "0.00",
         notCreditable: "0.00",
+        transactionIds: [],
       },
     ]);
   });

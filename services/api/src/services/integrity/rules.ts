@@ -198,6 +198,7 @@ export interface TaxEntryBody {
   /** Absent under the ID regime. */
   allowanceUsage?: {
     estimatedTax: string;
+    usedYtd: string;
     foreignTaxCredit: string;
     stockPot: { netGainLoss: string };
     generalPot: { netGainLoss: string };
@@ -237,7 +238,7 @@ export interface YearsBody {
     netContributed: string;
     income: { net: string };
     fees: { total: string };
-    tax: { estimated: string | null };
+    tax: { estimated: string | null; allowanceUsed?: string | null };
     netWorthYearEnd: { value: string; date: string } | null;
   }[];
 }
@@ -1207,8 +1208,9 @@ export function checkYearsNetWorth(b: IntegrityBodies, skip?: Skip): Finding[] {
 }
 
 /** For the tax years the collector fetched, the year's estimated tax is the sum of
- *  `/networth/tax`'s `allowanceUsage.estimatedTax` over its holders (DE). Abstains under ID,
- *  and where the year row has no estimate. */
+ *  `/networth/tax`'s `allowanceUsage.estimatedTax` over its holders (DE), and its
+ *  `allowanceUsed` the sum of their `allowanceUsage.usedYtd`. Abstains under ID, and where the
+ *  year row has no estimate. */
 export function checkYearsTax(b: IntegrityBodies, skip?: Skip): Finding[] {
   const y = b.years;
   if (!y) {
@@ -1222,14 +1224,26 @@ export function checkYearsTax(b: IntegrityBodies, skip?: Skip): Finding[] {
       skip?.("YEARS_TAX", scope, "not_available");
       return [];
     }
-    return compare(
-      "YEARS_TAX",
-      scope,
-      "years tax.estimated differs from the holders' /networth/tax estimatedTax",
-      sum(t.tax.map((e) => e.allowanceUsage!.estimatedTax)),
-      new Decimal(row.tax.estimated),
-      centTolerance(1),
-    );
+    return [
+      ...compare(
+        "YEARS_TAX",
+        scope,
+        "years tax.estimated differs from the holders' /networth/tax estimatedTax",
+        sum(t.tax.map((e) => e.allowanceUsage!.estimatedTax)),
+        new Decimal(row.tax.estimated),
+        centTolerance(1),
+      ),
+      ...(row.tax.allowanceUsed != null
+        ? compare(
+            "YEARS_TAX",
+            scope,
+            "years tax.allowanceUsed differs from the holders' /networth/tax usedYtd",
+            sum(t.tax.map((e) => e.allowanceUsage!.usedYtd)),
+            new Decimal(row.tax.allowanceUsed),
+            centTolerance(1),
+          )
+        : []),
+    ];
   });
 }
 

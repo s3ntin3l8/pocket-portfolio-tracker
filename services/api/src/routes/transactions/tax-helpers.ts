@@ -492,7 +492,12 @@ export function foreignWithholdingRows(
         new Decimal(withheld),
         Decimal.max(taxable.mul("0.25"), new Decimal(0)),
       );
-      out.push({ country, withheld, creditable: creditable.toString() });
+      out.push({
+        country,
+        withheld,
+        creditable: creditable.toString(),
+        ...(t.id ? { transactionId: t.id } : {}),
+      });
     }
   }
   return out;
@@ -585,7 +590,7 @@ export function deWithholdingRows(
       if (t.executedAt.getUTCFullYear() !== year || t.estimated) continue;
       const parts = t.id ? itemised.get(t.id) : undefined;
       if (parts) {
-        const row: DeWithholdingRow = {};
+        const row: DeWithholdingRow = t.id ? { transactionId: t.id } : {};
         let ok = true;
         for (const key of ITEMISED_TAX_KEYS) {
           if (parts[key] === undefined) continue;
@@ -608,7 +613,11 @@ export function deWithholdingRows(
         ? new Decimal(recorded).gt(0) &&
           FOREIGN_CREDIT_CATEGORIES.has(incomeCategory(book, t).category)
         : t.type === "sell" && meta !== undefined && isIndonesianInstrument(meta);
-      out.push({ notItemised: v, ...(foreign ? { notItemisedForeign: true } : {}) });
+      out.push({
+        notItemised: v,
+        ...(foreign ? { notItemisedForeign: true } : {}),
+        ...(t.id ? { transactionId: t.id } : {}),
+      });
     }
   }
   return out;
