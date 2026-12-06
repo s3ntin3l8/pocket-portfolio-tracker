@@ -45,14 +45,19 @@ describe("GET /me/integrity", () => {
     // so for each portfolio rather than silently covering only the aggregate series.
     // The ledger stores no snapshots, so /insights has no curve, no months and no benchmark box:
     // its three rules say they compared nothing rather than passing.
+    // No depot has an FSA allocation, so the year ledger has no tax estimate for either tax
+    // year the check fetches: YEARS_TAX says it compared nothing there.
     const ids = Object.values(l.portfolioIds);
-    expect(body.abstentions).toHaveLength(ids.length + 4);
+    const year = new Date().getUTCFullYear();
+    expect(body.abstentions).toHaveLength(ids.length + 6);
     expect(body.abstentions).toEqual(
       expect.arrayContaining([
         { rule: "HISTORY_SUMS_PORTFOLIOS", scope: "networth", reason: "foreign_currency" },
         { rule: "DRAWDOWN_UNDERWATER", scope: "networth", reason: "not_available" },
         { rule: "BENCHMARK_LEGS", scope: "networth", reason: "not_available" },
         { rule: "STREAK_MONTHS", scope: "networth", reason: "not_available" },
+        { rule: "YEARS_TAX", scope: `networth:${year}`, reason: "not_available" },
+        { rule: "YEARS_TAX", scope: `networth:${year - 1}`, reason: "not_available" },
         ...ids.map((id) => ({
           rule: "HISTORY_ORDERED",
           scope: `portfolio:${id}`,
