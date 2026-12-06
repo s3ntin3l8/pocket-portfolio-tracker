@@ -11,7 +11,7 @@ import {
   jumpHoldReducer,
   markedPill,
 } from "@/lib/scroll-spy";
-import { scrollParent } from "@/components/settings-frame/settings-frame";
+import { PINNED_CHANGE_EVENT, scrollParent } from "@/components/settings-frame/settings-frame";
 
 /**
  * The pinned row of jump pills (in-page links to `SettingsSection`s) with scroll-spy:
@@ -62,7 +62,11 @@ export function JumpPills({
     const row = rowRef.current;
     const frame = row?.parentElement;
     if (!row || !frame) return;
-    const write = () => frame.style.setProperty("--jump-h", `${row.offsetHeight}px`);
+    const write = () => {
+      frame.style.setProperty("--jump-h", `${row.offsetHeight}px`);
+      // The sticky side column's fit depends on it (`useStickyFits`).
+      window.dispatchEvent(new Event(PINNED_CHANGE_EVENT));
+    };
     write();
     const observer = new ResizeObserver(write);
     observer.observe(row);
@@ -124,6 +128,17 @@ export function JumpPills({
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("pointerdown", onPointerDown);
     };
+  }, [ids]);
+
+  // Arriving with `#<section>` in the URL: land it below the measured row and mark its pill.
+  React.useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (!id || !ids.split("|").includes(id)) return;
+    const section = document.getElementById(id);
+    if (!section) return;
+    dispatch({ type: "jump", id });
+    const frame = requestAnimationFrame(() => section.scrollIntoView({ block: "start" }));
+    return () => cancelAnimationFrame(frame);
   }, [ids]);
 
   const jump = (event: React.MouseEvent<HTMLAnchorElement>, id: string) => {

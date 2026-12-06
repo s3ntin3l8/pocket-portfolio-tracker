@@ -19,6 +19,9 @@ import { sideColumnFits } from "@/lib/scroll-spy";
  * Boxes are `BentoBox` (`tone="side"` is the quiet secondary style for the side column).
  */
 
+/** Fired when the pinned row's height (`--jump-h`) changes, so the sticky fit is checked again. */
+export const PINNED_CHANGE_EVENT = "pocket:settings-pinned-change";
+
 /** The pinned offset under the app's sticky top bar and the measured pill row (`--jump-h`). */
 const PINNED = "var(--topbar-h) + var(--jump-h, 0px)";
 
@@ -153,8 +156,8 @@ export function scrollParent(el: Element | null): HTMLElement {
 }
 
 /**
- * Whether the side column fits below the pinned row (`sideColumnFits`), re-checked on resize and
- * whenever the column or the scroller changes size.
+ * Whether the side column fits below the pinned row (`sideColumnFits`), re-checked on resize,
+ * whenever the column or the scroller changes size, and when the pinned row's height changes.
  */
 export function useStickyFits(ref: React.RefObject<HTMLElement | null>, enabled: boolean) {
   const [fits, setFits] = React.useState(true);
@@ -172,9 +175,11 @@ export function useStickyFits(ref: React.RefObject<HTMLElement | null>, enabled:
     observer.observe(el);
     observer.observe(scroller);
     window.addEventListener("resize", check);
+    window.addEventListener(PINNED_CHANGE_EVENT, check);
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", check);
+      window.removeEventListener(PINNED_CHANGE_EVENT, check);
     };
   }, [ref, enabled]);
   return fits;

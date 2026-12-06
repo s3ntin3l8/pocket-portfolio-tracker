@@ -1,5 +1,5 @@
 "use client";
-import { useId, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import {
   Dialog,
@@ -9,10 +9,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { useMediaQuery } from "@/lib/use-media-query";
 
 interface ConfirmActionDialogProps {
   open: boolean;
@@ -28,12 +26,22 @@ interface ConfirmActionDialogProps {
   children?: ReactNode;
   /** A chip naming the object the action applies to (a token, a depot), above the sentence. */
   subject?: ReactNode;
-  /** Phones (below 760px) get a bottom sheet instead of the centred card. */
+  /** Phones (below `md`) get a bottom sheet instead of the centred card. */
   sheetOnMobile?: boolean;
 }
 
-/** The phone breakpoint (DESIGN.md Layout): below `tab:`, 760px. */
-const PHONE_QUERY = "(width < 47.5rem)";
+/**
+ * `sheetOnMobile`: below `md` the same dialog becomes a bottom sheet, by CSS on one tree (a
+ * breakpoint must never swap the overlay's component tree, which would remount it and drop what
+ * the user typed): pinned to the bottom edge, full width, top corners only, rising in with the
+ * full-screen dialogs' `page-in` motion.
+ */
+const PHONE_SHEET = [
+  "max-md:inset-x-0 max-md:bottom-0 max-md:top-auto max-md:left-0 max-md:w-full max-md:max-w-none",
+  "max-md:translate-x-0 max-md:translate-y-0 max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0",
+  "max-md:max-h-[90dvh] max-md:pb-[max(1.5rem,env(safe-area-inset-bottom))]",
+  "max-md:data-[state=open]:animate-page-in max-md:data-[state=closed]:animate-page-out",
+].join(" ");
 
 function SubjectChip({ children }: { children: ReactNode }) {
   return (
@@ -61,8 +69,6 @@ export function ConfirmActionDialog({
   sheetOnMobile = false,
 }: ConfirmActionDialogProps) {
   const t = useTranslations("Common");
-  const isPhone = useMediaQuery(PHONE_QUERY);
-  const descriptionId = useId();
 
   const buttons = (
     <>
@@ -76,36 +82,20 @@ export function ConfirmActionDialog({
     </>
   );
 
-  if (sheetOnMobile && isPhone) {
-    return (
-      <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent aria-describedby={descriptionId}>
-          <div className="grid gap-4 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-            <SheetTitle className="pr-14 text-heading font-medium">{title}</SheetTitle>
-            {subject && <SubjectChip>{subject}</SubjectChip>}
-            <div id={descriptionId} className="text-body text-muted-foreground">
-              {description}
-            </div>
-            {children}
-            <div className="grid gap-2 [&>button]:w-full">{buttons}</div>
-          </div>
-        </SheetContent>
-      </Sheet>
-    );
-  }
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* A confirm is a blocking yes/no, not a task — it stays a small centered card at
           every width instead of taking over the mobile screen. */}
-      <DialogContent fullScreenOnMobile={false}>
+      <DialogContent fullScreenOnMobile={false} className={sheetOnMobile ? PHONE_SHEET : undefined}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           {subject && <SubjectChip>{subject}</SubjectChip>}
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         {children}
-        <DialogFooter>{buttons}</DialogFooter>
+        <DialogFooter className={sheetOnMobile ? "max-md:[&>button]:w-full" : undefined}>
+          {buttons}
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

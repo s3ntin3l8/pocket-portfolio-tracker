@@ -9,6 +9,7 @@ import {
   SAVE_TOAST_ID,
   SaveToastView,
   dismissSaveToast,
+  pauseIfEngaged,
   pauseSaveToast,
   resumeSaveToast,
   showSaveToast,
@@ -148,6 +149,38 @@ describe("save toast timer", () => {
         position: "bottom-center",
       });
     }
+  });
+});
+
+describe("replacing a toast the user is engaged with", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(toast, "custom").mockImplementation(() => SAVE_TOAST_ID);
+  });
+
+  it("stays paused while focus is inside the new toast", () => {
+    const dismiss = vi.spyOn(toast, "dismiss");
+    render(<SaveToastView message="Saved" action={{ label: "Undo", onAction: () => {} }} />);
+    showSaveToast({ message: "Saved" });
+    screen.getByRole("button", { name: "Undo" }).focus();
+    pauseIfEngaged();
+    vi.advanceTimersByTime(30_000);
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+
+  it("runs its timer when nothing is engaged", () => {
+    const dismiss = vi.spyOn(toast, "dismiss");
+    render(<SaveToastView message="Saved" />);
+    showSaveToast({ message: "Saved" });
+    pauseIfEngaged();
+    vi.advanceTimersByTime(SAVED_DURATION_MS);
+    expect(dismiss).toHaveBeenCalled();
+  });
+
+  it("checks after the new toast is drawn", () => {
+    const raf = vi.spyOn(window, "requestAnimationFrame");
+    showSaveToast({ message: "Saved" });
+    expect(raf).toHaveBeenCalledWith(pauseIfEngaged);
   });
 });
 

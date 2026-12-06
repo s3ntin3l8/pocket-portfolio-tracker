@@ -158,6 +158,81 @@ describe("useAutoSave", () => {
     expect(toast.saved).toHaveBeenCalledTimes(1);
   });
 
+  it("two overlapping saves that both fail return to the saved value, in either order", async () => {
+    for (const order of ["older-first", "newer-first"] as const) {
+      const toast = mockToast();
+      const first = deferred();
+      const second = deferred();
+      const save = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+      const { result } = renderHook(() => useAutoSave({ value: false, save, toast }), {
+        wrapper,
+      });
+      let p1!: Promise<boolean>;
+      let p2!: Promise<boolean>;
+      act(() => {
+        p1 = result.current.commit(true);
+      });
+      act(() => {
+        p2 = result.current.commit(false);
+      });
+      const [a, b] = order === "older-first" ? [first, second] : [second, first];
+      await act(async () => {
+        a.reject(new Error("offline"));
+        b.reject(new Error("offline"));
+        await Promise.all([p1, p2]);
+      });
+      expect(result.current.value).toBe(false);
+      expect(toast.failed).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("a failure rolls back to a value that arrived from outside during the save", async () => {
+    const toast = mockToast();
+    const d = deferred();
+    const { result, rerender } = renderHook(
+      ({ value }) => useAutoSave({ value, save: () => d.promise, toast }),
+      { wrapper, initialProps: { value: "A" } },
+    );
+    let p!: Promise<boolean>;
+    act(() => {
+      p = result.current.commit("B");
+    });
+    rerender({ value: "C" });
+    expect(result.current.value).toBe("B");
+    await act(async () => {
+      d.reject(new Error("500"));
+      await p;
+    });
+    expect(result.current.value).toBe("C");
+  });
+
+  it("an older save that lands after the newest one failed is what the control shows", async () => {
+    const toast = mockToast();
+    const first = deferred();
+    const second = deferred();
+    const save = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    const { result } = renderHook(() => useAutoSave({ value: "a", save, toast }), { wrapper });
+    let p1!: Promise<boolean>;
+    let p2!: Promise<boolean>;
+    act(() => {
+      p1 = result.current.commit("b");
+    });
+    act(() => {
+      p2 = result.current.commit("c");
+    });
+    await act(async () => {
+      second.reject(new Error("500"));
+      await p2;
+    });
+    expect(result.current.value).toBe("a");
+    await act(async () => {
+      first.resolve();
+      await p1;
+    });
+    expect(result.current.value).toBe("b");
+    expect(toast.saved).not.toHaveBeenCalled();
+  });
+
   it("does nothing for an unchanged value", async () => {
     const toast = mockToast();
     const save = vi.fn(async () => {});

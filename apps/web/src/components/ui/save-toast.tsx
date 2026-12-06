@@ -111,7 +111,16 @@ export function showSaveToast({
     { id: SAVE_TOAST_ID, duration: Infinity, position: "bottom-center", unstyled: true },
   );
   startTimer(duration);
+  // A replacing toast is a new node under a pointer or focus that did not move, so no enter or
+  // focus event fires for it: read the state from the DOM once it is drawn.
+  if (typeof window !== "undefined") requestAnimationFrame(pauseIfEngaged);
   return seq;
+}
+
+/** Pause when the pointer is over the toast or focus is inside it. */
+export function pauseIfEngaged() {
+  const el = document.querySelector("[data-slot=save-toast]");
+  if (el && (el.matches(":hover") || el.contains(document.activeElement))) pauseSaveToast();
 }
 
 /** The toast itself: the popover surface, a hairline, pill radius, 44px tall, neutral colours. */

@@ -11,7 +11,9 @@ import { useSaveToast, type SaveToastApi } from "@/components/ui/save-toast";
  *
  * Saves can overlap (a fast double toggle). Only the newest one decides what the control shows:
  * an older request that fails later does not roll back over a newer value, and an older one that
- * succeeds later shows no toast of its own.
+ * succeeds later shows no toast of its own. A failure rolls back to the last value the server is
+ * known to hold (the newest successful save, or the saved value from outside), never to another
+ * save's optimistic value.
  */
 export interface AutoSaveOptions<T> {
   /** The saved value (from the server). The control follows it while no save is in flight. */
@@ -56,18 +58,30 @@ export function useAutoSave<T>({
     shownRef.current = shown;
   }, [shown]);
 
+  // The last value the server is known to hold: the newest successful save, or the saved value
+  // from outside, whichever came last. A failure rolls back to it, never to another save's
+  // optimistic value.
+  const confirmedRef = React.useRef(value);
+  const confirmedSeqRef = React.useRef(0);
+  // Set once the newest save failed and the control shows `confirmedRef`.
+  const settledOnFailureRef = React.useRef(false);
+
   // Keep the latest callbacks without re-creating `commit` on every render.
   const latest = React.useRef({ save, isEqual, onSaved, toast });
   React.useLayoutEffect(() => {
     latest.current = { save, isEqual, onSaved, toast };
   });
 
-  // Follow the saved value when it changes from outside, unless a save is in flight.
+  // Follow the saved value when it changes from outside: it is what the server holds now. The
+  // control shows it at once unless a save is in flight (then a failure rolls back to it).
   const [lastValue, setLastValue] = React.useState(value);
   if (!isEqual(lastValue, value)) {
     setLastValue(value);
     if (pending === 0) setShown(value);
   }
+  React.useLayoutEffect(() => {
+    confirmedRef.current = value;
+  }, [value]);
 
   const show = React.useCallback((next: T) => {
     shownRef.current = next;
@@ -83,13 +97,15 @@ export function useAutoSave<T>({
     async (next: T, previous: T, kind: CommitKind): Promise<boolean> => {
       const { save: send, toast: t } = latest.current;
       const seq = ++seqRef.current;
+      settledOnFailureRef.current = false;
       show(next);
       setPending((n) => n + 1);
       try {
         await send(next);
       } catch {
         if (seq === seqRef.current) {
-          show(previous);
+          settledOnFailureRef.current = true;
+          show(confirmedRef.current);
           t.failed(() => {
             void runRef.current(next, shownRef.current, "retry");
           });
@@ -97,6 +113,12 @@ export function useAutoSave<T>({
         return false;
       } finally {
         setPending((n) => n - 1);
+      }
+      if (seq > confirmedSeqRef.current) {
+        confirmedSeqRef.current = seq;
+        confirmedRef.current = next;
+        // An older save landed after the newest one failed: the server holds this value now.
+        if (seq !== seqRef.current && settledOnFailureRef.current) show(next);
       }
       if (seq === seqRef.current) {
         latest.current.onSaved?.(next);

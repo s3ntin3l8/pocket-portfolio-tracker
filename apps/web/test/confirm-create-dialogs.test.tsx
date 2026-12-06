@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
@@ -12,24 +12,6 @@ function withIntl(ui: React.ReactNode) {
     </NextIntlClientProvider>,
   );
 }
-
-const realMatchMedia = window.matchMedia;
-function setPhone(phone: boolean) {
-  window.matchMedia = ((query: string) => ({
-    matches: phone && query.includes("47.5rem"),
-    media: query,
-    onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    dispatchEvent: () => false,
-  })) as unknown as typeof window.matchMedia;
-}
-
-afterEach(() => {
-  window.matchMedia = realMatchMedia;
-});
 
 describe("ConfirmActionDialog", () => {
   it("names the object in a chip, then Cancel / the destructive action", () => {
@@ -55,7 +37,6 @@ describe("ConfirmActionDialog", () => {
   });
 
   it("stays the centred card without a chip by default (unchanged for existing callers)", () => {
-    setPhone(true);
     withIntl(
       <ConfirmActionDialog
         open
@@ -67,12 +48,11 @@ describe("ConfirmActionDialog", () => {
     );
     const dialog = screen.getByRole("dialog", { name: "Delete?" });
     expect(dialog.querySelector("[data-slot=confirm-subject]")).toBeNull();
-    expect(dialog.hasAttribute("data-vaul-drawer")).toBe(false);
+    expect(dialog.className).not.toContain("max-md:bottom-0");
+    expect(dialog.className).toContain("top-1/2");
   });
 
-  it("is a bottom sheet on phones when asked", () => {
-    setPhone(true);
-    const onConfirm = vi.fn();
+  it("is a bottom sheet below md when asked, by CSS on the same dialog", () => {
     withIntl(
       <ConfirmActionDialog
         open
@@ -82,38 +62,29 @@ describe("ConfirmActionDialog", () => {
         subject="Sample depot"
         description="Its transactions are deleted too."
         confirmLabel="Delete"
-        onConfirm={onConfirm}
+        onConfirm={() => {}}
         busy
       />,
     );
     const sheet = screen.getByRole("dialog", { name: "Delete depot?" });
-    expect(sheet.hasAttribute("data-vaul-drawer")).toBe(true);
-    expect(sheet.getAttribute("aria-describedby")).toBeTruthy();
-    expect(document.getElementById(sheet.getAttribute("aria-describedby")!)?.textContent).toBe(
-      "Its transactions are deleted too.",
+    // One tree at every width: no vaul drawer, the phone layout is max-md: classes.
+    expect(sheet.hasAttribute("data-vaul-drawer")).toBe(false);
+    for (const cls of [
+      "max-md:bottom-0",
+      "max-md:top-auto",
+      "max-md:w-full",
+      "max-md:rounded-b-none",
+    ])
+      expect(sheet.className).toContain(cls);
+    expect(sheet.className).toContain("max-md:data-[state=open]:animate-page-in");
+    expect(screen.getByText("Its transactions are deleted too.").id).toBe(
+      sheet.getAttribute("aria-describedby"),
     );
     expect(sheet.querySelector("[data-slot=confirm-subject]")?.textContent).toBe("Sample depot");
     // busy disables the action.
     expect((screen.getByRole("button", { name: /Delete$/ }) as HTMLButtonElement).disabled).toBe(
       true,
     );
-  });
-
-  it("stays a dialog from 760px even when asked for a sheet", () => {
-    setPhone(false);
-    withIntl(
-      <ConfirmActionDialog
-        open
-        sheetOnMobile
-        onOpenChange={() => {}}
-        title="Delete depot?"
-        description="x"
-        onConfirm={() => {}}
-      />,
-    );
-    expect(
-      screen.getByRole("dialog", { name: "Delete depot?" }).hasAttribute("data-vaul-drawer"),
-    ).toBe(false);
   });
 });
 

@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import {
+  PINNED_CHANGE_EVENT,
   SettingsColumns,
   SettingsFrame,
   SettingsSection,
@@ -204,6 +205,29 @@ describe("JumpPills", () => {
     expect(admin.parentElement?.className).toContain("ml-auto");
   });
 
+  it("arriving with a section hash lands it and marks its pill", async () => {
+    stubLayout();
+    tops = { investing: 200, preferences: 900, maintenance: 1600 };
+    const scrollIntoView = vi.spyOn(Element.prototype, "scrollIntoView");
+    window.history.replaceState(null, "", "#maintenance");
+    render(<Page />);
+    expect(marked()).toEqual(["Maintenance"]);
+    await act(async () => {
+      await new Promise((r) => requestAnimationFrame(() => r(undefined)));
+    });
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+    window.history.replaceState(null, "", "#");
+  });
+
+  it("ignores a hash that is not one of its sections", () => {
+    stubLayout();
+    tops = { investing: 200, preferences: 900, maintenance: 1600 };
+    window.history.replaceState(null, "", "#elsewhere");
+    render(<Page />);
+    expect(marked()).toEqual(["Investing"]);
+    window.history.replaceState(null, "", "#");
+  });
+
   it("a click on a pill without a section on the page leaves the link alone", () => {
     stubLayout();
     render(<JumpPills items={[{ id: "missing", label: "Missing" }]} label="Jump" />);
@@ -292,6 +316,19 @@ describe("SettingsColumns", () => {
       window.dispatchEvent(new Event("resize"));
     });
     await waitFor(() => expect(side.dataset.sticky).toBe("true"));
+  });
+
+  it("re-checks when the pinned row's height changes", async () => {
+    stubSide(800, 900);
+    render(<Sticky />);
+    const side = document.querySelector<HTMLElement>("[data-slot=settings-side]")!;
+    expect(side.dataset.sticky).toBe("false");
+    vi.restoreAllMocks();
+    stubSide(700, 900);
+    await act(async () => {
+      window.dispatchEvent(new Event(PINNED_CHANGE_EVENT));
+    });
+    expect(side.dataset.sticky).toBe("true");
   });
 
   it("without `sticky` the side column never sticks", () => {
