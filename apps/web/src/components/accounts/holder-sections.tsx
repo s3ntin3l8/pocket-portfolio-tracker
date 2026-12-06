@@ -51,24 +51,29 @@ function FsaRow({
     onSaved: () => router.refresh(),
   });
   return (
-    <li className="flex min-h-hit flex-wrap items-center gap-x-3 gap-y-1 border-t border-line py-2 first:border-t-0">
+    <li className="grid min-h-hit grid-cols-[auto_auto_minmax(0,1fr)_8rem] items-center gap-x-3 border-t border-line py-2 first:border-t-0">
       <i
         aria-hidden
-        className={cn("inline-block size-2.5 shrink-0 rounded-cell bg-foreground", index === null && "invisible")}
+        className={cn(
+          "inline-block size-2.5 shrink-0 rounded-cell bg-foreground",
+          index === null && "invisible",
+        )}
         style={index === null ? undefined : { opacity: shareOpacity(index) }}
       />
       <DepotCode code={row.code} />
-      <Link
-        href={withOrigin(`/accounts/depot/${p.id}`, origin)}
-        className="min-w-0 flex-1 truncate font-medium underline-offset-4 hover:underline"
-      >
-        {p.name}
-      </Link>
-      <span className="text-body-sm text-muted-foreground">
-        {p.country ? countryName(p.country, locale) : tDepot("noCountry")}
+      <span className="grid min-w-0 tab:flex tab:items-baseline tab:justify-between tab:gap-3">
+        <Link
+          href={withOrigin(`/accounts/depot/${p.id}`, origin)}
+          className="min-w-0 break-words font-medium underline-offset-4 hover:underline"
+        >
+          {p.name}
+        </Link>
+        <span className="text-body-sm text-muted-foreground">
+          {p.country ? countryName(p.country, locale) : tDepot("noCountry")}
+        </span>
       </span>
       {row.fsaEligible ? (
-        <div className="grid w-32 gap-1">
+        <div className="grid gap-1">
           <div className="relative">
             <span
               aria-hidden
@@ -93,7 +98,7 @@ function FsaRow({
           )}
         </div>
       ) : (
-        <span className="w-32 text-right text-body-sm text-muted-foreground">{t("noFsa")}</span>
+        <span className="text-right text-body-sm text-muted-foreground">{t("noFsa")}</span>
       )}
     </li>
   );
@@ -182,9 +187,7 @@ export function HolderFsaBox({
           className="flex items-start gap-2 rounded-tile px-3 py-2.5 text-body-sm shadow-[inset_0_0_0_1px_var(--line-strong)]"
         >
           <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-          <span>
-            {t("overAlert", { cap: eur(allocation.cap), over: eur(allocation.over) })}
-          </span>
+          <span>{t("overAlert", { cap: eur(allocation.cap), over: eur(allocation.over) })}</span>
         </div>
       )}
       <ul className="grid">

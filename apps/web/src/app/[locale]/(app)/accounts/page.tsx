@@ -21,7 +21,8 @@ export default async function AccountsPage({
   setRequestLocale(locale);
   const origin = accountsOrigin((await searchParams).from);
   const data = await loadAccounts();
-  if (data.status !== "ok") return <DataState status={data.status} retryAfter={retryAfterOf(data)} />;
+  if (data.status !== "ok")
+    return <DataState status={data.status} retryAfter={retryAfterOf(data)} />;
 
   const model = buildAccountsModel(data);
   return (

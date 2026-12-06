@@ -36,7 +36,8 @@ export default async function DepotPage({
   const t = await getTranslations("Accounts");
   const tDepot = await getTranslations("DepotCode");
   const data = await loadAccounts();
-  if (data.status !== "ok") return <DataState status={data.status} retryAfter={retryAfterOf(data)} />;
+  if (data.status !== "ok")
+    return <DataState status={data.status} retryAfter={retryAfterOf(data)} />;
 
   const portfolio = data.portfolios.find((p) => p.id === portfolioId);
   if (!portfolio) notFound();

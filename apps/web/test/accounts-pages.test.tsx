@@ -177,7 +177,9 @@ describe("AccountsPageView", () => {
       "href",
       "/accounts/depot/1#connection",
     );
-    expect(within(strip).getByText("Person a's allowance is €100 over the cap")).toBeInTheDocument();
+    expect(
+      within(strip).getByText("Person a's allowance is €100 over the cap"),
+    ).toBeInTheDocument();
     expect(within(strip).getByRole("link", { name: "Fix" })).toHaveAttribute(
       "href",
       "/accounts/holder/a",
@@ -530,9 +532,7 @@ describe("holder page sections", () => {
   it("deleting a person says their depots stay", async () => {
     apiMock.deleteAccountHolder.mockResolvedValue(undefined);
     intl(<HolderDeleteLine holder={holders[0]!} depotCount={2} origin={null} />);
-    expect(
-      screen.getByText(/Person a's 2 depots and their transactions stay/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Person a's 2 depots and their transactions stay/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Delete Person a" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(apiMock.deleteAccountHolder).toHaveBeenCalledWith("a"));

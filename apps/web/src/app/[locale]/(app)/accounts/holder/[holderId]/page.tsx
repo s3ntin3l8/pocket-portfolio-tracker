@@ -33,7 +33,8 @@ export default async function HolderPage({
   const t = await getTranslations("Accounts");
   const tf = await getTranslations("PortfolioForm");
   const data = await loadAccounts();
-  if (data.status !== "ok") return <DataState status={data.status} retryAfter={retryAfterOf(data)} />;
+  if (data.status !== "ok")
+    return <DataState status={data.status} retryAfter={retryAfterOf(data)} />;
 
   const model = buildAccountsModel(data);
   const person = model.people.find((p) => p.holder.id === holderId);

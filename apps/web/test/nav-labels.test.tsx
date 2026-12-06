@@ -29,7 +29,7 @@ const PAGE_TITLE_NAMESPACE: Record<string, string> = {
   "/tax": "Tax",
   "/trades": "Trades",
   "/savings": "Savings",
-  "/portfolios": "Portfolios",
+  "/accounts": "Accounts",
   "/settings": "Settings",
   "/admin": "Admin",
 };

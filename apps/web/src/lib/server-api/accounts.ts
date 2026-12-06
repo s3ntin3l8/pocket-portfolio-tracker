@@ -1,9 +1,4 @@
-import type {
-  AccountHolder,
-  IbkrConnection,
-  Portfolio,
-  TrConnection,
-} from "@portfolio/api-client";
+import type { AccountHolder, IbkrConnection, Portfolio, TrConnection } from "@portfolio/api-client";
 import { classifyFailure, type DataFailure } from "@/lib/data-status";
 import {
   getServerApi,

@@ -60,7 +60,8 @@ export function AccountsPageView({
     if (!open) writeSheet({});
   }, []);
 
-  const depotCount = model.people.reduce((n, p) => n + p.depots.length, 0) + model.unassigned.length;
+  const depotCount =
+    model.people.reduce((n, p) => n + p.depots.length, 0) + model.unassigned.length;
   const assignDepot =
     model.unassigned.find((r) => r.portfolio.id === depotParam)?.portfolio ?? null;
   const backHref = origin === "settings" ? "/settings" : "/holdings";
@@ -112,7 +113,9 @@ export function AccountsPageView({
         />
       ) : (
         <SettingsColumns
-          main={<PeopleBox model={model} currency={currency} origin={origin} openSheet={openSheet} />}
+          main={
+            <PeopleBox model={model} currency={currency} origin={origin} openSheet={openSheet} />
+          }
           side={<HouseholdBox model={model} currency={currency} />}
         />
       )}

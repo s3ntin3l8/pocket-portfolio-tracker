@@ -294,7 +294,7 @@ describe("AttentionAnomalyRows", () => {
     expect(screen.getByText("reconciliationTitle")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "openConnection" })).toHaveAttribute(
       "href",
-      "/settings/portfolios/p9",
+      "/accounts/depot/p9#connection",
     );
   });
 });

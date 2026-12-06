@@ -77,7 +77,11 @@ export function DepotConnection({
       tr.portfolioId !== null &&
       tr.portfolioId !== portfolio.id;
     const flow: TrConnection | null =
-      tr === false ? null : boundElsewhere ? { ...tr, status: "disconnected", portfolioId: null } : tr;
+      tr === false
+        ? null
+        : boundElsewhere
+          ? { ...tr, status: "disconnected", portfolioId: null }
+          : tr;
     return (
       <div id="connection" className="scroll-mt-24">
         <TrConnectionSection

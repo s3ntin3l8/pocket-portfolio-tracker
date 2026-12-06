@@ -1,10 +1,5 @@
 import Decimal from "decimal.js";
-import type {
-  AccountHolder,
-  IbkrConnection,
-  Portfolio,
-  TrConnection,
-} from "@portfolio/api-client";
+import type { AccountHolder, IbkrConnection, Portfolio, TrConnection } from "@portfolio/api-client";
 import { depotCode, type DepotCode } from "@/lib/holdings-map/depot-code";
 import { resolveBrokerage } from "@/lib/brokerages";
 import { trRenewState } from "@/lib/tr-renew";
@@ -214,9 +209,7 @@ export function buildAccountsModel(input: AccountsInput): AccountsModel {
 
   const holderIds = new Set(holders.map((h) => h.id));
   const people: PersonGroup[] = holders.map((holder) => {
-    const depots = rows
-      .filter((r) => r.portfolio.accountHolderId === holder.id)
-      .sort(byValueDesc);
+    const depots = rows.filter((r) => r.portfolio.accountHolderId === holder.id).sort(byValueDesc);
     const fsaDepots = depots.filter((d) => d.fsaEligible).map((d) => d.portfolio);
     const total = sumValues(depots);
     return {

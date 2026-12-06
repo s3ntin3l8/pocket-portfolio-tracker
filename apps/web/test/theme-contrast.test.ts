@@ -172,9 +172,7 @@ describe("solid fill classes in source", () => {
       expect(src, file).toContain("hover:bg-destructive-fill/95");
     }
     // The delete confirmations take that fill from the shared variant, never a local override.
-    for (const [file, src] of FILES([
-      "src/components/portfolio-form-dialog.tsx",
-    ])) {
+    for (const [file, src] of FILES(["src/components/portfolio-form-dialog.tsx"])) {
       expect(src, file).toContain('variant="destructive"');
       expect(src, file).not.toMatch(/className="[^"]*bg-destructive-fill/);
     }

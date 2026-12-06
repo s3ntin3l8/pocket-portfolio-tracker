@@ -23,7 +23,13 @@ export function useFsaLine() {
  * track as long as the cap. Over the cap, the track grows to the allocation, a tick marks where
  * the cap ends and the part beyond it is hatched. Decorative: `FsaLine` beside it says it.
  */
-export function FsaBar({ allocation, className }: { allocation: FsaAllocation; className?: string }) {
+export function FsaBar({
+  allocation,
+  className,
+}: {
+  allocation: FsaAllocation;
+  className?: string;
+}) {
   const cap = Number(allocation.cap);
   const allocated = Number(allocation.allocated);
   const scale = Math.max(cap, allocated, 1);
@@ -60,7 +66,13 @@ export function FsaBar({ allocation, className }: { allocation: FsaAllocation; c
 }
 
 /** The line under (or beside) the bar, with the alert icon when over the cap. */
-export function FsaLine({ allocation, className }: { allocation: FsaAllocation; className?: string }) {
+export function FsaLine({
+  allocation,
+  className,
+}: {
+  allocation: FsaAllocation;
+  className?: string;
+}) {
   const line = useFsaLine()(allocation);
   return (
     <p

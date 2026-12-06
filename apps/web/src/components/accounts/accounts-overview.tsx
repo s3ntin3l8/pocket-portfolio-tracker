@@ -1,6 +1,14 @@
 "use client";
 
-import { ChevronRight, CircleAlert, FileText, Link2, PencilLine, Plus, TriangleAlert } from "lucide-react";
+import {
+  ChevronRight,
+  CircleAlert,
+  FileText,
+  Link2,
+  PencilLine,
+  Plus,
+  TriangleAlert,
+} from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { BentoBox, ShareBar, ShareSwatch } from "@/components/holdings/bento-box";
 import { BrokerageIcon } from "@/components/brokerage-icon";
@@ -118,6 +126,21 @@ export function AttentionStrip({
   );
 }
 
+/** Message keys per state (a closed map, so every key is checked by the compiler). */
+const STATE_LABEL = {
+  connected: "state.connected",
+  expired: "state.expired",
+  awaiting: "state.awaiting",
+  childUnsupported: "state.childUnsupported",
+  none: "state.none",
+} as const;
+const UPDATES_LABEL = {
+  connected: "updates.connected",
+  expired: "updates.expired",
+  awaiting: "updates.awaiting",
+  none: "updates.none",
+} as const;
+
 const STATE_ICON = {
   connected: Link2,
   expired: TriangleAlert,
@@ -144,7 +167,10 @@ function DepotRowLink({
     p.cashCounted ? t("flagCash") : null,
     p.documentRetention ? t("flagDocs") : null,
   ].filter(Boolean);
-  const Icon = row.broker === null && row.state === "none" && !p.brokerage ? PencilLine : STATE_ICON[row.state];
+  const Icon =
+    row.broker === null && row.state === "none" && !p.brokerage
+      ? PencilLine
+      : STATE_ICON[row.state];
   const date = formatSyncDate(row.lastSyncAt, locale);
   const stateLine =
     row.state === "connected" && date
@@ -165,7 +191,7 @@ function DepotRowLink({
           owner: p.accountHolder ?? tDepot("noOwner"),
           country,
         })}
-        className="grid min-h-hit grid-cols-[2rem_minmax(0,1fr)_auto_1rem] items-center gap-x-3 gap-y-0.5 rounded-tile py-2.5 outline-offset-2 hover:bg-row-hover focus-visible:outline-2 focus-visible:outline-ring desk:grid-cols-[2rem_minmax(0,1fr)_11rem_6rem_minmax(7rem,auto)_1rem]"
+        className="grid min-h-hit grid-cols-[2rem_minmax(0,1fr)_auto_1rem] items-center gap-x-3 gap-y-0.5 rounded-tile py-2.5 outline-offset-2 hover:bg-row-hover focus-visible:outline-2 focus-visible:outline-ring desk:grid-cols-[2rem_minmax(0,1fr)_11rem_6rem_9.5rem_1rem]"
       >
         <span className="flex size-8 items-center justify-center">
           {p.brokerage ? (
@@ -189,7 +215,7 @@ function DepotRowLink({
           {(row.state === "expired" || row.state === "awaiting") && (
             <span className="flex items-center gap-1.5 text-body-sm font-medium desk:hidden">
               <Icon aria-hidden className="size-3.5 shrink-0" />
-              {t(`state.${row.state}`)}
+              {t(STATE_LABEL[row.state])}
             </span>
           )}
         </span>
@@ -204,7 +230,7 @@ function DepotRowLink({
                   : "text-muted-foreground",
               )}
             >
-              {t(`state.${row.state}`)}
+              {t(STATE_LABEL[row.state])}
             </span>
             {stateLine && (
               <span className="truncate text-body-sm text-muted-foreground">{stateLine}</span>
@@ -434,7 +460,7 @@ export function HouseholdBox({
                 key={k}
                 className="flex min-h-8 items-center justify-between gap-3 border-t border-line text-body-sm first:border-t-0"
               >
-                <dt>{t(`updates.${k}`)}</dt>
+                <dt>{t(UPDATES_LABEL[k])}</dt>
                 <dd className="tabular">{model.updates[k]}</dd>
               </div>
             ))}

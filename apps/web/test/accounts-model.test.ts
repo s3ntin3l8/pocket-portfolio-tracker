@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type {
-  AccountHolder,
-  IbkrConnection,
-  Portfolio,
-  TrConnection,
-} from "@portfolio/api-client";
+import type { AccountHolder, IbkrConnection, Portfolio, TrConnection } from "@portfolio/api-client";
 import {
   accountsOrigin,
   buildAccountsModel,
