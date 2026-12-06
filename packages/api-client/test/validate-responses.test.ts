@@ -211,7 +211,9 @@ describe("validateResponses", () => {
       basis: { costBasisMode: "purchase_price", realizedMethod: "average", currentSettings: true },
       fxMissingCurrencies: [],
     };
-    await expect(clientFor(ledger, true).getNetworthYears("h1")).resolves.toBe(ledger);
+    await expect(clientFor(ledger, true).getNetworthYears("h1", "total_paid")).resolves.toBe(
+      ledger,
+    );
     const err = await rejection(
       clientFor({ ...ledger, regime: "XX" }, true).getPortfolioYears("p1"),
     );

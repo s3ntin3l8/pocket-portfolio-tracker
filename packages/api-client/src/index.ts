@@ -3927,17 +3927,22 @@ export function createApiClient(config: ApiClientConfig) {
     },
 
     /** One row per calendar year across all portfolios (or one holder's), docs/years.md. */
-    getNetworthYears: (holderId?: string) =>
-      request<YearLedger>(
-        "GET",
-        `/networth/years${holderId ? `?holderId=${encodeURIComponent(holderId)}` : ""}`,
-      ).then((d) => validated(yearLedgerResponseSchema, "/networth/years", d)),
+    getNetworthYears: (holderId?: string, costBasis?: "purchase_price" | "total_paid") => {
+      const params = new URLSearchParams();
+      if (holderId) params.set("holderId", holderId);
+      if (costBasis) params.set("costBasis", costBasis);
+      const qs = params.toString();
+      return request<YearLedger>("GET", `/networth/years${qs ? `?${qs}` : ""}`).then((d) =>
+        validated(yearLedgerResponseSchema, "/networth/years", d),
+      );
+    },
 
     /** The same for one portfolio, in its base currency (tax is a holder figure). */
-    getPortfolioYears: (portfolioId: string) =>
-      request<YearLedger>("GET", `/portfolios/${portfolioId}/years`).then((d) =>
-        validated(yearLedgerResponseSchema, "/portfolios/:id/years", d),
-      ),
+    getPortfolioYears: (portfolioId: string, costBasis?: "purchase_price" | "total_paid") =>
+      request<YearLedger>(
+        "GET",
+        `/portfolios/${portfolioId}/years${costBasis ? `?costBasis=${costBasis}` : ""}`,
+      ).then((d) => validated(yearLedgerResponseSchema, "/portfolios/:id/years", d)),
 
     /** Costs across all portfolios (or one holder's), in the display currency (docs/fees.md). */
     getNetworthFees: (holderId?: string) =>

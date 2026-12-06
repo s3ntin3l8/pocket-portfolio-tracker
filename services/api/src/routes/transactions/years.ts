@@ -10,6 +10,7 @@ import {
 } from "@portfolio/core";
 import { createStore, withDerivationCache } from "../../lib/derivation-cache.js";
 import { currentFxMissing } from "../../lib/fx-missing.js";
+import { mapPool } from "../../lib/promise-pool.js";
 import { isReadOnlyPat } from "../../plugins/auth.js";
 import { cacheKey } from "../helpers.js";
 import { networthContributionStats } from "./contributions.js";
@@ -100,7 +101,10 @@ async function assemble(s: Sources): Promise<YearLedger> {
   const current = now.getUTCFullYear();
   const years: YearRow[] = [];
   if (s.firstYear !== null) {
-    for (let year = s.firstYear; year <= current; year++) {
+    const span = Array.from({ length: current - s.firstYear + 1 }, (_, i) => s.firstYear! + i);
+    // Years are independent once the plans are loaded: a bounded pool, not one at a time.
+    const taxes = new Map(await mapPool(span, 4, async (y) => [y, await s.taxFor(y)] as const));
+    for (const year of span) {
       const prefix = `${year}-`;
       const income = s.incomeByYear.find((y) => y.year === String(year));
       const net = new Decimal(income?.total ?? "0");
@@ -122,7 +126,7 @@ async function assemble(s: Sources): Promise<YearLedger> {
         },
         realizedGains: s.tradeLog.realizedByYear.find((r) => r.year === year)?.amount ?? "0",
         fees: feeTotalsOf(s.feesByYear.find((f) => f.year === year)),
-        tax: await s.taxFor(year),
+        tax: taxes.get(year)!,
         netWorthYearEnd: lastPoint ? { value: lastPoint.netWorth, date: lastPoint.date } : null,
         twr: yearly?.portfolioTwr ?? null,
         xirr: yearly?.portfolioXirr ?? null,
@@ -241,7 +245,8 @@ export function registerYearsRoutes(app: FastifyInstance) {
           const now = new Date();
           const [contrib, incomeStats, tradeLog, series, fees] = await Promise.all([
             networthContributionStats(app, pfs, display, costBasisMode),
-            networthIncomeStats(app, pfs, display),
+            // The contributions step's valuations (same mode): one load per portfolio.
+            networthIncomeStats(app, pfs, display, costBasisMode),
             networthTradeLog(app, {
               userId: id,
               holderId,

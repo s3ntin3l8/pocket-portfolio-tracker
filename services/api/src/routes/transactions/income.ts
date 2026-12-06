@@ -208,9 +208,21 @@ export async function networthIncomeStats(
   app: FastifyInstance,
   pfs: { id: string; cashCounted: boolean }[],
   display: string,
+  /**
+   * The valuation's cost-basis mode. `/networth/income` passes none; a caller that already
+   * loaded the valuations under a resolved mode passes it to reuse them. The income sums
+   * (`byYear`, totals) do not depend on it — only the yields' cost side does.
+   */
+  costBasisMode?: Parameters<typeof loadValuation>[3],
 ) {
   const perPortfolio = await mapPool(pfs, PORTFOLIO_VALUATION_CONCURRENCY, async (p) => {
-    const { coreTxns, summary } = await loadValuation(app, p.id, display, undefined, p.cashCounted);
+    const { coreTxns, summary } = await loadValuation(
+      app,
+      p.id,
+      display,
+      costBasisMode,
+      p.cashCounted,
+    );
     return { portfolioId: p.id, coreTxns, summary };
   });
   const txPortfolioId = new Map<string, string>();
