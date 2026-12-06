@@ -35,7 +35,9 @@ export function AppShell({
   anomalyError = false,
 }: {
   children: React.ReactNode;
-  portfolios?: Pick<Portfolio, "id" | "name" | "brokerage" | "accountHolder">[];
+  portfolios?: (Pick<Portfolio, "id" | "name" | "brokerage" | "accountHolder"> & {
+    accountHolderId?: string | null;
+  })[];
   holders?: Pick<AccountHolder, "id" | "name">[];
   selectedId?: string | null;
   selectedHolderId?: string | null;
@@ -67,9 +69,9 @@ export function AppShell({
     return () => scroller.removeEventListener("scroll", update);
   }, []);
 
-  // The scope picker is meaningless on account-scoped screens (settings/admin/portfolios
-  // all manage across portfolios), so hide it there.
-  const hideSelector = ["/portfolios", "/settings", "/admin"].some(
+  // The scope picker is meaningless on settings and admin (they manage across portfolios),
+  // so hide it there. Accounts keeps it: it is one of its entry points.
+  const hideSelector = ["/settings", "/admin"].some(
     (p) => pathname === p || pathname.startsWith(p + "/"),
   );
 

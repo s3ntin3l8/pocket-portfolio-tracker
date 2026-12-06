@@ -1,31 +1,11 @@
-import { notFound } from "next/navigation";
-import { getTranslations, setRequestLocale } from "next-intl/server";
-import { PageHeader } from "@/components/page-header";
-import { PortfolioEditForm } from "@/components/portfolio-edit-form";
-import { loadPortfolioList } from "@/lib/server-api";
+import { redirect } from "next/navigation";
 
-/**
- * The design's inline "Edit portfolio" page — tapping a portfolio card in Settings →
- * Portfolios & holders opens this (chevron affordance, whole-card click), replacing the
- * old `⋯` menu → edit Sheet flow.
- */
-export default async function EditPortfolioPage({
+/** A depot's settings moved to its Accounts page. */
+export default async function SettingsPortfolioRedirect({
   params,
 }: {
   params: Promise<{ locale: string; portfolioId: string }>;
 }) {
   const { locale, portfolioId } = await params;
-  setRequestLocale(locale);
-  const t = await getTranslations("PortfolioForm");
-
-  const portfolios = await loadPortfolioList();
-  const portfolio = portfolios.find((p) => p.id === portfolioId);
-  if (!portfolio) notFound();
-
-  return (
-    <>
-      <PageHeader title={t("editTitle")} backHref="/settings/portfolios" />
-      <PortfolioEditForm mode="edit" portfolio={portfolio} />
-    </>
-  );
+  redirect(`/${locale}/accounts/depot/${encodeURIComponent(portfolioId)}?from=settings`);
 }

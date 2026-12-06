@@ -424,7 +424,7 @@ export function reconciliationItem(
   if (isPosition && typeof meta.instrumentId === "string") {
     action = { href: `/instruments/${meta.instrumentId}`, label: ta("viewHolding") };
   } else if (!isPosition && portfolioId) {
-    action = { href: `/settings/portfolios/${portfolioId}`, label: ta("openConnection") };
+    action = { href: `/accounts/depot/${portfolioId}#connection`, label: ta("openConnection") };
   }
   return {
     key,

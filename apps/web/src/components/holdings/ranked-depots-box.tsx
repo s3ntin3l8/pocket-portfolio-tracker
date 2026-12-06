@@ -1,4 +1,5 @@
 import { useLocale, useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { BentoBox } from "@/components/holdings/bento-box";
 import { DepotCode } from "@/components/depot-code";
 import { NestedPositionRows } from "@/components/holdings/ranked-positions";
@@ -55,8 +56,16 @@ export function RankedDepotsBox({
     <BentoBox
       title={t("depotsByValue")}
       aside={
-        <span className="whitespace-nowrap text-body-sm text-muted-foreground">
+        <span className="flex items-baseline gap-3 whitespace-nowrap text-body-sm text-muted-foreground">
           {t("depotCount", { count: depots.length })}
+          {/* A quiet way to the people and depots behind this list (Accounts). */}
+          <Link
+            href="/accounts"
+            aria-label={t("manageDepotsLabel")}
+            className="-my-3 inline-flex min-h-hit items-center rounded-pill px-2 font-medium underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {t("manageDepots")}
+          </Link>
         </span>
       }
       className={className}

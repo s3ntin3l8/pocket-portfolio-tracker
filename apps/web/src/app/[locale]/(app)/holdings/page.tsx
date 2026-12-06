@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { DataState } from "@/components/data-state";
 import { retryAfterOf } from "@/lib/data-status";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { redirect } from "@/i18n/navigation";
+import { Link, redirect } from "@/i18n/navigation";
 import { FileUp, Layers, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/empty-state";
@@ -362,6 +362,15 @@ export default async function HoldingsPage({
             </>
           ),
           subline: <DepotOwnerLine depot={depot} />,
+          // One depot's Holdings links to its own settings (Accounts' depot page).
+          action: depot.portfolioId ? (
+            <Link
+              href={`/accounts/depot/${depot.portfolioId}`}
+              className="-my-2 inline-flex min-h-hit shrink-0 items-center whitespace-nowrap rounded-pill px-3 text-body-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {ta("depotSettings")}
+            </Link>
+          ) : undefined,
           facts: [
             { label: ta("positions"), value: String(depot.positionCount) },
             {
