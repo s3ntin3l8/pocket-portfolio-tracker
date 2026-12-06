@@ -4140,6 +4140,36 @@ export function createApiClient(config: ApiClientConfig) {
     exportPortfolioDocuments: (portfolioId: string) =>
       requestBlob("GET", `/portfolios/${portfolioId}/documents/export`),
 
+    /**
+     * Every transaction the list shows for these filters, as a CSV file (docs/transactions-export.md):
+     * one portfolio, or all portfolios when `portfolioId` is omitted. UTF-8 with a BOM,
+     * RFC 4180 quoting, formula-guarded cells. Returns a Blob (text/csv) ready to save.
+     */
+    exportTransactionsCsv: (
+      filters: {
+        portfolioId?: string;
+        type?: string;
+        year?: string;
+        q?: string;
+        instrumentId?: string;
+        ids?: string[];
+        status?: "draft";
+      } = {},
+    ) => {
+      const params = new URLSearchParams();
+      if (filters.type) params.set("type", filters.type);
+      if (filters.year) params.set("year", filters.year);
+      if (filters.q) params.set("q", filters.q);
+      if (filters.instrumentId) params.set("instrumentId", filters.instrumentId);
+      if (filters.ids?.length) params.set("ids", filters.ids.join(","));
+      if (filters.status) params.set("status", filters.status);
+      const qs = params.toString();
+      const base = filters.portfolioId
+        ? `/portfolios/${filters.portfolioId}/transactions/export`
+        : "/networth/transactions/export";
+      return requestBlob("GET", `${base}${qs ? `?${qs}` : ""}`);
+    },
+
     // --- Tax-reports inbox: account-level documents (TR postbox fetch + user uploads) that
     // don't belong to any single transaction — see storage/inbox.ts on the API side. -------
     /** List the current user's inbox documents, newest first (defaults to tax reports).
