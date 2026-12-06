@@ -241,6 +241,23 @@ describe("GET /admin/jobs/runs", () => {
     }
   });
 
+  it("a failed schedule or audit read judges nothing missed", async () => {
+    for (const table of ["pgboss.schedule", "admin_audit_log"]) {
+      const [schema, name] = table.includes(".") ? table.split(".") : ["public", table];
+      await app.db.execute(sql.raw(`ALTER TABLE ${schema}.${name} RENAME TO ${name}_moved`));
+      try {
+        const res = await runs();
+        expect(res.statusCode).toBe(200);
+        const snap = job(res.json(), "daily-snapshot");
+        expect(snap.missed).toEqual([]);
+        expect(snap.late).toBe(false);
+        expect(snap.missedJudgedFrom).toBeNull();
+      } finally {
+        await app.db.execute(sql.raw(`ALTER TABLE ${schema}.${name}_moved RENAME TO ${name}`));
+      }
+    }
+  });
+
   it("caps the runs listed per job and summarises the rest per hour", async () => {
     const intraday = job((await runs()).json(), "intraday-snapshot");
     expect(intraday.runs).toHaveLength(50);

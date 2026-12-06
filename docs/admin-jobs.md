@@ -59,11 +59,14 @@ Per job:
     `schedule_changed` audit row (actor `system`) when it schedules a cron that differs from the
     stored one; slots before it are not judged against the new cron.
 
-  Nothing is judged without a scheduler (`schedulerAvailable: false`) or when the job query
-  failed: `missedJudgedFrom` is then null, never a wall of false misses.
+  Nothing is judged without a scheduler (`schedulerAvailable: false`) or when the job, schedule
+  or audit read failed (each floor must be known): `missedJudgedFrom` is then null, never a wall
+  of false misses. Nor is a cron so dense that its slots in the window exceed `SLOT_LIMIT`
+  (50,000): a truncated slot list would misjudge the newest slots.
 
 - `late` / `lateSince`: the most recent slot whose tolerance has passed has no run; `lateSince` is
-  the first slot of that trailing missed range.
+  the first slot of that trailing missed range. Only a window that reaches the present can be
+  late: a window ending in the past still lists its misses, but `late` is false.
 
 The queues use pg-boss's `standard` policy, so a cron send is not dropped while a previous run is
 still going: a slot without a row really produced no job.

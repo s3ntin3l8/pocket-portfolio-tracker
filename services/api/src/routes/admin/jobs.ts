@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { and, inArray, lte, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, max, sql } from "drizzle-orm";
 import { adminAuditLog } from "@portfolio/db";
 import {
   JOB_RETENTION_MS,
@@ -61,6 +61,7 @@ export function registerJobsRoutes(app: FastifyInstance) {
       // Missed slots are judged only from what was actually read: a failed job query must not
       // turn every slot of every job into a false "missed".
       let jobsLoaded = false;
+      let schedulesLoaded = false;
       if (schedulerAvailable) {
         try {
           const raw = await app.db.execute(sql`
@@ -78,6 +79,7 @@ export function registerJobsRoutes(app: FastifyInstance) {
               createdOn: r.created_on ? new Date(r.created_on) : null,
             });
           }
+          schedulesLoaded = true;
         } catch (err) {
           app.log.warn({ err }, "admin job runs: schedule query failed");
         }
@@ -123,31 +125,43 @@ export function registerJobsRoutes(app: FastifyInstance) {
       }
 
       // Admin triggers (to tell them from a user's own backfill) and cron changes (judge missed
-      // slots only after the latest), from the audit log. Bounded: the window plus a minute.
+      // slots only after the latest), from the audit log. Triggers: the window plus a minute
+      // each side; cron changes: only the latest per job up to the window's end.
       const adminTriggers = new Map<string, Date[]>();
       const cronChangedAt = new Map<string, Date>();
+      let auditsLoaded = false;
       if (schedulerAvailable) {
-        const audits = await app.db
-          .select({
-            action: adminAuditLog.action,
-            target: adminAuditLog.target,
-            at: adminAuditLog.at,
-          })
-          .from(adminAuditLog)
-          .where(
-            and(
-              inArray(adminAuditLog.action, ["trigger_job", "schedule_changed"]),
-              inArray(adminAuditLog.target, names),
-              lte(adminAuditLog.at, new Date(to.getTime() + 60_000)),
-            ),
-          );
-        for (const a of audits) {
-          if (a.action === "trigger_job") {
-            if (a.at.getTime() < from.getTime() - 60_000) continue;
+        try {
+          const until = new Date(to.getTime() + 60_000);
+          const triggers = await app.db
+            .select({ target: adminAuditLog.target, at: adminAuditLog.at })
+            .from(adminAuditLog)
+            .where(
+              and(
+                eq(adminAuditLog.action, "trigger_job"),
+                inArray(adminAuditLog.target, names),
+                gte(adminAuditLog.at, new Date(from.getTime() - 60_000)),
+                lte(adminAuditLog.at, until),
+              ),
+            );
+          for (const a of triggers) {
             adminTriggers.set(a.target, [...(adminTriggers.get(a.target) ?? []), a.at]);
-          } else if (!cronChangedAt.has(a.target) || a.at > cronChangedAt.get(a.target)!) {
-            cronChangedAt.set(a.target, a.at);
           }
+          const changes = await app.db
+            .select({ target: adminAuditLog.target, at: max(adminAuditLog.at) })
+            .from(adminAuditLog)
+            .where(
+              and(
+                eq(adminAuditLog.action, "schedule_changed"),
+                inArray(adminAuditLog.target, names),
+                lte(adminAuditLog.at, until),
+              ),
+            )
+            .groupBy(adminAuditLog.target);
+          for (const c of changes) if (c.at) cronChangedAt.set(c.target, new Date(c.at));
+          auditsLoaded = true;
+        } catch (err) {
+          app.log.warn({ err }, "admin job runs: audit query failed");
         }
       }
 
@@ -158,7 +172,9 @@ export function registerJobsRoutes(app: FastifyInstance) {
         const cron = sched?.cron ?? cronOf(app, d);
         const tz = sched?.tz ?? "UTC";
         const judgeFrom =
-          schedulerAvailable && jobsLoaded
+          // Judged only when every floor was read: a failed schedule or audit read would drop
+          // the creation or cron-change floor and turn new slots into false misses.
+          schedulerAvailable && jobsLoaded && schedulesLoaded && auditsLoaded
             ? new Date(
                 Math.max(
                   from.getTime(),

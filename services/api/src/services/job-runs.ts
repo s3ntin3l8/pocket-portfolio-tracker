@@ -57,6 +57,9 @@ const STATUS: Record<string, RunStatus> = {
 
 /** Scheduled times of `cron` in `[from, to]` (inclusive), in `tz`; null when the expression or
  *  timezone does not parse. Bounded by `limit`. */
+/** Most slots one job's timeline walks (a minute cron over 30 days is 43,200). */
+export const SLOT_LIMIT = 50_000;
+
 export function cronSlots(
   cron: string,
   tz: string,
@@ -108,8 +111,9 @@ export function scrubErrorMessage(message: string): string {
   const scrubbed = message
     .replace(/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]+/gi, "$1 [Redacted]")
     .replace(/\bpt_[A-Za-z0-9_-]+/g, "pt_[Redacted]")
-    // userinfo up to the LAST `@` before the host, so a password containing `@` goes whole.
-    .replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s/]*:[^\s/]*@(?=[^\s@/]+(?:[:/]|\s|$))/gi, "$1[Redacted]@")
+    // userinfo up to the LAST `@` before the host, so a password containing `@` or `/` goes
+    // whole (a username holds neither; the password may hold both).
+    .replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s@/]*:[^\s]*@(?=[^\s@/]+(?:[:/]|\s|$))/gi, "$1[Redacted]@")
     .replace(/([?&][^=\s&#]+=)[^&\s#]+/g, "$1[Redacted]")
     // A quoted value goes whole; a bare one up to a delimiter. Key names may be compounds
     // (`access_token`, `client_secret`, `sessionToken`).
@@ -179,8 +183,12 @@ export function summarizeJobRuns(input: {
         tz,
         new Date(window.from.getTime() - MISSED_TOLERANCE_MAX_MS),
         new Date(Math.min(now.getTime(), window.to.getTime())),
+        SLOT_LIMIT,
       ) ?? [])
     : [];
+  // A cron too dense for the window would lose its newest slots to the bound: then nothing is
+  // judged (no missed, no late) rather than judging a truncated list.
+  const judgeFrom = slots.length >= SLOT_LIMIT ? null : input.judgeFrom;
   // Match each slot to the first unmatched, non-manual run created within its tolerance: both
   // lists are in time order, so one pass with a pointer (a 5-minute job over 30 days is ~8,600
   // slots and as many runs).
@@ -204,7 +212,7 @@ export function summarizeJobRuns(input: {
       continue;
     }
     if (end > now.getTime()) continue; // still inside its tolerance
-    if (input.judgeFrom === null || slot < input.judgeFrom) continue;
+    if (judgeFrom === null || slot < judgeFrom) continue;
     const iso = slot.toISOString();
     if (lastMissedIndex === i - 1 && missed.length > 0) {
       const last = missed.at(-1)!;
@@ -216,7 +224,9 @@ export function summarizeJobRuns(input: {
     lastMissedIndex = i;
     lastDueSlotMissed = true;
   }
-  const late = input.judgeFrom !== null && lastDueSlotMissed;
+  // Late describes now: only a window that reaches the present can say so (a past window's
+  // last slot says nothing about today).
+  const late = judgeFrom !== null && window.to.getTime() >= now.getTime() && lastDueSlotMissed;
 
   const runs: Run[] = rows
     .filter((r) => r.createdOn >= window.from && r.createdOn <= window.to)
