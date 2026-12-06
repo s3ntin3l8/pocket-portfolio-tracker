@@ -13,6 +13,7 @@ export function BentoBox({
   children,
   id,
   wrapTitle = false,
+  tone = "main",
 }: {
   title: string;
   /** Right of the heading: a count or a control. */
@@ -22,6 +23,8 @@ export function BentoBox({
   id?: string;
   /** Let a long heading wrap instead of truncating (e.g. the Tax page's long Indonesian titles). */
   wrapTitle?: boolean;
+  /** `side`: the quiet secondary box of a settings side column (no fill, a hairline outline). */
+  tone?: "main" | "side";
 }) {
   const headingId = useId();
   return (
@@ -29,7 +32,8 @@ export function BentoBox({
       id={id}
       aria-labelledby={headingId}
       className={cn(
-        "flex min-w-0 flex-col gap-3 rounded-box bg-card p-3.5 text-card-foreground tab:p-[1.125rem]",
+        "flex min-w-0 flex-col gap-3 rounded-box p-3.5 text-card-foreground tab:p-[1.125rem]",
+        tone === "side" ? "shadow-[inset_0_0_0_1px_var(--line)]" : "bg-card",
         className,
       )}
     >

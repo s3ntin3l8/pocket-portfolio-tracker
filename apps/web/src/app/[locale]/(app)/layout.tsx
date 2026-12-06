@@ -95,10 +95,14 @@ export default async function AppLayout({
       {/* mobileOffset clears the fixed bottom nav on mobile (where sonner forces
           full-width bottom placement) so a persistent toast never overlaps its tap
           targets — a real latent overlap, though not the cause of #451 (confirmed via
-          user report: nav is fully visible when taps go dead, nothing overlays it). */}
+          user report: nav is fully visible when taps go dead, nothing overlays it).
+          sonner's own mobile mode stops at 600px but the bottom bar shows up to 760px, so
+          `offset` reads `--toast-offset-bottom` (globals.css), which clears the bar in that
+          band too and is sonner's default 24px from 760px. */}
       <Toaster
         richColors
         position="bottom-right"
+        offset={{ bottom: "var(--toast-offset-bottom)" }}
         mobileOffset={{ bottom: "calc(env(safe-area-inset-bottom) + 4.75rem)" }}
       />
       <PwaUpdater />

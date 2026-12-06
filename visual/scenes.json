@@ -560,6 +560,42 @@
       ]
     },
     {
+      "name": "settings-kit",
+      "path": "/en/dev/settings-kit",
+      "tags": ["check", "audit"],
+      "steps": [{ "waitFor": "[data-settings-frame]" }]
+    },
+    {
+      "name": "settings-kit-id",
+      "path": "/id/dev/settings-kit",
+      "tags": ["check", "audit"],
+      "steps": [{ "waitFor": "[data-settings-frame]" }]
+    },
+    {
+      "name": "settings-kit-toast-saved",
+      "path": "/en/dev/settings-kit?toast=saved",
+      "tags": ["check", "audit"],
+      "steps": [{ "waitFor": "[data-slot=save-toast]" }]
+    },
+    {
+      "name": "settings-kit-toast-failed",
+      "path": "/en/dev/settings-kit?toast=failed",
+      "tags": ["check", "audit"],
+      "steps": [{ "waitFor": "[data-slot=save-toast]" }]
+    },
+    {
+      "name": "settings-kit-confirm",
+      "path": "/en/dev/settings-kit?dlg=confirm",
+      "tags": ["check", "audit"],
+      "steps": [{ "waitFor": "role=dialog" }]
+    },
+    {
+      "name": "settings-kit-create",
+      "path": "/en/dev/settings-kit?dlg=create",
+      "tags": ["check", "audit"],
+      "steps": [{ "waitFor": "role=dialog" }]
+    },
+    {
       "name": "settings-assistant-attachments",
       "serial": true,
       "path": "/en/settings/investing",
