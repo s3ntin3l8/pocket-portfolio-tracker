@@ -236,10 +236,14 @@ const sameSymbols = (a: BenchmarkSymbolEntry[], b: BenchmarkSymbolEntry[]) =>
  */
 export function BenchmarksField({ symbols }: { symbols: BenchmarkSymbolEntry[] }) {
   const t = useTranslations("Settings");
+  const tp = useTranslations("SettingsPage");
   const api = useApiClient();
   const router = useRouter();
   const inputId = useId();
   const [draft, setDraft] = useState("");
+  // Shown when the typed symbol is already in the list (nothing is added, the text stays).
+  const [duplicate, setDuplicate] = useState(false);
+  const duplicateId = useId();
   const auto = useAutoSave<BenchmarkSymbolEntry[]>({
     value: symbols,
     isEqual: sameSymbols,
@@ -254,7 +258,11 @@ export function BenchmarksField({ symbols }: { symbols: BenchmarkSymbolEntry[] }
   const add = () => {
     const symbol = draft.trim();
     // A duplicate or a full list keeps what was typed (nothing is added).
-    if (!symbol || list.some((s) => s.symbol === symbol) || list.length >= MAX_BENCHMARKS) return;
+    if (!symbol || list.length >= MAX_BENCHMARKS) return;
+    if (list.some((s) => s.symbol === symbol)) {
+      setDuplicate(true);
+      return;
+    }
     setDraft("");
     void auto.commit([
       ...list,
@@ -295,7 +303,11 @@ export function BenchmarksField({ symbols }: { symbols: BenchmarkSymbolEntry[] }
             <input
               id={inputId}
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                setDuplicate(false);
+              }}
+              aria-describedby={duplicate ? duplicateId : undefined}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault();
@@ -315,6 +327,15 @@ export function BenchmarksField({ symbols }: { symbols: BenchmarkSymbolEntry[] }
               {t("addBenchmark")}
             </button>
           </span>
+        )}
+        {duplicate && (
+          <p
+            id={duplicateId}
+            role="status"
+            className="basis-full text-body-sm text-muted-foreground tab:text-right"
+          >
+            {tp("benchmarkDuplicate")}
+          </p>
         )}
       </div>
     </SettingRow>

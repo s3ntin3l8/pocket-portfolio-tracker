@@ -119,8 +119,9 @@ describe("BenchmarksField", () => {
     fireEvent.change(input, { target: { value: "^GSPC" } });
     fireEvent.keyDown(input, { key: "Enter" });
     expect(putPreferences).not.toHaveBeenCalled();
-    // A duplicate is not added, and what was typed stays.
+    // A duplicate is not added, what was typed stays, and the field says why.
     expect(input).toHaveValue("^GSPC");
+    expect(screen.getByRole("status")).toHaveTextContent(P.benchmarkDuplicate);
 
     fireEvent.change(input, { target: { value: "URTH" } });
     fireEvent.click(screen.getByRole("button", { name: S.addBenchmark }));

@@ -227,14 +227,11 @@ export function useDataCheckStatus() {
   // An abstention is not a pass: "all clear" only when nothing was skipped, the same rule as the
   // Maintenance panel's shield (an older API that reports no skips is "no mismatch found").
   const skipped = report.abstentions?.length;
-  const title =
-    failed > 0
-      ? tp("checksFailed", { count: failed })
-      : skipped === 0
-        ? tp("checksClear")
-        : skipped === undefined
-          ? tp("checksNoMismatch")
-          : tp("checksSkipped", { count: skipped });
+  let title: string;
+  if (failed > 0) title = tp("checksFailed", { count: failed });
+  else if (skipped === 0) title = tp("checksClear");
+  else if (skipped === undefined) title = tp("checksNoMismatch");
+  else title = tp("checksSkipped", { count: skipped });
   return {
     title,
     detail: tp("checksCheckedAt", { when: formatDateTime(report.checkedAt, locale) }),

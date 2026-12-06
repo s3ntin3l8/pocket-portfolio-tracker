@@ -3229,6 +3229,7 @@
     "retirementAgeInvalid": "Masukkan usia 50 sampai 80, atau biarkan kosong.",
     "riskFreeRateInvalid": "Masukkan tingkat 0 sampai 1 (0.03 berarti 3%), atau biarkan kosong.",
     "benchmarksCount": "{count} benchmark",
+    "benchmarkDuplicate": "Sudah ada di daftar.",
     "displayTitle": "Tampilan",
     "displayCurrencyShort": "Untuk tampilan gabungan. Satu depot menampilkan mata uangnya sendiri.",
     "deviceTitle": "Perangkat ini",

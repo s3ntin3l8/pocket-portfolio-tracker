@@ -3229,6 +3229,7 @@
     "retirementAgeInvalid": "Enter an age from 50 to 80, or leave it empty.",
     "riskFreeRateInvalid": "Enter a rate from 0 to 1 (0.03 is 3%), or leave it empty.",
     "benchmarksCount": "{count, plural, one {# benchmark} other {# benchmarks}}",
+    "benchmarkDuplicate": "Already in the list.",
     "displayTitle": "Display",
     "displayCurrencyShort": "For combined views. A single depot shows its own currency.",
     "deviceTitle": "This device",
