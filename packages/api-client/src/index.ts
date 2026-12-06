@@ -936,6 +936,22 @@ export interface TradedTotals {
   total: string;
 }
 
+/** What a cost is (docs/fees.md): the fees report's kinds, also each transaction row's
+ *  `feeKind`. */
+export type FeeKind = "order" | "savingsPlan" | "account" | "financing" | "other";
+
+/** `hasFees` / `feeKind` on the transaction lists and their export: only rows that carry a cost
+ *  (of one kind). */
+export interface FeeFilter {
+  hasFees?: boolean;
+  feeKind?: FeeKind;
+}
+
+function setFeeFilter(params: URLSearchParams, fee: FeeFilter | undefined) {
+  if (fee?.feeKind) params.set("feeKind", fee.feeKind);
+  else if (fee?.hasFees) params.set("hasFees", "true");
+}
+
 /** Response from GET /networth/fees and GET /portfolios/:id/fees. */
 export interface FeesReport {
   /** Currency of every amount except `byCurrency`'s. */
@@ -946,6 +962,9 @@ export interface FeesReport {
   /** (order + savingsPlan) ÷ traded.total, a fraction; null when nothing was traded. */
   tradingCostShare: string | null;
   byYear: (FeeTotals & { year: number; traded: TradedTotals; tradingCostShare: string | null })[];
+  /** The year `byPortfolio`, `byInstrument` and `byCurrency` cover (`year` argument); null =
+   *  lifetime. `total`, `traded` and `byYear` are lifetime either way. */
+  year: number | null;
   byPortfolio: (FeeTotals & { portfolioId: string })[];
   /** A loan's legs count on the instrument it financed; null = no instrument (account fees). */
   byInstrument: (FeeTotals & { instrumentId: string | null })[];
@@ -1394,6 +1413,9 @@ export interface Transaction {
   /** The cicilan loan a `loan_repayment` belongs to, and the schedule installment it settles. */
   loanId?: string | null;
   installmentN?: number | null;
+  /** The cost kind the row carries (the fees report's classifier); null when none. Set by the
+   *  transaction lists and `/income-year`; absent on create/update responses. */
+  feeKind?: FeeKind | null;
   /** Attested reinvestment of a dividend (PMK 18/2021). False unless the user set it. */
   idReinvested?: boolean;
   instrument: InstrumentMeta | null;
@@ -3566,8 +3588,10 @@ export function createApiClient(config: ApiClientConfig) {
       instrumentId?: string,
       opts?: RequestOptions,
       status?: "draft",
+      fee?: FeeFilter,
     ) => {
       const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+      setFeeFilter(params, fee);
       if (convertTo) params.set("convertTo", convertTo);
       if (status) params.set("status", status);
       if (type) params.set("type", type);
@@ -3614,8 +3638,10 @@ export function createApiClient(config: ApiClientConfig) {
       q?: string,
       instrumentId?: string,
       status?: "draft",
+      fee?: FeeFilter,
     ) => {
       const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+      setFeeFilter(params, fee);
       if (status) params.set("status", status);
       if (type) params.set("type", type);
       if (year) params.set("year", year);
@@ -4006,17 +4032,22 @@ export function createApiClient(config: ApiClientConfig) {
       ).then((d) => validated(yearLedgerResponseSchema, "/portfolios/:id/years", d)),
 
     /** Costs across all portfolios (or one holder's), in the display currency (docs/fees.md). */
-    getNetworthFees: (holderId?: string) =>
-      request<FeesReport>(
-        "GET",
-        `/networth/fees${holderId ? `?holderId=${encodeURIComponent(holderId)}` : ""}`,
-      ).then((d) => validated(feesResponseSchema, "/networth/fees", d)),
+    getNetworthFees: (holderId?: string, year?: number) => {
+      const params = new URLSearchParams();
+      if (holderId) params.set("holderId", holderId);
+      if (year !== undefined) params.set("year", String(year));
+      const qs = params.toString();
+      return request<FeesReport>("GET", `/networth/fees${qs ? `?${qs}` : ""}`).then((d) =>
+        validated(feesResponseSchema, "/networth/fees", d),
+      );
+    },
 
     /** Costs of one portfolio, in its base currency (docs/fees.md). */
-    getPortfolioFees: (portfolioId: string) =>
-      request<FeesReport>("GET", `/portfolios/${portfolioId}/fees`).then((d) =>
-        validated(feesResponseSchema, "/portfolios/:id/fees", d),
-      ),
+    getPortfolioFees: (portfolioId: string, year?: number) =>
+      request<FeesReport>(
+        "GET",
+        `/portfolios/${portfolioId}/fees${year !== undefined ? `?year=${year}` : ""}`,
+      ).then((d) => validated(feesResponseSchema, "/portfolios/:id/fees", d)),
 
     /**
      * Aggregated German tax summary across all of the user's portfolios, grouped by
@@ -4215,9 +4246,10 @@ export function createApiClient(config: ApiClientConfig) {
         instrumentId?: string;
         ids?: string[];
         status?: "draft";
-      } = {},
+      } & FeeFilter = {},
     ) => {
       const params = new URLSearchParams();
+      setFeeFilter(params, filters);
       if (filters.type) params.set("type", filters.type);
       if (filters.year) params.set("year", filters.year);
       if (filters.q) params.set("q", filters.q);

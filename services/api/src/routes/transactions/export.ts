@@ -3,7 +3,14 @@ import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { instruments, portfolios, transactions } from "@portfolio/db";
 import { txRowToCore } from "../../services/tx-core.js";
 import { csvStream, EXPORT_BATCH_SIZE, type ExportRow } from "../../services/transactions-csv.js";
-import { hideCashRows, listFilterConditions, parseIdsParam, UUID_RE } from "./list.js";
+import {
+  feeFilterCondition,
+  hideCashRows,
+  listFilterConditions,
+  parseFeeFilter,
+  parseIdsParam,
+  UUID_RE,
+} from "./list.js";
 
 interface ExportQuery {
   type?: string;
@@ -11,6 +18,8 @@ interface ExportQuery {
   q?: string;
   ids?: string;
   instrumentId?: string;
+  hasFees?: string;
+  feeKind?: string;
   status?: string;
 }
 
@@ -80,6 +89,18 @@ function badInstrumentId(query: ExportQuery): boolean {
   return query.instrumentId !== undefined && !UUID_RE.test(query.instrumentId);
 }
 
+/** The list's own fee filter (`hasFees`, `feeKind`) on top of `conditions`; "invalid" on an
+ *  unknown kind. */
+async function withFeeFilter(
+  app: FastifyInstance,
+  conditions: SQL[],
+  query: ExportQuery,
+): Promise<SQL[] | "invalid"> {
+  const filter = parseFeeFilter(query);
+  if (filter === "invalid") return "invalid";
+  return filter ? [...conditions, await feeFilterCondition(app, conditions, filter)] : conditions;
+}
+
 /** The filters of `query`, plus the draft filter the list applies to its rows. */
 function filters(query: ExportQuery): SQL[] {
   return [
@@ -112,12 +133,13 @@ export function registerExportRoutes(app: FastifyInstance) {
       const conditions = [eq(transactions.portfolioId, request.params.portfolioId)];
       const cash = hideCashRows(p.cashCounted ? [] : [request.params.portfolioId]);
       if (cash) conditions.push(cash);
-      return sendCsv(
+      const all = await withFeeFilter(
         app,
-        reply,
         [...conditions, ...filters(request.query)],
-        new Map([[request.params.portfolioId, p.name]]),
+        request.query,
       );
+      if (all === "invalid") return reply.code(400).send({ error: "invalid_fee_kind" });
+      return sendCsv(app, reply, all, new Map([[request.params.portfolioId, p.name]]));
     },
   );
 
@@ -145,12 +167,13 @@ export function registerExportRoutes(app: FastifyInstance) {
       ];
       const cash = hideCashRows(pfs.filter((p) => !p.cashCounted).map((p) => p.id));
       if (cash) conditions.push(cash);
-      return sendCsv(
+      const all = await withFeeFilter(
         app,
-        reply,
         [...conditions, ...filters(request.query)],
-        new Map(pfs.map((p) => [p.id, p.name])),
+        request.query,
       );
+      if (all === "invalid") return reply.code(400).send({ error: "invalid_fee_kind" });
+      return sendCsv(app, reply, all, new Map(pfs.map((p) => [p.id, p.name])));
     },
   );
 }

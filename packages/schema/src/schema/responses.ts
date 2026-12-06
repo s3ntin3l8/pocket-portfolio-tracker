@@ -237,6 +237,9 @@ const transactionRowBase = {
   externalId: z.string().nullable(),
   loanId: z.string().nullable().optional(),
   installmentN: z.number().nullable().optional(),
+  /** The cost kind the row carries (docs/fees.md, the fees report's own classifier); null when
+   *  it carries none. */
+  feeKind: z.enum(["order", "savingsPlan", "account", "financing", "other"]).nullable(),
   instrument: instrumentMetaResponseSchema.nullable(),
   needsReview: z.boolean().optional(),
   sources: z.array(sourceSummaryResponseSchema),
@@ -483,6 +486,8 @@ export const feesResponseSchema = z.looseObject({
       tradingCostShare: decimalOutNullable,
     }),
   ),
+  /** The year `byPortfolio`, `byInstrument` and `byCurrency` cover (`?year=`); null = lifetime. */
+  year: z.number().int().nullable(),
   byPortfolio: z.array(z.looseObject({ portfolioId: z.string(), ...feeTotalsShape })),
   byInstrument: z.array(z.looseObject({ instrumentId: z.string().nullable(), ...feeTotalsShape })),
   byCurrency: z.array(

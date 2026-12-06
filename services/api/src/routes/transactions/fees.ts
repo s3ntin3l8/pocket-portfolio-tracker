@@ -37,6 +37,7 @@ async function feesFor(
   app: FastifyInstance,
   books: { portfolioId: string; transactions: CoreTransaction[] }[],
   currency: string,
+  year: number | null = null,
 ) {
   const currencies = new Set<string>();
   const days = new Set<string>();
@@ -51,6 +52,7 @@ async function feesFor(
   const report = feesReport({
     books,
     currency,
+    year,
     fxOn: (day) => {
       let fx = fxByDay.get(day);
       if (!fx) {
@@ -74,19 +76,27 @@ export async function feesReportFor(
   return feesFor(app, await loadBooks(app, portfolioIds), currency);
 }
 
+/** `?year=`: a four-digit year narrows the breakdowns; absent = lifetime; anything else is a 400. */
+function parseYear(raw: string | undefined): number | null | "invalid" {
+  if (raw === undefined || raw === "") return null;
+  return /^\d{4}$/.test(raw) ? Number(raw) : "invalid";
+}
+
 export function registerFeesRoutes(app: FastifyInstance) {
   /**
-   * GET /networth/fees?holderId=
+   * GET /networth/fees?holderId=&year=
    * Costs across every portfolio of the user (or of one account holder), in the display
    * currency: per year, per depot, per instrument and per transaction currency, by kind.
    */
-  app.get<{ Querystring: { holderId?: string } }>(
+  app.get<{ Querystring: { holderId?: string; year?: string } }>(
     "/networth/fees",
     { preHandler: app.authenticate },
     async (request, reply) => {
       request.timingName = "GET /networth/fees";
       const id = request.userId;
       const { holderId } = request.query;
+      const year = parseYear(request.query.year);
+      if (year === "invalid") return reply.code(400).send({ error: "invalid_year" });
       const [u] = await app.db
         .select({ displayCurrency: users.displayCurrency })
         .from(users)
@@ -116,19 +126,21 @@ export function registerFeesRoutes(app: FastifyInstance) {
         pfs.map((p) => p.id),
       );
       request.timingMeta = { portfolioCount: pfs.length };
-      return feesFor(app, books, display);
+      return feesFor(app, books, display, year);
     },
   );
 
-  /** GET /portfolios/:portfolioId/fees — the same for one portfolio, in its base currency. */
-  app.get<{ Params: PortfolioParams }>(
+  /** GET /portfolios/:portfolioId/fees?year= — the same for one portfolio, in its base currency. */
+  app.get<{ Params: PortfolioParams; Querystring: { year?: string } }>(
     "/portfolios/:portfolioId/fees",
     { preHandler: [app.authenticate, app.requirePortfolio] },
-    async (request) => {
+    async (request, reply) => {
       request.timingName = "GET /portfolios/:id/fees";
       const { portfolioId } = request.params;
       const portfolio = request.portfolio;
-      return feesFor(app, await loadBooks(app, [portfolioId]), portfolio.baseCurrency);
+      const year = parseYear(request.query.year);
+      if (year === "invalid") return reply.code(400).send({ error: "invalid_year" });
+      return feesFor(app, await loadBooks(app, [portfolioId]), portfolio.baseCurrency, year);
     },
   );
 }

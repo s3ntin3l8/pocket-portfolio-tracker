@@ -58,7 +58,9 @@ export function totalLiabilities(
  * booked in a `loan_repayment`'s `fees`. The one definition {@link financingByInstrument} and the
  * fees report (`fees.ts`) both sum.
  */
-export function financingCost(tx: CoreTransaction): Decimal | null {
+export function financingCost(
+  tx: Pick<CoreTransaction, "loanId" | "type" | "price" | "fees">,
+): Decimal | null {
   if (tx.loanId == null) return null;
   if (tx.type === "fee") return D(tx.price);
   if (tx.type === "loan_repayment") return D(tx.fees);

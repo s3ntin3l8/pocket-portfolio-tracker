@@ -14,9 +14,10 @@ import {
   type SQL,
 } from "drizzle-orm";
 import { portfolios, transactions, users } from "@portfolio/db";
-import { ACQUISITION_TYPES, INCOME_TYPES } from "@portfolio/core";
+import { ACQUISITION_TYPES, FEE_KINDS, INCOME_TYPES, type FeeKind } from "@portfolio/core";
 import { withDerivationCache } from "../../lib/derivation-cache.js";
 import { CONFIRMED_TX_STATUSES } from "../../services/import-policy.js";
+import { rowFeeKinds } from "../../services/tx-core.js";
 import { parsePagination, cacheKey, ALL_ROWS_CAP } from "../helpers.js";
 import {
   yearRange,
@@ -168,6 +169,70 @@ export function listFilterConditions(f: {
   return out;
 }
 
+/** The fee filter of a list query: `hasFees=true` (any cost) or `feeKind=<kind>` (one kind). */
+export type FeeFilter = { kind: FeeKind | null };
+
+/**
+ * Parse `hasFees` / `feeKind`. `feeKind` implies `hasFees`. Null when neither is set (or
+ * `hasFees=false`); `"invalid"` for an unknown kind or a `hasFees` that is not a boolean (a 400,
+ * never silently ignored: the caller would page through every row).
+ */
+export function parseFeeFilter(q: {
+  hasFees?: string;
+  feeKind?: string;
+}): FeeFilter | null | "invalid" {
+  // An empty value is absent, as an empty `year` is (a select's empty option).
+  if (q.feeKind !== undefined && q.feeKind !== "") {
+    return (FEE_KINDS as readonly string[]).includes(q.feeKind)
+      ? { kind: q.feeKind as FeeKind }
+      : "invalid";
+  }
+  if (q.hasFees === undefined || q.hasFees === "") return null;
+  const v = q.hasFees.toLowerCase();
+  if (v === "true" || v === "1") return { kind: null };
+  if (v === "false" || v === "0") return null;
+  return "invalid";
+}
+
+/** Cache-key part of a fee filter. */
+export const feeFilterKey = (f: FeeFilter | null) => (f ? `fees:${f.kind ?? "any"}` : "");
+
+/**
+ * The rows within `conditions` that carry a cost (any part of `filter.kind`), as one id condition.
+ * Each row is classified by the fees report's own classifier (`feeParts`), so the list, its export
+ * and `/fees` agree on what a fee row is: a row matches a kind when any of its cost parts has it
+ * (a loan `fee` leg with its own `fees` matches both `financing` and `other`), the same parts the
+ * report sums. SQL only narrows the candidates to rows that can carry one (a non-zero `fees`, or a
+ * `fee` row, whose cost is its price) and reads only the columns `feeParts` needs.
+ */
+export async function feeFilterCondition(
+  app: FastifyInstance,
+  conditions: SQL[],
+  filter: FeeFilter,
+): Promise<SQL> {
+  const candidates = await app.db
+    .select({
+      id: transactions.id,
+      type: transactions.type,
+      price: transactions.price,
+      fees: transactions.fees,
+      status: transactions.status,
+      loanId: transactions.loanId,
+      savingsPlanId: transactions.savingsPlanId,
+    })
+    .from(transactions)
+    .where(and(...conditions, or(sql`${transactions.fees} <> 0`, eq(transactions.type, "fee"))));
+  const ids = candidates
+    .filter((r) => {
+      const kinds = rowFeeKinds(r);
+      return filter.kind === null ? kinds.length > 0 : kinds.includes(filter.kind);
+    })
+    .map((r) => r.id);
+  // Unbounded: past the driver's bind-parameter limit (~65k ids) the query fails, and this runs
+  // before the derivation cache. Fine for one person's ledger; resolving it in SQL is #1427.
+  return ids.length > 0 ? inArray(transactions.id, ids) : sql`false`;
+}
+
 export function registerListRoutes(app: FastifyInstance) {
   app.get<{
     Params: { portfolioId: string };
@@ -180,6 +245,8 @@ export function registerListRoutes(app: FastifyInstance) {
       q?: string;
       ids?: string;
       instrumentId?: string;
+      hasFees?: string;
+      feeKind?: string;
       status?: string;
       fields?: string;
       all?: string;
@@ -222,6 +289,9 @@ export function registerListRoutes(app: FastifyInstance) {
           q: searchQuery,
         }),
       );
+      const feeFilter = parseFeeFilter(request.query);
+      if (feeFilter === "invalid") return reply.code(400).send({ error: "invalid_fee_kind" });
+      if (feeFilter) conditions.push(await feeFilterCondition(app, conditions, feeFilter));
 
       // Rows/total honour the draft filter; the summary and `draftCount` do not (the chip
       // count is "drafts matching the other filters", the summary is confirmed rows only).
@@ -242,6 +312,7 @@ export function registerListRoutes(app: FastifyInstance) {
           instrumentIdFilter || "",
           idsFilter?.join(",") ?? "",
           draftsOnly ? "draft" : "",
+          feeFilterKey(feeFilter),
           request.portfolio.baseCurrency,
           // The boundary decides which rows the list contains — it has to be part of the
           // key, or flipping the toggle would serve the previous set from the cache.
@@ -359,6 +430,8 @@ export function registerListRoutes(app: FastifyInstance) {
       q?: string;
       ids?: string;
       instrumentId?: string;
+      hasFees?: string;
+      feeKind?: string;
       status?: string;
       fields?: string;
       all?: string;
@@ -416,6 +489,9 @@ export function registerListRoutes(app: FastifyInstance) {
         q: searchQuery,
       }),
     );
+    const feeFilter = parseFeeFilter(request.query);
+    if (feeFilter === "invalid") return reply.code(400).send({ error: "invalid_fee_kind" });
+    if (feeFilter) conditions.push(await feeFilterCondition(app, conditions, feeFilter));
 
     const rowConditions = draftsOnly
       ? [...conditions, eq(transactions.status, "draft")]
@@ -433,6 +509,7 @@ export function registerListRoutes(app: FastifyInstance) {
         instrumentIdFilter ?? "",
         idsFilter?.join(",") ?? "",
         draftsOnly ? "draft" : "",
+        feeFilterKey(feeFilter),
         displayCurrency,
         // The boundary decides which rows the list contains — it has to be part of the key,
         // or flipping a portfolio's toggle would serve the previous set from the cache.
