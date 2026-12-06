@@ -131,7 +131,10 @@ export function registerExportRoutes(app: FastifyInstance) {
       }
       const p = request.portfolio;
       const conditions = [eq(transactions.portfolioId, request.params.portfolioId)];
-      const cash = hideCashRows(p.cashCounted ? [] : [request.params.portfolioId]);
+      // As the list: an explicit `ids` lookup returns those rows whatever the boundary.
+      const cash = parseIdsParam(request.query.ids)
+        ? undefined
+        : hideCashRows(p.cashCounted ? [] : [request.params.portfolioId]);
       if (cash) conditions.push(cash);
       const all = await withFeeFilter(
         app,
@@ -165,7 +168,9 @@ export function registerExportRoutes(app: FastifyInstance) {
       const conditions: SQL[] = [
         ids.length > 0 ? inArray(transactions.portfolioId, ids) : sql`false`,
       ];
-      const cash = hideCashRows(pfs.filter((p) => !p.cashCounted).map((p) => p.id));
+      const cash = parseIdsParam(request.query.ids)
+        ? undefined
+        : hideCashRows(pfs.filter((p) => !p.cashCounted).map((p) => p.id));
       if (cash) conditions.push(cash);
       const all = await withFeeFilter(
         app,

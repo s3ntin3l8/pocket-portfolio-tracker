@@ -278,7 +278,9 @@ export function registerListRoutes(app: FastifyInstance) {
       // themselves are always stored (and always counted by the tax/anomaly/summary
       // derivations, which read the database directly).
       const cashOutside = request.portfolio.cashCounted ? [] : [request.params.portfolioId];
-      const cashCondition = hideCashRows(cashOutside);
+      // An explicit `ids` lookup (a drill-down from a figure that counts the row, e.g. a taxed
+      // cash row in the tax summary's withheld buckets) returns those rows whatever the boundary.
+      const cashCondition = idsFilter ? undefined : hideCashRows(cashOutside);
       if (cashCondition) conditions.push(cashCondition);
       conditions.push(
         ...listFilterConditions({
@@ -478,7 +480,8 @@ export function registerListRoutes(app: FastifyInstance) {
     // Each portfolio's own boundary decides whether its cash rows are part of the view —
     // a networth scope spans portfolios that may disagree.
     const cashOutsideIds = pfs.filter((p) => !p.cashCounted).map((p) => p.id);
-    const cashCondition = hideCashRows(cashOutsideIds);
+    // An explicit `ids` lookup returns those rows whatever each portfolio's boundary (see above).
+    const cashCondition = idsFilter ? undefined : hideCashRows(cashOutsideIds);
     if (cashCondition) conditions.push(cashCondition);
     conditions.push(
       ...listFilterConditions({

@@ -11,15 +11,28 @@ return one row per calendar year, from the year of the first transaction to the 
 computed by the same code (the year ledger calls the functions behind those routes, with the same
 FX-date rule each uses), and the integrity rules below check it against those endpoints:
 
-| Column            | Source (same function as the route)                                                                                                                                              | FX date                                      |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `netContributed`  | Σ of `/contributions`' monthly `series` in the year, each portfolio on its own boundary (`networthContributionStats`)                                                            | today's rate                                 |
-| `income`          | `/income`'s `byYear`: `net` (received, after fees and withholding), `taxWithheld` (withholding + tax debits such as the Vorabpauschale), `gross = net + taxWithheld`, `payments` | today's rate                                 |
-| `realizedGains`   | `/trades`' `realizedByYear` (average cost, the resolved `costBasisMode`; the same cached trade log)                                                                              | today's rate                                 |
-| `fees`            | `/fees`' `byYear` by kind (`docs/fees.md`); all zero in a year without costs                                                                                                     | the transaction's own date                   |
-| `tax.estimated`   | the regime in force: DE Σ holders' `/networth/tax?year=` `allowanceUsage.estimatedTax`; ID Σ holders' `indonesianFinalTax.estimatedTax` for that year                            | today's rate (the DE trade log's)            |
-| `netWorthYearEnd` | the last `/history?range=all` point of the year (`value` + `date`); for the current year the latest snapshot, not live net worth; null without snapshots                         | each snapshot's own date                     |
-| `twr`, `xirr`     | `/insights`' `yearlyReturns` (`portfolioTwr`, `portfolioXirr`), range all, fractions; without benchmarks (they don't change the portfolio's figures)                             | snapshot date / each flow's own date (#1020) |
+| Column            | Source (same function as the route)                                                                                                                                                              | FX date                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| `netContributed`  | Σ of `/contributions`' monthly `series` in the year, each portfolio on its own boundary (`networthContributionStats`)                                                                            | today's rate                                 |
+| `income`          | `/income`'s `byYear`: `net` (received, after fees and withholding), `taxWithheld` (withholding + tax debits such as the Vorabpauschale), `gross = net + taxWithheld`, `payments`, `cashInterest` | today's rate                                 |
+| `realizedGains`   | `/trades`' `realizedByYear` (average cost, the resolved `costBasisMode`; the same cached trade log)                                                                                              | today's rate                                 |
+| `fees`            | `/fees`' `byYear` by kind (`docs/fees.md`); all zero in a year without costs                                                                                                                     | the transaction's own date                   |
+| `tax.estimated`   | the regime in force: DE Σ holders' `/networth/tax?year=` `allowanceUsage.estimatedTax`; ID Σ holders' `indonesianFinalTax.estimatedTax` for that year                                            | today's rate (the DE trade log's)            |
+| `netWorthYearEnd` | the last `/history?range=all` point of the year (`value` + `date`); for the current year the latest snapshot, not live net worth; null without snapshots                                         | each snapshot's own date                     |
+| `twr`, `xirr`     | `/insights`' `yearlyReturns` (`portfolioTwr`, `portfolioXirr`), range all, fractions; without benchmarks (they don't change the portfolio's figures)                                             | snapshot date / each flow's own date (#1020) |
+
+**What `income` contains.** Every income row `/income`'s totals count: instrument payments
+(dividends, coupons), all `interest` rows **including cash (account) interest**, broker bonuses
+(`bonus_cash`), minus standalone tax debits. That is the Tax page's "investment income" scope for
+interest; the Income page's per-instrument views (bars, yields, forecasts) leave cash interest
+out, but its totals and `byYear` do not. `income.cashInterest` is the part of `net` that is
+account interest (an `interest` row with no paying instrument), already inside `net`, so a page
+can label it without re-deriving.
+
+**`tax.allowanceUsed`** (DE): the Sparerpauschbetrag the year used, Σ holders' `/networth/tax?year=`
+`allowanceUsage.usedYtd` (in cents, as that route reports it), on the holders' settings as they
+are today (`basis.currentSettings`). Null under the ID regime, and wherever `tax.estimated` is
+null. `YEARS_TAX` checks it against `/networth/tax`.
 
 On `/portfolios/:id/years` everything is in the portfolio's base currency, so `twr`/`xirr` are
 the same computation on that portfolio's own series in its base currency (the index

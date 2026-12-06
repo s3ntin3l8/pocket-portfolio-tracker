@@ -838,12 +838,42 @@ describe("de-tax-summary: the year's figures for the tax return", () => {
   });
 
   it("sums withheld tax once per transaction: itemised where a document has it, else not itemised", () => {
-    expect(entry.summary.withheld).toEqual(e.withheld);
+    const { transactionIds: _ids, ...withheld } = entry.summary.withheld;
+    expect(withheld).toEqual(e.withheld);
     expect(entry.summary.withheldVsEstimated).toEqual(e.withheldVsEstimated);
   });
 
   it("splits foreign tax into withheld, creditable, credited and not creditable, by country", () => {
-    expect(entry.summary.foreignTax).toEqual(e.foreignTax);
+    const { bankCredited, byCountry, ...totals } = entry.summary.foreignTax;
+    const { byCountry: wantByCountry, ...wantTotals } = e.foreignTax;
+    expect(totals).toEqual(wantTotals);
+    expect(
+      byCountry.map(({ transactionIds: _ids, ...c }: { transactionIds: string[] }) => c),
+    ).toEqual(wantByCountry);
+    expect(bankCredited).toEqual({ status: "unavailable", reason: "not_in_source_documents" });
+  });
+
+  it("lists the transactions behind each withheld kind and each country", async () => {
+    const list = await get(l, "/networth/transactions?page=1&pageSize=200");
+    const label = new Map<string, string>(
+      list.rows.map((r: { id: string; type: string; instrument: { symbol: string } | null }) => [
+        r.id,
+        `${r.instrument?.symbol.split(":").at(-1) ?? "-"}:${r.type}`,
+      ]),
+    );
+    const labels = (ids: string[]) => ids.map((id) => label.get(id) ?? id).sort();
+    for (const [kind, want] of Object.entries(e.withheldIds)) {
+      expect(labels(entry.summary.withheld.transactionIds[kind]), kind).toEqual(want);
+    }
+    for (const c of entry.summary.foreignTax.byCountry) {
+      expect(labels(c.transactionIds), c.country).toEqual(
+        e.byCountryIds[c.country as keyof typeof e.byCountryIds],
+      );
+    }
+    // The list opens exactly those rows by id (the drill-down the page uses).
+    const ids = entry.summary.withheld.transactionIds.notItemised as string[];
+    const page = await get(l, `/networth/transactions?page=1&pageSize=50&ids=${ids.join(",")}`);
+    expect(page.total).toBe(ids.length);
   });
 
   it("splits the estimated tax into its parts, summing to the total", () => {
@@ -1093,6 +1123,12 @@ describe("years: one row per calendar year, each figure its source endpoint's", 
       expectDecimal(got.income.taxWithheld, want.income.taxWithheld, `${label} income.tax`);
       expectDecimal(got.income.gross, want.income.gross, `${label} income.gross`);
       expect(got.income.payments, `${label} payments`).toBe(want.income.payments);
+      expectDecimal(
+        got.income.cashInterest,
+        want.income.cashInterest,
+        `${label} income.cashInterest`,
+      );
+      expect(got.tax.allowanceUsed, `${label} allowanceUsed`).toBe(want.allowanceUsed);
       expectDecimal(got.realizedGains, want.realizedGains, `${label} realized`, ROUNDING);
       expectDecimal(got.fees.total, want.feesTotal, `${label} fees`);
       expect(got.tax.estimated, `${label} tax`).toBe(want.tax);
@@ -1150,6 +1186,7 @@ describe("years: one row per calendar year, each figure its source endpoint's", 
     expect(pf.years.map((y: { year: number }) => y.year)).toEqual([2024, 2025, 2026]);
     expect(pf.years[1].tax).toEqual({
       estimated: null,
+      allowanceUsed: null,
       unavailable: "holder_level",
       partial: false,
     });

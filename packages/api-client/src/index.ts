@@ -834,10 +834,22 @@ export interface TaxYearSummary {
     total: string;
     /** How many transactions withheld tax with / without a breakdown. */
     transactions: { itemised: number; notItemised: number };
+    /** The transactions behind each kind; open them with the transaction list's `ids`. */
+    transactionIds: Record<
+      | "kapitalertragsteuer"
+      | "solidaritaetszuschlag"
+      | "kirchensteuer"
+      | "quellensteuer"
+      | "notItemised",
+      string[]
+    >;
   };
   foreignTax: ForeignTaxTotals & {
-    /** Per source country (ISO alpha-2); `country: null` is the unknown bucket, last. */
-    byCountry: (ForeignTaxTotals & { country: string | null })[];
+    /** Per source country (ISO alpha-2); `country: null` is the unknown bucket, last. Each
+     *  lists the income transactions behind it. */
+    byCountry: (ForeignTaxTotals & { country: string | null; transactionIds: string[] })[];
+    /** Foreign tax the bank already credited during the year: not derivable from the data. */
+    bankCredited: { status: "unavailable"; reason: "not_in_source_documents" };
   };
   /** `allowanceUsage.estimatedTax` split into its parts; null parts with a reason when the
    *  holder entered their own rate. */
@@ -987,7 +999,15 @@ export interface YearLedgerRow {
   /** Σ of `/contributions`' monthly `series` in the year. */
   netContributed: string;
   /** `/income`'s `byYear`: net received, the tax withheld and debited, their sum, payments. */
-  income: { net: string; taxWithheld: string; gross: string; payments: number };
+  /** `/income`'s `byYear`: every income row, cash interest included. */
+  income: {
+    net: string;
+    taxWithheld: string;
+    gross: string;
+    payments: number;
+    /** Of `net`: account interest (no paying instrument), already inside `net`. */
+    cashInterest: string;
+  };
   /** `/trades`' `realizedByYear` (average cost, the resolved cost-basis mode). */
   realizedGains: string;
   /** `/fees`' `byYear` (all zero in a year without costs). */
@@ -996,6 +1016,8 @@ export interface YearLedgerRow {
     /** The regime's own estimate for the year (DE: Σ holders' `estimatedTax`; ID: Σ holders'
      *  `indonesianFinalTax.estimatedTax`); null with `unavailable`. */
     estimated: string | null;
+    /** DE: the Sparerpauschbetrag used that year (today's settings); null otherwise. */
+    allowanceUsed: string | null;
     unavailable: "no_tax_allowance" | "holder_level" | null;
     /** Some portfolios in scope are outside every holder the tax covers. */
     partial: boolean;
@@ -2070,6 +2092,9 @@ export interface YearIncome {
   /** Withholding on the year's payments plus its tax debits (Vorabpauschale): `total +
    *  taxWithheld` is the income before tax. Optional only for responses that predate it. */
   taxWithheld?: string;
+  /** Of `total`: account interest (no paying instrument), already inside `total`. Optional only
+   *  for responses that predate it, like `taxWithheld`; the year ledger's own copy is required. */
+  cashInterest?: string;
 }
 export interface MonthIncome {
   month: string; // YYYY-MM

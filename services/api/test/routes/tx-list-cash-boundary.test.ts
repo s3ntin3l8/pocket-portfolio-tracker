@@ -125,6 +125,36 @@ describe("transaction list — the cash boundary", () => {
     ).toEqual(["buy", "deposit", "withdrawal"]);
   });
 
+  it("an explicit ids lookup returns a hidden cash row (a drill-down from a figure that counts it)", async () => {
+    // E.g. a broker's tax-optimisation refund, booked as a deposit with tax on it: the tax
+    // summary's withheld buckets count it and list its id, so `?ids=` must open it.
+    const t = await token("cash-boundary-ids");
+    const pid = await makePortfolio(t, "Invest only ids", false);
+    await insertTx({ portfolioId: pid, type: "buy", price: "100" });
+    const dep = await insertTx({ portfolioId: pid, type: "deposit", price: "3.56", day: 1 });
+    for (const url of [
+      `/portfolios/${pid}/transactions?page=1&pageSize=10&ids=${dep!.id}`,
+      `/networth/transactions?page=1&pageSize=10&ids=${dep!.id}`,
+      `/networth/transactions/export?ids=${dep!.id}`,
+    ]) {
+      const res = await app.inject({ method: "GET", url, headers: auth(t) });
+      expect(res.statusCode, url).toBe(200);
+      if (url.includes("/export")) {
+        expect(res.body.trimEnd().split("\r\n"), url).toHaveLength(2);
+      } else {
+        expect(res.json().total, url).toBe(1);
+        expect(res.json().rows[0].id, url).toBe(dep!.id);
+      }
+    }
+    // Without ids the boundary still hides it.
+    const list = await app.inject({
+      method: "GET",
+      url: `/networth/transactions?page=1&pageSize=10`,
+      headers: auth(t),
+    });
+    expect(list.json().total).toBe(1);
+  });
+
   it("recomputes the list after the toggle flips, even when the list was already cached", async () => {
     const t = await token("cash-boundary-cache-user");
     const pid = await makePortfolio(t, "Invest only cached", false);
