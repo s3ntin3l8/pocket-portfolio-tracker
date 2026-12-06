@@ -6,15 +6,21 @@ import { useApiClient } from "@/lib/api";
 import { pushSupported, urlBase64ToUint8Array } from "@/lib/push";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
+import { useSaveToast } from "@/components/ui/save-toast";
+import { SettingRow } from "@/components/settings-page/parts";
 
 type Availability = "loading" | "off" | "unsupported" | "ready";
 
 /**
- * Opt-in for Web Push on THIS device (a subscription belongs to one browser profile).
- * Renders nothing when the server has no VAPID keys, so there is never a dead control.
+ * Opt-in for Web Push on THIS device (a subscription belongs to one browser profile): one
+ * Settings row, with "Send a test" beside the switch while it is on. Renders nothing when the
+ * server has no VAPID keys, so there is never a dead control. Switching saves at once and is
+ * confirmed by the save toast (no Undo: a browser permission prompt cannot be replayed); a
+ * failure shows "Could not save" with Retry.
  */
 export function PushNotificationsToggle() {
   const t = useTranslations("Settings");
+  const tp = useTranslations("SettingsPage");
   const api = useApiClient();
   const [availability, setAvailability] = useState<Availability>("loading");
   const [publicKey, setPublicKey] = useState<string | null>(null);
@@ -22,6 +28,7 @@ export function PushNotificationsToggle() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const labelId = useId();
+  const toast = useSaveToast();
 
   useEffect(() => {
     let active = true;
@@ -53,6 +60,7 @@ export function PushNotificationsToggle() {
     try {
       const permission = await Notification.requestPermission();
       if (permission !== "granted") {
+        // Not a failed save: the browser said no, and only its own settings can undo that.
         setMessage(t("notificationsDenied"));
         return;
       }
@@ -70,8 +78,9 @@ export function PushNotificationsToggle() {
         keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
       });
       setOn(true);
+      toast.saved();
     } catch {
-      setMessage(t("notificationsError"));
+      toast.failed(() => void enable());
     } finally {
       setBusy(false);
     }
@@ -88,8 +97,9 @@ export function PushNotificationsToggle() {
         await subscription.unsubscribe();
       }
       setOn(false);
+      toast.saved();
     } catch {
-      setMessage(t("notificationsError"));
+      toast.failed(() => void disable());
     } finally {
       setBusy(false);
     }
@@ -100,7 +110,8 @@ export function PushNotificationsToggle() {
     setMessage(null);
     try {
       const res = await api.testPush();
-      setMessage(res.sent > 0 ? t("notificationsTestSent") : t("notificationsError"));
+      if (res.sent > 0) toast.done(t("notificationsTestSent"));
+      else setMessage(t("notificationsError"));
     } catch {
       setMessage(t("notificationsError"));
     } finally {
@@ -111,38 +122,35 @@ export function PushNotificationsToggle() {
   if (availability === "loading" || availability === "off") return null;
 
   return (
-    <div className="space-y-2 py-3">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p id={labelId} className="text-body font-medium">
-            {t("notificationsLabel")}
-          </p>
-          <p className="mt-0.5 text-body-sm text-muted-foreground">
-            {availability === "unsupported"
-              ? t("notificationsUnsupported")
-              : t("notificationsHint")}
-          </p>
-        </div>
+    <div>
+      <SettingRow
+        label={t("notificationsLabel")}
+        labelId={labelId}
+        hint={
+          availability === "unsupported" ? t("notificationsUnsupported") : t("notificationsHint")
+        }
+        hintAlways={availability === "unsupported"}
+      >
+        {on && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={() => void sendTest()}
+          >
+            {tp("sendTest")}
+          </Button>
+        )}
         <Switch
           checked={on}
           disabled={busy || availability === "unsupported"}
           aria-labelledby={labelId}
           onCheckedChange={(next) => void (next ? enable() : disable())}
         />
-      </div>
-      {on && (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={busy}
-          onClick={() => void sendTest()}
-        >
-          {t("notificationsTest")}
-        </Button>
-      )}
+      </SettingRow>
       {message && (
-        <p role="status" className="text-body-sm text-muted-foreground">
+        <p role="status" className="pb-2.5 text-body-sm text-muted-foreground">
           {message}
         </p>
       )}

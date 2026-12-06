@@ -43,12 +43,19 @@ export function JumpPills({
   items,
   label,
   trailing,
+  initialId,
+  onMarkedChange,
   className,
 }: {
   items: JumpPillItem[];
   /** The nav's accessible name ("Jump to a section"). */
   label: string;
   trailing?: React.ReactNode;
+  /** A section to land on arrival when the URL has no section hash (e.g. a sub-route such as
+   *  `/settings/investing` drawn as the one page). Only where the row is drawn (760px up). */
+  initialId?: string;
+  /** Told whenever the marked pill changes (e.g. a side box that follows the section read). */
+  onMarkedChange?: (id: string | null) => void;
   className?: string;
 }) {
   const rowRef = React.useRef<HTMLElement>(null);
@@ -130,15 +137,22 @@ export function JumpPills({
     };
   }, [ids]);
 
-  // Arriving with `#<section>` in the URL: land it below the measured row and mark its pill.
+  // Arriving with `#<section>` in the URL (or `initialId` without one): land it below the
+  // measured row and mark its pill.
   React.useEffect(() => {
-    const id = decodeURIComponent(window.location.hash.slice(1));
+    const hash = decodeURIComponent(window.location.hash.slice(1));
+    const fromHash = Boolean(hash) && ids.split("|").includes(hash);
+    // `initialId` only applies where the row is drawn: phones show that section on its own.
+    const drawn = rowRef.current !== null && getComputedStyle(rowRef.current).display !== "none";
+    const id = fromHash ? hash : drawn ? initialId : undefined;
     if (!id || !ids.split("|").includes(id)) return;
     const section = document.getElementById(id);
     if (!section) return;
     dispatch({ type: "jump", id });
     const frame = requestAnimationFrame(() => section.scrollIntoView({ block: "start" }));
     return () => cancelAnimationFrame(frame);
+    // Arrival only: a later `initialId` change is a new page, which remounts the row.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids]);
 
   const jump = (event: React.MouseEvent<HTMLAnchorElement>, id: string) => {
@@ -154,6 +168,13 @@ export function JumpPills({
   };
 
   const marked = markedPill(hold, spied);
+  const onMarkedRef = React.useRef(onMarkedChange);
+  React.useLayoutEffect(() => {
+    onMarkedRef.current = onMarkedChange;
+  });
+  React.useEffect(() => {
+    onMarkedRef.current?.(marked);
+  }, [marked]);
 
   return (
     <nav

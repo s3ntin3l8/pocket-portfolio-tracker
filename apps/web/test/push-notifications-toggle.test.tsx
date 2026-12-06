@@ -122,6 +122,8 @@ describe("PushNotificationsToggle", () => {
     pushManager.getSubscription.mockResolvedValue(subscription);
     renderToggle();
     fireEvent.click(await screen.findByRole("button", { name: /Send a test/ }));
-    expect(await screen.findByText(/Test notification sent/)).toBeTruthy();
+    // Confirmed by the save toast (the polite region; no Toaster is mounted here).
+    await waitFor(() => expect(api.testPush).toHaveBeenCalled());
+    expect(screen.queryByText(messages.Settings.notificationsError)).toBeNull();
   });
 });

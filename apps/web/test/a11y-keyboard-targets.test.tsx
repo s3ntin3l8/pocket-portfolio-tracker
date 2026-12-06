@@ -11,7 +11,7 @@ import { Spinner } from "../src/components/ui/spinner";
 import { AssistantMarkdown } from "../src/components/assistant/assistant-markdown";
 import { InstrumentLotsTable } from "../src/components/instrument-lots-table";
 import { MobileIntro, type MobileSlideCopy } from "../src/components/onboarding/mobile-intro";
-import { BenchmarkSettingsForm } from "../src/components/settings-sections/benchmark-settings-form";
+import { BenchmarksField } from "../src/components/settings-page/investing";
 import { GlobalSearch } from "../src/components/global-search";
 import { ConnectedCompactRow } from "../src/components/broker/connected-compact-row";
 import { TrConnectFlow, type TrConnectClient } from "../src/components/tr-connect-flow";
@@ -233,13 +233,12 @@ describe("target size (WCAG 2.5.8)", () => {
   it("gives the remove-benchmark button a 24x24 hit area", () => {
     render(
       <NextIntlClientProvider locale="en" messages={messages}>
-        <BenchmarkSettingsForm
-          symbols={[{ symbol: "^GSPC", displayName: "S&P 500", displayOrder: 0 }]}
-          rate={null}
-        />
+        <BenchmarksField symbols={[{ symbol: "^GSPC", displayName: "S&P 500", displayOrder: 0 }]} />
       </NextIntlClientProvider>,
     );
-    const remove = screen.getByRole("button", { name: messages.Settings.removeBenchmark });
+    const remove = screen.getByRole("button", {
+      name: `${messages.Settings.removeBenchmark} S&P 500`,
+    });
     const box = declaredBoxPx(remove);
     expect(box.width).toBeGreaterThanOrEqual(24);
     expect(box.height).toBeGreaterThanOrEqual(24);

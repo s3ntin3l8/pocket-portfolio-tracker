@@ -286,11 +286,15 @@ describe("AssistantHistoryToggle", () => {
     await waitFor(() => expect(screen.getByRole("switch")).not.toBeChecked());
   });
 
-  it("keeps the old value and says so when saving fails", async () => {
+  it("keeps the old value and says it could not save when saving fails", async () => {
     client.putPreferences.mockRejectedValueOnce(new Error("boom"));
     renderToggle(false);
     fireEvent.click(screen.getByRole("switch"));
-    expect(await screen.findByRole("alert")).toHaveTextContent(S.assistantHistoryError);
-    expect(screen.getByRole("switch")).not.toBeChecked();
+    await waitFor(() =>
+      expect(document.getElementById("pocket-save-toast-announcer")).toHaveTextContent(
+        messages.SaveToast.failed,
+      ),
+    );
+    await waitFor(() => expect(screen.getByRole("switch")).not.toBeChecked());
   });
 });

@@ -1,8 +1,7 @@
-import { getTranslations, setRequestLocale } from "next-intl/server";
-import { PageHeader } from "@/components/page-header";
-import { InvestingSection } from "@/components/settings-sections/investing-section";
-import { loadPreferences } from "@/lib/server-api";
+import { setRequestLocale } from "next-intl/server";
+import { SettingsPage } from "@/components/settings-page/settings-page";
 
+/** Settings › Investing: its own sub-page on phones, the one Settings page landed on its section from 760px. */
 export default async function SettingsInvestingPage({
   params,
 }: {
@@ -10,13 +9,5 @@ export default async function SettingsInvestingPage({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const t = await getTranslations("Settings");
-  const prefs = await loadPreferences();
-
-  return (
-    <>
-      <PageHeader title={t("navInvesting")} backHref="/settings" />
-      <InvestingSection prefs={prefs} />
-    </>
-  );
+  return <SettingsPage active="investing" />;
 }

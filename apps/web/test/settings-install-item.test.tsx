@@ -8,10 +8,10 @@ import messages from "../messages/en.json";
 const toast = vi.hoisted(() => ({ info: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
-function renderItem(variant: "rail" | "landing" = "landing") {
+function renderItem() {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <SettingsInstallItem variant={variant} />
+      <SettingsInstallItem />
     </NextIntlClientProvider>,
   );
 }
@@ -64,7 +64,7 @@ describe("SettingsInstallItem", () => {
     const prompt = fireBeforeInstallPrompt();
 
     const button = await screen.findByRole("button", {
-      name: new RegExp(messages.Settings.navInstall),
+      name: new RegExp(messages.SettingsPage.installAction),
     });
     fireEvent.click(button);
 
@@ -76,7 +76,7 @@ describe("SettingsInstallItem", () => {
     renderItem();
 
     const button = await screen.findByRole("button", {
-      name: new RegExp(messages.Settings.navInstall),
+      name: new RegExp(messages.SettingsPage.installAction),
     });
     fireEvent.click(button);
 
@@ -93,11 +93,9 @@ describe("SettingsInstallItem", () => {
     await waitFor(() => expect(screen.queryByRole("button")).not.toBeInTheDocument());
   });
 
-  it("renders the rail variant with the same accessible label", async () => {
-    renderItem("rail");
+  it("labels the row and names the button", async () => {
+    renderItem();
     fireBeforeInstallPrompt();
-    expect(
-      await screen.findByRole("button", { name: new RegExp(messages.Settings.navInstall) }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(messages.SettingsPage.installLabel)).toBeInTheDocument();
   });
 });

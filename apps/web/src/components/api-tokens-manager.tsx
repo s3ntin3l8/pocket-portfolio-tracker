@@ -5,6 +5,9 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Check, Copy, KeyRound, Plus, Trash2 } from "lucide-react";
+import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
+import { useSaveToast } from "@/components/ui/save-toast";
+import { SettingsGroup } from "@/components/settings-page/parts";
 import { Spinner } from "@/components/ui/spinner";
 import type { ApiClient, ApiToken } from "@portfolio/api-client";
 import { Button } from "@/components/ui/button";
@@ -35,21 +38,26 @@ export type ApiTokensClient = Pick<
 >;
 
 /**
- * Design (`ProfileSettings.dc.html`, "Data & connections" → API access tokens): a
- * card-row list (key-icon square + name + monospace prefix/last-used line + a scope
- * pill), a "Create token" action, and a centered create-token modal with chip-style
- * scope/expiry pickers — not the previous sortable data table + inline form. Revoke
- * (a small trailing icon per row) isn't in the static mock, but is a real feature the
- * mock doesn't know about — kept per the "preserve real functionality" rule.
+ * Settings › Assistant and access › Access tokens: the "Create" action on the group's heading
+ * row, then one row per token on a shared grid (name and prefix, scope, last used, Revoke) with a
+ * header row from 760px. Create opens the create dialog; the secret is shown once in it and the
+ * save toast says "Token created". Revoke asks first (the confirm names the token), then "Token
+ * revoked". `children` closes the group (the "Connect an AI assistant" row).
  */
 export function ApiTokensManager({
   client,
   initialTokens,
+  children,
 }: {
   client: ApiTokensClient;
   initialTokens: ApiToken[];
+  children?: React.ReactNode;
 }) {
   const t = useTranslations("Settings");
+  const tp = useTranslations("SettingsPage");
+  const toast = useSaveToast();
+  const [revoking, setRevoking] = useState<ApiToken | null>(null);
+  const [revokeBusy, setRevokeBusy] = useState(false);
   const locale = useLocale();
   const [tokens, setTokens] = useState<ApiToken[]>(initialTokens);
   const [modalOpen, setModalOpen] = useState(false);
@@ -87,6 +95,7 @@ export function ApiTokensManager({
         ...(Number.isFinite(days) && days > 0 ? { expiresInDays: days } : {}),
       });
       setNewSecret(created.token);
+      toast.done(tp("tokenCreated"));
       setTokens(await client.listApiTokens());
     } catch {
       setError(true);
@@ -95,12 +104,18 @@ export function ApiTokensManager({
     }
   }
 
-  async function revoke(id: string) {
+  async function revoke(token: ApiToken) {
+    setRevokeBusy(true);
     try {
-      await client.deleteApiToken(id);
-      setTokens((prev) => prev.filter((tok) => tok.id !== id));
+      await client.deleteApiToken(token.id);
+      setTokens((prev) => prev.filter((tok) => tok.id !== token.id));
+      setRevoking(null);
+      toast.done(tp("tokenRevoked"));
     } catch {
-      setError(true);
+      setRevoking(null);
+      toast.failed(() => void revoke(token));
+    } finally {
+      setRevokeBusy(false);
     }
   }
 
@@ -113,58 +128,83 @@ export function ApiTokensManager({
     revertCopied.schedule(() => setCopied("idle"), 2000);
   }
 
+  const grid =
+    "grid grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-3 tab:grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]";
+
   return (
-    <div className="space-y-4">
-      <p className="text-body-sm text-muted-foreground">{t("tokensHint")}</p>
+    <SettingsGroup
+      title={tp("tokensTitle")}
+      action={
+        <Button type="button" variant="outline" size="sm" onClick={openCreateModal}>
+          <Plus aria-hidden />
+          {tp("tokensCreateShort")}
+        </Button>
+      }
+    >
+      <p className="text-body-sm text-muted-foreground tab:hidden">{tp("tokensHintShort")}</p>
 
-      {error && <ErrorBanner>{t("tokensError")}</ErrorBanner>}
-
-      {tokens.length > 0 && (
-        <div className="divide-y divide-line border-y border-line">
-          {tokens.map((tok) => (
-            <div key={tok.id} className="flex items-center gap-3 py-2.5">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-tile bg-muted text-muted-foreground">
-                <KeyRound className="size-[18px]" aria-hidden />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-body font-medium">{tok.name}</p>
-                <p className="tabular truncate text-body-sm text-muted-foreground">
-                  {tok.tokenPrefix}…{" · "}
-                  {tok.lastUsedAt
-                    ? t("tokensUsedOn", { date: formatDateTime(tok.lastUsedAt, locale) })
-                    : t("tokensNever")}
-                </p>
-              </div>
-              {/* Neutral scope badge (colour means gain or loss only); write is the ink outline. */}
-              <span
-                className={cn(
-                  "shrink-0 rounded-pill px-2.5 text-micro font-semibold uppercase tracking-label",
-                  tok.scope === "write"
-                    ? "text-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]"
-                    : "text-muted-foreground shadow-[inset_0_0_0_1px_var(--line)]",
-                )}
-              >
-                {tok.scope === "write" ? t("tokensScopeWrite") : t("tokensScopeRead")}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t("tokensRevoke")}
-                onClick={() => revoke(tok.id)}
-                className="shrink-0"
-              >
-                <Trash2 aria-hidden />
-              </Button>
-            </div>
-          ))}
+      {tokens.length === 0 ? (
+        <p className="py-2.5 text-body-sm text-muted-foreground">{tp("tokensEmpty")}</p>
+      ) : (
+        <div className="grid">
+          {/* Column labels for sighted users; each row names its own scope and last use. */}
+          <div aria-hidden className={cn(grid, "hidden pb-1.5 tab:grid")}>
+            <span />
+            <span className="text-body-sm text-muted-foreground">{t("tokensName")}</span>
+            <span className="text-body-sm text-muted-foreground">{t("tokensScope")}</span>
+            <span className="text-body-sm text-muted-foreground">{t("tokensLastUsed")}</span>
+            <span className="w-hit" />
+          </div>
+          <ul className="grid">
+            {tokens.map((tok) => (
+              <li key={tok.id} className={cn(grid, "min-h-hit border-t border-line py-2")}>
+                <span className="flex justify-center text-muted-foreground max-tab:row-span-3">
+                  <KeyRound className="size-[18px]" aria-hidden />
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-body font-medium">{tok.name}</span>
+                  <span className="tabular block truncate text-body-sm text-muted-foreground">
+                    {tok.tokenPrefix}…
+                  </span>
+                </span>
+                {/* Phones: scope and last use stack under the name, the button stays at the right. */}
+                <span className="max-tab:col-start-2 max-tab:pt-1">
+                  <ScopeBadge scope={tok.scope} />
+                </span>
+                <span className="text-body-sm text-muted-foreground max-tab:col-start-2">
+                  {lastUsed(tok)}
+                </span>
+                <span className="max-tab:col-start-3 max-tab:row-span-3 max-tab:row-start-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={tp("tokenRevokeName", { name: tok.name })}
+                    onClick={() => setRevoking(tok)}
+                  >
+                    <Trash2 aria-hidden />
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
-      <Button type="button" variant="outline" onClick={openCreateModal}>
-        <Plus aria-hidden />
-        {t("tokensCreate")}
-      </Button>
+      {children}
+
+      <ConfirmActionDialog
+        open={revoking !== null}
+        onOpenChange={(open) => {
+          if (!open) setRevoking(null);
+        }}
+        sheetOnMobile
+        title={tp("tokenRevokeTitle", { name: revoking?.name ?? "" })}
+        description={tp("tokenRevokeBody")}
+        confirmLabel={t("tokensRevoke")}
+        busy={revokeBusy}
+        onConfirm={() => revoking && void revoke(revoking)}
+      />
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent
@@ -290,6 +330,29 @@ export function ApiTokensManager({
           </div>
         </DialogContent>
       </Dialog>
-    </div>
+    </SettingsGroup>
+  );
+
+  function lastUsed(tok: ApiToken) {
+    return tok.lastUsedAt
+      ? t("tokensUsedOn", { date: formatDateTime(tok.lastUsedAt, locale) })
+      : tp("tokensNeverUsed");
+  }
+}
+
+/** Neutral scope badge (colour means gain or loss only); write is the ink outline. */
+function ScopeBadge({ scope }: { scope: ApiToken["scope"] }) {
+  const t = useTranslations("Settings");
+  return (
+    <span
+      className={cn(
+        "inline-flex shrink-0 rounded-pill px-2.5 text-micro font-semibold uppercase tracking-label",
+        scope === "write"
+          ? "text-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]"
+          : "text-muted-foreground shadow-[inset_0_0_0_1px_var(--line)]",
+      )}
+    >
+      {scope === "write" ? t("tokensScopeWrite") : t("tokensScopeRead")}
+    </span>
   );
 }

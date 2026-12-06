@@ -8,6 +8,7 @@ import {
   ToggleGroupItem,
 } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
+import { useAutoSave } from "@/lib/use-auto-save";
 import { useThemeMode } from "@/lib/use-theme-mode";
 
 const THEMES = ["light", "dark", "system"] as const;
@@ -17,16 +18,25 @@ function isThemeChoice(v: string | undefined): v is ThemeChoice {
   return THEMES.some((th) => th === v);
 }
 
+const ITEM = "flex-1 px-2 tab:flex-none tab:px-[0.9rem]";
+
+/** Appearance: light, dark or system, stored in this browser; saved at once with Undo. */
 export function ThemeSwitcher() {
   const { theme, setTheme, mounted } = useThemeMode();
   const t = useTranslations("Settings");
+  const auto = useAutoSave<ThemeChoice>({
+    value: isThemeChoice(theme) ? theme : "system",
+    save: async (next) => setTheme(next),
+  });
+  const label = (th: ThemeChoice) =>
+    t.has(`appearanceOptions.${th}`) ? t(`appearanceOptions.${th}`) : t("appearance");
 
   if (!mounted) {
     return (
-      <div role="group" aria-label={t("appearance")} className={cn(SEGMENTED, "w-full")}>
+      <div role="group" aria-label={t("appearance")} className={cn(SEGMENTED, "w-full tab:w-auto")}>
         {THEMES.map((th) => (
-          <div key={th} className={cn(SEGMENT_ITEM, "flex-1 px-2 select-none")}>
-            {t.has(`appearanceOptions.${th}`) ? t(`appearanceOptions.${th}`) : t("appearance")}
+          <div key={th} className={cn(SEGMENT_ITEM, ITEM, "select-none")}>
+            {label(th)}
           </div>
         ))}
       </div>
@@ -35,14 +45,14 @@ export function ThemeSwitcher() {
 
   return (
     <ToggleGroup<ThemeChoice>
-      value={isThemeChoice(theme) ? theme : "system"}
-      onValueChange={setTheme}
+      value={auto.value}
+      onValueChange={(next) => void auto.commit(next)}
       aria-label={t("appearance")}
-      className="w-full"
+      className="w-full tab:w-auto"
     >
       {THEMES.map((th) => (
-        <ToggleGroupItem key={th} value={th} className="flex-1 px-2">
-          {t.has(`appearanceOptions.${th}`) ? t(`appearanceOptions.${th}`) : t("appearance")}
+        <ToggleGroupItem key={th} value={th} className={ITEM}>
+          {label(th)}
         </ToggleGroupItem>
       ))}
     </ToggleGroup>

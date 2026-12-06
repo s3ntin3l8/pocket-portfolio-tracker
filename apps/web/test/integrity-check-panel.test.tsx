@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { IntegrityAbstention, IntegrityFinding, IntegrityReport } from "@portfolio/api-client";
@@ -6,6 +6,7 @@ import {
   IntegrityCheckPanel,
   type IntegrityCheckClient,
 } from "../src/components/integrity-check-panel";
+import { setIntegrityReport } from "../src/components/settings-page/integrity-store";
 import messages from "../messages/en.json";
 import idMessages from "../messages/id.json";
 
@@ -45,6 +46,9 @@ function renderPanel(
 const run = () => fireEvent.click(screen.getByRole("button", { name: m.integrityRun }));
 
 describe("IntegrityCheckPanel", () => {
+  // The report is shared for the session (side row, phone tile): every test starts without one.
+  beforeEach(() => setIntegrityReport(null));
+
   it("shows only the explanation and a run button until it is run", () => {
     const get = vi.fn();
     renderPanel(get);
@@ -242,5 +246,18 @@ describe("IntegrityCheckPanel", () => {
     expect(
       screen.getByText(idMessages.Settings.integrityRule_NW_SUM_PORTFOLIOS),
     ).toBeInTheDocument();
+  });
+
+  it("shares the report with the rest of Settings and starts from it when remounted", async () => {
+    const get = vi.fn(async () => report({ findings: [finding()] }));
+    const first = renderPanel(get);
+    run();
+    await screen.findByText("1 check failed");
+    first.unmount();
+    renderPanel(get);
+    // The last report of the session is shown again without a new run.
+    expect(screen.getByText("1 check failed")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: m.integrityRerun })).toBeEnabled();
+    expect(get).toHaveBeenCalledTimes(1);
   });
 });
