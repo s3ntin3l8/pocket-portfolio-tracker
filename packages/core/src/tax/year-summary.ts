@@ -253,7 +253,8 @@ function foreignByCountry(
     const g = groups.get(r.country) ?? { withheld: ZERO, creditable: ZERO, ids: new Set() };
     g.withheld = g.withheld.plus(D(r.withheld));
     g.creditable = g.creditable.plus(D(r.creditable));
-    if (r.transactionId) g.ids.add(r.transactionId);
+    // Listed iff it adds to the bucket, as `withheld`'s lists are.
+    if (r.transactionId && !D(r.withheld).isZero()) g.ids.add(r.transactionId);
     groups.set(r.country, g);
   }
   // Known countries alphabetically, the unknown bucket (null) last.

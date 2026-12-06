@@ -256,7 +256,8 @@ describe("deTaxYearSummary", () => {
     ]);
     expect(summary.foreignTax.byCountry.map((c) => [c.country, c.transactionIds])).toEqual([
       ["CH", ["f3"]],
-      ["US", ["f1", "f4"]],
+      // f4 withheld nothing: not listed.
+      ["US", ["f1"]],
       [null, ["f2"]],
     ]);
     // Not derivable from the stored data, for any broker.
