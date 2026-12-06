@@ -138,6 +138,8 @@ describe("fee filter", () => {
     expect((await list("&hasFees=true")).json().total).toBe(2);
     expect((await list("&hasFees=1")).json().total).toBe(2);
     expect((await list("&hasFees=false")).json().total).toBe(3);
+    // An empty value is absent, as an empty `year` is.
+    expect((await list("&hasFees=&feeKind=")).json().total).toBe(3);
     const bad = await list("&hasFees=yes");
     expect(bad.statusCode).toBe(400);
     expect(bad.json()).toEqual({ error: "invalid_fee_kind" });

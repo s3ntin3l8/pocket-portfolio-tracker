@@ -40,8 +40,7 @@ export function rowFeeKind(r: TxRow): FeeKind | null {
 export function rowFeeKinds(
   r: Pick<TxRow, "type" | "price" | "fees" | "status" | "loanId" | "savingsPlanId">,
 ): FeeKind[] {
-  // `feeParts` reads only these fields; the rest of a CoreTransaction is irrelevant to it.
-  return feeParts(r as unknown as CoreTransaction).map((p) => p.kind);
+  return feeParts(r).map((p) => p.kind);
 }
 
 /**

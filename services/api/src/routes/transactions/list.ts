@@ -181,12 +181,13 @@ export function parseFeeFilter(q: {
   hasFees?: string;
   feeKind?: string;
 }): FeeFilter | null | "invalid" {
-  if (q.feeKind !== undefined) {
+  // An empty value is absent, as an empty `year` is (a select's empty option).
+  if (q.feeKind !== undefined && q.feeKind !== "") {
     return (FEE_KINDS as readonly string[]).includes(q.feeKind)
       ? { kind: q.feeKind as FeeKind }
       : "invalid";
   }
-  if (q.hasFees === undefined) return null;
+  if (q.hasFees === undefined || q.hasFees === "") return null;
   const v = q.hasFees.toLowerCase();
   if (v === "true" || v === "1") return { kind: null };
   if (v === "false" || v === "0") return null;
@@ -227,6 +228,8 @@ export async function feeFilterCondition(
       return filter.kind === null ? kinds.length > 0 : kinds.includes(filter.kind);
     })
     .map((r) => r.id);
+  // Unbounded: past the driver's bind-parameter limit (~65k ids) the query fails, and this runs
+  // before the derivation cache. Fine for one person's ledger; resolving it in SQL is #1427.
   return ids.length > 0 ? inArray(transactions.id, ids) : sql`false`;
 }
 

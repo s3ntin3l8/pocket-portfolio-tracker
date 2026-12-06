@@ -29,7 +29,13 @@ export const FEES_NOT_INCLUDED = [
 ] as const;
 
 /** The cost parts one transaction carries, in its own currency. */
-export function feeParts(tx: CoreTransaction): { kind: FeeKind; amount: Decimal }[] {
+/** The fields {@link feeParts} reads: a caller may classify a row from just these. */
+export type FeeClassifiable = Pick<
+  CoreTransaction,
+  "type" | "price" | "fees" | "status" | "loanId" | "savingsPlanId"
+>;
+
+export function feeParts(tx: FeeClassifiable): { kind: FeeKind; amount: Decimal }[] {
   const out: { kind: FeeKind; amount: Decimal }[] = [];
   const add = (kind: FeeKind, amount: Decimal) => {
     if (!amount.isZero()) out.push({ kind, amount });
