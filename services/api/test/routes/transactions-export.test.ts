@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
+import { sql } from "drizzle-orm";
 import { instruments, transactions } from "@portfolio/db";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
@@ -225,6 +226,27 @@ describe("transactions CSV export", () => {
       headers: auth(minted.json().token as string),
     });
     expect(res.statusCode).toBe(200);
+  });
+
+  it("rows differing below a millisecond are neither skipped nor repeated across batches", async () => {
+    const micro = await portfolio(owner, "Micro");
+    // 1,200 rows within one millisecond, a microsecond apart: a cursor in JS milliseconds
+    // would lose or repeat them at every batch boundary.
+    await app.db.execute(sql`
+      INSERT INTO transactions (portfolio_id, type, quantity, price, currency, executed_at)
+      SELECT ${micro}::uuid, 'deposit', 0, k + 1, 'EUR',
+             '2025-05-05T10:00:00Z'::timestamptz + make_interval(secs => k / 1000000.0 / 2)
+      FROM generate_series(0, 1199) AS k`);
+    const res = await app.inject({
+      method: "GET",
+      url: `/portfolios/${micro}/transactions/export`,
+      headers: auth(owner),
+    });
+    const amounts = lines(res.body)
+      .slice(1)
+      .map((r) => r.split(",")[11]);
+    expect(amounts).toHaveLength(1_200);
+    expect(new Set(amounts).size).toBe(1_200);
   });
 
   it("streams a large set across batches", async () => {

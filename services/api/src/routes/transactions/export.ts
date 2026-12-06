@@ -41,9 +41,12 @@ function sendCsv(
       .where(
         and(
           ...conditions,
+          // The last row's exact stored timestamp (microseconds), not the JS Date's
+          // milliseconds: rows differing below a millisecond are neither skipped nor repeated
+          // (the JS value only if that row was deleted meanwhile).
           ...(after
             ? [
-                sql`(${transactions.executedAt}, ${transactions.id}) < (${after.executedAt.toISOString()}::timestamptz, ${after.id}::uuid)`,
+                sql`(${transactions.executedAt}, ${transactions.id}) < (COALESCE((SELECT t.executed_at FROM transactions t WHERE t.id = ${after.id}::uuid), ${after.executedAt.toISOString()}::timestamptz), ${after.id}::uuid)`,
               ]
             : []),
         ),
