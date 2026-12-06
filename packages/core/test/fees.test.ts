@@ -102,3 +102,36 @@ describe("feesReport", () => {
     ]);
   });
 });
+
+describe("feesReport for one year", () => {
+  it("flags a currency's missing rate in byCurrency only for that year's rows", () => {
+    // DKK has a rate on 2026-01-10 only; the 2025 DKK row is left out for lack of one.
+    const report = (year: number | null) =>
+      feesReport({
+        currency: "EUR",
+        year,
+        books: [
+          {
+            portfolioId: "p",
+            transactions: [
+              tx({ currency: "DKK", fees: "10", executedAt: new Date("2025-06-01T10:00:00Z") }),
+              tx({ currency: "DKK", fees: "20", executedAt: new Date("2026-01-10T10:00:00Z") }),
+            ],
+          },
+        ],
+        fxOn: (day) => (from) => (from === "DKK" && day === "2026-01-10" ? "0.1" : null),
+      });
+    const y2026 = report(2026);
+    expect(y2026.year).toBe(2026);
+    expect(y2026.byCurrency).toEqual([
+      expect.objectContaining({ currency: "DKK", order: "20", fxMissing: false }),
+    ]);
+    expect(y2026.byPortfolio[0]).toMatchObject({ order: "2", total: "2" });
+    // Lifetime: the 2025 row has no rate, so DKK is flagged.
+    const life = report(null);
+    expect(life.year).toBeNull();
+    expect(life.byCurrency[0]).toMatchObject({ currency: "DKK", order: "30", fxMissing: true });
+    expect(report(2025).byCurrency[0]).toMatchObject({ order: "10", fxMissing: true });
+    expect(report(2025).byPortfolio[0]).toMatchObject({ order: "0" });
+  });
+});

@@ -17,7 +17,7 @@ import { portfolios, transactions, users } from "@portfolio/db";
 import { ACQUISITION_TYPES, FEE_KINDS, INCOME_TYPES, type FeeKind } from "@portfolio/core";
 import { withDerivationCache } from "../../lib/derivation-cache.js";
 import { CONFIRMED_TX_STATUSES } from "../../services/import-policy.js";
-import { rowFeeKind } from "../../services/tx-core.js";
+import { rowFeeKinds } from "../../services/tx-core.js";
 import { parsePagination, cacheKey, ALL_ROWS_CAP } from "../helpers.js";
 import {
   yearRange,
@@ -173,8 +173,9 @@ export function listFilterConditions(f: {
 export type FeeFilter = { kind: FeeKind | null };
 
 /**
- * Parse `hasFees` / `feeKind`. `feeKind` implies `hasFees`. Null when neither is set; `"invalid"`
- * for an unknown kind (a 400, never silently ignored: the caller would page through every row).
+ * Parse `hasFees` / `feeKind`. `feeKind` implies `hasFees`. Null when neither is set (or
+ * `hasFees=false`); `"invalid"` for an unknown kind or a `hasFees` that is not a boolean (a 400,
+ * never silently ignored: the caller would page through every row).
  */
 export function parseFeeFilter(q: {
   hasFees?: string;
@@ -185,17 +186,23 @@ export function parseFeeFilter(q: {
       ? { kind: q.feeKind as FeeKind }
       : "invalid";
   }
-  return q.hasFees === "true" ? { kind: null } : null;
+  if (q.hasFees === undefined) return null;
+  const v = q.hasFees.toLowerCase();
+  if (v === "true" || v === "1") return { kind: null };
+  if (v === "false" || v === "0") return null;
+  return "invalid";
 }
 
 /** Cache-key part of a fee filter. */
 export const feeFilterKey = (f: FeeFilter | null) => (f ? `fees:${f.kind ?? "any"}` : "");
 
 /**
- * The rows within `conditions` that carry a cost (of `filter.kind`), as one id condition. Each
- * row is classified by the fees report's own classifier (`rowFeeKind` → `feeParts`), so the list,
- * its export and `/fees` agree on what a fee row is; SQL only narrows the candidates to rows that
- * can carry one (a non-zero `fees`, or a `fee` row, whose cost is its price).
+ * The rows within `conditions` that carry a cost (any part of `filter.kind`), as one id condition.
+ * Each row is classified by the fees report's own classifier (`feeParts`), so the list, its export
+ * and `/fees` agree on what a fee row is: a row matches a kind when any of its cost parts has it
+ * (a loan `fee` leg with its own `fees` matches both `financing` and `other`), the same parts the
+ * report sums. SQL only narrows the candidates to rows that can carry one (a non-zero `fees`, or a
+ * `fee` row, whose cost is its price) and reads only the columns `feeParts` needs.
  */
 export async function feeFilterCondition(
   app: FastifyInstance,
@@ -203,13 +210,21 @@ export async function feeFilterCondition(
   filter: FeeFilter,
 ): Promise<SQL> {
   const candidates = await app.db
-    .select()
+    .select({
+      id: transactions.id,
+      type: transactions.type,
+      price: transactions.price,
+      fees: transactions.fees,
+      status: transactions.status,
+      loanId: transactions.loanId,
+      savingsPlanId: transactions.savingsPlanId,
+    })
     .from(transactions)
     .where(and(...conditions, or(sql`${transactions.fees} <> 0`, eq(transactions.type, "fee"))));
   const ids = candidates
     .filter((r) => {
-      const kind = rowFeeKind(r);
-      return kind !== null && (filter.kind === null || kind === filter.kind);
+      const kinds = rowFeeKinds(r);
+      return filter.kind === null ? kinds.length > 0 : kinds.includes(filter.kind);
     })
     .map((r) => r.id);
   return ids.length > 0 ? inArray(transactions.id, ids) : sql`false`;

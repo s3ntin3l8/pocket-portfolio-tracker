@@ -32,7 +32,8 @@ stored rows distinguish nothing finer, so there is no separate kind for either.
 `year` in the response names it (null = lifetime, the default). `total`, `traded` and `byYear`
 stay lifetime either way. Invariant: for every year, Σ `byPortfolio` and Σ `byInstrument`, kind
 by kind, equal that year's `byYear` row (both leave out the same rows without an FX rate;
-`byCurrency` is unconverted). Any other `year` value is a 400 `invalid_year`.
+`byCurrency` is unconverted, and its `fxMissing` flag looks only at that year's rows, while the
+top-level `fxMissingCurrencies` stays lifetime, as `total` and `byYear` do). Any other `year` value is a 400 `invalid_year`.
 
 ## Fee kind on each transaction
 
@@ -43,11 +44,18 @@ leg that also books a `fees` of its own has two parts; its `feeKind` is `financi
 shows the kind it will have once confirmed.
 
 The lists and their CSV export (`docs/transactions-export.md`) take `hasFees=true` (rows with any
-cost) or `feeKind=<kind>` (rows of that kind; implies `hasFees`); an unknown kind is a 400
-`invalid_fee_kind`. The filter combines with the other filters, and the list's `total` and
-summary follow it, as they follow `type` or `year`. SQL narrows the candidates (a non-zero `fees`
-or a `fee` row); each candidate is then classified by `feeParts`, so the filter and the report
-never disagree about what a fee row is.
+cost; `1` also works, `false`/`0` is no filter) or `feeKind=<kind>` (implies `hasFees`); an unknown
+kind or a non-boolean `hasFees` is a 400 `invalid_fee_kind`. A row matches a kind when **any** of
+its cost parts has it, so a loan `fee` leg with its own `fees` matches both `financing` and
+`other` (its `feeKind` label is `financing`), exactly the parts the report sums. The filter
+combines with the other filters, and the list's `total` and summary follow it, as they follow
+`type` or `year`. SQL narrows the candidates (a non-zero `fees` or a `fee` row); each candidate is
+then classified by `feeParts` from the columns it reads.
+
+Two differences from the report are the list's own rules, not the classifier's: the list shows
+drafts and archived rows (with their `status`; its summary counts confirmed rows only), which the
+report leaves out; and an invest-only (cash-outside) portfolio's deposits and withdrawals are not
+in its list, so a fee booked on one is counted in the report's `other` but has no list row.
 
 ## Amounts and currencies
 

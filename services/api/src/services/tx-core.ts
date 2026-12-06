@@ -36,6 +36,14 @@ export function rowFeeKind(r: TxRow): FeeKind | null {
   return feeParts(txRowToCore(r))[0]?.kind ?? null;
 }
 
+/** Every cost kind a row carries (its `feeParts`), from the columns the classifier reads. */
+export function rowFeeKinds(
+  r: Pick<TxRow, "type" | "price" | "fees" | "status" | "loanId" | "savingsPlanId">,
+): FeeKind[] {
+  // `feeParts` reads only these fields; the rest of a CoreTransaction is irrelevant to it.
+  return feeParts(r as unknown as CoreTransaction).map((p) => p.kind);
+}
+
 /**
  * Map DB transaction rows to {@link CoreTransaction}, **excluding archived and draft rows
  * by default** — both are ignored in every derivation (cash, holdings, P&L, trades,

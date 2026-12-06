@@ -19,6 +19,7 @@ import {
   type PortfolioParams,
 } from "./shared.js";
 import { buildIncomeStats } from "./income-helpers.js";
+import { rowFeeKind } from "../../services/tx-core.js";
 
 export function registerIncomeRoutes(app: FastifyInstance) {
   app.get<{ Querystring: { holderId?: string; eventsYear?: string } }>(
@@ -180,6 +181,8 @@ export function registerIncomeRoutes(app: FastifyInstance) {
       );
       return rows.map((r) => ({
         ...r,
+        // The same row shape as the transaction lists (docs/fees.md).
+        feeKind: rowFeeKind(r),
         instrument: r.instrumentId ? (meta.get(r.instrumentId) ?? null) : null,
       }));
     },

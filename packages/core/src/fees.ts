@@ -174,6 +174,8 @@ export function feesReport(input: FeesReportInput): FeesReport {
   const instruments = new Map<string | null, Bucket>();
   const currencies = new Map<string, Bucket>();
   const fxMissing = new Set<string>();
+  // `byCurrency`'s flag: only rows inside the breakdown's year (all rows when lifetime).
+  const fxMissingInBreakdown = new Set<string>();
   const year = input.year ?? null;
 
   for (const { portfolioId, transactions } of input.books) {
@@ -200,6 +202,7 @@ export function feesReport(input: FeesReportInput): FeesReport {
       const fx = input.fxOn(toDateKey(tx.executedAt));
       if (!fxAvailable(tx.currency, input.currency, fx)) {
         fxMissing.add(tx.currency);
+        if (inBreakdown) fxMissingInBreakdown.add(tx.currency);
         continue;
       }
       const conv = (v: Decimal) => D(tryConvert(v.toString(), tx.currency, input.currency, fx)!);
@@ -250,7 +253,11 @@ export function feesReport(input: FeesReportInput): FeesReport {
     byCurrency: [...currencies.entries()]
       .filter(([, b]) => FEE_KINDS.some((k) => !b.kinds[k].isZero()))
       .sort(([a], [b]) => a.localeCompare(b))
-      .map(([currency, b]) => ({ currency, ...b.totals(), fxMissing: fxMissing.has(currency) })),
+      .map(([currency, b]) => ({
+        currency,
+        ...b.totals(),
+        fxMissing: fxMissingInBreakdown.has(currency),
+      })),
     notIncluded: [...FEES_NOT_INCLUDED],
   };
 }

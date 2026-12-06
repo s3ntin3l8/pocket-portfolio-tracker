@@ -1413,8 +1413,9 @@ export interface Transaction {
   /** The cicilan loan a `loan_repayment` belongs to, and the schedule installment it settles. */
   loanId?: string | null;
   installmentN?: number | null;
-  /** The cost kind the row carries (the fees report's classifier); null when none. */
-  feeKind: FeeKind | null;
+  /** The cost kind the row carries (the fees report's classifier); null when none. Set by the
+   *  transaction lists and `/income-year`; absent on create/update responses. */
+  feeKind?: FeeKind | null;
   /** Attested reinvestment of a dividend (PMK 18/2021). False unless the user set it. */
   idReinvested?: boolean;
   instrument: InstrumentMeta | null;
