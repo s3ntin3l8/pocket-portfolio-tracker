@@ -36,6 +36,8 @@ function getter(
     income?: unknown;
     history?: unknown;
     insights?: unknown;
+    tax?: unknown;
+    taxSummary?: unknown;
   } = {},
 ) {
   return async (url: string): Promise<unknown> => {
@@ -58,6 +60,8 @@ function getter(
     }
     if (url === "/portfolios/p1/summary") return valuation();
     if (url === "/insights?range=all") return over.insights ?? insights();
+    if (url.startsWith("/networth/tax/summary?year=")) return over.taxSummary ?? [];
+    if (url.startsWith("/networth/tax?year=")) return over.tax ?? [];
     throw new Error(`unexpected ${url}`);
   };
 }
@@ -67,6 +71,24 @@ describe("collectBodies", () => {
     const b = await collectBodies(getter());
     expect(b.portfolios).toHaveLength(1);
     expect(b.networth.netWorth).toBe("100");
+  });
+
+  it("collects /networth/tax and its summary for this year and the last, and names a bad entry", async () => {
+    const urls: string[] = [];
+    const get = getter({ tax: [{ holder: { id: "h1" } }], taxSummary: [{ holder: { id: "h1" } }] });
+    const b = await collectBodies(async (url) => {
+      urls.push(url);
+      return get(url);
+    });
+    expect(b.tax!.map((t) => t.year)).toEqual([2026, 2025]);
+    expect(b.tax![0]!.tax).toHaveLength(1);
+    expect(urls).toContain("/networth/tax/summary?year=2025");
+    await expect(collectBodies(getter({ tax: { not: "an array" } }))).rejects.toThrow(
+      /\/networth\/tax: expected an array/,
+    );
+    await expect(collectBodies(getter({ taxSummary: [{ holder: {} }] }))).rejects.toThrow(
+      /\/networth\/tax\/summary\[0\]\.holder: expected a string "id"/,
+    );
   });
 
   it("names a missing string field and its endpoint", async () => {
