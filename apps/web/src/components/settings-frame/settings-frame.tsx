@@ -55,7 +55,8 @@ export function SettingsSection({
 }: {
   /** The jump target: a pill links to `#id`. */
   id: string;
-  /** Accessible name when the section has no heading of its own. */
+  /** Accessible name, only when no box inside already names it: a section labelled like the
+   *  `BentoBox` it holds is two regions with one name (axe `landmark-unique`). */
   label?: string;
   className?: string;
   children: React.ReactNode;

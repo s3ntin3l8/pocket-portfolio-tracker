@@ -133,7 +133,7 @@ export function SettingsKit({
                 <p className="text-body-sm text-muted-foreground">{t("investingTaxNoteDe")}</p>
               </BentoBox>
             </SettingsSection>
-            <SettingsSection id="preferences" label={t("preferences")}>
+            <SettingsSection id="preferences">
               <BentoBox title={t("preferences")}>
                 <ToggleRow
                   id="kit-shortcuts"
@@ -143,7 +143,7 @@ export function SettingsKit({
                 />
               </BentoBox>
             </SettingsSection>
-            <SettingsSection id="assistant" label={t("assistantLabel")}>
+            <SettingsSection id="assistant">
               <BentoBox title={t("assistantLabel")}>
                 <ToggleRow
                   id="kit-history"
@@ -165,7 +165,7 @@ export function SettingsKit({
                 </Button>
               </BentoBox>
             </SettingsSection>
-            <SettingsSection id="maintenance" label={t("integrityTitle")}>
+            <SettingsSection id="maintenance">
               <BentoBox title={t("integrityTitle")}>
                 <p className="text-body text-muted-foreground">{t("integrityHint")}</p>
                 {/* Enough height that the page scrolls and the last pill is reached at the end. */}
@@ -187,10 +187,10 @@ export function SettingsKit({
       />
 
       {/* The default rule: a 22rem side column from 1200px, stacked under its main box below. */}
-      <SettingsSection id="accounts-style" label={t("portfoliosLink")}>
+      <SettingsSection id="accounts-style">
         <SettingsColumns
           main={
-            <BentoBox title={t("portfoliosLink")}>
+            <BentoBox title={t("account")}>
               <p className="text-body">{t("portfoliosDesc")}</p>
             </BentoBox>
           }
@@ -201,7 +201,7 @@ export function SettingsKit({
           }
         />
         {/* A full-width section: main column's left edge to the side column's right edge. */}
-        <BentoBox title={t("integrityTitle")}>
+        <BentoBox title={t("dataSourcesLabel")}>
           <p className="text-body-sm text-muted-foreground">{t("adminDesc")}</p>
         </BentoBox>
       </SettingsSection>
