@@ -245,7 +245,7 @@ describe("Add and assign dialogs", () => {
     intl(<AddPersonDialog open onOpenChange={onOpenChange} origin="settings" />);
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: " Ada " } });
     fireEvent.click(screen.getByRole("radio", { name: "Child" }));
-    fireEvent.change(screen.getByLabelText("Birth year"), { target: { value: "20x" } });
+    fireEvent.change(screen.getByLabelText("Birth year"), { target: { value: "1899" } });
     expect(screen.getByText("Enter a year between 1900 and 2100.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create person" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Birth year"), { target: { value: "2019" } });
@@ -553,6 +553,10 @@ describe("holder page sections", () => {
     intl(<HolderDeleteLine holder={holders[0]!} depotCount={2} origin={null} />);
     expect(screen.getByText(/Person a's 2 depots and their transactions stay/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Delete Person a" }));
+    // The confirm says it once, briefly; the long line stays on the page.
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "Their depots and transactions stay, without an owner, until you assign one.",
+    );
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(apiMock.deleteAccountHolder).toHaveBeenCalledWith("a"));
     expect(toastMock.done).toHaveBeenCalledWith("Person deleted");

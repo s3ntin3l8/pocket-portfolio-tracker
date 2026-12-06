@@ -15,14 +15,12 @@ import { CURRENCIES } from "@/components/portfolio-form-dialog/constants";
 import { useSaveToast } from "@/components/ui/save-toast";
 import { useApiClient } from "@/lib/api";
 import { KNOWN_BROKERAGES } from "@/lib/brokerages";
-import { withOrigin } from "@/lib/accounts/model";
+import { isValidBirthYear, withOrigin } from "@/lib/accounts/model";
 import { useRouter } from "@/i18n/navigation";
 import { NEW_PERSON, PersonPicker } from "./person-picker";
 
 type Origin = "settings" | null;
 type HolderLite = Pick<AccountHolder, "id" | "name" | "type" | "birthYear">;
-
-const BIRTH_YEAR = /^\d{4}$/;
 
 /**
  * Runs `reset` in the render where `open` turns true, so every opening starts from a clean form
@@ -65,7 +63,7 @@ export function AddPersonDialog({
     setError(null);
   });
 
-  const yearInvalid = type === "child" && birthYear !== "" && !BIRTH_YEAR.test(birthYear);
+  const yearInvalid = type === "child" && birthYear !== "" && !isValidBirthYear(birthYear);
 
   async function create() {
     if (!name.trim() || yearInvalid) return;

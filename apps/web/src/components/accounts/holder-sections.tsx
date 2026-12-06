@@ -17,7 +17,12 @@ import { useSaveToast } from "@/components/ui/save-toast";
 import { useApiClient } from "@/lib/api";
 import { useAutoSave, useAutoSaveField } from "@/lib/use-auto-save";
 import { countryName } from "@/lib/country-name";
-import { withOrigin, type DepotRow, type FsaAllocation } from "@/lib/accounts/model";
+import {
+  isValidBirthYear,
+  withOrigin,
+  type DepotRow,
+  type FsaAllocation,
+} from "@/lib/accounts/model";
 import { cn, formatMoneyWhole } from "@/lib/utils";
 import { useRouter } from "@/i18n/navigation";
 import { ScopeLink as Link } from "@/components/scope-link";
@@ -387,12 +392,7 @@ export function HolderDetailsBox({
   const year = useAutoSaveField({
     value: holder.birthYear != null ? String(holder.birthYear) : "",
     save: (v) => api.updateAccountHolder(holder.id, { birthYear: v.trim() ? Number(v) : null }),
-    validate: (v) => {
-      const s = v.trim();
-      if (!s) return null;
-      const n = Number(s);
-      return /^\d{4}$/.test(s) && n >= 1900 && n <= 2100 ? null : t("birthYearInvalid");
-    },
+    validate: (v) => (!v.trim() || isValidBirthYear(v) ? null : t("birthYearInvalid")),
     onSaved: refresh,
   });
   return (
@@ -458,7 +458,7 @@ export function HolderDeleteLine({
       buttonLabel={t("deletePerson", { name: holder.name })}
       title={th("deleteTitle", { name: holder.name })}
       subject={holder.name}
-      description={line}
+      description={t("deletePersonConfirm")}
       // No refresh here: it would re-render this (now deleted) person's page as a 404 and win
       // over the navigation to Accounts, which renders fresh anyway.
       onDelete={() => api.deleteAccountHolder(holder.id)}

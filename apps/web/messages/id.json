@@ -3287,6 +3287,7 @@
     "holderDetailsTitle": "Detail pemilik",
     "deletePerson": "Hapus {name}",
     "deletePersonLine": "{count, plural, =0 {{name} tidak punya depot.} other {# depot milik {name} beserta transaksinya tetap ada. Depot tersebut tidak punya pemilik sampai Anda menetapkannya; Akun mencantumkannya di Perlu perhatian.}}",
+    "deletePersonConfirm": "Depot dan transaksinya tetap ada, tanpa pemilik, sampai Anda menetapkannya.",
     "personDeleted": "Orang dihapus"
   }
 }

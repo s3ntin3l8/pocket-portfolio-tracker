@@ -5,6 +5,7 @@ import {
   buildAccountsModel,
   depotUpdateState,
   fsaAllocation,
+  isValidBirthYear,
   isFsaEligible,
   withOrigin,
 } from "../src/lib/accounts/model";
@@ -195,6 +196,16 @@ describe("buildAccountsModel", () => {
     expect(id.people.every((p) => p.fsa === null)).toBe(true);
     // Without a /networth total the household is the sum of the valued depots.
     expect(id.householdTotal).toBe("900");
+  });
+});
+
+describe("isValidBirthYear", () => {
+  it("accepts the years the API accepts", () => {
+    expect(isValidBirthYear("2016")).toBe(true);
+    expect(isValidBirthYear(" 1900 ")).toBe(true);
+    expect(isValidBirthYear("1899")).toBe(false);
+    expect(isValidBirthYear("2101")).toBe(false);
+    expect(isValidBirthYear("20x6")).toBe(false);
   });
 });
 

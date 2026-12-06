@@ -272,6 +272,14 @@ export function buildAccountsModel(input: AccountsInput): AccountsModel {
   return { people, unassigned, attention, updates, householdTotal };
 }
 
+/** A birth year the API accepts (`accountHolderInputSchema`: an integer from 1900 to 2100). */
+export function isValidBirthYear(value: string): boolean {
+  const s = value.trim();
+  if (!/^\d{4}$/.test(s)) return false;
+  const n = Number(s);
+  return n >= 1900 && n <= 2100;
+}
+
 /** `?from=settings` is the only origin Accounts knows; anything else means Holdings. */
 export function accountsOrigin(from: string | string[] | undefined | null): "settings" | null {
   return from === "settings" ? "settings" : null;
