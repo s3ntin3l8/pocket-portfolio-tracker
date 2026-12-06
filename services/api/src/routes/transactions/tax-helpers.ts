@@ -496,7 +496,7 @@ export function foreignWithholdingRows(
         country,
         withheld,
         creditable: creditable.toString(),
-        ...(t.id ? { transactionId: t.id } : {}),
+        transactionId: t.id,
       });
     }
   }

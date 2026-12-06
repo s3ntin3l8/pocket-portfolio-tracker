@@ -2092,7 +2092,8 @@ export interface YearIncome {
   /** Withholding on the year's payments plus its tax debits (Vorabpauschale): `total +
    *  taxWithheld` is the income before tax. Optional only for responses that predate it. */
   taxWithheld?: string;
-  /** Of `total`: account interest (no paying instrument), already inside `total`. */
+  /** Of `total`: account interest (no paying instrument), already inside `total`. Optional only
+   *  for responses that predate it, like `taxWithheld`; the year ledger's own copy is required. */
   cashInterest?: string;
 }
 export interface MonthIncome {
