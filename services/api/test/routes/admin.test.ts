@@ -812,6 +812,8 @@ describe("admin provider config", () => {
     expect(userB!.transactionCount).toBe(0);
     expect(userB!.documentCount).toBe(0);
     expect(userB!.storageBytes).toBe(0);
+    // OIDC-seeded users: no local login, and no stored admin flag.
+    expect(userA).toMatchObject({ isAdmin: false, localLogin: false });
 
     await app.db.delete(users).where(eq(users.id, idA));
     await app.db.delete(users).where(eq(users.id, idB));
@@ -1051,6 +1053,17 @@ describe("admin provider config", () => {
       .orderBy(sql`${adminAuditLog.at} desc`)
       .limit(1);
     expect(log[0]?.target).toBe(body.id);
+
+    // The list marks the new account as a local-login user.
+    const list = await app.inject({
+      method: "GET",
+      url: "/admin/users",
+      headers: auth(await token("admin-create-user", [ADMIN_GROUP])),
+    });
+    const listed = (list.json() as { id: string; localLogin: boolean; isAdmin: boolean }[]).find(
+      (u) => u.id === body.id,
+    );
+    expect(listed).toMatchObject({ localLogin: true, isAdmin: false });
 
     await app.db.delete(users).where(eq(users.id, body.id));
   });

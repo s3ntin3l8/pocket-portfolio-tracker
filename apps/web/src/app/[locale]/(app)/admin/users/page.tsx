@@ -1,28 +1,6 @@
-import { getTranslations, setRequestLocale } from "next-intl/server";
-import { AdminUsersTable } from "@/components/admin-users-table";
-import { PageHeader } from "@/components/page-header";
-import { AdminGateFailure } from "@/components/admin-gate-failure";
-import { requireAdmin, loadAdminUsers } from "@/lib/server-api";
+import { AdminRoute } from "@/components/admin/admin-route";
 
-export default async function AdminUsersPage({ params }: { params: Promise<{ locale: string }> }) {
-  const { locale } = await params;
-  setRequestLocale(locale);
-  const t = await getTranslations("Admin");
-
-  const gate = await requireAdmin();
-  if (gate.status !== "ok") return <AdminGateFailure gate={gate} />;
-
-  const result = await loadAdminUsers();
-
-  return (
-    <>
-      <PageHeader title={t("users")} backHref="/admin" />
-      <p className="mb-3 text-body-sm text-muted-foreground">{t("usersHint")}</p>
-      {result.status === "ok" ? (
-        <AdminUsersTable users={result.users} />
-      ) : (
-        <p className="text-body-sm text-muted-foreground">{t("usersUnavailable")}</p>
-      )}
-    </>
-  );
+/** The phone sub-page for this Admin section (from 760px it opens the one page at #users). */
+export default function Page({ params }: { params: Promise<{ locale: string }> }) {
+  return <AdminRoute params={params} section="users" />;
 }

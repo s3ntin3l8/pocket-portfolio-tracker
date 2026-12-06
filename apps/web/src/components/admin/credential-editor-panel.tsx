@@ -2,13 +2,19 @@
 
 import { useCallback, useId, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Eye, EyeOff, Lock } from "lucide-react";
+import { Eye, EyeOff, Lock, Trash2 } from "lucide-react";
+import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
+import { useSaveToast } from "@/components/ui/save-toast";
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useApiCall } from "@/lib/use-api-call";
 
 /**
+ * Every save is confirmed by the save toast ("Key saved" / "Connection saved", no Undo: a key
+ * cannot be put back), and Clear key asks first (a dialog naming the key, a bottom sheet on
+ * phones) before it removes the stored key and shows "Key cleared".
+ *
  * The design's inline expanding credential editor (`Admin Settings.dc.html`) — a card-2
  * inset panel that opens *below* a provider/secret row rather than in a shadcn `Dialog`
  * popup. Value/show/busy/error state is self-contained here (not shared with
@@ -24,6 +30,7 @@ export function CredentialEditorPanel({
   optionalKey,
   hasKey,
   hasCredential,
+  hint,
   onSave,
   onClear,
   onClose,
@@ -41,12 +48,17 @@ export function CredentialEditorPanel({
   /** An API key is already stored (only meaningful with `optionalKey`). */
   hasKey?: boolean;
   hasCredential: boolean;
+  /** The stored key's masked hint ("••••a1b2"), named in the Clear key confirm. */
+  hint?: string | null;
   /** `key` is the optional API key, only passed (non-empty) when `optionalKey` and one was typed. */
   onSave: (value: string, key?: string) => Promise<void>;
   onClear: () => Promise<void>;
   onClose: () => void;
 }) {
   const t = useTranslations("Admin");
+  const tv = useTranslations("AdminView");
+  const toast = useSaveToast();
+  const [confirming, setConfirming] = useState(false);
   const [value, setValue] = useState(initialValue);
   const [key, setKey] = useState("");
   const [showValue, setShowValue] = useState(false);
@@ -58,21 +70,24 @@ export function CredentialEditorPanel({
       const k = optionalKey ? key.trim() : "";
       await (k ? onSave(v, k) : onSave(v));
       onClose();
-    }, [value, key, optionalKey, onSave, onClose]),
+      toast.done(isUrl ? tv("connectionSaved") : tv("keySaved"));
+    }, [value, key, optionalKey, onSave, onClose, toast, isUrl, tv]),
     { fallbackMessage: t("credentialError") },
   );
   const [clearState, clear] = useApiCall(
     useCallback(async () => {
       await onClear();
+      setConfirming(false);
       onClose();
-    }, [onClear, onClose]),
+      toast.done(tv("keyCleared"));
+    }, [onClear, onClose, toast, tv]),
     { fallbackMessage: t("credentialError") },
   );
 
   const inputId = useId();
   const keyId = useId();
   const busy = saveState.busy || clearState.busy;
-  const error = saveState.error ?? clearState.error;
+  const error = saveState.error;
   const trimmed = value.trim();
 
   return (
@@ -140,14 +155,15 @@ export function CredentialEditorPanel({
           </Button>
           <span className="flex-1" />
           {hasCredential && (
-            // Destructive: one click deletes the stored credential, with no confirmation step.
+            // Destructive: asks first (`ConfirmActionDialog` below).
             <Button
               type="button"
-              variant="destructive"
-              onClick={() => void clear()}
+              variant="outline"
+              onClick={() => setConfirming(true)}
               disabled={busy}
             >
-              {clearState.busy ? <Spinner size="sm" /> : t("credentialClear")}
+              <Trash2 aria-hidden />
+              {t("credentialClear")}
             </Button>
           )}
         </div>
@@ -167,6 +183,24 @@ export function CredentialEditorPanel({
           </p>
         )}
       </div>
+      <ConfirmActionDialog
+        open={confirming}
+        onOpenChange={(open) => !clearState.busy && setConfirming(open)}
+        sheetOnMobile
+        variant="destructive"
+        title={tv("clearKeyTitle")}
+        subject={hint ? `${label} · ${hint}` : label}
+        description={tv("clearKeyBody")}
+        confirmLabel={t("credentialClear")}
+        busy={clearState.busy}
+        onConfirm={() => void clear()}
+      >
+        {clearState.error && (
+          <p role="alert" className="text-body-sm text-destructive">
+            {clearState.error}
+          </p>
+        )}
+      </ConfirmActionDialog>
     </div>
   );
 }

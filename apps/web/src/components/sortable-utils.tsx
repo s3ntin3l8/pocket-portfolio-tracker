@@ -24,10 +24,13 @@ export interface SortableHandleProps {
  */
 export function SortableAdminRow({
   id,
+  as: Tag = "div",
   className,
   children,
 }: {
   id: string;
+  /** `li` inside an ordered list. */
+  as?: "div" | "li";
   className?: string;
   children: (args: { handleProps: SortableHandleProps; isDragging: boolean }) => React.ReactNode;
 }) {
@@ -41,12 +44,12 @@ export function SortableAdminRow({
   };
 
   return (
-    <div
+    <Tag
       ref={setNodeRef}
       style={style}
-      className={cn(className, isDragging && "z-10 opacity-90 shadow-lg")}
+      className={cn(className, isDragging && "relative z-10 bg-card opacity-90 shadow-lg")}
     >
       {children({ handleProps: { attrs: attributes, listeners }, isDragging })}
-    </div>
+    </Tag>
   );
 }

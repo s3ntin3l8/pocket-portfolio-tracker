@@ -84,6 +84,13 @@ export function registerUsersRoutes(app: FastifyInstance) {
           name: users.name,
           createdAt: users.createdAt,
           onboardingCompletedAt: users.onboardingCompletedAt,
+          // The stored admin flag. Local-auth users take their admin status from it; an OIDC
+          // user's comes from the IdP group on each request, so this is false for them unless
+          // it was set here.
+          isAdmin: users.isAdmin,
+          // Signs in with a local password (created here or by local setup, or given one).
+          // Set password and the admin switch only apply to these users.
+          localLogin: sql<boolean>`(users.auth_sub like 'local|%' or users.password_hash is not null)`,
           // One scalar subquery per figure. Joining portfolios→transactions, documents
           // and tokens side by side multiplies their row counts per user (a cartesian
           // fan-out that took ~17 s with a few thousand rows) before count(distinct).
@@ -111,6 +118,7 @@ export function registerUsersRoutes(app: FastifyInstance) {
         documentCount: Number(r.documentCount),
         storageBytes: Number(r.storageBytes),
         tokenCount: Number(r.tokenCount),
+        localLogin: Boolean(r.localLogin),
       }));
     },
   );
