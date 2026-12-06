@@ -92,6 +92,9 @@ export interface FeesReport {
   /** Trading costs (`order` + `savingsPlan`) ÷ gross traded; null when nothing was traded. */
   tradingCostShare: string | null;
   byYear: (FeeTotals & { year: number; traded: TradedTotals; tradingCostShare: string | null })[];
+  /** The year `byPortfolio`, `byInstrument` and `byCurrency` cover; null = lifetime. `total`,
+   *  `traded` and `byYear` are lifetime either way. */
+  year: number | null;
   byPortfolio: (FeeTotals & { portfolioId: string })[];
   byInstrument: (FeeTotals & { instrumentId: string | null })[];
   /** The same costs in each transaction currency, unconverted. `fxMissing` currencies have no
@@ -106,6 +109,9 @@ export interface FeesReportInput {
   currency: string;
   /** FX into `currency` as of a UTC day (`YYYY-MM-DD`): each row converts at its own date. */
   fxOn: (day: string) => FxRateFn;
+  /** Narrow the per-depot, per-instrument and per-currency breakdowns to one UTC year; their
+   *  converted figures then sum to that year's `byYear` row. */
+  year?: number | null;
 }
 
 class Bucket {
@@ -168,6 +174,7 @@ export function feesReport(input: FeesReportInput): FeesReport {
   const instruments = new Map<string | null, Bucket>();
   const currencies = new Map<string, Bucket>();
   const fxMissing = new Set<string>();
+  const year = input.year ?? null;
 
   for (const { portfolioId, transactions } of input.books) {
     bucketOf(depots, portfolioId);
@@ -182,8 +189,13 @@ export function feesReport(input: FeesReportInput): FeesReport {
       const parts = feeParts(tx);
       const traded = tradedParts(tx);
       if (parts.length === 0 && (traded === null || traded.amount.isZero())) continue;
-      const native = bucketOf(currencies, tx.currency);
-      for (const p of parts) native.add(p.kind, p.amount);
+      const txYear = tx.executedAt.getUTCFullYear();
+      // Breakdowns cover the requested year only; the totals and `byYear` stay lifetime.
+      const inBreakdown = year === null || txYear === year;
+      if (inBreakdown) {
+        const native = bucketOf(currencies, tx.currency);
+        for (const p of parts) native.add(p.kind, p.amount);
+      }
 
       const fx = input.fxOn(toDateKey(tx.executedAt));
       if (!fxAvailable(tx.currency, input.currency, fx)) {
@@ -191,24 +203,25 @@ export function feesReport(input: FeesReportInput): FeesReport {
         continue;
       }
       const conv = (v: Decimal) => D(tryConvert(v.toString(), tx.currency, input.currency, fx)!);
-      const targets = [
-        all,
-        bucketOf(years, tx.executedAt.getUTCFullYear()),
-        bucketOf(depots, portfolioId),
-        bucketOf(
-          instruments,
-          tx.instrumentId ??
-            (tx.loanId != null ? loanInstrument.get(tx.loanId) : undefined) ??
-            null,
-        ),
-      ];
+      const targets = [all, bucketOf(years, txYear)];
+      if (inBreakdown) {
+        targets.push(
+          bucketOf(depots, portfolioId),
+          bucketOf(
+            instruments,
+            tx.instrumentId ??
+              (tx.loanId != null ? loanInstrument.get(tx.loanId) : undefined) ??
+              null,
+          ),
+        );
+      }
       for (const p of parts) {
         const v = conv(p.amount);
         for (const b of targets) b.add(p.kind, v);
       }
       if (traded) {
         const v = conv(traded.amount);
-        for (const b of [all, bucketOf(years, tx.executedAt.getUTCFullYear())]) {
+        for (const b of [all, bucketOf(years, txYear)]) {
           b[traded.side] = b[traded.side].plus(v);
         }
       }
@@ -228,6 +241,7 @@ export function feesReport(input: FeesReportInput): FeesReport {
         traded: b.traded(),
         tradingCostShare: b.tradingCostShare(),
       })),
+    year,
     byPortfolio: [...depots.entries()].map(([portfolioId, b]) => ({ portfolioId, ...b.totals() })),
     byInstrument: [...instruments.entries()]
       .filter(([, b]) => FEE_KINDS.some((k) => !b.kinds[k].isZero()))

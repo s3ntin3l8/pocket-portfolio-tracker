@@ -949,3 +949,61 @@ describe("exportTransactionsCsv", () => {
     ]);
   });
 });
+
+describe("fee filters and the fees year", () => {
+  it("sends hasFees / feeKind and ?year=", async () => {
+    const urls: string[] = [];
+    const fetchImpl = vi.fn(async (url: string) => {
+      urls.push(url);
+      return {
+        ok: true,
+        status: 200,
+        headers: new Headers(),
+        json: async () => ({ rows: [], total: 0 }),
+        text: async () => "",
+        blob: async () => new Blob([]),
+      } as unknown as Response;
+    });
+    const client = createApiClient({
+      baseUrl: "http://api.test",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+    await client.listNetworthTransactionsPaginated(
+      1,
+      25,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        hasFees: true,
+      },
+    );
+    await client.listTransactionsPaginated(
+      "p1",
+      1,
+      25,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        feeKind: "financing",
+      },
+    );
+    await client.exportTransactionsCsv({ feeKind: "account" });
+    await client.getNetworthFees("h1", 2026).catch(() => undefined);
+    await client.getPortfolioFees("p1", 2025).catch(() => undefined);
+    expect(urls).toEqual([
+      "http://api.test/networth/transactions?page=1&pageSize=25&hasFees=true",
+      "http://api.test/portfolios/p1/transactions?page=1&pageSize=25&feeKind=financing",
+      "http://api.test/networth/transactions/export?feeKind=account",
+      "http://api.test/networth/fees?holderId=h1&year=2026",
+      "http://api.test/portfolios/p1/fees?year=2025",
+    ]);
+  });
+});

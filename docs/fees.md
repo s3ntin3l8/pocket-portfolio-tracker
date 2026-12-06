@@ -1,7 +1,7 @@
 # Fees and costs
 
-`GET /networth/fees?holderId=` (every portfolio, or one account holder's, in the display currency)
-and `GET /portfolios/:id/fees` (one portfolio, in its base currency) report what investing cost,
+`GET /networth/fees?holderId=&year=` (every portfolio, or one account holder's, in the display
+currency) and `GET /portfolios/:id/fees?year=` (one portfolio, in its base currency) report what investing cost,
 derived from the transactions: per year, per depot, per instrument and per transaction currency,
 by kind. `feesReport` (`packages/core/src/fees.ts`) computes it; the response contract is
 `feesResponseSchema` (`packages/schema/src/schema/responses.ts`). Read-only, scoped to the caller.
@@ -21,6 +21,33 @@ by kind. `feesReport` (`packages/core/src/fees.ts`) computes it; the response co
 `byPortfolio` lists every depot in scope, also one that paid nothing (a stable depot list);
 `byInstrument` and `byCurrency` list only what has a cost. `byInstrument` counts a loan's legs on the instrument its buy leg financed (as
 `financingByInstrument` does); rows with no instrument (account fees) are `instrumentId: null`.
+
+**Gold plan fees.** A financed gold plan's admin fee is its loan's `fee` leg, so it is
+`financing`; a custody or account fee is a plain `fee` row with no loan, so it is `account`. The
+stored rows distinguish nothing finer, so there is no separate kind for either.
+
+## One year (`?year=`)
+
+`?year=YYYY` narrows `byPortfolio`, `byInstrument` and `byCurrency` to that UTC calendar year;
+`year` in the response names it (null = lifetime, the default). `total`, `traded` and `byYear`
+stay lifetime either way. Invariant: for every year, Σ `byPortfolio` and Σ `byInstrument`, kind
+by kind, equal that year's `byYear` row (both leave out the same rows without an FX rate;
+`byCurrency` is unconverted). Any other `year` value is a 400 `invalid_year`.
+
+## Fee kind on each transaction
+
+Both paginated transaction lists put `feeKind` on every row: the kind of the first cost part
+`feeParts` gives that row (the same classifier the report sums, through `rowFeeKind` in
+`services/api/src/services/tx-core.ts`), or null when the row carries no cost. Only a loan's `fee`
+leg that also books a `fees` of its own has two parts; its `feeKind` is `financing`. A draft
+shows the kind it will have once confirmed.
+
+The lists and their CSV export (`docs/transactions-export.md`) take `hasFees=true` (rows with any
+cost) or `feeKind=<kind>` (rows of that kind; implies `hasFees`); an unknown kind is a 400
+`invalid_fee_kind`. The filter combines with the other filters, and the list's `total` and
+summary follow it, as they follow `type` or `year`. SQL narrows the candidates (a non-zero `fees`
+or a `fee` row); each candidate is then classified by `feeParts`, so the filter and the report
+never disagree about what a fee row is.
 
 ## Amounts and currencies
 
@@ -51,7 +78,8 @@ Costs that transactions cannot show are listed, never estimated:
 
 ## Integrity
 
-The `fees` golden ledger (`services/api/test/integrity/ledgers/fees.ts`) pins every figure. The
+The `fees` golden ledger (`services/api/test/integrity/ledgers/fees.ts`) pins every figure,
+the one-year breakdowns and each row's `feeKind`, and checks the per-year invariant above. The
 rule `FEES_TRADING_PARITY` (`docs/integrity.md`) checks that `order + savingsPlan` equals the fees
 the transaction summary folds into Invested and Proceeds, for the aggregate and every portfolio.
 
