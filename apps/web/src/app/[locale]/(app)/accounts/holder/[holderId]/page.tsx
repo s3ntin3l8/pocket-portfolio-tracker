@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { DataState } from "@/components/data-state";
+import { FxMissingBanner } from "@/components/fx-missing-banner";
 import { SettingsColumns, SettingsFrame } from "@/components/settings-frame/settings-frame";
 import { AccountsHeader, Monogram } from "@/components/accounts/accounts-header";
 import { holderTypeKey } from "@/components/accounts/format";
@@ -66,6 +67,7 @@ export default async function HolderPage({
         />
       }
     >
+      <FxMissingBanner currencies={data.fxMissingCurrencies} />
       <SettingsColumns
         main={
           <>

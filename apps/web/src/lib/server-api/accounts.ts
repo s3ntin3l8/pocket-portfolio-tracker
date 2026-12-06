@@ -20,7 +20,8 @@ export interface AccountsData {
   fxMissingCurrencies: string[];
   tr: TrConnection | null;
   ibkr: IbkrConnection | null;
-  taxRegime: "DE" | "ID";
+  /** Null when the preferences could not be loaded: the FSA parts are hidden, never guessed. */
+  taxRegime: "DE" | "ID" | null;
 }
 
 export type AccountsResult = AccountsData | DataFailure;
@@ -41,13 +42,15 @@ export async function loadAccounts(): Promise<AccountsResult> {
   } catch (err) {
     return classifyFailure(err);
   }
-  const [netWorth, tr, ibkr, prefs] = await Promise.all([
+  // Preferences first: the valuation uses the saved cost-basis mode, as Holdings does.
+  const prefs = await api.getPreferences().catch(() => null);
+  const costBasis = prefs?.costBasisMode === "total_paid" ? "total_paid" : "purchase_price";
+  const [netWorth, tr, ibkr] = await Promise.all([
     portfolios.length > 0
-      ? getNetWorthCached("purchase_price", undefined, "max").catch(() => null)
+      ? getNetWorthCached(costBasis, undefined, "max").catch(() => null)
       : Promise.resolve(null),
     api.getTrConnection().catch(() => null),
     api.getIbkrConnection().catch(() => null),
-    api.getPreferences().catch(() => null),
   ]);
   return {
     status: "ok",
@@ -59,6 +62,6 @@ export async function loadAccounts(): Promise<AccountsResult> {
     fxMissingCurrencies: netWorth?.fxMissingCurrencies ?? [],
     tr,
     ibkr,
-    taxRegime: prefs?.taxRegime === "ID" ? "ID" : "DE",
+    taxRegime: prefs ? (prefs.taxRegime === "ID" ? "ID" : "DE") : null,
   };
 }

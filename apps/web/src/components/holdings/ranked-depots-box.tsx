@@ -1,5 +1,5 @@
 import { useLocale, useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
+import { ScopeLink } from "@/components/scope-link";
 import { BentoBox } from "@/components/holdings/bento-box";
 import { DepotCode } from "@/components/depot-code";
 import { NestedPositionRows } from "@/components/holdings/ranked-positions";
@@ -56,16 +56,8 @@ export function RankedDepotsBox({
     <BentoBox
       title={t("depotsByValue")}
       aside={
-        <span className="flex items-baseline gap-3 whitespace-nowrap text-body-sm text-muted-foreground">
+        <span className="whitespace-nowrap text-body-sm text-muted-foreground">
           {t("depotCount", { count: depots.length })}
-          {/* A quiet way to the people and depots behind this list (Accounts). */}
-          <Link
-            href="/accounts"
-            aria-label={t("manageDepotsLabel")}
-            className="-my-3 inline-flex min-h-hit items-center rounded-pill px-2 font-medium underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-          >
-            {t("manageDepots")}
-          </Link>
         </span>
       }
       className={className}
@@ -125,6 +117,14 @@ export function RankedDepotsBox({
           );
         })}
       </ol>
+      {/* A quiet way to the people and depots behind this list (Accounts). */}
+      <ScopeLink
+        href="/accounts"
+        aria-label={t("manageDepotsLabel")}
+        className="-mb-2 inline-flex min-h-hit items-center self-start rounded-pill text-body-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        {t("manageDepots")}
+      </ScopeLink>
     </BentoBox>
   );
 }

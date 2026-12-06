@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Plus, Users } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -9,6 +9,7 @@ import { SettingsColumns, SettingsFrame } from "@/components/settings-frame/sett
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/empty-state";
 import { FxMissingBanner } from "@/components/fx-missing-banner";
+import { PortfolioSyncWatcher } from "@/components/portfolio-sync-watcher";
 import type { AccountsModel } from "@/lib/accounts/model";
 import { formatNetWorth } from "@/lib/utils";
 import { AccountsHeader } from "./accounts-header";
@@ -38,6 +39,7 @@ export function AccountsPageView({
   currency,
   fxMissingCurrencies,
   origin,
+  syncing,
 }: {
   model: AccountsModel;
   holders: Pick<AccountHolder, "id" | "name" | "type" | "birthYear">[];
@@ -45,19 +47,30 @@ export function AccountsPageView({
   currency: string | null;
   fxMissingCurrencies: string[];
   origin: "settings" | null;
+  /** A broker sync in flight: the list refreshes when it ends. */
+  syncing?: { tr: boolean; ibkr: boolean };
 }) {
   const t = useTranslations("Accounts");
   const locale = useLocale();
   const params = useSearchParams();
-  const sheet = params.get("sheet");
-  const personParam = params.get("person");
-  const depotParam = params.get("depot");
+  // The open dialog is this component's state, mirrored into the URL (so a link or a reload
+  // draws it); the URL is read once, on arrival.
+  const [open, setOpen] = useState(() => ({
+    sheet: params.get("sheet"),
+    person: params.get("person"),
+    depot: params.get("depot"),
+  }));
+  const { sheet, person: personParam, depot: depotParam } = open;
 
   const openSheet = useCallback<OpenSheet>((next, extra) => {
-    writeSheet({ sheet: next, person: extra?.person ?? null, depot: extra?.depot ?? null });
+    const state = { sheet: next, person: extra?.person ?? null, depot: extra?.depot ?? null };
+    setOpen(state);
+    writeSheet(state);
   }, []);
-  const close = useCallback((open: boolean) => {
-    if (!open) writeSheet({});
+  const close = useCallback((isOpen: boolean) => {
+    if (isOpen) return;
+    setOpen({ sheet: null, person: null, depot: null });
+    writeSheet({});
   }, []);
 
   const depotCount =
@@ -98,6 +111,10 @@ export function AccountsPageView({
       }
     >
       <FxMissingBanner currencies={fxMissingCurrencies} />
+      <PortfolioSyncWatcher
+        trSync={syncing?.tr ? { initialSyncing: true } : undefined}
+        ibkrSync={syncing?.ibkr ? { initialSyncing: true } : undefined}
+      />
       <AttentionStrip items={model.attention} origin={origin} openSheet={openSheet} />
       {holders.length === 0 && depotCount === 0 ? (
         <EmptyState

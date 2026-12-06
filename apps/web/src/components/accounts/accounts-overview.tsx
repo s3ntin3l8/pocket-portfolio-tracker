@@ -14,7 +14,7 @@ import { BentoBox, ShareBar, ShareSwatch } from "@/components/holdings/bento-box
 import { BrokerageIcon } from "@/components/brokerage-icon";
 import { DepotCode } from "@/components/depot-code";
 import { Button } from "@/components/ui/button";
-import { Link } from "@/i18n/navigation";
+import { ScopeLink as Link } from "@/components/scope-link";
 import { countryName } from "@/lib/country-name";
 import {
   withOrigin,

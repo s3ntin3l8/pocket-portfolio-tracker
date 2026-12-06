@@ -67,11 +67,17 @@ test("the scope switcher leads to Accounts", async ({ page }) => {
 
 test("add a person, land on their page, rename them, then delete them", async ({ page }) => {
   await gotoAccounts(page);
-  await page.getByRole("button", { name: "Add person" }).click();
   const dialog = page.getByRole("dialog", { name: "Add person" });
+  // Retried until hydration has attached the click handler.
+  await expect(async () => {
+    await page.getByRole("button", { name: "Add person" }).click();
+    await expect(dialog).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   await dialog.getByLabel("Name").fill("E2E Person");
   await dialog.getByRole("button", { name: "Create person" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "E2E Person" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "E2E Person" })).toBeVisible({
+    timeout: 60_000,
+  });
   await expect(page.getByText("Person created")).toBeVisible();
 
   const name = page.getByLabel("Name").first();

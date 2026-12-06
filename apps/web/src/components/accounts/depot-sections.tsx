@@ -28,7 +28,8 @@ import { deletePortfolioWithCleanup } from "@/lib/delete-portfolio";
 import { KNOWN_BROKERAGES, resolveBrokerage } from "@/lib/brokerages";
 import { countryName } from "@/lib/country-name";
 import { withOrigin, type FsaAllocation } from "@/lib/accounts/model";
-import { Link, useRouter } from "@/i18n/navigation";
+import { useRouter } from "@/i18n/navigation";
+import { ScopeLink as Link } from "@/components/scope-link";
 import { FsaBar, FsaLine } from "./fsa-bar";
 
 type Origin = "settings" | null;

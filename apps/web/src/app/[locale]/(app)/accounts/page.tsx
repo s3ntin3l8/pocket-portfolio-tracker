@@ -32,6 +32,10 @@ export default async function AccountsPage({
       currency={data.displayCurrency}
       fxMissingCurrencies={data.fxMissingCurrencies}
       origin={origin}
+      syncing={{
+        tr: Boolean(data.tr?.syncing && data.tr.status === "connected"),
+        ibkr: Boolean(data.ibkr?.syncing && data.ibkr.status === "connected"),
+      }}
     />
   );
 }

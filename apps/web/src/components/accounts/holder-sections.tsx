@@ -19,7 +19,8 @@ import { useAutoSave, useAutoSaveField } from "@/lib/use-auto-save";
 import { countryName } from "@/lib/country-name";
 import { withOrigin, type DepotRow, type FsaAllocation } from "@/lib/accounts/model";
 import { cn, formatMoneyWhole } from "@/lib/utils";
-import { Link, useRouter } from "@/i18n/navigation";
+import { useRouter } from "@/i18n/navigation";
+import { ScopeLink as Link } from "@/components/scope-link";
 import { FsaBar } from "./fsa-bar";
 import { DeleteLine, FSA_AMOUNT } from "./depot-sections";
 

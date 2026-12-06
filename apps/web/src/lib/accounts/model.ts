@@ -9,8 +9,9 @@ import { trRenewState } from "@/lib/tr-renew";
  *
  * Values come from one unscoped `/networth` (`byPortfolio`, already in the display currency), so
  * a person's total and share are sums of figures the API derived; nothing is valued here. A
- * depot `/networth` has no row for (no FX rate, or the request failed) has `value: null` and is
- * left out of every total, never counted as 0.
+ * depot without a row (the valuation failed) has `value: null` and is left out of every total,
+ * never counted as 0. Holdings without an FX rate are already left out of a depot's value by the
+ * API; the pages say so with `FxMissingBanner` (`fxMissingCurrencies`).
  *
  * FSA has two levels (AGENTS.md): the holder's cap (`accountHolders.taxAllowanceAnnual`, €1,000
  * when unset, as the portfolio form assumed) and each depot's allocation
@@ -101,7 +102,8 @@ export interface AccountsInput {
   householdTotal: string | null;
   tr: TrConnection | null;
   ibkr: IbkrConnection | null;
-  taxRegime?: "DE" | "ID";
+  /** The FSA applies under the German regime only; null (unknown) hides it too. */
+  taxRegime?: "DE" | "ID" | null;
 }
 
 const dec = (v: string | null | undefined) => {

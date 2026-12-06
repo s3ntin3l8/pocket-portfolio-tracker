@@ -7,7 +7,8 @@ import { Check, ChevronDown, ChevronRight, Layers, Users, X } from "lucide-react
 import type { Portfolio, AccountHolder } from "@portfolio/api-client";
 import { BrokerageIcon } from "@/components/brokerage-icon";
 import { BACK_BUTTON_CLASS } from "@/components/back-button";
-import { Link, usePathname, useRouter } from "@/i18n/navigation";
+import { usePathname, useRouter } from "@/i18n/navigation";
+import { ScopeLink } from "@/components/scope-link";
 import { useSearchParams } from "next/navigation";
 import { cn } from "@/lib/utils";
 import {
@@ -324,14 +325,14 @@ export function PortfolioSwitcher({
             </ul>
           </nav>
           <div className="border-t border-line p-2">
-            <Link
+            <ScopeLink
               href="/accounts"
               onClick={() => setOpen(false)}
               className={cn(row, "font-medium")}
             >
               <span className="min-w-0 flex-1 truncate">{t("manage")}</span>
               <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-            </Link>
+            </ScopeLink>
           </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>

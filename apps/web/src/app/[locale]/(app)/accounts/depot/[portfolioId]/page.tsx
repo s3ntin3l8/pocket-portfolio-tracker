@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { DataState } from "@/components/data-state";
+import { FxMissingBanner } from "@/components/fx-missing-banner";
 import { BrokerageIcon } from "@/components/brokerage-icon";
 import { DepotCode } from "@/components/depot-code";
 import { SettingsColumns, SettingsFrame } from "@/components/settings-frame/settings-frame";
@@ -80,6 +81,7 @@ export default async function DepotPage({
         />
       }
     >
+      <FxMissingBanner currencies={data.fxMissingCurrencies} />
       <SettingsColumns
         main={
           <>
