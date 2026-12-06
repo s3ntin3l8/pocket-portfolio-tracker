@@ -182,7 +182,7 @@ export function SignInBox({
         {passwordAvailable && (
           <SettingRow label={t("password")}>
             <Button type="button" variant="outline" size="sm" onClick={() => setPasswordOpen(true)}>
-              {tp("passwordChange")}
+              {tp("changeAction")}
             </Button>
           </SettingRow>
         )}
@@ -224,8 +224,19 @@ export function useDataCheckStatus() {
   const report = useIntegrityReport();
   if (!report) return { title: tp("checksNotRun"), detail: tp("checksNotRunHint"), alert: false };
   const failed = report.findings.length;
+  // An abstention is not a pass: "all clear" only when nothing was skipped, the same rule as the
+  // Maintenance panel's shield (an older API that reports no skips is "no mismatch found").
+  const skipped = report.abstentions?.length;
+  const title =
+    failed > 0
+      ? tp("checksFailed", { count: failed })
+      : skipped === 0
+        ? tp("checksClear")
+        : skipped === undefined
+          ? tp("checksNoMismatch")
+          : tp("checksSkipped", { count: skipped });
   return {
-    title: failed > 0 ? tp("checksFailed", { count: failed }) : tp("checksClear"),
+    title,
     detail: tp("checksCheckedAt", { when: formatDateTime(report.checkedAt, locale) }),
     alert: failed > 0,
   };

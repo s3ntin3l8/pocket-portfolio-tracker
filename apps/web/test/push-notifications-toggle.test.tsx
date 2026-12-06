@@ -11,6 +11,8 @@ const api = {
   testPush: vi.fn(async () => ({ sent: 1 })),
 };
 vi.mock("@/lib/api", () => ({ useApiClient: () => api }));
+const toast = { saved: vi.fn(), failed: vi.fn(), done: vi.fn() };
+vi.mock("@/components/ui/save-toast", () => ({ useSaveToast: () => toast }));
 
 import { PushNotificationsToggle } from "../src/components/settings-sections/push-notifications-toggle";
 
@@ -94,6 +96,8 @@ describe("PushNotificationsToggle", () => {
       keys: { p256dh: "P256", auth: "AUTH" },
     });
     expect(await screen.findByRole("button", { name: /Send a test/ })).toBeTruthy();
+    // Saved at once and confirmed by the toast (no Undo: a permission prompt cannot be replayed).
+    expect(toast.saved).toHaveBeenCalledWith();
   });
 
   it("does not subscribe when the user blocks the permission", async () => {
@@ -122,8 +126,10 @@ describe("PushNotificationsToggle", () => {
     pushManager.getSubscription.mockResolvedValue(subscription);
     renderToggle();
     fireEvent.click(await screen.findByRole("button", { name: /Send a test/ }));
-    // Confirmed by the save toast (the polite region; no Toaster is mounted here).
-    await waitFor(() => expect(api.testPush).toHaveBeenCalled());
+    // Confirmed by the save toast.
+    await waitFor(() =>
+      expect(toast.done).toHaveBeenCalledWith(messages.Settings.notificationsTestSent),
+    );
     expect(screen.queryByText(messages.Settings.notificationsError)).toBeNull();
   });
 });

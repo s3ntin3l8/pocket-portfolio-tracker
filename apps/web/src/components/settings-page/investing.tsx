@@ -253,9 +253,9 @@ export function BenchmarksField({ symbols }: { symbols: BenchmarkSymbolEntry[] }
 
   const add = () => {
     const symbol = draft.trim();
-    if (!symbol) return;
+    // A duplicate or a full list keeps what was typed (nothing is added).
+    if (!symbol || list.some((s) => s.symbol === symbol) || list.length >= MAX_BENCHMARKS) return;
     setDraft("");
-    if (list.some((s) => s.symbol === symbol) || list.length >= MAX_BENCHMARKS) return;
     void auto.commit([
       ...list,
       { symbol, displayName: benchmarkLabel(symbol), displayOrder: list.length },

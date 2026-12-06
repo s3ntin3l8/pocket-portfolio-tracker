@@ -103,7 +103,8 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
   const passwordAvailable = Boolean(process.env.AUTH_LOCAL_SECRET) && me !== null;
   const version = (
     <AppVersion
-      ariaLabel={t("version", { version: APP_VERSION })}
+      // The name starts with the visible "v…" (axe label-content-name-mismatch).
+      ariaLabel={`v${APP_VERSION} · ${tp("releaseNotes")}`}
       className="text-body-sm text-muted-foreground transition-colors hover:text-foreground"
     />
   );

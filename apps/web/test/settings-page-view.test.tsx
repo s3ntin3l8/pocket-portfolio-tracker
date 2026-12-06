@@ -237,7 +237,7 @@ describe("side boxes", () => {
         passwordAvailable={false}
       />,
     );
-    expect(screen.queryByRole("button", { name: P.passwordChange })).toBeNull();
+    expect(screen.queryByRole("button", { name: P.changeAction })).toBeNull();
     const input = screen.getByLabelText(P.loginName);
     fireEvent.change(input, { target: { value: "  " } });
     fireEvent.blur(input);
@@ -256,7 +256,7 @@ describe("side boxes", () => {
     );
     // No name: the email stands in.
     expect(screen.getAllByText("investor@example.com").length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole("button", { name: P.passwordChange }));
+    fireEvent.click(screen.getByRole("button", { name: P.changeAction }));
     fireEvent.click(await screen.findByRole("button", { name: "submit-password" }));
     expect(done).toHaveBeenCalledWith(S.passwordChanged);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -270,6 +270,20 @@ describe("side boxes", () => {
     expect(screen.getByText("Data checks: 2 failed")).toBeInTheDocument();
     act(() => setIntegrityReport(report(0)));
     expect(screen.getByText(P.checksClear)).toBeInTheDocument();
+  });
+
+  it("never calls a run that skipped comparisons all clear", () => {
+    wrap(<DataChecksRow />);
+    const skipped = {
+      ...report(0),
+      abstentions: [{ rule: "R", scope: "networth", reason: "no_fx_rate" }],
+    } as IntegrityReport;
+    act(() => setIntegrityReport(skipped));
+    expect(screen.getByText("Data checks: no mismatch, 1 skipped")).toBeInTheDocument();
+    // An older API that reports no skips: not known to be complete.
+    act(() => setIntegrityReport({ ...report(0), abstentions: undefined }));
+    expect(screen.getByText(P.checksNoMismatch)).toBeInTheDocument();
+    expect(screen.queryByText(P.checksClear)).toBeNull();
   });
 });
 
