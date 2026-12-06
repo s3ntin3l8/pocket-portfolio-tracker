@@ -144,7 +144,7 @@ refusing a price-0 `transfer_in` with 400 `transfer_cost_basis_required` (#818).
 
 - **Change a serializer → change `packages/schema/src/schema/responses.ts` in the same PR.**
   This covers `/networth`, `/portfolios/:id/summary`, both paginated transaction lists,
-  `/networth/tax/summary`, both fees and both years routes. The
+  `/networth/tax/summary`, both fees and both years routes and `/admin/jobs/runs`. The
   web validates against them outside production and turns drift into a 502.
 - Every route scopes queries to `request.user`. Taking an id from params or body without an
   owner filter is a cross-account leak.
