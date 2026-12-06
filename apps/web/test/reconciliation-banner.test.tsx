@@ -115,7 +115,10 @@ describe("reconciliationItem", () => {
       "p9",
     );
     expect(item.title).toBe("Cash doesn't reconcile");
-    expect(item.action).toEqual({ href: "/settings/portfolios/p9", label: "Open connection" });
+    expect(item.action).toEqual({
+      href: "/accounts/depot/p9#connection",
+      label: "Open connection",
+    });
   });
 
   it("offers no link when the target isn't known", () => {

@@ -110,8 +110,12 @@
       "path": "/en/tax?year=2025",
       "tags": ["check", "audit"],
       "steps": [
-        { "click": "tr[aria-expanded=false] >> nth=0" },
-        { "waitFor": "tr[aria-expanded=true]" }
+        {
+          "click": "tr[aria-expanded=false] >> nth=0"
+        },
+        {
+          "waitFor": "tr[aria-expanded=true]"
+        }
       ],
       "target": "section:has-text(\"Realized gains · Abgeltungsteuer\")"
     },
@@ -150,31 +154,51 @@
     {
       "name": "holdings-depot",
       "path": "/en/holdings?scope=p:063ebfed-e376-4a54-9e3f-8d12019f2b95",
-      "steps": [{ "waitFor": "role=region[name=\"Depot total\"]" }],
+      "steps": [
+        {
+          "waitFor": "role=region[name=\"Depot total\"]"
+        }
+      ],
       "tags": ["check", "audit"]
     },
     {
       "name": "holdings-depot-id",
       "path": "/id/holdings?scope=p:063ebfed-e376-4a54-9e3f-8d12019f2b95",
-      "steps": [{ "waitFor": "role=region[name=\"Total depot\"]" }],
+      "steps": [
+        {
+          "waitFor": "role=region[name=\"Total depot\"]"
+        }
+      ],
       "tags": ["check", "audit"]
     },
     {
       "name": "holdings-depot-slim",
       "path": "/en/holdings?scope=p:f626c7e3-b0d1-4458-a6fa-7b39309651ce",
-      "steps": [{ "waitFor": "role=region[name=\"Depot total\"]" }],
+      "steps": [
+        {
+          "waitFor": "role=region[name=\"Depot total\"]"
+        }
+      ],
       "tags": ["check", "audit"]
     },
     {
       "name": "holdings-person",
       "path": "/en/holdings?scope=h:a71f933a-eda9-4af8-ad0a-58d46060b3a3",
-      "steps": [{ "waitFor": "role=region[name=\"Person total\"]" }],
+      "steps": [
+        {
+          "waitFor": "role=region[name=\"Person total\"]"
+        }
+      ],
       "tags": ["check", "audit"]
     },
     {
       "name": "holdings-depot-tr-expired",
       "path": "/en/holdings?scope=p:a9965551-4128-430a-a219-a1bbc59d5e94",
-      "steps": [{ "waitFor": "role=region[name=\"Depot total\"]" }],
+      "steps": [
+        {
+          "waitFor": "role=region[name=\"Depot total\"]"
+        }
+      ],
       "tags": ["check", "audit"]
     },
     {
@@ -277,9 +301,103 @@
       "tags": ["check", "audit"]
     },
     {
-      "name": "settings-portfolios",
-      "path": "/en/settings/portfolios",
+      "name": "accounts",
+      "path": "/en/accounts",
       "tags": ["check", "audit"]
+    },
+    {
+      "name": "accounts-id",
+      "path": "/id/accounts",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "accounts-from-settings",
+      "path": "/en/accounts?from=settings",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "accounts-add-person",
+      "path": "/en/accounts?sheet=add-person",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "role=dialog[name=\"Add person\"]"
+        }
+      ]
+    },
+    {
+      "name": "accounts-add-depot",
+      "path": "/en/accounts?sheet=add-depot",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "role=dialog[name=\"Add depot\"]"
+        }
+      ]
+    },
+    {
+      "name": "accounts-depot",
+      "path": "/en/accounts/depot/a9965551-4128-430a-a219-a1bbc59d5e94",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "accounts-depot-manual",
+      "path": "/en/accounts/depot/b1022d1f-b9c9-400d-a01e-a5eea0bc313b",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "accounts-depot-edit",
+      "path": "/en/accounts/depot/b1022d1f-b9c9-400d-a01e-a5eea0bc313b",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"Edit details\"]"
+        },
+        {
+          "waitFor": "role=button[name=\"Save changes\"]"
+        }
+      ]
+    },
+    {
+      "name": "accounts-depot-delete",
+      "path": "/en/accounts/depot/b1022d1f-b9c9-400d-a01e-a5eea0bc313b",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"Delete portfolio\"]"
+        },
+        {
+          "waitFor": "role=dialog"
+        }
+      ]
+    },
+    {
+      "name": "accounts-holder",
+      "path": "/en/accounts/holder/6920ec80-a8e9-492c-ba9d-dd4db1e7859b",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "accounts-holder-id",
+      "path": "/id/accounts/holder/6920ec80-a8e9-492c-ba9d-dd4db1e7859b",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "accounts-holder-child",
+      "path": "/en/accounts/holder/a71f933a-eda9-4af8-ad0a-58d46060b3a3",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "scope-switcher-open",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=/^Portfolio:/]"
+        },
+        {
+          "waitFor": "role=dialog[name=\"Show\"]"
+        }
+      ]
     },
     {
       "name": "settings-account",
@@ -362,32 +480,8 @@
       "tags": ["check", "audit"]
     },
     {
-      "name": "settings-portfolios-id",
-      "path": "/id/settings/portfolios",
-      "tags": ["check", "audit"]
-    },
-    {
-      "name": "settings-portfolio-edit",
-      "path": "/en/settings/portfolios",
-      "tags": ["check", "audit"],
-      "steps": [
-        { "click": "role=link[name=\"Trade Republic\"] >> nth=0" },
-        { "waitFor": "role=heading[level=1][name=\"Edit portfolio\"]" }
-      ]
-    },
-    {
-      "name": "settings-portfolio-new",
-      "path": "/en/settings/portfolios/new",
-      "tags": ["check", "audit"]
-    },
-    {
-      "name": "settings-holder-new",
-      "path": "/en/settings/portfolios/holder/new",
-      "tags": ["check", "audit"]
-    },
-    {
       "name": "not-found",
-      "path": "/en/settings/portfolios/00000000-0000-4000-8000-000000000000",
+      "path": "/en/accounts/depot/00000000-0000-4000-8000-000000000000",
       "tags": ["check", "audit"]
     },
     {
@@ -408,7 +502,9 @@
         {
           "click": "role=region[name=\"Composition\"] >> role=button[name=/^Show the positions in/] >> nth=0"
         },
-        { "waitFor": "role=region[name=\"Composition\"] >> role=button[name=/^All/]" }
+        {
+          "waitFor": "role=region[name=\"Composition\"] >> role=button[name=/^All/]"
+        }
       ]
     },
     {
@@ -416,8 +512,12 @@
       "path": "/en/insights",
       "tags": ["check", "audit"],
       "steps": [
-        { "click": "role=region[name=\"Rebalancing\"] >> role=button[name=\"Edit\"]" },
-        { "waitFor": "role=button[name=\"Save targets\"]" }
+        {
+          "click": "role=region[name=\"Rebalancing\"] >> role=button[name=\"Edit\"]"
+        },
+        {
+          "waitFor": "role=button[name=\"Save targets\"]"
+        }
       ]
     },
     {
@@ -563,37 +663,61 @@
       "name": "settings-kit",
       "path": "/en/dev/settings-kit",
       "tags": ["check", "audit"],
-      "steps": [{ "waitFor": "[data-settings-frame]" }]
+      "steps": [
+        {
+          "waitFor": "[data-settings-frame]"
+        }
+      ]
     },
     {
       "name": "settings-kit-id",
       "path": "/id/dev/settings-kit",
       "tags": ["check", "audit"],
-      "steps": [{ "waitFor": "[data-settings-frame]" }]
+      "steps": [
+        {
+          "waitFor": "[data-settings-frame]"
+        }
+      ]
     },
     {
       "name": "settings-kit-toast-saved",
       "path": "/en/dev/settings-kit?toast=saved",
       "tags": ["check", "audit"],
-      "steps": [{ "waitFor": "[data-slot=save-toast]" }]
+      "steps": [
+        {
+          "waitFor": "[data-slot=save-toast]"
+        }
+      ]
     },
     {
       "name": "settings-kit-toast-failed",
       "path": "/en/dev/settings-kit?toast=failed",
       "tags": ["check", "audit"],
-      "steps": [{ "waitFor": "[data-slot=save-toast]" }]
+      "steps": [
+        {
+          "waitFor": "[data-slot=save-toast]"
+        }
+      ]
     },
     {
       "name": "settings-kit-confirm",
       "path": "/en/dev/settings-kit?dlg=confirm",
       "tags": ["check", "audit"],
-      "steps": [{ "waitFor": "role=dialog" }]
+      "steps": [
+        {
+          "waitFor": "role=dialog"
+        }
+      ]
     },
     {
       "name": "settings-kit-create",
       "path": "/en/dev/settings-kit?dlg=create",
       "tags": ["check", "audit"],
-      "steps": [{ "waitFor": "role=dialog" }]
+      "steps": [
+        {
+          "waitFor": "role=dialog"
+        }
+      ]
     },
     {
       "name": "settings-assistant-attachments",
@@ -639,8 +763,12 @@
       "path": "/en/transactions",
       "tags": ["check", "audit"],
       "steps": [
-        { "click": "[data-testid=activity-row] >> visible=true >> nth=0" },
-        { "waitFor": "role=dialog" }
+        {
+          "click": "[data-testid=activity-row] >> visible=true >> nth=0"
+        },
+        {
+          "waitFor": "role=dialog"
+        }
       ],
       "viewports": ["phone"]
     },
@@ -649,8 +777,12 @@
       "path": "/id/transactions",
       "tags": ["check", "audit"],
       "steps": [
-        { "click": "[data-testid=activity-row] >> visible=true >> nth=0" },
-        { "waitFor": "role=dialog" }
+        {
+          "click": "[data-testid=activity-row] >> visible=true >> nth=0"
+        },
+        {
+          "waitFor": "role=dialog"
+        }
       ],
       "viewports": ["phone"]
     },

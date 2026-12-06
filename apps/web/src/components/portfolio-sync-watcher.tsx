@@ -15,17 +15,12 @@ const POLL_INTERVAL_MS = 3000;
 const POLL_TIMEOUT_MS = 300_000; // 5 min — same ceiling as runner exportTimeoutMs
 
 /**
- * Headless — no rendered output. Polls a portfolio's TR/IBKR sync status and calls
- * `router.refresh()` once it finishes, so the list's `SYNCING…`/`CONNECTED` status badge
- * (computed server-side in `settings/portfolios/page.tsx`) picks up the new state without
- * a manual reload.
- *
- * Extracted from the old card menu's poll effects (unchanged logic) so the list can keep
- * auto-updating a syncing portfolio's badge now that the card's `⋯` menu — and its "Sync
- * now" trigger — moved into the portfolio edit page (`portfolio-edit-form.tsx`'s connection
- * sections already run their own polling while that page is open; this component covers
- * the *list* view, where no menu/edit-page poller is mounted). No local "syncing" state of
- * its own — it doesn't render anything, so it only needs to know when to stop polling.
+ * Headless — no rendered output. Polls the TR/IBKR sync status while a sync is in flight and
+ * calls `router.refresh()` once it finishes, so the Accounts list (whose rows read the
+ * connection server-side) shows the new state and values without a manual reload; a failed
+ * sync shows the translated error toast. The depot page needs none: its connection sections
+ * poll on their own while it is open. Visible ticks only (`useInterval` pauses on a hidden
+ * tab), up to the same 5 min ceiling as the runner's export timeout.
  */
 export function PortfolioSyncWatcher({
   trSync,

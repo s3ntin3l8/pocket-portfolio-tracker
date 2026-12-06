@@ -28,6 +28,7 @@ export function HouseholdTotalBox({
   subject,
   subline,
   facts,
+  action,
   className,
 }: {
   summary: NetWorth;
@@ -41,6 +42,8 @@ export function HouseholdTotalBox({
   subline?: React.ReactNode;
   /** Label and value rows at the foot of the box (one depot: positions, cash, last sync). */
   facts?: readonly { label: string; value: string }[];
+  /** Right of the heading, e.g. one depot's "Depot settings". */
+  action?: React.ReactNode;
   className?: string;
 }) {
   const t = useTranslations("HoldingsBento");
@@ -57,7 +60,7 @@ export function HouseholdTotalBox({
   const dayTone = toneOf(day);
 
   return (
-    <BentoBox title={title} className={className}>
+    <BentoBox title={title} aside={action} className={className}>
       {subject && (
         <div className="-mt-1 flex min-w-0 items-center gap-2 font-medium">{subject}</div>
       )}

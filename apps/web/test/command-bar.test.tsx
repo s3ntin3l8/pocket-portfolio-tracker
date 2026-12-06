@@ -101,7 +101,7 @@ describe("command bar groups", () => {
       n.tax,
       n.trades,
       n.savings,
-      n.portfolios,
+      n.accounts,
       n.settings,
     ]) {
       expect(within(group).getByText(label)).toBeInTheDocument();

@@ -28,6 +28,12 @@ describe("navActiveKey", () => {
     expect(navActiveKey("/admin")).toBe("admin");
   });
 
+  it("marks no tab on Accounts (it is not a top-nav destination)", () => {
+    expect(navActiveKey("/accounts")).toBe("accounts");
+    expect(navActiveKey("/accounts/depot/p1")).toBe("accounts");
+    expect(frameNavItems(true).map((n) => n.key)).not.toContain("accounts");
+  });
+
   it("falls back to holdings for unknown routes", () => {
     expect(navActiveKey("/nope")).toBe("holdings");
   });

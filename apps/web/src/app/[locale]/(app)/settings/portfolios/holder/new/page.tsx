@@ -1,20 +1,11 @@
-import { getTranslations, setRequestLocale } from "next-intl/server";
-import { PageHeader } from "@/components/page-header";
-import { HolderEditForm } from "@/components/holder-edit-form";
+import { redirect } from "next/navigation";
 
-/**
- * The design's inline "New account holder" page — tapping "Add holder" in Settings →
- * Portfolios & holders opens this, replacing the old create-Sheet flow.
- */
-export default async function NewHolderPage({ params }: { params: Promise<{ locale: string }> }) {
+/** Adding a person is the Add person dialog on Accounts. */
+export default async function NewHolderRedirect({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
   const { locale } = await params;
-  setRequestLocale(locale);
-  const t = await getTranslations("AccountHolders");
-
-  return (
-    <>
-      <PageHeader title={t("createTitle")} backHref="/settings/portfolios" />
-      <HolderEditForm mode="create" />
-    </>
-  );
+  redirect(`/${locale}/accounts?sheet=add-person&from=settings`);
 }

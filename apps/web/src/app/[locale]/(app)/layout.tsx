@@ -13,7 +13,7 @@ import {
   loadAnomalyBadge,
   getRawScope,
 } from "@/lib/server-api";
-import { qualifyingHolders, scopeToCookieValue } from "@/lib/portfolio-selection";
+import { scopeToCookieValue } from "@/lib/portfolio-selection";
 import { getSessionState } from "@/lib/session-token";
 
 // Auth is enforced only once it's configured, so the design-system screens stay
@@ -77,12 +77,9 @@ export default async function AppLayout({
     redirect(`/${locale}/onboarding`);
   }
 
-  // Only surface holders with ≥2 portfolios in the switcher (a 1-portfolio holder
-  // is equivalent to selecting that portfolio directly via the portfolios section).
-  const qualHolders = qualifyingHolders(selection.portfolios, holders).map((h) => ({
-    id: h.id,
-    name: h.name,
-  }));
+  // Every person goes to the switcher (it lists their depots under them); only those with
+  // two depots or more are a scope of their own (`qualifyingHolders`, applied there too).
+  const people = holders.map((h) => ({ id: h.id, name: h.name }));
 
   const serverScope = scopeToCookieValue(await getRawScope());
 
@@ -113,8 +110,9 @@ export default async function AppLayout({
             name: p.name,
             brokerage: p.brokerage,
             accountHolder: p.accountHolder,
+            accountHolderId: p.accountHolderId,
           }))}
-          holders={qualHolders}
+          holders={people}
           selectedId={selection.selectedId}
           selectedHolderId={selection.selectedHolderId}
           serverScope={serverScope}

@@ -64,7 +64,7 @@ export const COMMAND_PAGES: readonly CommandPage[] = [
   // is titled "Realized P&L", so `Nav.trades` carries that name too).
   { href: "/trades", icon: ArrowLeftRight, labelKey: "trades" },
   { href: "/savings", icon: PiggyBank, labelKey: "savings" },
-  { href: "/portfolios", icon: Briefcase, labelKey: "portfolios" },
+  { href: "/accounts", icon: Briefcase, labelKey: "accounts" },
   { href: "/settings", icon: User, labelKey: "settings", chord: "s" },
   { href: "/admin", icon: ShieldCheck, labelKey: "admin", adminOnly: true },
 ];
@@ -91,6 +91,8 @@ export function navActiveKey(pathname: string): string {
   if (under("/insights")) return "insights";
   if (under("/admin")) return "admin";
   if (under("/settings") || under("/portfolios")) return "settings";
+  // Accounts is no top-nav destination: nothing is marked there.
+  if (under("/accounts")) return "accounts";
   return "holdings";
 }
 

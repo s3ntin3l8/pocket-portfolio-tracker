@@ -54,7 +54,8 @@ export default async function SettingsLayout({
     },
     {
       key: "portfolios",
-      href: "/settings/portfolios",
+      // People and depots live on Accounts; Settings links there (one home).
+      href: "/accounts?from=settings",
       icon: <Briefcase />,
       title: t("portfoliosLink"),
       subtitle: t("navPortfoliosCount", {

@@ -1,24 +1,11 @@
-import { getTranslations, setRequestLocale } from "next-intl/server";
-import { PageHeader } from "@/components/page-header";
-import { PortfolioEditForm } from "@/components/portfolio-edit-form";
+import { redirect } from "next/navigation";
 
-/**
- * The design's inline "New portfolio" page — tapping the dashed "New portfolio" tile in
- * Settings → Portfolios & holders opens this, replacing the old create-Sheet flow.
- */
-export default async function NewPortfolioPage({
+/** Creating a depot is the Add depot dialog on Accounts. */
+export default async function NewPortfolioRedirect({
   params,
 }: {
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
-  setRequestLocale(locale);
-  const t = await getTranslations("PortfolioForm");
-
-  return (
-    <>
-      <PageHeader title={t("createTitle")} backHref="/settings/portfolios" />
-      <PortfolioEditForm mode="create" />
-    </>
-  );
+  redirect(`/${locale}/accounts?sheet=add-depot&from=settings`);
 }

@@ -362,6 +362,15 @@ export default async function HoldingsPage({
             </>
           ),
           subline: <DepotOwnerLine depot={depot} />,
+          // One depot's Holdings links to its own settings (Accounts' depot page).
+          action: depot.portfolioId ? (
+            <ScopeLink
+              href={`/accounts/depot/${depot.portfolioId}`}
+              className="-my-2 inline-flex min-h-hit shrink-0 items-center whitespace-nowrap rounded-pill px-3 text-body-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            >
+              {ta("depotSettings")}
+            </ScopeLink>
+          ) : undefined,
           facts: [
             { label: ta("positions"), value: String(depot.positionCount) },
             {

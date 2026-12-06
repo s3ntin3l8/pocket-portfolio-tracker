@@ -2,6 +2,7 @@ import { cache } from "react";
 
 // Barrel re-exports
 export * from "./server-api/account-holders";
+export * from "./server-api/accounts";
 export * from "./server-api/admin";
 export * from "./server-api/connections";
 export * from "./server-api/documents";

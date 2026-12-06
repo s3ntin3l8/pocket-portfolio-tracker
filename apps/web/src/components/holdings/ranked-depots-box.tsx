@@ -1,4 +1,5 @@
 import { useLocale, useTranslations } from "next-intl";
+import { ScopeLink } from "@/components/scope-link";
 import { BentoBox } from "@/components/holdings/bento-box";
 import { DepotCode } from "@/components/depot-code";
 import { NestedPositionRows } from "@/components/holdings/ranked-positions";
@@ -116,6 +117,14 @@ export function RankedDepotsBox({
           );
         })}
       </ol>
+      {/* A quiet way to the people and depots behind this list (Accounts). */}
+      <ScopeLink
+        href="/accounts"
+        aria-label={t("manageDepotsLabel")}
+        className="-mb-2 inline-flex min-h-hit items-center self-start rounded-pill text-body-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        {t("manageDepots")}
+      </ScopeLink>
     </BentoBox>
   );
 }
