@@ -2360,7 +2360,8 @@ describe("auth + portfolios + transactions", () => {
     expect(body.lifetimeTotal).toBe("300000");
     expect(body.ttm).toBe("300000");
     expect(body.byYear).toEqual([
-      { year: "2026", total: "300000", paymentCount: 1, taxWithheld: "0" },
+      // A coupon is an instrument's payment, not cash interest.
+      { year: "2026", total: "300000", paymentCount: 1, taxWithheld: "0", cashInterest: "0" },
     ]);
     // Forecast = TTM dividends (none) + the upcoming coupon (300,000).
     expect(body.forecastNextYear).toBe("300000");
@@ -2667,7 +2668,14 @@ describe("auth + portfolios + transactions", () => {
       expect(body.ttm).toBe("288.76");
       expect(body.lifetimeTotal).toBe("288.76");
       expect(body.byYear).toEqual([
-        { year: "2026", total: "288.76", paymentCount: 4, taxWithheld: "0" },
+        // All three interest rows have no instrument: 20 + 13.04 + 9.00 = 42.04 of cash interest.
+        {
+          year: "2026",
+          total: "288.76",
+          paymentCount: 4,
+          taxWithheld: "0",
+          cashInterest: "42.04",
+        },
       ]);
       // EUR: dividend 246.72 + interest 20 + 13.04; USD: the 10.00 interest, 9.00 in EUR.
       expect(body.byCurrency).toEqual(
