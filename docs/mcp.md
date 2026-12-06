@@ -46,7 +46,7 @@ to confirm (see `docs/assistant.md`).
 The German tax year summary (`GET /networth/tax/summary`, `docs/tax.md` › "Year summary") is **not**
 an MCP tool yet. `get_tax_summary` still returns `/networth/tax` unchanged. The summary is
 built for a printable page and adds per-instrument and per-country rows, so it would make every
-tax answer heavier. Exposing it as its own read tool is tracked in an issue.
+tax answer heavier. Exposing it as its own read tool is tracked in #1411.
 
 ## Skills
 
