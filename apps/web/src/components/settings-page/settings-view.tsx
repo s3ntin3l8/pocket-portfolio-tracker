@@ -80,7 +80,7 @@ export function SettingsView({
     >
       <ShieldCheck aria-hidden />
       <span>{t("adminLink")}</span>
-      {admin.alert && <TriangleAlert aria-hidden />}
+      {admin.alert && <TriangleAlert className="text-destructive" aria-hidden />}
       <ArrowUpRight aria-hidden />
     </Link>
   );

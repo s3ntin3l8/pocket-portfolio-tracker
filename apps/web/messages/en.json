@@ -3414,6 +3414,8 @@
     "legendRunning": "Running",
     "legendFailed": "Failed",
     "jobsTitle": "Jobs",
+    "pillJobsFailed": "{count} failed",
+    "pillJobsLate": "{count} late",
     "jobsColJob": "Job",
     "jobsColSchedule": "Schedule",
     "jobsColLast": "Last run",

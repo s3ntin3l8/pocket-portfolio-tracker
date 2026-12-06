@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import {
@@ -27,6 +28,9 @@ import { PINNED_CHANGE_EVENT, scrollParent } from "@/components/settings-frame/s
 export interface JumpPillItem {
   id: string;
   label: string;
+  /** Marks the pill as needing attention: the alert icon, and this text appended to its
+   *  accessible name ("Jobs, 1 failed"). */
+  alert?: string;
 }
 
 /** The pill look: the segmented switch's ink pill when marked (DESIGN.md Switches). */
@@ -193,10 +197,12 @@ export function JumpPills({
             key={item.id}
             href={`#${item.id}`}
             aria-current={on ? "location" : undefined}
+            aria-label={item.alert ? `${item.label}, ${item.alert}` : undefined}
             onClick={(event) => jump(event, item.id)}
             className={jumpPillClass(on)}
           >
             {item.label}
+            {item.alert && <TriangleAlert className="text-destructive" aria-hidden />}
           </a>
         );
       })}

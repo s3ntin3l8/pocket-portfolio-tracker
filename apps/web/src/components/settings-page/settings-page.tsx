@@ -49,11 +49,8 @@ import {
 } from "@/components/settings-page/parts";
 import { AccountsBox, DataChecksRow, ServerBox, SignInBox } from "@/components/settings-page/side";
 import { SettingsPhoneMenu } from "@/components/settings-page/menu";
-import {
-  SettingsView,
-  type SettingsSectionId,
-  type SettingsSectionView,
-} from "@/components/settings-page/settings-view";
+import { SettingsView, type SettingsSectionView } from "@/components/settings-page/settings-view";
+import { SETTINGS_SECTIONS, type SettingsSectionId } from "@/components/settings-page/sections";
 import {
   accountsSummary,
   serverNeedsAttention,
@@ -116,8 +113,9 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
     />
   );
 
-  const sections: SettingsSectionView[] = [
-    {
+  // Keyed by section, so a section added to SETTINGS_SECTIONS fails to compile until it is built.
+  const byId: Record<SettingsSectionId, SettingsSectionView> = {
+    investing: {
       id: "investing",
       label: t("navInvesting"),
       about: {
@@ -152,7 +150,7 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
         </SectionBox>
       ),
     },
-    {
+    preferences: {
       id: "preferences",
       label: t("preferences"),
       about: {
@@ -196,7 +194,7 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
         </SectionBox>
       ),
     },
-    {
+    assistant: {
       id: "assistant",
       label: tp("assistantTitle"),
       about: {
@@ -224,7 +222,7 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
         </SectionBox>
       ),
     },
-    {
+    maintenance: {
       id: "maintenance",
       label: tp("maintenanceTitle"),
       about: {
@@ -245,7 +243,8 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
         </SectionBox>
       ),
     },
-  ];
+  };
+  const sections = SETTINGS_SECTIONS.map((id) => byId[id]);
 
   const benchmarksLabel = tp("benchmarksCount", { count: benchmarks.length });
   const menu = (

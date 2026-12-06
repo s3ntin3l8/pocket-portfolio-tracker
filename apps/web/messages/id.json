@@ -3414,6 +3414,8 @@
     "legendRunning": "Berjalan",
     "legendFailed": "Gagal",
     "jobsTitle": "Pekerjaan",
+    "pillJobsFailed": "{count} gagal",
+    "pillJobsLate": "{count} terlambat",
     "jobsColJob": "Pekerjaan",
     "jobsColSchedule": "Jadwal",
     "jobsColLast": "Terakhir dijalankan",

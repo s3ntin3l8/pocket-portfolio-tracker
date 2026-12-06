@@ -517,7 +517,7 @@ export function AdminView({
 
   const pills = [
     { id: "overview", label: t("jumpOverview") },
-    { id: "jobs", label: t("jobsTitle") },
+    { id: "jobs", label: t("jobsTitle"), alert: jobsPillAlert(t, jobs) },
     { id: "market", label: t("marketTitle") },
     { id: "ai", label: t("aiTitle") },
     { id: "storage", label: t("storageTitle") },
@@ -583,4 +583,20 @@ export function AdminView({
       </div>
     </SettingsFrame>
   );
+}
+
+/**
+ * The Jobs pill's alert (#1416): failed jobs first, then late ones, then a stopped scheduler;
+ * undefined when nothing is wrong. Appended to the pill's accessible name ("Jobs, 1 failed").
+ */
+export function jobsPillAlert(
+  t: ReturnType<typeof useTranslations<"AdminView">>,
+  jobs: { health: JobHealth[] | null; schedulerAvailable: boolean },
+): string | undefined {
+  if (!jobs.health) return undefined;
+  const summary = summarizeJobs(jobs.health);
+  if (summary.failed > 0) return t("pillJobsFailed", { count: summary.failed });
+  if (summary.late > 0) return t("pillJobsLate", { count: summary.late });
+  if (!jobs.schedulerAvailable) return t("attentionSchedulerOff");
+  return undefined;
 }

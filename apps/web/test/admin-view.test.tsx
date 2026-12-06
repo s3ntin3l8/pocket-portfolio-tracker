@@ -25,7 +25,7 @@ vi.mock("@/i18n/navigation", async (orig) => ({
   useRouter: () => ({ push: vi.fn(), replace: router.replace, back: vi.fn() }),
 }));
 
-import { AdminView } from "../src/components/admin/admin-view";
+import { AdminView, jobsPillAlert } from "../src/components/admin/admin-view";
 import { AttentionStrip } from "../src/components/admin/attention-strip";
 import { JobsTable, JobsTimeline } from "../src/components/admin/jobs";
 import type { JobRuns } from "../src/components/admin/use-job-runs";
@@ -294,6 +294,11 @@ describe("AdminView", () => {
         .getAllByRole("link")
         .map((a) => a.textContent),
     ).toEqual(["Overview", "Jobs", "Market data", "AI", "Storage & database", "Users"]);
+    // A failed job marks the Jobs pill (#1416); the other pills stay plain.
+    expect(within(pills).getByRole("link", { name: /^Jobs, \d+ failed$/ })).toBeInTheDocument();
+    expect(within(pills).getByRole("link", { name: "Market data" })).not.toHaveAttribute(
+      "aria-label",
+    );
     expect(screen.getByRole("region", { name: "Background jobs" })).toBeInTheDocument();
     expect(screen.getAllByText("Receipt GC failed").length).toBeGreaterThan(0);
     // The phone menu links every sub-page.
@@ -406,5 +411,28 @@ describe("AdminView", () => {
     });
     await waitFor(() => expect(screen.queryByText("Queued ✓")).toBeNull(), { timeout: 6_000 });
     expect(screen.getByRole("button", { name: "Run now: Daily snapshot" })).toBeEnabled();
+  });
+});
+
+describe("jobsPillAlert", () => {
+  const t = ((key: string, values?: { count: number }) =>
+    values ? `${key}:${values.count}` : key) as never;
+  const h = (state: "failed" | "late" | "ok") => ({ state }) as never;
+
+  it("names failed jobs first, then late ones, then a stopped scheduler", () => {
+    expect(jobsPillAlert(t, { health: [h("failed"), h("late")], schedulerAvailable: true })).toBe(
+      "pillJobsFailed:1",
+    );
+    expect(jobsPillAlert(t, { health: [h("late"), h("late")], schedulerAvailable: true })).toBe(
+      "pillJobsLate:2",
+    );
+    expect(jobsPillAlert(t, { health: [h("ok")], schedulerAvailable: false })).toBe(
+      "attentionSchedulerOff",
+    );
+  });
+
+  it("is undefined when nothing is wrong or the jobs did not load", () => {
+    expect(jobsPillAlert(t, { health: [h("ok")], schedulerAvailable: true })).toBeUndefined();
+    expect(jobsPillAlert(t, { health: null, schedulerAvailable: false })).toBeUndefined();
   });
 });
