@@ -13,8 +13,8 @@ export function SettingsMenu({
   className,
   children,
 }: {
-  /** Accessible name of the list. */
-  label?: string;
+  /** Accessible name of the list (required: an unnamed second `nav` is ambiguous). */
+  label: string;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -25,24 +25,28 @@ export function SettingsMenu({
   );
 }
 
-export function MenuTile({
-  href,
-  title,
-  value,
-  status,
-  alert = false,
-  className,
-}: {
+type MenuTileProps = {
   href: string;
   title: string;
   /** The tile's main line, e.g. "EUR · English · Dark". */
   value?: React.ReactNode;
-  /** A short status line, e.g. "2 need attention" or "All jobs on time". */
-  status?: React.ReactNode;
-  /** Mark the status line as needing attention (the alert icon, no colour). */
-  alert?: boolean;
   className?: string;
-}) {
+} & (
+  | {
+      /** A short status line, e.g. "2 need attention" or "All jobs on time". */
+      status?: React.ReactNode;
+      alert?: false;
+    }
+  | {
+      /** The alert mark is decorative: the status line says what needs attention, so an
+       *  alert always comes with one. */
+      status: React.ReactNode;
+      /** Mark the status line as needing attention (the alert icon, no colour). */
+      alert: true;
+    }
+);
+
+export function MenuTile({ href, title, value, status, alert = false, className }: MenuTileProps) {
   return (
     <Link
       href={href}

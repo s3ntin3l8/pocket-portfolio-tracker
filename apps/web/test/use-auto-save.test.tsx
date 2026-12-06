@@ -105,7 +105,39 @@ describe("useAutoSave", () => {
     expect(toast.saved).toHaveBeenCalledTimes(1);
   });
 
-  it("an older save that fails late does not roll back over a newer one", async () => {
+  it("sends overlapping saves one after another, in the order they were made", async () => {
+    const toast = mockToast();
+    const first = deferred();
+    const second = deferred();
+    const save = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    const { result } = renderHook(() => useAutoSave({ value: "a", save, toast }), { wrapper });
+    let p1!: Promise<boolean>;
+    let p2!: Promise<boolean>;
+    act(() => {
+      p1 = result.current.commit("b");
+    });
+    act(() => {
+      p2 = result.current.commit("c");
+    });
+    // The control shows the newest value at once, but the second request waits for the first.
+    expect(result.current.value).toBe("c");
+    await act(async () => {});
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save).toHaveBeenLastCalledWith("b");
+    await act(async () => {
+      first.resolve();
+      await p1;
+    });
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenLastCalledWith("c");
+    await act(async () => {
+      second.resolve();
+      await p2;
+    });
+    expect(result.current.value).toBe("c");
+  });
+
+  it("an older save that fails does not roll back over a newer one", async () => {
     const toast = mockToast();
     const first = deferred();
     const second = deferred();
@@ -120,19 +152,20 @@ describe("useAutoSave", () => {
       p2 = result.current.commit("c");
     });
     await act(async () => {
-      second.resolve();
-      await p2;
-    });
-    await act(async () => {
-      first.reject(new Error("late"));
+      first.reject(new Error("500"));
       await p1;
     });
     expect(result.current.value).toBe("c");
     expect(toast.failed).not.toHaveBeenCalled();
+    await act(async () => {
+      second.resolve();
+      await p2;
+    });
+    expect(result.current.value).toBe("c");
     expect(toast.saved).toHaveBeenCalledTimes(1);
   });
 
-  it("an older save that succeeds late shows no toast of its own", async () => {
+  it("an older save that succeeds shows no toast of its own", async () => {
     const toast = mockToast();
     const first = deferred();
     const second = deferred();
@@ -158,32 +191,46 @@ describe("useAutoSave", () => {
     expect(toast.saved).toHaveBeenCalledTimes(1);
   });
 
-  it("two overlapping saves that both fail return to the saved value, in either order", async () => {
-    for (const order of ["older-first", "newer-first"] as const) {
-      const toast = mockToast();
-      const first = deferred();
-      const second = deferred();
-      const save = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-      const { result } = renderHook(() => useAutoSave({ value: false, save, toast }), {
-        wrapper,
-      });
-      let p1!: Promise<boolean>;
-      let p2!: Promise<boolean>;
-      act(() => {
-        p1 = result.current.commit(true);
-      });
-      act(() => {
-        p2 = result.current.commit(false);
-      });
-      const [a, b] = order === "older-first" ? [first, second] : [second, first];
-      await act(async () => {
-        a.reject(new Error("offline"));
-        b.reject(new Error("offline"));
-        await Promise.all([p1, p2]);
-      });
-      expect(result.current.value).toBe(false);
-      expect(toast.failed).toHaveBeenCalledTimes(1);
-    }
+  it("two overlapping saves that both fail return to the saved value", async () => {
+    const toast = mockToast();
+    const save = vi.fn(async () => {
+      throw new Error("offline");
+    });
+    const { result } = renderHook(() => useAutoSave({ value: false, save, toast }), { wrapper });
+    let p1!: Promise<boolean>;
+    let p2!: Promise<boolean>;
+    act(() => {
+      p1 = result.current.commit(true);
+    });
+    act(() => {
+      p2 = result.current.commit(false);
+    });
+    await act(async () => {
+      await Promise.all([p1, p2]);
+    });
+    expect(result.current.value).toBe(false);
+    expect(toast.failed).toHaveBeenCalledTimes(1);
+  });
+
+  it("a failure after an older success rolls back to that success, not further", async () => {
+    const toast = mockToast();
+    const second = deferred();
+    const save = vi.fn().mockResolvedValueOnce(undefined).mockReturnValueOnce(second.promise);
+    const { result } = renderHook(() => useAutoSave({ value: "a", save, toast }), { wrapper });
+    let p1!: Promise<boolean>;
+    let p2!: Promise<boolean>;
+    act(() => {
+      p1 = result.current.commit("b");
+    });
+    act(() => {
+      p2 = result.current.commit("c");
+    });
+    await act(async () => {
+      await p1;
+      second.reject(new Error("500"));
+      await p2;
+    });
+    expect(result.current.value).toBe("b");
   });
 
   it("a failure rolls back to a value that arrived from outside during the save", async () => {
@@ -204,33 +251,6 @@ describe("useAutoSave", () => {
       await p;
     });
     expect(result.current.value).toBe("C");
-  });
-
-  it("an older save that lands after the newest one failed is what the control shows", async () => {
-    const toast = mockToast();
-    const first = deferred();
-    const second = deferred();
-    const save = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-    const { result } = renderHook(() => useAutoSave({ value: "a", save, toast }), { wrapper });
-    let p1!: Promise<boolean>;
-    let p2!: Promise<boolean>;
-    act(() => {
-      p1 = result.current.commit("b");
-    });
-    act(() => {
-      p2 = result.current.commit("c");
-    });
-    await act(async () => {
-      second.reject(new Error("500"));
-      await p2;
-    });
-    expect(result.current.value).toBe("a");
-    await act(async () => {
-      first.resolve();
-      await p1;
-    });
-    expect(result.current.value).toBe("b");
-    expect(toast.saved).not.toHaveBeenCalled();
   });
 
   it("does nothing for an unchanged value", async () => {

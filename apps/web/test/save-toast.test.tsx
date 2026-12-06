@@ -6,8 +6,10 @@ import messages from "../messages/en.json";
 import {
   FAILED_DURATION_MS,
   SAVED_DURATION_MS,
+  SAVE_TOAST_ANNOUNCER_ID,
   SAVE_TOAST_ID,
   SaveToastView,
+  announceAssertive,
   dismissSaveToast,
   pauseIfEngaged,
   pauseSaveToast,
@@ -60,21 +62,40 @@ describe("save toast (rendered)", () => {
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
-  it("a failure is announced assertively and offers Retry", async () => {
+  it("a failure is announced assertively outside the toaster and offers Retry", async () => {
     const api = renderToaster();
     const retry = vi.fn();
     act(() => api().failed(retry));
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toBe("Could not save");
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    const button = await screen.findByRole("button", { name: "Retry" });
+    // The assertive region lives outside sonner's polite region, so it is not read twice.
+    const region = document.getElementById(SAVE_TOAST_ANNOUNCER_ID)!;
+    expect(region.getAttribute("aria-live")).toBe("assertive");
+    expect(region.closest("[aria-live=polite]")).toBeNull();
+    await waitFor(() => expect(region.textContent).toBe("Could not save"));
+    // Inside the toast the text is hidden from the polite region and describes the Retry.
+    const message = document.getElementById(button.getAttribute("aria-describedby")!)!;
+    expect(message.textContent).toBe("Could not save");
+    expect(message.getAttribute("aria-hidden")).toBe("true");
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(button);
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it("success is not an alert (the toaster region announces it politely)", async () => {
+  it("announces the same failure again", async () => {
+    announceAssertive("Could not save");
+    const region = document.getElementById(SAVE_TOAST_ANNOUNCER_ID)!;
+    await waitFor(() => expect(region.textContent).toBe("Could not save"));
+    announceAssertive("Could not save");
+    expect(region.textContent).toBe("");
+    await waitFor(() => expect(region.textContent).toBe("Could not save"));
+    expect(document.querySelectorAll(`#${SAVE_TOAST_ANNOUNCER_ID}`)).toHaveLength(1);
+  });
+
+  it("success is announced only by the toaster's polite region", async () => {
     const api = renderToaster();
     act(() => api().saved());
     await screen.findByText("Saved");
-    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("Saved").getAttribute("aria-hidden")).toBeNull();
     expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 });

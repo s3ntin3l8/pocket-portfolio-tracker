@@ -14,9 +14,11 @@ import { cn } from "@/lib/utils";
  * It renders through the app's one sonner `<Toaster>` (mounted in the `(app)` layout) as a custom
  * toast with a fixed id, so a new save replaces the old toast instead of stacking. The timer is
  * owned here, not by sonner: sonner pauses only on hover, and this toast must also pause while
- * keyboard focus is inside it (the Undo button). sonner's region announces politely; a failure
- * carries its own `role="alert"` so it is announced assertively. sonner already drops its motion
- * under `prefers-reduced-motion`.
+ * keyboard focus is inside it (the Undo button). sonner's region announces a success politely. A
+ * failure is announced assertively from a live region of its own, outside sonner's polite one (a
+ * live region nested in another is read twice); inside the toast its text is hidden from the
+ * polite region and describes the Retry button instead. sonner already drops its motion under
+ * `prefers-reduced-motion`.
  */
 
 export const SAVE_TOAST_ID = "pocket-save-toast";
@@ -111,10 +113,33 @@ export function showSaveToast({
     { id: SAVE_TOAST_ID, duration: Infinity, position: "bottom-center", unstyled: true },
   );
   startTimer(duration);
+  if (tone === "failure") announceAssertive(message);
   // A replacing toast is a new node under a pointer or focus that did not move, so no enter or
   // focus event fires for it: read the state from the DOM once it is drawn.
   if (typeof window !== "undefined") requestAnimationFrame(pauseIfEngaged);
   return seq;
+}
+
+export const SAVE_TOAST_ANNOUNCER_ID = "pocket-save-toast-announcer";
+
+/** Read `text` assertively from a visually hidden live region kept outside sonner's toaster. */
+export function announceAssertive(text: string) {
+  if (typeof document === "undefined") return;
+  let region = document.getElementById(SAVE_TOAST_ANNOUNCER_ID);
+  if (!region) {
+    region = document.createElement("div");
+    region.id = SAVE_TOAST_ANNOUNCER_ID;
+    region.setAttribute("aria-live", "assertive");
+    region.setAttribute("aria-atomic", "true");
+    region.className = "sr-only";
+    document.body.append(region);
+  }
+  // Clear first so the same text ("Could not save" twice) is announced again.
+  region.textContent = "";
+  const target = region;
+  requestAnimationFrame(() => {
+    target.textContent = text;
+  });
 }
 
 /** Pause when the pointer is over the toast or focus is inside it. */
@@ -136,6 +161,7 @@ export function SaveToastView({
   className?: string;
 }) {
   const failed = tone === "failure";
+  const messageId = React.useId();
   const Icon = failed ? TriangleAlert : Check;
   return (
     <div
@@ -156,13 +182,19 @@ export function SaveToastView({
       )}
     >
       <Icon className="size-[18px] shrink-0" strokeWidth={2} aria-hidden />
-      <p role={failed ? "alert" : undefined} className="min-w-0 flex-1 py-2.5 font-medium">
+      {/* A failure is announced by `announceAssertive`; here it only describes the Retry. */}
+      <p
+        id={messageId}
+        aria-hidden={failed || undefined}
+        className="min-w-0 flex-1 py-2.5 font-medium"
+      >
         {message}
       </p>
       {action && (
         <button
           type="button"
           onClick={action.onAction}
+          aria-describedby={failed ? messageId : undefined}
           className="inline-flex min-h-hit min-w-hit shrink-0 cursor-pointer items-center justify-center rounded-pill px-3.5 text-body-sm font-semibold uppercase tracking-label transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {action.label}

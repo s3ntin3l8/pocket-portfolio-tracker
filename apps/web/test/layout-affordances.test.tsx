@@ -195,6 +195,17 @@ describe("Table stickyHeader", () => {
     expect(src("src/app/globals.css")).toContain("--topbar-h:");
   });
 
+  it("keeps toasts clear of the phone bottom bar up to 760px, not just sonner's 600px", () => {
+    const css = src("src/app/globals.css");
+    expect(css).toMatch(/--toast-offset-bottom:\s*24px/);
+    expect(css).toMatch(
+      /@media \(width < 47\.5rem\)\s*\{\s*:root\s*\{\s*--toast-offset-bottom:\s*calc\(env\(safe-area-inset-bottom\) \+ 4\.75rem\)/,
+    );
+    expect(src("src/app/[locale]/(app)/layout.tsx")).toContain(
+      'offset={{ bottom: "var(--toast-offset-bottom)" }}',
+    );
+  });
+
   it("is opted into by the Activity and Trades desktop tables", () => {
     expect(src("src/components/transactions-table/desktop.tsx")).toMatch(/<Table\s+stickyHeader/);
     expect(src("src/components/trades-table.tsx")).toContain("<Table stickyHeader");

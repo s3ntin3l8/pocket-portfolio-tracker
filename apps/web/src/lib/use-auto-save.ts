@@ -9,11 +9,12 @@ import { useSaveToast, type SaveToastApi } from "@/components/ui/save-toast";
  * confirms it with Undo (which sends the previous value). A failed save puts the control back to
  * its previous value and shows "Could not save" with Retry (which sends the attempted value again).
  *
- * Saves can overlap (a fast double toggle). Only the newest one decides what the control shows:
- * an older request that fails later does not roll back over a newer value, and an older one that
- * succeeds later shows no toast of its own. A failure rolls back to the last value the server is
- * known to hold (the newest successful save, or the saved value from outside), never to another
- * save's optimistic value.
+ * Saves can overlap (a fast double toggle). Their requests go out in order, one after another, so
+ * the server ends on what the control shows. Only the newest save decides what the control shows
+ * and toasts: an older one that fails does not roll back over a newer value, and an older one that
+ * succeeds shows no toast of its own. A failure rolls back to the last value the server is known
+ * to hold (the newest successful save, or the saved value from outside), never to another save's
+ * optimistic value.
  */
 export interface AutoSaveOptions<T> {
   /** The saved value (from the server). The control follows it while no save is in flight. */
@@ -62,9 +63,9 @@ export function useAutoSave<T>({
   // from outside, whichever came last. A failure rolls back to it, never to another save's
   // optimistic value.
   const confirmedRef = React.useRef(value);
-  const confirmedSeqRef = React.useRef(0);
-  // Set once the newest save failed and the control shows `confirmedRef`.
-  const settledOnFailureRef = React.useRef(false);
+  // Requests go out one after another, so the server ends on the value the control shows: two
+  // quick changes are never two racing requests that could land in the wrong order.
+  const queueRef = React.useRef<Promise<unknown>>(Promise.resolve());
 
   // Keep the latest callbacks without re-creating `commit` on every render.
   const latest = React.useRef({ save, isEqual, onSaved, toast });
@@ -97,14 +98,14 @@ export function useAutoSave<T>({
     async (next: T, previous: T, kind: CommitKind): Promise<boolean> => {
       const { save: send, toast: t } = latest.current;
       const seq = ++seqRef.current;
-      settledOnFailureRef.current = false;
       show(next);
       setPending((n) => n + 1);
+      const request = queueRef.current.catch(() => {}).then(() => send(next));
+      queueRef.current = request;
       try {
-        await send(next);
+        await request;
       } catch {
         if (seq === seqRef.current) {
-          settledOnFailureRef.current = true;
           show(confirmedRef.current);
           t.failed(() => {
             void runRef.current(next, shownRef.current, "retry");
@@ -114,12 +115,7 @@ export function useAutoSave<T>({
       } finally {
         setPending((n) => n - 1);
       }
-      if (seq > confirmedSeqRef.current) {
-        confirmedSeqRef.current = seq;
-        confirmedRef.current = next;
-        // An older save landed after the newest one failed: the server holds this value now.
-        if (seq !== seqRef.current && settledOnFailureRef.current) show(next);
-      }
+      confirmedRef.current = next;
       if (seq === seqRef.current) {
         latest.current.onSaved?.(next);
         // Undo is itself a save but offers no undo of the undo: the toast just closes.
