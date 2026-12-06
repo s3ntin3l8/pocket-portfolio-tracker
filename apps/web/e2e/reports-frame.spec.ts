@@ -24,7 +24,7 @@ test("phones: no pill row, a back link to the hub and the eyebrow", async ({ pag
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/en/savings");
   await expect(page.getByRole("navigation", { name: "Reports" })).toBeHidden();
-  await expect(page.getByText("Reports", { exact: true }).first()).toBeVisible();
+  await expect(page.locator("#main p", { hasText: /^Reports$/ })).toBeVisible();
   await page.getByRole("link", { name: "Back to Reports" }).click();
   await expect(page).toHaveURL(/\/en\/reports(\?|$)/);
 });
