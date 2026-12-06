@@ -201,14 +201,32 @@ describe("AccountsPageView", () => {
   });
 
   it("opens Add person and Add depot (for a person) through the URL", () => {
-    view();
+    const first = view();
     fireEvent.click(screen.getByRole("button", { name: "Add person" }));
     expect(window.location.search).toBe("?sheet=add-person");
+    expect(screen.getByRole("dialog", { name: "Add person" })).toBeInTheDocument();
+    first.unmount();
+    window.history.replaceState(null, "", "/en/accounts");
+
+    const second = view();
     fireEvent.click(screen.getByRole("button", { name: "Add depot for Kid" }));
     expect(window.location.search).toBe("?sheet=add-depot&person=k");
-    const assign = screen.getAllByRole("button", { name: "Assign" })[0]!;
-    fireEvent.click(assign);
+    expect(screen.getByRole("radio", { name: /Kid/ })).toBeChecked();
+    second.unmount();
+    window.history.replaceState(null, "", "/en/accounts");
+
+    view();
+    fireEvent.click(screen.getAllByRole("button", { name: "Assign" })[0]!);
     expect(window.location.search).toBe("?sheet=assign&depot=4");
+  });
+
+  it("closing a dialog clears it from the URL", () => {
+    searchParams = new URLSearchParams("sheet=add-person");
+    window.history.replaceState(null, "", "/en/accounts?sheet=add-person");
+    view();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(window.location.search).toBe("");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("draws the dialog the URL names", () => {
