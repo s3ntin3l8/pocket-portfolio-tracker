@@ -82,10 +82,14 @@ export function SettingsColumns({
   side,
   sideFrom = "desk",
   sticky = false,
+  sideTwoUp = false,
   className,
 }: {
   main: React.ReactNode;
   side?: React.ReactNode;
+  /** Reports: between 760 and 1199px the side boxes sit two across under the main column (a
+   *  lone box spans both). Only with the default `sideFrom="desk"`. */
+  sideTwoUp?: boolean;
   /** `tab`: the Settings exception, an 18rem side column from 760px (22rem from 1200px). */
   sideFrom?: "desk" | "tab";
   /** Keep the side column in view while it fits below the pinned pill row. */
@@ -106,7 +110,7 @@ export function SettingsColumns({
         {main}
       </div>
       {side && (
-        <SideColumn sticky={sticky} sideFrom={sideFrom}>
+        <SideColumn sticky={sticky} sideFrom={sideFrom} twoUp={sideTwoUp && sideFrom === "desk"}>
           {side}
         </SideColumn>
       )}
@@ -117,10 +121,12 @@ export function SettingsColumns({
 function SideColumn({
   sticky,
   sideFrom,
+  twoUp = false,
   children,
 }: {
   sticky: boolean;
   sideFrom: "desk" | "tab";
+  twoUp?: boolean;
   children: React.ReactNode;
 }) {
   const ref = React.useRef<HTMLDivElement>(null);
@@ -135,6 +141,7 @@ function SideColumn({
       style={{ top: `calc(${PINNED} + 4px)` }}
       className={cn(
         "grid min-w-0 content-start gap-3",
+        twoUp && "tab:max-desk:grid-cols-2 tab:max-desk:[&>*:only-child]:col-span-2",
         sticky &&
           fits &&
           (sideFrom === "tab" ? "tab:sticky tab:self-start" : "desk:sticky desk:self-start"),

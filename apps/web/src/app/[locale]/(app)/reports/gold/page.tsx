@@ -4,7 +4,7 @@ import { DataState } from "@/components/data-state";
 import { FxMissingBanner } from "@/components/fx-missing-banner";
 import { GainFigure } from "@/components/gain-figure";
 import { toneOf } from "@/lib/tone";
-import { PageHeader } from "@/components/page-header";
+import { ReportFrame } from "@/components/reports/frame/report-frame";
 import { GoldHoldingsTable } from "@/components/reports/gold/gold-holdings-table";
 import { GoldPlanCard } from "@/components/reports/gold/gold-plan-card";
 import { BentoBox } from "@/components/holdings/bento-box";
@@ -21,36 +21,30 @@ export default async function GoldReportPage({ params }: { params: Promise<{ loc
 
   const result = await loadGoldReport();
 
-  const heading = (
-    <>
-      <PageHeader backHref="/reports" title={t("title")} subtitle={t("subtitle")} />
-    </>
+  const frame = (children: React.ReactNode) => (
+    <ReportFrame title={t("title")} subtitle={t("subtitle")}>
+      {children}
+    </ReportFrame>
   );
 
   if (result.status !== "ok") {
-    return (
-      <div className="space-y-5">
-        {heading}
-        <DataState
-          status={result.status}
-          retryAfter={retryAfterOf(result)}
-          icon={Gem}
-          empty={{ title: t("emptyTitle"), description: t("emptyBody") }}
-        />
-      </div>
+    return frame(
+      <DataState
+        status={result.status}
+        retryAfter={retryAfterOf(result)}
+        icon={Gem}
+        empty={{ title: t("emptyTitle"), description: t("emptyBody") }}
+      />,
     );
   }
 
   if (result.data.holdings.length === 0 && result.data.plans.length === 0) {
-    return (
-      <div className="space-y-5">
-        {heading}
-        <DataState
-          status="empty"
-          icon={Gem}
-          empty={{ title: t("emptyTitle"), description: t("emptyBody") }}
-        />
-      </div>
+    return frame(
+      <DataState
+        status="empty"
+        icon={Gem}
+        empty={{ title: t("emptyTitle"), description: t("emptyBody") }}
+      />,
     );
   }
 
@@ -67,9 +61,8 @@ export default async function GoldReportPage({ params }: { params: Promise<{ loc
     .join(" · ");
   const nameByInstrument = new Map(data.holdings.map((h) => [h.instrumentId, h.name]));
 
-  return (
-    <div className="space-y-3">
-      {heading}
+  return frame(
+    <>
       <FxMissingBanner currencies={collectFxMissing(data)} />
 
       <div className="grid gap-3 @3xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)] @3xl:items-start">
@@ -148,6 +141,6 @@ export default async function GoldReportPage({ params }: { params: Promise<{ loc
           </div>
         </section>
       )}
-    </div>
+    </>,
   );
 }

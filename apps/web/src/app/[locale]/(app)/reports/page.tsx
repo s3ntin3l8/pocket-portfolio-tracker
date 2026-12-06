@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { PageHeader } from "@/components/page-header";
+import { ReportFrame } from "@/components/reports/frame/report-frame";
 import { ReportCardSkeleton } from "@/components/reports/report-card-skeleton";
 import { ReportsBox } from "@/components/reports/report-card";
 import {
@@ -39,9 +39,7 @@ export default async function ReportsPage({ params }: { params: Promise<{ locale
   );
 
   return (
-    <div className="space-y-3">
-      <PageHeader title={t("title")} />
-
+    <ReportFrame title={t("title")}>
       <Suspense fallback={null}>
         <ReportsStatus />
       </Suspense>
@@ -54,6 +52,6 @@ export default async function ReportsPage({ params }: { params: Promise<{ locale
         {card(<GoldCard locale={locale} />)}
         {card(<DocumentsCard />)}
       </ReportsBox>
-    </div>
+    </ReportFrame>
   );
 }

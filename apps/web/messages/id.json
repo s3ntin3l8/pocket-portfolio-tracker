@@ -3658,5 +3658,22 @@
         "description": "Mencari portofolio yang riwayat nilainya belum mencapai awal dan mengisinya ulang. Idempoten — hampir tidak melakukan apa pun setelah semua portofolio pulih."
       }
     }
+  },
+  "ReportFrame": {
+    "navLabel": "Laporan",
+    "eyebrow": "Laporan",
+    "eyebrowSub": "Laporan · {parent}",
+    "back": "Kembali ke Laporan",
+    "pills": {
+      "overview": "Ringkasan",
+      "income": "Pendapatan",
+      "trades": "P&L Terwujud",
+      "costs": "Biaya",
+      "savings": "Tabungan",
+      "tax": "Pajak",
+      "gold": "Emas",
+      "documents": "Dokumen"
+    },
+    "detailClose": "Tutup detail"
   }
 }

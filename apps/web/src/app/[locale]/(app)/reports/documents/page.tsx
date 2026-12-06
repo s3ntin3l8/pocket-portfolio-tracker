@@ -1,5 +1,5 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { PageHeader } from "@/components/page-header";
+import { ReportFrame } from "@/components/reports/frame/report-frame";
 import { TaxReportsInbox } from "@/components/tax-reports-inbox";
 import { loadDocuments, resolveInboxScope } from "@/lib/server-api";
 import { listPortfoliosCached } from "@/lib/server-api/_shared";
@@ -37,8 +37,7 @@ export default async function TaxReportsPage({ params }: { params: Promise<{ loc
   const initialPortfolioId = scope.portfolios[0]?.id ?? "";
 
   return (
-    <div className="space-y-6">
-      <PageHeader backHref="/reports" title={t("title")} subtitle={t("headerSubtitle")} />
+    <ReportFrame title={t("title")} subtitle={t("headerSubtitle")}>
       <TaxReportsInbox
         initialDocuments={documents}
         portfolios={portfolios}
@@ -46,6 +45,6 @@ export default async function TaxReportsPage({ params }: { params: Promise<{ loc
         scopedPortfolioIds={scope.portfolioIds}
         codedPortfolios={codedPortfolios}
       />
-    </div>
+    </ReportFrame>
   );
 }

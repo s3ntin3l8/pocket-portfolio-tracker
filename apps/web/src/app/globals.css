@@ -422,6 +422,21 @@
   --animate-pop-out: pop-out 110ms ease-in forwards;
   --animate-page-in: page-in 220ms var(--ease-out-quint);
   --animate-page-out: page-out 140ms ease-in forwards;
+  /* The side panel (`DialogContent placement="side"`, report details) slides in from the
+     right edge. `translate` only, as above. */
+  --animate-drawer-in: drawer-in 220ms var(--ease-out-quint);
+  --animate-drawer-out: drawer-out 160ms ease-in forwards;
+}
+
+@keyframes drawer-in {
+  from {
+    translate: 100% 0;
+  }
+}
+@keyframes drawer-out {
+  to {
+    translate: 100% 0;
+  }
 }
 
 @keyframes fade-in {
@@ -465,6 +480,8 @@
     --animate-pop-out: none;
     --animate-page-in: none;
     --animate-page-out: none;
+    --animate-drawer-in: none;
+    --animate-drawer-out: none;
   }
 }
 

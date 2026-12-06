@@ -1,3 +1,5 @@
+import { getTranslations } from "next-intl/server";
+import { ReportFrame } from "@/components/reports/frame/report-frame";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -6,13 +8,10 @@ import {
   IncomeStatsSkeleton,
 } from "@/components/income/income-skeletons";
 
-export default function Loading() {
+export default async function Loading() {
+  const t = await getTranslations("Income");
   return (
-    <div className="space-y-5">
-      <div className="space-y-1">
-        <Skeleton className="h-7 w-1/3" />
-        <Skeleton className="h-4 w-2/3" />
-      </div>
+    <ReportFrame title={t("title")} subtitle={t("subtitle")}>
       <div className="grid grid-cols-1 gap-3 @xl:grid-cols-[1fr_320px] @xl:items-start">
         <div className="space-y-3">
           <IncomeCardSkeleton />
@@ -34,6 +33,6 @@ export default function Loading() {
         </div>
         <IncomeStatsSkeleton />
       </div>
-    </div>
+    </ReportFrame>
   );
 }

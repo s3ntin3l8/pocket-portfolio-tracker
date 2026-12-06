@@ -3658,5 +3658,22 @@
         "description": "Find portfolios whose value-over-time history doesn't reach back to inception and backfill them. Idempotent — near-no-op once all portfolios are healed."
       }
     }
+  },
+  "ReportFrame": {
+    "navLabel": "Reports",
+    "eyebrow": "Reports",
+    "eyebrowSub": "Reports · {parent}",
+    "back": "Back to Reports",
+    "pills": {
+      "overview": "Overview",
+      "income": "Income",
+      "trades": "Realized P&L",
+      "costs": "Costs",
+      "savings": "Savings",
+      "tax": "Tax",
+      "gold": "Gold",
+      "documents": "Documents"
+    },
+    "detailClose": "Close details"
   }
 }
