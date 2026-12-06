@@ -454,6 +454,51 @@ export const taxYearSummaryEntrySchema = z.discriminatedUnion("regime", [
 /** `GET /networth/tax/summary?year=&holderId=`. */
 export const taxYearSummaryResponseSchema = z.array(taxYearSummaryEntrySchema);
 
+const feeTotalsShape = {
+  order: decimalOut,
+  savingsPlan: decimalOut,
+  account: decimalOut,
+  financing: decimalOut,
+  other: decimalOut,
+  total: decimalOut,
+};
+const tradedTotalsSchema = z.looseObject({
+  buys: decimalOut,
+  sells: decimalOut,
+  total: decimalOut,
+});
+
+/** `GET /networth/fees` and `GET /portfolios/:id/fees` (docs/fees.md). Amounts in `currency`
+ *  except `byCurrency`, which is in each transaction currency, unconverted. */
+export const feesResponseSchema = z.looseObject({
+  currency: z.string(),
+  total: z.looseObject(feeTotalsShape),
+  traded: tradedTotalsSchema,
+  tradingCostShare: decimalOutNullable,
+  byYear: z.array(
+    z.looseObject({
+      year: z.number().int(),
+      ...feeTotalsShape,
+      traded: tradedTotalsSchema,
+      tradingCostShare: decimalOutNullable,
+    }),
+  ),
+  byPortfolio: z.array(z.looseObject({ portfolioId: z.string(), ...feeTotalsShape })),
+  byInstrument: z.array(z.looseObject({ instrumentId: z.string().nullable(), ...feeTotalsShape })),
+  byCurrency: z.array(
+    z.looseObject({ currency: z.string(), fxMissing: z.boolean(), ...feeTotalsShape }),
+  ),
+  notIncluded: z.array(
+    z.enum([
+      "fund_ongoing_charges",
+      "bid_ask_spread",
+      "fx_conversion_markup",
+      "costs_inside_the_price",
+    ]),
+  ),
+  fxMissingCurrencies: z.array(z.string()),
+});
+
 export type NetWorthResponse = z.infer<typeof netWorthResponseSchema>;
 export type NetWorthPortfolioResponse = z.infer<typeof netWorthPortfolioResponseSchema>;
 export type PortfolioSummaryResponse = z.infer<typeof portfolioSummaryResponseSchema>;
@@ -465,3 +510,4 @@ export type PaginatedNetworthTransactionsResponse = z.infer<
 export type TaxYearSummary = z.infer<typeof taxYearSummarySchema>;
 export type TaxYearSummaryEntry = z.infer<typeof taxYearSummaryEntrySchema>;
 export type TaxYearSummaryResponse = z.infer<typeof taxYearSummaryResponseSchema>;
+export type FeesResponse = z.infer<typeof feesResponseSchema>;

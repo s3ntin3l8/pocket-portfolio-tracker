@@ -28,6 +28,7 @@ import type {
 import {
   netWorthResponseSchema,
   taxYearSummaryResponseSchema,
+  feesResponseSchema,
   portfolioSummaryResponseSchema,
   paginatedTransactionsResponseSchema,
   paginatedNetworthTransactionsResponseSchema,
@@ -861,6 +862,50 @@ export type TaxYearSummaryEntry =
       summaryUnavailable: "regime_not_de";
       fxMissingCurrencies: string[];
     };
+
+/** Costs of one kind (docs/fees.md), decimal strings. Tax is not a cost here. */
+export interface FeeTotals {
+  /** Fees on buys and sells. */
+  order: string;
+  /** Fees on savings-plan executions (`savings_plan` rows, or buys linked to a plan). */
+  savingsPlan: string;
+  /** Standalone `fee` rows that are not loan legs (custody, account). */
+  account: string;
+  /** Loan financing: admin/discount fee legs and the margin in each repayment. */
+  financing: string;
+  /** Fees booked on any other row (a dividend, a deposit, a transfer). */
+  other: string;
+  total: string;
+}
+
+export interface TradedTotals {
+  buys: string;
+  sells: string;
+  total: string;
+}
+
+/** Response from GET /networth/fees and GET /portfolios/:id/fees. */
+export interface FeesReport {
+  /** Currency of every amount except `byCurrency`'s. */
+  currency: string;
+  total: FeeTotals;
+  /** Gross amount traded (quantity × price, fees excluded). */
+  traded: TradedTotals;
+  /** (order + savingsPlan) ÷ traded.total, a fraction; null when nothing was traded. */
+  tradingCostShare: string | null;
+  byYear: (FeeTotals & { year: number; traded: TradedTotals; tradingCostShare: string | null })[];
+  byPortfolio: (FeeTotals & { portfolioId: string })[];
+  /** A loan's legs count on the instrument it financed; null = no instrument (account fees). */
+  byInstrument: (FeeTotals & { instrumentId: string | null })[];
+  /** The same costs in each transaction currency, unconverted; `fxMissing` = left out (partly)
+   *  of the converted figures for lack of a rate. */
+  byCurrency: (FeeTotals & { currency: string; fxMissing: boolean })[];
+  /** Costs transactions cannot show, never estimated. */
+  notIncluded: (
+    "fund_ongoing_charges" | "bid_ask_spread" | "fx_conversion_markup" | "costs_inside_the_price"
+  )[];
+  fxMissingCurrencies: string[];
+}
 
 export interface Portfolio {
   id: string;
@@ -3836,6 +3881,19 @@ export function createApiClient(config: ApiClientConfig) {
         `/portfolios/${portfolioId}/tax${qs ? `?${qs}` : ""}`,
       );
     },
+
+    /** Costs across all portfolios (or one holder's), in the display currency (docs/fees.md). */
+    getNetworthFees: (holderId?: string) =>
+      request<FeesReport>(
+        "GET",
+        `/networth/fees${holderId ? `?holderId=${encodeURIComponent(holderId)}` : ""}`,
+      ).then((d) => validated(feesResponseSchema, "/networth/fees", d)),
+
+    /** Costs of one portfolio, in its base currency (docs/fees.md). */
+    getPortfolioFees: (portfolioId: string) =>
+      request<FeesReport>("GET", `/portfolios/${portfolioId}/fees`).then((d) =>
+        validated(feesResponseSchema, "/portfolios/:id/fees", d),
+      ),
 
     /**
      * Aggregated German tax summary across all of the user's portfolios, grouped by

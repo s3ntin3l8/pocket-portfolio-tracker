@@ -57,6 +57,7 @@ export {
   liabilityBalances,
   totalLiabilities,
   financingByInstrument,
+  financingCost,
 } from "./loans.js";
 export {
   summarizeGoldPlan,
@@ -325,3 +326,14 @@ export {
   isShareReceiptType,
   isTransferType,
 } from "./categorization.js";
+export {
+  feesReport,
+  feeParts,
+  FEE_KINDS,
+  FEES_NOT_INCLUDED,
+  type FeeKind,
+  type FeeTotals,
+  type FeesReport,
+  type FeesReportInput,
+  type TradedTotals,
+} from "./fees.js";

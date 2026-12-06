@@ -175,6 +175,34 @@ describe("validateResponses", () => {
     expect(err.body).toMatch(/^invalid_response: \/networth\/tax\/summary — /);
   });
 
+  it("validates both fees routes", async () => {
+    const zero = {
+      order: "0",
+      savingsPlan: "0",
+      account: "0",
+      financing: "0",
+      other: "0",
+      total: "0",
+    };
+    const fees = {
+      currency: "EUR",
+      total: zero,
+      traded: { buys: "0", sells: "0", total: "0" },
+      tradingCostShare: null,
+      byYear: [],
+      byPortfolio: [],
+      byInstrument: [],
+      byCurrency: [],
+      notIncluded: ["bid_ask_spread"],
+      fxMissingCurrencies: [],
+    };
+    await expect(clientFor(fees, true).getNetworthFees("h1")).resolves.toBe(fees);
+    const err = await rejection(
+      clientFor({ ...fees, tradingCostShare: 0.1 }, true).getPortfolioFees("p1"),
+    );
+    expect(err.body).toMatch(/^invalid_response: \/portfolios\/:id\/fees — tradingCostShare/);
+  });
+
   it("does nothing when validation is off (the default)", async () => {
     const bad = { not: "a networth" };
     await expect(clientFor(bad).getNetWorth()).resolves.toBe(bad);

@@ -1,0 +1,58 @@
+# Fees and costs
+
+`GET /networth/fees?holderId=` (every portfolio, or one account holder's, in the display currency)
+and `GET /portfolios/:id/fees` (one portfolio, in its base currency) report what investing cost,
+derived from the transactions: per year, per depot, per instrument and per transaction currency,
+by kind. `feesReport` (`packages/core/src/fees.ts`) computes it; the response contract is
+`feesResponseSchema` (`packages/schema/src/schema/responses.ts`). Read-only, scoped to the caller.
+
+## Kinds
+
+| Kind          | What it is                                                                                                                                                                                                                                                                       |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `order`       | `fees` on a `buy` or `sell`.                                                                                                                                                                                                                                                     |
+| `savingsPlan` | `fees` on a savings-plan execution: a `savings_plan` row, or a `buy` that carries a `savingsPlanId` (a `sell` is an `order` even with a plan link). A broker that books plan executions as plain buys with no plan link lands them in `order`; nothing else tells the two apart. |
+| `account`     | A standalone `fee` row that is not a loan leg: its `price` plus its own `fees` (custody, account, card fees). A `cash_neutral` fee row (covered by a reward) counts only its own `fees`, as `cashFlow` does.                                                                     |
+| `financing`   | Loan financing, `financingCost` (`packages/core/src/loans.ts`): a loan's admin/discount `fee` leg (`price`; a discount is negative) and the margin in each `loan_repayment`'s `fees`. The same definition `financingByInstrument` sums for the `total_paid` cost basis.          |
+| `other`       | `fees` on any other row: a dividend, a deposit or withdrawal, a transfer, a tax row's own fee, the `fees` of a loan's `fee` leg.                                                                                                                                                 |
+
+**Tax is not a cost here** (`tax` rows, `transactions.tax`): see `docs/tax.md`.
+
+`byPortfolio` lists every depot in scope, also one that paid nothing (a stable depot list);
+`byInstrument` and `byCurrency` list only what has a cost. `byInstrument` counts a loan's legs on the instrument its buy leg financed (as
+`financingByInstrument` does); rows with no instrument (account fees) are `instrumentId: null`.
+
+## Amounts and currencies
+
+- Every amount converts at **its own transaction date** (`getFxRatesForDates`, one load per
+  request, the request's default provider — a read-scoped PAT reads cached rates only). That is
+  the convention of the transaction list's summary (Invested/Proceeds), which is why the rule
+  below holds.
+- A row whose currency has no rate on its day is **left out** of every converted figure and its
+  currency is in `fxMissingCurrencies` (always present). It still counts in `byCurrency`, which
+  gives each transaction currency's costs **unconverted**, flagged `fxMissing`.
+- Confirmed rows only (`normal`, `cash_neutral`), the set every derivation reads.
+
+## Cost share of the amount traded
+
+`traded` is the gross amount bought (`buy`, `savings_plan`) and sold (`sell`): quantity × price,
+fees excluded. `tradingCostShare = (order + savingsPlan) ÷ traded.total`, a fraction, per year and
+overall; **null when nothing was traded**, never 0.
+
+## Not included (`notIncluded`)
+
+Costs that transactions cannot show are listed, never estimated:
+
+- `fund_ongoing_charges` — a fund's TER / ongoing charges, taken out of the fund's price.
+- `bid_ask_spread` — the spread paid on each trade.
+- `fx_conversion_markup` — a broker's markup on the exchange rate of a foreign trade.
+- `costs_inside_the_price` — any cost already inside a booked price (an issue surcharge on a fund
+  bought at its offer price, a gold dealer's buy/sell margin).
+
+## Integrity
+
+The `fees` golden ledger (`services/api/test/integrity/ledgers/fees.ts`) pins every figure. The
+rule `FEES_TRADING_PARITY` (`docs/integrity.md`) checks that `order + savingsPlan` equals the fees
+the transaction summary folds into Invested and Proceeds, for the aggregate and every portfolio.
+
+Not exposed over MCP yet (#1419).

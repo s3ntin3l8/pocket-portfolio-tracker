@@ -222,7 +222,32 @@ async function collectParity(
     ["displayCurrency", "lifetimeTotal"],
     `${base}/income`,
   );
-  return { contributions, trades, income, anomalies: anomaliesBody as ParityBodies["anomalies"] };
+  const feesBody = (await get(`${base}/fees`)) as { total?: unknown; traded?: unknown } | null;
+  const fees = {
+    currency: needStrings(feesBody, ["currency"], `${base}/fees`).currency,
+    total: needStrings(feesBody?.total, ["order", "savingsPlan"], `${base}/fees total`),
+    traded: needStrings(feesBody?.traded, ["buys", "sells"], `${base}/fees traded`),
+  };
+  const list = (await get(`${base}/transactions?page=1&pageSize=1`)) as {
+    summary?: unknown;
+  } | null;
+  // An account with no portfolios answers the list without a summary: nothing to compare.
+  const txSummary =
+    list?.summary === undefined
+      ? undefined
+      : needStrings(
+          list.summary,
+          ["totalInvested", "totalProceeds"],
+          `${base}/transactions summary`,
+        );
+  return {
+    contributions,
+    trades,
+    income,
+    anomalies: anomaliesBody as ParityBodies["anomalies"],
+    fees,
+    txSummary,
+  };
 }
 
 /**

@@ -53,6 +53,19 @@ export function totalLiabilities(
 }
 
 /**
+ * The financing cost one transaction carries, or null when it carries none: a loan's
+ * admin/discount `fee` leg (its `price`; a discount is a negative fee) or the financing margin
+ * booked in a `loan_repayment`'s `fees`. The one definition {@link financingByInstrument} and the
+ * fees report (`fees.ts`) both sum.
+ */
+export function financingCost(tx: CoreTransaction): Decimal | null {
+  if (tx.loanId == null) return null;
+  if (tx.type === "fee") return D(tx.price);
+  if (tx.type === "loan_repayment") return D(tx.fees);
+  return null;
+}
+
+/**
  * Financing cost incurred to date per financed instrument — the amount a
  * "total paid" cost basis adds on top of the purchase price. Derived purely
  * from the loan's legs: admin/discount `fee` legs (discount is a negative fee,
@@ -70,12 +83,9 @@ export function financingByInstrument(transactions: CoreTransaction[]): Record<s
 
   const byLoan = new Map<string, Decimal>();
   for (const tx of transactions) {
-    if (tx.loanId == null) continue;
-    if (tx.type === "fee") {
-      byLoan.set(tx.loanId, (byLoan.get(tx.loanId) ?? D(0)).add(tx.price));
-    } else if (tx.type === "loan_repayment") {
-      byLoan.set(tx.loanId, (byLoan.get(tx.loanId) ?? D(0)).add(tx.fees));
-    }
+    const cost = financingCost(tx);
+    if (cost === null) continue;
+    byLoan.set(tx.loanId!, (byLoan.get(tx.loanId!) ?? D(0)).add(cost));
   }
 
   const out: Record<string, Decimal> = {};

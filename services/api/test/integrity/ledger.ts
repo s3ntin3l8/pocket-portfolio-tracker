@@ -8,6 +8,7 @@ import {
   fxRates,
   instruments,
   lastPrices,
+  loans,
   portfolioSnapshots,
   prices,
   transactionSources,
@@ -59,6 +60,12 @@ export interface LedgerTx {
   kind?: string;
   /** The broker's Vorabpauschale base on a `tax` / `vorabpauschale` row. */
   vorabBase?: string;
+  /** Key into `loans`: a leg of that financed purchase. */
+  loan?: string;
+  /** The installment a `loan_repayment` settles. */
+  installmentN?: number;
+  /** The savings plan an execution belongs to. */
+  savingsPlanId?: string;
   /**
    * Source documents attached to the row (`transaction_sources`), each with the taxes it
    * itemises (`tax_components`). Two entries model one transaction enriched from two documents.
@@ -136,6 +143,23 @@ export interface Ledger {
    * one on the last day, or `/insights` tries to fetch the gap from a provider.
    */
   benchmark?: { symbol: string; currency: string; closes: { date: string; close: string }[] };
+  /**
+   * Financed purchases (`loans`, a gold cicilan): the contract only; its legs are transactions
+   * with `loan` set (buy, drawdown, admin `fee`, repayments with the margin in `fees`).
+   */
+  loans?: Record<
+    string,
+    {
+      portfolio: string;
+      instrument: string;
+      purchasePrice: string;
+      principal: string;
+      marginTotal: string;
+      tenorMonths: number;
+      startDate: string;
+      currency: string;
+    }
+  >;
   transactions: LedgerTx[];
 }
 
@@ -308,6 +332,24 @@ export async function loadLedger(
     );
   }
 
+  const loanIds: Record<string, string> = {};
+  for (const [key, l] of Object.entries(ledger.loans ?? {})) {
+    const [row] = await app.db
+      .insert(loans)
+      .values({
+        portfolioId: need(portfolioIds, l.portfolio, "loan portfolio"),
+        instrumentId: need(instrumentIds, l.instrument, "loan instrument"),
+        purchasePrice: l.purchasePrice,
+        principal: l.principal,
+        marginTotal: l.marginTotal,
+        tenorMonths: l.tenorMonths,
+        startDate: l.startDate,
+        currency: l.currency,
+      })
+      .returning({ id: loans.id });
+    loanIds[key] = row!.id;
+  }
+
   // A snapshot-only scenario has no transactions; drizzle rejects an empty `values([])`.
   if (ledger.transactions.length > 0) {
     const inserted = await app.db
@@ -325,6 +367,9 @@ export async function loadLedger(
           tax: t.tax ?? null,
           kind: t.kind ?? null,
           vorabBase: t.vorabBase ?? null,
+          loanId: t.loan ? need(loanIds, t.loan, "transaction loan") : null,
+          installmentN: t.installmentN ?? null,
+          savingsPlanId: t.savingsPlanId ?? null,
           currency: t.currency,
           executedAt: new Date(t.at),
         })),
