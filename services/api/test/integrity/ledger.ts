@@ -10,6 +10,7 @@ import {
   lastPrices,
   portfolioSnapshots,
   prices,
+  transactionSources,
   transactions,
   userBenchmarkSymbols,
   users,
@@ -37,6 +38,8 @@ export interface LedgerInstrument {
   price?: string;
   /** A bond's user-maintained manual price and when it was set (ISO timestamp). */
   manualPrice?: { price: string; at: string };
+  /** ISIN (global unique column: use a synthetic one no other ledger uses). */
+  isin?: string;
 }
 
 /**
@@ -56,6 +59,11 @@ export interface LedgerTx {
   kind?: string;
   /** The broker's Vorabpauschale base on a `tax` / `vorabpauschale` row. */
   vorabBase?: string;
+  /**
+   * Source documents attached to the row (`transaction_sources`), each with the taxes it
+   * itemises (`tax_components`). Two entries model one transaction enriched from two documents.
+   */
+  sources?: { type: "csv" | "pdf"; taxComponents: Record<string, string> }[];
   currency: string;
   at: string;
 }
@@ -71,7 +79,7 @@ export interface Ledger {
    */
   holders?: Record<
     string,
-    { name: string; taxAllowanceAnnual: string; capitalGainsTaxRate?: string }
+    { name: string; taxAllowanceAnnual: string; capitalGainsTaxRate?: string; churchTax?: boolean }
   >;
   portfolios: Record<
     string,
@@ -216,6 +224,7 @@ export async function loadLedger(
         assetClass: i.assetClass,
         currency: i.currency,
         name: i.name,
+        ...(i.isin ? { isin: i.isin } : {}),
         ...(i.manualPrice
           ? { manualPrice: i.manualPrice.price, manualPriceAt: new Date(i.manualPrice.at) }
           : {}),
@@ -301,23 +310,35 @@ export async function loadLedger(
 
   // A snapshot-only scenario has no transactions; drizzle rejects an empty `values([])`.
   if (ledger.transactions.length > 0) {
-    await app.db.insert(transactions).values(
-      ledger.transactions.map((t) => ({
-        portfolioId: need(portfolioIds, t.portfolio, "transaction portfolio"),
-        instrumentId: t.instrument
-          ? need(instrumentIds, t.instrument, "transaction instrument")
-          : null,
-        type: t.type,
-        quantity: t.quantity ?? "0",
-        price: t.price ?? "0",
-        fees: t.fees ?? "0",
-        tax: t.tax ?? null,
-        kind: t.kind ?? null,
-        vorabBase: t.vorabBase ?? null,
-        currency: t.currency,
-        executedAt: new Date(t.at),
+    const inserted = await app.db
+      .insert(transactions)
+      .values(
+        ledger.transactions.map((t) => ({
+          portfolioId: need(portfolioIds, t.portfolio, "transaction portfolio"),
+          instrumentId: t.instrument
+            ? need(instrumentIds, t.instrument, "transaction instrument")
+            : null,
+          type: t.type,
+          quantity: t.quantity ?? "0",
+          price: t.price ?? "0",
+          fees: t.fees ?? "0",
+          tax: t.tax ?? null,
+          kind: t.kind ?? null,
+          vorabBase: t.vorabBase ?? null,
+          currency: t.currency,
+          executedAt: new Date(t.at),
+        })),
+      )
+      .returning({ id: transactions.id });
+    // RETURNING yields the rows in VALUES order, so index i is ledger.transactions[i].
+    const sources = ledger.transactions.flatMap((t, i) =>
+      (t.sources ?? []).map((src) => ({
+        transactionId: inserted[i]!.id,
+        sourceType: src.type,
+        taxComponents: src.taxComponents,
       })),
     );
+    if (sources.length > 0) await app.db.insert(transactionSources).values(sources);
   }
 
   return { headers, portfolioIds, instrumentIds };

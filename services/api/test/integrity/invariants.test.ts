@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { closeDb } from "../../src/db/client.js";
-import { checkIntegrity, collectBodies } from "../../src/services/integrity/index.js";
+import { checkIntegrity, collectBodies, runIntegrity } from "../../src/services/integrity/index.js";
 import { buildIntegrityApp, loadLedger, type App, type LoadedLedger } from "./ledger.js";
 import { allLedgers } from "./ledgers/index.js";
 
@@ -38,6 +38,16 @@ describe.each(allLedgers.map((l) => [l.name, l] as const))(
         return res.json();
       });
       expect(checkIntegrity(bodies)).toEqual([]);
+      // A tax ledger must really compare the year summary with /networth/tax, not abstain.
+      if (ledger.name.startsWith("de-tax-summary")) {
+        const year = Number(ledger.asOf.slice(0, 4)) - 1;
+        expect(bodies.tax?.find((t) => t.year === year)?.summary.length).toBeGreaterThan(0);
+        expect(
+          runIntegrity(bodies).abstentions.filter(
+            (a) => a.rule.startsWith("TAX_SUMMARY") && a.scope.endsWith(`:${year}`),
+          ),
+        ).toEqual([]);
+      }
     });
   },
 );

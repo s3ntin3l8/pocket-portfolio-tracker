@@ -43,6 +43,11 @@ to confirm (see `docs/assistant.md`).
   | `explain_import_duplicates`   | Which drafts of an import were flagged as likely duplicates (`GET /imports/:id`, so no write-scope change) and what `enrichment` vs `duplicate` mean.                                                                                                                                                                                                                                                                                                                                                 |
   | `check_integrity`             | Runs the analysis-integrity invariants over the caller's own data (`GET /me/integrity`, `docs/integrity.md`) and returns what broke: rule, scope, expected vs actual. Evidence that two figures disagree, not a verdict on which is wrong; the model reports it as given and never recomputes. Up to 20 findings (taken across rules, so one noisy rule cannot hide another) plus a per-rule count, and `abstentions`: where a rule skipped data, which is not a pass. Can be slow on large accounts. |
 
+The German tax year summary (`GET /networth/tax/summary`, `docs/tax.md` › "Year summary") is **not**
+an MCP tool yet. `get_tax_summary` still returns `/networth/tax` unchanged. The summary is
+built for a printable page and adds per-instrument and per-country rows, so it would make every
+tax answer heavier. Exposing it as its own read tool is tracked in an issue.
+
 ## Skills
 
 A 2026-07-28 client also gets Pocket's playbooks as **MCP skills** (`io.modelcontextprotocol/skills`): instructions the

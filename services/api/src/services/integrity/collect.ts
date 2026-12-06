@@ -9,6 +9,9 @@ import type {
   NetWorthBody,
   NetWorthPortfolioBody,
   ParityBodies,
+  TaxEntryBody,
+  TaxSummaryEntryBody,
+  TaxYearBodies,
   ValuationBody,
 } from "./rules.js";
 
@@ -158,6 +161,43 @@ function asInsights(body: unknown): InsightsBody {
   return b as unknown as InsightsBody;
 }
 
+/** An array response whose entries each carry a `holder.id` (the tax routes). */
+function asHolderEntries(body: unknown, what: string): { holder: { id: string } }[] {
+  if (!Array.isArray(body)) {
+    throw new Error(`${what}: expected an array, got ${JSON.stringify(body)}`);
+  }
+  for (const [i, e] of body.entries()) {
+    needStrings((e as { holder?: unknown } | null)?.holder, ["id"], `${what}[${i}].holder`);
+  }
+  return body as { holder: { id: string } }[];
+}
+
+/**
+ * `/networth/tax` and `/networth/tax/summary` for the current and the previous tax year (UTC
+ * year of `asOf`): a past year is the one a return is filed for. Only the aggregate routes:
+ * `/portfolios/:id/tax` answers 422 for a depot without an FSA allocation.
+ */
+async function collectTax(
+  get: (url: string) => Promise<unknown>,
+  asOf: string,
+): Promise<TaxYearBodies[]> {
+  const current = Number(asOf.slice(0, 4));
+  const out: TaxYearBodies[] = [];
+  for (const year of [current, current - 1]) {
+    const tax = asHolderEntries(await get(`/networth/tax?year=${year}`), "/networth/tax");
+    const summary = asHolderEntries(
+      await get(`/networth/tax/summary?year=${year}`),
+      "/networth/tax/summary",
+    );
+    out.push({
+      year,
+      tax: tax as TaxEntryBody[],
+      summary: summary as TaxSummaryEntryBody[],
+    });
+  }
+  return out;
+}
+
 /** The parity endpoints for one scope: `base` is `/networth` or `/portfolios/:id`. */
 async function collectParity(
   get: (url: string) => Promise<unknown>,
@@ -250,9 +290,11 @@ export async function collectBodies(
     : null;
   // The aggregate only: every per-portfolio /insights would re-chain that portfolio's index.
   const insights = asInsights(await get("/insights?range=all"));
+  const tax = await collectTax(get, networth.asOf);
   return {
     networth,
     insights,
+    tax,
     networthParity,
     networthHistory,
     portfolios: portfolios.map((p, i) => ({ ...p, history: histories ? histories[i]! : null })),
