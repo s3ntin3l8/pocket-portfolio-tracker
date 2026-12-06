@@ -56,6 +56,8 @@ export interface InstrumentExemption {
  * are sums of exactly the figures the summary breaks down.
  */
 export interface DeYearWalk {
+  /** The tax year walked. */
+  year: number;
   /** Stock pot (Aktien) disposals, before and after Teilfreistellung (shares have none). */
   stock: { gross: DisposalTotals; adjusted: DisposalTotals };
   /** General pot disposals (funds, bonds, ...), before and after Teilfreistellung. */
@@ -89,6 +91,7 @@ export function walkDeYear(
 ): DeYearWalk {
   const assetClasses = input.assetClasses ?? {};
   const walk: DeYearWalk = {
+    year,
     stock: { gross: emptyTotals(), adjusted: emptyTotals() },
     general: { gross: emptyTotals(), adjusted: emptyTotals() },
     vorabBookedGross: ZERO,
@@ -200,14 +203,18 @@ export function disposalsNet(t: DisposalTotals): Decimal {
   return t.gains.minus(t.losses);
 }
 
-/** `walk` lets a caller that already walked the same input for the same year (the year
- *  summary) reuse it instead of walking the trade log a second time. */
+/** `walk` lets a caller that already walked this same input (the year summary) reuse it
+ *  instead of walking the trade log a second time. It must be `walkDeYear(input, year)`; a walk
+ *  of another year throws rather than produce the wrong pots. */
 export function allowanceUsageYTD(input: AllowanceUsageInput, walk?: DeYearWalk): AllowanceUsage {
   const year = input.year ?? new Date().getUTCFullYear();
   const allowance = D(input.allowanceAnnual);
   const taxRate = D(input.taxRate ?? DEFAULT_CAPITAL_GAINS_TAX_RATE);
   const currency = input.tradeLog.displayCurrency;
 
+  if (walk && walk.year !== year) {
+    throw new Error(`allowanceUsageYTD: a walk of ${walk.year} passed for tax year ${year}`);
+  }
   walk ??= walkDeYear(input, year);
   const stockSubtotal = disposalsNet(walk.stock.adjusted);
   const generalTradeSubtotal = disposalsNet(walk.general.adjusted);

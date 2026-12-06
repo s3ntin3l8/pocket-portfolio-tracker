@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { deTaxYearSummary, incomeSourceCountry, walkDeYear } from "../src/tax.js";
+import {
+  allowanceUsageYTD,
+  deTaxYearSummary,
+  incomeSourceCountry,
+  walkDeYear,
+} from "../src/tax.js";
 import type { Trade, TradeLeg, TradeLog } from "../src/tax.js";
 
 function log(overrides: Partial<TradeLog> = {}): TradeLog {
@@ -110,6 +115,15 @@ describe("walkDeYear", () => {
     expect(e.vorabpauschale.toString()).toBe("-3");
     expect(w.vorabCredited.toString()).toBe("7");
     expect(w.general.adjusted.losses.toString()).toBe("70");
+  });
+});
+
+describe("allowanceUsageYTD with a walk", () => {
+  it("refuses a walk of another year instead of netting the wrong pots", () => {
+    const tradeLog = log();
+    const input = { tradeLog, tfRates: {}, allowanceAnnual: "100", year: 2025 };
+    expect(() => allowanceUsageYTD(input, walkDeYear(input, 2024))).toThrow(/a walk of 2024/);
+    expect(allowanceUsageYTD(input, walkDeYear(input, 2025))).toEqual(allowanceUsageYTD(input));
   });
 });
 

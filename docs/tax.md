@@ -408,7 +408,7 @@ What the bank reports as losses depends on what it already netted during the yea
 nets only its own depot's pots); these are the holder's totals over every depot. Not tax advice.
 
 **Not here:** fees (a separate change), the year ledger (a separate change), per-year settings
-history (#1410). `stueckzinsen` paid on a bond purchase
+history (#1410), the church-tax foreign-credit base (#1418). `stueckzinsen` paid on a bond purchase
 (negative capital income) are not deducted.
 
 The `de-tax-summary` golden ledgers pin every figure, and the integrity rules
