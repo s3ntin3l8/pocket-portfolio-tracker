@@ -23,6 +23,9 @@ import type { Ledger } from "../ledger.js";
 //   2025: stock pot 250 + interest 30 (the bonus and the tax debit are not capital income)
 //         = 280 → excess 270 → 270 × 0.26375 = 71.2125 → 71.21.
 //   2026: nothing realized or received → 0.00.
+// ALLOWANCE USED (DE, allowance 10): 2024 counted 50 → 10.00; 2025 280 → 10.00; 2026 0 → 0.00.
+// CASH INTEREST (of income.net, interest with no paying instrument): 2025 the 30; else 0. The
+//   bonus is not interest, and the 2024 dividend is an instrument's payment.
 // SNAPSHOTS (net worth = market value, no cash inside) and TWR (growth = (V − flow) / V_prev):
 //   2024-02-01 V 1,000 flow 1,000 (first point)   2024-12-31 V 1,100 → g 1.1
 //   2025-03-01 V 750 flow −750 → g 1,500 / 1,100  2025-12-31 V 800 → g 800 / 750
@@ -141,7 +144,8 @@ export const yearsExpected = {
       year: 2024,
       ytd: false,
       netContributed: "1000",
-      income: { net: "40", taxWithheld: "10", gross: "50", payments: 1 },
+      income: { net: "40", taxWithheld: "10", gross: "50", payments: 1, cashInterest: "0" },
+      allowanceUsed: "10.00",
       realizedGains: "0",
       feesTotal: "0",
       tax: "10.55",
@@ -152,7 +156,8 @@ export const yearsExpected = {
       year: 2025,
       ytd: false,
       netContributed: "-500",
-      income: { net: "47", taxWithheld: "3", gross: "50", payments: 2 },
+      income: { net: "47", taxWithheld: "3", gross: "50", payments: 2, cashInterest: "30" },
+      allowanceUsed: "10.00",
       realizedGains: "250",
       feesTotal: "5",
       tax: "71.21",
@@ -163,7 +168,8 @@ export const yearsExpected = {
       year: 2026,
       ytd: true,
       netContributed: "100",
-      income: { net: "0", taxWithheld: "0", gross: "0", payments: 0 },
+      income: { net: "0", taxWithheld: "0", gross: "0", payments: 0, cashInterest: "0" },
+      allowanceUsed: "0.00",
       realizedGains: "0",
       feesTotal: "0",
       tax: "0.00",

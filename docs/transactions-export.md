@@ -9,9 +9,11 @@ reports redesign, not this change.
 
 - **Same rows as the list.** The filters are the list's own (`listFilterConditions` in
   `services/api/src/routes/transactions/list.ts`, shared by both): `type` (`buy`, `sell`,
-  `income`), `year`, `q` (search), `instrumentId`, `ids`, `status=draft`. Each portfolio's cash
+  `income`), `year`, `q` (search), `instrumentId`, `ids`, `status=draft`, and the fee filter
+  `hasFees=true` / `feeKind=` (`docs/fees.md`). Each portfolio's cash
   boundary applies as in the list: a cash-outside (invest-only) portfolio's deposits and
-  withdrawals are not in its ledger view, so they are not exported either. Drafts and archived
+  withdrawals are not in its ledger view, so they are not exported either (except by an explicit
+  `ids` lookup, which the list also answers whatever the boundary). Drafts and archived
   rows the list shows are exported, with their `status`. Pagination parameters are ignored: the
   export is every matching row.
 - **Scope and auth.** Owner-scoped like the lists (`requirePortfolio`; the all-portfolios export

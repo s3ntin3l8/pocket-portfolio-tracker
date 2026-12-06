@@ -190,6 +190,7 @@ describe("validateResponses", () => {
       traded: { buys: "0", sells: "0", total: "0" },
       tradingCostShare: null,
       byYear: [],
+      year: null,
       byPortfolio: [],
       byInstrument: [],
       byCurrency: [],

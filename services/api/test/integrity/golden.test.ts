@@ -838,12 +838,42 @@ describe("de-tax-summary: the year's figures for the tax return", () => {
   });
 
   it("sums withheld tax once per transaction: itemised where a document has it, else not itemised", () => {
-    expect(entry.summary.withheld).toEqual(e.withheld);
+    const { transactionIds: _ids, ...withheld } = entry.summary.withheld;
+    expect(withheld).toEqual(e.withheld);
     expect(entry.summary.withheldVsEstimated).toEqual(e.withheldVsEstimated);
   });
 
   it("splits foreign tax into withheld, creditable, credited and not creditable, by country", () => {
-    expect(entry.summary.foreignTax).toEqual(e.foreignTax);
+    const { bankCredited, byCountry, ...totals } = entry.summary.foreignTax;
+    const { byCountry: wantByCountry, ...wantTotals } = e.foreignTax;
+    expect(totals).toEqual(wantTotals);
+    expect(
+      byCountry.map(({ transactionIds: _ids, ...c }: { transactionIds: string[] }) => c),
+    ).toEqual(wantByCountry);
+    expect(bankCredited).toEqual({ status: "unavailable", reason: "not_in_source_documents" });
+  });
+
+  it("lists the transactions behind each withheld kind and each country", async () => {
+    const list = await get(l, "/networth/transactions?page=1&pageSize=200");
+    const label = new Map<string, string>(
+      list.rows.map((r: { id: string; type: string; instrument: { symbol: string } | null }) => [
+        r.id,
+        `${r.instrument?.symbol.split(":").at(-1) ?? "-"}:${r.type}`,
+      ]),
+    );
+    const labels = (ids: string[]) => ids.map((id) => label.get(id) ?? id).sort();
+    for (const [kind, want] of Object.entries(e.withheldIds)) {
+      expect(labels(entry.summary.withheld.transactionIds[kind]), kind).toEqual(want);
+    }
+    for (const c of entry.summary.foreignTax.byCountry) {
+      expect(labels(c.transactionIds), c.country).toEqual(
+        e.byCountryIds[c.country as keyof typeof e.byCountryIds],
+      );
+    }
+    // The list opens exactly those rows by id (the drill-down the page uses).
+    const ids = entry.summary.withheld.transactionIds.notItemised as string[];
+    const page = await get(l, `/networth/transactions?page=1&pageSize=50&ids=${ids.join(",")}`);
+    expect(page.total).toBe(ids.length);
   });
 
   it("splits the estimated tax into its parts, summing to the total", () => {
@@ -976,6 +1006,91 @@ describe("fees: costs per year, depot, instrument and currency, by kind", () => 
     expectDecimal(list.summary.totalProceeds, e.summary.totalProceeds, "totalProceeds");
   });
 
+  it("?year= narrows the breakdowns to that year; they sum to its byYear row", async () => {
+    const y = await get(l, "/networth/fees?year=2026");
+    expect(y.year).toBe(2026);
+    expect(body.year).toBeNull();
+    // Lifetime figures are unchanged.
+    expectKinds(y.total, e.total, "year total");
+    expect(y.byYear).toEqual(body.byYear);
+    const w = e.year2026;
+    expect(y.byPortfolio).toHaveLength(2);
+    for (const [key, want] of Object.entries(w.byPortfolio)) {
+      const got = y.byPortfolio.find(
+        (p: { portfolioId: string }) => p.portfolioId === l.portfolioIds[key],
+      );
+      expectKinds(got, want, `2026 portfolio ${key}`);
+    }
+    expect(y.byInstrument).toHaveLength(2);
+    for (const [key, want] of Object.entries(w.byInstrument)) {
+      const got = y.byInstrument.find(
+        (r: { instrumentId: string | null }) => r.instrumentId === l.instrumentIds[key],
+      );
+      expectKinds(got, want, `2026 instrument ${key}`);
+    }
+    expect(y.byCurrency.map((c: { currency: string }) => c.currency)).toEqual(
+      Object.keys(w.byCurrency),
+    );
+    for (const [ccy, want] of Object.entries(w.byCurrency)) {
+      const got = y.byCurrency.find((c: { currency: string }) => c.currency === ccy);
+      expectKinds(got, want, `2026 currency ${ccy}`);
+    }
+    // The invariant, for every year: Σ byPortfolio = Σ byInstrument = that year's byYear row,
+    // kind by kind.
+    for (const row of body.byYear as { year: number; [k: string]: unknown }[]) {
+      const yr = await get(l, `/networth/fees?year=${row.year}`);
+      for (const k of ["order", "savingsPlan", "account", "financing", "other", "total"]) {
+        const sum = (rows: Record<string, string>[]) =>
+          rows.reduce((acc, r) => acc.add(r[k]!), new Decimal(0)).toString();
+        expectDecimal(sum(yr.byPortfolio), String(row[k]), `${row.year} Σ byPortfolio.${k}`);
+        expectDecimal(sum(yr.byInstrument), String(row[k]), `${row.year} Σ byInstrument.${k}`);
+      }
+    }
+    const bad = await app.inject({
+      method: "GET",
+      url: "/networth/fees?year=20x6",
+      headers: l.headers,
+    });
+    expect(bad.statusCode).toBe(400);
+  });
+
+  it("each list row names its fee kind; the lists and the export filter on it", async () => {
+    const all = await get(l, "/networth/transactions?page=1&pageSize=100");
+    const counts: Record<string, number> = {};
+    for (const r of all.rows as { feeKind: string | null }[]) {
+      if (r.feeKind) counts[r.feeKind] = (counts[r.feeKind] ?? 0) + 1;
+    }
+    expect(counts).toEqual(e.rowKinds);
+    const nRows = Object.values(e.rowKinds).reduce((a, b) => a + b, 0);
+    expect((await get(l, "/networth/transactions?page=1&pageSize=5&hasFees=true")).total).toBe(
+      nRows,
+    );
+    for (const [kind, n] of Object.entries(e.rowKinds)) {
+      const page = await get(l, `/networth/transactions?page=1&pageSize=100&feeKind=${kind}`);
+      expect(page.total, kind).toBe(n);
+      expect(page.rows.every((r: { feeKind: string }) => r.feeKind === kind)).toBe(true);
+    }
+    const gold = await get(
+      l,
+      `/portfolios/${l.portfolioIds.gold}/transactions?page=1&pageSize=100&hasFees=true`,
+    );
+    expect(gold.total).toBe(e.rowKinds.financing);
+    const csv = await app.inject({
+      method: "GET",
+      url: "/networth/transactions/export?feeKind=financing",
+      headers: l.headers,
+    });
+    expect(csv.body.trimEnd().split("\r\n")).toHaveLength(e.rowKinds.financing + 1);
+    for (const url of [
+      "/networth/transactions?page=1&feeKind=custody",
+      "/networth/transactions/export?feeKind=custody",
+    ]) {
+      const res = await app.inject({ method: "GET", url, headers: l.headers });
+      expect(res.statusCode, url).toBe(400);
+      expect(res.json()).toEqual({ error: "invalid_fee_kind" });
+    }
+  });
+
   it("answers per portfolio in its base currency", async () => {
     const gold = await get(l, `/portfolios/${l.portfolioIds.gold}/fees`);
     expect(gold.currency).toBe("IDR");
@@ -1008,6 +1123,12 @@ describe("years: one row per calendar year, each figure its source endpoint's", 
       expectDecimal(got.income.taxWithheld, want.income.taxWithheld, `${label} income.tax`);
       expectDecimal(got.income.gross, want.income.gross, `${label} income.gross`);
       expect(got.income.payments, `${label} payments`).toBe(want.income.payments);
+      expectDecimal(
+        got.income.cashInterest,
+        want.income.cashInterest,
+        `${label} income.cashInterest`,
+      );
+      expect(got.tax.allowanceUsed, `${label} allowanceUsed`).toBe(want.allowanceUsed);
       expectDecimal(got.realizedGains, want.realizedGains, `${label} realized`, ROUNDING);
       expectDecimal(got.fees.total, want.feesTotal, `${label} fees`);
       expect(got.tax.estimated, `${label} tax`).toBe(want.tax);
@@ -1065,6 +1186,7 @@ describe("years: one row per calendar year, each figure its source endpoint's", 
     expect(pf.years.map((y: { year: number }) => y.year)).toEqual([2024, 2025, 2026]);
     expect(pf.years[1].tax).toEqual({
       estimated: null,
+      allowanceUsed: null,
       unavailable: "holder_level",
       partial: false,
     });

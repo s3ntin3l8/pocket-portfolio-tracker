@@ -333,6 +333,7 @@ export async function buildIncomeStats(
       tax: t.type === "tax" ? t.price : (t.tax ?? "0"),
       currency: t.currency,
       executedAt: t.executedAt,
+      instrumentId: t.instrumentId,
     }))
     .filter((e) => Number(e.amount) !== 0);
 

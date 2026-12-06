@@ -71,6 +71,7 @@ function taxYear(): TaxYearBodies {
         holder: { id: "h1" },
         allowanceUsage: {
           estimatedTax: "89.73",
+          usedYtd: "200.00",
           foreignTaxCredit: "50.00",
           stockPot: { netGainLoss: "-100.00" },
           generalPot: { netGainLoss: "740.22" },
@@ -114,7 +115,7 @@ function bodies(): IntegrityBodies {
           netContributed: "900",
           income: { net: "10" },
           fees: { total: "4" },
-          tax: { estimated: "89.73" },
+          tax: { estimated: "89.73", allowanceUsed: "200.00" },
           netWorthYearEnd: null,
         },
         {
@@ -772,6 +773,7 @@ describe("integrity rules", () => {
     });
     b.tax![0]!.tax[1]!.allowanceUsage = {
       estimatedTax: "0",
+      usedYtd: "0",
       foreignTaxCredit: "0",
       stockPot: { netGainLoss: "0" },
       generalPot: { netGainLoss: "0" },
@@ -844,6 +846,13 @@ describe("integrity rules", () => {
     const b = bodies();
     b.years!.years[0]!.tax.estimated = "90.00";
     expect(rules(b)).toEqual(["YEARS_TAX"]);
+    // The allowance used is compared the same way; a null (ID, unavailable) is not compared.
+    const u = bodies();
+    u.years!.years[0]!.tax.allowanceUsed = "150.00";
+    expect(rules(u)).toEqual(["YEARS_TAX"]);
+    const n = bodies();
+    n.years!.years[0]!.tax.allowanceUsed = null;
+    expect(rules(n)).toEqual([]);
     const c = bodies();
     delete c.tax![0]!.tax[0]!.allowanceUsage;
     const { abstentions } = runIntegrity(c);

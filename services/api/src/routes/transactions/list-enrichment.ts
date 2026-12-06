@@ -5,7 +5,7 @@ import { documents, transactionSources, transactions } from "@portfolio/db";
 import { buildShareTimelines, sharesHeldAt, toDateKey } from "@portfolio/core";
 import { logTiming } from "../../lib/timing.js";
 import { getFxRatesForDates, recordFxMissing } from "../../services/fx.js";
-import { toCoreTxns } from "../../services/tx-core.js";
+import { rowFeeKind, toCoreTxns } from "../../services/tx-core.js";
 import {
   SOURCE_ROW_ORDER,
   sourcesFromPreFetched,
@@ -219,6 +219,7 @@ export async function enrichRows(
     }
     return {
       ...r,
+      feeKind: rowFeeKind(r),
       instrument: r.instrumentId ? (meta.get(r.instrumentId) ?? null) : null,
       hasDocument:
         txIdsWithDocs.has(r.id) || (r.importId ? importIdsWithDocs.has(r.importId) : false),
@@ -345,6 +346,7 @@ export async function enrichAggregateRows(
 
   return rows.map((r) => ({
     ...r,
+    feeKind: rowFeeKind(r),
     instrument: meta.get(r.instrumentId ?? "") ?? null,
     sources: sourcesMap.get(r.id) ?? [],
     hasSources: (sourcesMap.get(r.id)?.length ?? 0) > 0,

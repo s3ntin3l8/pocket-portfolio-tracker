@@ -31,6 +31,17 @@ import type { Ledger } from "../ledger.js";
 // ALL:  order 17.07; savingsPlan 2.5; account 12; financing 30; other 0.5; total 62.07;
 //       traded buys 1,900.5, sells 1,308, total 3,208.5.
 //
+// ONE YEAR (`?year=2026`): byPortfolio / byInstrument / byCurrency cover 2026's rows only — the
+//   D sell (EU depot, D, DKK 30 → order 4.05) and the third repayment (gold depot, G, IDR 100,000
+//   margin → financing 6); both depots are listed, a depot without a 2026 cost at zero. They sum
+//   to 2026's byYear row: 4.05 + 6 = 10.05. Total, traded and byYear stay lifetime.
+//
+// FEE KIND PER ROW (the list's `feeKind`, `hasFees`/`feeKind` filters): order 5 (A buy, A sell,
+//   D buy, D sell, N buy — no FX rate does not change what a row is), savingsPlan 2 (the plan
+//   execution and the plan-linked buy), account 1 (the 12 fee), financing 4 (the admin fee leg
+//   and the three repayments), other 1 (the dividend's 0.5) = 13 rows. The G buy and the drawdown
+//   carry no cost (feeKind null).
+//
 // TRANSACTION SUMMARY PARITY (the rule FEES_TRADING_PARITY): totalInvested = 1,005 + 101 +
 //   101.5 + (750 + 30) × 0.134 + 600 = 1,912.02 → buy fees 1,912.02 − 1,900.5 = 11.52;
 //   totalProceeds = 1,196 + (800 − 30) × 0.135 = 1,299.95 → sell fees 1,308 − 1,299.95 = 8.05;
@@ -290,4 +301,19 @@ export const feesExpected = {
     NOK: { ...kinds("20", "0", "0", "0", "0", "20"), fxMissing: true },
   },
   summary: { totalInvested: "1912.02", totalProceeds: "1299.95" },
+  year2026: {
+    byPortfolio: {
+      eu: kinds("4.05", "0", "0", "0", "0", "4.05"),
+      gold: kinds("0", "0", "0", "6", "0", "6"),
+    },
+    byInstrument: {
+      d: kinds("4.05", "0", "0", "0", "0", "4.05"),
+      g: kinds("0", "0", "0", "6", "0", "6"),
+    },
+    byCurrency: {
+      DKK: kinds("30", "0", "0", "0", "0", "30"),
+      IDR: kinds("0", "0", "0", "100000", "0", "100000"),
+    },
+  },
+  rowKinds: { order: 5, savingsPlan: 2, account: 1, financing: 4, other: 1 },
 };

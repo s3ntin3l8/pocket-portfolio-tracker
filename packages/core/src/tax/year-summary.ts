@@ -27,15 +27,28 @@ export interface DeWithholdingRow {
   quellensteuer?: string;
   notItemised?: string;
   notItemisedForeign?: boolean;
+  /** The transaction it was withheld on, listed under each kind it contributes to. */
+  transactionId?: string;
 }
 
 /** One income transaction with foreign withholding: what was withheld, what is creditable
  *  after the 25% row cap (before the year cap), and the source country (null = unknown). */
 export interface DeForeignRow {
   country: string | null;
+  /** The income transaction, listed under its country. */
+  transactionId?: string;
   withheld: string;
   creditable: string;
 }
+
+export const WITHHELD_KINDS = [
+  "kapitalertragsteuer",
+  "solidaritaetszuschlag",
+  "kirchensteuer",
+  "quellensteuer",
+  "notItemised",
+] as const;
+export type WithheldKind = (typeof WITHHELD_KINDS)[number];
 
 export interface DeTaxYearSummaryInput extends Omit<AllowanceUsageInput, "foreignTaxCredit"> {
   /** The holder's own settings, used to split the estimated tax into its parts. */
@@ -114,9 +127,19 @@ export interface DeTaxYearSummary {
     notItemised: string;
     total: string;
     transactions: { itemised: number; notItemised: number };
+    /** The transactions behind each kind: every row with a non-zero amount of that kind (an
+     *  itemised row appears under each of its kinds; a not-itemised row only there). */
+    transactionIds: Record<WithheldKind, string[]>;
   };
   foreignTax: DeForeignTaxTotals & {
-    byCountry: (DeForeignTaxTotals & { country: string | null })[];
+    byCountry: (DeForeignTaxTotals & { country: string | null; transactionIds: string[] })[];
+    /**
+     * Foreign tax the bank already credited during the year (bereits angerechnet). Not derived:
+     * no source document's stored tax components carry it, for any broker, so it is stated as
+     * unavailable. `creditableBeforeCap` is the "anrechenbare noch nicht angerechnete
+     * ausländische Steuern" line only where the bank credited nothing during the year.
+     */
+    bankCredited: { status: "unavailable"; reason: "not_in_source_documents" };
   };
   estimatedTax: {
     total: string;
@@ -222,11 +245,16 @@ function foreignByCountry(
   rows: DeForeignRow[],
   credited: Decimal,
 ): DeTaxYearSummary["foreignTax"]["byCountry"] {
-  const groups = new Map<string | null, { withheld: Decimal; creditable: Decimal }>();
+  const groups = new Map<
+    string | null,
+    { withheld: Decimal; creditable: Decimal; ids: Set<string> }
+  >();
   for (const r of rows) {
-    const g = groups.get(r.country) ?? { withheld: ZERO, creditable: ZERO };
+    const g = groups.get(r.country) ?? { withheld: ZERO, creditable: ZERO, ids: new Set() };
     g.withheld = g.withheld.plus(D(r.withheld));
     g.creditable = g.creditable.plus(D(r.creditable));
+    // Listed iff it adds to the bucket, as `withheld`'s lists are.
+    if (r.transactionId && !D(r.withheld).isZero()) g.ids.add(r.transactionId);
     groups.set(r.country, g);
   }
   // Known countries alphabetically, the unknown bucket (null) last.
@@ -257,6 +285,7 @@ function foreignByCountry(
       creditableBeforeCap: cents(g.creditable),
       credited: cents(share),
       notCreditable: cents(g.withheld.minus(share)),
+      transactionIds: [...g.ids],
     };
   });
 }
@@ -320,7 +349,16 @@ export function deTaxYearSummary(input: DeTaxYearSummaryInput): {
   };
   let itemised = 0;
   let notItemised = 0;
+  const ids = Object.fromEntries(WITHHELD_KINDS.map((k) => [k, new Set<string>()])) as Record<
+    WithheldKind,
+    Set<string>
+  >;
   for (const r of input.withholding) {
+    if (r.transactionId) {
+      for (const k of WITHHELD_KINDS) {
+        if (r[k] !== undefined && !D(r[k]!).isZero()) ids[k].add(r.transactionId);
+      }
+    }
     if (r.notItemised !== undefined) {
       notItemised++;
       w.notItemised = w.notItemised.plus(D(r.notItemised));
@@ -401,6 +439,10 @@ export function deTaxYearSummary(input: DeTaxYearSummaryInput): {
       notItemised: cents(w.notItemised),
       total: cents(withheldTotal),
       transactions: { itemised, notItemised },
+      transactionIds: Object.fromEntries(WITHHELD_KINDS.map((k) => [k, [...ids[k]]])) as Record<
+        WithheldKind,
+        string[]
+      >,
     },
     foreignTax: {
       withheld: cents(foreignWithheld),
@@ -408,6 +450,7 @@ export function deTaxYearSummary(input: DeTaxYearSummaryInput): {
       credited: cents(credited),
       notCreditable: cents(foreignWithheld.minus(credited)),
       byCountry: foreignByCountry(input.foreign, credited),
+      bankCredited: { status: "unavailable", reason: "not_in_source_documents" },
     },
     estimatedTax: estimated,
     withheldVsEstimated: {

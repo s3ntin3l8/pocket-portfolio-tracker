@@ -237,6 +237,9 @@ const transactionRowBase = {
   externalId: z.string().nullable(),
   loanId: z.string().nullable().optional(),
   installmentN: z.number().nullable().optional(),
+  /** The cost kind the row carries (docs/fees.md, the fees report's own classifier); null when
+   *  it carries none. */
+  feeKind: z.enum(["order", "savingsPlan", "account", "financing", "other"]).nullable(),
   instrument: instrumentMetaResponseSchema.nullable(),
   needsReview: z.boolean().optional(),
   sources: z.array(sourceSummaryResponseSchema),
@@ -363,10 +366,29 @@ export const taxYearSummarySchema = z.looseObject({
       itemised: z.number().int().nonnegative(),
       notItemised: z.number().int().nonnegative(),
     }),
+    /** The transactions behind each kind (docs/tax.md); open them with the list's `?ids=`. */
+    transactionIds: z.looseObject({
+      kapitalertragsteuer: z.array(z.string()),
+      solidaritaetszuschlag: z.array(z.string()),
+      kirchensteuer: z.array(z.string()),
+      quellensteuer: z.array(z.string()),
+      notItemised: z.array(z.string()),
+    }),
   }),
   foreignTax: z.looseObject({
     ...foreignTaxTotalsShape,
-    byCountry: z.array(z.looseObject({ country: z.string().nullable(), ...foreignTaxTotalsShape })),
+    byCountry: z.array(
+      z.looseObject({
+        country: z.string().nullable(),
+        ...foreignTaxTotalsShape,
+        transactionIds: z.array(z.string()),
+      }),
+    ),
+    /** Foreign tax the bank already credited: not derivable from the stored data. */
+    bankCredited: z.looseObject({
+      status: z.literal("unavailable"),
+      reason: z.literal("not_in_source_documents"),
+    }),
   }),
   estimatedTax: z.looseObject({
     total: decimalOut,
@@ -483,6 +505,8 @@ export const feesResponseSchema = z.looseObject({
       tradingCostShare: decimalOutNullable,
     }),
   ),
+  /** The year `byPortfolio`, `byInstrument` and `byCurrency` cover (`?year=`); null = lifetime. */
+  year: z.number().int().nullable(),
   byPortfolio: z.array(z.looseObject({ portfolioId: z.string(), ...feeTotalsShape })),
   byInstrument: z.array(z.looseObject({ instrumentId: z.string().nullable(), ...feeTotalsShape })),
   byCurrency: z.array(
@@ -513,11 +537,15 @@ export const yearLedgerResponseSchema = z.looseObject({
         taxWithheld: decimalOut,
         gross: decimalOut,
         payments: z.number().int().nonnegative(),
+        /** Of `net`: account interest (no paying instrument), already inside `net`. */
+        cashInterest: decimalOut,
       }),
       realizedGains: decimalOut,
       fees: z.looseObject(feeTotalsShape),
       tax: z.looseObject({
         estimated: decimalOutNullable,
+        /** DE: the Sparerpauschbetrag used that year (today's settings); else null. */
+        allowanceUsed: decimalOutNullable,
         unavailable: z.enum(["no_tax_allowance", "holder_level"]).nullable(),
         partial: z.boolean(),
       }),

@@ -1,5 +1,5 @@
 import type { transactions } from "@portfolio/db";
-import type { CoreTransaction } from "@portfolio/core";
+import { feeParts, type CoreTransaction, type FeeKind } from "@portfolio/core";
 
 type TxRow = typeof transactions.$inferSelect;
 
@@ -24,6 +24,23 @@ export function txRowToCore(r: TxRow): CoreTransaction {
     source: r.source,
     vorabBase: r.vorabBase,
   };
+}
+
+/**
+ * The cost kind a row carries (docs/fees.md), from the fees report's own classifier
+ * (`feeParts`): the kind of its first cost part, or null when it carries no cost. Only a loan's
+ * `fee` leg that also books a fee of its own has two parts; it is `financing`. Classified as
+ * booked, whatever the row's status (a draft shows the kind it will have once confirmed).
+ */
+export function rowFeeKind(r: TxRow): FeeKind | null {
+  return feeParts(txRowToCore(r))[0]?.kind ?? null;
+}
+
+/** Every cost kind a row carries (its `feeParts`), from the columns the classifier reads. */
+export function rowFeeKinds(
+  r: Pick<TxRow, "type" | "price" | "fees" | "status" | "loanId" | "savingsPlanId">,
+): FeeKind[] {
+  return feeParts(r).map((p) => p.kind);
 }
 
 /**
