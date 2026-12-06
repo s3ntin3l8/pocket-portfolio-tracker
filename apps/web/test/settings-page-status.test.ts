@@ -116,3 +116,13 @@ describe("serverStatus", () => {
     expect(serverNeedsAttention(status)).toBe(false);
   });
 });
+
+describe("isSettingsSection", () => {
+  it("accepts the four sections only", async () => {
+    const { isSettingsSection, SETTINGS_SECTIONS } =
+      await import("../src/components/settings-page/sections");
+    for (const id of SETTINGS_SECTIONS) expect(isSettingsSection(id)).toBe(true);
+    expect(isSettingsSection("portfolios")).toBe(false);
+    expect(isSettingsSection("")).toBe(false);
+  });
+});

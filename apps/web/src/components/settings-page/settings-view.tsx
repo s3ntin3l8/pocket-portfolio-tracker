@@ -15,8 +15,9 @@ import {
 import { JumpPills, jumpPillClass } from "@/components/settings-frame/jump-pills";
 import { SideBox } from "@/components/settings-page/parts";
 
-export const SETTINGS_SECTIONS = ["investing", "preferences", "assistant", "maintenance"] as const;
-export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number];
+import type { SettingsSectionId } from "@/components/settings-page/sections";
+
+export type { SettingsSectionId };
 
 export interface AboutText {
   /** The one line shown in the box. */
