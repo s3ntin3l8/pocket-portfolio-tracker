@@ -103,6 +103,7 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
   const passwordAvailable = Boolean(process.env.AUTH_LOCAL_SECRET) && me !== null;
   const version = (
     <AppVersion
+      key="version-link"
       // The name starts with the visible "v…" (axe label-content-name-mismatch).
       ariaLabel={`v${APP_VERSION} · ${tp("releaseNotes")}`}
       className="text-body-sm text-muted-foreground transition-colors hover:text-foreground"
@@ -243,6 +244,7 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
   const benchmarksLabel = tp("benchmarksCount", { count: benchmarks.length });
   const menu = (
     <SettingsPhoneMenu
+      key="menu"
       identity={me ? { name: me.name, email: me.email } : null}
       accounts={{ counts, attention }}
       server={me?.isAdmin ? { line: serverLine, alert: serverAlert } : null}
@@ -269,18 +271,25 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
       menu={menu}
       admin={me?.isAdmin ? { alert: serverAlert } : null}
       side={{
-        accounts: <AccountsBox counts={counts} attention={attention} />,
-        server: me?.isAdmin ? <ServerBox line={serverLine} alert={serverAlert} /> : null,
+        accounts: <AccountsBox key="accounts" counts={counts} attention={attention} />,
+        server: me?.isAdmin ? (
+          <ServerBox key="server" line={serverLine} alert={serverAlert} />
+        ) : null,
         signIn: me ? (
           <SignInBox
+            key="sign-in"
             name={me.name}
             email={me.email}
             authLine={t(authViaKey(me.authSub, isDevAuthBypass()), { email: me.email })}
             passwordAvailable={passwordAvailable}
           />
         ) : null,
-        dataChecks: <DataChecksRow />,
-        version: <div className="px-1">{version}</div>,
+        dataChecks: <DataChecksRow key="data-checks" />,
+        version: (
+          <div key="version" className="px-1">
+            {version}
+          </div>
+        ),
       }}
     />
   );
