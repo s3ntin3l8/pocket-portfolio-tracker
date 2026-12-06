@@ -857,3 +857,14 @@
 @utility bg-brand-card {
   background-color: var(--brand-raised);
 }
+
+/* Toasts clear the phone bottom bar up to 760px (sonner's own mobile mode stops at 600px, see the
+   `(app)` layout); from 760px they sit sonner's default 24px from the bottom. */
+:root {
+  --toast-offset-bottom: 24px;
+}
+@media (width < 47.5rem) {
+  :root {
+    --toast-offset-bottom: calc(env(safe-area-inset-bottom) + 4.75rem);
+  }
+}

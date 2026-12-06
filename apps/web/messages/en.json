@@ -3161,5 +3161,15 @@
     "cashOnly": "Cash only",
     "cashBalance": "Cash balance",
     "allDepots": "All depots"
+  },
+  "SaveToast": {
+    "saved": "Saved",
+    "failed": "Could not save",
+    "undo": "Undo",
+    "retry": "Retry"
+  },
+  "SettingsFrame": {
+    "jumpLabel": "Jump to a section",
+    "adminPill": "Admin, opens the admin pages"
   }
 }

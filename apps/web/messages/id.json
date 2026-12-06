@@ -3161,5 +3161,15 @@
     "cashOnly": "Hanya kas",
     "cashBalance": "Saldo kas",
     "allDepots": "Semua depot"
+  },
+  "SaveToast": {
+    "saved": "Tersimpan",
+    "failed": "Gagal menyimpan",
+    "undo": "Urungkan",
+    "retry": "Coba lagi"
+  },
+  "SettingsFrame": {
+    "jumpLabel": "Lompat ke bagian",
+    "adminPill": "Admin, membuka halaman admin"
   }
 }
