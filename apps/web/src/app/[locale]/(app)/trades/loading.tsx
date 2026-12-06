@@ -1,20 +1,17 @@
+import { getTranslations } from "next-intl/server";
+import { ReportFrame } from "@/components/reports/frame/report-frame";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /** Mirrors the page: header, the trades table and the tax-lens boxes, and the one total box. */
-export default function Loading() {
+export default async function Loading() {
+  const t = await getTranslations("Trades");
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Skeleton className="size-hit rounded-pill" />
-          <div className="space-y-1">
-            <Skeleton className="h-7 w-40" />
-            <Skeleton className="h-4 w-56" />
-          </div>
-        </div>
-        <Skeleton className="h-hit w-48 rounded-pill" />
-      </div>
+    <ReportFrame
+      title={t("title")}
+      subtitle={t("subtitle")}
+      controls={<Skeleton className="h-hit w-48 rounded-pill" />}
+    >
       <div className="grid grid-cols-1 gap-3 @xl:grid-cols-[1fr_320px] @xl:items-start">
         <div className="space-y-3">
           <Card>
@@ -52,6 +49,6 @@ export default function Loading() {
           </div>
         </Card>
       </div>
-    </div>
+    </ReportFrame>
   );
 }

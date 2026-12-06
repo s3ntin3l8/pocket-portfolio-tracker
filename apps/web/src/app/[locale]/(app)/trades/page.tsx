@@ -4,7 +4,7 @@ import { retryAfterOf } from "@/lib/data-status";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ScrollText } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
-import { PageHeader } from "@/components/page-header";
+import { ReportFrame } from "@/components/reports/frame/report-frame";
 import { BentoBox } from "@/components/holdings/bento-box";
 import { KvRows } from "@/components/insights/kv-rows";
 import { TradesTable } from "@/components/trades-table";
@@ -69,48 +69,37 @@ export default async function TradesPage({
   const currency = log?.displayCurrency ?? "IDR";
   const money = (n: string | number) => formatMoney(Number(n), currency, locale);
 
-  const Heading = (
-    <>
-      <PageHeader
-        backHref="/reports"
-        title={t("title")}
-        subtitle={t("subtitle")}
-        action={
-          log ? (
-            <>
-              <TradeMethodToggle
-                current={method}
-                labelAverage={t("methodAverage")}
-                labelFifo={t("methodFifo")}
-                aria-label={t("methodGroup")}
-              />
-              <TradesPageCommands current={method} />
-            </>
-          ) : undefined
-        }
-      />
-    </>
+  const frame = (children: React.ReactNode) => (
+    <ReportFrame
+      title={t("title")}
+      subtitle={t("subtitle")}
+      controls={
+        log ? (
+          <TradeMethodToggle
+            current={method}
+            labelAverage={t("methodAverage")}
+            labelFifo={t("methodFifo")}
+            aria-label={t("methodGroup")}
+          />
+        ) : undefined
+      }
+      actions={log ? <TradesPageCommands current={method} /> : undefined}
+    >
+      {children}
+    </ReportFrame>
   );
 
   if (result.status !== "ok" && result.status !== "empty") {
-    return (
-      <div className="space-y-5">
-        {Heading}
-        <DataState status={result.status} retryAfter={retryAfterOf(result)} />
-      </div>
-    );
+    return frame(<DataState status={result.status} retryAfter={retryAfterOf(result)} />);
   }
 
   if (!log || log.trades.length === 0) {
-    return (
-      <div className="space-y-5">
-        {Heading}
-        <EmptyState
-          icon={ScrollText}
-          title={result.status === "empty" ? te("noPortfolioTitle") : t("emptyTitle")}
-          description={result.status === "empty" ? te("noPortfolioBody") : t("emptyBody")}
-        />
-      </div>
+    return frame(
+      <EmptyState
+        icon={ScrollText}
+        title={result.status === "empty" ? te("noPortfolioTitle") : t("emptyTitle")}
+        description={result.status === "empty" ? te("noPortfolioBody") : t("emptyBody")}
+      />,
     );
   }
 
@@ -141,10 +130,8 @@ export default async function TradesPage({
   const dividendHasPositive = dividendAmounts.some((a) => a > 0);
   const dividendHasNegative = dividendAmounts.some((a) => a < 0);
 
-  return (
-    <div className="space-y-5">
-      {Heading}
-
+  return frame(
+    <>
       <PageWithRail>
         {/* ── Main column: trades table + tax lens ── */}
         <div className="min-w-0 space-y-3">
@@ -253,7 +240,7 @@ export default async function TradesPage({
           </BentoBox>
         </PageRail>
       </PageWithRail>
-    </div>
+    </>,
   );
 }
 

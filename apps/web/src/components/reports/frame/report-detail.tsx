@@ -1,0 +1,204 @@
+"use client";
+
+import * as React from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import { X } from "lucide-react";
+import { BACK_BUTTON_CLASS } from "@/components/back-button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+
+/**
+ * The one details overlay of the report pages (a payment, a trade, a plan, a document): a
+ * right-hand panel over the page from `md`, a full-height page below it. It is driven by one
+ * search param (`?pay=<id>`, `?trade=<id>`), so a detail is linkable and Back closes it.
+ *
+ * History (the URL owns it; the dialog pushes no marker of its own, `backToClose={false}`):
+ * - Opening from the page pushes one entry carrying the param (`pushState`, shallow: no server
+ *   round-trip). Back leaves that entry and so closes the overlay.
+ * - Closing (×, Esc, the scrim) after such an open goes back over that entry, so the page entry
+ *   below stays clean and a reload does not reopen the detail.
+ * - Arriving on a deep link (no entry of ours to go back over), closing removes the param in
+ *   place (`replaceState`); Back then leaves the page as usual.
+ * - A link inside the overlay to another route is an ordinary navigation: nothing is popped.
+ * Both history writes pass `null` state, as Next's shallow-routing docs do: passing the old
+ * state through would let a later `router.refresh()` restore the old URL.
+ */
+
+/** The URL of the entry this module pushed last (null: none, or it was left). */
+let pushedHref: string | null = null;
+
+const currentHref = () =>
+  `${window.location.pathname}${window.location.search}${window.location.hash}`;
+
+/** The current URL with `param` set to `value` (null removes it). */
+export function hrefWithParam(
+  pathname: string,
+  search: string,
+  param: string,
+  value: string | null,
+): string {
+  const params = new URLSearchParams(search);
+  if (value === null) params.delete(param);
+  else params.set(param, value);
+  const query = params.toString();
+  return `${pathname}${query ? `?${query}` : ""}`;
+}
+
+/** Open and close a detail held in `param`. `value` is the open detail's id, or null. */
+export function useReportDetail(param: string) {
+  const searchParams = useSearchParams();
+  const value = searchParams.get(param);
+
+  const open = React.useCallback(
+    (id: string) => {
+      const next =
+        hrefWithParam(window.location.pathname, window.location.search, param, id) +
+        window.location.hash;
+      if (next === currentHref()) return;
+      window.history.pushState(null, "", next);
+      pushedHref = next;
+    },
+    [param],
+  );
+
+  const close = React.useCallback(() => {
+    if (pushedHref !== null && pushedHref === currentHref()) {
+      pushedHref = null;
+      window.history.back();
+      return;
+    }
+    pushedHref = null;
+    const next =
+      hrefWithParam(window.location.pathname, window.location.search, param, null) +
+      window.location.hash;
+    if (next !== currentHref()) window.history.replaceState(null, "", next);
+  }, [param]);
+
+  return { value, open, close };
+}
+
+/**
+ * A link that opens a detail: a real `href` (so it can be opened in a new tab or copied), and a
+ * plain click opens the overlay in place.
+ */
+export function ReportDetailLink({
+  param,
+  value,
+  className,
+  children,
+  ...rest
+}: Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
+  param: string;
+  value: string;
+}) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const { open } = useReportDetail(param);
+  const href = hrefWithParam(pathname, searchParams.toString(), param, value);
+  return (
+    <a
+      {...rest}
+      href={href}
+      className={className}
+      onClick={(event) => {
+        rest.onClick?.(event);
+        if (
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
+        event.preventDefault();
+        open(value);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
+/**
+ * The overlay. It is open while `param` is in the URL and `children(value)` renders something;
+ * an id the page does not know (`children` returns null) leaves it closed.
+ */
+export function ReportDetailOverlay({
+  param,
+  title,
+  description,
+  footer,
+  children,
+}: {
+  param: string;
+  /** The overlay's heading for this detail. */
+  title: (value: string) => string;
+  /** An optional line under the heading. */
+  description?: (value: string) => React.ReactNode;
+  /** Actions pinned at the bottom (e.g. "Open in Activity"). */
+  footer?: (value: string) => React.ReactNode;
+  children: (value: string) => React.ReactNode;
+}) {
+  const t = useTranslations("ReportFrame");
+  const { value, close } = useReportDetail(param);
+  const body = value === null ? null : children(value);
+  const open = value !== null && body !== null && body !== undefined;
+  // Keep drawing the last detail while the panel animates out (the param is already gone).
+  const [lastValue, setLastValue] = React.useState<string | null>(null);
+  if (open && value !== lastValue) setLastValue(value);
+  const shownValue = open ? value : lastValue;
+  const last =
+    shownValue === null ? null : { value: shownValue, body: open ? body : children(shownValue) };
+  const desc = last && description ? description(last.value) : null;
+  const foot = last && footer ? footer(last.value) : null;
+
+  return (
+    <Dialog
+      open={open}
+      backToClose={false}
+      onOpenChange={(next) => {
+        if (!next) close();
+      }}
+    >
+      {last && (
+        <DialogContent
+          placement="side"
+          hideClose
+          className="flex flex-col gap-0 overflow-hidden p-0"
+          data-report-detail={param}
+          {...(desc ? {} : { "aria-describedby": undefined })}
+        >
+          <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3 md:px-6">
+            <div className="min-w-0 flex-1">
+              <DialogTitle className="text-heading font-medium">{title(last.value)}</DialogTitle>
+              {desc ? <DialogDescription className="text-body-sm">{desc}</DialogDescription> : null}
+            </div>
+            <button
+              type="button"
+              onClick={close}
+              aria-label={t("detailClose")}
+              className={BACK_BUTTON_CLASS}
+            >
+              <X className="size-[18px]" aria-hidden />
+            </button>
+          </div>
+          <div
+            data-slot="report-detail-body"
+            className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 md:px-6"
+          >
+            {last.body}
+          </div>
+          {foot ? (
+            <div
+              data-slot="report-detail-footer"
+              className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line px-4 py-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6"
+            >
+              {foot}
+            </div>
+          ) : null}
+        </DialogContent>
+      )}
+    </Dialog>
+  );
+}

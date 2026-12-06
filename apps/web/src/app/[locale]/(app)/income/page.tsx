@@ -4,7 +4,7 @@ import { retryAfterOf } from "@/lib/data-status";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Coins } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
-import { PageHeader } from "@/components/page-header";
+import { ReportFrame } from "@/components/reports/frame/report-frame";
 import { incomeStatsOnce } from "@/components/income/income-data";
 import {
   IncomeYearChartSection,
@@ -46,23 +46,20 @@ export default async function IncomePage({ params }: { params: Promise<{ locale:
     );
   }
 
-  const heading = (
-    <>
-      <PageHeader backHref="/reports" title={t("title")} subtitle={t("subtitle")} />
-    </>
+  const frame = (children: React.ReactNode) => (
+    <ReportFrame title={t("title")} subtitle={t("subtitle")}>
+      {children}
+    </ReportFrame>
   );
 
   if (result.status !== "ok") {
-    return (
-      <div className="space-y-5">
-        {heading}
-        <DataState
-          status={result.status}
-          retryAfter={retryAfterOf(result)}
-          icon={Coins}
-          empty={{ title: te("noPortfolioTitle"), description: te("noPortfolioBody") }}
-        />
-      </div>
+    return frame(
+      <DataState
+        status={result.status}
+        retryAfter={retryAfterOf(result)}
+        icon={Coins}
+        empty={{ title: te("noPortfolioTitle"), description: te("noPortfolioBody") }}
+      />,
     );
   }
 
@@ -76,18 +73,11 @@ export default async function IncomePage({ params }: { params: Promise<{ locale:
     Number(s.interest?.lifetime ?? 0) > 0;
 
   if (!hasIncome) {
-    return (
-      <div className="space-y-5">
-        {heading}
-        <EmptyState icon={Coins} title={t("emptyTitle")} description={t("emptyBody")} />
-      </div>
-    );
+    return frame(<EmptyState icon={Coins} title={t("emptyTitle")} description={t("emptyBody")} />);
   }
 
-  return (
-    <div className="space-y-5">
-      {heading}
-
+  return frame(
+    <>
       <PageWithRail className="gap-3">
         {/* ── Main column: charts + summary + calendar + timeline ── */}
         <div className="space-y-3">
@@ -124,6 +114,6 @@ export default async function IncomePage({ params }: { params: Promise<{ locale:
           </Suspense>
         </PageRail>
       </PageWithRail>
-    </div>
+    </>,
   );
 }

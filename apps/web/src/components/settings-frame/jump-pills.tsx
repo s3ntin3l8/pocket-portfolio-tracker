@@ -212,3 +212,78 @@ export function JumpPills({
     </nav>
   );
 }
+
+export interface RoutePillItem {
+  /** Stable key (e.g. the report key). */
+  id: string;
+  href: string;
+  label: string;
+}
+
+/**
+ * The same pill row in route mode: each pill is a link to a sibling page (the Reports pills),
+ * not an in-page jump, so there is no scroll-spy, no click hold and no hash. The current page's
+ * pill is marked with `aria-current="page"`. The row is not pinned (`--jump-h` stays 0), and
+ * when it overflows the current pill is scrolled into view inside the row (never the page).
+ * Phones (below 760px) render nothing: they use the menu + back pattern.
+ *
+ * `renderLink` draws each link (the caller passes its scope-keeping link, e.g. `ScopeLink`),
+ * so this primitive stays free of routing.
+ */
+export function RoutePills({
+  items,
+  currentId,
+  label,
+  renderLink,
+  className,
+}: {
+  items: RoutePillItem[];
+  /** The pill of the current page; null marks none. */
+  currentId: string | null;
+  /** The nav's accessible name ("Reports"). */
+  label: string;
+  renderLink: (props: {
+    href: string;
+    className: string;
+    "aria-current"?: "page";
+    "data-pill": string;
+    children: React.ReactNode;
+  }) => React.ReactNode;
+  className?: string;
+}) {
+  const rowRef = React.useRef<HTMLElement>(null);
+
+  React.useEffect(() => {
+    const row = rowRef.current;
+    if (!row || row.scrollWidth <= row.clientWidth) return;
+    const on = row.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!on) return;
+    const left = on.offsetLeft - row.offsetLeft;
+    const right = left + on.offsetWidth;
+    if (left < row.scrollLeft) row.scrollLeft = left;
+    else if (right > row.scrollLeft + row.clientWidth) row.scrollLeft = right - row.clientWidth;
+  }, [currentId]);
+
+  return (
+    <nav
+      ref={rowRef}
+      aria-label={label}
+      className={cn("hidden min-w-0 items-center gap-2 overflow-x-auto tab:flex", className)}
+    >
+      {items.map((item) => {
+        const on = item.id === currentId;
+        return (
+          <React.Fragment key={item.id}>
+            {renderLink({
+              href: item.href,
+              className: jumpPillClass(on),
+              "aria-current": on ? "page" : undefined,
+              "data-pill": item.id,
+              children: item.label,
+            })}
+          </React.Fragment>
+        );
+      })}
+    </nav>
+  );
+}

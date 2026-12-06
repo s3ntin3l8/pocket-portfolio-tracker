@@ -1,17 +1,13 @@
+import { getTranslations } from "next-intl/server";
+import { ReportFrame } from "@/components/reports/frame/report-frame";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /** Mirrors the page: header, the total box beside the holdings box, then the plan boxes. */
-export default function Loading() {
+export default async function Loading() {
+  const t = await getTranslations("GoldReport");
   return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-3">
-        <Skeleton className="size-hit rounded-pill" />
-        <div className="space-y-1">
-          <Skeleton className="h-7 w-32" />
-          <Skeleton className="h-4 w-64" />
-        </div>
-      </div>
+    <ReportFrame title={t("title")} subtitle={t("subtitle")}>
       <div className="grid gap-3 @3xl:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
         <Card>
           <div className="space-y-3 p-3.5 tab:p-[1.125rem]">
@@ -39,6 +35,6 @@ export default function Loading() {
           </Card>
         ))}
       </div>
-    </div>
+    </ReportFrame>
   );
 }

@@ -14,10 +14,16 @@ import { SheetFooterChromeContext, SheetFooterContext } from "@/components/ui/sh
 function Dialog({
   open,
   onOpenChange,
+  backToClose = true,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Root>) {
+}: React.ComponentProps<typeof DialogPrimitive.Root> & {
+  /** `false` when the URL already owns the history entry (a details overlay driven by a search
+   *  param, `components/reports/frame/report-detail.tsx`): Back closes it by leaving that
+   *  entry, so the dialog must not push a marker of its own. */
+  backToClose?: boolean;
+}) {
   // Android hardware/gesture back closes the dialog instead of navigating the route.
-  useBackToClose(open, onOpenChange);
+  useBackToClose(open, backToClose ? onOpenChange : undefined);
   // Trigger-less dialogs (shortcut / state-driven) otherwise lose focus to <body> on close.
   const restoreFocus = useRestoreFocus(open);
   return (
@@ -91,12 +97,17 @@ function DialogContent({
   children,
   hideClose = false,
   size = "sm",
-  fullScreenOnMobile = true,
+  fullScreenOnMobile: fullScreenProp = true,
   mobileHeader,
   footer,
   bodyClassName,
+  placement = "center",
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  /** `side`: a right-hand panel over the page at `md:`+ (full height, 34rem wide, `size`
+   *  ignored) and a full-height page below `md`: the report details overlay. Always full
+   *  screen on mobile (`fullScreenOnMobile` is ignored). */
+  placement?: "center" | "side";
   /** Replaces the default scrolling body wrapper's classes (`min-h-0 flex-1 overflow-y-auto`)
    *  when the content owns its own scroll region, e.g. a chat panel with a pinned composer. */
   bodyClassName?: string;
@@ -130,6 +141,8 @@ function DialogContent({
   footer?: React.ReactNode | true;
 }) {
   const tA = useTranslations("A11y");
+  const side = placement === "side";
+  const fullScreenOnMobile = side || fullScreenProp;
   const restoreFocus = React.useContext(RestoreFocusContext);
   // `!= null` also catches `null` (not just `undefined`) — a caller passing
   // `condition && <content/>` (a common React idiom) gets `null`, not `false`, when
@@ -158,25 +171,34 @@ function DialogContent({
       <DialogPrimitive.Content
         className={cn(
           "fixed z-50 border-border bg-card text-card-foreground shadow-lg",
-          fullScreenOnMobile
-            ? "data-[state=open]:max-md:animate-page-in data-[state=closed]:max-md:animate-page-out data-[state=open]:md:animate-pop-in data-[state=closed]:md:animate-pop-out"
-            : "data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out",
+          side
+            ? "data-[state=open]:max-md:animate-page-in data-[state=closed]:max-md:animate-page-out data-[state=open]:md:animate-drawer-in data-[state=closed]:md:animate-drawer-out"
+            : fullScreenOnMobile
+              ? "data-[state=open]:max-md:animate-page-in data-[state=closed]:max-md:animate-page-out data-[state=open]:md:animate-pop-in data-[state=closed]:md:animate-pop-out"
+              : "data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out",
           structured ? "flex flex-col" : "grid gap-4 overflow-y-auto",
-          fullScreenOnMobile
+          side
             ? cn(
-                // Mobile: full screen, no card chrome — a page, not a modal.
+                // Mobile: a full-height page. Desktop: a panel along the right edge.
                 "inset-0 h-full max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 shadow-none",
-                // Desktop: centered card at the size tier's width.
-                "md:inset-auto md:left-1/2 md:top-1/2 md:h-auto md:w-[calc(100%-2rem)] md:max-h-[88vh] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:border md:shadow-lg",
+                "md:left-auto md:w-[min(34rem,100%)] md:border-l md:shadow-lg",
                 !structured && "p-6",
-                SIZE_CLASS[size],
               )
-            : cn(
-                // Always centered, never full-screen — blocking confirms/small pickers.
-                "left-1/2 top-1/2 h-auto w-[calc(100%-2rem)] max-h-[88vh] -translate-x-1/2 -translate-y-1/2 rounded-xl border",
-                !structured && "p-6",
-                SIZE_CLASS_STATIC[size],
-              ),
+            : fullScreenOnMobile
+              ? cn(
+                  // Mobile: full screen, no card chrome — a page, not a modal.
+                  "inset-0 h-full max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 shadow-none",
+                  // Desktop: centered card at the size tier's width.
+                  "md:inset-auto md:left-1/2 md:top-1/2 md:h-auto md:w-[calc(100%-2rem)] md:max-h-[88vh] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:border md:shadow-lg",
+                  !structured && "p-6",
+                  SIZE_CLASS[size],
+                )
+              : cn(
+                  // Always centered, never full-screen — blocking confirms/small pickers.
+                  "left-1/2 top-1/2 h-auto w-[calc(100%-2rem)] max-h-[88vh] -translate-x-1/2 -translate-y-1/2 rounded-xl border",
+                  !structured && "p-6",
+                  SIZE_CLASS_STATIC[size],
+                ),
           className,
         )}
         {...props}

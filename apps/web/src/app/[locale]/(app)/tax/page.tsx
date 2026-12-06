@@ -5,7 +5,7 @@ import { retryAfterOf } from "@/lib/data-status";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Receipt } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
-import { PageHeader } from "@/components/page-header";
+import { ReportFrame } from "@/components/reports/frame/report-frame";
 import { PeriodSelect } from "@/components/period-select";
 import { TaxPageCommands } from "@/components/tax/tax-page-commands";
 import { RegimeIndicator } from "@/components/tax/regime-indicator";
@@ -69,10 +69,10 @@ export default async function TaxPage({
   for (const d of detailByHolder.values()) for (const y of d.byYear) yearOptions.add(y.year);
   const years = [...yearOptions].sort((a, b) => b - a).map(String);
 
-  const Heading = (
-    <PageHeader
-      backHref="/reports"
+  const frame = (children: React.ReactNode) => (
+    <ReportFrame
       title={t("titleYear", { year: shownYear })}
+      subtitleOnPhones
       subtitle={
         <>
           {/* With one holder there is no switch, so the page says whose tax this is here. */}
@@ -80,7 +80,7 @@ export default async function TaxPage({
           <RegimeIndicator regime={regime} t={t} />
         </>
       }
-      action={
+      controls={
         holders.length > 0 ? (
           <div className="flex min-w-0 items-center gap-2">
             <TaxHolderSwitch holders={holderOptions} label={t("holderSwitch")} />
@@ -94,29 +94,23 @@ export default async function TaxPage({
           </div>
         ) : undefined
       }
-    />
+    >
+      {children}
+    </ReportFrame>
   );
 
   if (taxResult.status !== "ok") {
-    return (
-      <div className="space-y-5">
-        {Heading}
-        <DataState status={taxResult.status} retryAfter={retryAfterOf(taxResult)} />
-      </div>
-    );
+    return frame(<DataState status={taxResult.status} retryAfter={retryAfterOf(taxResult)} />);
   }
 
   if (holders.length === 0) {
     const te = await getTranslations("Empty");
-    return (
-      <div className="space-y-5">
-        {Heading}
-        <EmptyState
-          icon={Receipt}
-          title={regime === "ID" ? te("noPortfolioTitle") : t("empty.title")}
-          description={regime === "ID" ? te("noPortfolioBody") : t("empty.description")}
-        />
-      </div>
+    return frame(
+      <EmptyState
+        icon={Receipt}
+        title={regime === "ID" ? te("noPortfolioTitle") : t("empty.title")}
+        description={regime === "ID" ? te("noPortfolioBody") : t("empty.description")}
+      />,
     );
   }
 
@@ -127,53 +121,58 @@ export default async function TaxPage({
 
   return (
     <TaxHolderTabs holders={holderOptions}>
-      <div className="space-y-3">
-        {Heading}
-        {/* DE: e.g. "EUR" when the euro allowance had no rate into the display currency (on the
+      {frame(
+        <>
+          {/* DE: e.g. "EUR" when the euro allowance had no rate into the display currency (on the
           holder entries); ID: misses from the payloads the final-tax detail is built from. */}
-        <FxMissingBanner currencies={collectFxMissing(...holders, ...detailByHolder.values())} />
-        <TaxPageCommands
-          years={years}
-          selected={String(shownYear)}
-          currentYear={String(currentYear)}
-        />
-        <div className={TAX_CONTAINER}>
-          {holders.map((entry) => {
-            const detail = detailByHolder.get(entry.holder.id) ?? null;
-            const currency =
-              regime === "ID" ? (detail?.currency ?? entry.currency) : entry.currency;
-            const money = (n: string | number) => formatMoney(Number(n), currency, locale);
-            return (
-              <TaxHolderPane key={entry.holder.id} holderId={entry.holder.id} className={TAX_GRID}>
-                {regime === "DE" ? (
-                  <TaxHolderDe
-                    entry={entry}
-                    detail={detail}
-                    depots={fsaDepots(
-                      { accountHolderId: entry.accountHolderId, entryId: entry.holder.id },
-                      portfolios,
-                      entry.distribution?.depots,
-                    )}
-                    depotRefs={depotRefs}
-                    locale={locale}
-                    t={t}
-                  />
-                ) : (
-                  <TaxHolderId
-                    detail={detail}
-                    money={money}
-                    currency={currency}
-                    locale={locale}
-                    year={entry.year}
-                    depotRefs={depotRefs}
-                    t={t}
-                  />
-                )}
-              </TaxHolderPane>
-            );
-          })}
-        </div>
-      </div>
+          <FxMissingBanner currencies={collectFxMissing(...holders, ...detailByHolder.values())} />
+          <TaxPageCommands
+            years={years}
+            selected={String(shownYear)}
+            currentYear={String(currentYear)}
+          />
+          <div className={TAX_CONTAINER}>
+            {holders.map((entry) => {
+              const detail = detailByHolder.get(entry.holder.id) ?? null;
+              const currency =
+                regime === "ID" ? (detail?.currency ?? entry.currency) : entry.currency;
+              const money = (n: string | number) => formatMoney(Number(n), currency, locale);
+              return (
+                <TaxHolderPane
+                  key={entry.holder.id}
+                  holderId={entry.holder.id}
+                  className={TAX_GRID}
+                >
+                  {regime === "DE" ? (
+                    <TaxHolderDe
+                      entry={entry}
+                      detail={detail}
+                      depots={fsaDepots(
+                        { accountHolderId: entry.accountHolderId, entryId: entry.holder.id },
+                        portfolios,
+                        entry.distribution?.depots,
+                      )}
+                      depotRefs={depotRefs}
+                      locale={locale}
+                      t={t}
+                    />
+                  ) : (
+                    <TaxHolderId
+                      detail={detail}
+                      money={money}
+                      currency={currency}
+                      locale={locale}
+                      year={entry.year}
+                      depotRefs={depotRefs}
+                      t={t}
+                    />
+                  )}
+                </TaxHolderPane>
+              );
+            })}
+          </div>
+        </>,
+      )}
     </TaxHolderTabs>
   );
 }

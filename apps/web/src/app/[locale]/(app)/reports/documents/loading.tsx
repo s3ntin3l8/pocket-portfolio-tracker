@@ -1,19 +1,15 @@
+import { getTranslations } from "next-intl/server";
+import { ReportFrame } from "@/components/reports/frame/report-frame";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 /** Mirrors `TaxReportsPage`: report header, picker + upload toolbar, then the documents
  * table (desktop) / card list (mobile) from `TaxReportsInbox`. */
-export default function Loading() {
+export default async function Loading() {
+  const t = await getTranslations("TaxReports");
   return (
-    <div className="space-y-6" aria-hidden data-testid="reports-documents-loading">
-      <div className="mb-6 flex items-center gap-3">
-        <Skeleton className="size-hit shrink-0 rounded-pill" />
-        <div className="min-w-0 flex-1 space-y-2">
-          <Skeleton className="h-7 w-48" />
-          <Skeleton className="h-4 w-64 max-w-full" />
-        </div>
-      </div>
-      <div className="space-y-3">
+    <ReportFrame title={t("title")} subtitle={t("headerSubtitle")}>
+      <div className="space-y-3" aria-hidden data-testid="reports-documents-loading">
         <div className="flex items-center gap-3">
           <Skeleton className="h-hit w-48 rounded-pill" />
           <Skeleton className="h-hit w-28 rounded-pill" />
@@ -39,6 +35,6 @@ export default function Loading() {
           ))}
         </Card>
       </div>
-    </div>
+    </ReportFrame>
   );
 }

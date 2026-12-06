@@ -12,7 +12,10 @@ import { cn } from "@/lib/utils";
  *
  * - `mobileTitle`: shorter title for narrow screens.
  * - `desktopBack={false}`: keep the back link on phones only (the settings/admin landing
- *   pages, where the desktop rail already lists the sections).
+ *   pages, where the desktop rail already lists the sections). `backFrom` picks where "phones"
+ *   end: `md` (768px, the default) or `tab` (760px, where the Reports pill row appears).
+ * - `eyebrow`: a small label above the title ("Reports"), on the same switch as a phone-only
+ *   back link (shown wherever the back link is).
  * - Inside the settings shell index the shell owns the <h1>, so this renders an <h2> there.
  */
 export function PageHeader({
@@ -23,6 +26,8 @@ export function PageHeader({
   backLabel,
   action,
   desktopBack = true,
+  backFrom = "md",
+  eyebrow,
   className,
 }: {
   title: string;
@@ -32,11 +37,15 @@ export function PageHeader({
   backLabel?: string;
   action?: React.ReactNode;
   desktopBack?: boolean;
+  backFrom?: "md" | "tab";
+  eyebrow?: string;
   className?: string;
 }) {
   const isShellIndex = useIsShellIndex();
   const Heading = isShellIndex ? "h2" : "h1";
   const hasExtras = Boolean(subtitle || action);
+  // Where the phone-only back link (and the eyebrow with it) stops being drawn.
+  const phoneOnly = desktopBack ? undefined : backFrom === "tab" ? "tab:hidden" : "md:hidden";
   return (
     <>
       <div
@@ -48,14 +57,13 @@ export function PageHeader({
           className,
         )}
       >
-        {backHref && (
-          <BackLink
-            href={backHref}
-            label={backLabel}
-            className={desktopBack ? undefined : "md:hidden"}
-          />
-        )}
+        {backHref && <BackLink href={backHref} label={backLabel} className={phoneOnly} />}
         <div className="min-w-0 flex-1">
+          {eyebrow && (
+            <p className={cn("text-body-sm text-muted-foreground", backHref && phoneOnly)}>
+              {eyebrow}
+            </p>
+          )}
           <Heading className="truncate text-heading font-medium">
             {mobileTitle ? (
               <>

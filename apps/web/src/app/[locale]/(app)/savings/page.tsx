@@ -8,7 +8,7 @@ import { KvRows } from "@/components/insights/kv-rows";
 import { LazyContributionsChart as ContributionsChart } from "@/components/charts/lazy";
 import { ForecastPanel } from "@/components/savings/forecast-panel";
 import { SparplanSection } from "@/components/savings/sparplan-section";
-import { PageHeader } from "@/components/page-header";
+import { ReportFrame } from "@/components/reports/frame/report-frame";
 import { CashOnHandCard } from "@/components/savings/cash-on-hand-card";
 import { loadContributions, loadSparplan, loadHoldings, loadNetWorth } from "@/lib/server-api";
 import { GainFigure } from "@/components/gain-figure";
@@ -47,23 +47,20 @@ export default async function SavingsPage({ params }: { params: Promise<{ locale
     );
   }
 
-  const heading = (
-    <>
-      <PageHeader backHref="/reports" title={t("title")} subtitle={t("subtitle")} />
-    </>
+  const frame = (children: React.ReactNode) => (
+    <ReportFrame title={t("title")} subtitle={t("subtitle")}>
+      {children}
+    </ReportFrame>
   );
 
   if (result.status !== "ok" || Number(result.data.totalContributed) === 0) {
-    return (
-      <div className="space-y-5">
-        {heading}
-        <DataState
-          status={result.status === "ok" ? "empty" : result.status}
-          retryAfter={retryAfterOf(result)}
-          icon={PiggyBank}
-          empty={{ title: t("emptyTitle"), description: t("emptyBody") }}
-        />
-      </div>
+    return frame(
+      <DataState
+        status={result.status === "ok" ? "empty" : result.status}
+        retryAfter={retryAfterOf(result)}
+        icon={PiggyBank}
+        empty={{ title: t("emptyTitle"), description: t("emptyBody") }}
+      />,
     );
   }
 
@@ -79,10 +76,8 @@ export default async function SavingsPage({ params }: { params: Promise<{ locale
     ? new Decimal(gain.value).minus(gain.netContributed).toNumber()
     : new Decimal(c.currentValue).minus(c.netContributed).toNumber();
 
-  return (
-    <div className="space-y-5">
-      {heading}
-
+  return frame(
+    <>
       <PageWithRail className="gap-3">
         {/* ── Main column: chart + plans + forecast + cash ── */}
         <div className="space-y-3">
@@ -218,6 +213,6 @@ export default async function SavingsPage({ params }: { params: Promise<{ locale
           </BentoBox>
         </PageRail>
       </PageWithRail>
-    </div>
+    </>,
   );
 }
