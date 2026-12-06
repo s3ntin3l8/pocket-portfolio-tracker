@@ -600,10 +600,14 @@ export function deWithholdingRows(
       if (new Decimal(recorded).isZero()) continue;
       const v = tryConvert(recorded, t.currency, displayCurrency, fx);
       if (v === null) continue;
-      const foreign =
-        isIncomeType(t.type) &&
-        new Decimal(recorded).gt(0) &&
-        FOREIGN_CREDIT_CATEGORIES.has(incomeCategory(book, t).category);
+      // Not German tax: Indonesian withholding on income (credited as foreign tax), and the
+      // Indonesian sales taxes recorded on a sale of an Indonesian instrument (0.1% share levy,
+      // crypto, bond discount), which are no credit at all.
+      const meta = t.instrumentId ? book.metaById.get(t.instrumentId) : undefined;
+      const foreign = isIncomeType(t.type)
+        ? new Decimal(recorded).gt(0) &&
+          FOREIGN_CREDIT_CATEGORIES.has(incomeCategory(book, t).category)
+        : t.type === "sell" && meta !== undefined && isIndonesianInstrument(meta);
       out.push({ notItemised: v, ...(foreign ? { notItemisedForeign: true } : {}) });
     }
   }

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
 import { eq } from "drizzle-orm";
-import { users } from "@portfolio/db";
+import { instruments, transactions, users } from "@portfolio/db";
 import { taxYearSummaryResponseSchema } from "@portfolio/schema";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
@@ -124,6 +124,53 @@ describe("GET /networth/tax/summary", () => {
     expect(entry.distribution.depots.map((d) => d.portfolioId)).toEqual([a.portfolioId]);
     // No harvest suggestions: the summary route is the figures for a past year.
     expect("harvestSuggestions" in entry).toBe(false);
+  });
+
+  it("does not count an Indonesian sales tax as German tax withheld", async () => {
+    const t = await token("tax-summary-idx-sale");
+    const { holderId, portfolioId } = await holderWithDepot(t, "Idx");
+    const [idx] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "TYS-IDXSALE",
+        market: "IDX",
+        assetClass: "equity",
+        currency: "EUR",
+        name: "IDX share",
+      })
+      .returning();
+    await app.db.insert(transactions).values([
+      {
+        portfolioId,
+        instrumentId: idx!.id,
+        type: "buy",
+        quantity: "10",
+        price: "100",
+        currency: "EUR",
+        executedAt: new Date("2025-02-01"),
+      },
+      {
+        portfolioId,
+        instrumentId: idx!.id,
+        type: "sell",
+        quantity: "10",
+        price: "100",
+        tax: "1",
+        currency: "EUR",
+        executedAt: new Date("2025-03-01"),
+      },
+    ]);
+    const res = await app.inject({
+      method: "GET",
+      url: `/networth/tax/summary?year=2025&holderId=${holderId}`,
+      headers: auth(t),
+    });
+    const [entry] = taxYearSummaryResponseSchema.parse(res.json());
+    if (entry!.regime !== "DE") throw new Error("expected DE");
+    // The 0.1% levy (1.00) is withheld but not German tax.
+    expect(entry.summary.withheld.notItemised).toBe("1.00");
+    expect(entry.summary.withheldVsEstimated.germanTaxWithheld).toBe("0.00");
+    expect(entry.summary.withheldVsEstimated.includesNotItemised).toBe(false);
   });
 
   it("404s on another user's holder", async () => {

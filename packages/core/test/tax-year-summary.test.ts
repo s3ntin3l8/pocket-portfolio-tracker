@@ -250,6 +250,41 @@ describe("deTaxYearSummary", () => {
     ]);
   });
 
+  it("rounds the credit to the cent before netting it, as /networth/tax does", () => {
+    // A CH dividend capped at 25% of 49.38 = 12.345 creditable; excess 540.22.
+    // /networth/tax nets "12.35": (135.055 − 12.35) × 1.055 = 129.453775 → 129.45.
+    const { usage } = deTaxYearSummary({
+      ...base,
+      rateSettings: {},
+      allowanceAnnual: "0",
+      tradeLog: log({ dividendsByYear: [{ year: 2025, amount: "540.22", tax: "0" }] }),
+      foreign: [{ country: "CH", withheld: "17.283", creditable: "12.345" }],
+    });
+    expect(usage.foreignTaxCredit).toBe("12.35");
+    expect(usage.estimatedTax).toBe("129.45");
+  });
+
+  it("never gives a country a negative share of a tiny credit", () => {
+    // Credited 0.03 of 1.00 creditable: CH 0.015, US 0.015, unknown 0 → 0.02 / 0.01 / 0.00
+    // (largest remainder), never 0.02 / 0.02 / −0.01.
+    const { summary } = deTaxYearSummary({
+      ...base,
+      rateSettings: {},
+      allowanceAnnual: "0",
+      // excess 0.12 → KapESt 0.03 caps the credit.
+      tradeLog: log({ dividendsByYear: [{ year: 2025, amount: "0.12", tax: "0" }] }),
+      foreign: [
+        { country: "CH", withheld: "0.5", creditable: "0.5" },
+        { country: "US", withheld: "0.5", creditable: "0.5" },
+        { country: null, withheld: "1", creditable: "0" },
+      ],
+    });
+    expect(summary.foreignTax.credited).toBe("0.03");
+    const credited = summary.foreignTax.byCountry.map((c) => c.credited);
+    expect(credited).toEqual(["0.02", "0.01", "0.00"]);
+    expect(summary.foreignTax.byCountry[2]!.notCreditable).toBe("1.00");
+  });
+
   it("splits church tax in proportion, and not a rate the holder entered", () => {
     const tradeLog = log({ dividendsByYear: [{ year: 2025, amount: "1100", tax: "0" }] });
     const church = deTaxYearSummary({

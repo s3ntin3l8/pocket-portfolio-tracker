@@ -215,7 +215,8 @@ function splitEstimatedTax(
 }
 
 /** The year cap is applied to the total credit; each country gets its share of what was
- *  credited in proportion to its creditable amount (the last one takes the rounding residual). */
+ *  credited in proportion to its creditable amount, in whole cents by largest remainder (so the
+ *  shares sum to the credit exactly and none is negative). */
 function foreignByCountry(
   rows: DeForeignRow[],
   credited: Decimal,
@@ -232,16 +233,23 @@ function foreignByCountry(
     a === null ? 1 : b === null ? -1 : a.localeCompare(b),
   );
   const totalCreditable = sumOf([...groups.values()].map((g) => g.creditable));
-  let left = D(cents(credited));
-  return keys.map((country, i) => {
+  const totalCents = D(cents(credited)).times(100);
+  const shares = keys.map((country) => {
+    const exact = totalCreditable.gt(ZERO)
+      ? totalCents.times(groups.get(country)!.creditable).div(totalCreditable)
+      : ZERO;
+    const whole = exact.floor();
+    return { country, whole, rest: exact.minus(whole) };
+  });
+  let left = totalCents.minus(sumOf(shares.map((x) => x.whole)));
+  for (const x of [...shares].sort((a, b) => b.rest.comparedTo(a.rest))) {
+    if (left.lte(ZERO)) break;
+    x.whole = x.whole.plus(1);
+    left = left.minus(1);
+  }
+  return shares.map(({ country, whole }) => {
     const g = groups.get(country)!;
-    const share =
-      i === keys.length - 1
-        ? left
-        : totalCreditable.isZero()
-          ? ZERO
-          : D(cents(credited.times(g.creditable).div(totalCreditable)));
-    left = left.minus(share);
+    const share = whole.div(100);
     return {
       country,
       withheld: cents(g.withheld),
@@ -265,7 +273,9 @@ export function deTaxYearSummary(input: DeTaxYearSummaryInput): {
 } {
   const year = input.year ?? new Date().getUTCFullYear();
   const creditable = sumOf(input.foreign.map((r) => D(r.creditable)));
-  const usage = allowanceUsageYTD({ ...input, year, foreignTaxCredit: creditable.toString() });
+  // Rounded to the cent as `foreignTaxCreditForYear` rounds it for `/networth/tax`, so the two
+  // routes compute the same estimated tax.
+  const usage = allowanceUsageYTD({ ...input, year, foreignTaxCredit: cents(creditable) });
   const walk = walkDeYear(input, year);
 
   const kinds: Record<DeIncomeKind, Decimal> = {
