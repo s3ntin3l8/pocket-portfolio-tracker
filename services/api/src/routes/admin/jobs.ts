@@ -294,14 +294,28 @@ export function registerJobsRoutes(app: FastifyInstance) {
 
     const liveMap = new Map(liveRows.map((r) => [r.name, r]));
 
+    // The schedule's own timezone, as `/admin/jobs/runs` reads it (pg-boss defaults to UTC).
+    const scheduleTz = new Map<string, string>();
+    if (schedulerAvailable) {
+      try {
+        const raw = await app.db.execute(sql`SELECT name, timezone FROM pgboss.schedule`);
+        for (const r of rowsOf<{ name: string; timezone: string | null }>(raw)) {
+          if (r.timezone) scheduleTz.set(r.name, r.timezone);
+        }
+      } catch (err) {
+        app.log.warn({ err }, "admin jobs schedule query failed");
+      }
+    }
+
     const now = new Date();
     const jobs = JOB_DESCRIPTORS.map((d) => ({
       name: d.name,
       label: d.label,
       description: d.description,
       cron: cronOf(app, d),
-      // From the cron in UTC (pg-boss's default schedule timezone); null when it does not parse.
-      nextRunAt: nextRun(cronOf(app, d), "UTC", now)?.toISOString() ?? null,
+      // From the cron in the schedule's timezone (UTC by default); null when it does not parse.
+      nextRunAt:
+        nextRun(cronOf(app, d), scheduleTz.get(d.name) ?? "UTC", now)?.toISOString() ?? null,
       supportsForce: (d as { supportsForce?: boolean }).supportsForce ?? false,
       lastRunAt: liveMap.get(d.name)?.lastRunAt ?? null,
       lastStatus: liveMap.get(d.name)?.lastStatus ?? null,

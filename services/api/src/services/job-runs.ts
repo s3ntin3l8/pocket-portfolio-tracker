@@ -55,17 +55,17 @@ const STATUS: Record<string, RunStatus> = {
   cancelled: "cancelled",
 };
 
-/** Scheduled times of `cron` in `[from, to]` (inclusive), in `tz`; null when the expression or
- *  timezone does not parse. Bounded by `limit`. */
 /** Most slots one job's timeline walks (a minute cron over 30 days is 43,200). */
 export const SLOT_LIMIT = 50_000;
 
+/** Scheduled times of `cron` in `[from, to]` (inclusive), in `tz`; null when the expression or
+ *  timezone does not parse. Bounded by `limit` (`SLOT_LIMIT` by default). */
 export function cronSlots(
   cron: string,
   tz: string,
   from: Date,
   to: Date,
-  limit = 20_000,
+  limit = SLOT_LIMIT,
 ): Date[] | null {
   try {
     const it = CronExpressionParser.parse(cron, {
