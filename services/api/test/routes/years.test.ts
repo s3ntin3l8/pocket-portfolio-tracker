@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
 import { eq } from "drizzle-orm";
 import { yearLedgerResponseSchema } from "@portfolio/schema";
-import { users } from "@portfolio/db";
+import { instruments, transactions, users } from "@portfolio/db";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
 
@@ -126,6 +126,36 @@ describe("GET /networth/years and /portfolios/:id/years", () => {
       headers: auth(other),
     });
     expect(res.statusCode).toBe(404);
+  });
+
+  it("a year whose rows all lack an FX rate still has its row", async () => {
+    const t = await token("years-fx-first");
+    const { portfolioId } = await depot(t, { allowance: "100" });
+    const [nok] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "YEARS-NOK",
+        market: "OSE",
+        assetClass: "equity",
+        currency: "NOK",
+        name: "N",
+      })
+      .returning();
+    await app.db.insert(transactions).values({
+      portfolioId,
+      instrumentId: nok!.id,
+      type: "buy",
+      quantity: "1",
+      price: "100",
+      fees: "2",
+      currency: "NOK",
+      executedAt: new Date("2023-05-02"),
+    });
+    const body = await years(t);
+    // The NOK buy (no rate) is the first transaction: 2023 is a row, with nothing converted in it.
+    expect(body.years[0]!.year).toBe(2023);
+    expect(body.years[0]!.netContributed).toBe("0");
+    expect(body.fxMissingCurrencies).toContain("NOK");
   });
 
   it("no FSA allocation: no German estimate, and a depot outside the tax is flagged partial", async () => {

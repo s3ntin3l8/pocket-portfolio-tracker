@@ -181,6 +181,7 @@ export async function networthContributionStats(
       // Same instruments out of the flows as out of the value (audit B2).
       txns: excludeFxMissingInstruments(coreTxns, summary),
       boundary: p.cashCounted ? ("inside" as const) : ("outside" as const),
+      rawTxns: coreTxns,
     };
   });
   const summaries: PortfolioSummary[] = perPortfolioLoad.map((r) => r.summary);
@@ -208,5 +209,8 @@ export async function networthContributionStats(
       corporateActions,
     }),
   );
-  return { summaries, loaded, perPortfolio };
+  // Every confirmed transaction in scope, before the FX-missing exclusion (it depends on today's
+  // rate): what "the first transaction" means for a caller like the year ledger.
+  const confirmedTxns = perPortfolioLoad.flatMap((r) => r.rawTxns);
+  return { summaries, loaded, perPortfolio, allTxns: confirmedTxns };
 }

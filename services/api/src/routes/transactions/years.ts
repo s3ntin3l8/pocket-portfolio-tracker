@@ -308,7 +308,9 @@ export function registerYearsRoutes(app: FastifyInstance) {
             currency: display,
             regime,
             costBasisMode: costBasisMode ?? "purchase_price",
-            firstYear: firstYearOf(contrib.loaded.map((l) => l.txns)),
+            // From every confirmed transaction, not the FX-filtered set (which depends on today's
+            // rate): a year whose rows all lack a rate still has its row.
+            firstYear: firstYearOf([contrib.allTxns]),
             contributions: mergeContributionStats(contrib.perPortfolio, display),
             incomeByYear: incomeStats.byYear,
             tradeLog,

@@ -161,8 +161,9 @@ with `taxComponents` (`sources`).
 **Definition:** `docs/years.md`. The `years` ledger covers three calendar years (the last year to
 date): contributions in and out (a sale out at its cost, cash outside the boundary), a dividend with
 withholding, a standalone tax debit, interest and a broker bonus, a realized sale, an account fee,
-the German estimate for each year, and stored snapshots with a sale-day flow, so every column is
-derived by hand (TWR from the snapshot growths) and checked against its source endpoint.
+the German estimate for each year, and stored snapshots with a sale-day flow, so every column but
+XIRR is derived by hand (TWR from the snapshot growths), and every column is checked against its
+source endpoint.
 
 ### Fees and costs
 

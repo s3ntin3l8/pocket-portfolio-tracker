@@ -21,6 +21,12 @@ FX-date rule each uses), and the integrity rules below check it against those en
 | `netWorthYearEnd` | the last `/history?range=all` point of the year (`value` + `date`); for the current year the latest snapshot, not live net worth; null without snapshots                         | each snapshot's own date                     |
 | `twr`, `xirr`     | `/insights`' `yearlyReturns` (`portfolioTwr`, `portfolioXirr`), range all, fractions; without benchmarks (they don't change the portfolio's figures)                             | snapshot date / each flow's own date (#1020) |
 
+On `/portfolios/:id/years` everything is in the portfolio's base currency, so `twr`/`xirr` are
+the same computation on that portfolio's own series in its base currency (the index
+`/portfolios/:id/history` chains). They equal `/insights?portfolioId=`'s figures when the base
+currency is the display currency; otherwise `/insights` measures in the display currency and
+includes the year's FX move.
+
 A quiet year is a real row: flows are `0`; `netWorthYearEnd`, `twr` and `xirr` are null where
 nothing was measured — never 0.
 
@@ -58,8 +64,8 @@ one a few ms.
 
 ## Integrity
 
-The `years` golden ledger (`services/api/test/integrity/ledgers/years.ts`) derives every column by
-hand and checks each against its source endpoint. Rules (`docs/integrity.md`): `YEARS_TOTALS`,
+The `years` golden ledger (`services/api/test/integrity/ledgers/years.ts`) derives every column
+by hand except `xirr` and checks every column, `xirr` included, against its source endpoint. Rules (`docs/integrity.md`): `YEARS_TOTALS`,
 `YEARS_NET_WORTH`, `YEARS_TAX`.
 
 Not exposed over MCP (the per-year figures are already reachable through the tools for each
