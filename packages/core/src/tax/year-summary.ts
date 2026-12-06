@@ -163,8 +163,9 @@ function gainsLosses(t: DisposalTotals): DeGainsLosses {
  * same rate the total was computed with. Each part is rounded to the cent and the
  * Solidaritätszuschlag takes the rounding residual, so the parts always sum to the total.
  *
- * - Statutory 26.375%: the foreign credit reduces the 25%, Soli is 5.5% of what remains
- *   (exactly how {@link allowanceUsageYTD} computes the total).
+ * - Statutory 26.375%: the foreign credit reduces the 25% KapESt and Soli is 5.5% of what
+ *   remains — the total is `(25% × excess − credit) × 1.055`, exactly how
+ *   {@link allowanceUsageYTD} computes it, so Soli (the residual) is 5.5% of the reduced KapESt.
  * - Church tax without an explicit rate: the total is `excess × e(1 + 5.5% + k) − credit`, so
  *   it is split in the proportion 1 : 5.5% : k of the KapESt.
  * - An explicitly configured rate is one number the user entered; it is not split (null).
@@ -275,8 +276,8 @@ export function deTaxYearSummary(input: DeTaxYearSummaryInput): {
   const creditable = sumOf(input.foreign.map((r) => D(r.creditable)));
   // Rounded to the cent as `foreignTaxCreditForYear` rounds it for `/networth/tax`, so the two
   // routes compute the same estimated tax.
-  const usage = allowanceUsageYTD({ ...input, year, foreignTaxCredit: cents(creditable) });
   const walk = walkDeYear(input, year);
+  const usage = allowanceUsageYTD({ ...input, year, foreignTaxCredit: cents(creditable) }, walk);
 
   const kinds: Record<DeIncomeKind, Decimal> = {
     dividend: ZERO,

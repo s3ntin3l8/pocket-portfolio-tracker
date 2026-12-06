@@ -200,13 +200,15 @@ export function disposalsNet(t: DisposalTotals): Decimal {
   return t.gains.minus(t.losses);
 }
 
-export function allowanceUsageYTD(input: AllowanceUsageInput): AllowanceUsage {
+/** `walk` lets a caller that already walked the same input for the same year (the year
+ *  summary) reuse it instead of walking the trade log a second time. */
+export function allowanceUsageYTD(input: AllowanceUsageInput, walk?: DeYearWalk): AllowanceUsage {
   const year = input.year ?? new Date().getUTCFullYear();
   const allowance = D(input.allowanceAnnual);
   const taxRate = D(input.taxRate ?? DEFAULT_CAPITAL_GAINS_TAX_RATE);
   const currency = input.tradeLog.displayCurrency;
 
-  const walk = walkDeYear(input, year);
+  walk ??= walkDeYear(input, year);
   const stockSubtotal = disposalsNet(walk.stock.adjusted);
   const generalTradeSubtotal = disposalsNet(walk.general.adjusted);
   const { vorabAccrued, vorabCredited, vorabEstimated } = walk;

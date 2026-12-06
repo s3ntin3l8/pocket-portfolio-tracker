@@ -250,6 +250,24 @@ describe("deTaxYearSummary", () => {
     ]);
   });
 
+  it("puts Soli on the KapESt the credit reduced: a partial credit", () => {
+    // Excess 1,000: KapESt 250 − credit 100 = 150; Soli 5.5% × 150 = 8.25; total 158.25.
+    const { summary, usage } = deTaxYearSummary({
+      ...base,
+      rateSettings: {},
+      allowanceAnnual: "0",
+      tradeLog: log({ dividendsByYear: [{ year: 2025, amount: "1000", tax: "0" }] }),
+      foreign: [{ country: "US", withheld: "100", creditable: "100" }],
+    });
+    expect(usage.estimatedTax).toBe("158.25");
+    expect(summary.estimatedTax).toMatchObject({
+      total: "158.25",
+      abgeltungsteuer: "150.00",
+      solidaritaetszuschlag: "8.25",
+      kirchensteuer: "0.00",
+    });
+  });
+
   it("rounds the credit to the cent before netting it, as /networth/tax does", () => {
     // A CH dividend capped at 25% of 49.38 = 12.345 creditable; excess 540.22.
     // /networth/tax nets "12.35": (135.055 − 12.35) × 1.055 = 129.453775 → 129.45.
