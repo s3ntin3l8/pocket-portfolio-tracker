@@ -8,17 +8,18 @@ by kind. `feesReport` (`packages/core/src/fees.ts`) computes it; the response co
 
 ## Kinds
 
-| Kind          | What it is                                                                                                                                                                                                                                                              |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `order`       | `fees` on a `buy` or `sell`.                                                                                                                                                                                                                                            |
-| `savingsPlan` | `fees` on a savings-plan execution: a `savings_plan` row, or a `buy` that carries a `savingsPlanId`. A broker that books plan executions as plain buys with no plan link lands them in `order`; nothing else tells the two apart.                                       |
-| `account`     | A standalone `fee` row that is not a loan leg: its `price` plus its own `fees` (custody, account, card fees).                                                                                                                                                           |
-| `financing`   | Loan financing, `financingCost` (`packages/core/src/loans.ts`): a loan's admin/discount `fee` leg (`price`; a discount is negative) and the margin in each `loan_repayment`'s `fees`. The same definition `financingByInstrument` sums for the `total_paid` cost basis. |
-| `other`       | `fees` on any other row: a dividend, a deposit or withdrawal, a transfer, a tax row's own fee, the `fees` of a loan's `fee` leg.                                                                                                                                        |
+| Kind          | What it is                                                                                                                                                                                                                                                                       |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `order`       | `fees` on a `buy` or `sell`.                                                                                                                                                                                                                                                     |
+| `savingsPlan` | `fees` on a savings-plan execution: a `savings_plan` row, or a `buy` that carries a `savingsPlanId` (a `sell` is an `order` even with a plan link). A broker that books plan executions as plain buys with no plan link lands them in `order`; nothing else tells the two apart. |
+| `account`     | A standalone `fee` row that is not a loan leg: its `price` plus its own `fees` (custody, account, card fees). A `cash_neutral` fee row (covered by a reward) counts only its own `fees`, as `cashFlow` does.                                                                     |
+| `financing`   | Loan financing, `financingCost` (`packages/core/src/loans.ts`): a loan's admin/discount `fee` leg (`price`; a discount is negative) and the margin in each `loan_repayment`'s `fees`. The same definition `financingByInstrument` sums for the `total_paid` cost basis.          |
+| `other`       | `fees` on any other row: a dividend, a deposit or withdrawal, a transfer, a tax row's own fee, the `fees` of a loan's `fee` leg.                                                                                                                                                 |
 
 **Tax is not a cost here** (`tax` rows, `transactions.tax`): see `docs/tax.md`.
 
-`byInstrument` counts a loan's legs on the instrument its buy leg financed (as
+`byPortfolio` lists every depot in scope, also one that paid nothing (a stable depot list);
+`byInstrument` and `byCurrency` list only what has a cost. `byInstrument` counts a loan's legs on the instrument its buy leg financed (as
 `financingByInstrument` does); rows with no instrument (account fees) are `instrumentId: null`.
 
 ## Amounts and currencies

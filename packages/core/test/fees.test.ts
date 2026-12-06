@@ -28,6 +28,7 @@ describe("feeParts", () => {
     expect(parts(tx({ type: "buy", fees: "1", savingsPlanId: "p" }))).toEqual([
       ["savingsPlan", "1"],
     ]);
+    expect(parts(tx({ type: "sell", fees: "2", savingsPlanId: "p" }))).toEqual([["order", "2"]]);
     expect(parts(tx({ type: "fee", price: "12", fees: "0.5" }))).toEqual([["account", "12.5"]]);
     expect(parts(tx({ type: "fee", price: "200", fees: "1", loanId: "l" }))).toEqual([
       ["financing", "200"],

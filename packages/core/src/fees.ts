@@ -40,7 +40,13 @@ export function feeParts(tx: CoreTransaction): { kind: FeeKind; amount: Decimal 
     case "buy":
     case "sell":
     case "savings_plan":
-      add(tx.type === "savings_plan" || tx.savingsPlanId != null ? "savingsPlan" : "order", fees);
+      // A plan link marks a buy as a plan execution; a sell is an order even when it carries one.
+      add(
+        tx.type === "savings_plan" || (tx.type === "buy" && tx.savingsPlanId != null)
+          ? "savingsPlan"
+          : "order",
+        fees,
+      );
       break;
     case "fee":
       // A cash_neutral row moved only its fees (`cashFlow`): the reward covered the rest.
