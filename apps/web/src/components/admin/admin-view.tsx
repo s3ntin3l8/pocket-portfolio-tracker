@@ -11,7 +11,7 @@ import { SettingsFrame, SettingsSection } from "@/components/settings-frame/sett
 import { MenuTile, SettingsMenu } from "@/components/settings-frame/settings-menu";
 import { useRouter } from "@/i18n/navigation";
 import { useApiClient } from "@/lib/api";
-import { jobHealth, summarizeJobs, type JobHealth } from "@/lib/admin-jobs-health";
+import { jobHealth, jobsAlert, summarizeJobs, type JobHealth } from "@/lib/admin-jobs-health";
 import type { AdminPageData, AdminSection } from "@/lib/server-api/admin";
 import { cn } from "@/lib/utils";
 import { AiSection, EFFORT_LABEL } from "./ai-section";
@@ -517,7 +517,7 @@ export function AdminView({
 
   const pills = [
     { id: "overview", label: t("jumpOverview") },
-    { id: "jobs", label: t("jobsTitle") },
+    { id: "jobs", label: t("jobsTitle"), alert: jobsPillAlert(t, jobs) },
     { id: "market", label: t("marketTitle") },
     { id: "ai", label: t("aiTitle") },
     { id: "storage", label: t("storageTitle") },
@@ -583,4 +583,16 @@ export function AdminView({
       </div>
     </SettingsFrame>
   );
+}
+
+/** The Jobs pill's alert text (#1416), appended to its accessible name ("Jobs, 1 failed"). */
+function jobsPillAlert(
+  t: ReturnType<typeof useTranslations<"AdminView">>,
+  jobs: { health: JobHealth[] | null; schedulerAvailable: boolean },
+): string | undefined {
+  const alert = jobsAlert(jobs.health, jobs.schedulerAvailable);
+  if (!alert) return undefined;
+  if (alert.kind === "failed") return t("pillJobsFailed", { count: alert.count });
+  if (alert.kind === "late") return t("pillJobsLate", { count: alert.count });
+  return t("attentionSchedulerOff");
 }

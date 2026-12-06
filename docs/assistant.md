@@ -126,7 +126,7 @@ Provider adapters use plain `fetch` (no SDK), like the vision parsers.
 
 ## Conversation history (opt-in)
 
-Off by default (**Settings → Investing → Assistant**, `user_preferences.assistantSaveHistory`). When on, each _completed_
+Off by default (**Settings › Assistant and access › Assistant**, `user_preferences.assistantSaveHistory`). When on, each _completed_
 turn is appended to a stored conversation so it can be reopened on any device (**History** in the panel):
 
 - **What is stored: text only** — the user's message and the assistant's final answer. Tool calls, tool results and
@@ -153,7 +153,7 @@ page); this does not replace the parsers.
 **Privacy is the point of the design.** Everything else the assistant sends is tool output, which never contains
 account numbers, IBANs or names. An attached document goes to the chat provider **as it is, unredacted**. Hence:
 
-- **Opt-in, off by default** (**Settings → Investing → Assistant**, `user_preferences.assistantAttachments`), with a
+- **Opt-in, off by default** (**Settings › Assistant and access › Assistant**, `user_preferences.assistantAttachments`), with a
   warning that names where the document goes (the provider, or your own server for a local one). The panel's
   standing disclosure switches to a variant that says attached documents are sent unredacted, and the first attach of a
   session shows a one-line warning next to the chip.

@@ -238,6 +238,28 @@ describe("JumpPills", () => {
   });
 });
 
+describe("JumpPills alert", () => {
+  it("marks a pill with the alert icon and appends the alert to its name", () => {
+    stubLayout();
+    render(
+      <JumpPills
+        label="Jump to a section"
+        items={[
+          { id: "overview", label: "Overview" },
+          { id: "jobs", label: "Jobs", alert: "1 failed" },
+        ]}
+      />,
+    );
+    const jobs = screen.getByRole("link", { name: "Jobs, 1 failed" });
+    expect(jobs).toHaveAttribute("title", "1 failed");
+    expect(jobs.querySelector("svg.text-destructive")).not.toBeNull();
+    // A pill without an alert renders exactly as before.
+    const overview = screen.getByRole("link", { name: "Overview" });
+    expect(overview).not.toHaveAttribute("aria-label");
+    expect(overview.querySelector("svg")).toBeNull();
+  });
+});
+
 describe("SettingsColumns", () => {
   it("lays out main and side with the 22rem column from 1200px (18rem from 760px for Settings)", () => {
     render(

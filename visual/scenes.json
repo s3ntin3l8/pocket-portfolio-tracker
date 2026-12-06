@@ -400,8 +400,8 @@
       ]
     },
     {
-      "name": "settings-account",
-      "path": "/en/settings/account",
+      "name": "settings-preferences",
+      "path": "/en/settings/preferences",
       "tags": ["check", "audit"]
     },
     {
@@ -410,9 +410,30 @@
       "tags": ["check", "audit"]
     },
     {
-      "name": "settings-connections",
-      "path": "/en/settings/connections",
+      "name": "settings-assistant",
+      "path": "/en/settings/assistant",
       "tags": ["check", "audit"]
+    },
+    {
+      "name": "settings-maintenance",
+      "path": "/en/settings/maintenance",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "settings-revoke-token",
+      "path": "/en/settings/assistant",
+      "tags": ["check", "audit"],
+      "steps": [{ "click": "role=button[name=/^Revoke /] >> nth=0" }, { "waitFor": "role=dialog" }]
+    },
+    {
+      "name": "settings-about-more",
+      "path": "/en/settings",
+      "tags": ["check", "audit"],
+      "viewports": ["desktop"],
+      "steps": [
+        { "click": "role=button[name=\"More\"] >> nth=-1" },
+        { "waitFor": "role=dialog[name=\"About Investing\"]" }
+      ]
     },
     {
       "name": "admin",
@@ -507,8 +528,13 @@
       "tags": ["check", "audit"]
     },
     {
-      "name": "settings-account-id",
-      "path": "/id/settings/account",
+      "name": "settings-id",
+      "path": "/id/settings",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "settings-preferences-id",
+      "path": "/id/settings/preferences",
       "tags": ["check", "audit"]
     },
     {

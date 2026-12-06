@@ -19,7 +19,10 @@ import type {
 import messages from "../messages/en.json";
 import { AssistantButton } from "@/components/assistant/assistant-button";
 import { AssistantProvider } from "@/components/assistant/assistant-provider";
-import { AssistantAttachmentsToggle } from "@/components/settings-sections/assistant-attachments-toggle";
+import {
+  AssistantAttachmentsToggle,
+  AttachmentsWarning,
+} from "@/components/settings-sections/assistant-attachments-toggle";
 import { useAssistantChat } from "@/lib/use-assistant-chat";
 import { acceptedAttachmentTypes, readAttachment } from "@/lib/read-attachment";
 
@@ -128,7 +131,7 @@ describe("the attach control", () => {
     await openPanel();
     expect(screen.queryByRole("button", { name: A.attach })).toBeNull();
     const link = screen.getByRole("link", { name: "Allow attachments in Settings" });
-    expect(link).toHaveAttribute("href", "/settings/investing");
+    expect(link).toHaveAttribute("href", "/settings/assistant");
   });
 
   it("offers no setting hint when the model can't read images", async () => {
@@ -365,6 +368,7 @@ describe("AssistantAttachmentsToggle", () => {
       <NextIntlClientProvider locale="en" messages={messages}>
         <AssistantProvider serverScope="all">
           <AssistantAttachmentsToggle enabled={enabled} />
+          <AttachmentsWarning />
         </AssistantProvider>
       </NextIntlClientProvider>,
     );
@@ -407,16 +411,29 @@ describe("AssistantAttachmentsToggle", () => {
     render(
       <NextIntlClientProvider locale="en" messages={messages}>
         <AssistantAttachmentsToggle enabled={false} />
+        <AttachmentsWarning />
       </NextIntlClientProvider>,
     );
     expect(screen.getByText(S.assistantAttachmentsWarningGeneric)).toBeInTheDocument();
   });
 
-  it("shows an error when saving fails", async () => {
+  it("says it could not save and puts the switch back when saving fails", async () => {
     client.putPreferences.mockRejectedValueOnce(new Error("boom"));
     renderToggle(false);
-    fireEvent.click(screen.getByRole("switch"));
-    expect(await screen.findByRole("alert")).toHaveTextContent(S.assistantAttachmentsError);
-    expect(screen.getByRole("switch")).not.toBeChecked();
+    fireEvent.click(screen.getByRole("switch", { name: S.assistantAttachmentsLabel }));
+    await waitFor(() =>
+      expect(document.getElementById("pocket-save-toast-announcer")).toHaveTextContent(
+        messages.SaveToast.failed,
+      ),
+    );
+    expect(screen.getByRole("switch", { name: S.assistantAttachmentsLabel })).not.toBeChecked();
+  });
+
+  it("is described by the warning", () => {
+    renderToggle(false);
+    const sw = screen.getByRole("switch", { name: S.assistantAttachmentsLabel });
+    expect(document.getElementById(sw.getAttribute("aria-describedby")!)).toHaveTextContent(
+      /The whole document is sent/,
+    );
   });
 });

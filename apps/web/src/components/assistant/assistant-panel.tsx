@@ -426,7 +426,7 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
                   {t.rich("attachHint", {
                     link: (chunks) => (
                       <Link
-                        href="/settings/investing"
+                        href="/settings/assistant"
                         className="font-medium text-foreground underline underline-offset-4"
                       >
                         {chunks}

@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, Link2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { copyToClipboard } from "@/lib/copy";
 import { useTimeout } from "@/lib/use-timeout";
 
@@ -69,6 +71,47 @@ export function McpConnectCard() {
       <Snippet label={t("mcpClaudeCode")} text={CLAUDE_CODE} />
       <Snippet label={t("mcpClaudeDesktop")} text={CLAUDE_DESKTOP} />
       <p className="text-body-sm text-muted-foreground">{t("mcpPlaceholders")}</p>
+    </div>
+  );
+}
+
+/**
+ * The closing row of Access tokens: "Connect an AI assistant" with "Set up", which opens the
+ * copy-paste setup above in a dialog (full screen on phones).
+ */
+export function McpConnectRow() {
+  const t = useTranslations("Settings");
+  const tp = useTranslations("SettingsPage");
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex min-h-hit items-center justify-between gap-4 border-t border-line pt-2.5">
+      <div className="flex min-w-0 items-start gap-3">
+        <Link2 className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <div className="min-w-0">
+          <p className="text-body font-medium">{t("mcpTitle")}</p>
+          <p className="text-body-sm text-muted-foreground">{tp("mcpSub")}</p>
+        </div>
+      </div>
+      <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)}>
+        {tp("mcpSetUp")}
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent
+          size="md"
+          mobileHeader={{ title: t("mcpTitle") }}
+          aria-describedby={undefined}
+        >
+          <div className="grid gap-4 p-4 md:p-6">
+            <DialogHeader className="max-md:sr-only">
+              <DialogTitle className="pr-8 text-heading font-medium">{t("mcpTitle")}</DialogTitle>
+            </DialogHeader>
+            <McpConnectCard />
+            <Button type="button" onClick={() => setOpen(false)} className="w-full">
+              {t("tokensDone")}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

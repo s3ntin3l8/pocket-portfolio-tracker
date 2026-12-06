@@ -294,6 +294,11 @@ describe("AdminView", () => {
         .getAllByRole("link")
         .map((a) => a.textContent),
     ).toEqual(["Overview", "Jobs", "Market data", "AI", "Storage & database", "Users"]);
+    // A failed job marks the Jobs pill (#1416); the other pills stay plain.
+    expect(within(pills).getByRole("link", { name: /^Jobs, \d+ failed$/ })).toBeInTheDocument();
+    expect(within(pills).getByRole("link", { name: "Market data" })).not.toHaveAttribute(
+      "aria-label",
+    );
     expect(screen.getByRole("region", { name: "Background jobs" })).toBeInTheDocument();
     expect(screen.getAllByText("Receipt GC failed").length).toBeGreaterThan(0);
     // The phone menu links every sub-page.

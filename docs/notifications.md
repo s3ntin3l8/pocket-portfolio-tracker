@@ -17,7 +17,7 @@ existing subscription; users switch the toggle off and on again.
 
 ## User flow
 
-Settings › Account › **Notifications on this device** asks the browser for permission, subscribes
+Settings › Preferences › **Notifications on this device** asks the browser for permission, subscribes
 through the service worker and registers the device. **Send a test notification** confirms it
 works. On iPhone and iPad the site must be added to the Home Screen first (iOS only delivers
 push to installed web apps).

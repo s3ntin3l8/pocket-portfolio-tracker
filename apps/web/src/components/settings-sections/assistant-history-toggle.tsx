@@ -6,60 +6,62 @@ import { useApiClient } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
+import { useSaveToast } from "@/components/ui/save-toast";
+import { SettingRow } from "@/components/settings-page/parts";
 
 /**
- * Opt-in for keeping assistant conversations on the server (text only). Off by default; turning
- * it off asks first because the server deletes everything stored.
+ * Opt-in for keeping assistant conversations on the server (text only). Off by default.
+ * Turning it on saves at once (toast with Undo; Undo is turning it off, so it asks first).
+ * Turning it off deletes every stored conversation, so it asks first and then confirms with
+ * "Conversations deleted" (no Undo: what was deleted cannot come back).
  */
 export function AssistantHistoryToggle({ enabled }: { enabled: boolean }) {
   const t = useTranslations("Settings");
+  const tp = useTranslations("SettingsPage");
   const api = useApiClient();
   const router = useRouter();
+  const toast = useSaveToast();
   const [on, setOn] = useState(enabled);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
   const [confirmOff, setConfirmOff] = useState(false);
   const labelId = useId();
 
   async function save(next: boolean) {
     setBusy(true);
-    setError(false);
+    setOn(next);
     try {
       await api.putPreferences({ assistantSaveHistory: next });
-      setOn(next);
       setConfirmOff(false);
       router.refresh();
+      if (next) {
+        // Undoing "on" is turning it off, which deletes what was stored meanwhile: it asks first.
+        toast.saved(() => setConfirmOff(true));
+      } else {
+        toast.done(tp("conversationsDeleted"));
+      }
     } catch {
-      setError(true);
+      // Back to the other value: a save only ever flips it.
+      setOn(!next);
+      toast.failed(() => void save(next));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="space-y-2">
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0">
-          <p id={labelId} className="text-body font-medium">
-            {t("assistantHistoryLabel")}
-          </p>
-          <p className="mt-0.5 text-body-sm text-muted-foreground">{t("assistantHistoryHint")}</p>
-        </div>
+    <>
+      <SettingRow label={t("assistantHistoryLabel")} labelId={labelId} hint={tp("historyShort")}>
         <Switch
           checked={on}
           disabled={busy}
           aria-labelledby={labelId}
           onCheckedChange={(next) => (next ? void save(true) : setConfirmOff(true))}
         />
-      </div>
-      {error && (
-        <p role="alert" className="text-body-sm text-destructive">
-          {t("assistantHistoryError")}
-        </p>
-      )}
+      </SettingRow>
       <ConfirmActionDialog
         open={confirmOff}
         onOpenChange={setConfirmOff}
+        sheetOnMobile
         title={t("assistantHistoryOffTitle")}
         description={t("assistantHistoryOffBody")}
         confirmLabel={t("assistantHistoryOffConfirm")}
@@ -67,6 +69,6 @@ export function AssistantHistoryToggle({ enabled }: { enabled: boolean }) {
         busy={busy}
         onConfirm={() => void save(false)}
       />
-    </div>
+    </>
   );
 }
