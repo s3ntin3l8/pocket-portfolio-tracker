@@ -33,8 +33,8 @@ import { enrichRows, enrichAggregateRows } from "./list-enrichment.js";
 // Only UUID-shaped ids reach the query — a malformed one would be a Postgres cast error
 // (500). A present-but-all-invalid list stays an (empty) array lookup, never falls back to
 // the default page (a caller expecting an array would get the page object).
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function parseIdsParam(raw: string | undefined): string[] | null {
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export function parseIdsParam(raw: string | undefined): string[] | null {
   if (raw === undefined) return null;
   const tokens = raw
     .split(",")
@@ -83,7 +83,7 @@ const CASH_TRANSACTION_TYPES = ["deposit", "withdrawal"] as const;
  * that portfolio's own boundary. `type` and `portfolioId` are both NOT NULL, so the
  * `NOT IN` semantics are unambiguous.
  */
-function hideCashRows(cashOutsidePortfolioIds: string[]): SQL | undefined {
+export function hideCashRows(cashOutsidePortfolioIds: string[]): SQL | undefined {
   if (cashOutsidePortfolioIds.length === 0) return undefined;
   return or(
     notInArray(transactions.portfolioId, cashOutsidePortfolioIds),
@@ -128,6 +128,44 @@ async function selectKeys(app: FastifyInstance, conditions: SQL[]) {
     .limit(ALL_ROWS_CAP + 1);
   const truncated = fetched.length > ALL_ROWS_CAP;
   return { rows: truncated ? fetched.slice(0, ALL_ROWS_CAP) : fetched, truncated };
+}
+
+/**
+ * The list routes' filters (`ids`, `instrumentId`, `type`, `year`, `q`) as SQL conditions, shared
+ * by `/portfolios/:id/transactions`, `/networth/transactions` and their CSV exports, so an export
+ * contains exactly the rows the list shows for the same query.
+ */
+export function listFilterConditions(f: {
+  ids: string[] | null;
+  instrumentId?: string;
+  type?: string;
+  year?: string;
+  q?: string;
+}): SQL[] {
+  const out: SQL[] = [];
+  if (f.ids) out.push(inArray(transactions.id, f.ids));
+  if (f.instrumentId) out.push(eq(transactions.instrumentId, f.instrumentId));
+  if (f.type === "buy") out.push(inArray(transactions.type, ACQUISITION_TYPES));
+  if (f.type === "sell") out.push(eq(transactions.type, "sell"));
+  if (f.type === "income") out.push(inArray(transactions.type, INCOME_TYPES));
+  if (f.year) {
+    const y = parseInt(f.year, 10);
+    if (!isNaN(y)) {
+      const { start, end } = yearRange(y);
+      out.push(gte(transactions.executedAt, start), lt(transactions.executedAt, end));
+    }
+  }
+  if (f.q) {
+    out.push(sql`(
+      ${transactions.description}::text ILIKE '%' || ${f.q} || '%'
+      OR ${transactions.type}::text ILIKE '%' || ${f.q} || '%'
+      OR ${transactions.kind}::text ILIKE '%' || ${f.q} || '%'
+      OR ${transactions.source}::text ILIKE '%' || ${f.q} || '%'
+      OR ${transactions.currency}::text ILIKE '%' || ${f.q} || '%'
+      OR ${transactions.instrumentId} IN (SELECT id FROM instruments WHERE symbol::text ILIKE '%' || ${f.q} || '%' OR name::text ILIKE '%' || ${f.q} || '%')
+    )`);
+  }
+  return out;
 }
 
 export function registerListRoutes(app: FastifyInstance) {
@@ -175,28 +213,15 @@ export function registerListRoutes(app: FastifyInstance) {
       const cashOutside = request.portfolio.cashCounted ? [] : [request.params.portfolioId];
       const cashCondition = hideCashRows(cashOutside);
       if (cashCondition) conditions.push(cashCondition);
-      if (idsFilter) conditions.push(inArray(transactions.id, idsFilter));
-      if (instrumentIdFilter) conditions.push(eq(transactions.instrumentId, instrumentIdFilter));
-      if (typeFilter === "buy") conditions.push(inArray(transactions.type, ACQUISITION_TYPES));
-      if (typeFilter === "sell") conditions.push(eq(transactions.type, "sell"));
-      if (typeFilter === "income") conditions.push(inArray(transactions.type, INCOME_TYPES));
-      if (yearFilter) {
-        const y = parseInt(yearFilter, 10);
-        if (!isNaN(y)) {
-          const { start, end } = yearRange(y);
-          conditions.push(gte(transactions.executedAt, start), lt(transactions.executedAt, end));
-        }
-      }
-      if (searchQuery) {
-        conditions.push(sql`(
-    ${transactions.description}::text ILIKE '%' || ${searchQuery} || '%'
-    OR ${transactions.type}::text ILIKE '%' || ${searchQuery} || '%'
-    OR ${transactions.kind}::text ILIKE '%' || ${searchQuery} || '%'
-    OR ${transactions.source}::text ILIKE '%' || ${searchQuery} || '%'
-    OR ${transactions.currency}::text ILIKE '%' || ${searchQuery} || '%'
-    OR ${transactions.instrumentId} IN (SELECT id FROM instruments WHERE symbol::text ILIKE '%' || ${searchQuery} || '%' OR name::text ILIKE '%' || ${searchQuery} || '%')
-  )`);
-      }
+      conditions.push(
+        ...listFilterConditions({
+          ids: idsFilter,
+          instrumentId: instrumentIdFilter,
+          type: typeFilter,
+          year: yearFilter,
+          q: searchQuery,
+        }),
+      );
 
       // Rows/total honour the draft filter; the summary and `draftCount` do not (the chip
       // count is "drafts matching the other filters", the summary is confirmed rows only).
@@ -382,28 +407,15 @@ export function registerListRoutes(app: FastifyInstance) {
     const cashOutsideIds = pfs.filter((p) => !p.cashCounted).map((p) => p.id);
     const cashCondition = hideCashRows(cashOutsideIds);
     if (cashCondition) conditions.push(cashCondition);
-    if (idsFilter) conditions.push(inArray(transactions.id, idsFilter));
-    if (instrumentIdFilter) conditions.push(eq(transactions.instrumentId, instrumentIdFilter));
-    if (typeFilter === "buy") conditions.push(inArray(transactions.type, ACQUISITION_TYPES));
-    if (typeFilter === "sell") conditions.push(eq(transactions.type, "sell"));
-    if (typeFilter === "income") conditions.push(inArray(transactions.type, INCOME_TYPES));
-    if (yearFilter) {
-      const y = parseInt(yearFilter, 10);
-      if (!isNaN(y)) {
-        const { start, end } = yearRange(y);
-        conditions.push(gte(transactions.executedAt, start), lt(transactions.executedAt, end));
-      }
-    }
-    if (searchQuery) {
-      conditions.push(sql`(
-          ${transactions.description}::text ILIKE '%' || ${searchQuery} || '%'
-          OR ${transactions.type}::text ILIKE '%' || ${searchQuery} || '%'
-          OR ${transactions.kind}::text ILIKE '%' || ${searchQuery} || '%'
-          OR ${transactions.source}::text ILIKE '%' || ${searchQuery} || '%'
-          OR ${transactions.currency}::text ILIKE '%' || ${searchQuery} || '%'
-          OR ${transactions.instrumentId} IN (SELECT id FROM instruments WHERE symbol::text ILIKE '%' || ${searchQuery} || '%' OR name::text ILIKE '%' || ${searchQuery} || '%')
-        )`);
-    }
+    conditions.push(
+      ...listFilterConditions({
+        ids: idsFilter,
+        instrumentId: instrumentIdFilter,
+        type: typeFilter,
+        year: yearFilter,
+        q: searchQuery,
+      }),
+    );
 
     const rowConditions = draftsOnly
       ? [...conditions, eq(transactions.status, "draft")]

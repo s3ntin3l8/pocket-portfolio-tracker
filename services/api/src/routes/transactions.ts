@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getFxRatesForDates } from "../services/fx.js";
 import { isReadOnlyPat } from "../plugins/auth.js";
 import { registerListRoutes } from "./transactions/list.js";
+import { registerExportRoutes } from "./transactions/export.js";
 import { registerCrudRoutes } from "./transactions/crud.js";
 import { registerHoldingsRoutes } from "./transactions/holdings.js";
 import { registerTradesRoutes } from "./transactions/trades.js";
@@ -18,6 +19,7 @@ import { registerNetworthRoutes } from "./transactions/networth.js";
 import { registerInsightsRoutes } from "./transactions/insights.js";
 
 export async function transactionsRoute(app: FastifyInstance) {
+  registerExportRoutes(app);
   registerListRoutes(app);
   registerCrudRoutes(app);
   registerHoldingsRoutes(app);

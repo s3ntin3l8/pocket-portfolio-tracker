@@ -922,3 +922,30 @@ describe("getIntegrityReport", () => {
     await expect(client.getIntegrityReport()).resolves.toEqual(report);
   });
 });
+
+describe("exportTransactionsCsv", () => {
+  it("asks for the scope's export with the list's filters and returns the blob", async () => {
+    const urls: string[] = [];
+    const blob = new Blob(["﻿date\r\n"], { type: "text/csv" });
+    const fetchImpl = vi.fn(async (url: string) => {
+      urls.push(url);
+      return { ok: true, status: 200, blob: async () => blob } as unknown as Response;
+    });
+    const client = createApiClient({
+      baseUrl: "http://api.test",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+    await expect(client.exportTransactionsCsv()).resolves.toBe(blob);
+    await client.exportTransactionsCsv({
+      portfolioId: "p1",
+      type: "sell",
+      year: "2025",
+      ids: ["a", "b"],
+      status: "draft",
+    });
+    expect(urls).toEqual([
+      "http://api.test/networth/transactions/export",
+      "http://api.test/portfolios/p1/transactions/export?type=sell&year=2025&ids=a%2Cb&status=draft",
+    ]);
+  });
+});
