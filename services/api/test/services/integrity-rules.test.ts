@@ -5,6 +5,7 @@ import {
   type IntegrityBodies,
   type ParityBodies,
   type RuleId,
+  type TaxYearBodies,
   type ValuationBody,
 } from "../../src/services/integrity/index.js";
 
@@ -54,8 +55,48 @@ function parity(): ParityBodies {
   };
 }
 
+// The de-tax-summary ledger's figures (see test/integrity/ledgers/de-tax-summary.ts).
+function taxYear(): TaxYearBodies {
+  return {
+    year: 2025,
+    tax: [
+      {
+        holder: { id: "h1" },
+        allowanceUsage: {
+          estimatedTax: "89.73",
+          foreignTaxCredit: "50.00",
+          stockPot: { netGainLoss: "-100.00" },
+          generalPot: { netGainLoss: "740.22" },
+        },
+      },
+    ],
+    summary: [
+      {
+        holder: { id: "h1" },
+        summary: {
+          disposals: {
+            stock: { afterPartialExemption: { net: "-100.00" } },
+            general: { afterPartialExemption: { net: "40.00" } },
+          },
+          income: { totalAfterPartialExemption: "675.00" },
+          vorabpauschale: { netAfterPartialExemption: "25.22" },
+          pots: { stock: { net: "-100.00" }, general: { net: "740.22" } },
+          foreignTax: { credited: "50.00" },
+          estimatedTax: {
+            total: "89.73",
+            abgeltungsteuer: "85.06",
+            solidaritaetszuschlag: "4.67",
+            kirchensteuer: "0.00",
+          },
+        },
+      },
+    ],
+  };
+}
+
 function bodies(): IntegrityBodies {
   return {
+    tax: [taxYear()],
     networth: {
       ...valuation(),
       asOf: "2026-06-30T12:00:00.000Z",
@@ -651,6 +692,68 @@ describe("integrity rules", () => {
       { rule: "BENCHMARK_LEGS", scope: "networth", reason: "not_available" },
       { rule: "STREAK_MONTHS", scope: "networth", reason: "not_available" },
     ]);
+  });
+
+  it("TAX_SUMMARY_POTS: the summary's pots differ from /networth/tax, or do not add up", () => {
+    const b = bodies();
+    b.tax![0]!.tax[0]!.allowanceUsage!.generalPot.netGainLoss = "741.22";
+    expect(rules(b)).toEqual(["TAX_SUMMARY_POTS"]);
+    const c = bodies();
+    c.tax![0]!.summary[0]!.summary!.income.totalAfterPartialExemption = "676.00";
+    expect(rules(c)).toEqual(["TAX_SUMMARY_POTS"]);
+    const d = bodies();
+    d.tax![0]!.summary[0]!.summary!.disposals.stock.afterPartialExemption.net = "-90.00";
+    expect(rules(d)).toEqual(["TAX_SUMMARY_POTS"]);
+  });
+
+  it("TAX_SUMMARY_POTS: separately rounded cents are not a finding", () => {
+    const b = bodies();
+    // 40.00 + 675.00 + 25.22 = 740.22; a cent of rounding across the terms is tolerated.
+    b.tax![0]!.summary[0]!.summary!.vorabpauschale.netAfterPartialExemption = "25.23";
+    expect(rules(b)).toEqual([]);
+  });
+
+  it("TAX_SUMMARY_FOREIGN_CREDIT: the credited foreign tax differs from foreignTaxCredit", () => {
+    const b = bodies();
+    b.tax![0]!.summary[0]!.summary!.foreignTax.credited = "60.00";
+    expect(rules(b)).toEqual(["TAX_SUMMARY_FOREIGN_CREDIT"]);
+  });
+
+  it("TAX_SUMMARY_SPLIT: the parts do not sum to estimatedTax; an unsplit total is compared as is", () => {
+    const b = bodies();
+    b.tax![0]!.summary[0]!.summary!.estimatedTax.solidaritaetszuschlag = "4.68";
+    expect(rules(b)).toEqual(["TAX_SUMMARY_SPLIT"]);
+    const c = bodies();
+    Object.assign(c.tax![0]!.summary[0]!.summary!.estimatedTax, {
+      abgeltungsteuer: null,
+      solidaritaetszuschlag: null,
+      kirchensteuer: null,
+      total: "90.00",
+    });
+    expect(rules(c)).toEqual(["TAX_SUMMARY_SPLIT"]);
+  });
+
+  it("the tax rules abstain under the ID regime and on a holder the summary lacks", () => {
+    const b = bodies();
+    delete b.tax![0]!.tax[0]!.allowanceUsage;
+    b.tax![0]!.tax.push({
+      holder: { id: "h2" },
+      allowanceUsage: b.tax![0]!.tax[0]!.allowanceUsage,
+    });
+    b.tax![0]!.tax[1]!.allowanceUsage = {
+      estimatedTax: "0",
+      foreignTaxCredit: "0",
+      stockPot: { netGainLoss: "0" },
+      generalPot: { netGainLoss: "0" },
+    };
+    const { findings, abstentions } = runIntegrity(b);
+    expect(findings).toEqual([]);
+    const scopes = ["holder:h1:2025", "holder:h2:2025"];
+    expect(abstentions).toEqual(
+      ["TAX_SUMMARY_POTS", "TAX_SUMMARY_FOREIGN_CREDIT", "TAX_SUMMARY_SPLIT"].flatMap((rule) =>
+        scopes.map((scope) => ({ rule, scope, reason: "not_available" })),
+      ),
+    );
   });
 
   it("checkIntegrity returns exactly the findings of runIntegrity", () => {

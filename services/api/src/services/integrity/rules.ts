@@ -25,6 +25,9 @@ export const RULE_IDS = [
   "DRAWDOWN_UNDERWATER",
   "BENCHMARK_LEGS",
   "STREAK_MONTHS",
+  "TAX_SUMMARY_POTS",
+  "TAX_SUMMARY_FOREIGN_CREDIT",
+  "TAX_SUMMARY_SPLIT",
 ] as const;
 
 export type RuleId = (typeof RULE_IDS)[number];
@@ -47,7 +50,7 @@ export type AbstainReason =
 
 export interface Abstention {
   rule: RuleId;
-  /** `"networth"` or `"portfolio:<id>"`. */
+  /** `"networth"`, `"portfolio:<id>"` or, for the tax rules, `"holder:<id>:<year>"`. */
   scope: string;
   reason: AbstainReason;
 }
@@ -59,7 +62,7 @@ export type RuleFn = (b: IntegrityBodies, skip?: Skip) => Finding[];
 
 export interface Finding {
   rule: RuleId;
-  /** `"networth"` or `"portfolio:<id>"`. */
+  /** `"networth"`, `"portfolio:<id>"` or, for the tax rules, `"holder:<id>:<year>"`. */
   scope: string;
   expected: string;
   actual: string;
@@ -175,8 +178,50 @@ export interface InsightsBody {
   } | null;
 }
 
+/** The `/networth/tax` fields the tax rules read (one holder's entry). */
+export interface TaxEntryBody {
+  holder: { id: string };
+  /** Absent under the ID regime. */
+  allowanceUsage?: {
+    estimatedTax: string;
+    foreignTaxCredit: string;
+    stockPot: { netGainLoss: string };
+    generalPot: { netGainLoss: string };
+  };
+}
+
+/** The `/networth/tax/summary` fields the tax rules read (one holder's entry). */
+export interface TaxSummaryEntryBody {
+  holder: { id: string };
+  summary: {
+    disposals: Record<"stock" | "general", { afterPartialExemption: { net: string } }>;
+    income: { totalAfterPartialExemption: string };
+    vorabpauschale: { netAfterPartialExemption: string };
+    pots: Record<"stock" | "general", { net: string }>;
+    foreignTax: { credited: string };
+    estimatedTax: {
+      total: string;
+      abgeltungsteuer: string | null;
+      solidaritaetszuschlag: string | null;
+      kirchensteuer: string | null;
+    };
+  } | null;
+}
+
+/** `/networth/tax` and `/networth/tax/summary` for one tax year. */
+export interface TaxYearBodies {
+  year: number;
+  tax: TaxEntryBody[];
+  summary: TaxSummaryEntryBody[];
+}
+
 export interface IntegrityBodies {
   networth: NetWorthBody;
+  /**
+   * The tax year bodies (the current and the previous year). Optional so a hand-built body need
+   * not supply them; the collector always does, and the tax rules then have nothing to compare.
+   */
+  tax?: TaxYearBodies[];
   /**
    * `/insights?range=all` across every portfolio. Optional so a caller that builds bodies by hand
    * need not supply it; the collector always does, and the rules abstain without it.
@@ -876,6 +921,123 @@ export function checkStreakMonths(b: IntegrityBodies, skip?: Skip): Finding[] {
   return findings;
 }
 
+/** Every figure of the year summary is rounded to the cent on its own: a sum of `n` of them may
+ *  differ from the figure rounded once by up to half a cent per term. */
+const centTolerance = (terms: number): Decimal => new Decimal("0.005").mul(terms);
+
+/** The DE holders both tax bodies carry, per year; the rest abstain (ID regime, absent entry). */
+function taxPairs(
+  b: IntegrityBodies,
+  rule: RuleId,
+  skip?: Skip,
+): {
+  scope: string;
+  usage: NonNullable<TaxEntryBody["allowanceUsage"]>;
+  summary: NonNullable<TaxSummaryEntryBody["summary"]>;
+}[] {
+  const out = [];
+  for (const y of b.tax ?? []) {
+    const summaries = new Map(y.summary.map((e) => [e.holder.id, e.summary]));
+    for (const t of y.tax) {
+      const scope = `holder:${t.holder.id}:${y.year}`;
+      const summary = summaries.get(t.holder.id);
+      if (!t.allowanceUsage || !summary) {
+        skip?.(rule, scope, "not_available");
+        continue;
+      }
+      out.push({ scope, usage: t.allowanceUsage, summary });
+    }
+  }
+  return out;
+}
+
+/**
+ * The year summary breaks the pots of `/networth/tax` down, so it must add back up to them
+ * (docs/tax.md "Year summary"): the stock pot is its disposals' gains − losses after
+ * Teilfreistellung; the general pot is those of its disposals plus income and the Vorabpauschale,
+ * each after Teilfreistellung; and both equal `allowanceUsage`'s `netGainLoss`.
+ */
+export function checkTaxSummaryPots(b: IntegrityBodies, skip?: Skip): Finding[] {
+  return taxPairs(b, "TAX_SUMMARY_POTS", skip).flatMap(({ scope, usage, summary: s }) => {
+    const generalParts = new Decimal(s.disposals.general.afterPartialExemption.net)
+      .add(s.income.totalAfterPartialExemption)
+      .add(s.vorabpauschale.netAfterPartialExemption);
+    return [
+      ...compare(
+        "TAX_SUMMARY_POTS",
+        scope,
+        "summary stock pot differs from /networth/tax stockPot.netGainLoss",
+        new Decimal(usage.stockPot.netGainLoss),
+        new Decimal(s.pots.stock.net),
+        centTolerance(2),
+      ),
+      ...compare(
+        "TAX_SUMMARY_POTS",
+        scope,
+        "summary general pot differs from /networth/tax generalPot.netGainLoss",
+        new Decimal(usage.generalPot.netGainLoss),
+        new Decimal(s.pots.general.net),
+        centTolerance(2),
+      ),
+      ...compare(
+        "TAX_SUMMARY_POTS",
+        scope,
+        "stock disposals (gains − losses) differ from the summary's stock pot",
+        new Decimal(s.pots.stock.net),
+        new Decimal(s.disposals.stock.afterPartialExemption.net),
+        centTolerance(2),
+      ),
+      ...compare(
+        "TAX_SUMMARY_POTS",
+        scope,
+        "general disposals + income + Vorabpauschale differ from the summary's general pot",
+        new Decimal(s.pots.general.net),
+        generalParts,
+        centTolerance(4),
+      ),
+    ];
+  });
+}
+
+/** The summary's credited foreign tax is `/networth/tax`'s `foreignTaxCredit` (same rows, same
+ *  year cap). */
+export function checkTaxSummaryForeignCredit(b: IntegrityBodies, skip?: Skip): Finding[] {
+  return taxPairs(b, "TAX_SUMMARY_FOREIGN_CREDIT", skip).flatMap(({ scope, usage, summary }) =>
+    compare(
+      "TAX_SUMMARY_FOREIGN_CREDIT",
+      scope,
+      "summary credited foreign tax differs from /networth/tax foreignTaxCredit",
+      new Decimal(usage.foreignTaxCredit),
+      new Decimal(summary.foreignTax.credited),
+      centTolerance(1),
+    ),
+  );
+}
+
+/**
+ * The estimated tax split into Abgeltungsteuer, Solidaritätszuschlag and Kirchensteuer sums to
+ * `/networth/tax`'s `estimatedTax`. An unsplit total (a holder-specific rate) is compared as is.
+ */
+export function checkTaxSummarySplit(b: IntegrityBodies, skip?: Skip): Finding[] {
+  return taxPairs(b, "TAX_SUMMARY_SPLIT", skip).flatMap(({ scope, usage, summary }) => {
+    const e = summary.estimatedTax;
+    const parts =
+      e.abgeltungsteuer === null
+        ? new Decimal(e.total)
+        : new Decimal(e.abgeltungsteuer)
+            .add(e.solidaritaetszuschlag ?? "0")
+            .add(e.kirchensteuer ?? "0");
+    return compare(
+      "TAX_SUMMARY_SPLIT",
+      scope,
+      "summary estimated tax parts do not sum to /networth/tax estimatedTax",
+      new Decimal(usage.estimatedTax),
+      parts,
+      centTolerance(1),
+    );
+  });
+}
+
 /**
  * Keyed by `RuleId` so the compiler enforces that the ids in `RULE_IDS` and the rules that
  * actually run are the same set: a rule added here without an id (or the reverse) is a type
@@ -898,6 +1060,9 @@ export const RULES: Record<RuleId, RuleFn> = {
   DRAWDOWN_UNDERWATER: checkDrawdownUnderwater,
   BENCHMARK_LEGS: checkBenchmarkLegs,
   STREAK_MONTHS: checkStreakMonths,
+  TAX_SUMMARY_POTS: checkTaxSummaryPots,
+  TAX_SUMMARY_FOREIGN_CREDIT: checkTaxSummaryForeignCredit,
+  TAX_SUMMARY_SPLIT: checkTaxSummarySplit,
 };
 
 export interface IntegrityResult {

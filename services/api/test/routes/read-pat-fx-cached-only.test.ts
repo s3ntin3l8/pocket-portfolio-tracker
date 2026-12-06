@@ -229,6 +229,7 @@ describe("a read-scoped PAT loads FX from cached rates only on every read route 
     "/networth/contributions",
     "/networth/trades",
     "/networth/tax",
+    "/networth/tax/summary",
     "/networth/income",
     "/networth/sparplan",
     "/networth/gold",

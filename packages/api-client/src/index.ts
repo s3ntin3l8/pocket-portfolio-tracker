@@ -27,6 +27,7 @@ import type {
 
 import {
   netWorthResponseSchema,
+  taxYearSummaryResponseSchema,
   portfolioSummaryResponseSchema,
   paginatedTransactionsResponseSchema,
   paginatedNetworthTransactionsResponseSchema,
@@ -695,6 +696,171 @@ export interface TaxSummaryHolder {
   /** Indonesian final-tax breakdown (ID-only). Omitted under DE. */
   indonesianFinalTax?: IndonesianFinalTax;
 }
+
+/** Gains and losses of one pot's disposals: a sale (its FIFO legs summed) is either a gain
+ *  or a loss. `losses` is a positive magnitude; `net = gains − losses`. Decimal strings. */
+export interface TaxGainsLosses {
+  gains: string;
+  losses: string;
+  net: string;
+}
+
+/** Foreign withholding totals (§32d Abs. 5 EStG), decimal strings. */
+export interface ForeignTaxTotals {
+  withheld: string;
+  /** After the 25% cap per income row, before the year cap. */
+  creditableBeforeCap: string;
+  /** Applied against the German tax: `allowanceUsage.foreignTaxCredit`. */
+  credited: string;
+  /** `withheld − credited`. */
+  notCreditable: string;
+}
+
+/**
+ * The German figures for one holder's tax year (docs/tax.md "Year summary"). Every amount is a
+ * decimal string in `currency` (the display currency, not necessarily EUR), rounded to the cent.
+ */
+export interface TaxYearSummary {
+  year: number;
+  currency: string;
+  /** Honest limits: settings and Teilfreistellung rates as of today, FX at today's rate. */
+  basis: {
+    holderSettings: "current";
+    partialExemptionRates: "current";
+    fxRate: "today";
+  };
+  disposals: {
+    /** Aktien (shares). */
+    stock: { gross: TaxGainsLosses; afterPartialExemption: TaxGainsLosses };
+    /** Funds, bonds and everything else in the general pot. */
+    general: { gross: TaxGainsLosses; afterPartialExemption: TaxGainsLosses };
+  };
+  /** Teilfreistellung as amounts: what was exempted, signed (a loss's exempt part is negative). */
+  partialExemption: {
+    total: string;
+    byInstrument: {
+      instrumentId: string;
+      rate: string;
+      disposals: string;
+      income: string;
+      vorabpauschale: string;
+      total: string;
+    }[];
+  };
+  /** Gross income by kind (net received + withholding); a fund's dividend is a distribution. */
+  income: {
+    dividends: string;
+    distributions: string;
+    interest: string;
+    coupons: string;
+    totalGross: string;
+    totalAfterPartialExemption: string;
+  };
+  vorabpauschale: {
+    /** Booked by the broker. */
+    booked: string;
+    /** Estimated from year-start and year-end prices (no broker figure). */
+    estimated: string;
+    /** Disposal credit for units sold. */
+    credited: string;
+    net: string;
+    netAfterPartialExemption: string;
+  };
+  /** The pots `allowanceUsage` nets: `net` equals its `netGainLoss`. */
+  pots: {
+    stock: { net: string; carryForwardApplied: string; used: string };
+    general: { net: string; carryForwardApplied: string; used: string };
+  };
+  /** Tax withheld in the year: itemised where a source document has it, else not itemised. */
+  withheld: {
+    kapitalertragsteuer: string;
+    solidaritaetszuschlag: string;
+    kirchensteuer: string;
+    quellensteuer: string;
+    notItemised: string;
+    total: string;
+    /** How many transactions withheld tax with / without a breakdown. */
+    transactions: { itemised: number; notItemised: number };
+  };
+  foreignTax: ForeignTaxTotals & {
+    /** Per source country (ISO alpha-2); `country: null` is the unknown bucket, last. */
+    byCountry: (ForeignTaxTotals & { country: string | null })[];
+  };
+  /** `allowanceUsage.estimatedTax` split into its parts; null parts with a reason when the
+   *  holder entered their own rate. */
+  estimatedTax: {
+    total: string;
+    abgeltungsteuer: string | null;
+    solidaritaetszuschlag: string | null;
+    kirchensteuer: string | null;
+    split: "statutory" | "church_tax" | null;
+    splitUnavailable: "custom_rate" | null;
+  };
+  withheldVsEstimated: {
+    germanTaxWithheld: string;
+    estimatedTax: string;
+    /** `estimatedTax − germanTaxWithheld`. */
+    difference: string;
+    /** True when unsplit withheld tax (no breakdown) is counted as German tax. */
+    includesNotItemised: boolean;
+  };
+  /** The figures a filer needs, named by meaning (Anlage KAP mapping in docs/tax.md). */
+  filing: {
+    capitalIncome: string;
+    stockGains: string;
+    lossesExcludingStocks: string;
+    stockLosses: string;
+    allowanceUsed: string;
+    kapitalertragsteuer: string;
+    solidaritaetszuschlag: string;
+    kirchensteuer: string;
+    foreignTaxCreditable: string;
+  };
+}
+
+/** A holder on the year summary: id and tax settings only (no name). */
+export interface TaxYearSummaryHolder {
+  id: string;
+  taxAllowanceAnnual: string | null;
+  capitalGainsTaxRate: string | null;
+  churchTax: boolean | null;
+  taxResidence: string | null;
+}
+
+/** One holder's entry in GET /networth/tax/summary. */
+export type TaxYearSummaryEntry =
+  | {
+      regime: "DE";
+      holder: TaxYearSummaryHolder;
+      year: number;
+      currency: string;
+      /** Identical to GET /networth/tax's. */
+      allowanceUsage: Pick<
+        AllowanceUsage,
+        | "usedYtd"
+        | "remaining"
+        | "allowanceAnnual"
+        | "taxableExcess"
+        | "foreignTaxCredit"
+        | "estimatedTax"
+        | "taxRate"
+        | "currency"
+      > &
+        Partial<AllowanceUsage>;
+      carryForwardApplied: boolean;
+      distribution: TaxDistribution;
+      summary: TaxYearSummary;
+      fxMissingCurrencies: string[];
+    }
+  | {
+      regime: "ID";
+      holder: TaxYearSummaryHolder;
+      year: number;
+      currency: string;
+      summary: null;
+      summaryUnavailable: "regime_not_de";
+      fxMissingCurrencies: string[];
+    };
 
 export interface Portfolio {
   id: string;
@@ -3684,6 +3850,23 @@ export function createApiClient(config: ApiClientConfig) {
       if (holderId !== undefined) params.set("holderId", holderId);
       const qs = params.toString();
       return request<TaxSummaryHolder[]>("GET", `/networth/tax${qs ? `?${qs}` : ""}`);
+    },
+
+    /**
+     * The German figures for each holder's tax year (docs/tax.md "Year summary"): gains and
+     * losses per pot, Teilfreistellung amounts, income by kind, tax withheld, foreign tax by
+     * country and the estimated tax split, next to the same allowance usage and FSA
+     * distribution as GET /networth/tax. Optionally one holder.
+     */
+    getNetworthTaxSummary: (year?: number, holderId?: string) => {
+      const params = new URLSearchParams();
+      if (year !== undefined) params.set("year", String(year));
+      if (holderId !== undefined) params.set("holderId", holderId);
+      const qs = params.toString();
+      return request<TaxYearSummaryEntry[]>(
+        "GET",
+        `/networth/tax/summary${qs ? `?${qs}` : ""}`,
+      ).then((d) => validated(taxYearSummaryResponseSchema, "/networth/tax/summary", d));
     },
 
     // `force` re-imports a file the server would otherwise dedup against an earlier import

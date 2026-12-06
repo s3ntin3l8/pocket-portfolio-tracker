@@ -27,6 +27,13 @@ import { merger, mergerExpected } from "./ledgers/merger.js";
 import { mixedBoundary, mixedBoundaryExpected } from "./ledgers/mixed-boundary.js";
 import { deTaxSlice, deTaxSliceExpected } from "./ledgers/de-tax-slice.js";
 import { deTaxDepots, deTaxDepotsExpected } from "./ledgers/de-tax-depots.js";
+import {
+  deTaxSummary,
+  deTaxSummaryExpected,
+  deTaxSummaryRates,
+  deTaxSummaryRatesExpected,
+} from "./ledgers/de-tax-summary.js";
+import { taxYearSummaryResponseSchema } from "@portfolio/schema";
 import { anomalies, anomaliesExpected } from "./ledgers/anomalies.js";
 import { metaBase, metaBaseExpected } from "./ledgers/meta-base.js";
 import { multiBase, multiBaseExpected } from "./ledgers/multi-base.js";
@@ -784,5 +791,110 @@ describe("ytd", () => {
   it("/portfolios/:id/summary rows carry it too", async () => {
     const s = await get(l, `/portfolios/${l.portfolioIds.b}/summary`);
     expect(byKey(s.holdings)).toEqual(ytdExpectedByDepot.b);
+  });
+});
+
+describe("de-tax-summary: the year's figures for the tax return", () => {
+  let l: LoadedLedger;
+  const e = deTaxSummaryExpected;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let entry: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let taxEntry: any;
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(deTaxSummary.asOf) });
+    l = await loadLedger(app, sign, deTaxSummary);
+    const body = await get(l, `/networth/tax/summary?year=${e.year}`);
+    taxYearSummaryResponseSchema.parse(body);
+    expect(body).toHaveLength(1);
+    entry = body[0];
+    taxEntry = (await get(l, `/networth/tax?year=${e.year}`))[0];
+  }, 60_000);
+
+  it("counts each sale once as a gain or a loss, before and after Teilfreistellung", () => {
+    expect(entry.regime).toBe("DE");
+    expect(entry.summary.disposals).toEqual(e.disposals);
+  });
+
+  it("reports income by kind, the Vorabpauschale (booked vs estimated) and the exempt amounts", () => {
+    const s = entry.summary;
+    expect(s.income).toEqual(e.income);
+    expect(s.vorabpauschale).toEqual(e.vorabpauschale);
+    expect(s.partialExemption.total).toBe(e.partialExemption.total);
+    const bySymbol = Object.fromEntries(
+      Object.entries(l.instrumentIds).map(([key, id]) => [id, key]),
+    );
+    const rows = Object.fromEntries(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      s.partialExemption.byInstrument.map((r: any) => [bySymbol[r.instrumentId], r]),
+    );
+    expect(Object.keys(rows).sort()).toEqual(["etf", "etf2", "etf3"]);
+    for (const [key, want] of Object.entries(e.partialExemption.byInstrument)) {
+      const { instrumentId: _id, ...got } = rows[key];
+      expect(got, key).toEqual(want);
+    }
+  });
+
+  it("sums withheld tax once per transaction: itemised where a document has it, else not itemised", () => {
+    expect(entry.summary.withheld).toEqual(e.withheld);
+    expect(entry.summary.withheldVsEstimated).toEqual(e.withheldVsEstimated);
+  });
+
+  it("splits foreign tax into withheld, creditable, credited and not creditable, by country", () => {
+    expect(entry.summary.foreignTax).toEqual(e.foreignTax);
+  });
+
+  it("splits the estimated tax into its parts, summing to the total", () => {
+    expect(entry.summary.estimatedTax).toEqual(e.estimatedTax);
+    expect(entry.allowanceUsage.taxableExcess).toBe(e.taxableExcess);
+    expect(entry.allowanceUsage.usedYtd).toBe(e.allowanceUsed);
+  });
+
+  it("groups the figures a filer needs and states its basis", () => {
+    expect(entry.summary.filing).toEqual(e.filing);
+    expect(entry.summary.basis).toEqual({
+      holderSettings: "current",
+      partialExemptionRates: "current",
+      fxRate: "today",
+    });
+    expect(entry.holder.name).toBeUndefined();
+  });
+
+  it("excludes the instrument without an FX rate and names its currency", () => {
+    expect(entry.fxMissingCurrencies).toEqual(e.fxMissingCurrencies);
+  });
+
+  it("agrees with /networth/tax: pot nets, credited foreign tax and estimated tax", () => {
+    const u = taxEntry.allowanceUsage;
+    expect(entry.summary.pots.stock.net).toBe(e.pots.stockNet);
+    expect(entry.summary.pots.general.net).toBe(e.pots.generalNet);
+    expect(u.stockPot.netGainLoss).toBe(e.pots.stockNet);
+    expect(u.generalPot.netGainLoss).toBe(e.pots.generalNet);
+    expect(u.foreignTaxCredit).toBe(e.foreignTax.credited);
+    expect(u.estimatedTax).toBe(e.estimatedTax.total);
+    expect(entry.allowanceUsage).toEqual(u);
+    expect(entry.distribution).toEqual(taxEntry.distribution);
+  });
+});
+
+describe("de-tax-summary-rates: church tax splits, a holder-specific rate does not", () => {
+  let l: LoadedLedger;
+  const e = deTaxSummaryRatesExpected;
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(deTaxSummaryRates.asOf) });
+    l = await loadLedger(app, sign, deTaxSummaryRates);
+  }, 60_000);
+
+  it("splits church tax in proportion and leaves a custom rate unsplit", async () => {
+    const body = await get(l, `/networth/tax/summary?year=${e.year}`);
+    taxYearSummaryResponseSchema.parse(body);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const byChurch = Object.fromEntries(body.map((b: any) => [String(b.holder.churchTax), b]));
+    const church = byChurch["true"];
+    const custom = byChurch["false"];
+    expect(church.allowanceUsage.taxRate).toBe(e.church.taxRate);
+    expect(church.summary.estimatedTax).toEqual(e.church.estimatedTax);
+    expect(custom.allowanceUsage.taxRate).toBe(e.custom.taxRate);
+    expect(custom.summary.estimatedTax).toEqual(e.custom.estimatedTax);
   });
 });

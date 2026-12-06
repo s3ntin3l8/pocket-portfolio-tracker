@@ -11,5 +11,8 @@ export type {
   NetWorthPortfolioBody,
   ParityBodies,
   RuleId,
+  TaxEntryBody,
+  TaxSummaryEntryBody,
+  TaxYearBodies,
   ValuationBody,
 } from "./rules.js";

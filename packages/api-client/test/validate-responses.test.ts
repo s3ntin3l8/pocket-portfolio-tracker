@@ -149,6 +149,32 @@ describe("validateResponses", () => {
     expect(err2.body).toMatch(/\/networth\/transactions — rows/);
   });
 
+  it("validates /networth/tax/summary, both regimes", async () => {
+    const holder = {
+      id: "h1",
+      taxAllowanceAnnual: "1000",
+      capitalGainsTaxRate: null,
+      churchTax: false,
+      taxResidence: "DE",
+    };
+    const idEntry = {
+      regime: "ID",
+      holder,
+      year: 2025,
+      currency: "IDR",
+      summary: null,
+      summaryUnavailable: "regime_not_de",
+      fxMissingCurrencies: [],
+    };
+    await expect(clientFor([idEntry], true).getNetworthTaxSummary(2025, "h1")).resolves.toEqual([
+      idEntry,
+    ]);
+    const err = await rejection(
+      clientFor([{ ...idEntry, regime: "DE" }], true).getNetworthTaxSummary(2025),
+    );
+    expect(err.body).toMatch(/^invalid_response: \/networth\/tax\/summary — /);
+  });
+
   it("does nothing when validation is off (the default)", async () => {
     const bad = { not: "a networth" };
     await expect(clientFor(bad).getNetWorth()).resolves.toBe(bad);

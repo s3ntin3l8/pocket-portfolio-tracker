@@ -17,7 +17,7 @@ const SOLI_ON_KAPEST = D("1.055");
  * holder-specific figure, including church tax) is reduced by the credit and floored
  * at zero — that rate is not split back into KapESt and Soli.
  */
-function taxAfterForeignCredit(
+export function taxAfterForeignCredit(
   excess: Decimal,
   rate: Decimal,
   credit: Decimal,
@@ -34,34 +34,122 @@ function taxAfterForeignCredit(
   return { tax: grossTax.minus(applied), applied };
 }
 
-export function allowanceUsageYTD(input: AllowanceUsageInput): AllowanceUsage {
-  const year = input.year ?? new Date().getUTCFullYear();
-  const allowance = D(input.allowanceAnnual);
-  const taxRate = D(input.taxRate ?? DEFAULT_CAPITAL_GAINS_TAX_RATE);
-  const currency = input.tradeLog.displayCurrency;
-  const assetClasses = input.assetClasses ?? {};
+/** Gains and losses of one pot's disposals: each sale's result (its FIFO legs summed) is a gain
+ *  or a loss, so one sale never counts on both sides. `losses` is a positive magnitude. */
+export interface DisposalTotals {
+  gains: Decimal;
+  losses: Decimal;
+}
 
-  let stockSubtotal = ZERO;
-  let generalTradeSubtotal = ZERO;
-  let vorabAccrued = ZERO;
-  let vorabCredited = ZERO;
-  let vorabEstimated = false;
+/** What Teilfreistellung exempted for one instrument in the year (signed: an exempt part of a
+ *  loss is negative, and so is the exempt part of a Vorabpauschale disposal credit). */
+export interface InstrumentExemption {
+  rate: string;
+  disposals: Decimal;
+  income: Decimal;
+  vorabpauschale: Decimal;
+}
+
+/**
+ * One walk over a trade log for a German tax year, shared by {@link allowanceUsageYTD} and the
+ * year summary so the two can never disagree: the pot subtotals the allowance is netted from
+ * are sums of exactly the figures the summary breaks down.
+ */
+export interface DeYearWalk {
+  /** The tax year walked. */
+  year: number;
+  /** Stock pot (Aktien) disposals, before and after Teilfreistellung (shares have none). */
+  stock: { gross: DisposalTotals; adjusted: DisposalTotals };
+  /** General pot disposals (funds, bonds, ...), before and after Teilfreistellung. */
+  general: { gross: DisposalTotals; adjusted: DisposalTotals };
+  /** Vorabpauschale accrued in the year, gross; split by broker-booked vs estimated. */
+  vorabBookedGross: Decimal;
+  vorabEstimatedGross: Decimal;
+  /** Disposal credit (§19 Abs. 1 InvStG) in the year, gross. */
+  vorabCreditedGross: Decimal;
+  vorabAccrued: Decimal;
+  vorabCredited: Decimal;
+  vorabEstimated: boolean;
+  /** All income of the year (net + withholding), before Teilfreistellung. */
+  incomeGross: Decimal;
+  /** The same after Teilfreistellung: what goes into the general pot. */
+  incomeAdjusted: Decimal;
+  /** Teilfreistellung per instrument with a non-zero rate and something exempted. */
+  exemptions: Map<string, InstrumentExemption>;
+}
+
+const emptyTotals = (): DisposalTotals => ({ gains: ZERO, losses: ZERO });
+
+function addResult(t: DisposalTotals, result: Decimal): void {
+  if (result.gt(ZERO)) t.gains = t.gains.plus(result);
+  else if (result.lt(ZERO)) t.losses = t.losses.plus(result.neg());
+}
+
+export function walkDeYear(
+  input: Pick<AllowanceUsageInput, "tradeLog" | "tfRates" | "assetClasses">,
+  year: number,
+): DeYearWalk {
+  const assetClasses = input.assetClasses ?? {};
+  const walk: DeYearWalk = {
+    year,
+    stock: { gross: emptyTotals(), adjusted: emptyTotals() },
+    general: { gross: emptyTotals(), adjusted: emptyTotals() },
+    vorabBookedGross: ZERO,
+    vorabEstimatedGross: ZERO,
+    vorabCreditedGross: ZERO,
+    vorabAccrued: ZERO,
+    vorabCredited: ZERO,
+    vorabEstimated: false,
+    incomeGross: ZERO,
+    incomeAdjusted: ZERO,
+    exemptions: new Map(),
+  };
+  const exemption = (instrumentId: string): InstrumentExemption => {
+    let e = walk.exemptions.get(instrumentId);
+    if (!e) {
+      e = {
+        rate: D(input.tfRates[instrumentId] ?? "0").toString(),
+        disposals: ZERO,
+        income: ZERO,
+        vorabpauschale: ZERO,
+      };
+      walk.exemptions.set(instrumentId, e);
+    }
+    return e;
+  };
+
   for (const trade of input.tradeLog.trades) {
     const assetClass = assetClasses[trade.instrumentId];
     if (isSection23Class(assetClass)) continue;
-    const isStock = assetClass === "equity";
+    const pot = assetClass === "equity" ? walk.stock : walk.general;
 
     const multiplier = effectiveMultiplier(input.tfRates[trade.instrumentId] ?? "0");
+    const exempts = !multiplier.eq(1);
 
+    // One sale = the legs of one sell date within this episode (FIFO splits a sale into one
+    // leg per consumed lot; their signs can differ, the sale's result is their sum).
+    const sales = new Map<string, Decimal>();
     for (const leg of trade.legs) {
       if (leg.taxYear !== year) continue;
-      const adjustedGain = D(leg.gain).times(multiplier);
-      if (isStock) stockSubtotal = stockSubtotal.plus(adjustedGain);
-      else generalTradeSubtotal = generalTradeSubtotal.plus(adjustedGain);
+      sales.set(leg.sellDate, (sales.get(leg.sellDate) ?? ZERO).plus(D(leg.gain)));
 
       const credit = D(leg.vorabCredit ?? "0");
       if (credit.gt(ZERO)) {
-        vorabCredited = vorabCredited.plus(credit.times(multiplier));
+        walk.vorabCreditedGross = walk.vorabCreditedGross.plus(credit);
+        walk.vorabCredited = walk.vorabCredited.plus(credit.times(multiplier));
+        if (exempts) {
+          const e = exemption(trade.instrumentId);
+          e.vorabpauschale = e.vorabpauschale.minus(credit.minus(credit.times(multiplier)));
+        }
+      }
+    }
+    for (const gross of sales.values()) {
+      const adjusted = gross.times(multiplier);
+      addResult(pot.gross, gross);
+      addResult(pot.adjusted, adjusted);
+      if (exempts) {
+        const e = exemption(trade.instrumentId);
+        e.disposals = e.disposals.plus(gross.minus(adjusted));
       }
     }
 
@@ -69,8 +157,17 @@ export function allowanceUsageYTD(input: AllowanceUsageInput): AllowanceUsage {
       if (va.year !== year) continue;
       const amt = D(va.amount);
       if (amt.gt(ZERO)) {
-        vorabAccrued = vorabAccrued.plus(amt.times(multiplier));
-        if (va.estimated) vorabEstimated = true;
+        if (va.estimated) {
+          walk.vorabEstimatedGross = walk.vorabEstimatedGross.plus(amt);
+          walk.vorabEstimated = true;
+        } else {
+          walk.vorabBookedGross = walk.vorabBookedGross.plus(amt);
+        }
+        walk.vorabAccrued = walk.vorabAccrued.plus(amt.times(multiplier));
+        if (exempts) {
+          const e = exemption(trade.instrumentId);
+          e.vorabpauschale = e.vorabpauschale.plus(amt.minus(amt.times(multiplier)));
+        }
       }
     }
   }
@@ -83,15 +180,46 @@ export function allowanceUsageYTD(input: AllowanceUsageInput): AllowanceUsage {
   const incomeEntry: YearTax | undefined = input.tradeLog.dividendsByYear.find(
     (e) => e.year === year,
   );
-  let incomeGross = incomeEntry ? D(incomeEntry.amount).plus(D(incomeEntry.tax)) : ZERO;
+  walk.incomeGross = incomeEntry ? D(incomeEntry.amount).plus(D(incomeEntry.tax)) : ZERO;
+  let incomeAdjusted = walk.incomeGross;
   for (const e of input.tradeLog.incomeByInstrumentYear ?? []) {
     if (e.year !== year) continue;
     const gross = D(e.amount).plus(D(e.tax));
     const exempt = gross.minus(
       gross.times(effectiveMultiplier(input.tfRates[e.instrumentId] ?? "0")),
     );
-    incomeGross = incomeGross.minus(exempt);
+    incomeAdjusted = incomeAdjusted.minus(exempt);
+    if (!exempt.isZero()) {
+      const x = exemption(e.instrumentId);
+      x.income = x.income.plus(exempt);
+    }
   }
+  walk.incomeAdjusted = incomeAdjusted;
+  return walk;
+}
+
+/** Net of a pot's disposals after Teilfreistellung (gains − losses). */
+export function disposalsNet(t: DisposalTotals): Decimal {
+  return t.gains.minus(t.losses);
+}
+
+/** `walk` lets a caller that already walked this same input (the year summary) reuse it
+ *  instead of walking the trade log a second time. It must be `walkDeYear(input, year)`; a walk
+ *  of another year throws rather than produce the wrong pots. */
+export function allowanceUsageYTD(input: AllowanceUsageInput, walk?: DeYearWalk): AllowanceUsage {
+  const year = input.year ?? new Date().getUTCFullYear();
+  const allowance = D(input.allowanceAnnual);
+  const taxRate = D(input.taxRate ?? DEFAULT_CAPITAL_GAINS_TAX_RATE);
+  const currency = input.tradeLog.displayCurrency;
+
+  if (walk && walk.year !== year) {
+    throw new Error(`allowanceUsageYTD: a walk of ${walk.year} passed for tax year ${year}`);
+  }
+  walk ??= walkDeYear(input, year);
+  const stockSubtotal = disposalsNet(walk.stock.adjusted);
+  const generalTradeSubtotal = disposalsNet(walk.general.adjusted);
+  const { vorabAccrued, vorabCredited, vorabEstimated } = walk;
+  const incomeGross = walk.incomeAdjusted;
   const positiveIncome = Decimal.max(ZERO, incomeGross);
 
   const vorabNet = vorabAccrued.minus(vorabCredited);
