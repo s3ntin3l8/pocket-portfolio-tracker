@@ -70,6 +70,7 @@ export async function buildIncomeStats(
         // The row's net cash amount (`incomeFlow`: per-unit rows scaled by quantity, minus fees):
         // the same figure the summary's income is built from, so the two cannot disagree.
         price: incomeFlow(t).toString(),
+        tax: t.tax ?? "0",
         currency: t.currency,
         executedAt: t.executedAt,
       };
@@ -328,6 +329,8 @@ export async function buildIncomeStats(
     .map((t) => ({
       type: t.type,
       amount: incomeFlow(t).toString(),
+      // A tax debit's amount IS tax (its own fee is not); a payment's is its withholding.
+      tax: t.type === "tax" ? t.price : (t.tax ?? "0"),
       currency: t.currency,
       executedAt: t.executedAt,
     }))

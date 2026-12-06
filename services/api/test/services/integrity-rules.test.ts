@@ -55,7 +55,7 @@ function parity(): ParityBodies {
     // Invested 1,005 on 1,000 traded and proceeds 1,196 on 1,200: 5 + 4 of order fees.
     fees: {
       currency: "EUR",
-      total: { order: "9", savingsPlan: "0" },
+      total: { order: "9", savingsPlan: "0", total: "9" },
       traded: { buys: "1000", sells: "1200" },
     },
     txSummary: { totalInvested: "1005", totalProceeds: "1196" },
@@ -104,6 +104,29 @@ function taxYear(): TaxYearBodies {
 function bodies(): IntegrityBodies {
   return {
     tax: [taxYear()],
+    // Sums to the parity bodies below (960 contributed, 30 income, 9 fees), year-end net worth
+    // on the last history point of 2026, and 2025's tax the holder's 89.73.
+    years: {
+      currency: "EUR",
+      years: [
+        {
+          year: 2025,
+          netContributed: "900",
+          income: { net: "10" },
+          fees: { total: "4" },
+          tax: { estimated: "89.73" },
+          netWorthYearEnd: null,
+        },
+        {
+          year: 2026,
+          netContributed: "60",
+          income: { net: "20" },
+          fees: { total: "5" },
+          tax: { estimated: "0.00" },
+          netWorthYearEnd: { value: "1260", date: "2026-06-30" },
+        },
+      ],
+    },
     networth: {
       ...valuation(),
       asOf: "2026-06-30T12:00:00.000Z",
@@ -756,7 +779,7 @@ describe("integrity rules", () => {
     const { findings, abstentions } = runIntegrity(b);
     expect(findings).toEqual([]);
     const scopes = ["holder:h1:2025", "holder:h2:2025"];
-    expect(abstentions).toEqual(
+    expect(abstentions.filter((a) => a.rule.startsWith("TAX_SUMMARY"))).toEqual(
       ["TAX_SUMMARY_POTS", "TAX_SUMMARY_FOREIGN_CREDIT", "TAX_SUMMARY_SPLIT"].flatMap((rule) =>
         scopes.map((scope) => ({ rule, scope, reason: "not_available" })),
       ),
@@ -791,6 +814,54 @@ describe("integrity rules", () => {
       { rule: "FEES_TRADING_PARITY", scope: "networth", reason: "not_available" },
       { rule: "FEES_TRADING_PARITY", scope: "portfolio:p1", reason: "currency_mismatch" },
     ]);
+  });
+
+  it("YEARS_TOTALS: the years do not add up to their sources", () => {
+    for (const mutate of [
+      (b: IntegrityBodies) => (b.years!.years[0]!.netContributed = "901"),
+      (b: IntegrityBodies) => (b.years!.years[1]!.income.net = "21"),
+      (b: IntegrityBodies) => (b.years!.years[1]!.fees.total = "6"),
+    ]) {
+      const b = bodies();
+      mutate(b);
+      expect(rules(b)).toEqual(["YEARS_TOTALS"]);
+    }
+  });
+
+  it("YEARS_NET_WORTH: the year end is not the year's last history point", () => {
+    const b = bodies();
+    b.years!.years[1]!.netWorthYearEnd = { value: "1200", date: "2026-06-30" };
+    expect(rules(b)).toEqual(["YEARS_NET_WORTH"]);
+    const c = bodies();
+    c.years!.years[1]!.netWorthYearEnd = { value: "1200", date: "2026-06-29" };
+    expect(rules(c)).toEqual(["YEARS_NET_WORTH"]);
+    const d = bodies();
+    d.years!.years[1]!.netWorthYearEnd = null;
+    expect(rules(d)).toEqual(["YEARS_NET_WORTH"]);
+  });
+
+  it("YEARS_TAX: the year's tax differs from the holders' estimatedTax; abstains under ID", () => {
+    const b = bodies();
+    b.years!.years[0]!.tax.estimated = "90.00";
+    expect(rules(b)).toEqual(["YEARS_TAX"]);
+    const c = bodies();
+    delete c.tax![0]!.tax[0]!.allowanceUsage;
+    const { abstentions } = runIntegrity(c);
+    expect(abstentions).toContainEqual({
+      rule: "YEARS_TAX",
+      scope: "networth:2025",
+      reason: "not_available",
+    });
+  });
+
+  it("the year rules abstain without the years body", () => {
+    const b = bodies();
+    delete b.years;
+    const { findings, abstentions } = runIntegrity(b);
+    expect(findings).toEqual([]);
+    for (const rule of ["YEARS_TOTALS", "YEARS_NET_WORTH", "YEARS_TAX"]) {
+      expect(abstentions).toContainEqual({ rule, scope: "networth", reason: "not_available" });
+    }
   });
 
   it("checkIntegrity returns exactly the findings of runIntegrity", () => {

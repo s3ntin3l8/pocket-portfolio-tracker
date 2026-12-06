@@ -1,0 +1,72 @@
+# Year ledger
+
+`GET /networth/years?holderId=&costBasis=` (every portfolio, or one account holder's, in the
+display currency) and `GET /portfolios/:id/years?costBasis=` (one portfolio, in its base currency)
+return one row per calendar year, from the year of the first transaction to the current year
+(flagged `ytd`). Read-only, owner-scoped. The response contract is `yearLedgerResponseSchema`
+(`packages/schema/src/schema/responses.ts`); the routes live in
+`services/api/src/routes/transactions/years.ts`.
+
+**No new definitions.** Every column is the figure its own endpoint reports for that year,
+computed by the same code (the year ledger calls the functions behind those routes, with the same
+FX-date rule each uses), and the integrity rules below check it against those endpoints:
+
+| Column            | Source (same function as the route)                                                                                                                                              | FX date                                      |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `netContributed`  | Σ of `/contributions`' monthly `series` in the year, each portfolio on its own boundary (`networthContributionStats`)                                                            | today's rate                                 |
+| `income`          | `/income`'s `byYear`: `net` (received, after fees and withholding), `taxWithheld` (withholding + tax debits such as the Vorabpauschale), `gross = net + taxWithheld`, `payments` | today's rate                                 |
+| `realizedGains`   | `/trades`' `realizedByYear` (average cost, the resolved `costBasisMode`; the same cached trade log)                                                                              | today's rate                                 |
+| `fees`            | `/fees`' `byYear` by kind (`docs/fees.md`); all zero in a year without costs                                                                                                     | the transaction's own date                   |
+| `tax.estimated`   | the regime in force: DE Σ holders' `/networth/tax?year=` `allowanceUsage.estimatedTax`; ID Σ holders' `indonesianFinalTax.estimatedTax` for that year                            | today's rate (the DE trade log's)            |
+| `netWorthYearEnd` | the last `/history?range=all` point of the year (`value` + `date`); for the current year the latest snapshot, not live net worth; null without snapshots                         | each snapshot's own date                     |
+| `twr`, `xirr`     | `/insights`' `yearlyReturns` (`portfolioTwr`, `portfolioXirr`), range all, fractions; without benchmarks (they don't change the portfolio's figures)                             | snapshot date / each flow's own date (#1020) |
+
+On `/portfolios/:id/years` everything is in the portfolio's base currency, so `twr`/`xirr` are
+the same computation on that portfolio's own series in its base currency (the index
+`/portfolios/:id/history` chains). They equal `/insights?portfolioId=`'s figures when the base
+currency is the display currency; otherwise `/insights` measures in the display currency and
+includes the year's FX move.
+
+A quiet year is a real row: flows are `0`; `netWorthYearEnd`, `twr` and `xirr` are null where
+nothing was measured — never 0.
+
+## Tax
+
+- The estimate is the real tax module for the regime in force (`docs/tax.md`): Teilfreistellung,
+  both loss pots, the year's loss carry-forward, the Vorabpauschale (booked and estimated) and the
+  foreign credit — not a flat rate on gains. It reuses `/networth/tax`'s year-independent plan
+  (`loadNetworthTaxPlans`, `routes/transactions/tax-plans.ts`) and computes each year from it, so
+  valuations, trade logs and Vorabpauschale prices load once per request.
+- `tax.unavailable: "no_tax_allowance"` (DE): no portfolio in scope has an FSA allocation, so
+  there is no German estimate. `tax.partial`: some portfolios in scope are outside every holder
+  the tax covers (DE: no holder, or a holder without an FSA allocation) — their gains and income
+  are not in the estimate.
+- `/portfolios/:id/years` has `tax.unavailable: "holder_level"`: tax is a holder's figure (one
+  allowance and one set of loss pots across depots). Use `/networth/years?holderId=`.
+
+## Basis (`basis`)
+
+- `costBasisMode`: the resolved mode (`?costBasis=` wins, else the saved preference). Without the
+  query parameter every column equals its source endpoint's default.
+- `realizedMethod: "average"`: realized gains use average cost (`/trades`' default); the German
+  tax module nets FIFO legs, so the two can differ for a partial sale.
+- `currentSettings: true`: tax uses the holder's settings and the tax regime as they are today,
+  for every year (per-year settings: #1410).
+
+`fxMissingCurrencies` (always present) lists the currencies left out anywhere in the request.
+
+## Performance
+
+One request loads every source once (valuations from their cache, one snapshot load with one
+per-date FX load, the tax plans once for all years) and is cached in its own derivation cache,
+cleared on any write. On the demo dataset (6 years) a cold request takes about 300 ms and a cached
+one a few ms.
+
+## Integrity
+
+The `years` golden ledger (`services/api/test/integrity/ledgers/years.ts`) derives every column
+by hand except `xirr` and checks every column, `xirr` included, against its source endpoint. Rules (`docs/integrity.md`): `YEARS_TOTALS`,
+`YEARS_NET_WORTH`, `YEARS_TAX`.
+
+Not exposed over MCP (the per-year figures are already reachable through the tools for each
+source).

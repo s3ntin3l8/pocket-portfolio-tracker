@@ -70,7 +70,7 @@ This repo's domain invariants live in `.claude/skills/pocket/SKILL.md`: the cash
   upserts the user by `sub`, and exposes the `app.authenticate` preHandler — every
   route scopes queries to `request.user`. **Routes** (`src/routes/*.ts`, one file per
   domain): `me` (profile + PATs; `POST /me/jobs/backfill` re-runs the caller's own price-history backfill, write-scoped, rate-limited, audited), `account-holders`, `portfolios`, `transactions`
-  (also holdings/trades/tax/income/fees/allocation/forecasts/contributions — the largest
+  (also holdings/trades/tax/income/fees/years/allocation/forecasts/contributions — the largest
   route file), `corporate-actions`, `mergers`, `loans` (skip an installment / early payoff of a cicilan, `docs/loans.md`), `imports` (+`imports/parse`,
   `imports/confirm`), `documents`, `instruments`, `quotes`, `search`, `storage`,
   `targets` (+ the new-cash `/rebalancing` what-if), `tr`, `ibkr`, `preferences`, `mcp` (read-only MCP endpoint, protocol 2026-07-28 with the 2025 handshake still served; tools, glossary resource, prompts, and the same playbooks as MCP skills, see `docs/mcp.md`),
@@ -358,9 +358,9 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   `<AdminGateFailure>` (DataState + retry), never "Page not found". Non-gating uses (nav item,
   settings row) may hide on failure via `loadMe()`.
 - **Response contracts live in `@portfolio/schema`** (`packages/schema/src/schema/responses.ts`):
-  `/networth`, `/portfolios/:id/summary`, both paginated transaction lists, `/networth/tax/summary` and both fees routes. They mirror what
+  `/networth`, `/portfolios/:id/summary`, both paginated transaction lists, `/networth/tax/summary` and both fees and both years routes. They mirror what
   the routes actually serialize (loose objects; money is a decimal string that may carry Decimal.js
-  exponent form). `createApiClient({ validateResponses })` checks those seven responses and throws
+  exponent form). `createApiClient({ validateResponses })` checks those nine responses and throws
   `ApiError` (502, body `invalid_response: <path> — <issues>`) on drift; the web turns it on outside
   production. API route tests `parse` real responses against the same schemas, and
   `packages/api-client/src/response-contract.type-test.ts` fails `tsc` if a schema stops being

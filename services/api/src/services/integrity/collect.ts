@@ -13,6 +13,7 @@ import type {
   TaxSummaryEntryBody,
   TaxYearBodies,
   ValuationBody,
+  YearsBody,
 } from "./rules.js";
 
 const REQUIRED_STRINGS = [
@@ -198,6 +199,25 @@ async function collectTax(
   return out;
 }
 
+/** `/networth/years`: the fields the year rules read, named on drift. */
+function asYears(body: unknown): YearsBody {
+  const b = body as { years?: unknown } | null;
+  const { currency } = needStrings(b, ["currency"], "/networth/years");
+  if (!Array.isArray(b?.years)) {
+    throw new Error(`/networth/years: expected a "years" array, got ${JSON.stringify(b?.years)}`);
+  }
+  for (const [i, r] of (b.years as unknown[]).entries()) {
+    const what = `/networth/years years[${i}]`;
+    needStrings(r, ["netContributed"], what);
+    needStrings((r as { income?: unknown }).income, ["net"], `${what}.income`);
+    needStrings((r as { fees?: unknown }).fees, ["total"], `${what}.fees`);
+    if (typeof (r as { year?: unknown }).year !== "number") {
+      throw new Error(`${what}: expected a number "year"`);
+    }
+  }
+  return { currency, years: b.years as YearsBody["years"] };
+}
+
 /** The parity endpoints for one scope: `base` is `/networth` or `/portfolios/:id`. */
 async function collectParity(
   get: (url: string) => Promise<unknown>,
@@ -225,7 +245,7 @@ async function collectParity(
   const feesBody = (await get(`${base}/fees`)) as { total?: unknown; traded?: unknown } | null;
   const fees = {
     currency: needStrings(feesBody, ["currency"], `${base}/fees`).currency,
-    total: needStrings(feesBody?.total, ["order", "savingsPlan"], `${base}/fees total`),
+    total: needStrings(feesBody?.total, ["order", "savingsPlan", "total"], `${base}/fees total`),
     traded: needStrings(feesBody?.traded, ["buys", "sells"], `${base}/fees traded`),
   };
   const list = (await get(`${base}/transactions?page=1&pageSize=1`)) as {
@@ -316,10 +336,12 @@ export async function collectBodies(
   // The aggregate only: every per-portfolio /insights would re-chain that portfolio's index.
   const insights = asInsights(await get("/insights?range=all"));
   const tax = await collectTax(get, networth.asOf);
+  const years = asYears(await get("/networth/years"));
   return {
     networth,
     insights,
     tax,
+    years,
     networthParity,
     networthHistory,
     portfolios: portfolios.map((p, i) => ({ ...p, history: histories ? histories[i]! : null })),

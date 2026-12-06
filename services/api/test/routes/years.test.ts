@@ -1,0 +1,186 @@
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { generateKeyPair, SignJWT } from "jose";
+import { eq } from "drizzle-orm";
+import { yearLedgerResponseSchema } from "@portfolio/schema";
+import { instruments, transactions, users } from "@portfolio/db";
+import { buildApp } from "../../src/app.js";
+import { closeDb } from "../../src/db/client.js";
+
+// GET /networth/years and /portfolios/:id/years — the routes' edges. The figures are pinned by
+// the `years` golden ledger (test/integrity/ledgers/years.ts).
+
+const ISSUER = "https://auth.test/application/o/portfolio/";
+const AUDIENCE = "portfolio-tracker";
+
+type App = Awaited<ReturnType<typeof buildApp>>;
+let app: App;
+let privateKey: CryptoKey;
+
+const auth = (t: string) => ({ authorization: `Bearer ${t}` });
+
+async function token(sub: string) {
+  const t = await new SignJWT({ email: `${sub}@example.com` })
+    .setProtectedHeader({ alg: "ES256" })
+    .setSubject(sub)
+    .setIssuer(ISSUER)
+    .setAudience(AUDIENCE)
+    .setIssuedAt()
+    .setExpirationTime("1h")
+    .sign(privateKey);
+  await app.inject({ method: "GET", url: "/me", headers: auth(t) });
+  await app.db.update(users).set({ displayCurrency: "EUR" }).where(eq(users.authSub, sub));
+  return t;
+}
+
+async function depot(t: string, opts: { holder?: boolean; allowance?: string } = {}) {
+  let accountHolderId: string | undefined;
+  if (opts.holder !== false) {
+    const h = await app.inject({
+      method: "POST",
+      url: "/account-holders",
+      headers: auth(t),
+      payload: { name: "Holder", type: "self", taxAllowanceAnnual: "100" },
+    });
+    expect(h.statusCode).toBe(201);
+    accountHolderId = h.json().id as string;
+  }
+  const p = await app.inject({
+    method: "POST",
+    url: "/portfolios",
+    headers: auth(t),
+    payload: {
+      name: "Depot",
+      baseCurrency: "EUR",
+      ...(accountHolderId ? { accountHolderId } : {}),
+      ...(opts.allowance ? { taxAllowanceAnnual: opts.allowance } : {}),
+    },
+  });
+  expect(p.statusCode).toBe(201);
+  const portfolioId = p.json().id as string;
+  const tx = await app.inject({
+    method: "POST",
+    url: `/portfolios/${portfolioId}/transactions`,
+    headers: auth(t),
+    payload: {
+      type: "interest",
+      quantity: "0",
+      price: "300",
+      currency: "EUR",
+      executedAt: "2025-06-01T00:00:00.000Z",
+    },
+  });
+  expect(tx.statusCode).toBe(201);
+  return { holderId: accountHolderId, portfolioId };
+}
+
+const years = async (t: string, url = "/networth/years") => {
+  const res = await app.inject({ method: "GET", url, headers: auth(t) });
+  expect(res.statusCode, url).toBe(200);
+  return yearLedgerResponseSchema.parse(res.json());
+};
+
+describe("GET /networth/years and /portfolios/:id/years", () => {
+  beforeAll(async () => {
+    const kp = await generateKeyPair("ES256");
+    privateKey = kp.privateKey;
+    process.env.AUTHENTIK_ISSUER = ISSUER;
+    process.env.AUTHENTIK_AUDIENCE = AUDIENCE;
+    process.env.RATE_LIMIT_MAX = "10000";
+    app = await buildApp({ authKey: kp.publicKey });
+  });
+
+  afterAll(async () => {
+    await app.close();
+    closeDb();
+  });
+
+  it("requires authentication", async () => {
+    expect((await app.inject({ method: "GET", url: "/networth/years" })).statusCode).toBe(401);
+  });
+
+  it("an account with no portfolios: no rows, and the integrity check still runs", async () => {
+    const t = await token("years-empty");
+    expect((await years(t)).years).toEqual([]);
+    const integrity = await app.inject({ method: "GET", url: "/me/integrity", headers: auth(t) });
+    expect(integrity.statusCode).toBe(200);
+  });
+
+  it("a row per year from the first transaction; 404 on another user's holder", async () => {
+    const t = await token("years-rows");
+    const { holderId } = await depot(t, { allowance: "100" });
+    const body = await years(t, `/networth/years?holderId=${holderId}`);
+    const current = new Date().getUTCFullYear();
+    expect(body.years.map((y) => y.year)).toEqual(
+      Array.from({ length: current - 2024 }, (_, i) => 2025 + i),
+    );
+    const y2025 = body.years[0]!;
+    // 300 of interest, allowance 100: excess 200 × 26.375% = 52.75.
+    expect(y2025.tax).toEqual({ estimated: "52.75", unavailable: null, partial: false });
+    expect(y2025.income.net).toBe("300");
+    expect(body.years.at(-1)!.ytd).toBe(true);
+
+    const other = await token("years-other");
+    const res = await app.inject({
+      method: "GET",
+      url: `/networth/years?holderId=${holderId}`,
+      headers: auth(other),
+    });
+    expect(res.statusCode).toBe(404);
+  });
+
+  it("a year whose rows all lack an FX rate still has its row", async () => {
+    const t = await token("years-fx-first");
+    const { portfolioId } = await depot(t, { allowance: "100" });
+    const [nok] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "YEARS-NOK",
+        market: "OSE",
+        assetClass: "equity",
+        currency: "NOK",
+        name: "N",
+      })
+      .returning();
+    await app.db.insert(transactions).values({
+      portfolioId,
+      instrumentId: nok!.id,
+      type: "buy",
+      quantity: "1",
+      price: "100",
+      fees: "2",
+      currency: "NOK",
+      executedAt: new Date("2023-05-02"),
+    });
+    const body = await years(t);
+    // The NOK buy (no rate) is the first transaction: 2023 is a row, with nothing converted in it.
+    expect(body.years[0]!.year).toBe(2023);
+    expect(body.years[0]!.netContributed).toBe("0");
+    expect(body.fxMissingCurrencies).toContain("NOK");
+  });
+
+  it("no FSA allocation: no German estimate, and a depot outside the tax is flagged partial", async () => {
+    const t = await token("years-no-fsa");
+    await depot(t);
+    const [row] = (await years(t)).years;
+    expect(row!.tax).toEqual({ estimated: null, unavailable: "no_tax_allowance", partial: true });
+  });
+
+  it("under the Indonesian regime the estimate is the regime's own", async () => {
+    const t = await token("years-id");
+    const { portfolioId } = await depot(t, { holder: false });
+    const pref = await app.inject({
+      method: "PUT",
+      url: "/me/preferences",
+      headers: auth(t),
+      payload: { taxRegime: "ID" },
+    });
+    expect(pref.statusCode).toBe(200);
+    const body = await years(t);
+    expect(body.regime).toBe("ID");
+    const [row] = body.years;
+    // EUR interest with no portfolio country is foreign income: outside the final tax.
+    expect(row!.tax).toEqual({ estimated: "0.00", unavailable: null, partial: false });
+    const pf = await years(t, `/portfolios/${portfolioId}/years`);
+    expect(pf.years[0]!.tax.unavailable).toBe("holder_level");
+  });
+});

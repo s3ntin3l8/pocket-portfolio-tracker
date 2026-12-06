@@ -8,6 +8,7 @@ import { registerHoldingsRoutes } from "./transactions/holdings.js";
 import { registerTradesRoutes } from "./transactions/trades.js";
 import { registerIncomeRoutes } from "./transactions/income.js";
 import { registerFeesRoutes } from "./transactions/fees.js";
+import { registerYearsRoutes } from "./transactions/years.js";
 import { registerGoldRoutes } from "./transactions/gold.js";
 import { registerTaxRoutes } from "./transactions/tax.js";
 import { registerContributionsRoutes } from "./transactions/contributions.js";
@@ -23,6 +24,7 @@ export async function transactionsRoute(app: FastifyInstance) {
   registerTradesRoutes(app);
   registerIncomeRoutes(app);
   registerFeesRoutes(app);
+  registerYearsRoutes(app);
   registerGoldRoutes(app);
   registerTaxRoutes(app);
   registerContributionsRoutes(app);

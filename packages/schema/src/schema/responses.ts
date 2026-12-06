@@ -499,6 +499,41 @@ export const feesResponseSchema = z.looseObject({
   fxMissingCurrencies: z.array(z.string()),
 });
 
+/** `GET /networth/years` and `GET /portfolios/:id/years` (docs/years.md). */
+export const yearLedgerResponseSchema = z.looseObject({
+  currency: z.string(),
+  regime: z.enum(["DE", "ID"]),
+  years: z.array(
+    z.looseObject({
+      year: z.number().int(),
+      ytd: z.boolean(),
+      netContributed: decimalOut,
+      income: z.looseObject({
+        net: decimalOut,
+        taxWithheld: decimalOut,
+        gross: decimalOut,
+        payments: z.number().int().nonnegative(),
+      }),
+      realizedGains: decimalOut,
+      fees: z.looseObject(feeTotalsShape),
+      tax: z.looseObject({
+        estimated: decimalOutNullable,
+        unavailable: z.enum(["no_tax_allowance", "holder_level"]).nullable(),
+        partial: z.boolean(),
+      }),
+      netWorthYearEnd: z.looseObject({ value: decimalOut, date: z.string() }).nullable(),
+      twr: decimalOutNullable,
+      xirr: decimalOutNullable,
+    }),
+  ),
+  basis: z.looseObject({
+    costBasisMode: z.string(),
+    realizedMethod: z.literal("average"),
+    currentSettings: z.literal(true),
+  }),
+  fxMissingCurrencies: z.array(z.string()),
+});
+
 export type NetWorthResponse = z.infer<typeof netWorthResponseSchema>;
 export type NetWorthPortfolioResponse = z.infer<typeof netWorthPortfolioResponseSchema>;
 export type PortfolioSummaryResponse = z.infer<typeof portfolioSummaryResponseSchema>;
@@ -511,3 +546,4 @@ export type TaxYearSummary = z.infer<typeof taxYearSummarySchema>;
 export type TaxYearSummaryEntry = z.infer<typeof taxYearSummaryEntrySchema>;
 export type TaxYearSummaryResponse = z.infer<typeof taxYearSummaryResponseSchema>;
 export type FeesResponse = z.infer<typeof feesResponseSchema>;
+export type YearLedgerResponse = z.infer<typeof yearLedgerResponseSchema>;

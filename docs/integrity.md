@@ -156,6 +156,15 @@ Vorabpauschale tax debit), and an instrument whose currency has no rate (exclude
 Ledgers can give instruments an `isin`, holders `churchTax`, and transactions source documents
 with `taxComponents` (`sources`).
 
+### Year ledger
+
+**Definition:** `docs/years.md`. The `years` ledger covers three calendar years (the last year to
+date): contributions in and out (a sale out at its cost, cash outside the boundary), a dividend with
+withholding, a standalone tax debit, interest and a broker bonus, a realized sale, an account fee,
+the German estimate for each year, and stored snapshots with a sale-day flow, so every column but
+XIRR is derived by hand (TWR from the snapshot growths), and every column is checked against its
+source endpoint.
+
 ### Fees and costs
 
 **Definition:** `docs/fees.md`. The `fees` ledger covers buys and sells with fees in EUR and DKK
@@ -200,6 +209,9 @@ real data and is deliberately absent. A live figure is never compared with a sto
 | `TAX_SUMMARY_FOREIGN_CREDIT` | the summary's `foreignTax.credited` is `/networth/tax`'s `allowanceUsage.foreignTaxCredit`: the same rows (`foreignWithholdingRows`), the same year cap                                                                                                                                                                                                                                                                                                                                                       |
 | `TAX_SUMMARY_SPLIT`          | the summary's Abgeltungsteuer + Solidaritätszuschlag + Kirchensteuer sum to `/networth/tax`'s `estimatedTax` (an unsplit total, for a holder-specific rate, is compared as is)                                                                                                                                                                                                                                                                                                                                |
 | `FEES_TRADING_PARITY`        | `/…/fees`' `order + savingsPlan` equals the fees the transaction summary (`/…/transactions?page=1&pageSize=1`) folds into Invested and Proceeds: `(totalInvested − traded.buys) + (traded.sells − totalProceeds)`. Both read the same confirmed buys and sells and convert each at its own date (`docs/fees.md`). For the aggregate and every portfolio; abstains when either body is absent or they answer in different currencies                                                                           |
+| `YEARS_TOTALS`               | `/networth/years` adds up to its sources: Σ `netContributed` = `/networth/contributions`' `netContributed`, Σ `income.net` = `/networth/income`'s `lifetimeTotal`, Σ `fees.total` = `/networth/fees`' `total.total` (`docs/years.md`). Realized gains are not compared: the per-year figure sums legs, the trade log's total sums each trade's realized P&L. Abstains in another currency                                                                                                                     |
+| `YEARS_NET_WORTH`            | each year's `netWorthYearEnd` is the last `/networth/history?range=all` point of that year, with the same date (both null-or-present)                                                                                                                                                                                                                                                                                                                                                                         |
+| `YEARS_TAX`                  | for the two tax years the collector fetches, the year's `tax.estimated` is the sum of `/networth/tax`'s holders' `estimatedTax` (cent tolerance); abstains under ID or where the year has no estimate                                                                                                                                                                                                                                                                                                         |
 
 The three tax rules read `/networth/tax` and `/networth/tax/summary` for the current and the
 previous tax year (the UTC year of `/networth`'s `asOf`; a return is filed for a past year). Only

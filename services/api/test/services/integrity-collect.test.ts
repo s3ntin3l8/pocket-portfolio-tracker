@@ -40,6 +40,7 @@ function getter(
     taxSummary?: unknown;
     fees?: unknown;
     noSummary?: boolean;
+    years?: unknown;
   } = {},
 ) {
   return async (url: string): Promise<unknown> => {
@@ -54,7 +55,7 @@ function getter(
       return (
         over.fees ?? {
           currency: "EUR",
-          total: { order: "0", savingsPlan: "0" },
+          total: { order: "0", savingsPlan: "0", total: "0" },
           traded: { buys: "0", sells: "0" },
         }
       );
@@ -77,6 +78,7 @@ function getter(
     if (url === "/portfolios/p1/summary") return valuation();
     if (url === "/insights?range=all") return over.insights ?? insights();
     if (url.startsWith("/networth/tax/summary?year=")) return over.taxSummary ?? [];
+    if (url === "/networth/years") return over.years ?? { currency: "EUR", years: [] };
     if (url.startsWith("/networth/tax?year=")) return over.tax ?? [];
     throw new Error(`unexpected ${url}`);
   };
@@ -119,6 +121,14 @@ describe("collectBodies", () => {
   it("leaves the transaction summary out when the list has none (no portfolios)", async () => {
     const b = await collectBodies(getter({ noSummary: true }));
     expect(b.networthParity.txSummary).toBeUndefined();
+  });
+
+  it("collects /networth/years and names a malformed row", async () => {
+    const b = await collectBodies(getter());
+    expect(b.years).toEqual({ currency: "EUR", years: [] });
+    await expect(
+      collectBodies(getter({ years: { currency: "EUR", years: [{ year: 2025, income: {} }] } })),
+    ).rejects.toThrow(/\/networth\/years years\[0\]: expected a string "netContributed"/);
   });
 
   it("names a missing string field and its endpoint", async () => {

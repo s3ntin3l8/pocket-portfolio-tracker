@@ -1,15 +1,13 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { accountHolders, portfolios, users, userPreferences } from "@portfolio/db";
-import type { AllowanceUsage, DeTaxYearSummary, TradeLog } from "@portfolio/core";
+import type { AllowanceUsage, DeTaxYearSummary } from "@portfolio/core";
 import {
   allowanceUsageYTD,
   deTaxYearSummary,
   depotAllowanceUsage,
-  partitionConvertible,
   effectiveCapitalGainsTaxRate,
   harvestSuggestions,
-  mergeTradeLogs,
 } from "@portfolio/core";
 import { Decimal } from "decimal.js";
 import {
@@ -17,12 +15,7 @@ import {
   getCachedFifoTradeLog,
   type InstrumentMeta,
 } from "../../services/valuation.js";
-import {
-  collectVorabNeeds,
-  estimateVorabFromPrices,
-  loadEstimatedVorabRows,
-  loadVorabPrices,
-} from "../../services/vorab-estimate.js";
+import { loadEstimatedVorabRows } from "../../services/vorab-estimate.js";
 import { mapPool } from "../../lib/promise-pool.js";
 import { toDecimalSafe } from "../../lib/decimal-safe.js";
 import { currentFxMissing } from "../../lib/fx-missing.js";
@@ -41,7 +34,6 @@ function makeIdFxRateMap(fxRates: Record<string, string>): Map<string, number> {
 
 import {
   loadValuation,
-  buildTradeLog,
   PORTFOLIO_VALUATION_CONCURRENCY,
   resolveCostBasisMode,
   type PortfolioParams,
@@ -66,10 +58,9 @@ import {
   deWithholdingRows,
   loadItemisedTaxes,
   yearTransactionIds,
-  type DeTaxBook,
 } from "./tax-helpers.js";
-import { makeFxRateFn } from "../../services/fx.js";
 import { isReadOnlyPat } from "../../plugins/auth.js";
+import { deTaxInputs, deUsageForYear, idTaxForYear, loadNetworthTaxPlans } from "./tax-plans.js";
 
 export function registerTaxRoutes(app: FastifyInstance) {
   /**
@@ -532,340 +523,41 @@ async function networthTax(
     }));
   }
 
-  // For ID regime, surface portfolios not yet linked to any account holder under a
-  // synthetic "Unallocated" entry — they have ID tax obligations regardless of holder
-  // membership, and excluding them was the W2 silent-zero bug. (DE regime: portfolios
-  // without a holder can't carry an FSA allocation, so this surface is empty by design.)
-  const unallocatedPortfolios =
-    regime === "ID" && filterHolderId == null
-      ? await app.db
-          .select({
-            id: portfolios.id,
-            cashCounted: portfolios.cashCounted,
-            taxAllowanceAnnual: portfolios.taxAllowanceAnnual,
-            country: portfolios.country,
-            cryptoTaxVenue: portfolios.cryptoTaxVenue,
-          })
-          .from(portfolios)
-          .where(and(eq(portfolios.userId, id), isNull(portfolios.accountHolderId)))
-      : [];
-  const syntheticUnallocatedHolder =
-    unallocatedPortfolios.length > 0
-      ? {
-          id: "__unallocated__",
-          userId: id,
-          name: "Unallocated",
-          taxAllowanceAnnual: null,
-          capitalGainsTaxRate: null,
-          churchTax: null,
-          taxResidence: null,
-          createdAt: new Date(),
-        }
-      : null;
-
-  type EffectiveHolder =
-    (typeof holderRows)[number] | NonNullable<typeof syntheticUnallocatedHolder>;
-  const effectiveHolders: EffectiveHolder[] = syntheticUnallocatedHolder
-    ? [syntheticUnallocatedHolder, ...holderRows]
-    : [...holderRows];
-
-  // Phase 0: each holder's portfolios + FSA allocation (cheap queries), dropping holders
-  // the regime has nothing to say about.
-  const holderPlans = (
-    await mapPool(effectiveHolders, 2, async (holder) => {
-      const isSynthetic = holder.id === "__unallocated__";
-      const pfs = isSynthetic
-        ? unallocatedPortfolios
-        : await app.db
-            .select({
-              id: portfolios.id,
-              cashCounted: portfolios.cashCounted,
-              taxAllowanceAnnual: portfolios.taxAllowanceAnnual,
-              country: portfolios.country,
-              cryptoTaxVenue: portfolios.cryptoTaxVenue,
-            })
-            .from(portfolios)
-            .where(and(eq(portfolios.userId, id), eq(portfolios.accountHolderId, holder.id)));
-
-      if (pfs.length === 0) return null;
-
-      const totalAllocated = pfs.reduce(
-        (sum, p) => sum.plus(toDecimalSafe(p.taxAllowanceAnnual)),
-        new Decimal(0),
-      );
-      // Under DE, holders without any FSA allocation are filtered — the German summary
-      // is meaningless without an allowance to allocate. Under ID, every holder surfaces
-      // so the ID payload is reachable regardless of FSA configuration.
-      if (regime === "DE" && totalAllocated.isZero()) return null;
-      return { holder, pfs, totalAllocated };
-    })
-  ).filter((r): r is NonNullable<typeof r> => r != null);
-
   const now = new Date();
   const costBasisMode = await resolveCostBasisMode(app, id);
-
-  // Phase 1: valuations for every portfolio of every surfaced holder (bounded pool).
-  const allPfs = holderPlans.flatMap((h) => h.pfs);
-  const loaded = await mapPool(allPfs, PORTFOLIO_VALUATION_CONCURRENCY, (p) =>
-    loadValuation(app, p.id, display, costBasisMode, p.cashCounted),
-  );
-  const valuationById = new Map(allPfs.map((p, i) => [p.id, loaded[i]!]));
-
-  // Phase 2 needs every valuation from phase 1 (fund ids and first years come from the
-  // loaded transactions), so valuations must load before the batched price query.
-  // ONE boundary-price query for the union of fund ids and years (DE only).
-  const vorabPriceOn =
-    regime === "DE"
-      ? await loadVorabPrices(
-          app.db,
-          loaded.map((v) => collectVorabNeeds(v.coreTxns, v.metaById)),
-          now,
-        )
-      : null;
+  const plans = await loadNetworthTaxPlans(app, {
+    userId: id,
+    holderId: filterHolderId,
+    holderRows,
+    display,
+    regime,
+    costBasisMode,
+    now,
+  });
 
   // Euro tax amounts → `display`: one FX lookup for the whole request (DE only).
   const toLog = regime === "DE" ? await eurTaxAmountsIn(app, display, now) : null;
 
-  // Phase 3: per-holder trade logs (with the shared estimates) and tax figures.
-  const perHolderResults = await mapPool(
-    holderPlans,
-    2,
-    async ({ holder, pfs, totalAllocated }) => {
-      const perPortfolio = await mapPool(pfs, PORTFOLIO_VALUATION_CONCURRENCY, async (p) => {
-        const {
-          coreTxns,
-          prices,
-          metaById,
-          summary,
-          fxRates: pFxRates,
-          corporateActions: pCas,
-        } = valuationById.get(p.id)!;
-        const estimatedVorab = vorabPriceOn
-          ? estimateVorabFromPrices(coreTxns, pCas, metaById, vorabPriceOn, now, app.log)
-          : [];
-        const logTxns = estimatedVorab.length > 0 ? [...coreTxns, ...estimatedVorab] : coreTxns;
-        // The valuation's own rates, so the trade log and the German per-transaction rows
-        // (foreign credit, year summary) convert with one rate map and drop the same
-        // instruments for a missing rate (`partitionConvertible`, as `buildTradeLog` does).
-        const log = await buildTradeLog(
-          app,
-          logTxns,
-          prices,
-          display,
-          "fifo",
-          costBasisMode,
-          metaById,
-          undefined,
-          pFxRates,
-        );
-        const deTxns = partitionConvertible(
-          logTxns,
-          display,
-          makeFxRateFn(pFxRates, display),
-          (iid) => prices[iid]?.currency,
-        ).convertible;
-        // Skip restOfYearForecastGross under ID — the forecast is gross-income-only
-        // (used by the German branch's harvestSuggestion / FSP path) and the ID
-        // branch doesn't read `totalForecastGross`. Saves a per-portfolio query.
-        const pfForecast =
-          regime === "ID"
-            ? Promise.resolve({ toString: () => "0" } as { toString: () => string })
-            : restOfYearForecastGross(app, coreTxns, summary, display, year, now);
-        const forecast = await pfForecast;
-        return {
-          portfolioId: p.id,
-          allocated: p.taxAllowanceAnnual,
-          log,
-          metaById,
-          coreTxns,
-          deTxns,
-          portfolioCountry: p.country,
-          cryptoTaxVenue: p.cryptoTaxVenue,
-          forecast: Number(forecast.toString()),
-          rateByCcy: pFxRates as Record<string, string>,
-        };
-      });
-      const logs: TradeLog[] = perPortfolio.map((r) => r.log);
-      const meta = new Map<string, InstrumentMeta>();
-      let totalForecastGross = 0;
-      if (regime !== "ID") {
-        for (const { metaById, forecast } of perPortfolio) {
-          for (const [k, v] of metaById) meta.set(k, v);
-          totalForecastGross += forecast;
-        }
-      } else {
-        for (const { metaById } of perPortfolio) {
-          for (const [k, v] of metaById) meta.set(k, v);
-        }
-      }
-      const mergedLog = mergeTradeLogs(logs, display, "fifo");
+  // Per holder: this year's tax figures from the holder's year-independent plan.
+  const perHolderResults = await mapPool(plans, 2, async (plan) => {
+    const { holder, pfs, totalAllocated, perPortfolio, mergedLog, meta } = plan;
 
-      // Indonesian final tax: 0.1% of the gross sale value (quantity × price, fees
-      // excluded; a recorded sell withholding wins) + a final rate per income type on
-      // the income GROSS (`classifyIdIncome`; foreign income kept apart). No
-      // Sparerpauschbetrag / harvesting / realized-gain computation. Computed against the
-      // holder's MERGED trade log across all their portfolios, so the per-holder ID total
-      // includes proceeds from every depot. (W2: previously /networth/tax filtered out
-      // holders with no FSA allocation, which silently zeroed the ID payload for ID users
-      // — now it surfaces directly.)
-      if (regime === "ID") {
-        // The per-portfolio loadValuation returned fxRates for each portfolio's display
-        // (its baseCurrency), not the networth-level `display`. Re-derive a display→
-        // native→display map that covers every distinct native currency across all the
-        // holder's portfolios. (mergeTradeLogs already folded the legs into display.)
-        const displayRates = new Map<string, number>();
-        for (const { rateByCcy } of perPortfolio) {
-          for (const [k, v] of Object.entries(rateByCcy ?? {})) displayRates.set(k, Number(v));
-        }
-        // Per portfolio: cash interest is classified by its own portfolio's country, and
-        // its Rp7.5M exemption judged by its own portfolio's balance (one portfolio =
-        // one bank).
-        const incomeSources = perPortfolio.map((p) => ({
-          portfolioId: p.portfolioId,
-          coreTxns: p.coreTxns,
-          portfolioCountry: p.portfolioCountry,
-        }));
-        const fxProvider = isReadOnlyPat(request) ? null : undefined;
-        const idTax = computeIndonesianFinalTaxFromTradeLog({
-          tradeLog: mergedLog,
-          incomeSources,
-          cryptoBooks: perPortfolio.map((p) => ({
-            tradeLog: p.log,
-            cryptoTaxVenue: p.cryptoTaxVenue,
-            portfolioCountry: p.portfolioCountry,
-          })),
-          depositFxAt: await loadIdDepositFx(app, incomeSources, fxProvider),
-          fxAt: await loadIdReportFx(app, incomeSources, [mergedLog], display, fxProvider),
-          idrAt: await loadIdGoldFx(app, incomeSources, meta, display, fxProvider),
-          year,
-          metaById: meta,
-          displayCurrency: display,
-          fxRates: displayRates,
-        });
-        return {
-          holder: {
-            id: holder.id,
-            name: holder.name,
-            taxAllowanceAnnual: holder.taxAllowanceAnnual,
-            capitalGainsTaxRate: holder.capitalGainsTaxRate,
-            churchTax: holder.churchTax,
-            taxResidence: holder.taxResidence,
-          },
-          year,
-          regime: "ID" as const,
-          currency: display,
-          indonesianFinalTax: idTax,
-          harvestSuggestions: [],
-        };
-      }
-
-      const tfRates = buildTfRates(mergedLog.trades, meta);
-      const assetClasses = Object.fromEntries(
-        [...meta.entries()].map(([iid, m]) => [iid, m.assetClass]),
-      );
-      const taxRate = effectiveCapitalGainsTaxRate(holder);
-      const forecastIncomeRestOfYear = totalForecastGross > 0 ? totalForecastGross.toFixed(2) : "0";
-      // Euro amounts (cap, FSA slices, carry-forward): the distribution compares them
-      // in EUR; the trade log is in `display`, so what is netted against it is converted
-      // (no rate → unavailable, reported as fxMissing — never €1,000 read as 1,000 IDR).
-      const lossCarryForwardEur = await lossCarryForwardFor(app, holder.id, year);
-      const holderAllowanceCap = new Decimal(
-        holder.taxAllowanceAnnual ?? DE_TAX_ALLOWANCE_DEFAULT_EUR,
-      );
-      const remainingToDistribute = Decimal.max(
-        new Decimal(0),
-        holderAllowanceCap.minus(totalAllocated),
-      );
-      const overAllocated = totalAllocated.gt(holderAllowanceCap);
-
-      const allowanceAnnual = toLog
-        ? new Decimal(toLog(holderAllowanceCap.toString())).toFixed(2)
-        : "0";
-      const lossCarryForward = convertLossCarryForward(lossCarryForwardEur, toLog);
-
-      // German rows read the same convertible transactions the trade logs were built from.
-      const books: DeTaxBook[] = perPortfolio.map((p) => ({
-        coreTxns: p.deTxns,
-        portfolioCountry: p.portfolioCountry,
-        metaById: p.metaById,
-        fxRates: p.rateByCcy,
-      }));
-      const usageInput = {
-        tradeLog: mergedLog,
-        tfRates,
-        allowanceAnnual,
-        taxRate,
+    // Indonesian final tax: 0.1% of the gross sale value (quantity × price, fees
+    // excluded; a recorded sell withholding wins) + a final rate per income type on
+    // the income GROSS (`classifyIdIncome`; foreign income kept apart). No
+    // Sparerpauschbetrag / harvesting / realized-gain computation. Computed against the
+    // holder's MERGED trade log across all their portfolios, so the per-holder ID total
+    // includes proceeds from every depot. (W2: previously /networth/tax filtered out
+    // holders with no FSA allocation, which silently zeroed the ID payload for ID users
+    // — now it surfaces directly.)
+    if (regime === "ID") {
+      const idTax = await idTaxForYear(
+        app,
+        plan,
         year,
-        forecastIncomeRestOfYear,
-        assetClasses,
-        lossCarryForward,
-      };
-      let yearSummary: DeTaxYearSummary | null = null;
-      let usage: AllowanceUsage;
-      if (withSummary) {
-        // One read of the year's source documents for the withheld taxes and the foreign
-        // credit; `deTaxYearSummary` returns the allowance usage it is built on, with the
-        // credit summed from the same rows `foreignTaxCreditForYear` sums.
-        const itemised = await loadItemisedTaxes(app, yearTransactionIds(books, year));
-        const result = deTaxYearSummary({
-          ...usageInput,
-          rateSettings: holder,
-          income: deIncomeRows(books, display, year),
-          withholding: deWithholdingRows(books, itemised, display, year),
-          foreign: foreignWithholdingRows(books, itemised, display, year, tfRates),
-        });
-        usage = result.usage;
-        yearSummary = result.summary;
-      } else {
-        usage = allowanceUsageYTD({
-          ...usageInput,
-          foreignTaxCredit: await foreignTaxCreditForYear(app, books, display, year, tfRates),
-        });
-      }
-      // Per-depot FSA usage (docs/tax.md): each depot's own trade log against its own
-      // allocation. The holder's carry-forward reaches a depot only when it is the only one.
-      const depots = depotAllowanceUsage({
-        depots: perPortfolio.map((p) => ({
-          portfolioId: p.portfolioId,
-          allocated: p.allocated,
-          tradeLog: p.log,
-        })),
-        tfRates,
-        assetClasses,
-        year,
-        ...(carryForwardAppliesToDepot(pfs.length) && lossCarryForward ? { lossCarryForward } : {}),
-        fx: eurTaxRoundTrip(toLog),
-      });
-      const distribution = {
-        currency: DE_TAX_AMOUNT_CURRENCY,
-        holderAllowanceCap: holderAllowanceCap.toFixed(2),
-        totalAllocated: totalAllocated.toFixed(2),
-        remainingToDistribute: remainingToDistribute.toFixed(2),
-        overAllocated,
-        depots,
-      };
-      if (yearSummary) {
-        return {
-          holder: summaryHolder(holder),
-          year,
-          regime: "DE" as const,
-          currency: display,
-          allowanceUsage: usage,
-          carryForwardApplied: true,
-          distribution,
-          summary: yearSummary,
-        };
-      }
-      const suggestions = harvestSuggestions({
-        tradeLog: mergedLog,
-        tfRates,
-        allowanceAnnual,
-        taxRate,
-        year,
-        assetClasses,
-        usage,
-      });
-
+        display,
+        isReadOnlyPat(request) ? null : undefined,
+      );
       return {
         holder: {
           id: holder.id,
@@ -876,18 +568,135 @@ async function networthTax(
           taxResidence: holder.taxResidence,
         },
         year,
+        regime: "ID" as const,
+        currency: display,
+        indonesianFinalTax: idTax,
+        harvestSuggestions: [],
+      };
+    }
+
+    const { tfRates, assetClasses, taxRate, holderAllowanceCap, allowanceAnnual, books } =
+      deTaxInputs(plan, toLog);
+    // The rest-of-year income forecast feeds only the projected fields.
+    let totalForecastGross = 0;
+    for (const p of perPortfolio) {
+      totalForecastGross += Number(
+        (await restOfYearForecastGross(app, p.coreTxns, p.summary, display, year, now)).toString(),
+      );
+    }
+    const forecastIncomeRestOfYear = totalForecastGross > 0 ? totalForecastGross.toFixed(2) : "0";
+    const remainingToDistribute = Decimal.max(
+      new Decimal(0),
+      holderAllowanceCap.minus(totalAllocated),
+    );
+    const overAllocated = totalAllocated.gt(holderAllowanceCap);
+
+    const lossCarryForward = convertLossCarryForward(
+      await lossCarryForwardFor(app, holder.id, year),
+      toLog,
+    );
+    const usageInput = {
+      tradeLog: mergedLog,
+      tfRates,
+      allowanceAnnual,
+      taxRate,
+      year,
+      forecastIncomeRestOfYear,
+      assetClasses,
+      lossCarryForward,
+    };
+    let yearSummary: DeTaxYearSummary | null = null;
+    let usage: AllowanceUsage;
+    if (withSummary) {
+      // One read of the year's source documents for the withheld taxes and the foreign
+      // credit; `deTaxYearSummary` returns the allowance usage it is built on, with the
+      // credit summed from the same rows `foreignTaxCreditForYear` sums.
+      const itemised = await loadItemisedTaxes(app, yearTransactionIds(books, year));
+      const result = deTaxYearSummary({
+        ...usageInput,
+        rateSettings: holder,
+        income: deIncomeRows(books, display, year),
+        withholding: deWithholdingRows(books, itemised, display, year),
+        foreign: foreignWithholdingRows(books, itemised, display, year, tfRates),
+      });
+      usage = result.usage;
+      yearSummary = result.summary;
+    } else {
+      ({ usage } = await deUsageForYear(
+        app,
+        plan,
+        { tfRates, assetClasses, taxRate, holderAllowanceCap, allowanceAnnual, books },
+        year,
+        display,
+        toLog,
+        forecastIncomeRestOfYear,
+      ));
+    }
+    // Per-depot FSA usage (docs/tax.md): each depot's own trade log against its own
+    // allocation. The holder's carry-forward reaches a depot only when it is the only one.
+    const depots = depotAllowanceUsage({
+      depots: perPortfolio.map((p) => ({
+        portfolioId: p.portfolioId,
+        allocated: p.allocated,
+        tradeLog: p.log,
+      })),
+      tfRates,
+      assetClasses,
+      year,
+      ...(carryForwardAppliesToDepot(pfs.length) && lossCarryForward ? { lossCarryForward } : {}),
+      fx: eurTaxRoundTrip(toLog),
+    });
+    const distribution = {
+      currency: DE_TAX_AMOUNT_CURRENCY,
+      holderAllowanceCap: holderAllowanceCap.toFixed(2),
+      totalAllocated: totalAllocated.toFixed(2),
+      remainingToDistribute: remainingToDistribute.toFixed(2),
+      overAllocated,
+      depots,
+    };
+    if (yearSummary) {
+      return {
+        holder: summaryHolder(holder),
+        year,
+        regime: "DE" as const,
         currency: display,
         allowanceUsage: usage,
-        harvestSuggestions: suggestions.map((s) => ({
-          ...s,
-          instrument: meta.get(s.instrumentId) ?? null,
-        })),
-        tfRatesByInstrument: tfRates,
         carryForwardApplied: true,
         distribution,
+        summary: yearSummary,
       };
-    },
-  );
+    }
+    const suggestions = harvestSuggestions({
+      tradeLog: mergedLog,
+      tfRates,
+      allowanceAnnual,
+      taxRate,
+      year,
+      assetClasses,
+      usage,
+    });
+
+    return {
+      holder: {
+        id: holder.id,
+        name: holder.name,
+        taxAllowanceAnnual: holder.taxAllowanceAnnual,
+        capitalGainsTaxRate: holder.capitalGainsTaxRate,
+        churchTax: holder.churchTax,
+        taxResidence: holder.taxResidence,
+      },
+      year,
+      currency: display,
+      allowanceUsage: usage,
+      harvestSuggestions: suggestions.map((s) => ({
+        ...s,
+        instrument: meta.get(s.instrumentId) ?? null,
+      })),
+      tfRatesByInstrument: tfRates,
+      carryForwardApplied: true,
+      distribution,
+    };
+  });
   // The response is an array, so the `fxMissingCurrencies` the hook adds to object
   // bodies never reaches it — carry the request's list on each entry for the web's FX
   // banner (e.g. "EUR" when the allowance could not be converted). NOTE: request-wide,

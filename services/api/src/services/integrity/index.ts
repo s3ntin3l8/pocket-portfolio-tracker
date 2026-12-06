@@ -14,5 +14,6 @@ export type {
   TaxEntryBody,
   TaxSummaryEntryBody,
   TaxYearBodies,
+  YearsBody,
   ValuationBody,
 } from "./rules.js";

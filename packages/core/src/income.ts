@@ -41,14 +41,22 @@ export interface IncomeEntry {
   assetClass?: string | null;
   type: string;
   price: string;
+  /** Tax withheld on this payment (`transactions.tax`), same currency; adds back to the gross. */
+  tax?: string;
   currency: string;
   executedAt: Date;
 }
 
 export interface YearIncome {
   year: string;
+  /** Net received: what the payments credited, after fees and withholding (`incomeFlow`). */
   total: string;
   paymentCount: number;
+  /**
+   * Tax taken from the year's income: the withholding on each payment plus every standalone tax
+   * debit (the Vorabpauschale). `total + taxWithheld` is the year's income before tax.
+   */
+  taxWithheld: string;
 }
 export interface MonthIncome {
   month: string;
@@ -100,6 +108,8 @@ export interface IncomeStats {
 export interface OtherIncomeEntry {
   type: string;
   amount: string;
+  /** Tax this row took: an interest payment's withholding, or a tax debit's own amount. */
+  tax?: string;
   currency: string;
   executedAt: Date;
 }
@@ -135,7 +145,7 @@ export function aggregateIncome(input: AggregateIncomeInput): IncomeStats {
   ttmStart.setUTCFullYear(ttmStart.getUTCFullYear() - 1);
   const currentYear = now.getUTCFullYear();
 
-  const byYear = new Map<string, { total: Decimal; count: number }>();
+  const byYear = new Map<string, { total: Decimal; count: number; tax: Decimal }>();
   const byMonth = new Map<string, Decimal>();
   const byInstrument = new Map<
     string,
@@ -157,8 +167,12 @@ export function aggregateIncome(input: AggregateIncomeInput): IncomeStats {
 
     lifetime = lifetime.add(amount);
 
-    const y = byYear.get(year) ?? { total: ZERO(), count: 0 };
-    byYear.set(year, { total: y.total.add(amount), count: y.count + 1 });
+    const y = byYear.get(year) ?? { total: ZERO(), count: 0, tax: ZERO() };
+    byYear.set(year, {
+      total: y.total.add(amount),
+      count: y.count + 1,
+      tax: y.tax.add(convert(e.tax ?? "0", e.currency, displayCurrency, fx)),
+    });
 
     byMonth.set(month, (byMonth.get(month) ?? ZERO()).add(amount));
 
@@ -221,8 +235,12 @@ export function aggregateIncome(input: AggregateIncomeInput): IncomeStats {
       otherCount++;
       paymentsTotal = paymentsTotal.add(amount);
     }
-    const y = byYear.get(year) ?? { total: ZERO(), count: 0 };
-    byYear.set(year, { total: y.total.add(amount), count: y.count + (counts ? 1 : 0) });
+    const y = byYear.get(year) ?? { total: ZERO(), count: 0, tax: ZERO() };
+    byYear.set(year, {
+      total: y.total.add(amount),
+      count: y.count + (counts ? 1 : 0),
+      tax: y.tax.add(convert(e.tax ?? "0", e.currency, displayCurrency, fx)),
+    });
     const month = toMonthKey(e.executedAt);
     byMonth.set(month, (byMonth.get(month) ?? ZERO()).add(amount));
     byClass.set("cash", (byClass.get("cash") ?? ZERO()).add(amount));
@@ -270,7 +288,12 @@ export function aggregateIncome(input: AggregateIncomeInput): IncomeStats {
 
   return {
     byYear: [...byYear.entries()]
-      .map(([year, v]) => ({ year, total: v.total.toString(), paymentCount: v.count }))
+      .map(([year, v]) => ({
+        year,
+        total: v.total.toString(),
+        paymentCount: v.count,
+        taxWithheld: v.tax.toString(),
+      }))
       .sort((a, b) => a.year.localeCompare(b.year)),
     monthly: [...byMonth.entries()]
       .map(([month, total]) => ({ month, total: total.toString() }))

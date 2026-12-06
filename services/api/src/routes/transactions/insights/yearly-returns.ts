@@ -52,6 +52,11 @@ export interface ComputeYearlyReturnsArgs {
    * shared cache entry.
    */
   readOnly?: boolean;
+  /**
+   * `false`: the portfolio's own figures only — no benchmark read or back-fill. The portfolio
+   * TWR/XIRR do not depend on the benchmarks (the year ledger uses this).
+   */
+  benchmarks?: boolean;
 }
 
 /**
@@ -88,6 +93,7 @@ export async function computeInsightsYearlyReturns(args: ComputeYearlyReturnsArg
     perPortfolio,
     boundaryFlows: bflows,
     readOnly = false,
+    benchmarks = true,
   } = args;
   const db = app.db;
 
@@ -113,7 +119,7 @@ export async function computeInsightsYearlyReturns(args: ComputeYearlyReturnsArg
 
   // Benchmarks: read user's selected symbols, backfill missing dates, compute
   // the per-symbol chained index.
-  const benchmarkSymbols = await getUserBenchmarkSymbols(db, userId);
+  const benchmarkSymbols = benchmarks ? await getUserBenchmarkSymbols(db, userId) : [];
   if (benchmarkSymbols.length === 0) {
     return computeYearlyReturns({
       pfIndex,
