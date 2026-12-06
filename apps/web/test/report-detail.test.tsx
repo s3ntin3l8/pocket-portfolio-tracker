@@ -148,3 +148,41 @@ describe("ReportDetailOverlay", () => {
     expect(window.location.search).toBe("?scope=all");
   });
 });
+
+describe("ReportDetailOverlay edge cases", () => {
+  it("stays closed when children render a falsy value", () => {
+    realReplace(null, "", "/en/trades?trade=a");
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ReportDetailOverlay param="trade" title={() => "T"}>
+          {() => false}
+        </ReportDetailOverlay>
+      </NextIntlClientProvider>,
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps each param's own entry: closing one detail does not go back over another's", async () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ReportDetailLink param="trade" value="a">
+          Open trade
+        </ReportDetailLink>
+        <ReportDetailOverlay param="pay" title={() => "Payment"}>
+          {(id) => <p>Payment {id}</p>}
+        </ReportDetailOverlay>
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("link", { name: "Open trade" }));
+    expect(window.location.search).toBe("?scope=all&trade=a");
+    // A payment detail arrives without an entry of its own (e.g. written by another view).
+    act(() => {
+      window.history.replaceState(null, "", "/en/trades?scope=all&trade=a&pay=p1");
+    });
+    await screen.findByRole("dialog", { name: "Payment" });
+    const back = vi.spyOn(window.history, "back");
+    fireEvent.click(screen.getByRole("button", { name: "Close details" }));
+    expect(back).not.toHaveBeenCalled();
+    expect(window.location.search).toBe("?scope=all&trade=a");
+  });
+});

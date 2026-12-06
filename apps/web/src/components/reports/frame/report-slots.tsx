@@ -33,6 +33,14 @@ export type SupportingFigures =
   | [ReportFigure, ReportFigure, ReportFigure]
   | [ReportFigure, ReportFigure, ReportFigure, ReportFigure];
 
+/** 760–1199px columns per supporting count: three across, two for one, two or four figures. */
+const STRIP_TAB_COLS: Record<SupportingFigures["length"], string> = {
+  1: "tab:grid-cols-2",
+  2: "tab:grid-cols-2",
+  3: "tab:grid-cols-3",
+  4: "tab:grid-cols-2",
+};
+
 /** Desktop columns per supporting count: the lead takes two shares, each figure one. */
 const STRIP_COLS: Record<SupportingFigures["length"], string> = {
   1: "desk:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]",
@@ -44,8 +52,9 @@ const STRIP_COLS: Record<SupportingFigures["length"], string> = {
 /**
  * The headline strip: one box, the lead figure (hero size) and its neighbours in a row.
  * Desktop (1200px up): one row, a hairline before each supporting figure. 760 to 1199px: the
- * lead on its own row, the rest three across. Phones: the lead full width, the rest two across,
- * each under a hairline.
+ * lead on its own row, then three figures in one row, or two rows of two (four figures never
+ * leave one alone on a row). Phones: the lead full width, the rest two across, each under a
+ * hairline.
  */
 export function ReportStrip({
   label,
@@ -64,7 +73,8 @@ export function ReportStrip({
       aria-label={label}
       data-slot="report-strip"
       className={cn(
-        "grid min-w-0 grid-cols-2 items-start gap-x-4 gap-y-3 rounded-box bg-card p-3.5 text-card-foreground tab:grid-cols-3 tab:gap-x-6 tab:p-[1.125rem]",
+        "grid min-w-0 grid-cols-2 items-start gap-x-4 gap-y-3 rounded-box bg-card p-3.5 text-card-foreground tab:gap-x-6 tab:p-[1.125rem]",
+        STRIP_TAB_COLS[figures.length],
         STRIP_COLS[figures.length],
         className,
       )}

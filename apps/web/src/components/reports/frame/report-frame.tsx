@@ -21,7 +21,9 @@ import { cn } from "@/lib/utils";
  * The frame of every report page (STRUCTURE-reports rounds 6/7): the header, the Reports pill
  * row from 760px, then the page's own sections on the shared grid (`SettingsColumns` /
  * `SettingsSection` from `components/settings-frame`, with `sideTwoUp` for the report rule:
- * side boxes two across between 760 and 1199px).
+ * side boxes two across between 760 and 1199px). No report page uses `SettingsColumns` yet (they
+ * keep their `PageWithRail` until their own PRs), so `sideTwoUp` is so far drawn only by
+ * `/dev/reports-kit`: check it on the first page that adopts it.
  *
  * - **Header**: title, an optional subtitle (a tagline: hidden on phones unless
  *   `subtitleOnPhones`, for a line that carries state, such as Tax's regime), then the `controls` slot (scope

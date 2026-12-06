@@ -24,8 +24,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
  * state through would let a later `router.refresh()` restore the old URL.
  */
 
-/** The URL of the entry this module pushed last (null: none, or it was left). */
-let pushedHref: string | null = null;
+/** Per param, the URL of the entry this module pushed for it (absent: none, or it was left),
+ *  so two details on one page (`?trade=` and `?pay=`) each know their own entry. */
+const pushedHref = new Map<string, string>();
 
 const currentHref = () =>
   `${window.location.pathname}${window.location.search}${window.location.hash}`;
@@ -56,18 +57,18 @@ export function useReportDetail(param: string) {
         window.location.hash;
       if (next === currentHref()) return;
       window.history.pushState(null, "", next);
-      pushedHref = next;
+      pushedHref.set(param, next);
     },
     [param],
   );
 
   const close = React.useCallback(() => {
-    if (pushedHref !== null && pushedHref === currentHref()) {
-      pushedHref = null;
+    const pushed = pushedHref.get(param);
+    pushedHref.delete(param);
+    if (pushed !== undefined && pushed === currentHref()) {
       window.history.back();
       return;
     }
-    pushedHref = null;
     const next =
       hrefWithParam(window.location.pathname, window.location.search, param, null) +
       window.location.hash;
@@ -143,7 +144,8 @@ export function ReportDetailOverlay({
   const t = useTranslations("ReportFrame");
   const { value, close } = useReportDetail(param);
   const body = value === null ? null : children(value);
-  const open = value !== null && body !== null && body !== undefined;
+  // `cond && <X/>` gives false or "" for "nothing": only real content opens the panel.
+  const open = value !== null && Boolean(body);
   // Keep drawing the last detail while the panel animates out (the param is already gone).
   const [lastValue, setLastValue] = React.useState<string | null>(null);
   if (open && value !== lastValue) setLastValue(value);
