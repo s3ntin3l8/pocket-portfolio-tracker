@@ -33,7 +33,7 @@ import { enrichRows, enrichAggregateRows } from "./list-enrichment.js";
 // Only UUID-shaped ids reach the query — a malformed one would be a Postgres cast error
 // (500). A present-but-all-invalid list stays an (empty) array lookup, never falls back to
 // the default page (a caller expecting an array would get the page object).
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function parseIdsParam(raw: string | undefined): string[] | null {
   if (raw === undefined) return null;
   const tokens = raw

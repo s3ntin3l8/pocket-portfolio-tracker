@@ -6,6 +6,9 @@ import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
 
 // GET /portfolios/:id/transactions/export and /networth/transactions/export (CSV).
+// Both routes share a literal 10-a-minute limit per credential that RATE_LIMIT_MAX does not
+// raise: keep this suite's export requests per token under it (the read-scoped token's request
+// counts against its own key), or split cases across tokens.
 
 const ISSUER = "https://auth.test/application/o/portfolio-export/";
 const AUDIENCE = "portfolio-tracker";

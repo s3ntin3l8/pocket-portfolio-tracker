@@ -3,7 +3,7 @@ import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { instruments, portfolios, transactions } from "@portfolio/db";
 import { txRowToCore } from "../../services/tx-core.js";
 import { csvStream, EXPORT_BATCH_SIZE, type ExportRow } from "../../services/transactions-csv.js";
-import { hideCashRows, listFilterConditions, parseIdsParam } from "./list.js";
+import { hideCashRows, listFilterConditions, parseIdsParam, UUID_RE } from "./list.js";
 
 interface ExportQuery {
   type?: string;
@@ -14,7 +14,8 @@ interface ExportQuery {
   status?: string;
 }
 
-/** The list routes' rate of a heavy read: an export walks every matching row. */
+/** The export's own limit, per credential: each export walks every matching row. A literal, so
+ *  `RATE_LIMIT_MAX` does not raise it (tests share this budget). */
 const EXPORT_RATE_LIMIT = { rateLimit: { max: 10, timeWindow: "1 minute" } };
 
 /**
@@ -74,11 +75,9 @@ async function sendCsv(
     .send(stream);
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** A malformed `instrumentId` is a 400 (the list's query would fail on the uuid cast). */
 function badInstrumentId(query: ExportQuery): boolean {
-  return query.instrumentId !== undefined && !UUID.test(query.instrumentId);
+  return query.instrumentId !== undefined && !UUID_RE.test(query.instrumentId);
 }
 
 /** The filters of `query`, plus the draft filter the list applies to its rows. */
@@ -105,6 +104,7 @@ export function registerExportRoutes(app: FastifyInstance) {
     "/portfolios/:portfolioId/transactions/export",
     { preHandler: [app.authenticate, app.requirePortfolio], config: EXPORT_RATE_LIMIT },
     async (request, reply) => {
+      request.timingName = "GET /portfolios/:id/transactions/export";
       if (badInstrumentId(request.query)) {
         return reply.code(400).send({ error: "invalid_instrument_id" });
       }
@@ -130,6 +130,7 @@ export function registerExportRoutes(app: FastifyInstance) {
     "/networth/transactions/export",
     { preHandler: app.authenticate, config: EXPORT_RATE_LIMIT },
     async (request, reply) => {
+      request.timingName = "GET /networth/transactions/export";
       if (badInstrumentId(request.query)) {
         return reply.code(400).send({ error: "invalid_instrument_id" });
       }
