@@ -81,10 +81,10 @@ describe("aggregateIncome", () => {
 
   it("totals income per calendar year (FX-normalized) with payment counts", () => {
     expect(stats.byYear).toEqual([
-      { year: "2024", total: "100", paymentCount: 1 },
-      { year: "2025", total: "250", paymentCount: 2 },
+      { year: "2024", total: "100", paymentCount: 1, taxWithheld: "0" },
+      { year: "2025", total: "250", paymentCount: 2, taxWithheld: "0" },
       // 300 IDR + 1 EUR×17000 = 17300
-      { year: "2026", total: "17300", paymentCount: 2 },
+      { year: "2026", total: "17300", paymentCount: 2, taxWithheld: "0" },
     ]);
   });
 
@@ -832,11 +832,32 @@ describe("aggregateIncome — non-instrument income (#1167)", () => {
     now: NOW,
   });
 
+  it("adds back the year's withholding and tax debits as taxWithheld, converted like the net", () => {
+    const withTax = aggregateIncome({
+      events: [{ ...dividend, tax: "15" }],
+      otherEvents: [
+        { ...other[0]!, tax: "5" },
+        { ...other[1]!, tax: "1" },
+        // The tax debit's amount is tax: 20 IDR.
+        { ...other[2]!, tax: "20" },
+      ],
+      displayCurrency: "IDR",
+      fx,
+      now: NOW,
+    });
+    // 15 + 5 + 1 EUR × 17,000 + 20 = 17,040; the net is unchanged.
+    expect(withTax.byYear).toEqual([
+      { year: "2026", total: "170130", paymentCount: 3, taxWithheld: "17040" },
+    ]);
+  });
+
   it("counts it in every total, so the page agrees with the summary's income", () => {
     expect(stats.lifetimeTotal).toBe("170130"); // 100 + 50 + 170000 - 20
     expect(stats.thisYear).toBe("170130");
     expect(stats.ttm).toBe("170130");
-    expect(stats.byYear).toEqual([{ year: "2026", total: "170130", paymentCount: 3 }]);
+    expect(stats.byYear).toEqual([
+      { year: "2026", total: "170130", paymentCount: 3, taxWithheld: "0" },
+    ]);
     expect(stats.monthly).toEqual([
       { month: "2026-03", total: "100" },
       { month: "2026-04", total: "50" },

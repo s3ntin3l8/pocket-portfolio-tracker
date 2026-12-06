@@ -203,6 +203,21 @@ describe("validateResponses", () => {
     expect(err.body).toMatch(/^invalid_response: \/portfolios\/:id\/fees — tradingCostShare/);
   });
 
+  it("validates both year-ledger routes", async () => {
+    const ledger = {
+      currency: "EUR",
+      regime: "DE",
+      years: [],
+      basis: { costBasisMode: "purchase_price", realizedMethod: "average", currentSettings: true },
+      fxMissingCurrencies: [],
+    };
+    await expect(clientFor(ledger, true).getNetworthYears("h1")).resolves.toBe(ledger);
+    const err = await rejection(
+      clientFor({ ...ledger, regime: "XX" }, true).getPortfolioYears("p1"),
+    );
+    expect(err.body).toMatch(/^invalid_response: \/portfolios\/:id\/years — regime/);
+  });
+
   it("does nothing when validation is off (the default)", async () => {
     const bad = { not: "a networth" };
     await expect(clientFor(bad).getNetWorth()).resolves.toBe(bad);

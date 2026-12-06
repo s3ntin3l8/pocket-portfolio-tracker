@@ -1,0 +1,404 @@
+import type { FastifyInstance } from "fastify";
+import { and, eq } from "drizzle-orm";
+import { Decimal } from "decimal.js";
+import { accountHolders, portfolios, userPreferences, users } from "@portfolio/db";
+import {
+  mergeContributionStats,
+  type ContributionStats,
+  type FeeTotals,
+  type TradeLog,
+} from "@portfolio/core";
+import { createStore, withDerivationCache } from "../../lib/derivation-cache.js";
+import { currentFxMissing } from "../../lib/fx-missing.js";
+import { isReadOnlyPat } from "../../plugins/auth.js";
+import { cacheKey } from "../helpers.js";
+import { networthContributionStats } from "./contributions.js";
+import { networthIncomeStats } from "./income.js";
+import { feesReportFor } from "./fees.js";
+import { buildIncomeStats } from "./income-helpers.js";
+import {
+  computeInsightsYearlyReturns,
+  loadBoundaryFlowsForUser,
+} from "./insights/yearly-returns.js";
+import {
+  buildContributions,
+  loadValuation,
+  resolveCostBasisMode,
+  resolveTaxRegime,
+  type PortfolioParams,
+} from "./shared.js";
+import { loadSnapshotSeries } from "./shared/snapshot-series.js";
+import { deTaxInputs, deUsageForYear, idTaxForYear, loadNetworthTaxPlans } from "./tax-plans.js";
+import { eurTaxAmountsIn } from "./tax-helpers.js";
+import { networthTradeLog, portfolioTradeLog } from "./trades.js";
+
+/** One calendar year of the ledger (docs/years.md). Money is a decimal string in `currency`. */
+export interface YearRow {
+  year: number;
+  /** The current calendar year: every figure is year to date. */
+  ytd: boolean;
+  netContributed: string;
+  income: { net: string; taxWithheld: string; gross: string; payments: number };
+  realizedGains: string;
+  /** The year's costs by kind (`/fees`' `byYear`; all zero in a year without any). */
+  fees: FeeTotals;
+  tax: {
+    estimated: string | null;
+    /** Why `estimated` is null: no portfolio in scope has an FSA allocation (DE), or a
+     *  single portfolio's ledger (tax is a holder figure). */
+    unavailable: "no_tax_allowance" | "holder_level" | null;
+    /** Some portfolios in scope are outside every holder the tax covers (DE: no holder or no
+     *  FSA allocation), so `estimated` leaves their gains and income out. */
+    partial: boolean;
+  };
+  netWorthYearEnd: { value: string; date: string } | null;
+  twr: string | null;
+  xirr: string | null;
+}
+
+export interface YearLedger {
+  currency: string;
+  regime: "DE" | "ID";
+  years: YearRow[];
+  basis: {
+    costBasisMode: string;
+    /** Realized gains use the average-cost method (as `/trades` by default); the German tax
+     *  module nets FIFO legs. */
+    realizedMethod: "average";
+    /** Tax uses the holder's settings and the regime as they are today, for every year. */
+    currentSettings: true;
+  };
+}
+
+const yearsCache = createStore<YearLedger>();
+
+const sumWhere = <T>(items: T[], pick: (t: T) => string | null | undefined) =>
+  items.reduce((acc, t) => acc.add(pick(t) ?? "0"), new Decimal(0));
+
+interface Sources {
+  currency: string;
+  regime: "DE" | "ID";
+  costBasisMode: string;
+  /** Inclusive: the year of the first transaction in scope, else none. */
+  firstYear: number | null;
+  contributions: Pick<ContributionStats, "series">;
+  incomeByYear: { year: string; total: string; paymentCount: number; taxWithheld: string }[];
+  tradeLog: Pick<TradeLog, "realizedByYear">;
+  feesByYear: (FeeTotals & { year: number })[];
+  /** Tax for a year, or null with a reason. */
+  taxFor: (year: number) => Promise<YearRow["tax"]>;
+  netWorth: { date: string; netWorth: string }[];
+  yearly: { year: number; portfolioTwr: string | null; portfolioXirr: string | null }[];
+}
+
+const FEE_KEYS = ["order", "savingsPlan", "account", "financing", "other", "total"] as const;
+const feeTotalsOf = (f: FeeTotals | undefined): FeeTotals =>
+  Object.fromEntries(FEE_KEYS.map((k) => [k, f?.[k] ?? "0"])) as FeeTotals;
+
+async function assemble(s: Sources): Promise<YearLedger> {
+  const now = new Date();
+  const current = now.getUTCFullYear();
+  const years: YearRow[] = [];
+  if (s.firstYear !== null) {
+    for (let year = s.firstYear; year <= current; year++) {
+      const prefix = `${year}-`;
+      const income = s.incomeByYear.find((y) => y.year === String(year));
+      const net = new Decimal(income?.total ?? "0");
+      const tax = new Decimal(income?.taxWithheld ?? "0");
+      const lastPoint = [...s.netWorth].reverse().find((p) => p.date.startsWith(prefix));
+      const yearly = s.yearly.find((y) => y.year === year);
+      years.push({
+        year,
+        ytd: year === current,
+        netContributed: sumWhere(
+          s.contributions.series.filter((m) => m.month.startsWith(prefix)),
+          (m) => m.contributed,
+        ).toString(),
+        income: {
+          net: net.toString(),
+          taxWithheld: tax.toString(),
+          gross: net.add(tax).toString(),
+          payments: income?.paymentCount ?? 0,
+        },
+        realizedGains: s.tradeLog.realizedByYear.find((r) => r.year === year)?.amount ?? "0",
+        fees: feeTotalsOf(s.feesByYear.find((f) => f.year === year)),
+        tax: await s.taxFor(year),
+        netWorthYearEnd: lastPoint ? { value: lastPoint.netWorth, date: lastPoint.date } : null,
+        twr: yearly?.portfolioTwr ?? null,
+        xirr: yearly?.portfolioXirr ?? null,
+      });
+    }
+  }
+  return {
+    currency: s.currency,
+    regime: s.regime,
+    years,
+    basis: { costBasisMode: s.costBasisMode, realizedMethod: "average", currentSettings: true },
+  };
+}
+
+/** The per-year TWR and XIRR exactly as `/insights` reports them (range all), without benchmarks. */
+async function yearlyReturns(
+  app: FastifyInstance,
+  userId: string,
+  pfs: { id: string; cashCounted: boolean }[],
+  currency: string,
+  series: Awaited<ReturnType<typeof loadSnapshotSeries>>,
+  readOnly: boolean,
+) {
+  if (series.dates.length === 0) return [];
+  const fxProvider = readOnly ? null : undefined;
+  const [insideFlows, outsideFlows] = await Promise.all([
+    loadBoundaryFlowsForUser(
+      app,
+      userId,
+      pfs.filter((p) => p.cashCounted).map((p) => p.id),
+      currency,
+      "inside",
+      fxProvider,
+    ),
+    loadBoundaryFlowsForUser(
+      app,
+      userId,
+      pfs.filter((p) => !p.cashCounted).map((p) => p.id),
+      currency,
+      "outside",
+      fxProvider,
+    ),
+  ]);
+  return computeInsightsYearlyReturns({
+    app,
+    userId,
+    displayCurrency: currency,
+    fx: { ratesByDate: series.ratesByDate, currencies: series.currencies },
+    aggregatedFlows: series.aggregated,
+    perPortfolio: [...series.perPortfolio.entries()].map(([id, rows]) => ({
+      id,
+      flows: rows.map((r) => ({ date: r.date, marketValue: r.netWorth, currency })),
+    })),
+    boundaryFlows: [...insideFlows, ...outsideFlows],
+    readOnly,
+    benchmarks: false,
+  });
+}
+
+const firstYearOf = (txnLists: { executedAt: Date }[][]): number | null => {
+  let min: number | null = null;
+  for (const list of txnLists) {
+    for (const t of list) {
+      const y = t.executedAt.getUTCFullYear();
+      if (min === null || y < min) min = y;
+    }
+  }
+  return min;
+};
+
+export function registerYearsRoutes(app: FastifyInstance) {
+  /**
+   * GET /networth/years?holderId=&costBasis=
+   * One row per calendar year since the first transaction (docs/years.md), each figure the one
+   * its own endpoint reports for that year: net contributed (`/networth/contributions`), income
+   * (`/networth/income`), realized gains (`/networth/trades`), estimated tax (`/networth/tax`),
+   * year-end net worth (`/networth/history`) and TWR/XIRR (`/insights`). Read-only.
+   */
+  app.get<{ Querystring: { holderId?: string; costBasis?: string } }>(
+    "/networth/years",
+    { preHandler: app.authenticate },
+    async (request, reply) => {
+      request.timingName = "GET /networth/years";
+      const id = request.userId;
+      const { holderId } = request.query;
+      const [u] = await app.db
+        .select({ displayCurrency: users.displayCurrency })
+        .from(users)
+        .where(eq(users.id, id))
+        .limit(1);
+      const display = u?.displayCurrency ?? "IDR";
+      if (holderId != null) {
+        const [holder] = await app.db
+          .select({ id: accountHolders.id })
+          .from(accountHolders)
+          .where(and(eq(accountHolders.id, holderId), eq(accountHolders.userId, id)))
+          .limit(1);
+        if (!holder) return reply.code(404).send({ error: "holder_not_found" });
+      }
+      const pfs = await app.db
+        .select({ id: portfolios.id, cashCounted: portfolios.cashCounted })
+        .from(portfolios)
+        .where(
+          holderId != null
+            ? and(eq(portfolios.userId, id), eq(portfolios.accountHolderId, holderId))
+            : eq(portfolios.userId, id),
+        );
+      const costBasisMode = await resolveCostBasisMode(app, id, request.query);
+      const regime = await resolveTaxRegime(app, id);
+      const readOnly = isReadOnlyPat(request);
+
+      const ledger = await withDerivationCache(
+        yearsCache,
+        cacheKey("networth", id, holderId ?? "", display, costBasisMode ?? "", regime),
+        async () => {
+          const now = new Date();
+          const [contrib, incomeStats, tradeLog, series, fees] = await Promise.all([
+            networthContributionStats(app, pfs, display, costBasisMode),
+            networthIncomeStats(app, pfs, display),
+            networthTradeLog(app, {
+              userId: id,
+              holderId,
+              pfs,
+              method: "average",
+              costBasisMode,
+              regime,
+            }),
+            loadSnapshotSeries(
+              app,
+              pfs.map((p) => p.id),
+              display,
+              { fxProvider: readOnly ? null : undefined },
+            ),
+            feesReportFor(
+              app,
+              pfs.map((p) => p.id),
+              display,
+            ),
+          ]);
+          const holderRows = await app.db
+            .select()
+            .from(accountHolders)
+            .where(
+              holderId != null
+                ? and(eq(accountHolders.userId, id), eq(accountHolders.id, holderId))
+                : eq(accountHolders.userId, id),
+            );
+          const plans = await loadNetworthTaxPlans(app, {
+            userId: id,
+            holderId,
+            holderRows,
+            display,
+            regime,
+            costBasisMode,
+            now,
+          });
+          const covered = new Set(plans.flatMap((p) => p.pfs.map((x) => x.id)));
+          const partial = pfs.some((p) => !covered.has(p.id));
+          const toLog = regime === "DE" ? await eurTaxAmountsIn(app, display, now) : null;
+          const deInputs = new Map(plans.map((p) => [p, deTaxInputs(p, toLog)]));
+          const taxFor = async (year: number): Promise<YearRow["tax"]> => {
+            if (plans.length === 0) {
+              return {
+                estimated: null,
+                unavailable: regime === "DE" ? "no_tax_allowance" : null,
+                partial,
+              };
+            }
+            let total = new Decimal(0);
+            for (const plan of plans) {
+              const estimated =
+                regime === "DE"
+                  ? (await deUsageForYear(app, plan, deInputs.get(plan)!, year, display, toLog))
+                      .usage.estimatedTax
+                  : (await idTaxForYear(app, plan, year, display, readOnly ? null : undefined))
+                      .estimatedTax;
+              total = total.add(estimated);
+            }
+            // Each holder's estimate is in cents, as /networth/tax reports it.
+            return { estimated: total.toFixed(2), unavailable: null, partial };
+          };
+          return assemble({
+            currency: display,
+            regime,
+            costBasisMode: costBasisMode ?? "purchase_price",
+            firstYear: firstYearOf(contrib.loaded.map((l) => l.txns)),
+            contributions: mergeContributionStats(contrib.perPortfolio, display),
+            incomeByYear: incomeStats.byYear,
+            tradeLog,
+            feesByYear: fees.byYear,
+            taxFor,
+            netWorth: series.netWorth,
+            yearly: await yearlyReturns(app, id, pfs, display, series, readOnly),
+          });
+        },
+      );
+      request.timingMeta = { portfolioCount: pfs.length, years: ledger.years.length };
+      return { ...ledger, fxMissingCurrencies: currentFxMissing() };
+    },
+  );
+
+  /**
+   * GET /portfolios/:portfolioId/years?costBasis=
+   * The same for one portfolio, in its base currency, from the per-portfolio endpoints. Tax is a
+   * holder figure (`tax.unavailable: "holder_level"`): see `/networth/years?holderId=`.
+   */
+  app.get<{ Params: PortfolioParams; Querystring: { costBasis?: string } }>(
+    "/portfolios/:portfolioId/years",
+    { preHandler: [app.authenticate, app.requirePortfolio] },
+    async (request) => {
+      request.timingName = "GET /portfolios/:id/years";
+      const id = request.userId;
+      const portfolio = request.portfolio;
+      const base = portfolio.baseCurrency;
+      const costBasisMode = await resolveCostBasisMode(app, id, request.query);
+      const regime = await resolveTaxRegime(app, id);
+      const readOnly = isReadOnlyPat(request);
+      const ledger = await withDerivationCache(
+        yearsCache,
+        cacheKey("portfolio", portfolio.id, costBasisMode ?? "", regime),
+        async () => {
+          const [pref] = await app.db
+            .select({ retirementAge: userPreferences.retirementAge })
+            .from(userPreferences)
+            .where(eq(userPreferences.userId, id))
+            .limit(1);
+          const { coreTxns, summary, corporateActions } = await loadValuation(
+            app,
+            portfolio.id,
+            base,
+            costBasisMode,
+            portfolio.cashCounted,
+          );
+          const [contrib, incomeStats, tradeLog, series, fees] = await Promise.all([
+            buildContributions(
+              app,
+              coreTxns,
+              summary,
+              base,
+              portfolio.birthYear,
+              portfolio.portfolioType === "child" ? "child" : "standard",
+              portfolio.cashCounted ? "inside" : "outside",
+              pref?.retirementAge ?? null,
+              corporateActions,
+            ),
+            buildIncomeStats(app, coreTxns, summary, base, () => portfolio.id),
+            portfolioTradeLog(app, { portfolio, method: "average", costBasisMode, regime }),
+            loadSnapshotSeries(app, [portfolio.id], base, {
+              fxProvider: readOnly ? null : undefined,
+            }),
+            feesReportFor(app, [portfolio.id], base),
+          ]);
+          return assemble({
+            currency: base,
+            regime,
+            costBasisMode: costBasisMode ?? "purchase_price",
+            firstYear: firstYearOf([coreTxns]),
+            contributions: contrib,
+            incomeByYear: incomeStats.byYear,
+            // The per-portfolio trades cache stores the attached log loosely typed.
+            tradeLog: tradeLog as unknown as Pick<TradeLog, "realizedByYear">,
+            feesByYear: fees.byYear,
+            taxFor: async () => ({ estimated: null, unavailable: "holder_level", partial: false }),
+            netWorth: series.netWorth,
+            yearly: await yearlyReturns(
+              app,
+              id,
+              [{ id: portfolio.id, cashCounted: portfolio.cashCounted }],
+              base,
+              series,
+              readOnly,
+            ),
+          });
+        },
+      );
+      return { ...ledger, fxMissingCurrencies: currentFxMissing() };
+    },
+  );
+}

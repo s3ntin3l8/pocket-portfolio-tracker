@@ -4,6 +4,7 @@ import { accountHolders, portfolios, transactions, users } from "@portfolio/db";
 import {
   toDateKey,
   type CoreTransaction,
+  type PortfolioSummary,
   aggregatePortfolios,
   incomeFlow,
   INCOME_TYPES,
@@ -116,13 +117,8 @@ export function registerIncomeRoutes(app: FastifyInstance) {
         return { displayCurrency: display, events };
       }
 
-      const summaries = perPortfolio.map((r) => r.summary);
-      const allTxns: CoreTransaction[] = perPortfolio.flatMap((r) => r.coreTxns);
-      const aggregated = aggregatePortfolios(summaries, display);
-
       request.timingMeta = { portfolioCount: pfs.length };
-
-      return buildIncomeStats(app, allTxns, aggregated, display, (txId) => txPortfolioId.get(txId));
+      return incomeStatsOf(app, perPortfolio, display, txPortfolioId);
     },
   );
 
@@ -188,4 +184,38 @@ export function registerIncomeRoutes(app: FastifyInstance) {
       }));
     },
   );
+}
+
+type IncomeBook = { portfolioId: string; coreTxns: CoreTransaction[]; summary: PortfolioSummary };
+
+function incomeStatsOf(
+  app: FastifyInstance,
+  perPortfolio: IncomeBook[],
+  display: string,
+  txPortfolioId: Map<string, string>,
+) {
+  const summaries = perPortfolio.map((r) => r.summary);
+  const allTxns: CoreTransaction[] = perPortfolio.flatMap((r) => r.coreTxns);
+  const aggregated = aggregatePortfolios(summaries, display);
+  return buildIncomeStats(app, allTxns, aggregated, display, (txId) => txPortfolioId.get(txId));
+}
+
+/**
+ * `/networth/income`'s figures for `pfs` in `display` (without `eventsYear`): the same valuations
+ * and the same `buildIncomeStats`. The year ledger reads its `byYear` from here.
+ */
+export async function networthIncomeStats(
+  app: FastifyInstance,
+  pfs: { id: string; cashCounted: boolean }[],
+  display: string,
+) {
+  const perPortfolio = await mapPool(pfs, PORTFOLIO_VALUATION_CONCURRENCY, async (p) => {
+    const { coreTxns, summary } = await loadValuation(app, p.id, display, undefined, p.cashCounted);
+    return { portfolioId: p.id, coreTxns, summary };
+  });
+  const txPortfolioId = new Map<string, string>();
+  for (const { portfolioId, coreTxns } of perPortfolio) {
+    for (const t of coreTxns) if (t.id) txPortfolioId.set(t.id, portfolioId);
+  }
+  return incomeStatsOf(app, perPortfolio, display, txPortfolioId);
 }

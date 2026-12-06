@@ -38,6 +38,12 @@ describe.each(allLedgers.map((l) => [l.name, l] as const))(
         return res.json();
       });
       expect(checkIntegrity(bodies)).toEqual([]);
+      // The years ledger must really compare its columns with their sources.
+      if (ledger.name === "years") {
+        expect(runIntegrity(bodies).abstentions.filter((a) => a.rule.startsWith("YEARS_"))).toEqual(
+          [],
+        );
+      }
       // The fees ledger must really compare its fees with the transaction summary.
       if (ledger.name === "fees") {
         expect(

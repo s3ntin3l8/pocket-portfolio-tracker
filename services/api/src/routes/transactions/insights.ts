@@ -1,10 +1,8 @@
 import type { FastifyInstance } from "fastify";
-import { and, asc, eq, gte, inArray } from "drizzle-orm";
-import { portfolios, portfolioSnapshots, userPreferences, users } from "@portfolio/db";
+import { and, eq } from "drizzle-orm";
+import { portfolios, userPreferences, users } from "@portfolio/db";
 import {
-  aggregateValueFlows,
   chainIndex,
-  convert,
   dailyReturns,
   annualizedVolatility,
   sharpeRatio,
@@ -13,9 +11,7 @@ import {
   streakAnalysis,
   maxDrawdown,
   underwaterSeries,
-  fxAvailable,
 } from "@portfolio/core";
-import { getFxRatesForDates, makeFxRateFn } from "../../services/fx.js";
 import { getMarketData } from "../../services/market-data.js";
 import {
   getUserBenchmarkConfig,
@@ -32,6 +28,7 @@ import { isReadOnlyPat } from "../../plugins/auth.js";
 import { withDerivationCache } from "../../lib/derivation-cache.js";
 import { emptyInsightsResponse } from "./insights/defaults.js";
 import { computeConcentrationSection } from "./insights/concentration.js";
+import { loadSnapshotSeries } from "./shared/snapshot-series.js";
 import {
   computeInsightsYearlyReturns,
   loadBoundaryFlowsForUser,
@@ -78,87 +75,22 @@ export function registerInsightsRoutes(app: FastifyInstance) {
       const ck = cacheKey("insights", id, range, holderId ?? "", portfolioId ?? "");
       const result = await withDerivationCache(insightsCache, ck, async () => {
         // ── Portfolio history (TWR index) ──────────────────────────────
-        const start = rangeStart(range);
-        const conds = [
-          inArray(
-            portfolioSnapshots.portfolioId,
-            pfs.map((p) => p.id),
-          ),
-        ];
-        if (start) conds.push(gte(portfolioSnapshots.date, start));
-        const snapshots = await app.db
-          .select()
-          .from(portfolioSnapshots)
-          .where(and(...conds))
-          .orderBy(asc(portfolioSnapshots.date));
-
-        if (snapshots.length === 0) {
+        const bmConfig = await getUserBenchmarkConfig(app.db, id, display);
+        // The same conversion as /networth/history (one per-date rate load, rows without a
+        // rate left out and reported as fxMissingCurrencies).
+        const series = await loadSnapshotSeries(
+          app,
+          pfs.map((p) => p.id),
+          display,
+          { start: rangeStart(range), extraCurrencies: [bmConfig.currency], fxProvider },
+        );
+        if (series.dates.length === 0) {
           return emptyInsightsResponse();
         }
-
-        const bmConfig = await getUserBenchmarkConfig(app.db, id, display);
-
-        const currencies = [...new Set([...snapshots.map((r) => r.currency), bmConfig.currency])];
-        const dates = [...new Set(snapshots.map((r) => r.date))];
-        const ratesByDate = await getFxRatesForDates(
-          app.db,
-          currencies,
-          display,
-          dates,
-          fxProvider,
-        );
-        // Snapshot rows whose currency has no rate are left out (never 1:1, audit B2) and
-        // reported as fxMissingCurrencies; rates carry over the whole date grid, so this
-        // drops a portfolio leg consistently rather than single days.
-        const convertibleSnapshots = snapshots.filter((r) =>
-          fxAvailable(r.currency, display, makeFxRateFn(ratesByDate.get(r.date) ?? {}, display)),
-        );
-
-        const perPortfolio = new Map<
-          string,
-          {
-            date: string;
-            marketValue: string;
-            effectiveFlow: string;
-            netWorth: string;
-            currency: string;
-          }[]
-        >();
-        for (const r of convertibleSnapshots) {
-          const list = perPortfolio.get(r.portfolioId) ?? [];
-          list.push(r);
-          perPortfolio.set(r.portfolioId, list);
-        }
-
-        const allFlows: { date: string; marketValue: string; effectiveFlow: string }[][] = [];
+        const { ratesByDate, currencies, dates, aggregated } = series;
         // Keyed by portfolioId — reused below for the per-year NAV so it shares the exact
         // same FX conversion as the chained TWR index, instead of recomputing from raw rows.
-        const convertedByPortfolio = new Map<
-          string,
-          { date: string; marketValue: string; netWorth: string }[]
-        >();
-        for (const [pfId, pfRows] of perPortfolio) {
-          const converted = pfRows.map((r) => {
-            const fx = makeFxRateFn(ratesByDate.get(r.date) ?? {}, display);
-            return {
-              date: r.date,
-              marketValue: convert(r.marketValue ?? "0", r.currency, display, fx),
-              effectiveFlow: convert(r.effectiveFlow ?? "0", r.currency, display, fx),
-              netWorth: convert(r.netWorth ?? "0", r.currency, display, fx),
-            };
-          });
-          allFlows.push(converted);
-          convertedByPortfolio.set(
-            pfId,
-            converted.map((c) => ({
-              date: c.date,
-              marketValue: c.marketValue,
-              netWorth: c.netWorth,
-            })),
-          );
-        }
-
-        const aggregated = aggregateValueFlows(allFlows);
+        const convertedByPortfolio = series.perPortfolio;
         const indexed = chainIndex(aggregated);
 
         // ── Per-year returns (portfolio TWR + XIRR, each benchmark TWR) ──

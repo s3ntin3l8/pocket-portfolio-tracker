@@ -64,6 +64,16 @@ async function feesFor(
   return { ...report, fxMissingCurrencies: currentFxMissing() };
 }
 
+/** The fees report of `portfolioIds` (already owned by the caller) in `currency`: what the fees
+ *  routes return, for a caller that needs the same figures (the year ledger). */
+export async function feesReportFor(
+  app: FastifyInstance,
+  portfolioIds: string[],
+  currency: string,
+) {
+  return feesFor(app, await loadBooks(app, portfolioIds), currency);
+}
+
 export function registerFeesRoutes(app: FastifyInstance) {
   /**
    * GET /networth/fees?holderId=

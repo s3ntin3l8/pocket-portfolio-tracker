@@ -29,6 +29,9 @@ export const RULE_IDS = [
   "TAX_SUMMARY_FOREIGN_CREDIT",
   "TAX_SUMMARY_SPLIT",
   "FEES_TRADING_PARITY",
+  "YEARS_TOTALS",
+  "YEARS_NET_WORTH",
+  "YEARS_TAX",
 ] as const;
 
 export type RuleId = (typeof RULE_IDS)[number];
@@ -148,7 +151,7 @@ export interface ParityBodies {
    */
   fees?: {
     currency: string;
-    total: { order: string; savingsPlan: string };
+    total: { order: string; savingsPlan: string; total?: string };
     traded: { buys: string; sells: string };
   };
   txSummary?: { totalInvested: string; totalProceeds: string };
@@ -226,8 +229,23 @@ export interface TaxYearBodies {
   summary: TaxSummaryEntryBody[];
 }
 
+/** The `/networth/years` fields the year rules read. */
+export interface YearsBody {
+  currency: string;
+  years: {
+    year: number;
+    netContributed: string;
+    income: { net: string };
+    fees: { total: string };
+    tax: { estimated: string | null };
+    netWorthYearEnd: { value: string; date: string } | null;
+  }[];
+}
+
 export interface IntegrityBodies {
   networth: NetWorthBody;
+  /** `/networth/years`. Optional so a hand-built body need not supply it. */
+  years?: YearsBody;
   /**
    * The tax year bodies (the current and the previous year). Optional so a hand-built body need
    * not supply them; the collector always does, and the tax rules then have nothing to compare.
@@ -1089,6 +1107,133 @@ export function checkFeesTradingParity(b: IntegrityBodies, skip?: Skip): Finding
 }
 
 /**
+ * The year ledger's columns add up to their sources' totals (docs/years.md): Σ net contributed =
+ * `/networth/contributions`' `netContributed`, Σ net income = `/networth/income`'s
+ * `lifetimeTotal`, Σ fees = `/networth/fees`' `total.total`. (Realized gains are not compared:
+ * the per-year figure sums the legs, the trade log's total sums each trade's realized P&L.)
+ */
+export function checkYearsTotals(b: IntegrityBodies, skip?: Skip): Finding[] {
+  const y = b.years;
+  if (!y) {
+    skip?.("YEARS_TOTALS", "networth", "not_available");
+    return [];
+  }
+  if (!sameCurrency(y.currency, b.networth.displayCurrency)) {
+    skip?.("YEARS_TOTALS", "networth", "currency_mismatch");
+    return [];
+  }
+  const p = b.networthParity;
+  const out: Finding[] = [];
+  const total = (pick: (r: YearsBody["years"][number]) => string) =>
+    sum(y.years.map((r) => pick(r)));
+  out.push(
+    ...compare(
+      "YEARS_TOTALS",
+      "networth",
+      "years netContributed do not sum to /networth/contributions netContributed",
+      new Decimal(p.contributions.netContributed),
+      total((r) => r.netContributed),
+    ),
+    ...compare(
+      "YEARS_TOTALS",
+      "networth",
+      "years income.net do not sum to /networth/income lifetimeTotal",
+      new Decimal(p.income.lifetimeTotal),
+      total((r) => r.income.net),
+    ),
+  );
+  if (p.fees?.total.total !== undefined && sameCurrency(p.fees.currency, y.currency)) {
+    out.push(
+      ...compare(
+        "YEARS_TOTALS",
+        "networth",
+        "years fees.total do not sum to /networth/fees total",
+        new Decimal(p.fees.total.total),
+        total((r) => r.fees.total),
+      ),
+    );
+  }
+  return out;
+}
+
+/** Each year's net worth at year end is the last `/networth/history?range=all` point of that
+ *  year, with its date (null when the history has none that year). */
+export function checkYearsNetWorth(b: IntegrityBodies, skip?: Skip): Finding[] {
+  const y = b.years;
+  if (!y) {
+    skip?.("YEARS_NET_WORTH", "networth", "not_available");
+    return [];
+  }
+  return y.years.flatMap((row) => {
+    const scope = `networth:${row.year}`;
+    const last = b.networthHistory.filter((p) => p.date.startsWith(`${row.year}-`)).at(-1);
+    if (!last || !row.netWorthYearEnd) {
+      if (Boolean(last) === Boolean(row.netWorthYearEnd)) return [];
+      return [
+        {
+          rule: "YEARS_NET_WORTH" as const,
+          scope,
+          expected: last ? `${last.netWorth} on ${last.date}` : "none",
+          actual: row.netWorthYearEnd
+            ? `${row.netWorthYearEnd.value} on ${row.netWorthYearEnd.date}`
+            : "none",
+          diff: "n/a",
+          tolerance: "0",
+          message: "years netWorthYearEnd differs from the year's last history point",
+        },
+      ];
+    }
+    if (last.date !== row.netWorthYearEnd.date) {
+      return [
+        {
+          rule: "YEARS_NET_WORTH" as const,
+          scope,
+          expected: last.date,
+          actual: row.netWorthYearEnd.date,
+          diff: "n/a",
+          tolerance: "0",
+          message: "years netWorthYearEnd is not dated on the year's last history point",
+        },
+      ];
+    }
+    return compare(
+      "YEARS_NET_WORTH",
+      scope,
+      "years netWorthYearEnd differs from the year's last history point",
+      new Decimal(last.netWorth),
+      new Decimal(row.netWorthYearEnd.value),
+    );
+  });
+}
+
+/** For the tax years the collector fetched, the year's estimated tax is the sum of
+ *  `/networth/tax`'s `allowanceUsage.estimatedTax` over its holders (DE). Abstains under ID,
+ *  and where the year row has no estimate. */
+export function checkYearsTax(b: IntegrityBodies, skip?: Skip): Finding[] {
+  const y = b.years;
+  if (!y) {
+    skip?.("YEARS_TAX", "networth", "not_available");
+    return [];
+  }
+  return (b.tax ?? []).flatMap((t) => {
+    const scope = `networth:${t.year}`;
+    const row = y.years.find((r) => r.year === t.year);
+    if (!row || row.tax.estimated === null || t.tax.some((e) => !e.allowanceUsage)) {
+      skip?.("YEARS_TAX", scope, "not_available");
+      return [];
+    }
+    return compare(
+      "YEARS_TAX",
+      scope,
+      "years tax.estimated differs from the holders' /networth/tax estimatedTax",
+      sum(t.tax.map((e) => e.allowanceUsage!.estimatedTax)),
+      new Decimal(row.tax.estimated),
+      centTolerance(1),
+    );
+  });
+}
+
+/**
  * Keyed by `RuleId` so the compiler enforces that the ids in `RULE_IDS` and the rules that
  * actually run are the same set: a rule added here without an id (or the reverse) is a type
  * error, and `rulesRun` in the report cannot under-report.
@@ -1114,6 +1259,9 @@ export const RULES: Record<RuleId, RuleFn> = {
   TAX_SUMMARY_FOREIGN_CREDIT: checkTaxSummaryForeignCredit,
   TAX_SUMMARY_SPLIT: checkTaxSummarySplit,
   FEES_TRADING_PARITY: checkFeesTradingParity,
+  YEARS_TOTALS: checkYearsTotals,
+  YEARS_NET_WORTH: checkYearsNetWorth,
+  YEARS_TAX: checkYearsTax,
 };
 
 export interface IntegrityResult {

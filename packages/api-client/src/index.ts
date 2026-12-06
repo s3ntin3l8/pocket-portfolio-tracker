@@ -29,6 +29,7 @@ import {
   netWorthResponseSchema,
   taxYearSummaryResponseSchema,
   feesResponseSchema,
+  yearLedgerResponseSchema,
   portfolioSummaryResponseSchema,
   paginatedTransactionsResponseSchema,
   paginatedNetworthTransactionsResponseSchema,
@@ -904,6 +905,45 @@ export interface FeesReport {
   notIncluded: (
     "fund_ongoing_charges" | "bid_ask_spread" | "fx_conversion_markup" | "costs_inside_the_price"
   )[];
+  fxMissingCurrencies: string[];
+}
+
+/** One calendar year of GET /networth/years (docs/years.md). Money is a decimal string in the
+ *  ledger's `currency`; each figure is the one its own endpoint reports for that year. */
+export interface YearLedgerRow {
+  year: number;
+  /** The current calendar year: every figure is year to date. */
+  ytd: boolean;
+  /** Σ of `/contributions`' monthly `series` in the year. */
+  netContributed: string;
+  /** `/income`'s `byYear`: net received, the tax withheld and debited, their sum, payments. */
+  income: { net: string; taxWithheld: string; gross: string; payments: number };
+  /** `/trades`' `realizedByYear` (average cost, the resolved cost-basis mode). */
+  realizedGains: string;
+  /** `/fees`' `byYear` (all zero in a year without costs). */
+  fees: FeeTotals;
+  tax: {
+    /** The regime's own estimate for the year (DE: Σ holders' `estimatedTax`; ID: Σ holders'
+     *  `indonesianFinalTax.estimatedTax`); null with `unavailable`. */
+    estimated: string | null;
+    unavailable: "no_tax_allowance" | "holder_level" | null;
+    /** Some portfolios in scope are outside every holder the tax covers. */
+    partial: boolean;
+  };
+  /** The last `/history?range=all` point of the year, with its date; null without snapshots. */
+  netWorthYearEnd: { value: string; date: string } | null;
+  /** `/insights`' `yearlyReturns` portfolio TWR and XIRR (fractions); null when not measured. */
+  twr: string | null;
+  xirr: string | null;
+}
+
+/** Response from GET /networth/years and GET /portfolios/:id/years. */
+export interface YearLedger {
+  currency: string;
+  regime: "DE" | "ID";
+  /** One row per calendar year from the first transaction to today, oldest first. */
+  years: YearLedgerRow[];
+  basis: { costBasisMode: string; realizedMethod: "average"; currentSettings: true };
   fxMissingCurrencies: string[];
 }
 
@@ -1951,8 +1991,12 @@ export interface IncomeEvent {
 
 export interface YearIncome {
   year: string;
+  /** Net received, after fees and withholding. */
   total: string;
   paymentCount: number;
+  /** Withholding on the year's payments plus its tax debits (Vorabpauschale): `total +
+   *  taxWithheld` is the income before tax. Optional only for responses that predate it. */
+  taxWithheld?: string;
 }
 export interface MonthIncome {
   month: string; // YYYY-MM
@@ -3881,6 +3925,19 @@ export function createApiClient(config: ApiClientConfig) {
         `/portfolios/${portfolioId}/tax${qs ? `?${qs}` : ""}`,
       );
     },
+
+    /** One row per calendar year across all portfolios (or one holder's), docs/years.md. */
+    getNetworthYears: (holderId?: string) =>
+      request<YearLedger>(
+        "GET",
+        `/networth/years${holderId ? `?holderId=${encodeURIComponent(holderId)}` : ""}`,
+      ).then((d) => validated(yearLedgerResponseSchema, "/networth/years", d)),
+
+    /** The same for one portfolio, in its base currency (tax is a holder figure). */
+    getPortfolioYears: (portfolioId: string) =>
+      request<YearLedger>("GET", `/portfolios/${portfolioId}/years`).then((d) =>
+        validated(yearLedgerResponseSchema, "/portfolios/:id/years", d),
+      ),
 
     /** Costs across all portfolios (or one holder's), in the display currency (docs/fees.md). */
     getNetworthFees: (holderId?: string) =>
