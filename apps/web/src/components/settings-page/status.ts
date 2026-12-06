@@ -1,4 +1,3 @@
-import Decimal from "decimal.js";
 import type {
   AccountHolder,
   AdminJob,
@@ -6,9 +5,7 @@ import type {
   Portfolio,
   TrConnection,
 } from "@portfolio/api-client";
-
-/** The legal default when a holder has no allowance cap set (Sparerpauschbetrag, single). */
-const DEFAULT_ALLOWANCE_CAP = "1000";
+import { buildAccountsModel } from "@/lib/accounts/model";
 
 export interface AccountsSummary {
   people: number;
@@ -18,38 +15,33 @@ export interface AccountsSummary {
 }
 
 /**
- * The Accounts box's counts. "Needs attention" follows Accounts' own list: a depot with no owner,
- * a broker connection that expired or failed, and a person whose depots' allowance (FSA)
- * allocations add up to more than their cap. Amounts are summed as decimals, never floats.
+ * The Accounts box's counts. "Needs attention" is Accounts' own list (`buildAccountsModel`): an
+ * expired broker login, a person whose depots' allowance (FSA) allocations exceed their cap
+ * (German regime only), and a depot with no person. Values are not needed for the count.
  */
 export function accountsSummary({
   portfolios,
   holders,
   tr,
   ibkr,
+  taxRegime,
 }: {
   portfolios: Portfolio[];
   holders: AccountHolder[];
   tr: TrConnection | null;
   ibkr: IbkrConnection | null;
+  taxRegime: "DE" | "ID" | null;
 }): AccountsSummary {
-  let attention = portfolios.filter((p) => p.accountHolderId === null).length;
-  if (tr && (tr.status === "expired" || tr.status === "error")) attention += 1;
-  if (ibkr && (ibkr.status === "expired" || ibkr.status === "error")) attention += 1;
-  for (const holder of holders) {
-    const own = portfolios.filter(
-      (p) => p.accountHolderId === holder.id && p.taxAllowanceAnnual != null,
-    );
-    if (own.length === 0) continue;
-    const allocated = own.reduce(
-      (sum, p) => sum.plus(new Decimal(p.taxAllowanceAnnual ?? "0")),
-      new Decimal(0),
-    );
-    if (allocated.gt(new Decimal(holder.taxAllowanceAnnual ?? DEFAULT_ALLOWANCE_CAP))) {
-      attention += 1;
-    }
-  }
-  return { people: holders.length, depots: portfolios.length, attention };
+  const model = buildAccountsModel({
+    portfolios,
+    holders,
+    values: new Map(),
+    householdTotal: null,
+    tr,
+    ibkr,
+    taxRegime,
+  });
+  return { people: holders.length, depots: portfolios.length, attention: model.attention.length };
 }
 
 export interface ServerStatus {

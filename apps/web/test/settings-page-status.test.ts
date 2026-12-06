@@ -20,7 +20,16 @@ const holder = (id: string, cap: string | null = null): AccountHolder => ({
 });
 
 const depot = (id: string, holderId: string | null, fsa: string | null = null): Portfolio =>
-  ({ id, accountHolderId: holderId, taxAllowanceAnnual: fsa }) as Portfolio;
+  ({
+    id,
+    name: `Depot ${id}`,
+    accountHolderId: holderId,
+    accountHolder: null,
+    taxAllowanceAnnual: fsa,
+    country: "DE",
+    brokerage: null,
+    portfolioType: "standard",
+  }) as unknown as Portfolio;
 
 const job = (lastStatus: AdminJob["lastStatus"]): AdminJob => ({
   name: "j",
@@ -32,65 +41,46 @@ const job = (lastStatus: AdminJob["lastStatus"]): AdminJob => ({
 });
 
 describe("accountsSummary", () => {
+  const base = { tr: null, ibkr: null, taxRegime: "DE" as const };
+
   it("counts people and depots, nothing needing attention", () => {
     expect(
       accountsSummary({
+        ...base,
         portfolios: [depot("a", "h1", "500"), depot("b", "h1", "500")],
         holders: [holder("h1")],
-        tr: null,
-        ibkr: null,
       }),
     ).toEqual({ people: 1, depots: 2, attention: 0 });
   });
 
-  it("flags a depot with no owner and an expired or failed broker login", () => {
+  it("counts what Accounts lists: no owner, an expired login, an over-allocated person", () => {
     const summary = accountsSummary({
-      portfolios: [depot("a", null)],
-      holders: [],
-      tr: { status: "expired" } as never,
-      ibkr: { status: "error" } as never,
+      ...base,
+      portfolios: [depot("a", null), depot("b", "h1", "800"), depot("c", "h1", "300")],
+      holders: [holder("h1")],
+      tr: { status: "expired", portfolioId: "b", lastSyncAt: null } as never,
     });
+    // One unassigned depot + the expired login on depot b + h1 over the default 1,000 cap.
     expect(summary.attention).toBe(3);
   });
 
-  it("does not flag a connected or disconnected broker", () => {
+  it("does not flag a connected broker or an allocation within the cap", () => {
     const summary = accountsSummary({
-      portfolios: [],
-      holders: [],
-      tr: { status: "connected" } as never,
-      ibkr: { status: "disconnected" } as never,
+      ...base,
+      portfolios: [depot("a", "h1", "0.1"), depot("b", "h1", "0.2")],
+      holders: [holder("h1", "0.3")],
+      tr: { status: "connected", portfolioId: "a", lastSyncAt: null } as never,
     });
     expect(summary.attention).toBe(0);
   });
 
-  it("flags a person whose depots' allowances exceed their cap, summed as decimals", () => {
-    // 0.1 + 0.2 > 0.3 as floats; as decimals they are equal, so this is not over the cap.
+  it("ignores the allowance under the Indonesian regime", () => {
     expect(
       accountsSummary({
-        portfolios: [depot("a", "h1", "0.1"), depot("b", "h1", "0.2")],
-        holders: [holder("h1", "0.3")],
-        tr: null,
-        ibkr: null,
-      }).attention,
-    ).toBe(0);
-    // No cap set: the legal default (1,000) applies.
-    expect(
-      accountsSummary({
-        portfolios: [depot("a", "h1", "800"), depot("b", "h1", "300")],
+        ...base,
+        taxRegime: "ID",
+        portfolios: [depot("a", "h1", "5000")],
         holders: [holder("h1")],
-        tr: null,
-        ibkr: null,
-      }).attention,
-    ).toBe(1);
-  });
-
-  it("ignores a person with no allocation", () => {
-    expect(
-      accountsSummary({
-        portfolios: [depot("a", "h1")],
-        holders: [holder("h1", "0")],
-        tr: null,
-        ibkr: null,
       }).attention,
     ).toBe(0);
   });

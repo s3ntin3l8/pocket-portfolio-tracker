@@ -89,7 +89,13 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
   const serverLine = server ? serverStatusLine(server, tp) : null;
   const serverAlert = serverNeedsAttention(server);
 
-  const summary = accountsSummary({ portfolios: portfoliosResult.portfolios, holders, tr, ibkr });
+  const summary = accountsSummary({
+    portfolios: portfoliosResult.portfolios,
+    holders,
+    tr,
+    ibkr,
+    taxRegime: prefs?.taxRegime ?? null,
+  });
   const counts = [
     tp("people", { count: summary.people }),
     tp("depots", { count: summary.depots }),
