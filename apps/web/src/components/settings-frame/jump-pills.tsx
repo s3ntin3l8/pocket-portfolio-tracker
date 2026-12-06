@@ -198,6 +198,8 @@ export function JumpPills({
             href={`#${item.id}`}
             aria-current={on ? "location" : undefined}
             aria-label={item.alert ? `${item.label}, ${item.alert}` : undefined}
+            // Sighted pointer users get the alert text on hover; the icon alone has no words.
+            title={item.alert}
             onClick={(event) => jump(event, item.id)}
             className={jumpPillClass(on)}
           >

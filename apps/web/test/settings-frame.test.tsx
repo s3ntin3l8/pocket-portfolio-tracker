@@ -251,6 +251,7 @@ describe("JumpPills alert", () => {
       />,
     );
     const jobs = screen.getByRole("link", { name: "Jobs, 1 failed" });
+    expect(jobs).toHaveAttribute("title", "1 failed");
     expect(jobs.querySelector("svg.text-destructive")).not.toBeNull();
     // A pill without an alert renders exactly as before.
     const overview = screen.getByRole("link", { name: "Overview" });

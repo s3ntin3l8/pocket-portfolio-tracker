@@ -4,6 +4,7 @@ import { describeCron, nextOccurrence, occurrences, parseCron, shortestInterval 
 import {
   buildTimeline,
   jobHealth,
+  jobsAlert,
   LATE_GRACE_MS,
   sortJobs,
   summarizeJobs,
@@ -203,5 +204,21 @@ describe("buildTimeline", () => {
     expect(late!.ticks.length).toBe(10); // 16:00 … 04:00, both ends included
     expect(late!.missedFrom).toBeCloseTo(20 / 36);
     expect(late!.last).toBeCloseTo((16 + 1 / 60) / 36);
+  });
+});
+
+describe("jobsAlert", () => {
+  const h = (state: "failed" | "late" | "ok") => ({ state }) as never;
+
+  it("flags failed jobs first, then late ones, then a stopped scheduler", () => {
+    expect(jobsAlert([h("failed"), h("late")], true)).toEqual({ kind: "failed", count: 1 });
+    expect(jobsAlert([h("late"), h("late")], true)).toEqual({ kind: "late", count: 2 });
+    expect(jobsAlert([h("ok")], false)).toEqual({ kind: "schedulerOff" });
+  });
+
+  it("is null when nothing is wrong, and when the jobs did not load", () => {
+    expect(jobsAlert([h("ok")], true)).toBeNull();
+    // A failed load reports the scheduler as unavailable; it must not read as stopped.
+    expect(jobsAlert(null, false)).toBeNull();
   });
 });

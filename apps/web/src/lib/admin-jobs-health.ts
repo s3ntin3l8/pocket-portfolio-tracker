@@ -98,6 +98,26 @@ export function summarizeJobs(health: JobHealth[]): JobsSummary {
   };
 }
 
+/** What the Admin Jobs pill flags (#1416), worst first, or null when nothing is wrong. */
+export type JobsAlert =
+  { kind: "failed"; count: number } | { kind: "late"; count: number } | { kind: "schedulerOff" };
+
+/**
+ * Failed jobs first, then late ones, then a stopped scheduler. Null when nothing is wrong, and
+ * when the jobs did not load (`health` null): a failed load must not read as a stopped scheduler.
+ */
+export function jobsAlert(
+  health: JobHealth[] | null,
+  schedulerAvailable: boolean,
+): JobsAlert | null {
+  if (!health) return null;
+  const summary = summarizeJobs(health);
+  if (summary.failed > 0) return { kind: "failed", count: summary.failed };
+  if (summary.late > 0) return { kind: "late", count: summary.late };
+  if (!schedulerAvailable) return { kind: "schedulerOff" };
+  return null;
+}
+
 // ---------------------------------------------------------------------------------------------
 // Timeline geometry (desktop lanes): one day back, half a day ahead.
 
