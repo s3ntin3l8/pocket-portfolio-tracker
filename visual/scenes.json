@@ -337,41 +337,19 @@
     },
     {
       "name": "accounts-depot",
-      "path": "/en/accounts",
-      "tags": ["check", "audit"],
-      "steps": [
-        {
-          "click": "role=link[name=/^Trade Republic, Sample Investor/]"
-        },
-        {
-          "waitFor": "role=heading[level=1][name=\"Trade Republic\"]"
-        }
-      ]
+      "path": "/en/accounts/depot/a9965551-4128-430a-a219-a1bbc59d5e94",
+      "tags": ["check", "audit"]
     },
     {
       "name": "accounts-depot-manual",
-      "path": "/en/accounts",
-      "tags": ["check", "audit"],
-      "steps": [
-        {
-          "click": "role=link[name=/^DKB Tagesgeld, /]"
-        },
-        {
-          "waitFor": "role=heading[level=1][name=\"DKB Tagesgeld\"]"
-        }
-      ]
+      "path": "/en/accounts/depot/b1022d1f-b9c9-400d-a01e-a5eea0bc313b",
+      "tags": ["check", "audit"]
     },
     {
       "name": "accounts-depot-edit",
-      "path": "/en/accounts",
+      "path": "/en/accounts/depot/b1022d1f-b9c9-400d-a01e-a5eea0bc313b",
       "tags": ["check", "audit"],
       "steps": [
-        {
-          "click": "role=link[name=/^DKB Tagesgeld, /]"
-        },
-        {
-          "waitFor": "role=heading[level=1][name=\"DKB Tagesgeld\"]"
-        },
         {
           "click": "role=button[name=\"Edit details\"]"
         },
@@ -382,15 +360,9 @@
     },
     {
       "name": "accounts-depot-delete",
-      "path": "/en/accounts",
+      "path": "/en/accounts/depot/b1022d1f-b9c9-400d-a01e-a5eea0bc313b",
       "tags": ["check", "audit"],
       "steps": [
-        {
-          "click": "role=link[name=/^DKB Tagesgeld, /]"
-        },
-        {
-          "waitFor": "role=heading[level=1][name=\"DKB Tagesgeld\"]"
-        },
         {
           "click": "role=button[name=\"Delete portfolio\"]"
         },
@@ -401,42 +373,18 @@
     },
     {
       "name": "accounts-holder",
-      "path": "/en/accounts",
-      "tags": ["check", "audit"],
-      "steps": [
-        {
-          "click": "role=link[name=/^Sample Investor/]"
-        },
-        {
-          "waitFor": "role=heading[level=1][name=\"Sample Investor\"]"
-        }
-      ]
+      "path": "/en/accounts/holder/6920ec80-a8e9-492c-ba9d-dd4db1e7859b",
+      "tags": ["check", "audit"]
     },
     {
       "name": "accounts-holder-id",
-      "path": "/id/accounts",
-      "tags": ["check", "audit"],
-      "steps": [
-        {
-          "click": "role=link[name=/^Sample Investor/]"
-        },
-        {
-          "waitFor": "role=heading[level=1][name=\"Sample Investor\"]"
-        }
-      ]
+      "path": "/id/accounts/holder/6920ec80-a8e9-492c-ba9d-dd4db1e7859b",
+      "tags": ["check", "audit"]
     },
     {
       "name": "accounts-holder-child",
-      "path": "/en/accounts",
-      "tags": ["check", "audit"],
-      "steps": [
-        {
-          "click": "role=link[name=/^Sample Child/]"
-        },
-        {
-          "waitFor": "role=heading[level=1][name=\"Sample Child\"]"
-        }
-      ]
+      "path": "/en/accounts/holder/a71f933a-eda9-4af8-ad0a-58d46060b3a3",
+      "tags": ["check", "audit"]
     },
     {
       "name": "scope-switcher-open",

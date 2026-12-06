@@ -3216,7 +3216,6 @@
     "noFsa": "No FSA",
     "flagCash": "Cash counted",
     "flagDocs": "Docs kept",
-    "openDepot": "{name}, {owner}, {country}, open depot settings",
     "state": {
       "connected": "Connected",
       "expired": "Session expired",

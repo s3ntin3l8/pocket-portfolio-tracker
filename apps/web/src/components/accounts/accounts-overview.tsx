@@ -186,11 +186,6 @@ function DepotRowLink({
     <li className="border-t border-line first:border-t-0">
       <Link
         href={href}
-        aria-label={t("openDepot", {
-          name: p.name,
-          owner: p.accountHolder ?? tDepot("noOwner"),
-          country,
-        })}
         className="grid min-h-hit grid-cols-[2rem_minmax(0,1fr)_auto_1rem] items-center gap-x-3 gap-y-0.5 rounded-tile py-2.5 outline-offset-2 hover:bg-row-hover focus-visible:outline-2 focus-visible:outline-ring desk:grid-cols-[2rem_minmax(0,1fr)_11rem_6rem_9.5rem_1rem]"
       >
         <span className="flex size-8 items-center justify-center">

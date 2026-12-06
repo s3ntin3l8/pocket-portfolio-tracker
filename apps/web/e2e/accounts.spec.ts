@@ -46,7 +46,7 @@ test("the old Settings routes land on Accounts, with the way back to Settings", 
 
 test("a depot's page holds its connection, accounting and details", async ({ page }) => {
   await gotoAccounts(page);
-  await page.getByRole("link", { name: /^DKB Tagesgeld, / }).click();
+  await page.getByRole("link", { name: /^DKB Tagesgeld/ }).click();
   await expect(page.getByRole("heading", { level: 1, name: "DKB Tagesgeld" })).toBeVisible();
   await expect(page.getByRole("switch", { name: "Cash is part of this portfolio" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Edit details" })).toBeVisible();

@@ -193,9 +193,11 @@ describe("AccountsPageView", () => {
     expect(screen.getByText("2 people · 4 depots")).toBeInTheDocument();
     expect(screen.getByText("€1,000.00")).toBeInTheDocument();
     expect(screen.getByText("90% of household")).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: "Depot 1, Person a, Germany, open depot settings" }),
-    ).toHaveAttribute("href", "/accounts/depot/1#connection");
+    // The row is named by what it shows (name first), so the name contains the visible text.
+    expect(screen.getByRole("link", { name: /^Depot 1/ })).toHaveAttribute(
+      "href",
+      "/accounts/depot/1#connection",
+    );
     expect(screen.getAllByText("No owner").length).toBeGreaterThan(0);
     expect(screen.getByText("How the depots update")).toBeInTheDocument();
   });

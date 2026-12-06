@@ -3216,7 +3216,6 @@
     "noFsa": "Tanpa FSA",
     "flagCash": "Kas dihitung",
     "flagDocs": "Dokumen disimpan",
-    "openDepot": "{name}, {owner}, {country}, buka pengaturan depot",
     "state": {
       "connected": "Terhubung",
       "expired": "Sesi kedaluwarsa",
