@@ -77,7 +77,8 @@ export function AddPersonDialog({
         type,
         birthYear: type === "child" && birthYear ? Number(birthYear) : null,
       });
-      onOpenChange(false);
+      // Navigate without closing first: the new page replaces the dialog, and closing would
+      // rewrite this page's URL in the same tick as the push.
       toast.done(t("personCreated"));
       router.push(withOrigin(`/accounts/holder/${created.id}`, origin));
     } catch {
@@ -214,7 +215,6 @@ export function AddDepotDialog({
         allowNegativeCash: false,
         documentRetention: false,
       });
-      onOpenChange(false);
       toast.done(t("depotCreated"));
       router.push(withOrigin(`/accounts/depot/${depot.id}`, origin));
     } catch {

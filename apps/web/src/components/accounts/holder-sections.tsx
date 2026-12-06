@@ -451,7 +451,6 @@ export function HolderDeleteLine({
   const t = useTranslations("Accounts");
   const th = useTranslations("AccountHolders");
   const api = useApiClient();
-  const router = useRouter();
   const line = t("deletePersonLine", { name: holder.name, count: depotCount });
   return (
     <DeleteLine
@@ -460,10 +459,9 @@ export function HolderDeleteLine({
       title={th("deleteTitle", { name: holder.name })}
       subject={holder.name}
       description={line}
-      onDelete={async () => {
-        await api.deleteAccountHolder(holder.id);
-        router.refresh();
-      }}
+      // No refresh here: it would re-render this (now deleted) person's page as a 404 and win
+      // over the navigation to Accounts, which renders fresh anyway.
+      onDelete={() => api.deleteAccountHolder(holder.id)}
       doneMessage={t("personDeleted")}
       landingHref={withOrigin("/accounts", origin)}
     />

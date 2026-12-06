@@ -80,7 +80,8 @@ test("add a person, land on their page, rename them, then delete them", async ({
   });
   await expect(page.getByText("Person created")).toBeVisible();
 
-  const name = page.getByLabel("Name").first();
+  // getByRole skips the copy of the box that is hidden at this width.
+  const name = page.getByRole("textbox", { name: "Name" });
   await name.fill("E2E Renamed");
   await name.press("Enter");
   await expect(page.getByText("Saved")).toBeVisible();

@@ -30,7 +30,9 @@ function writeSheet(next: Partial<Record<(typeof SHEET_KEYS)[number], string | n
     if (value === null) url.searchParams.delete(key);
     else url.searchParams.set(key, value);
   }
-  window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  // `null` state: Next integrates the call into its router (its own state is kept), so a
+  // later `router.refresh()` keeps this URL instead of restoring the previous one.
+  window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
 }
 
 export function AccountsPageView({

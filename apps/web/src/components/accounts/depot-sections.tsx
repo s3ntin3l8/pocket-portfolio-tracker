@@ -25,6 +25,7 @@ import { useSaveToast } from "@/components/ui/save-toast";
 import { useApiClient } from "@/lib/api";
 import { useAutoSave, useAutoSaveField } from "@/lib/use-auto-save";
 import { deletePortfolioWithCleanup } from "@/lib/delete-portfolio";
+import { suppressNextHistoryBack } from "@/lib/back-to-close-stack";
 import { KNOWN_BROKERAGES, resolveBrokerage } from "@/lib/brokerages";
 import { countryName } from "@/lib/country-name";
 import { withOrigin, type FsaAllocation } from "@/lib/accounts/model";
@@ -606,6 +607,9 @@ export function DeleteLine({
           setError(false);
           try {
             await onDelete();
+            // The close is followed by a navigation: the dialog must not pop its back-to-close
+            // history entry, which would undo the push.
+            suppressNextHistoryBack();
             setOpen(false);
             toast.done(doneMessage);
             router.push(landingHref);
@@ -633,7 +637,6 @@ export function DepotDeleteLine({
   const t = useTranslations("Accounts");
   const tf = useTranslations("PortfolioForm");
   const api = useApiClient();
-  const router = useRouter();
   const count = portfolio.transactionCount ?? 0;
   return (
     <DeleteLine
@@ -642,7 +645,9 @@ export function DepotDeleteLine({
       title={tf("deleteTitle", { name: portfolio.name })}
       subject={portfolio.name}
       description={`${tf("deleteWarning", { count })} ${tf("deleteRelatedNote")}`}
-      onDelete={() => deletePortfolioWithCleanup(api, router, portfolio.id)}
+      // The helper's refresh would re-render this (now deleted) depot's page as a 404 and win
+      // over the navigation to Accounts; the navigation renders fresh data on its own.
+      onDelete={() => deletePortfolioWithCleanup(api, { refresh: () => {} }, portfolio.id)}
       doneMessage={t("depotDeleted")}
       landingHref={withOrigin("/accounts", origin)}
     />

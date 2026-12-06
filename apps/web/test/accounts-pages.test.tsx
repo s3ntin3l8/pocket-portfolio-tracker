@@ -257,7 +257,6 @@ describe("Add and assign dialogs", () => {
         birthYear: 2019,
       }),
     );
-    expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(toastMock.done).toHaveBeenCalledWith("Person created");
     expect(push).toHaveBeenCalledWith("/accounts/holder/new?from=settings");
   });
