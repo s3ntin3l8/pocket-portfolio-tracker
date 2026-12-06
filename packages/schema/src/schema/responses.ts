@@ -534,6 +534,50 @@ export const yearLedgerResponseSchema = z.looseObject({
   fxMissingCurrencies: z.array(z.string()),
 });
 
+const isoDate = z.string();
+
+/** `GET /admin/jobs/runs?from=&to=` (docs/admin-jobs.md). */
+export const adminJobRunsResponseSchema = z.looseObject({
+  schedulerAvailable: z.boolean(),
+  window: z.looseObject({ from: isoDate, to: isoDate }),
+  now: isoDate,
+  jobs: z.array(
+    z.looseObject({
+      name: z.string(),
+      label: z.string(),
+      cron: z.string(),
+      timezone: z.string(),
+      nextRunAt: isoDate.nullable(),
+      missedJudgedFrom: isoDate.nullable(),
+      runs: z.array(
+        z.looseObject({
+          id: z.string(),
+          createdAt: isoDate,
+          startedAt: isoDate.nullable(),
+          finishedAt: isoDate.nullable(),
+          status: z.enum(["queued", "running", "completed", "failed", "cancelled"]),
+          trigger: z.enum(["scheduled", "manual", "other"]),
+          error: z.string().nullable(),
+        }),
+      ),
+      runsTruncated: z.boolean(),
+      hourly: z.array(
+        z.looseObject({
+          hour: isoDate,
+          count: z.number().int().nonnegative(),
+          failed: z.number().int().nonnegative(),
+        }),
+      ),
+      missed: z.array(
+        z.looseObject({ from: isoDate, to: isoDate, count: z.number().int().positive() }),
+      ),
+      late: z.boolean(),
+      lateSince: isoDate.nullable(),
+      upcoming: z.array(isoDate),
+    }),
+  ),
+});
+
 export type NetWorthResponse = z.infer<typeof netWorthResponseSchema>;
 export type NetWorthPortfolioResponse = z.infer<typeof netWorthPortfolioResponseSchema>;
 export type PortfolioSummaryResponse = z.infer<typeof portfolioSummaryResponseSchema>;
@@ -547,3 +591,4 @@ export type TaxYearSummaryEntry = z.infer<typeof taxYearSummaryEntrySchema>;
 export type TaxYearSummaryResponse = z.infer<typeof taxYearSummaryResponseSchema>;
 export type FeesResponse = z.infer<typeof feesResponseSchema>;
 export type YearLedgerResponse = z.infer<typeof yearLedgerResponseSchema>;
+export type AdminJobRunsResponse = z.infer<typeof adminJobRunsResponseSchema>;

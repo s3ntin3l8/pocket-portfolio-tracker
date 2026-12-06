@@ -13,8 +13,10 @@ import type {
   TaxYearSummaryResponse,
   FeesResponse,
   YearLedgerResponse,
+  AdminJobRunsResponse as AdminJobRunsSchemaResponse,
 } from "@portfolio/schema";
 import type {
+  AdminJobRunsResponse,
   FeesReport,
   NetWorth,
   PortfolioSummary,
@@ -38,3 +40,4 @@ export type _NetworthRows = Assignable<
 export type _TaxYearSummary = Assignable<TaxYearSummaryResponse[number], TaxYearSummaryEntry>;
 export type _Fees = Assignable<FeesResponse, FeesReport>;
 export type _YearLedger = Assignable<YearLedgerResponse, YearLedger>;
+export type _AdminJobRuns = Assignable<AdminJobRunsSchemaResponse, AdminJobRunsResponse>;

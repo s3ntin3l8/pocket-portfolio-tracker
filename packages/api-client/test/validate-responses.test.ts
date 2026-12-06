@@ -220,6 +220,20 @@ describe("validateResponses", () => {
     expect(err.body).toMatch(/^invalid_response: \/portfolios\/:id\/years — regime/);
   });
 
+  it("validates the admin job runs", async () => {
+    const body = {
+      schedulerAvailable: false,
+      window: { from: "2026-06-08T12:00:00.000Z", to: "2026-06-11T12:00:00.000Z" },
+      now: "2026-06-10T12:00:00.000Z",
+      jobs: [],
+    };
+    await expect(clientFor(body, true).getAdminJobRuns({ from: body.window.from })).resolves.toBe(
+      body,
+    );
+    const err = await rejection(clientFor({ ...body, jobs: "x" }, true).getAdminJobRuns());
+    expect(err.body).toMatch(/^invalid_response: \/admin\/jobs\/runs — jobs/);
+  });
+
   it("does nothing when validation is off (the default)", async () => {
     const bad = { not: "a networth" };
     await expect(clientFor(bad).getNetWorth()).resolves.toBe(bad);

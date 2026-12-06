@@ -358,9 +358,9 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   `<AdminGateFailure>` (DataState + retry), never "Page not found". Non-gating uses (nav item,
   settings row) may hide on failure via `loadMe()`.
 - **Response contracts live in `@portfolio/schema`** (`packages/schema/src/schema/responses.ts`):
-  `/networth`, `/portfolios/:id/summary`, both paginated transaction lists, `/networth/tax/summary` and both fees and both years routes. They mirror what
+  `/networth`, `/portfolios/:id/summary`, both paginated transaction lists, `/networth/tax/summary`, both fees and both years routes and `/admin/jobs/runs`. They mirror what
   the routes actually serialize (loose objects; money is a decimal string that may carry Decimal.js
-  exponent form). `createApiClient({ validateResponses })` checks those nine responses and throws
+  exponent form). `createApiClient({ validateResponses })` checks those ten responses and throws
   `ApiError` (502, body `invalid_response: <path> — <issues>`) on drift; the web turns it on outside
   production. API route tests `parse` real responses against the same schemas, and
   `packages/api-client/src/response-contract.type-test.ts` fails `tsc` if a schema stops being

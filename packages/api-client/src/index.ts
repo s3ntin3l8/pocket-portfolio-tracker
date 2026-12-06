@@ -30,6 +30,7 @@ import {
   taxYearSummaryResponseSchema,
   feesResponseSchema,
   yearLedgerResponseSchema,
+  adminJobRunsResponseSchema,
   portfolioSummaryResponseSchema,
   paginatedTransactionsResponseSchema,
   paginatedNetworthTransactionsResponseSchema,
@@ -197,6 +198,9 @@ export interface AdminJob {
   lastRunAt: string | null;
   /** Status of the last run, null = never run. */
   lastStatus: "completed" | "failed" | null;
+  /** Next scheduled run from the cron (UTC), null when it does not parse. Optional only for
+   *  responses that predate it. */
+  nextRunAt?: string | null;
   /** Whether this job supports a force flag that bypasses caches/stale checks. */
   supportsForce?: boolean;
   /**
@@ -225,6 +229,53 @@ export interface AdminJobsResponse {
   /** false when pg-boss is not running (PGlite / test env). */
   schedulerAvailable: boolean;
   jobs: AdminJob[];
+}
+
+/** One run of a job in GET /admin/jobs/runs (docs/admin-jobs.md). */
+export interface AdminJobRun {
+  id: string;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  status: "queued" | "running" | "completed" | "failed" | "cancelled";
+  /** `manual`: an Admin trigger; `scheduled`: matched to a cron slot; `other`: another path. */
+  trigger: "scheduled" | "manual" | "other";
+  /** Failed runs: the error message, secrets scrubbed, at most 300 characters. */
+  error: string | null;
+}
+
+/** One job's timeline in GET /admin/jobs/runs. */
+export interface AdminJobTimeline {
+  name: string;
+  label: string;
+  cron: string;
+  /** The schedule's timezone (pg-boss's, UTC unless configured). */
+  timezone: string;
+  nextRunAt: string | null;
+  /** Slots before this are not judged missed (window start, pg-boss's retention, or the
+   *  schedule's creation); null when the scheduler is unavailable. */
+  missedJudgedFrom: string | null;
+  /** Newest first, at most 50 (runs that did not complete first); the rest are in `hourly`. */
+  runs: AdminJobRun[];
+  runsTruncated: boolean;
+  /** Runs beyond the cap, per UTC hour. */
+  hourly: { hour: string; count: number; failed: number }[];
+  /** Consecutive scheduled slots with no run within their tolerance (min(interval, 15 min)). */
+  missed: { from: string; to: string; count: number }[];
+  /** The most recent due slot has no run. */
+  late: boolean;
+  lateSince: string | null;
+  /** Scheduled times after now, to the window's end (at most 50). */
+  upcoming: string[];
+}
+
+/** Response from GET /admin/jobs/runs. */
+export interface AdminJobRunsResponse {
+  schedulerAvailable: boolean;
+  /** The window actually used. */
+  window: { from: string; to: string };
+  now: string;
+  jobs: AdminJobTimeline[];
 }
 
 /** Server stats surfaced by GET /admin/stats (see #140). */
@@ -3283,6 +3334,16 @@ export function createApiClient(config: ApiClientConfig) {
 
     // Admin: background jobs panel (#105 + Slice 5).
     getAdminJobs: () => request<AdminJobsResponse>("GET", "/admin/jobs"),
+    /** Runs, missed slots and next runs per job over a window (default −48 h … +24 h, ≤ 30 days). */
+    getAdminJobRuns: (window?: { from?: string; to?: string }) => {
+      const params = new URLSearchParams();
+      if (window?.from) params.set("from", window.from);
+      if (window?.to) params.set("to", window.to);
+      const qs = params.toString();
+      return request<AdminJobRunsResponse>("GET", `/admin/jobs/runs${qs ? `?${qs}` : ""}`).then(
+        (d) => validated(adminJobRunsResponseSchema, "/admin/jobs/runs", d),
+      );
+    },
     triggerAdminJob: (name: string, opts?: { force?: boolean }) =>
       request<{ queued: boolean; name: string }>(
         "POST",
