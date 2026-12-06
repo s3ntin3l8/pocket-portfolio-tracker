@@ -156,6 +156,15 @@ Vorabpauschale tax debit), and an instrument whose currency has no rate (exclude
 Ledgers can give instruments an `isin`, holders `churchTax`, and transactions source documents
 with `taxComponents` (`sources`).
 
+### Fees and costs
+
+**Definition:** `docs/fees.md`. The `fees` ledger covers buys and sells with fees in EUR and DKK
+(each converted at its own date), a savings-plan execution booked as `savings_plan` and one as a
+plan-linked buy, a dividend with a fee, a standalone account fee, a financed gold plan whose
+admin fee and margin are paid over two years (counted on the gold instrument), and a NOK share
+with no rate (left out of the converted figures, still in `byCurrency`). Ledgers can declare
+`loans` and link legs to them (`loan`, `installmentN`), and set a transaction's `savingsPlanId`.
+
 Adding a ledger: create `ledgers/<name>.ts` exporting the `Ledger` and its expected figures,
 assert them in `golden.test.ts`, and add it to `ledgers/index.ts` so the invariant suite and
 the metamorphic relations (where it fits) run on it too.
@@ -190,6 +199,7 @@ real data and is deliberately absent. A live figure is never compared with a sto
 | `TAX_SUMMARY_POTS`           | `/networth/tax/summary` breaks the pots of `/networth/tax` down (one shared walk): per holder and year its stock pot equals `allowanceUsage.stockPot.netGainLoss` and is the stock disposals' gains − losses; its general pot equals `generalPot.netGainLoss` and is the general disposals + income + Vorabpauschale, each after Teilfreistellung. Each figure is rounded to the cent on its own, so the tolerance is half a cent per term. Abstains under the ID regime or for a holder only one route lists |
 | `TAX_SUMMARY_FOREIGN_CREDIT` | the summary's `foreignTax.credited` is `/networth/tax`'s `allowanceUsage.foreignTaxCredit`: the same rows (`foreignWithholdingRows`), the same year cap                                                                                                                                                                                                                                                                                                                                                       |
 | `TAX_SUMMARY_SPLIT`          | the summary's Abgeltungsteuer + Solidaritätszuschlag + Kirchensteuer sum to `/networth/tax`'s `estimatedTax` (an unsplit total, for a holder-specific rate, is compared as is)                                                                                                                                                                                                                                                                                                                                |
+| `FEES_TRADING_PARITY`        | `/…/fees`' `order + savingsPlan` equals the fees the transaction summary (`/…/transactions?page=1&pageSize=1`) folds into Invested and Proceeds: `(totalInvested − traded.buys) + (traded.sells − totalProceeds)`. Both read the same confirmed buys and sells and convert each at its own date (`docs/fees.md`). For the aggregate and every portfolio; abstains when either body is absent or they answer in different currencies                                                                           |
 
 The three tax rules read `/networth/tax` and `/networth/tax/summary` for the current and the
 previous tax year (the UTC year of `/networth`'s `asOf`; a return is filed for a past year). Only

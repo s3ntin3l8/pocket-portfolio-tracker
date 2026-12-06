@@ -38,6 +38,12 @@ describe.each(allLedgers.map((l) => [l.name, l] as const))(
         return res.json();
       });
       expect(checkIntegrity(bodies)).toEqual([]);
+      // The fees ledger must really compare its fees with the transaction summary.
+      if (ledger.name === "fees") {
+        expect(
+          runIntegrity(bodies).abstentions.filter((a) => a.rule === "FEES_TRADING_PARITY"),
+        ).toEqual([]);
+      }
       // A tax ledger must really compare the year summary with /networth/tax, not abstain.
       if (ledger.name.startsWith("de-tax-summary")) {
         const year = Number(ledger.asOf.slice(0, 4)) - 1;

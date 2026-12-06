@@ -28,6 +28,7 @@ export const RULE_IDS = [
   "TAX_SUMMARY_POTS",
   "TAX_SUMMARY_FOREIGN_CREDIT",
   "TAX_SUMMARY_SPLIT",
+  "FEES_TRADING_PARITY",
 ] as const;
 
 export type RuleId = (typeof RULE_IDS)[number];
@@ -141,6 +142,16 @@ export interface ParityBodies {
   income: { displayCurrency: string; lifetimeTotal: string };
   /** `/…/anomalies`. */
   anomalies: { anomalies: AnomalyBody[] };
+  /**
+   * `/…/fees` and the transaction list's summary (`/…/transactions?page=1&pageSize=1`).
+   * Optional so a hand-built body need not supply them; the collector always does.
+   */
+  fees?: {
+    currency: string;
+    total: { order: string; savingsPlan: string };
+    traded: { buys: string; sells: string };
+  };
+  txSummary?: { totalInvested: string; totalProceeds: string };
 }
 
 /** One point of a stored daily-snapshot series (`/networth/history`, `/portfolios/:id/history`). */
@@ -1039,6 +1050,40 @@ export function checkTaxSummarySplit(b: IntegrityBodies, skip?: Skip): Finding[]
 }
 
 /**
+ * The trading fees of `/…/fees` are the fees the transaction summary folds into Invested and
+ * Proceeds (docs/fees.md): both read the same confirmed buys and sells and convert each at its
+ * own date, so order + savings-plan fees = (totalInvested − traded buys) + (traded sells −
+ * totalProceeds). Abstains when either body is absent or they answer in different currencies.
+ */
+export function checkFeesTradingParity(b: IntegrityBodies, skip?: Skip): Finding[] {
+  const scoped = [
+    { scope: "networth", v: b.networth, parity: b.networthParity },
+    ...b.portfolios.map((p) => ({ scope: `portfolio:${p.id}`, v: p.summary, parity: p.parity })),
+  ];
+  return scoped.flatMap(({ scope, v, parity }) => {
+    const { fees, txSummary } = parity;
+    if (!fees || !txSummary) {
+      skip?.("FEES_TRADING_PARITY", scope, "not_available");
+      return [];
+    }
+    if (!sameCurrency(fees.currency, v.displayCurrency)) {
+      skip?.("FEES_TRADING_PARITY", scope, "currency_mismatch");
+      return [];
+    }
+    return compare(
+      "FEES_TRADING_PARITY",
+      scope,
+      "fees order + savingsPlan differ from the fees folded into the transaction summary",
+      new Decimal(txSummary.totalInvested)
+        .sub(fees.traded.buys)
+        .add(fees.traded.sells)
+        .sub(txSummary.totalProceeds),
+      new Decimal(fees.total.order).add(fees.total.savingsPlan),
+    );
+  });
+}
+
+/**
  * Keyed by `RuleId` so the compiler enforces that the ids in `RULE_IDS` and the rules that
  * actually run are the same set: a rule added here without an id (or the reverse) is a type
  * error, and `rulesRun` in the report cannot under-report.
@@ -1063,6 +1108,7 @@ export const RULES: Record<RuleId, RuleFn> = {
   TAX_SUMMARY_POTS: checkTaxSummaryPots,
   TAX_SUMMARY_FOREIGN_CREDIT: checkTaxSummaryForeignCredit,
   TAX_SUMMARY_SPLIT: checkTaxSummarySplit,
+  FEES_TRADING_PARITY: checkFeesTradingParity,
 };
 
 export interface IntegrityResult {

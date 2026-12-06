@@ -38,6 +38,7 @@ function getter(
     insights?: unknown;
     tax?: unknown;
     taxSummary?: unknown;
+    fees?: unknown;
   } = {},
 ) {
   return async (url: string): Promise<unknown> => {
@@ -48,6 +49,18 @@ function getter(
       return over.income ?? { displayCurrency: "EUR", lifetimeTotal: "0" };
     }
     if (url.endsWith("/anomalies")) return { anomalies: [] };
+    if (url.endsWith("/fees")) {
+      return (
+        over.fees ?? {
+          currency: "EUR",
+          total: { order: "0", savingsPlan: "0" },
+          traded: { buys: "0", sells: "0" },
+        }
+      );
+    }
+    if (url.endsWith("/transactions?page=1&pageSize=1")) {
+      return { rows: [], total: 0, summary: { totalInvested: "0", totalProceeds: "0" } };
+    }
     if (url.endsWith("/history?range=all")) {
       return over.history ?? [{ date: "2026-06-30", netWorth: "100", marketValue: "100" }];
     }
@@ -89,6 +102,15 @@ describe("collectBodies", () => {
     await expect(collectBodies(getter({ taxSummary: [{ holder: {} }] }))).rejects.toThrow(
       /\/networth\/tax\/summary\[0\]\.holder: expected a string "id"/,
     );
+  });
+
+  it("collects the fees and the transaction summary, and names a dropped fees field", async () => {
+    const b = await collectBodies(getter());
+    expect(b.networthParity.fees?.currency).toBe("EUR");
+    expect(b.portfolios[0]!.parity.txSummary?.totalInvested).toBe("0");
+    await expect(
+      collectBodies(getter({ fees: { currency: "EUR", total: { order: "0" }, traded: {} } })),
+    ).rejects.toThrow(/\/networth\/fees total: expected a string "savingsPlan"/);
   });
 
   it("names a missing string field and its endpoint", async () => {

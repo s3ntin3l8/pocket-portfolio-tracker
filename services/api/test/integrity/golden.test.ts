@@ -38,6 +38,7 @@ import { anomalies, anomaliesExpected } from "./ledgers/anomalies.js";
 import { metaBase, metaBaseExpected } from "./ledgers/meta-base.js";
 import { multiBase, multiBaseExpected } from "./ledgers/multi-base.js";
 import { fxCarry, fxCarryExpected, fxStale, fxStaleExpected } from "./ledgers/fx-carry.js";
+import { fees, feesExpected } from "./ledgers/fees.js";
 
 // Golden ledgers: fixed-date scenarios, hand-derived expectations (see ledger.ts). The clock is
 // frozen at each ledger's `asOf` (Date only, so PGlite/Fastify timers keep running) because route
@@ -896,5 +897,89 @@ describe("de-tax-summary-rates: church tax splits, a holder-specific rate does n
     expect(church.summary.estimatedTax).toEqual(e.church.estimatedTax);
     expect(custom.allowanceUsage.taxRate).toBe(e.custom.taxRate);
     expect(custom.summary.estimatedTax).toEqual(e.custom.estimatedTax);
+  });
+});
+
+describe("fees: costs per year, depot, instrument and currency, by kind", () => {
+  let l: LoadedLedger;
+  const e = feesExpected;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let body: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const expectKinds = (got: any, want: Record<string, string>, label: string) => {
+    for (const [k, v] of Object.entries(want)) expectDecimal(got?.[k], v, `${label}.${k}`);
+  };
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(fees.asOf) });
+    l = await loadLedger(app, sign, fees);
+    body = await get(l, "/networth/fees");
+  }, 60_000);
+
+  it("totals each kind and the amount traded, and names the missing currency", () => {
+    expect(body.currency).toBe("EUR");
+    expectKinds(body.total, e.total, "total");
+    expectKinds(body.traded, e.traded, "traded");
+    expect(body.fxMissingCurrencies).toEqual(e.fxMissingCurrencies);
+    expect(body.notIncluded).toEqual([
+      "fund_ongoing_charges",
+      "bid_ask_spread",
+      "fx_conversion_markup",
+      "costs_inside_the_price",
+    ]);
+  });
+
+  it("splits by year, with the trading cost share of the amount traded", () => {
+    expect(body.byYear.map((y: { year: number }) => y.year)).toEqual([2025, 2026]);
+    for (const [year, want] of Object.entries(e.byYear)) {
+      const got = body.byYear.find((y: { year: number }) => y.year === Number(year));
+      const { traded, tradingCostShare, ...k } = want;
+      expectKinds(got, k, `${year}`);
+      expectKinds(got.traded, traded, `${year}.traded`);
+      expectDecimal(
+        got.tradingCostShare,
+        new Decimal(tradingCostShare.numerator).div(tradingCostShare.denominator).toString(),
+        `${year}.tradingCostShare`,
+        "1e-15",
+      );
+    }
+  });
+
+  it("splits by depot, by instrument (loan legs on the financed instrument) and by currency", () => {
+    for (const [key, want] of Object.entries(e.byPortfolio)) {
+      const got = body.byPortfolio.find(
+        (p: { portfolioId: string }) => p.portfolioId === l.portfolioIds[key],
+      );
+      expectKinds(got, want, `portfolio ${key}`);
+    }
+    expect(body.byInstrument).toHaveLength(Object.keys(e.byInstrument).length);
+    for (const [key, want] of Object.entries(e.byInstrument)) {
+      const id = key === "none" ? null : l.instrumentIds[key];
+      const got = body.byInstrument.find(
+        (r: { instrumentId: string | null }) => r.instrumentId === id,
+      );
+      expectKinds(got, want, `instrument ${key}`);
+    }
+    expect(body.byCurrency.map((c: { currency: string }) => c.currency)).toEqual(
+      Object.keys(e.byCurrency),
+    );
+    for (const [ccy, { fxMissing, ...want }] of Object.entries(e.byCurrency)) {
+      const got = body.byCurrency.find((c: { currency: string }) => c.currency === ccy);
+      expect(got.fxMissing, ccy).toBe(fxMissing);
+      expectKinds(got, want, `currency ${ccy}`);
+    }
+  });
+
+  it("its trading fees are the fees folded into the transaction summary", async () => {
+    const list = await get(l, "/networth/transactions?page=1&pageSize=1");
+    expectDecimal(list.summary.totalInvested, e.summary.totalInvested, "totalInvested");
+    expectDecimal(list.summary.totalProceeds, e.summary.totalProceeds, "totalProceeds");
+  });
+
+  it("answers per portfolio in its base currency", async () => {
+    const gold = await get(l, `/portfolios/${l.portfolioIds.gold}/fees`);
+    expect(gold.currency).toBe("IDR");
+    // 200,000 + 3 × 100,000 of financing, no conversion.
+    expectDecimal(gold.total.financing, "500000", "gold financing");
+    expectDecimal(gold.traded.buys, "10000000", "gold traded");
   });
 });

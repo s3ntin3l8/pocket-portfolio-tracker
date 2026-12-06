@@ -52,6 +52,13 @@ function parity(): ParityBodies {
     trades: { displayCurrency: "EUR", totalRealized: "140" },
     income: { displayCurrency: "EUR", lifetimeTotal: "30" },
     anomalies: { anomalies: [{ code: "zero_price", transactionId: "t1" }] },
+    // Invested 1,005 on 1,000 traded and proceeds 1,196 on 1,200: 5 + 4 of order fees.
+    fees: {
+      currency: "EUR",
+      total: { order: "9", savingsPlan: "0" },
+      traded: { buys: "1000", sells: "1200" },
+    },
+    txSummary: { totalInvested: "1005", totalProceeds: "1196" },
   };
 }
 
@@ -754,6 +761,27 @@ describe("integrity rules", () => {
         scopes.map((scope) => ({ rule, scope, reason: "not_available" })),
       ),
     );
+  });
+
+  it("FEES_TRADING_PARITY: the fees report and the transaction summary disagree", () => {
+    const b = bodies();
+    b.networthParity.fees!.total.order = "10";
+    expect(rules(b)).toEqual(["FEES_TRADING_PARITY"]);
+    const c = bodies();
+    c.portfolios[0]!.parity.txSummary!.totalProceeds = "1195";
+    expect(rules(c)).toEqual(["FEES_TRADING_PARITY"]);
+  });
+
+  it("FEES_TRADING_PARITY: abstains without the bodies or in another currency", () => {
+    const b = bodies();
+    delete b.networthParity.fees;
+    b.portfolios[0]!.parity.fees!.currency = "USD";
+    const { findings, abstentions } = runIntegrity(b);
+    expect(findings).toEqual([]);
+    expect(abstentions).toEqual([
+      { rule: "FEES_TRADING_PARITY", scope: "networth", reason: "not_available" },
+      { rule: "FEES_TRADING_PARITY", scope: "portfolio:p1", reason: "currency_mismatch" },
+    ]);
   });
 
   it("checkIntegrity returns exactly the findings of runIntegrity", () => {
