@@ -420,44 +420,76 @@
       "tags": ["check", "audit"]
     },
     {
-      "name": "admin-ai",
-      "path": "/en/admin/ai",
+      "name": "admin-id",
+      "path": "/id/admin",
       "tags": ["check", "audit"]
+    },
+    {
+      "name": "admin-jobs-all",
+      "path": "/en/admin",
+      "tags": ["check", "audit"],
+      "steps": [{ "click": "role=button[name='Show all']" }],
+      "viewports": ["desktop"]
     },
     {
       "name": "admin-jobs",
       "path": "/en/admin/jobs",
-      "tags": ["check", "audit"]
+      "tags": ["check", "audit"],
+      "viewports": ["phone"]
     },
     {
-      "name": "admin-providers",
-      "path": "/en/admin/providers",
-      "tags": ["check", "audit"]
+      "name": "admin-market",
+      "path": "/en/admin/market",
+      "tags": ["check", "audit"],
+      "viewports": ["phone"]
     },
     {
-      "name": "admin-imports",
-      "path": "/en/admin/imports",
-      "tags": ["check", "audit"]
+      "name": "admin-market-reorder",
+      "path": "/en/admin/market",
+      "tags": ["check", "audit"],
+      "steps": [{ "click": "role=button[name='Reorder']" }],
+      "viewports": ["phone"]
     },
     {
-      "name": "admin-storage",
-      "path": "/en/admin/storage",
-      "tags": ["check", "audit"]
-    },
-    {
-      "name": "admin-database",
-      "path": "/en/admin/database",
-      "tags": ["check", "audit"]
-    },
-    {
-      "name": "admin-users",
-      "path": "/en/admin/users",
-      "tags": ["check", "audit"]
+      "name": "admin-ai",
+      "path": "/en/admin/ai",
+      "tags": ["check", "audit"],
+      "viewports": ["phone"]
     },
     {
       "name": "admin-ai-id",
       "path": "/id/admin/ai",
-      "tags": ["check", "audit"]
+      "tags": ["check", "audit"],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "admin-storage",
+      "path": "/en/admin/storage",
+      "tags": ["check", "audit"],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "admin-users",
+      "path": "/en/admin/users",
+      "tags": ["check", "audit"],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "admin-add-user",
+      "path": "/en/admin",
+      "tags": ["check", "audit"],
+      "steps": [
+        { "click": "role=button[name='Add user'] >> visible=true" },
+        { "waitFor": "role=dialog" }
+      ],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "admin-add-user-phone",
+      "path": "/en/admin/users",
+      "tags": ["check", "audit"],
+      "steps": [{ "click": "role=button[name='Add user']" }, { "waitFor": "role=dialog" }],
+      "viewports": ["phone"]
     },
     {
       "name": "offline",

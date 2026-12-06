@@ -89,6 +89,7 @@ export function SecretCell({
           <CredentialEditorPanel
             label={t("storageSecretKey")}
             hasCredential={hasSecret}
+            hint={secretHint}
             onSave={(apiKey) => onSet({ apiKey })}
             onClear={onClear}
             onClose={() => setEditing(false)}
