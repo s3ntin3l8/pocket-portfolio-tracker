@@ -231,7 +231,7 @@ contain amounts: keep the output local; don't paste it into issues or PRs.
 The same check is reachable from two more places, both through the typed client's
 `getIntegrityReport()` (long timeout: it values every portfolio):
 
-- **Settings › Data & connections › Data checks** runs it on demand and lists each finding with
+- **Settings › Maintenance › Data checks** runs it on demand and lists each finding with
   the rule's plain-language meaning, its scope and the API's own expected/actual/difference. A
   failed run is shown as an error, and a run that skipped data lists what was skipped instead of
   showing the green all-clear.

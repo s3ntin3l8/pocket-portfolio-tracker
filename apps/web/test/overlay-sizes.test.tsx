@@ -66,7 +66,7 @@ describe("task-tier dialogs use DialogContent's size scale", () => {
         />,
       ),
     );
-    fireEvent.click(screen.getByRole("button", { name: messages.Settings.tokensCreate }));
+    fireEvent.click(screen.getByRole("button", { name: messages.SettingsPage.tokensCreateShort }));
     await waitFor(() => expectScaleSized(screen.getByRole("dialog")));
     expect(
       within(screen.getByRole("dialog")).getAllByText(messages.Settings.tokensCreateTitle),

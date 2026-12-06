@@ -3025,7 +3025,7 @@
       "assistant_rate_limited": "You've reached the hourly limit for assistant questions. Try again later.",
       "chat_not_configured": "The assistant isn't set up on this server.",
       "invalid_request": "That message couldn't be sent. Try a shorter one or start a new chat.",
-      "attachments_disabled": "Attachments are off for this session. Turn them on in Settings › Investing and try again.",
+      "attachments_disabled": "Attachments are off for this session. Turn them on in Settings › Assistant and access and try again.",
       "attachment_unsupported": "The assistant's model can't read that file. Try a PNG, JPEG or WebP image, or a PDF with selectable text."
     },
     "history": "History",
@@ -3039,7 +3039,7 @@
     "historyDelete": "Delete: {title}",
     "historyOff": "Saving chats is off, so there is nothing to reopen yet. Turn it on to keep the text of your conversations for 90 days and reopen them here.",
     "historyEnable": "Turn on saving",
-    "historyEnableError": "Couldn't turn on saving. You can also do it in Settings → Investing.",
+    "historyEnableError": "Couldn't turn on saving. You can also do it in Settings › Assistant and access.",
     "historyFull": "This conversation is full, so new messages aren't being saved. Start a new chat to keep going.",
     "attach": "Attach a document",
     "attachedFiles": "Attached files",

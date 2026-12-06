@@ -123,7 +123,7 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
         ],
       },
       node: (
-        <SectionBox title={t("navInvesting")} lead>
+        <SectionBox key="investing" title={t("navInvesting")} lead>
           <GroupGrid cols>
             <SettingsGroup title={t("investingTaxLabel")} lead>
               <TaxCodeCards value={taxRegime} />
@@ -156,7 +156,7 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
         ],
       },
       node: (
-        <SectionBox title={t("preferences")}>
+        <SectionBox key="preferences" title={t("preferences")}>
           <GroupGrid cols>
             <SettingsGroup title={tp("displayTitle")} lead>
               <Rows>
@@ -200,7 +200,7 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
         ],
       },
       node: (
-        <SectionBox title={tp("assistantTitle")}>
+        <SectionBox key="assistant" title={tp("assistantTitle")}>
           <GroupGrid>
             <SettingsGroup title={t("assistantLabel")} lead>
               <div className="grid desk:grid-cols-2 desk:gap-x-8 max-desk:divide-y max-desk:divide-line">
@@ -228,7 +228,7 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
         ],
       },
       node: (
-        <SectionBox title={tp("maintenanceTitle")}>
+        <SectionBox key="maintenance" title={tp("maintenanceTitle")}>
           <GroupGrid>
             <IntegrityCheck lead />
             <HistoryRecheck />

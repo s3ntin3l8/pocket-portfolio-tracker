@@ -11,9 +11,9 @@ import { SettingRow } from "@/components/settings-page/parts";
 
 /**
  * Opt-in for keeping assistant conversations on the server (text only). Off by default.
- * Turning it on saves at once (toast with Undo). Turning it off deletes every stored
- * conversation, so it asks first and then confirms with "Conversations deleted" (no Undo:
- * what was deleted cannot come back).
+ * Turning it on saves at once (toast with Undo; Undo is turning it off, so it asks first).
+ * Turning it off deletes every stored conversation, so it asks first and then confirms with
+ * "Conversations deleted" (no Undo: what was deleted cannot come back).
  */
 export function AssistantHistoryToggle({ enabled }: { enabled: boolean }) {
   const t = useTranslations("Settings");
@@ -26,20 +26,23 @@ export function AssistantHistoryToggle({ enabled }: { enabled: boolean }) {
   const [confirmOff, setConfirmOff] = useState(false);
   const labelId = useId();
 
-  async function save(next: boolean, { undoable }: { undoable: boolean }) {
-    const previous = on;
+  async function save(next: boolean) {
     setBusy(true);
     setOn(next);
     try {
       await api.putPreferences({ assistantSaveHistory: next });
       setConfirmOff(false);
       router.refresh();
-      if (!next) toast.done(tp("conversationsDeleted"));
-      else if (undoable) toast.saved(() => void save(false, { undoable: false }));
-      else toast.saved();
+      if (next) {
+        // Undoing "on" is turning it off, which deletes what was stored meanwhile: it asks first.
+        toast.saved(() => setConfirmOff(true));
+      } else {
+        toast.done(tp("conversationsDeleted"));
+      }
     } catch {
-      setOn(previous);
-      toast.failed(() => void save(next, { undoable }));
+      // Back to the other value: a save only ever flips it.
+      setOn(!next);
+      toast.failed(() => void save(next));
     } finally {
       setBusy(false);
     }
@@ -52,9 +55,7 @@ export function AssistantHistoryToggle({ enabled }: { enabled: boolean }) {
           checked={on}
           disabled={busy}
           aria-labelledby={labelId}
-          onCheckedChange={(next) =>
-            next ? void save(true, { undoable: true }) : setConfirmOff(true)
-          }
+          onCheckedChange={(next) => (next ? void save(true) : setConfirmOff(true))}
         />
       </SettingRow>
       <ConfirmActionDialog
@@ -66,7 +67,7 @@ export function AssistantHistoryToggle({ enabled }: { enabled: boolean }) {
         confirmLabel={t("assistantHistoryOffConfirm")}
         variant="destructive"
         busy={busy}
-        onConfirm={() => void save(false, { undoable: false })}
+        onConfirm={() => void save(false)}
       />
     </>
   );

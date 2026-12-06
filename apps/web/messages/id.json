@@ -3025,7 +3025,7 @@
       "assistant_rate_limited": "Anda telah mencapai batas pertanyaan asisten per jam. Coba lagi nanti.",
       "chat_not_configured": "Asisten belum diatur di server ini.",
       "invalid_request": "Pesan itu tidak dapat dikirim. Coba yang lebih pendek atau mulai obrolan baru.",
-      "attachments_disabled": "Lampiran sedang nonaktif untuk sesi ini. Aktifkan di Pengaturan › Investasi, lalu coba lagi.",
+      "attachments_disabled": "Lampiran sedang nonaktif untuk sesi ini. Aktifkan di Pengaturan › Asisten dan akses, lalu coba lagi.",
       "attachment_unsupported": "Model asisten tidak dapat membaca berkas itu. Coba gambar PNG, JPEG, atau WebP, atau PDF dengan teks yang bisa dipilih."
     },
     "history": "Riwayat",
@@ -3039,7 +3039,7 @@
     "historyDelete": "Hapus: {title}",
     "historyOff": "Penyimpanan chat nonaktif, jadi belum ada yang bisa dibuka kembali. Aktifkan untuk menyimpan teks percakapan selama 90 hari dan membukanya lagi di sini.",
     "historyEnable": "Aktifkan penyimpanan",
-    "historyEnableError": "Gagal mengaktifkan penyimpanan. Anda juga bisa mengaturnya di Pengaturan → Investasi.",
+    "historyEnableError": "Gagal mengaktifkan penyimpanan. Anda juga bisa mengaturnya di Pengaturan › Asisten dan akses.",
     "historyFull": "Percakapan ini sudah penuh, sehingga pesan baru tidak disimpan. Mulai chat baru untuk melanjutkan.",
     "attach": "Lampirkan dokumen",
     "attachedFiles": "Berkas terlampir",
