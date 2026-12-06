@@ -149,6 +149,91 @@ describe("validateResponses", () => {
     expect(err2.body).toMatch(/\/networth\/transactions — rows/);
   });
 
+  it("validates /networth/tax/summary, both regimes", async () => {
+    const holder = {
+      id: "h1",
+      taxAllowanceAnnual: "1000",
+      capitalGainsTaxRate: null,
+      churchTax: false,
+      taxResidence: "DE",
+    };
+    const idEntry = {
+      regime: "ID",
+      holder,
+      year: 2025,
+      currency: "IDR",
+      summary: null,
+      summaryUnavailable: "regime_not_de",
+      fxMissingCurrencies: [],
+    };
+    await expect(clientFor([idEntry], true).getNetworthTaxSummary(2025, "h1")).resolves.toEqual([
+      idEntry,
+    ]);
+    const err = await rejection(
+      clientFor([{ ...idEntry, regime: "DE" }], true).getNetworthTaxSummary(2025),
+    );
+    expect(err.body).toMatch(/^invalid_response: \/networth\/tax\/summary — /);
+  });
+
+  it("validates both fees routes", async () => {
+    const zero = {
+      order: "0",
+      savingsPlan: "0",
+      account: "0",
+      financing: "0",
+      other: "0",
+      total: "0",
+    };
+    const fees = {
+      currency: "EUR",
+      total: zero,
+      traded: { buys: "0", sells: "0", total: "0" },
+      tradingCostShare: null,
+      byYear: [],
+      byPortfolio: [],
+      byInstrument: [],
+      byCurrency: [],
+      notIncluded: ["bid_ask_spread"],
+      fxMissingCurrencies: [],
+    };
+    await expect(clientFor(fees, true).getNetworthFees("h1")).resolves.toBe(fees);
+    const err = await rejection(
+      clientFor({ ...fees, tradingCostShare: 0.1 }, true).getPortfolioFees("p1"),
+    );
+    expect(err.body).toMatch(/^invalid_response: \/portfolios\/:id\/fees — tradingCostShare/);
+  });
+
+  it("validates both year-ledger routes", async () => {
+    const ledger = {
+      currency: "EUR",
+      regime: "DE",
+      years: [],
+      basis: { costBasisMode: "purchase_price", realizedMethod: "average", currentSettings: true },
+      fxMissingCurrencies: [],
+    };
+    await expect(clientFor(ledger, true).getNetworthYears("h1", "total_paid")).resolves.toBe(
+      ledger,
+    );
+    const err = await rejection(
+      clientFor({ ...ledger, regime: "XX" }, true).getPortfolioYears("p1"),
+    );
+    expect(err.body).toMatch(/^invalid_response: \/portfolios\/:id\/years — regime/);
+  });
+
+  it("validates the admin job runs", async () => {
+    const body = {
+      schedulerAvailable: false,
+      window: { from: "2026-06-08T12:00:00.000Z", to: "2026-06-11T12:00:00.000Z" },
+      now: "2026-06-10T12:00:00.000Z",
+      jobs: [],
+    };
+    await expect(clientFor(body, true).getAdminJobRuns({ from: body.window.from })).resolves.toBe(
+      body,
+    );
+    const err = await rejection(clientFor({ ...body, jobs: "x" }, true).getAdminJobRuns());
+    expect(err.body).toMatch(/^invalid_response: \/admin\/jobs\/runs — jobs/);
+  });
+
   it("does nothing when validation is off (the default)", async () => {
     const bad = { not: "a networth" };
     await expect(clientFor(bad).getNetWorth()).resolves.toBe(bad);

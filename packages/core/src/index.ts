@@ -57,6 +57,7 @@ export {
   liabilityBalances,
   totalLiabilities,
   financingByInstrument,
+  financingCost,
 } from "./loans.js";
 export {
   summarizeGoldPlan,
@@ -212,6 +213,23 @@ export {
   type DepotAllowanceInput,
   type DepotAllowanceUsage,
   type DepotAllowanceUsageInput,
+  walkDeYear,
+  disposalsNet,
+  taxAfterForeignCredit,
+  type DeYearWalk,
+  type DisposalTotals,
+  type InstrumentExemption,
+  deTaxYearSummary,
+  type DeTaxYearSummary,
+  type DeTaxYearSummaryInput,
+  type DeIncomeKind,
+  type DeIncomeRow,
+  type DeWithholdingRow,
+  type DeForeignRow,
+  type DeGainsLosses,
+  type DeDisposals,
+  type DeForeignTaxTotals,
+  incomeSourceCountry,
 } from "./tax.js";
 export {
   indonesianFinalTax,
@@ -308,3 +326,14 @@ export {
   isShareReceiptType,
   isTransferType,
 } from "./categorization.js";
+export {
+  feesReport,
+  feeParts,
+  FEE_KINDS,
+  FEES_NOT_INCLUDED,
+  type FeeKind,
+  type FeeTotals,
+  type FeesReport,
+  type FeesReportInput,
+  type TradedTotals,
+} from "./fees.js";

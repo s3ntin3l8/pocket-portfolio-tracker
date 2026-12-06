@@ -12,7 +12,6 @@ import { getFxRatesForDates, makeFxRateFn, type FxProvider } from "../../service
 import { getMarketData } from "../../services/market-data.js";
 import { rangeStart } from "../../services/snapshots.js";
 import {
-  aggregateValueFlows,
   xirr,
   chainIndex,
   twrFields,
@@ -34,6 +33,7 @@ import {
   excludeFxMissingInstruments,
 } from "./shared.js";
 import { withDerivationCache } from "../../lib/derivation-cache.js";
+import { loadSnapshotSeries } from "./shared/snapshot-series.js";
 import {
   getUserBenchmarkConfig,
   ensureBenchmarkPrices,
@@ -411,95 +411,23 @@ export function registerHistoryRoutes(app: FastifyInstance) {
           }));
       }
 
-      const start = rangeStart(range);
-      const conds = [inArray(portfolioSnapshots.portfolioId, pfIds)];
-      if (start) conds.push(gte(portfolioSnapshots.date, start));
-      const snapRows = await app.db
-        .select()
-        .from(portfolioSnapshots)
-        .where(and(...conds))
-        .orderBy(asc(portfolioSnapshots.date));
-
       // One per-date rate load for the snapshot currencies and the benchmark's, so both
       // convert at the same rates (#1020); cached-only for a read-scoped PAT (#1039), like
       // its benchmark prices below.
       const bmConfig = await getUserBenchmarkConfig(app.db, id, display);
-      const currencies = [...new Set([...snapRows.map((r) => r.currency), bmConfig.currency])];
-      const dates = [...new Set(snapRows.map((r) => r.date))];
-      const ratesByDate = await getFxRatesForDates(app.db, currencies, display, dates, fxProvider);
-      // Rows whose currency has no rate are left out (never 1:1, audit B2) and reported as
-      // fxMissingCurrencies. Rates carry forward/back over the whole date grid, so this
-      // drops a portfolio's whole leg consistently, never single days of it.
-      const rows = snapRows.filter((r) =>
-        fxAvailable(r.currency, display, makeFxRateFn(ratesByDate.get(r.date) ?? {}, display)),
-      );
-
-      const perPortfolio = new Map<
-        string,
-        {
-          date: string;
-          marketValue: string;
-          effectiveFlow: string;
-          netWorth: string;
-          currency: string;
-        }[]
-      >();
-      for (const r of rows) {
-        const list = perPortfolio.get(r.portfolioId) ?? [];
-        list.push(r);
-        perPortfolio.set(r.portfolioId, list);
-      }
-
-      const allFlows: { date: string; marketValue: string; effectiveFlow: string }[][] = [];
-      for (const [, pfRows] of perPortfolio) {
-        const converted = pfRows.map((r) => {
-          const fx = makeFxRateFn(ratesByDate.get(r.date) ?? {}, display);
-          return {
-            date: r.date,
-            marketValue: convert(r.marketValue ?? "0", r.currency, display, fx),
-            effectiveFlow: convert(r.effectiveFlow ?? "0", r.currency, display, fx),
-          };
-        });
-        allFlows.push(converted);
-      }
-
-      const aggregated = aggregateValueFlows(allFlows);
+      const { ratesByDate, aggregated, netWorth } = await loadSnapshotSeries(app, pfIds, display, {
+        start: rangeStart(range),
+        extraCurrencies: [bmConfig.currency],
+        fxProvider,
+      });
       const indexed = chainIndex(aggregated);
       const indexById = new Map(indexed.map((p) => [p.date, p]));
-
-      // Net worth per date follows the same rule as `marketValue` above: a portfolio with no
-      // snapshot on a date (e.g. the daily job skipped it for a missing FX rate) keeps its last
-      // known value from the day it first has one, instead of dropping out and making the chart
-      // dip by the whole portfolio (#1172). A point that carries a leg is flagged so the UI can
-      // disclose it. This covers a MISSING row only: `aggregateValueFlows` also rejects a present
-      // but implausible row and holds the last good `marketValue`, while the row's recorded
-      // `netWorth` is used as-is here. A carried leg stays at its own snapshot date's FX rate,
-      // like the carried `marketValue`.
-      const nwByDate = new Map<string, Decimal>();
-      const carriedDates = new Set<string>();
-      for (const [, pfRows] of perPortfolio) {
-        const own = new Map<string, Decimal>();
-        for (const r of pfRows) {
-          const fx = makeFxRateFn(ratesByDate.get(r.date) ?? {}, display);
-          own.set(
-            r.date,
-            (own.get(r.date) ?? new Decimal(0)).add(convert(r.netWorth, r.currency, display, fx)),
-          );
-        }
-        let last: Decimal | null = null;
-        for (const p of aggregated) {
-          const nw = own.get(p.date);
-          if (nw !== undefined) last = nw;
-          else if (last !== null) carriedDates.add(p.date);
-          const v = nw ?? last;
-          if (v !== null) nwByDate.set(p.date, (nwByDate.get(p.date) ?? new Decimal(0)).add(v));
-        }
-      }
+      const nwByDate = new Map(netWorth.map((p) => [p.date, p]));
 
       const result = aggregated.map((p) => ({
         date: p.date,
-        netWorth: (nwByDate.get(p.date) ?? new Decimal(0)).toFixed(),
-        ...(carriedDates.has(p.date) ? { netWorthCarried: true } : {}),
+        netWorth: nwByDate.get(p.date)!.netWorth,
+        ...(nwByDate.get(p.date)!.carried ? { netWorthCarried: true } : {}),
         marketValue: p.marketValue,
         // No TWR point for the date → no index and no percentage (audit R4-E5). The
         // fields are left off rather than carrying a fabricated "100"/"0".

@@ -125,50 +125,11 @@ export function registerContributionsRoutes(app: FastifyInstance) {
         networthContributionsCache,
         cacheKey(id, display, holderId ?? "", costBasisMode ?? ""),
         async () => {
-          const perPortfolioLoad = await mapPool(
+          const { summaries, loaded, perPortfolio } = await networthContributionStats(
+            app,
             pfs,
-            PORTFOLIO_VALUATION_CONCURRENCY,
-            async (p) => {
-              const { coreTxns, summary, corporateActions } = await loadValuation(
-                app,
-                p.id,
-                display,
-                costBasisMode,
-                p.cashCounted,
-              );
-              return {
-                summary,
-                corporateActions,
-                // Same instruments out of the flows as out of the value (audit B2).
-                txns: excludeFxMissingInstruments(coreTxns, summary),
-                boundary: p.cashCounted ? ("inside" as const) : ("outside" as const),
-              };
-            },
-          );
-          const summaries: PortfolioSummary[] = perPortfolioLoad.map((r) => r.summary);
-          const loaded: {
-            txns: CoreTransaction[];
-            boundary: "inside" | "outside";
-            corporateActions: CorporateAction[];
-          }[] = perPortfolioLoad.map((r) => ({
-            txns: r.txns,
-            boundary: r.boundary,
-            corporateActions: r.corporateActions,
-          }));
-          const allTxns: CoreTransaction[] = perPortfolioLoad.flatMap((r) => r.txns);
-          const fx = makeFxRateFn(
-            await getFxRates(app.db, [...new Set(allTxns.map((t) => t.currency))], display),
             display,
-          );
-          // Exclude rows with no FX rate (audit B2) — reported as fxMissingCurrencies.
-          const perPortfolio = loaded.map(({ txns, boundary, corporateActions }) =>
-            contributionStats({
-              txns: partitionConvertible(txns, display, fx).convertible,
-              displayCurrency: display,
-              fx,
-              boundary,
-              corporateActions,
-            }),
+            costBasisMode,
           );
           const flowsByPortfolio = await mapPool(
             loaded,
@@ -193,4 +154,63 @@ export function registerContributionsRoutes(app: FastifyInstance) {
       return result;
     },
   );
+}
+
+/**
+ * The per-portfolio contribution stats behind `/networth/contributions`, each portfolio under its
+ * own boundary, rows without an FX rate excluded (audit B2). `mergeContributionStats` of
+ * `perPortfolio` is the route's `series`/totals; the year ledger reads the same.
+ */
+export async function networthContributionStats(
+  app: FastifyInstance,
+  pfs: { id: string; cashCounted: boolean }[],
+  display: string,
+  costBasisMode: Awaited<ReturnType<typeof resolveCostBasisMode>>,
+) {
+  const perPortfolioLoad = await mapPool(pfs, PORTFOLIO_VALUATION_CONCURRENCY, async (p) => {
+    const { coreTxns, summary, corporateActions } = await loadValuation(
+      app,
+      p.id,
+      display,
+      costBasisMode,
+      p.cashCounted,
+    );
+    return {
+      summary,
+      corporateActions,
+      // Same instruments out of the flows as out of the value (audit B2).
+      txns: excludeFxMissingInstruments(coreTxns, summary),
+      boundary: p.cashCounted ? ("inside" as const) : ("outside" as const),
+      rawTxns: coreTxns,
+    };
+  });
+  const summaries: PortfolioSummary[] = perPortfolioLoad.map((r) => r.summary);
+  const loaded: {
+    txns: CoreTransaction[];
+    boundary: "inside" | "outside";
+    corporateActions: CorporateAction[];
+  }[] = perPortfolioLoad.map((r) => ({
+    txns: r.txns,
+    boundary: r.boundary,
+    corporateActions: r.corporateActions,
+  }));
+  const allTxns: CoreTransaction[] = perPortfolioLoad.flatMap((r) => r.txns);
+  const fx = makeFxRateFn(
+    await getFxRates(app.db, [...new Set(allTxns.map((t) => t.currency))], display),
+    display,
+  );
+  // Exclude rows with no FX rate (audit B2) — reported as fxMissingCurrencies.
+  const perPortfolio = loaded.map(({ txns, boundary, corporateActions }) =>
+    contributionStats({
+      txns: partitionConvertible(txns, display, fx).convertible,
+      displayCurrency: display,
+      fx,
+      boundary,
+      corporateActions,
+    }),
+  );
+  // Every confirmed transaction in scope, before the FX-missing exclusion (it depends on today's
+  // rate): what "the first transaction" means for a caller like the year ledger.
+  const confirmedTxns = perPortfolioLoad.flatMap((r) => r.rawTxns);
+  return { summaries, loaded, perPortfolio, allTxns: confirmedTxns };
 }

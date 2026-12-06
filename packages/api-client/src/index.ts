@@ -27,6 +27,10 @@ import type {
 
 import {
   netWorthResponseSchema,
+  taxYearSummaryResponseSchema,
+  feesResponseSchema,
+  yearLedgerResponseSchema,
+  adminJobRunsResponseSchema,
   portfolioSummaryResponseSchema,
   paginatedTransactionsResponseSchema,
   paginatedNetworthTransactionsResponseSchema,
@@ -194,6 +198,9 @@ export interface AdminJob {
   lastRunAt: string | null;
   /** Status of the last run, null = never run. */
   lastStatus: "completed" | "failed" | null;
+  /** Next scheduled run from the cron (UTC), null when it does not parse. Optional only for
+   *  responses that predate it. */
+  nextRunAt?: string | null;
   /** Whether this job supports a force flag that bypasses caches/stale checks. */
   supportsForce?: boolean;
   /**
@@ -222,6 +229,53 @@ export interface AdminJobsResponse {
   /** false when pg-boss is not running (PGlite / test env). */
   schedulerAvailable: boolean;
   jobs: AdminJob[];
+}
+
+/** One run of a job in GET /admin/jobs/runs (docs/admin-jobs.md). */
+export interface AdminJobRun {
+  id: string;
+  createdAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  status: "queued" | "running" | "completed" | "failed" | "cancelled";
+  /** `manual`: an Admin trigger; `scheduled`: matched to a cron slot; `other`: another path. */
+  trigger: "scheduled" | "manual" | "other";
+  /** Failed runs: the error message, secrets scrubbed, at most 300 characters. */
+  error: string | null;
+}
+
+/** One job's timeline in GET /admin/jobs/runs. */
+export interface AdminJobTimeline {
+  name: string;
+  label: string;
+  cron: string;
+  /** The schedule's timezone (pg-boss's, UTC unless configured). */
+  timezone: string;
+  nextRunAt: string | null;
+  /** Slots before this are not judged missed (window start, pg-boss's retention, or the
+   *  schedule's creation); null when the scheduler is unavailable. */
+  missedJudgedFrom: string | null;
+  /** Newest first, at most 50 (runs that did not complete first); the rest are in `hourly`. */
+  runs: AdminJobRun[];
+  runsTruncated: boolean;
+  /** Runs beyond the cap, per UTC hour. */
+  hourly: { hour: string; count: number; failed: number }[];
+  /** Consecutive scheduled slots with no run within their tolerance (min(interval, 15 min)). */
+  missed: { from: string; to: string; count: number }[];
+  /** The most recent due slot has no run. */
+  late: boolean;
+  lateSince: string | null;
+  /** Scheduled times after now, to the window's end (at most 50). */
+  upcoming: string[];
+}
+
+/** Response from GET /admin/jobs/runs. */
+export interface AdminJobRunsResponse {
+  schedulerAvailable: boolean;
+  /** The window actually used. */
+  window: { from: string; to: string };
+  now: string;
+  jobs: AdminJobTimeline[];
 }
 
 /** Server stats surfaced by GET /admin/stats (see #140). */
@@ -714,6 +768,254 @@ export interface TaxSummaryHolder {
   tfRatesByInstrument?: Record<string, string>;
   /** Indonesian final-tax breakdown (ID-only). Omitted under DE. */
   indonesianFinalTax?: IndonesianFinalTax;
+}
+
+/** Gains and losses of one pot's disposals: a sale (its FIFO legs summed) is either a gain
+ *  or a loss. `losses` is a positive magnitude; `net = gains − losses`. Decimal strings. */
+export interface TaxGainsLosses {
+  gains: string;
+  losses: string;
+  net: string;
+}
+
+/** Foreign withholding totals (§32d Abs. 5 EStG), decimal strings. */
+export interface ForeignTaxTotals {
+  withheld: string;
+  /** After the 25% cap per income row, before the year cap. */
+  creditableBeforeCap: string;
+  /** Applied against the German tax: `allowanceUsage.foreignTaxCredit`. */
+  credited: string;
+  /** `withheld − credited`. */
+  notCreditable: string;
+}
+
+/**
+ * The German figures for one holder's tax year (docs/tax.md "Year summary"). Every amount is a
+ * decimal string in `currency` (the display currency, not necessarily EUR), rounded to the cent.
+ */
+export interface TaxYearSummary {
+  year: number;
+  currency: string;
+  /** Honest limits: settings and Teilfreistellung rates as of today, FX at today's rate. */
+  basis: {
+    holderSettings: "current";
+    partialExemptionRates: "current";
+    fxRate: "today";
+  };
+  disposals: {
+    /** Aktien (shares). */
+    stock: { gross: TaxGainsLosses; afterPartialExemption: TaxGainsLosses };
+    /** Funds, bonds and everything else in the general pot. */
+    general: { gross: TaxGainsLosses; afterPartialExemption: TaxGainsLosses };
+  };
+  /** Teilfreistellung as amounts: what was exempted, signed (a loss's exempt part is negative). */
+  partialExemption: {
+    total: string;
+    byInstrument: {
+      instrumentId: string;
+      rate: string;
+      disposals: string;
+      income: string;
+      vorabpauschale: string;
+      total: string;
+    }[];
+  };
+  /** Gross income by kind (net received + withholding); a fund's dividend is a distribution. */
+  income: {
+    dividends: string;
+    distributions: string;
+    interest: string;
+    coupons: string;
+    totalGross: string;
+    totalAfterPartialExemption: string;
+  };
+  vorabpauschale: {
+    /** Booked by the broker. */
+    booked: string;
+    /** Estimated from year-start and year-end prices (no broker figure). */
+    estimated: string;
+    /** Disposal credit for units sold. */
+    credited: string;
+    net: string;
+    netAfterPartialExemption: string;
+  };
+  /** The pots `allowanceUsage` nets: `net` equals its `netGainLoss`. */
+  pots: {
+    stock: { net: string; carryForwardApplied: string; used: string };
+    general: { net: string; carryForwardApplied: string; used: string };
+  };
+  /** Tax withheld in the year: itemised where a source document has it, else not itemised. */
+  withheld: {
+    kapitalertragsteuer: string;
+    solidaritaetszuschlag: string;
+    kirchensteuer: string;
+    quellensteuer: string;
+    notItemised: string;
+    total: string;
+    /** How many transactions withheld tax with / without a breakdown. */
+    transactions: { itemised: number; notItemised: number };
+  };
+  foreignTax: ForeignTaxTotals & {
+    /** Per source country (ISO alpha-2); `country: null` is the unknown bucket, last. */
+    byCountry: (ForeignTaxTotals & { country: string | null })[];
+  };
+  /** `allowanceUsage.estimatedTax` split into its parts; null parts with a reason when the
+   *  holder entered their own rate. */
+  estimatedTax: {
+    total: string;
+    abgeltungsteuer: string | null;
+    solidaritaetszuschlag: string | null;
+    kirchensteuer: string | null;
+    split: "statutory" | "church_tax" | null;
+    splitUnavailable: "custom_rate" | null;
+  };
+  withheldVsEstimated: {
+    germanTaxWithheld: string;
+    estimatedTax: string;
+    /** `estimatedTax − germanTaxWithheld`. */
+    difference: string;
+    /** True when unsplit withheld tax (no breakdown) is counted as German tax. */
+    includesNotItemised: boolean;
+  };
+  /** The figures a filer needs, named by meaning (Anlage KAP mapping in docs/tax.md). */
+  filing: {
+    capitalIncome: string;
+    stockGains: string;
+    lossesExcludingStocks: string;
+    stockLosses: string;
+    allowanceUsed: string;
+    kapitalertragsteuer: string;
+    solidaritaetszuschlag: string;
+    kirchensteuer: string;
+    foreignTaxCreditable: string;
+  };
+}
+
+/** A holder on the year summary: id and tax settings only (no name). */
+export interface TaxYearSummaryHolder {
+  id: string;
+  taxAllowanceAnnual: string | null;
+  capitalGainsTaxRate: string | null;
+  churchTax: boolean | null;
+  taxResidence: string | null;
+}
+
+/** One holder's entry in GET /networth/tax/summary. */
+export type TaxYearSummaryEntry =
+  | {
+      regime: "DE";
+      holder: TaxYearSummaryHolder;
+      year: number;
+      currency: string;
+      /** Identical to GET /networth/tax's. */
+      allowanceUsage: Pick<
+        AllowanceUsage,
+        | "usedYtd"
+        | "remaining"
+        | "allowanceAnnual"
+        | "taxableExcess"
+        | "foreignTaxCredit"
+        | "estimatedTax"
+        | "taxRate"
+        | "currency"
+      > &
+        Partial<AllowanceUsage>;
+      carryForwardApplied: boolean;
+      distribution: TaxDistribution;
+      summary: TaxYearSummary;
+      fxMissingCurrencies: string[];
+    }
+  | {
+      regime: "ID";
+      holder: TaxYearSummaryHolder;
+      year: number;
+      currency: string;
+      summary: null;
+      summaryUnavailable: "regime_not_de";
+      fxMissingCurrencies: string[];
+    };
+
+/** Costs of one kind (docs/fees.md), decimal strings. Tax is not a cost here. */
+export interface FeeTotals {
+  /** Fees on buys and sells. */
+  order: string;
+  /** Fees on savings-plan executions (`savings_plan` rows, or buys linked to a plan). */
+  savingsPlan: string;
+  /** Standalone `fee` rows that are not loan legs (custody, account). */
+  account: string;
+  /** Loan financing: admin/discount fee legs and the margin in each repayment. */
+  financing: string;
+  /** Fees booked on any other row (a dividend, a deposit, a transfer). */
+  other: string;
+  total: string;
+}
+
+export interface TradedTotals {
+  buys: string;
+  sells: string;
+  total: string;
+}
+
+/** Response from GET /networth/fees and GET /portfolios/:id/fees. */
+export interface FeesReport {
+  /** Currency of every amount except `byCurrency`'s. */
+  currency: string;
+  total: FeeTotals;
+  /** Gross amount traded (quantity × price, fees excluded). */
+  traded: TradedTotals;
+  /** (order + savingsPlan) ÷ traded.total, a fraction; null when nothing was traded. */
+  tradingCostShare: string | null;
+  byYear: (FeeTotals & { year: number; traded: TradedTotals; tradingCostShare: string | null })[];
+  byPortfolio: (FeeTotals & { portfolioId: string })[];
+  /** A loan's legs count on the instrument it financed; null = no instrument (account fees). */
+  byInstrument: (FeeTotals & { instrumentId: string | null })[];
+  /** The same costs in each transaction currency, unconverted; `fxMissing` = left out (partly)
+   *  of the converted figures for lack of a rate. */
+  byCurrency: (FeeTotals & { currency: string; fxMissing: boolean })[];
+  /** Costs transactions cannot show, never estimated. */
+  notIncluded: (
+    "fund_ongoing_charges" | "bid_ask_spread" | "fx_conversion_markup" | "costs_inside_the_price"
+  )[];
+  fxMissingCurrencies: string[];
+}
+
+/** One calendar year of GET /networth/years (docs/years.md). Money is a decimal string in the
+ *  ledger's `currency`; each figure is the one its own endpoint reports for that year. */
+export interface YearLedgerRow {
+  year: number;
+  /** The current calendar year: every figure is year to date. */
+  ytd: boolean;
+  /** Σ of `/contributions`' monthly `series` in the year. */
+  netContributed: string;
+  /** `/income`'s `byYear`: net received, the tax withheld and debited, their sum, payments. */
+  income: { net: string; taxWithheld: string; gross: string; payments: number };
+  /** `/trades`' `realizedByYear` (average cost, the resolved cost-basis mode). */
+  realizedGains: string;
+  /** `/fees`' `byYear` (all zero in a year without costs). */
+  fees: FeeTotals;
+  tax: {
+    /** The regime's own estimate for the year (DE: Σ holders' `estimatedTax`; ID: Σ holders'
+     *  `indonesianFinalTax.estimatedTax`); null with `unavailable`. */
+    estimated: string | null;
+    unavailable: "no_tax_allowance" | "holder_level" | null;
+    /** Some portfolios in scope are outside every holder the tax covers. */
+    partial: boolean;
+  };
+  /** The last `/history?range=all` point of the year, with its date; null without snapshots. */
+  netWorthYearEnd: { value: string; date: string } | null;
+  /** `/insights`' `yearlyReturns` portfolio TWR and XIRR (fractions); null when not measured. */
+  twr: string | null;
+  xirr: string | null;
+}
+
+/** Response from GET /networth/years and GET /portfolios/:id/years. */
+export interface YearLedger {
+  currency: string;
+  regime: "DE" | "ID";
+  /** One row per calendar year from the first transaction to today, oldest first. */
+  years: YearLedgerRow[];
+  basis: { costBasisMode: string; realizedMethod: "average"; currentSettings: true };
+  fxMissingCurrencies: string[];
 }
 
 export interface Portfolio {
@@ -1760,8 +2062,12 @@ export interface IncomeEvent {
 
 export interface YearIncome {
   year: string;
+  /** Net received, after fees and withholding. */
   total: string;
   paymentCount: number;
+  /** Withholding on the year's payments plus its tax debits (Vorabpauschale): `total +
+   *  taxWithheld` is the income before tax. Optional only for responses that predate it. */
+  taxWithheld?: string;
 }
 export interface MonthIncome {
   month: string; // YYYY-MM
@@ -3048,6 +3354,16 @@ export function createApiClient(config: ApiClientConfig) {
 
     // Admin: background jobs panel (#105 + Slice 5).
     getAdminJobs: () => request<AdminJobsResponse>("GET", "/admin/jobs"),
+    /** Runs, missed slots and next runs per job over a window (default −48 h … +24 h, ≤ 30 days). */
+    getAdminJobRuns: (window?: { from?: string; to?: string }) => {
+      const params = new URLSearchParams();
+      if (window?.from) params.set("from", window.from);
+      if (window?.to) params.set("to", window.to);
+      const qs = params.toString();
+      return request<AdminJobRunsResponse>("GET", `/admin/jobs/runs${qs ? `?${qs}` : ""}`).then(
+        (d) => validated(adminJobRunsResponseSchema, "/admin/jobs/runs", d),
+      );
+    },
     triggerAdminJob: (name: string, opts?: { force?: boolean }) =>
       request<{ queued: boolean; name: string }>(
         "POST",
@@ -3708,6 +4024,37 @@ export function createApiClient(config: ApiClientConfig) {
       );
     },
 
+    /** One row per calendar year across all portfolios (or one holder's), docs/years.md. */
+    getNetworthYears: (holderId?: string, costBasis?: "purchase_price" | "total_paid") => {
+      const params = new URLSearchParams();
+      if (holderId) params.set("holderId", holderId);
+      if (costBasis) params.set("costBasis", costBasis);
+      const qs = params.toString();
+      return request<YearLedger>("GET", `/networth/years${qs ? `?${qs}` : ""}`).then((d) =>
+        validated(yearLedgerResponseSchema, "/networth/years", d),
+      );
+    },
+
+    /** The same for one portfolio, in its base currency (tax is a holder figure). */
+    getPortfolioYears: (portfolioId: string, costBasis?: "purchase_price" | "total_paid") =>
+      request<YearLedger>(
+        "GET",
+        `/portfolios/${portfolioId}/years${costBasis ? `?costBasis=${costBasis}` : ""}`,
+      ).then((d) => validated(yearLedgerResponseSchema, "/portfolios/:id/years", d)),
+
+    /** Costs across all portfolios (or one holder's), in the display currency (docs/fees.md). */
+    getNetworthFees: (holderId?: string) =>
+      request<FeesReport>(
+        "GET",
+        `/networth/fees${holderId ? `?holderId=${encodeURIComponent(holderId)}` : ""}`,
+      ).then((d) => validated(feesResponseSchema, "/networth/fees", d)),
+
+    /** Costs of one portfolio, in its base currency (docs/fees.md). */
+    getPortfolioFees: (portfolioId: string) =>
+      request<FeesReport>("GET", `/portfolios/${portfolioId}/fees`).then((d) =>
+        validated(feesResponseSchema, "/portfolios/:id/fees", d),
+      ),
+
     /**
      * Aggregated German tax summary across all of the user's portfolios, grouped by
      * holder. Only holders where at least one portfolio has a `taxAllowanceAnnual` (FSA
@@ -3721,6 +4068,23 @@ export function createApiClient(config: ApiClientConfig) {
       if (holderId !== undefined) params.set("holderId", holderId);
       const qs = params.toString();
       return request<TaxSummaryHolder[]>("GET", `/networth/tax${qs ? `?${qs}` : ""}`);
+    },
+
+    /**
+     * The German figures for each holder's tax year (docs/tax.md "Year summary"): gains and
+     * losses per pot, Teilfreistellung amounts, income by kind, tax withheld, foreign tax by
+     * country and the estimated tax split, next to the same allowance usage and FSA
+     * distribution as GET /networth/tax. Optionally one holder.
+     */
+    getNetworthTaxSummary: (year?: number, holderId?: string) => {
+      const params = new URLSearchParams();
+      if (year !== undefined) params.set("year", String(year));
+      if (holderId !== undefined) params.set("holderId", holderId);
+      const qs = params.toString();
+      return request<TaxYearSummaryEntry[]>(
+        "GET",
+        `/networth/tax/summary${qs ? `?${qs}` : ""}`,
+      ).then((d) => validated(taxYearSummaryResponseSchema, "/networth/tax/summary", d));
     },
 
     // `force` re-imports a file the server would otherwise dedup against an earlier import
@@ -3873,6 +4237,36 @@ export function createApiClient(config: ApiClientConfig) {
      */
     exportPortfolioDocuments: (portfolioId: string) =>
       requestBlob("GET", `/portfolios/${portfolioId}/documents/export`),
+
+    /**
+     * Every transaction the list shows for these filters, as a CSV file (docs/transactions-export.md):
+     * one portfolio, or all portfolios when `portfolioId` is omitted. UTF-8 with a BOM,
+     * RFC 4180 quoting, formula-guarded cells. Returns a Blob (text/csv) ready to save.
+     */
+    exportTransactionsCsv: (
+      filters: {
+        portfolioId?: string;
+        type?: string;
+        year?: string;
+        q?: string;
+        instrumentId?: string;
+        ids?: string[];
+        status?: "draft";
+      } = {},
+    ) => {
+      const params = new URLSearchParams();
+      if (filters.type) params.set("type", filters.type);
+      if (filters.year) params.set("year", filters.year);
+      if (filters.q) params.set("q", filters.q);
+      if (filters.instrumentId) params.set("instrumentId", filters.instrumentId);
+      if (filters.ids?.length) params.set("ids", filters.ids.join(","));
+      if (filters.status) params.set("status", filters.status);
+      const qs = params.toString();
+      const base = filters.portfolioId
+        ? `/portfolios/${filters.portfolioId}/transactions/export`
+        : "/networth/transactions/export";
+      return requestBlob("GET", `${base}${qs ? `?${qs}` : ""}`);
+    },
 
     // --- Tax-reports inbox: account-level documents (TR postbox fetch + user uploads) that
     // don't belong to any single transaction — see storage/inbox.ts on the API side. -------

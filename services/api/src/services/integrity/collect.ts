@@ -9,7 +9,11 @@ import type {
   NetWorthBody,
   NetWorthPortfolioBody,
   ParityBodies,
+  TaxEntryBody,
+  TaxSummaryEntryBody,
+  TaxYearBodies,
   ValuationBody,
+  YearsBody,
 } from "./rules.js";
 
 const REQUIRED_STRINGS = [
@@ -158,6 +162,62 @@ function asInsights(body: unknown): InsightsBody {
   return b as unknown as InsightsBody;
 }
 
+/** An array response whose entries each carry a `holder.id` (the tax routes). */
+function asHolderEntries(body: unknown, what: string): { holder: { id: string } }[] {
+  if (!Array.isArray(body)) {
+    throw new Error(`${what}: expected an array, got ${JSON.stringify(body)}`);
+  }
+  for (const [i, e] of body.entries()) {
+    needStrings((e as { holder?: unknown } | null)?.holder, ["id"], `${what}[${i}].holder`);
+  }
+  return body as { holder: { id: string } }[];
+}
+
+/**
+ * `/networth/tax` and `/networth/tax/summary` for the current and the previous tax year (UTC
+ * year of `asOf`): a past year is the one a return is filed for. Only the aggregate routes:
+ * `/portfolios/:id/tax` answers 422 for a depot without an FSA allocation.
+ */
+async function collectTax(
+  get: (url: string) => Promise<unknown>,
+  asOf: string,
+): Promise<TaxYearBodies[]> {
+  const current = Number(asOf.slice(0, 4));
+  const out: TaxYearBodies[] = [];
+  for (const year of [current, current - 1]) {
+    const tax = asHolderEntries(await get(`/networth/tax?year=${year}`), "/networth/tax");
+    const summary = asHolderEntries(
+      await get(`/networth/tax/summary?year=${year}`),
+      "/networth/tax/summary",
+    );
+    out.push({
+      year,
+      tax: tax as TaxEntryBody[],
+      summary: summary as TaxSummaryEntryBody[],
+    });
+  }
+  return out;
+}
+
+/** `/networth/years`: the fields the year rules read, named on drift. */
+function asYears(body: unknown): YearsBody {
+  const b = body as { years?: unknown } | null;
+  const { currency } = needStrings(b, ["currency"], "/networth/years");
+  if (!Array.isArray(b?.years)) {
+    throw new Error(`/networth/years: expected a "years" array, got ${JSON.stringify(b?.years)}`);
+  }
+  for (const [i, r] of (b.years as unknown[]).entries()) {
+    const what = `/networth/years years[${i}]`;
+    needStrings(r, ["netContributed"], what);
+    needStrings((r as { income?: unknown }).income, ["net"], `${what}.income`);
+    needStrings((r as { fees?: unknown }).fees, ["total"], `${what}.fees`);
+    if (typeof (r as { year?: unknown }).year !== "number") {
+      throw new Error(`${what}: expected a number "year"`);
+    }
+  }
+  return { currency, years: b.years as YearsBody["years"] };
+}
+
 /** The parity endpoints for one scope: `base` is `/networth` or `/portfolios/:id`. */
 async function collectParity(
   get: (url: string) => Promise<unknown>,
@@ -182,7 +242,32 @@ async function collectParity(
     ["displayCurrency", "lifetimeTotal"],
     `${base}/income`,
   );
-  return { contributions, trades, income, anomalies: anomaliesBody as ParityBodies["anomalies"] };
+  const feesBody = (await get(`${base}/fees`)) as { total?: unknown; traded?: unknown } | null;
+  const fees = {
+    currency: needStrings(feesBody, ["currency"], `${base}/fees`).currency,
+    total: needStrings(feesBody?.total, ["order", "savingsPlan", "total"], `${base}/fees total`),
+    traded: needStrings(feesBody?.traded, ["buys", "sells"], `${base}/fees traded`),
+  };
+  const list = (await get(`${base}/transactions?page=1&pageSize=1`)) as {
+    summary?: unknown;
+  } | null;
+  // An account with no portfolios answers the list without a summary: nothing to compare.
+  const txSummary =
+    list?.summary === undefined
+      ? undefined
+      : needStrings(
+          list.summary,
+          ["totalInvested", "totalProceeds"],
+          `${base}/transactions summary`,
+        );
+  return {
+    contributions,
+    trades,
+    income,
+    anomalies: anomaliesBody as ParityBodies["anomalies"],
+    fees,
+    txSummary,
+  };
 }
 
 /**
@@ -250,9 +335,13 @@ export async function collectBodies(
     : null;
   // The aggregate only: every per-portfolio /insights would re-chain that portfolio's index.
   const insights = asInsights(await get("/insights?range=all"));
+  const tax = await collectTax(get, networth.asOf);
+  const years = asYears(await get("/networth/years"));
   return {
     networth,
     insights,
+    tax,
+    years,
     networthParity,
     networthHistory,
     portfolios: portfolios.map((p, i) => ({ ...p, history: histories ? histories[i]! : null })),

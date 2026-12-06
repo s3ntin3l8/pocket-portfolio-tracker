@@ -159,7 +159,11 @@ not estimated from the Indonesian resident rates.
 
 - A source breakdown (`transaction_sources.taxComponents`) credits only `quellensteuer`.
   Kapitalertragsteuer, Solidaritätszuschlag and Kirchensteuer stay German tax already
-  withheld.
+  withheld. **One breakdown per transaction** (`loadItemisedTaxes`): a transaction enriched from
+  two documents (a CSV and a PDF of the same dividend) carries the same taxes twice, so the
+  source that itemises the most of the four taxes wins (a tie goes to the earliest) instead of
+  their sum. A source that itemises none of the four (only `stueckzinsen`, which is accrued
+  interest, not a tax) is no breakdown.
 - With no breakdown, `transactions.tax` is credited only when the row is Indonesian income:
   `domestic_dividend`, `bond_interest` or `deposit_interest`. A German share's tax is not
   a credit. A row with no recorded withholding is not given 10% or 20%.
@@ -170,6 +174,9 @@ not estimated from the Indonesian resident rates.
   the credit and floored at zero; that rate is not split back into its parts.
 - The 0.1% IDX sales levy, the crypto sales tax and the bond-discount tax are taxes on a
   sale, not on the income, and are not credits.
+- The rows are the same transactions, converted with the same rate map, as the trade log the
+  allowance is netted from: an instrument the trade log drops for a missing FX rate
+  (`partitionConvertible`) has no credit either.
 
 `allowanceUsage.foreignTaxCredit` is what was applied. `allowanceUsage.estimatedTax` is the
 tax after it. Both are in the trade log's currency.
@@ -340,7 +347,73 @@ coupons), falling back to the realized `remaining` otherwise.
   suggestions + FSA distribution, with every sibling depot's usage (`holderDistribution.depots`).
 - `GET /networth/tax` — aggregated across all of a holder's portfolios (or filtered by
   `holderId`), merging trade logs with `mergeTradeLogs()` before computing usage.
+- `GET /networth/tax/summary` — the same holders, with the year summary below.
 - `/tax` page in the web app renders both, including the FSA over-allocation warning.
+
+### Year summary (`GET /networth/tax/summary`)
+
+The figures for one holder's German tax year, for a printable "figures for your tax return" page
+and a withheld-tax report: `?year=&holderId=`, one entry per holder (the same holders as
+`/networth/tax`). Each entry carries the same `allowanceUsage` and `distribution` as
+`/networth/tax` plus a `summary` (schema: `taxYearSummaryResponseSchema` in
+`packages/schema/src/schema/responses.ts`), so the page needs one request. No holder name, no
+harvest suggestions. Under the ID regime each entry has `summary: null` and
+`summaryUnavailable: "regime_not_de"`.
+
+It is a sibling route, not a block on `/networth/tax`, because it reads every source document of
+the year and returns per-instrument and per-country rows that the Tax page does not need. The
+MCP `get_tax_summary` tool also passes `/networth/tax` through unchanged, and that response
+should stay small.
+
+**One walk.** `deTaxYearSummary` (`packages/core/src/tax/year-summary.ts`) and `allowanceUsageYTD`
+share `walkDeYear`, so the summary's pots are by construction the pots the allowance is netted
+from. The per-transaction rows (income by kind, tax withheld, foreign tax) come from
+`tax-helpers.ts` (`deIncomeRows`, `deWithholdingRows`, `foreignWithholdingRows`) and read the
+same convertible transactions with the same valuation rate map as the trade log. Every amount is
+in the entry's `currency` (the display currency, not necessarily EUR), rounded to the cent.
+
+| Field                          | Definition                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `disposals.stock` / `.general` | Per pot (as in "Two-pot loss netting"; gold and crypto in neither), the year's sales. A **sale** is all legs of one sell date of one holding episode summed: a FIFO sale consuming a cheap and a dear lot is one gain or one loss, never both. `gains`, `losses` (a positive magnitude) and `net = gains − losses`, `gross` and `afterPartialExemption`.                                                                                                                                                                                                                                                                                  |
+| `partialExemption`             | What Teilfreistellung exempted, per instrument with a rate and in total: `disposals` (signed: the exempt part of a loss is negative), `income`, `vorabpauschale` (the accrual's exempt part minus the disposal credit's).                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `income`                       | Gross (net received + withholding) by kind: `dividends`, `distributions` (a dividend paid by an `etf` or `mutual_fund`), `interest`, `coupons`; `totalGross` is the trade log's income for the year, `totalAfterPartialExemption` what goes into the general pot.                                                                                                                                                                                                                                                                                                                                                                         |
+| `vorabpauschale`               | Accrued in the year: `booked` by the broker, `estimated` ("Estimated Vorabpauschale" above), `credited` on sales; `net` and `netAfterPartialExemption`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `pots`                         | `stock.net` = stock disposals after TF; `general.net` = general disposals + income + Vorabpauschale, each after TF. Equal to `allowanceUsage.stockPot`/`generalPot.netGainLoss`; `carryForwardApplied` and `used` are copied from there.                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `withheld`                     | Tax withheld in the year, **one bucket per transaction**: the four itemised taxes when a source document has them (one breakdown per transaction, see "Foreign withholding"), otherwise the one recorded amount as `notItemised` (`transactions.tax`, or the amount of a standalone `tax` debit such as the Vorabpauschale's). Never both. `transactions.itemised` / `.notItemised` count them so the page can disclose the coverage. Signed: a refund reduces it. Estimated Vorabpauschale rows withheld nothing.                                                                                                                        |
+| `foreignTax`                   | `withheld` and `creditableBeforeCap` are the rows of "Foreign withholding" (the 25% row cap); `credited` is `allowanceUsage.foreignTaxCredit` (after the year cap); `notCreditable = withheld − credited`. An unsplit Indonesian withholding counts here and in `withheld.notItemised`.                                                                                                                                                                                                                                                                                                                                                   |
+| `foreignTax.byCountry`         | The same per source country (`incomeSourceCountry`, `packages/core/src/tax/source-country.ts`): the ISIN prefix (not `XS` and other clearing prefixes), else `ID` for an instrument `isIndonesianInstrument` calls Indonesian; cash interest by the portfolio's country, else as `classifyIdIncome` decides it. `country: null` is the unknown bucket (sorted last), never dropped. The year cap applies to the total, so `credited` is shared out in proportion to each country's creditable amount, in whole cents by largest remainder (the shares sum to `credited`, none is negative).                                               |
+| `estimatedTax`                 | `allowanceUsage.estimatedTax` split with the rate it was computed with. Statutory 26.375%: `abgeltungsteuer` = 25% of the taxable excess minus the credit, and `solidaritaetszuschlag` = 5.5% of that reduced amount (the total is `(25% × excess − credit) × 1.055`, as "Foreign withholding" computes it, so this is also total − Abgeltungsteuer). Church tax (no explicit rate, k = 9%): in the proportion 1 : 5.5% : k. Each part is rounded to the cent and Soli takes the residual, so the parts sum to the total exactly. An explicitly configured rate is one number: the parts are null with `splitUnavailable: "custom_rate"`. |
+| `withheldVsEstimated`          | `germanTaxWithheld` = itemised KapESt + Soli + KiSt + the not-itemised amounts that are not Indonesian tax (withholding on Indonesian income, or a tax recorded on the sale of an Indonesian instrument); `difference = estimatedTax − germanTaxWithheld`. `includesNotItemised` says unsplit amounts were counted as German tax.                                                                                                                                                                                                                                                                                                         |
+| `basis`                        | The honest limits, as flags: `holderSettings: "current"` (allowance, tax rate and church tax as set today, for every year), `partialExemptionRates: "current"` (today's instrument metadata), `fxRate: "today"` (another currency converts at today's rate, like the rest of the DE trade log).                                                                                                                                                                                                                                                                                                                                           |
+
+**For Anlage KAP (an aid, not tax advice).** The broker's Jahressteuerbescheinigung is
+authoritative. Form lines move between years, so `filing` names its fields by meaning, and the
+mapping below is by line label, not line number. Fund income in Anlage KAP-INV is reported
+before Teilfreistellung (`disposals.general.gross`, `income`, `vorabpauschale`), not from these
+after-TF figures.
+
+| `filing` field          | Anlage KAP line (label)                                   | Definition                                                                                                                                                                                                                                                                                                                                                        |
+| ----------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `capitalIncome`         | Kapitalerträge                                            | gains of both pots + income + Vorabpauschale net, after TF, before losses                                                                                                                                                                                                                                                                                         |
+| `stockGains`            | davon Gewinne aus Aktienveräußerungen                     | `disposals.stock.afterPartialExemption.gains`                                                                                                                                                                                                                                                                                                                     |
+| `lossesExcludingStocks` | Verluste ohne Verluste aus der Veräußerung von Aktien     | `disposals.general.afterPartialExemption.losses`                                                                                                                                                                                                                                                                                                                  |
+| `stockLosses`           | Verluste aus der Veräußerung von Aktien                   | `disposals.stock.afterPartialExemption.losses`                                                                                                                                                                                                                                                                                                                    |
+| `allowanceUsed`         | In Anspruch genommener Sparer-Pauschbetrag                | `allowanceUsage.usedYtd` (the holder figure, all depots)                                                                                                                                                                                                                                                                                                          |
+| `kapitalertragsteuer`   | Kapitalertragsteuer                                       | `withheld.kapitalertragsteuer` (itemised only)                                                                                                                                                                                                                                                                                                                    |
+| `solidaritaetszuschlag` | Solidaritätszuschlag                                      | `withheld.solidaritaetszuschlag` (itemised only)                                                                                                                                                                                                                                                                                                                  |
+| `kirchensteuer`         | Kirchensteuer zur Kapitalertragsteuer                     | `withheld.kirchensteuer` (itemised only)                                                                                                                                                                                                                                                                                                                          |
+| `foreignTaxCreditable`  | anrechenbare noch nicht angerechnete ausländische Steuern | `foreignTax.creditableBeforeCap`: the row-capped amount before the year cap, which the tax office applies itself. What the estimate expects to be credited is `foreignTax.credited`; where the bank already credited foreign tax during the year, the Jahressteuerbescheinigung lists it as already credited (angerechnet) and only the rest belongs on this line |
+
+What the bank reports as losses depends on what it already netted during the year (one bank
+nets only its own depot's pots); these are the holder's totals over every depot. Not tax advice.
+
+**Not here:** fees (a separate change), the year ledger (a separate change), per-year settings
+history (#1410), the church-tax foreign-credit base (#1418). `stueckzinsen` paid on a bond purchase
+(negative capital income) are not deducted.
+
+The `de-tax-summary` golden ledgers pin every figure, and the integrity rules
+`TAX_SUMMARY_POTS`, `TAX_SUMMARY_FOREIGN_CREDIT` and `TAX_SUMMARY_SPLIT` (`docs/integrity.md`)
+check it against `/networth/tax`.
 
 ## Indonesian final-tax regime (`packages/core/src/tax-id.ts`)
 

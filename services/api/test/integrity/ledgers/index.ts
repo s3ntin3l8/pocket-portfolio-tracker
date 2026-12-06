@@ -13,12 +13,15 @@ import { deTax } from "./de-tax.js";
 import { deTaxPots } from "./de-tax-pots.js";
 import { deTaxSlice } from "./de-tax-slice.js";
 import { deTaxDepots } from "./de-tax-depots.js";
+import { deTaxSummary, deTaxSummaryRates } from "./de-tax-summary.js";
 import { merger } from "./merger.js";
 import { mixedBoundary } from "./mixed-boundary.js";
 import { history } from "./history.js";
 import { twrVPair } from "./twr-v-pair.js";
 import { income } from "./income.js";
 import { ytd } from "./ytd.js";
+import { fees } from "./fees.js";
+import { years } from "./years.js";
 import { insightsSeries } from "./insights-series.js";
 
 /** Every golden ledger; the invariant suite must hold on all of them. */
@@ -38,11 +41,15 @@ export const allLedgers: Ledger[] = [
   deTaxPots,
   deTaxSlice,
   deTaxDepots,
+  deTaxSummary,
+  deTaxSummaryRates,
   merger,
   mixedBoundary,
   history,
   twrVPair,
   income,
   ytd,
+  fees,
+  years,
   insightsSeries,
 ];

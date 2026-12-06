@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { and, eq } from "drizzle-orm";
 import { accountHolders, portfolios, users } from "@portfolio/db";
 import { type InstrumentMeta } from "../../services/valuation.js";
-import { type TradeLog, mergeTradeLogs } from "@portfolio/core";
+import { type TradeLog, type TradeMethod, mergeTradeLogs } from "@portfolio/core";
 import { withDerivationCache } from "../../lib/derivation-cache.js";
 import { mapPool } from "../../lib/promise-pool.js";
 import {
@@ -36,38 +36,12 @@ export function registerTradesRoutes(app: FastifyInstance) {
       const costBasisMode = await resolveCostBasisMode(app, request.userId, request.query);
       // Estimated Vorabpauschale rows are DE-only, so the regime is part of the cache key.
       const regime = await resolveTaxRegime(app, request.userId);
-      const cached = await withDerivationCache(
-        tradesCache,
-        cacheKey(portfolioId, method, costBasisMode, regime),
-        async () => {
-          const {
-            coreTxns,
-            prices,
-            metaById,
-            corporateActions: cas,
-          } = await loadValuation(
-            app,
-            portfolioId,
-            portfolio.baseCurrency,
-            costBasisMode,
-            portfolio.cashCounted,
-          );
-          const estimated =
-            regime === "DE"
-              ? await loadEstimatedVorabRows(app.db, coreTxns, cas, metaById, new Date(), app.log)
-              : [];
-          const log = await buildTradeLog(
-            app,
-            estimated.length > 0 ? [...coreTxns, ...estimated] : coreTxns,
-            prices,
-            portfolio.baseCurrency,
-            method,
-            costBasisMode,
-            metaById,
-          );
-          return attachInstruments(log, metaById);
-        },
-      );
+      const cached = await portfolioTradeLog(app, {
+        portfolio,
+        method,
+        costBasisMode,
+        regime,
+      });
       request.timingName = "GET /portfolios/:id/trades";
       request.timingMeta = {
         portfolioId,
@@ -106,58 +80,133 @@ export function registerTradesRoutes(app: FastifyInstance) {
             : eq(portfolios.userId, id),
         );
 
-      const result = await withDerivationCache(
-        networthTradesCache,
-        cacheKey(id, method, costBasisMode, holderId ?? "", regime),
-        async () => {
-          const [u] = await app.db
-            .select({ displayCurrency: users.displayCurrency })
-            .from(users)
-            .where(eq(users.id, id))
-            .limit(1);
-          const display = u?.displayCurrency ?? "IDR";
-
-          // Phase 1: valuations; phase 2: one shared boundary-price query (DE only);
-          // phase 3: per-portfolio trade logs with the estimates.
-          const loaded = await mapPool(pfs, PORTFOLIO_VALUATION_CONCURRENCY, (p) =>
-            loadValuation(app, p.id, display, costBasisMode, p.cashCounted),
-          );
-          const now = new Date();
-          const vorabPriceOn =
-            regime === "DE"
-              ? await loadVorabPrices(
-                  app.db,
-                  loaded.map((v) => collectVorabNeeds(v.coreTxns, v.metaById)),
-                  now,
-                )
-              : null;
-          const perPortfolio = await mapPool(loaded, PORTFOLIO_VALUATION_CONCURRENCY, async (v) => {
-            const { coreTxns, prices, metaById, corporateActions: cas } = v;
-            const estimated = vorabPriceOn
-              ? estimateVorabFromPrices(coreTxns, cas, metaById, vorabPriceOn, now, app.log)
-              : [];
-            const log = await buildTradeLog(
-              app,
-              estimated.length > 0 ? [...coreTxns, ...estimated] : coreTxns,
-              prices,
-              display,
-              method,
-              costBasisMode,
-              metaById,
-            );
-            return { log, metaById };
-          });
-          const logs: TradeLog[] = perPortfolio.map((r) => r.log);
-          const meta = new Map<string, InstrumentMeta>();
-          for (const { metaById } of perPortfolio) {
-            for (const [k, v] of metaById) meta.set(k, v);
-          }
-          return attachInstruments(mergeTradeLogs(logs, display, method), meta);
-        },
-      );
+      const result = await networthTradeLog(app, {
+        userId: id,
+        holderId,
+        pfs,
+        method,
+        costBasisMode,
+        regime,
+      });
       request.timingName = "GET /networth/trades";
       request.timingMeta = { portfolioCount: pfs.length };
       return result;
+    },
+  );
+}
+
+/**
+ * `/networth/trades`' merged trade log, through the same derivation-cache entry (keyed on user,
+ * method, cost-basis mode, holder and tax regime), so a caller that needs the same figures (the
+ * year ledger's realized gains) reads the very object the route serves.
+ */
+export async function networthTradeLog(
+  app: FastifyInstance,
+  ctx: {
+    userId: string;
+    holderId?: string;
+    pfs: { id: string; cashCounted: boolean }[];
+    method: TradeMethod;
+    costBasisMode: Awaited<ReturnType<typeof resolveCostBasisMode>>;
+    regime: Awaited<ReturnType<typeof resolveTaxRegime>>;
+  },
+) {
+  const { userId: id, holderId, pfs, method, costBasisMode, regime } = ctx;
+  return withDerivationCache(
+    networthTradesCache,
+    cacheKey(id, method, costBasisMode, holderId ?? "", regime),
+    async () => {
+      const [u] = await app.db
+        .select({ displayCurrency: users.displayCurrency })
+        .from(users)
+        .where(eq(users.id, id))
+        .limit(1);
+      const display = u?.displayCurrency ?? "IDR";
+
+      // Phase 1: valuations; phase 2: one shared boundary-price query (DE only);
+      // phase 3: per-portfolio trade logs with the estimates.
+      const loaded = await mapPool(pfs, PORTFOLIO_VALUATION_CONCURRENCY, (p) =>
+        loadValuation(app, p.id, display, costBasisMode, p.cashCounted),
+      );
+      const now = new Date();
+      const vorabPriceOn =
+        regime === "DE"
+          ? await loadVorabPrices(
+              app.db,
+              loaded.map((v) => collectVorabNeeds(v.coreTxns, v.metaById)),
+              now,
+            )
+          : null;
+      const perPortfolio = await mapPool(loaded, PORTFOLIO_VALUATION_CONCURRENCY, async (v) => {
+        const { coreTxns, prices, metaById, corporateActions: cas } = v;
+        const estimated = vorabPriceOn
+          ? estimateVorabFromPrices(coreTxns, cas, metaById, vorabPriceOn, now, app.log)
+          : [];
+        const log = await buildTradeLog(
+          app,
+          estimated.length > 0 ? [...coreTxns, ...estimated] : coreTxns,
+          prices,
+          display,
+          method,
+          costBasisMode,
+          metaById,
+        );
+        return { log, metaById };
+      });
+      const logs: TradeLog[] = perPortfolio.map((r) => r.log);
+      const meta = new Map<string, InstrumentMeta>();
+      for (const { metaById } of perPortfolio) {
+        for (const [k, v] of metaById) meta.set(k, v);
+      }
+      return attachInstruments(mergeTradeLogs(logs, display, method), meta);
+    },
+  );
+}
+
+/**
+ * `/portfolios/:id/trades`' trade log, through the same derivation-cache entry (keyed on
+ * portfolio, method, cost-basis mode and tax regime).
+ */
+export async function portfolioTradeLog(
+  app: FastifyInstance,
+  ctx: {
+    portfolio: { id: string; baseCurrency: string; cashCounted: boolean };
+    method: TradeMethod;
+    costBasisMode: Awaited<ReturnType<typeof resolveCostBasisMode>>;
+    regime: Awaited<ReturnType<typeof resolveTaxRegime>>;
+  },
+) {
+  const { portfolio, method, costBasisMode, regime } = ctx;
+  return withDerivationCache(
+    tradesCache,
+    cacheKey(portfolio.id, method, costBasisMode, regime),
+    async () => {
+      const {
+        coreTxns,
+        prices,
+        metaById,
+        corporateActions: cas,
+      } = await loadValuation(
+        app,
+        portfolio.id,
+        portfolio.baseCurrency,
+        costBasisMode,
+        portfolio.cashCounted,
+      );
+      const estimated =
+        regime === "DE"
+          ? await loadEstimatedVorabRows(app.db, coreTxns, cas, metaById, new Date(), app.log)
+          : [];
+      const log = await buildTradeLog(
+        app,
+        estimated.length > 0 ? [...coreTxns, ...estimated] : coreTxns,
+        prices,
+        portfolio.baseCurrency,
+        method,
+        costBasisMode,
+        metaById,
+      );
+      return attachInstruments(log, metaById);
     },
   );
 }

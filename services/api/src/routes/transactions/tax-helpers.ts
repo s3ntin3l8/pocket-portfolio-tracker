@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { Decimal } from "decimal.js";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import {
   dividendEvents,
   instruments,
@@ -22,6 +22,10 @@ import type {
   IdCryptoDisposalInput,
   IdGoldDisposalInput,
   IdYearInput,
+  DeForeignRow,
+  DeIncomeKind,
+  DeIncomeRow,
+  DeWithholdingRow,
 } from "@portfolio/core";
 import {
   cashFlow,
@@ -32,6 +36,7 @@ import {
   tryConvert,
   indonesianFinalTax,
   classifyIdIncome,
+  incomeSourceCountry,
   isIndonesianInstrument,
   idCryptoVenue,
   excludeMissingFx,
@@ -354,106 +359,259 @@ const FOREIGN_CREDIT_CATEGORIES = new Set([
   "deposit_interest",
 ]);
 
-function componentRecord(value: unknown): Record<string, string> | null {
+/** The four taxes a source document can itemise. `stueckzinsen` (accrued interest) is not a tax. */
+const ITEMISED_TAX_KEYS = [
+  "kapitalertragsteuer",
+  "solidaritaetszuschlag",
+  "kirchensteuer",
+  "quellensteuer",
+] as const;
+type ItemisedTaxKey = (typeof ITEMISED_TAX_KEYS)[number];
+
+/** The taxes a transaction's source document itemised, native currency. */
+export type ItemisedTax = Partial<Record<ItemisedTaxKey, string>>;
+
+const DECIMAL = /^-?\d+(\.\d+)?$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function itemisedFrom(value: unknown): ItemisedTax | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(value)) {
-    if (typeof v === "string" || typeof v === "number") out[k] = String(v);
+  const out: ItemisedTax = {};
+  for (const key of ITEMISED_TAX_KEYS) {
+    const v = (value as Record<string, unknown>)[key];
+    if (typeof v !== "string" && typeof v !== "number") continue;
+    const s = String(v).trim();
+    if (!DECIMAL.test(s)) continue;
+    out[key] = s;
   }
   return Object.keys(out).length > 0 ? out : null;
 }
 
 /**
- * Creditable foreign withholding for a German year (§32d Abs. 5 EStG), already capped
- * at 25% of each row's taxable gross (after Teilfreistellung). The year cap — no more
- * than the German tax on the taxable excess — is applied by `allowanceUsageYTD`.
- *
- * A source breakdown credits only `quellensteuer`. Without one, `transactions.tax` is
- * credited only for Indonesian income (domestic dividend, bond interest, bank interest).
- * A German share's tax is not a credit, and nothing is imputed at 10% or 20%. Sales
- * taxes (the 0.1%, crypto, bond discount) are not income rows, so they are not here.
- * Amounts use the same valuation FX as the trade log. A missing rate drops the row.
+ * The itemised taxes of each transaction, from its source documents
+ * (`transaction_sources.tax_components`). **One breakdown per transaction:** a transaction
+ * enriched from two documents (a CSV and a PDF of the same dividend) carries the same taxes
+ * twice, so summing its sources would count them twice. The source that itemises the most of
+ * the four taxes wins; a tie goes to the earliest. A source that itemises none of them (only
+ * `stueckzinsen`, or nothing) is no breakdown. Estimated rows (no database id) are skipped.
  */
-export async function foreignTaxCreditForYear(
+export async function loadItemisedTaxes(
   app: FastifyInstance,
-  books: {
-    coreTxns: CoreTransaction[];
-    portfolioCountry: string | null;
-    metaById: Map<string, InstrumentMeta>;
-    fxRates: Record<string, string>;
-  }[],
-  displayCurrency: string,
-  year: number,
-  tfRates: Record<string, string | number>,
-): Promise<string> {
-  const income = books.flatMap((book) =>
-    book.coreTxns
-      .filter(
-        (t) =>
-          (t.type === "dividend" || t.type === "coupon" || t.type === "interest") &&
-          t.executedAt.getUTCFullYear() === year &&
-          t.id,
-      )
-      .map((t) => ({ book, t })),
-  );
-  if (income.length === 0) return "0.00";
-
-  const byTx = new Map<string, Record<string, string>[]>();
+  transactionIds: string[],
+): Promise<Map<string, ItemisedTax>> {
+  const ids = [...new Set(transactionIds.filter((id) => UUID.test(id)))];
+  const out = new Map<string, ItemisedTax>();
+  if (ids.length === 0) return out;
   const rows = await app.db
     .select({
       transactionId: transactionSources.transactionId,
       taxComponents: transactionSources.taxComponents,
     })
     .from(transactionSources)
-    .where(
-      inArray(
-        transactionSources.transactionId,
-        income.map(({ t }) => t.id!),
-      ),
-    );
+    .where(inArray(transactionSources.transactionId, ids))
+    .orderBy(asc(transactionSources.createdAt), asc(transactionSources.id));
   for (const row of rows) {
-    const parsed = componentRecord(row.taxComponents);
+    const parsed = itemisedFrom(row.taxComponents);
     if (!parsed) continue;
-    const list = byTx.get(row.transactionId) ?? [];
-    list.push(parsed);
-    byTx.set(row.transactionId, list);
-  }
-
-  let total = new Decimal(0);
-  for (const { book, t } of income) {
-    const parts = byTx.get(t.id!) ?? [];
-    const hasBreakdown = parts.length > 0;
-    let native = new Decimal(0);
-    if (hasBreakdown) {
-      for (const part of parts) {
-        const q = part.quellensteuer;
-        if (q && new Decimal(q).gt(0)) native = native.add(q);
-      }
-    } else if (new Decimal(t.tax ?? "0").gt(0)) {
-      const meta = t.instrumentId ? book.metaById.get(t.instrumentId) : undefined;
-      const category = classifyIdIncome({
-        type: t.type as "dividend" | "coupon" | "interest",
-        currency: t.currency,
-        instrument: t.instrumentId ? (meta ?? { market: "", assetClass: "", isin: null }) : null,
-        portfolioCountry: book.portfolioCountry,
-      });
-      if (FOREIGN_CREDIT_CATEGORIES.has(category)) native = new Decimal(t.tax!);
+    const current = out.get(row.transactionId);
+    if (!current || Object.keys(parsed).length > Object.keys(current).length) {
+      out.set(row.transactionId, parsed);
     }
-    if (native.lte(0)) continue;
-
-    const fx = makeFxRateFn(book.fxRates, displayCurrency);
-    const net = tryConvert(cashFlow(t).toString(), t.currency, displayCurrency, fx);
-    const tax = tryConvert(t.tax ?? "0", t.currency, displayCurrency, fx);
-    const credit = tryConvert(native.toString(), t.currency, displayCurrency, fx);
-    if (net === null || tax === null || credit === null) continue;
-    const gross = new Decimal(net).add(tax);
-    const tf = new Decimal(t.instrumentId ? (tfRates[t.instrumentId] ?? "0") : "0");
-    const taxable = gross.mul(Decimal.max(new Decimal(0), new Decimal(1).minus(tf)));
-    total = total.add(
-      Decimal.min(new Decimal(credit), Decimal.max(taxable.mul("0.25"), new Decimal(0))),
-    );
   }
-  return total.toFixed(2);
+  return out;
+}
+
+/** One depot's transactions and what the German year summary needs to read them. `coreTxns`
+ *  must be the same convertible set the trade log was built from. */
+export interface DeTaxBook {
+  coreTxns: CoreTransaction[];
+  portfolioCountry: string | null;
+  metaById: Map<string, InstrumentMeta>;
+  fxRates: Record<string, string>;
+}
+
+const isIncomeType = (type: string): type is "dividend" | "coupon" | "interest" =>
+  type === "dividend" || type === "coupon" || type === "interest";
+
+function incomeCategory(book: DeTaxBook, t: CoreTransaction) {
+  const meta = t.instrumentId ? book.metaById.get(t.instrumentId) : undefined;
+  const instrument = t.instrumentId ? (meta ?? { market: "", assetClass: "", isin: null }) : null;
+  const input = {
+    type: t.type as "dividend" | "coupon" | "interest",
+    currency: t.currency,
+    instrument,
+    portfolioCountry: book.portfolioCountry,
+  };
+  return { category: classifyIdIncome(input), country: incomeSourceCountry(input) };
+}
+
+/**
+ * Foreign withholding per income transaction of a German year (§32d Abs. 5 EStG): what was
+ * withheld and what is creditable, capped at 25% of the row's taxable gross (after
+ * Teilfreistellung), plus the source country (null = unknown). The year cap — no more than the
+ * German tax on the taxable excess — is applied by `allowanceUsageYTD` on the total.
+ *
+ * An itemised breakdown credits only `quellensteuer`. Without one, `transactions.tax` is
+ * credited only for Indonesian income (domestic dividend, bond interest, bank interest). A
+ * German share's tax is not a credit, and nothing is imputed at 10% or 20%. Sales taxes (the
+ * 0.1%, crypto, bond discount) are not income rows, so they are not here. Amounts use the same
+ * valuation FX as the trade log. A missing rate drops the row.
+ */
+export function foreignWithholdingRows(
+  books: DeTaxBook[],
+  itemised: Map<string, ItemisedTax>,
+  displayCurrency: string,
+  year: number,
+  tfRates: Record<string, string | number>,
+): DeForeignRow[] {
+  const out: DeForeignRow[] = [];
+  for (const book of books) {
+    const fx = makeFxRateFn(book.fxRates, displayCurrency);
+    for (const t of book.coreTxns) {
+      if (!isIncomeType(t.type) || t.executedAt.getUTCFullYear() !== year || !t.id) continue;
+      const parts = itemised.get(t.id);
+      const { category, country } = incomeCategory(book, t);
+      let native = new Decimal(0);
+      if (parts) {
+        if (parts.quellensteuer && new Decimal(parts.quellensteuer).gt(0)) {
+          native = new Decimal(parts.quellensteuer);
+        }
+      } else if (new Decimal(t.tax ?? "0").gt(0) && FOREIGN_CREDIT_CATEGORIES.has(category)) {
+        native = new Decimal(t.tax!);
+      }
+      if (native.lte(0)) continue;
+
+      const net = tryConvert(cashFlow(t).toString(), t.currency, displayCurrency, fx);
+      const tax = tryConvert(t.tax ?? "0", t.currency, displayCurrency, fx);
+      const withheld = tryConvert(native.toString(), t.currency, displayCurrency, fx);
+      if (net === null || tax === null || withheld === null) continue;
+      const gross = new Decimal(net).add(tax);
+      const tf = new Decimal(t.instrumentId ? (tfRates[t.instrumentId] ?? "0") : "0");
+      const taxable = gross.mul(Decimal.max(new Decimal(0), new Decimal(1).minus(tf)));
+      const creditable = Decimal.min(
+        new Decimal(withheld),
+        Decimal.max(taxable.mul("0.25"), new Decimal(0)),
+      );
+      out.push({ country, withheld, creditable: creditable.toString() });
+    }
+  }
+  return out;
+}
+
+/**
+ * Creditable foreign withholding for a German year (§32d Abs. 5 EStG), already capped at 25%
+ * of each row's taxable gross: the sum of {@link foreignWithholdingRows}' `creditable`.
+ */
+export async function foreignTaxCreditForYear(
+  app: FastifyInstance,
+  books: DeTaxBook[],
+  displayCurrency: string,
+  year: number,
+  tfRates: Record<string, string | number>,
+): Promise<string> {
+  const ids = books.flatMap((book) =>
+    book.coreTxns
+      .filter((t) => isIncomeType(t.type) && t.executedAt.getUTCFullYear() === year && t.id)
+      .map((t) => t.id!),
+  );
+  if (ids.length === 0) return "0.00";
+  const rows = foreignWithholdingRows(
+    books,
+    await loadItemisedTaxes(app, ids),
+    displayCurrency,
+    year,
+    tfRates,
+  );
+  return rows.reduce((acc, r) => acc.add(r.creditable), new Decimal(0)).toFixed(2);
+}
+
+/** Every transaction id of `books` in `year` (what {@link loadItemisedTaxes} needs). */
+export function yearTransactionIds(books: DeTaxBook[], year: number): string[] {
+  return books.flatMap((b) =>
+    b.coreTxns.filter((t) => t.executedAt.getUTCFullYear() === year && t.id).map((t) => t.id!),
+  );
+}
+
+/**
+ * Income of a German year by kind, gross (net received + withholding), converted exactly as the
+ * trade log converts it (`cashFlow` + `tax`, valuation FX): its sum is the trade log's income for
+ * the year. A dividend paid by a fund (`etf`, `mutual_fund`) is a distribution.
+ */
+export function deIncomeRows(
+  books: DeTaxBook[],
+  displayCurrency: string,
+  year: number,
+): DeIncomeRow[] {
+  const out: DeIncomeRow[] = [];
+  for (const book of books) {
+    const fx = makeFxRateFn(book.fxRates, displayCurrency);
+    for (const t of book.coreTxns) {
+      if (!isIncomeType(t.type) || t.executedAt.getUTCFullYear() !== year) continue;
+      const net = tryConvert(cashFlow(t).toString(), t.currency, displayCurrency, fx);
+      const tax = tryConvert(t.tax ?? "0", t.currency, displayCurrency, fx);
+      if (net === null || tax === null) continue;
+      const assetClass = t.instrumentId ? book.metaById.get(t.instrumentId)?.assetClass : undefined;
+      const kind: DeIncomeKind =
+        t.type === "coupon"
+          ? "coupon"
+          : t.type === "interest"
+            ? "interest"
+            : assetClass === "etf" || assetClass === "mutual_fund"
+              ? "distribution"
+              : "dividend";
+      out.push({ kind, gross: new Decimal(net).add(tax).toString() });
+    }
+  }
+  return out;
+}
+
+/**
+ * The tax every transaction of a German year withheld: its itemised taxes when a source
+ * document has them, otherwise the one recorded amount (`transactions.tax`, or the amount of a
+ * standalone `tax` debit) as "not itemised". Never both. An unsplit amount on income that
+ * {@link foreignWithholdingRows} credits as foreign withholding is marked foreign. Estimated rows
+ * withheld nothing. Valuation FX; a missing rate drops the row (and names the currency).
+ */
+export function deWithholdingRows(
+  books: DeTaxBook[],
+  itemised: Map<string, ItemisedTax>,
+  displayCurrency: string,
+  year: number,
+): DeWithholdingRow[] {
+  const out: DeWithholdingRow[] = [];
+  for (const book of books) {
+    const fx = makeFxRateFn(book.fxRates, displayCurrency);
+    for (const t of book.coreTxns) {
+      if (t.executedAt.getUTCFullYear() !== year || t.estimated) continue;
+      const parts = t.id ? itemised.get(t.id) : undefined;
+      if (parts) {
+        const row: DeWithholdingRow = {};
+        let ok = true;
+        for (const key of ITEMISED_TAX_KEYS) {
+          if (parts[key] === undefined) continue;
+          const v = tryConvert(parts[key]!, t.currency, displayCurrency, fx);
+          if (v === null) ok = false;
+          else row[key] = v;
+        }
+        if (ok) out.push(row);
+        continue;
+      }
+      const recorded = t.type === "tax" ? t.price : (t.tax ?? "0");
+      if (new Decimal(recorded).isZero()) continue;
+      const v = tryConvert(recorded, t.currency, displayCurrency, fx);
+      if (v === null) continue;
+      // Not German tax: Indonesian withholding on income (credited as foreign tax), and the
+      // Indonesian sales taxes recorded on a sale of an Indonesian instrument (0.1% share levy,
+      // crypto, bond discount), which are no credit at all.
+      const meta = t.instrumentId ? book.metaById.get(t.instrumentId) : undefined;
+      const foreign = isIncomeType(t.type)
+        ? new Decimal(recorded).gt(0) &&
+          FOREIGN_CREDIT_CATEGORIES.has(incomeCategory(book, t).category)
+        : t.type === "sell" && meta !== undefined && isIndonesianInstrument(meta);
+      out.push({ notItemised: v, ...(foreign ? { notItemisedForeign: true } : {}) });
+    }
+  }
+  return out;
 }
 
 /** One portfolio's income transactions and its country, the unit cash interest is judged by. */

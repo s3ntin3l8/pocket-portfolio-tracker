@@ -118,7 +118,7 @@ function demoOrigin(cfg) {
 // resolve over the first few requests, and the cards land a pixel off until they settle. Each route is therefore
 // loaded, unshot, until two loads in a row render the same, once per demo and before its first shot. Keyed by the
 // session too: the base and the head demo are different servers.
-const warmed = new Set();
+const warmed = new Map();
 
 export async function beforeScene({ context, page, scene, cfg, host }) {
   // Not cached: the base and the head demo of a check have different secrets.
@@ -177,23 +177,38 @@ export async function beforeScene({ context, page, scene, cfg, host }) {
   }
 
   // Not in a loop's recording context: a second page there would be recorded and shift the trim.
+  if (scene.loop) return;
   const key = `${cookie.value}${scene.path}`;
-  if (scene.loop || warmed.has(key)) return;
-  warmed.add(key);
-  const url = new URL(scene.path, origin).toString();
+  // With `workers` > 1 the other variants of a scene start while the first still warms its route: they wait for
+  // that warm-up instead of loading a route that is still compiling. A failed warm-up fails only the variant that
+  // ran it, as before; the variants waiting on it go on to their own shot, and the next one to start warms again.
+  const running = warmed.get(key);
+  if (running) return running.catch(() => {});
+  const warming = warmUp(context, new URL(scene.path, origin).toString());
+  warmed.set(key, warming);
+  await warming.catch((err) => {
+    warmed.delete(key);
+    throw err;
+  });
+}
+
+async function warmUp(context, url) {
   const warm = await context.newPage();
-  let previous = "";
-  for (let load = 0; load < 8; load++) {
-    await warm.goto(url, { waitUntil: "load" });
-    await warm.waitForLoadState("networkidle").catch(() => {});
-    await warm.waitForTimeout(1500);
-    const look = createHash("md5")
-      .update(await warm.screenshot({ fullPage: true, animations: "disabled" }))
-      .digest("hex");
-    if (look === previous) break;
-    previous = look;
+  try {
+    let previous = "";
+    for (let load = 0; load < 8; load++) {
+      await warm.goto(url, { waitUntil: "load" });
+      await warm.waitForLoadState("networkidle").catch(() => {});
+      await warm.waitForTimeout(1500);
+      const look = createHash("md5")
+        .update(await warm.screenshot({ fullPage: true, animations: "disabled" }))
+        .digest("hex");
+      if (look === previous) break;
+      previous = look;
+    }
+  } finally {
+    await warm.close();
   }
-  await warm.close();
 }
 
 /** What is still pending on the page, as short reasons (empty when it is ready). */
@@ -217,6 +232,21 @@ function pending(min, path, prefix) {
   return reasons;
 }
 
+/**
+ * What the page shows when it is stuck, for the failure message: none of these states heals by waiting (an error
+ * boundary, a loader's failure card, a hidden page that runs no animation frames), so name the one it is in.
+ */
+function stuckState() {
+  const wrappers = document.querySelectorAll(".recharts-wrapper").length;
+  const surfaces = document.querySelectorAll(".recharts-surface").length;
+  // `||`, not `??`: an error boundary or a failed loader can leave `<main>` present but empty.
+  const text = (document.querySelector("main")?.innerText || document.body.innerText || "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 160);
+  return `page ${document.visibilityState}, ${wrappers} chart wrapper(s), ${surfaces} surface(s), main reads ${JSON.stringify(text)}`;
+}
+
 export async function settle({ page, scene }) {
   const min = MIN_CHARTS[scene.name] ?? 0;
   const args = [min, scene.path, END_PREFIX[scene.name] ?? null].map((a) => JSON.stringify(a));
@@ -226,8 +256,14 @@ export async function settle({ page, scene }) {
       polling: 250,
     })
     .catch(async () => {
-      const left = await page.evaluate(`(${pending})(${args.join(", ")})`);
-      throw new Error(`${scene.name}: not ready after 60s (${left.join(", ")})`);
+      // Both guarded: a crashed or closed page (one way to draw no charts) still fails with the scene's name.
+      const left = await page
+        .evaluate(`(${pending})(${args.join(", ")})`)
+        .catch((err) => [`reasons unreadable: ${err.message.split("\n")[0]}`]);
+      const state = await page
+        .evaluate(`(${stuckState})()`)
+        .catch((err) => `state unreadable: ${err.message.split("\n")[0]}`);
+      throw new Error(`${scene.name}: not ready after 60s (${left.join(", ")}; ${state})`);
     });
   // Values the demo makes up at every start differ between captures, so mask them: the pipeline's
   // own access-token prefix (Settings › Data & connections) and the scratch directory the demo
@@ -296,12 +332,21 @@ export async function settle({ page, scene }) {
       throw new Error(`${scene.name}: ${err.message.split("\n")[0]}`);
     });
   // An open Next dev overlay with issues means the page is broken; the indicator itself is hidden.
+  // The failure quotes the overlay's visible text (its styles left out), so a transient dev-server error is named.
   const issues = await page.evaluate(() => {
     const root = document.querySelector("nextjs-portal")?.shadowRoot;
-    return Boolean(
-      root?.querySelector("[data-issues]") || /\bIssues?\b/.test(root?.textContent ?? ""),
-    );
+    if (!root?.querySelector("[data-issues]") && !/\bIssues?\b/.test(root?.textContent ?? ""))
+      return null;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const parts = [];
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!node.parentElement?.closest("style, script")) parts.push(node.textContent);
+    }
+    return parts.join(" ").replace(/\s+/g, " ").trim().slice(0, 200);
   });
-  if (issues) throw new Error(`${scene.name}: the Next dev overlay reports issues`);
+  if (issues !== null)
+    throw new Error(
+      `${scene.name}: the Next dev overlay reports issues (${JSON.stringify(issues)})`,
+    );
   await page.addStyleTag({ content: "nextjs-portal { display: none !important; }" });
 }

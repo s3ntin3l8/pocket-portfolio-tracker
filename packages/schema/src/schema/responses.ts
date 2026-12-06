@@ -295,6 +295,289 @@ export const paginatedNetworthTransactionsResponseSchema = paginated(
   networthTransactionRowResponseSchema,
 );
 
+const gainsLossesSchema = z.looseObject({ gains: decimalOut, losses: decimalOut, net: decimalOut });
+const disposalsSchema = z.looseObject({
+  gross: gainsLossesSchema,
+  afterPartialExemption: gainsLossesSchema,
+});
+const foreignTaxTotalsShape = {
+  withheld: decimalOut,
+  creditableBeforeCap: decimalOut,
+  credited: decimalOut,
+  notCreditable: decimalOut,
+};
+const potSummarySchema = z.looseObject({
+  net: decimalOut,
+  carryForwardApplied: decimalOut,
+  used: decimalOut,
+});
+
+/** The German figures for one holder's tax year (docs/tax.md "Year summary"). Amounts are in
+ *  the entry's `currency`. */
+export const taxYearSummarySchema = z.looseObject({
+  year: z.number().int(),
+  currency: z.string(),
+  basis: z.looseObject({
+    holderSettings: z.literal("current"),
+    partialExemptionRates: z.literal("current"),
+    fxRate: z.literal("today"),
+  }),
+  disposals: z.looseObject({ stock: disposalsSchema, general: disposalsSchema }),
+  partialExemption: z.looseObject({
+    total: decimalOut,
+    byInstrument: z.array(
+      z.looseObject({
+        instrumentId: z.string(),
+        rate: decimalOut,
+        disposals: decimalOut,
+        income: decimalOut,
+        vorabpauschale: decimalOut,
+        total: decimalOut,
+      }),
+    ),
+  }),
+  income: z.looseObject({
+    dividends: decimalOut,
+    distributions: decimalOut,
+    interest: decimalOut,
+    coupons: decimalOut,
+    totalGross: decimalOut,
+    totalAfterPartialExemption: decimalOut,
+  }),
+  vorabpauschale: z.looseObject({
+    booked: decimalOut,
+    estimated: decimalOut,
+    credited: decimalOut,
+    net: decimalOut,
+    netAfterPartialExemption: decimalOut,
+  }),
+  pots: z.looseObject({ stock: potSummarySchema, general: potSummarySchema }),
+  withheld: z.looseObject({
+    kapitalertragsteuer: decimalOut,
+    solidaritaetszuschlag: decimalOut,
+    kirchensteuer: decimalOut,
+    quellensteuer: decimalOut,
+    notItemised: decimalOut,
+    total: decimalOut,
+    transactions: z.looseObject({
+      itemised: z.number().int().nonnegative(),
+      notItemised: z.number().int().nonnegative(),
+    }),
+  }),
+  foreignTax: z.looseObject({
+    ...foreignTaxTotalsShape,
+    byCountry: z.array(z.looseObject({ country: z.string().nullable(), ...foreignTaxTotalsShape })),
+  }),
+  estimatedTax: z.looseObject({
+    total: decimalOut,
+    abgeltungsteuer: decimalOutNullable,
+    solidaritaetszuschlag: decimalOutNullable,
+    kirchensteuer: decimalOutNullable,
+    split: z.enum(["statutory", "church_tax"]).nullable(),
+    splitUnavailable: z.literal("custom_rate").nullable(),
+  }),
+  withheldVsEstimated: z.looseObject({
+    germanTaxWithheld: decimalOut,
+    estimatedTax: decimalOut,
+    difference: decimalOut,
+    includesNotItemised: z.boolean(),
+  }),
+  filing: z.looseObject({
+    capitalIncome: decimalOut,
+    stockGains: decimalOut,
+    lossesExcludingStocks: decimalOut,
+    stockLosses: decimalOut,
+    allowanceUsed: decimalOut,
+    kapitalertragsteuer: decimalOut,
+    solidaritaetszuschlag: decimalOut,
+    kirchensteuer: decimalOut,
+    foreignTaxCreditable: decimalOut,
+  }),
+});
+
+const taxSummaryHolderSchema = z.looseObject({
+  id: z.string(),
+  taxAllowanceAnnual: z.string().nullable(),
+  capitalGainsTaxRate: z.string().nullable(),
+  churchTax: z.boolean().nullable(),
+  taxResidence: z.string().nullable(),
+});
+
+/** One holder's entry in `GET /networth/tax/summary`: the German year summary next to the same
+ *  `allowanceUsage` and `distribution` as `/networth/tax`, or, under the ID regime, no summary. */
+export const taxYearSummaryEntrySchema = z.discriminatedUnion("regime", [
+  z.looseObject({
+    regime: z.literal("DE"),
+    holder: taxSummaryHolderSchema,
+    year: z.number().int(),
+    currency: z.string(),
+    allowanceUsage: z.looseObject({
+      usedYtd: decimalOut,
+      remaining: decimalOut,
+      allowanceAnnual: decimalOut,
+      taxableExcess: decimalOut,
+      foreignTaxCredit: decimalOut,
+      estimatedTax: decimalOut,
+      taxRate: decimalOut,
+      currency: z.string(),
+    }),
+    carryForwardApplied: z.boolean(),
+    distribution: z.looseObject({
+      currency: z.string(),
+      holderAllowanceCap: decimalOut,
+      totalAllocated: decimalOut,
+      remainingToDistribute: decimalOut,
+      overAllocated: z.boolean(),
+      depots: z.array(
+        z.looseObject({
+          portfolioId: z.string(),
+          allocated: decimalOut,
+          used: decimalOutNullable,
+          taxableExcess: decimalOutNullable,
+        }),
+      ),
+    }),
+    summary: taxYearSummarySchema,
+    fxMissingCurrencies: z.array(z.string()),
+  }),
+  z.looseObject({
+    regime: z.literal("ID"),
+    holder: taxSummaryHolderSchema,
+    year: z.number().int(),
+    currency: z.string(),
+    summary: z.null(),
+    summaryUnavailable: z.literal("regime_not_de"),
+    fxMissingCurrencies: z.array(z.string()),
+  }),
+]);
+
+/** `GET /networth/tax/summary?year=&holderId=`. */
+export const taxYearSummaryResponseSchema = z.array(taxYearSummaryEntrySchema);
+
+const feeTotalsShape = {
+  order: decimalOut,
+  savingsPlan: decimalOut,
+  account: decimalOut,
+  financing: decimalOut,
+  other: decimalOut,
+  total: decimalOut,
+};
+const tradedTotalsSchema = z.looseObject({
+  buys: decimalOut,
+  sells: decimalOut,
+  total: decimalOut,
+});
+
+/** `GET /networth/fees` and `GET /portfolios/:id/fees` (docs/fees.md). Amounts in `currency`
+ *  except `byCurrency`, which is in each transaction currency, unconverted. */
+export const feesResponseSchema = z.looseObject({
+  currency: z.string(),
+  total: z.looseObject(feeTotalsShape),
+  traded: tradedTotalsSchema,
+  tradingCostShare: decimalOutNullable,
+  byYear: z.array(
+    z.looseObject({
+      year: z.number().int(),
+      ...feeTotalsShape,
+      traded: tradedTotalsSchema,
+      tradingCostShare: decimalOutNullable,
+    }),
+  ),
+  byPortfolio: z.array(z.looseObject({ portfolioId: z.string(), ...feeTotalsShape })),
+  byInstrument: z.array(z.looseObject({ instrumentId: z.string().nullable(), ...feeTotalsShape })),
+  byCurrency: z.array(
+    z.looseObject({ currency: z.string(), fxMissing: z.boolean(), ...feeTotalsShape }),
+  ),
+  notIncluded: z.array(
+    z.enum([
+      "fund_ongoing_charges",
+      "bid_ask_spread",
+      "fx_conversion_markup",
+      "costs_inside_the_price",
+    ]),
+  ),
+  fxMissingCurrencies: z.array(z.string()),
+});
+
+/** `GET /networth/years` and `GET /portfolios/:id/years` (docs/years.md). */
+export const yearLedgerResponseSchema = z.looseObject({
+  currency: z.string(),
+  regime: z.enum(["DE", "ID"]),
+  years: z.array(
+    z.looseObject({
+      year: z.number().int(),
+      ytd: z.boolean(),
+      netContributed: decimalOut,
+      income: z.looseObject({
+        net: decimalOut,
+        taxWithheld: decimalOut,
+        gross: decimalOut,
+        payments: z.number().int().nonnegative(),
+      }),
+      realizedGains: decimalOut,
+      fees: z.looseObject(feeTotalsShape),
+      tax: z.looseObject({
+        estimated: decimalOutNullable,
+        unavailable: z.enum(["no_tax_allowance", "holder_level"]).nullable(),
+        partial: z.boolean(),
+      }),
+      netWorthYearEnd: z.looseObject({ value: decimalOut, date: z.string() }).nullable(),
+      twr: decimalOutNullable,
+      xirr: decimalOutNullable,
+    }),
+  ),
+  basis: z.looseObject({
+    costBasisMode: z.string(),
+    realizedMethod: z.literal("average"),
+    currentSettings: z.literal(true),
+  }),
+  fxMissingCurrencies: z.array(z.string()),
+});
+
+const isoDate = z.string();
+
+/** `GET /admin/jobs/runs?from=&to=` (docs/admin-jobs.md). */
+export const adminJobRunsResponseSchema = z.looseObject({
+  schedulerAvailable: z.boolean(),
+  window: z.looseObject({ from: isoDate, to: isoDate }),
+  now: isoDate,
+  jobs: z.array(
+    z.looseObject({
+      name: z.string(),
+      label: z.string(),
+      cron: z.string(),
+      timezone: z.string(),
+      nextRunAt: isoDate.nullable(),
+      missedJudgedFrom: isoDate.nullable(),
+      runs: z.array(
+        z.looseObject({
+          id: z.string(),
+          createdAt: isoDate,
+          startedAt: isoDate.nullable(),
+          finishedAt: isoDate.nullable(),
+          status: z.enum(["queued", "running", "completed", "failed", "cancelled"]),
+          trigger: z.enum(["scheduled", "manual", "other"]),
+          error: z.string().nullable(),
+        }),
+      ),
+      runsTruncated: z.boolean(),
+      hourly: z.array(
+        z.looseObject({
+          hour: isoDate,
+          count: z.number().int().nonnegative(),
+          failed: z.number().int().nonnegative(),
+        }),
+      ),
+      missed: z.array(
+        z.looseObject({ from: isoDate, to: isoDate, count: z.number().int().positive() }),
+      ),
+      late: z.boolean(),
+      lateSince: isoDate.nullable(),
+      upcoming: z.array(isoDate),
+    }),
+  ),
+});
+
 export type NetWorthResponse = z.infer<typeof netWorthResponseSchema>;
 export type NetWorthPortfolioResponse = z.infer<typeof netWorthPortfolioResponseSchema>;
 export type PortfolioSummaryResponse = z.infer<typeof portfolioSummaryResponseSchema>;
@@ -303,3 +586,9 @@ export type IncomeYearResponse = z.infer<typeof incomeYearResponseSchema>;
 export type PaginatedNetworthTransactionsResponse = z.infer<
   typeof paginatedNetworthTransactionsResponseSchema
 >;
+export type TaxYearSummary = z.infer<typeof taxYearSummarySchema>;
+export type TaxYearSummaryEntry = z.infer<typeof taxYearSummaryEntrySchema>;
+export type TaxYearSummaryResponse = z.infer<typeof taxYearSummaryResponseSchema>;
+export type FeesResponse = z.infer<typeof feesResponseSchema>;
+export type YearLedgerResponse = z.infer<typeof yearLedgerResponseSchema>;
+export type AdminJobRunsResponse = z.infer<typeof adminJobRunsResponseSchema>;

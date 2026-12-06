@@ -2359,7 +2359,9 @@ describe("auth + portfolios + transactions", () => {
     expect(body.events[0]).toMatchObject({ type: "coupon", amount: "300000", symbol: "ORI-T" });
     expect(body.lifetimeTotal).toBe("300000");
     expect(body.ttm).toBe("300000");
-    expect(body.byYear).toEqual([{ year: "2026", total: "300000", paymentCount: 1 }]);
+    expect(body.byYear).toEqual([
+      { year: "2026", total: "300000", paymentCount: 1, taxWithheld: "0" },
+    ]);
     // Forecast = TTM dividends (none) + the upcoming coupon (300,000).
     expect(body.forecastNextYear).toBe("300000");
     expect(body.byCurrency).toContainEqual({
@@ -2664,7 +2666,9 @@ describe("auth + portfolios + transactions", () => {
       expect(body.thisYear).toBe("288.76");
       expect(body.ttm).toBe("288.76");
       expect(body.lifetimeTotal).toBe("288.76");
-      expect(body.byYear).toEqual([{ year: "2026", total: "288.76", paymentCount: 4 }]);
+      expect(body.byYear).toEqual([
+        { year: "2026", total: "288.76", paymentCount: 4, taxWithheld: "0" },
+      ]);
       // EUR: dividend 246.72 + interest 20 + 13.04; USD: the 10.00 interest, 9.00 in EUR.
       expect(body.byCurrency).toEqual(
         expect.arrayContaining([

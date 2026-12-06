@@ -58,6 +58,7 @@ import { SYNC_CLAIM_LEASE_MS } from "./scheduler/config.js";
 import type { FastifyInstance } from "fastify";
 import { backfillJobs, ibkrConnections, trConnections } from "@portfolio/db";
 import { getDb } from "../db/client.js";
+import { scheduleTracked } from "./scheduler/schedule-change.js";
 import { getMarketData, flushUsage } from "./market-data.js";
 import { refreshHeldPrices } from "./refresh.js";
 import { withPortfolioLock } from "./scheduler/portfolio-lock.js";
@@ -202,7 +203,7 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
       app.log.error({ err }, "price refresh failed");
     }
   });
-  await boss.schedule(QUEUE, SCHEDULE_CRON);
+  await scheduleTracked(boss, QUEUE, SCHEDULE_CRON);
 
   // Daily net-worth snapshots feed the dashboard's value-over-time chart.
   await boss.createQueue(SNAPSHOT_QUEUE);
@@ -220,7 +221,7 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
       app.log.error({ err }, "daily snapshot failed");
     }
   });
-  await boss.schedule(SNAPSHOT_QUEUE, SNAPSHOT_CRON);
+  await scheduleTracked(boss, SNAPSHOT_QUEUE, SNAPSHOT_CRON);
 
   // Intraday net-worth points feed the 1D/7D value-chart timeframes. Market-hours-gated
   // and prospective-only (see recordIntradaySnapshots for the retention/pruning story).
@@ -239,7 +240,7 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
       app.log.error({ err }, "intraday snapshot failed");
     }
   });
-  await boss.schedule(INTRADAY_SNAPSHOT_QUEUE, INTRADAY_SNAPSHOT_CRON);
+  await scheduleTracked(boss, INTRADAY_SNAPSHOT_QUEUE, INTRADAY_SNAPSHOT_CRON);
 
   // Hourly Trade Republic sync + on-demand per-connection trigger.
   // When job data carries `connectionId`, only that connection is synced (the manual-sync
@@ -332,7 +333,7 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
       app.log.error({ err }, "tr sync failed");
     }
   });
-  await boss.schedule(TR_SYNC_QUEUE, TR_SYNC_CRON);
+  await scheduleTracked(boss, TR_SYNC_QUEUE, TR_SYNC_CRON);
 
   // Daily IBKR Flex sync — EOD data so daily is sufficient; no hourly hammering.
   // `connectionId` in job data = sync that one connection only (manual trigger);
@@ -382,7 +383,7 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
       app.log.error({ err }, "ibkr sync failed");
     }
   });
-  await boss.schedule(IBKR_SYNC_QUEUE, ibkrSyncCron);
+  await scheduleTracked(boss, IBKR_SYNC_QUEUE, ibkrSyncCron);
 
   // Scrape the gold buyback rates (Antam + Galeri24 + UBS) into scraped_quotes; read in-process by
   // the default BuybackProviders (see market-data.ts). Each scraper self-handles failures
@@ -398,7 +399,7 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
       app.log.error({ err }, "gold buyback scrape failed");
     }
   });
-  await boss.schedule(ANTAM_QUEUE, ANTAM_CRON);
+  await scheduleTracked(boss, ANTAM_QUEUE, ANTAM_CRON);
 
   // Book financed gold-purchase (cicilan) installments as they fall due, so the loan balance
   // (and net worth) tracks the contract's schedule instead of freezing at the import date.
@@ -411,7 +412,7 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
       app.log.error({ err }, "loan installment booking failed");
     }
   });
-  await boss.schedule(LOAN_INSTALLMENT_QUEUE, LOAN_INSTALLMENT_CRON);
+  await scheduleTracked(boss, LOAN_INSTALLMENT_QUEUE, LOAN_INSTALLMENT_CRON);
 
   // Scrape the reksa-dana NAV catalogue (Bibit) into scraped_quotes; read in-process by the
   // default NavProvider (see market-data.ts).
@@ -424,7 +425,7 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
       app.log.error({ err }, "reksa-dana nav scrape failed");
     }
   });
-  await boss.schedule(NAV_QUEUE, NAV_CRON);
+  await scheduleTracked(boss, NAV_QUEUE, NAV_CRON);
 
   // Weekly dividend refresh: pull announced/historical dividend events from providers
   // and upsert into dividend_events, ready for the income page blend.
@@ -438,7 +439,7 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
       app.log.error({ err }, "dividend refresh failed");
     }
   });
-  await boss.schedule(DIVIDEND_QUEUE, DIVIDEND_CRON);
+  await scheduleTracked(boss, DIVIDEND_QUEUE, DIVIDEND_CRON);
 
   // Weekly instrument-metadata refresh: fetch sector/industry/country for held
   // instruments still missing a sector and write it onto the instrument row.
@@ -458,7 +459,7 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
       app.log.error({ err }, "instrument metadata refresh failed");
     }
   });
-  await boss.schedule(INSTRUMENT_META_QUEUE, INSTRUMENT_META_CRON);
+  await scheduleTracked(boss, INSTRUMENT_META_QUEUE, INSTRUMENT_META_CRON);
 
   // GC sweep: delete staged receipt documents from abandoned draft imports (#231).
   await boss.createQueue(GC_RECEIPTS_QUEUE);
@@ -477,7 +478,7 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
       app.log.error({ err }, "assistant history retention sweep failed");
     }
   });
-  await boss.schedule(GC_RECEIPTS_QUEUE, GC_RECEIPTS_CRON);
+  await scheduleTracked(boss, GC_RECEIPTS_QUEUE, GC_RECEIPTS_CRON);
 
   // Per-portfolio backfill work, fanned out from backfill-stale-history below. Each
   // portfolio gets its own pg-boss job (own expiry budget, independent retry, visible
@@ -612,7 +613,7 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
       throw err; // let pg-boss record a genuine failure instead of a false "completed"
     }
   });
-  await boss.schedule(BACKFILL_STALE_QUEUE, BACKFILL_STALE_CRON);
+  await scheduleTracked(boss, BACKFILL_STALE_QUEUE, BACKFILL_STALE_CRON);
 
   // Per-instrument backfill sub-jobs (#761). Each job fetches prices for one
   // instrument within a date range and writes them to the `prices` table.

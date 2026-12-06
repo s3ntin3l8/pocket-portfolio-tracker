@@ -10,8 +10,20 @@ import type {
   PortfolioSummaryResponse,
   PaginatedTransactionsResponse,
   PaginatedNetworthTransactionsResponse,
+  TaxYearSummaryResponse,
+  FeesResponse,
+  YearLedgerResponse,
+  AdminJobRunsResponse as AdminJobRunsSchemaResponse,
 } from "@portfolio/schema";
-import type { NetWorth, PortfolioSummary, Transaction } from "./index.js";
+import type {
+  AdminJobRunsResponse,
+  FeesReport,
+  NetWorth,
+  PortfolioSummary,
+  TaxYearSummaryEntry,
+  Transaction,
+  YearLedger,
+} from "./index.js";
 
 type Assignable<From extends To, To> = [From, To];
 
@@ -25,3 +37,7 @@ export type _NetworthRows = Assignable<
   PaginatedNetworthTransactionsResponse["rows"][number],
   Omit<Transaction, "hasDocument" | "hasFullTaxDetail">
 >;
+export type _TaxYearSummary = Assignable<TaxYearSummaryResponse[number], TaxYearSummaryEntry>;
+export type _Fees = Assignable<FeesResponse, FeesReport>;
+export type _YearLedger = Assignable<YearLedgerResponse, YearLedger>;
+export type _AdminJobRuns = Assignable<AdminJobRunsSchemaResponse, AdminJobRunsResponse>;

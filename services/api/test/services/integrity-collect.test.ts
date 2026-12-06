@@ -36,6 +36,11 @@ function getter(
     income?: unknown;
     history?: unknown;
     insights?: unknown;
+    tax?: unknown;
+    taxSummary?: unknown;
+    fees?: unknown;
+    noSummary?: boolean;
+    years?: unknown;
   } = {},
 ) {
   return async (url: string): Promise<unknown> => {
@@ -46,6 +51,20 @@ function getter(
       return over.income ?? { displayCurrency: "EUR", lifetimeTotal: "0" };
     }
     if (url.endsWith("/anomalies")) return { anomalies: [] };
+    if (url.endsWith("/fees")) {
+      return (
+        over.fees ?? {
+          currency: "EUR",
+          total: { order: "0", savingsPlan: "0", total: "0" },
+          traded: { buys: "0", sells: "0" },
+        }
+      );
+    }
+    if (url.endsWith("/transactions?page=1&pageSize=1")) {
+      return over.noSummary
+        ? { rows: [], total: 0, draftCount: 0 }
+        : { rows: [], total: 0, summary: { totalInvested: "0", totalProceeds: "0" } };
+    }
     if (url.endsWith("/history?range=all")) {
       return over.history ?? [{ date: "2026-06-30", netWorth: "100", marketValue: "100" }];
     }
@@ -58,6 +77,9 @@ function getter(
     }
     if (url === "/portfolios/p1/summary") return valuation();
     if (url === "/insights?range=all") return over.insights ?? insights();
+    if (url.startsWith("/networth/tax/summary?year=")) return over.taxSummary ?? [];
+    if (url === "/networth/years") return over.years ?? { currency: "EUR", years: [] };
+    if (url.startsWith("/networth/tax?year=")) return over.tax ?? [];
     throw new Error(`unexpected ${url}`);
   };
 }
@@ -67,6 +89,46 @@ describe("collectBodies", () => {
     const b = await collectBodies(getter());
     expect(b.portfolios).toHaveLength(1);
     expect(b.networth.netWorth).toBe("100");
+  });
+
+  it("collects /networth/tax and its summary for this year and the last, and names a bad entry", async () => {
+    const urls: string[] = [];
+    const get = getter({ tax: [{ holder: { id: "h1" } }], taxSummary: [{ holder: { id: "h1" } }] });
+    const b = await collectBodies(async (url) => {
+      urls.push(url);
+      return get(url);
+    });
+    expect(b.tax!.map((t) => t.year)).toEqual([2026, 2025]);
+    expect(b.tax![0]!.tax).toHaveLength(1);
+    expect(urls).toContain("/networth/tax/summary?year=2025");
+    await expect(collectBodies(getter({ tax: { not: "an array" } }))).rejects.toThrow(
+      /\/networth\/tax: expected an array/,
+    );
+    await expect(collectBodies(getter({ taxSummary: [{ holder: {} }] }))).rejects.toThrow(
+      /\/networth\/tax\/summary\[0\]\.holder: expected a string "id"/,
+    );
+  });
+
+  it("collects the fees and the transaction summary, and names a dropped fees field", async () => {
+    const b = await collectBodies(getter());
+    expect(b.networthParity.fees?.currency).toBe("EUR");
+    expect(b.portfolios[0]!.parity.txSummary?.totalInvested).toBe("0");
+    await expect(
+      collectBodies(getter({ fees: { currency: "EUR", total: { order: "0" }, traded: {} } })),
+    ).rejects.toThrow(/\/networth\/fees total: expected a string "savingsPlan"/);
+  });
+
+  it("leaves the transaction summary out when the list has none (no portfolios)", async () => {
+    const b = await collectBodies(getter({ noSummary: true }));
+    expect(b.networthParity.txSummary).toBeUndefined();
+  });
+
+  it("collects /networth/years and names a malformed row", async () => {
+    const b = await collectBodies(getter());
+    expect(b.years).toEqual({ currency: "EUR", years: [] });
+    await expect(
+      collectBodies(getter({ years: { currency: "EUR", years: [{ year: 2025, income: {} }] } })),
+    ).rejects.toThrow(/\/networth\/years years\[0\]: expected a string "netContributed"/);
   });
 
   it("names a missing string field and its endpoint", async () => {

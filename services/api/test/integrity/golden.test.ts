@@ -27,10 +27,19 @@ import { merger, mergerExpected } from "./ledgers/merger.js";
 import { mixedBoundary, mixedBoundaryExpected } from "./ledgers/mixed-boundary.js";
 import { deTaxSlice, deTaxSliceExpected } from "./ledgers/de-tax-slice.js";
 import { deTaxDepots, deTaxDepotsExpected } from "./ledgers/de-tax-depots.js";
+import {
+  deTaxSummary,
+  deTaxSummaryExpected,
+  deTaxSummaryRates,
+  deTaxSummaryRatesExpected,
+} from "./ledgers/de-tax-summary.js";
+import { taxYearSummaryResponseSchema } from "@portfolio/schema";
 import { anomalies, anomaliesExpected } from "./ledgers/anomalies.js";
 import { metaBase, metaBaseExpected } from "./ledgers/meta-base.js";
 import { multiBase, multiBaseExpected } from "./ledgers/multi-base.js";
 import { fxCarry, fxCarryExpected, fxStale, fxStaleExpected } from "./ledgers/fx-carry.js";
+import { fees, feesExpected } from "./ledgers/fees.js";
+import { years, yearsExpected } from "./ledgers/years.js";
 
 // Golden ledgers: fixed-date scenarios, hand-derived expectations (see ledger.ts). The clock is
 // frozen at each ledger's `asOf` (Date only, so PGlite/Fastify timers keep running) because route
@@ -784,5 +793,282 @@ describe("ytd", () => {
   it("/portfolios/:id/summary rows carry it too", async () => {
     const s = await get(l, `/portfolios/${l.portfolioIds.b}/summary`);
     expect(byKey(s.holdings)).toEqual(ytdExpectedByDepot.b);
+  });
+});
+
+describe("de-tax-summary: the year's figures for the tax return", () => {
+  let l: LoadedLedger;
+  const e = deTaxSummaryExpected;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let entry: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let taxEntry: any;
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(deTaxSummary.asOf) });
+    l = await loadLedger(app, sign, deTaxSummary);
+    const body = await get(l, `/networth/tax/summary?year=${e.year}`);
+    taxYearSummaryResponseSchema.parse(body);
+    expect(body).toHaveLength(1);
+    entry = body[0];
+    taxEntry = (await get(l, `/networth/tax?year=${e.year}`))[0];
+  }, 60_000);
+
+  it("counts each sale once as a gain or a loss, before and after Teilfreistellung", () => {
+    expect(entry.regime).toBe("DE");
+    expect(entry.summary.disposals).toEqual(e.disposals);
+  });
+
+  it("reports income by kind, the Vorabpauschale (booked vs estimated) and the exempt amounts", () => {
+    const s = entry.summary;
+    expect(s.income).toEqual(e.income);
+    expect(s.vorabpauschale).toEqual(e.vorabpauschale);
+    expect(s.partialExemption.total).toBe(e.partialExemption.total);
+    const bySymbol = Object.fromEntries(
+      Object.entries(l.instrumentIds).map(([key, id]) => [id, key]),
+    );
+    const rows = Object.fromEntries(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      s.partialExemption.byInstrument.map((r: any) => [bySymbol[r.instrumentId], r]),
+    );
+    expect(Object.keys(rows).sort()).toEqual(["etf", "etf2", "etf3"]);
+    for (const [key, want] of Object.entries(e.partialExemption.byInstrument)) {
+      const { instrumentId: _id, ...got } = rows[key];
+      expect(got, key).toEqual(want);
+    }
+  });
+
+  it("sums withheld tax once per transaction: itemised where a document has it, else not itemised", () => {
+    expect(entry.summary.withheld).toEqual(e.withheld);
+    expect(entry.summary.withheldVsEstimated).toEqual(e.withheldVsEstimated);
+  });
+
+  it("splits foreign tax into withheld, creditable, credited and not creditable, by country", () => {
+    expect(entry.summary.foreignTax).toEqual(e.foreignTax);
+  });
+
+  it("splits the estimated tax into its parts, summing to the total", () => {
+    expect(entry.summary.estimatedTax).toEqual(e.estimatedTax);
+    expect(entry.allowanceUsage.taxableExcess).toBe(e.taxableExcess);
+    expect(entry.allowanceUsage.usedYtd).toBe(e.allowanceUsed);
+  });
+
+  it("groups the figures a filer needs and states its basis", () => {
+    expect(entry.summary.filing).toEqual(e.filing);
+    expect(entry.summary.basis).toEqual({
+      holderSettings: "current",
+      partialExemptionRates: "current",
+      fxRate: "today",
+    });
+    expect(entry.holder.name).toBeUndefined();
+  });
+
+  it("excludes the instrument without an FX rate and names its currency", () => {
+    expect(entry.fxMissingCurrencies).toEqual(e.fxMissingCurrencies);
+  });
+
+  it("agrees with /networth/tax: pot nets, credited foreign tax and estimated tax", () => {
+    const u = taxEntry.allowanceUsage;
+    expect(entry.summary.pots.stock.net).toBe(e.pots.stockNet);
+    expect(entry.summary.pots.general.net).toBe(e.pots.generalNet);
+    expect(u.stockPot.netGainLoss).toBe(e.pots.stockNet);
+    expect(u.generalPot.netGainLoss).toBe(e.pots.generalNet);
+    expect(u.foreignTaxCredit).toBe(e.foreignTax.credited);
+    expect(u.estimatedTax).toBe(e.estimatedTax.total);
+    expect(entry.allowanceUsage).toEqual(u);
+    expect(entry.distribution).toEqual(taxEntry.distribution);
+  });
+});
+
+describe("de-tax-summary-rates: church tax splits, a holder-specific rate does not", () => {
+  let l: LoadedLedger;
+  const e = deTaxSummaryRatesExpected;
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(deTaxSummaryRates.asOf) });
+    l = await loadLedger(app, sign, deTaxSummaryRates);
+  }, 60_000);
+
+  it("splits church tax in proportion and leaves a custom rate unsplit", async () => {
+    const body = await get(l, `/networth/tax/summary?year=${e.year}`);
+    taxYearSummaryResponseSchema.parse(body);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const byChurch = Object.fromEntries(body.map((b: any) => [String(b.holder.churchTax), b]));
+    const church = byChurch["true"];
+    const custom = byChurch["false"];
+    expect(church.allowanceUsage.taxRate).toBe(e.church.taxRate);
+    expect(church.summary.estimatedTax).toEqual(e.church.estimatedTax);
+    expect(custom.allowanceUsage.taxRate).toBe(e.custom.taxRate);
+    expect(custom.summary.estimatedTax).toEqual(e.custom.estimatedTax);
+  });
+});
+
+describe("fees: costs per year, depot, instrument and currency, by kind", () => {
+  let l: LoadedLedger;
+  const e = feesExpected;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let body: any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const expectKinds = (got: any, want: Record<string, string>, label: string) => {
+    for (const [k, v] of Object.entries(want)) expectDecimal(got?.[k], v, `${label}.${k}`);
+  };
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(fees.asOf) });
+    l = await loadLedger(app, sign, fees);
+    body = await get(l, "/networth/fees");
+  }, 60_000);
+
+  it("totals each kind and the amount traded, and names the missing currency", () => {
+    expect(body.currency).toBe("EUR");
+    expectKinds(body.total, e.total, "total");
+    expectKinds(body.traded, e.traded, "traded");
+    expect(body.fxMissingCurrencies).toEqual(e.fxMissingCurrencies);
+    expect(body.notIncluded).toEqual([
+      "fund_ongoing_charges",
+      "bid_ask_spread",
+      "fx_conversion_markup",
+      "costs_inside_the_price",
+    ]);
+  });
+
+  it("splits by year, with the trading cost share of the amount traded", () => {
+    expect(body.byYear.map((y: { year: number }) => y.year)).toEqual([2025, 2026]);
+    for (const [year, want] of Object.entries(e.byYear)) {
+      const got = body.byYear.find((y: { year: number }) => y.year === Number(year));
+      const { traded, tradingCostShare, ...k } = want;
+      expectKinds(got, k, `${year}`);
+      expectKinds(got.traded, traded, `${year}.traded`);
+      expectDecimal(
+        got.tradingCostShare,
+        new Decimal(tradingCostShare.numerator).div(tradingCostShare.denominator).toString(),
+        `${year}.tradingCostShare`,
+        "1e-15",
+      );
+    }
+  });
+
+  it("splits by depot, by instrument (loan legs on the financed instrument) and by currency", () => {
+    for (const [key, want] of Object.entries(e.byPortfolio)) {
+      const got = body.byPortfolio.find(
+        (p: { portfolioId: string }) => p.portfolioId === l.portfolioIds[key],
+      );
+      expectKinds(got, want, `portfolio ${key}`);
+    }
+    expect(body.byInstrument).toHaveLength(Object.keys(e.byInstrument).length);
+    for (const [key, want] of Object.entries(e.byInstrument)) {
+      const id = key === "none" ? null : l.instrumentIds[key];
+      const got = body.byInstrument.find(
+        (r: { instrumentId: string | null }) => r.instrumentId === id,
+      );
+      expectKinds(got, want, `instrument ${key}`);
+    }
+    expect(body.byCurrency.map((c: { currency: string }) => c.currency)).toEqual(
+      Object.keys(e.byCurrency),
+    );
+    for (const [ccy, { fxMissing, ...want }] of Object.entries(e.byCurrency)) {
+      const got = body.byCurrency.find((c: { currency: string }) => c.currency === ccy);
+      expect(got.fxMissing, ccy).toBe(fxMissing);
+      expectKinds(got, want, `currency ${ccy}`);
+    }
+  });
+
+  it("its trading fees are the fees folded into the transaction summary", async () => {
+    const list = await get(l, "/networth/transactions?page=1&pageSize=1");
+    expectDecimal(list.summary.totalInvested, e.summary.totalInvested, "totalInvested");
+    expectDecimal(list.summary.totalProceeds, e.summary.totalProceeds, "totalProceeds");
+  });
+
+  it("answers per portfolio in its base currency", async () => {
+    const gold = await get(l, `/portfolios/${l.portfolioIds.gold}/fees`);
+    expect(gold.currency).toBe("IDR");
+    // 200,000 + 3 × 100,000 of financing, no conversion.
+    expectDecimal(gold.total.financing, "500000", "gold financing");
+    expectDecimal(gold.traded.buys, "10000000", "gold traded");
+  });
+});
+
+describe("years: one row per calendar year, each figure its source endpoint's", () => {
+  let l: LoadedLedger;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let body: any;
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(years.asOf) });
+    l = await loadLedger(app, sign, years);
+    body = await get(l, "/networth/years");
+  }, 60_000);
+
+  it("derives every column by hand", () => {
+    expect(body.currency).toBe("EUR");
+    expect(body.regime).toBe("DE");
+    expect(body.years.map((y: { year: number }) => y.year)).toEqual([2024, 2025, 2026]);
+    for (const want of yearsExpected.rows) {
+      const got = body.years.find((y: { year: number }) => y.year === want.year);
+      const label = String(want.year);
+      expect(got.ytd, `${label} ytd`).toBe(want.ytd);
+      expectDecimal(got.netContributed, want.netContributed, `${label} netContributed`, ROUNDING);
+      expectDecimal(got.income.net, want.income.net, `${label} income.net`);
+      expectDecimal(got.income.taxWithheld, want.income.taxWithheld, `${label} income.tax`);
+      expectDecimal(got.income.gross, want.income.gross, `${label} income.gross`);
+      expect(got.income.payments, `${label} payments`).toBe(want.income.payments);
+      expectDecimal(got.realizedGains, want.realizedGains, `${label} realized`, ROUNDING);
+      expectDecimal(got.fees.total, want.feesTotal, `${label} fees`);
+      expect(got.tax.estimated, `${label} tax`).toBe(want.tax);
+      expect(got.tax.partial, `${label} partial`).toBe(false);
+      expect(got.netWorthYearEnd, `${label} net worth`).toEqual(want.netWorthYearEnd);
+      expectDecimal(
+        got.twr,
+        new Decimal(want.twr.numerator).div(want.twr.denominator).sub(1).toString(),
+        `${label} twr`,
+        "1e-15",
+      );
+    }
+    expect(body.basis).toEqual({
+      costBasisMode: "purchase_price",
+      realizedMethod: "average",
+      currentSettings: true,
+    });
+  });
+
+  it("each column equals its source endpoint for that year", async () => {
+    const contributions = await get(l, "/networth/contributions");
+    const income = await get(l, "/networth/income");
+    const trades = await get(l, "/networth/trades");
+    const history = await get(l, "/networth/history?range=all");
+    const insights = await get(l, "/insights?range=all");
+    const feesBody = await get(l, "/networth/fees");
+    for (const row of body.years) {
+      const y = String(row.year);
+      const contributed = contributions.series
+        .filter((m: { month: string }) => m.month.startsWith(`${y}-`))
+        .reduce((a: Decimal, m: { contributed: string }) => a.add(m.contributed), new Decimal(0));
+      expectDecimal(row.netContributed, contributed.toString(), `${y} contributions`);
+      const inc = income.byYear.find((b: { year: string }) => b.year === y);
+      expectDecimal(row.income.net, inc?.total ?? "0", `${y} income`);
+      expectDecimal(row.income.taxWithheld, inc?.taxWithheld ?? "0", `${y} income tax`);
+      const realized = trades.realizedByYear.find((r: { year: number }) => r.year === row.year);
+      expectDecimal(row.realizedGains, realized?.amount ?? "0", `${y} realized`);
+      const tax = (await get(l, `/networth/tax?year=${y}`))[0].allowanceUsage.estimatedTax;
+      expect(row.tax.estimated, `${y} tax`).toBe(tax);
+      const last = history.filter((p: { date: string }) => p.date.startsWith(`${y}-`)).at(-1);
+      expect(row.netWorthYearEnd, `${y} history`).toEqual({
+        value: last.netWorth,
+        date: last.date,
+      });
+      const yr = insights.yearlyReturns.find((r: { year: number }) => r.year === row.year);
+      expect(row.twr, `${y} twr`).toBe(yr.portfolioTwr);
+      expect(row.xirr, `${y} xirr`).toBe(yr.portfolioXirr);
+      const fy = feesBody.byYear.find((f: { year: number }) => f.year === row.year);
+      expectDecimal(row.fees.total, fy?.total ?? "0", `${y} fees`);
+    }
+  });
+
+  it("answers per portfolio in its base currency, tax at holder level", async () => {
+    const pf = await get(l, `/portfolios/${l.portfolioIds.depot}/years`);
+    expect(pf.years.map((y: { year: number }) => y.year)).toEqual([2024, 2025, 2026]);
+    expect(pf.years[1].tax).toEqual({
+      estimated: null,
+      unavailable: "holder_level",
+      partial: false,
+    });
+    expectDecimal(pf.years[1].realizedGains, "250", "portfolio realized", ROUNDING);
+    expect(pf.years[1].netWorthYearEnd).toEqual({ value: "800", date: "2025-12-31" });
   });
 });
