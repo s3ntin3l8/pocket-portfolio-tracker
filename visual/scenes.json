@@ -88,9 +88,79 @@
       "tags": ["presentation", "check", "audit"]
     },
     {
+      "name": "reports-documents-id",
+      "path": "/id/reports/documents",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "reports-documents",
+      "path": "/en/reports/documents",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "reports-gold",
+      "path": "/en/reports/gold",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "income",
+      "path": "/en/income",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "income-id",
+      "path": "/id/income",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "reports-kit",
+      "path": "/en/dev/reports-kit",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-slot=report-strip]"
+        }
+      ]
+    },
+    {
+      "name": "reports-kit-id",
+      "path": "/id/dev/reports-kit",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-slot=report-strip]"
+        }
+      ]
+    },
+    {
+      "name": "reports-kit-detail",
+      "path": "/en/dev/reports-kit?row=b",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-report-detail=row]"
+        }
+      ]
+    },
+    {
       "name": "reports",
       "path": "/en/reports",
       "tags": ["presentation", "check", "audit"]
+    },
+    {
+      "name": "reports-id",
+      "path": "/id/reports",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "savings",
+      "path": "/en/savings",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "savings-id",
+      "path": "/id/savings",
+      "tags": ["check", "audit"]
     },
     {
       "name": "tax",
@@ -144,6 +214,16 @@
       "name": "tax-final-id",
       "serial": true,
       "path": "/id/tax",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "trades",
+      "path": "/en/trades",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "trades-id",
+      "path": "/id/trades",
       "tags": ["check", "audit"]
     },
     {
@@ -249,51 +329,6 @@
       "name": "home",
       "path": "/en",
       "tags": ["audit"]
-    },
-    {
-      "name": "income",
-      "path": "/en/income",
-      "tags": ["check", "audit"]
-    },
-    {
-      "name": "trades",
-      "path": "/en/trades",
-      "tags": ["check", "audit"]
-    },
-    {
-      "name": "savings",
-      "path": "/en/savings",
-      "tags": ["check", "audit"]
-    },
-    {
-      "name": "savings-id",
-      "path": "/id/savings",
-      "tags": ["check", "audit"]
-    },
-    {
-      "name": "income-id",
-      "path": "/id/income",
-      "tags": ["check", "audit"]
-    },
-    {
-      "name": "trades-id",
-      "path": "/id/trades",
-      "tags": ["check", "audit"]
-    },
-    {
-      "name": "reports-gold",
-      "path": "/en/reports/gold",
-      "tags": ["check", "audit"]
-    },
-    {
-      "name": "reports-documents-id",
-      "path": "/id/reports/documents",
-      "tags": ["check", "audit"]
-    },
-    {
-      "name": "reports-documents",
-      "path": "/en/reports/documents",
-      "tags": ["check", "audit"]
     },
     {
       "name": "settings",
@@ -423,7 +458,14 @@
       "name": "settings-revoke-token",
       "path": "/en/settings/assistant",
       "tags": ["check", "audit"],
-      "steps": [{ "click": "role=button[name=/^Revoke /] >> nth=0" }, { "waitFor": "role=dialog" }]
+      "steps": [
+        {
+          "click": "role=button[name=/^Revoke /] >> nth=0"
+        },
+        {
+          "waitFor": "role=dialog"
+        }
+      ]
     },
     {
       "name": "settings-about-more",
@@ -431,8 +473,12 @@
       "tags": ["check", "audit"],
       "viewports": ["desktop"],
       "steps": [
-        { "click": "role=button[name=\"More\"] >> nth=-1" },
-        { "waitFor": "role=dialog[name=\"About Investing\"]" }
+        {
+          "click": "role=button[name=\"More\"] >> nth=-1"
+        },
+        {
+          "waitFor": "role=dialog[name=\"About Investing\"]"
+        }
       ]
     },
     {
@@ -449,7 +495,11 @@
       "name": "admin-jobs-all",
       "path": "/en/admin",
       "tags": ["check", "audit"],
-      "steps": [{ "click": "role=button[name='Show all']" }],
+      "steps": [
+        {
+          "click": "role=button[name='Show all']"
+        }
+      ],
       "viewports": ["desktop"]
     },
     {
@@ -468,7 +518,11 @@
       "name": "admin-market-reorder",
       "path": "/en/admin/market",
       "tags": ["check", "audit"],
-      "steps": [{ "click": "role=button[name='Reorder']" }],
+      "steps": [
+        {
+          "click": "role=button[name='Reorder']"
+        }
+      ],
       "viewports": ["phone"]
     },
     {
@@ -500,8 +554,12 @@
       "path": "/en/admin",
       "tags": ["check", "audit"],
       "steps": [
-        { "click": "role=button[name='Add user'] >> visible=true" },
-        { "waitFor": "role=dialog" }
+        {
+          "click": "role=button[name='Add user'] >> visible=true"
+        },
+        {
+          "waitFor": "role=dialog"
+        }
       ],
       "viewports": ["desktop"]
     },
@@ -509,7 +567,14 @@
       "name": "admin-add-user-phone",
       "path": "/en/admin/users",
       "tags": ["check", "audit"],
-      "steps": [{ "click": "role=button[name='Add user']" }, { "waitFor": "role=dialog" }],
+      "steps": [
+        {
+          "click": "role=button[name='Add user']"
+        },
+        {
+          "waitFor": "role=dialog"
+        }
+      ],
       "viewports": ["phone"]
     },
     {
@@ -595,11 +660,6 @@
       "path": "/id/insights",
       "tags": ["check", "audit"],
       "target": "role=region[name=/^vs /]"
-    },
-    {
-      "name": "reports-id",
-      "path": "/id/reports",
-      "tags": ["check", "audit"]
     },
     {
       "name": "assistant-empty",

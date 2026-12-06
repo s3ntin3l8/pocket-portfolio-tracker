@@ -32,7 +32,8 @@ function renderFrame(
   );
 }
 
-const pills = () => within(screen.getByRole("navigation", { name: "Reports" })).getAllByRole("link");
+const pills = () =>
+  within(screen.getByRole("navigation", { name: "Reports" })).getAllByRole("link");
 
 describe("ReportFrame", () => {
   it("draws the pills in order, Costs hidden, the current one marked, scope kept", () => {

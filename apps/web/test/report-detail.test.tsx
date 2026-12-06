@@ -64,7 +64,7 @@ function Page() {
         param="trade"
         title={(id) => ROWS[id] ?? ""}
         description={() => "A trade"}
-        footer={() => <a href="/en/transactions">Open in Activity</a>}
+        footer={() => <button type="button">Open in Activity</button>}
       >
         {(id) => (ROWS[id] ? <p>Detail of {ROWS[id]}</p> : null)}
       </ReportDetailOverlay>
@@ -98,7 +98,7 @@ describe("ReportDetailOverlay", () => {
     expect(dialog.getAttribute("data-report-detail")).toBe("trade");
     expect(screen.getByText("Detail of Alpha")).toBeTruthy();
     expect(screen.getByText("A trade")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open in Activity" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open in Activity" })).toBeTruthy();
 
     const back = vi.spyOn(window.history, "back");
     fireEvent.click(screen.getByRole("button", { name: "Close details" }));

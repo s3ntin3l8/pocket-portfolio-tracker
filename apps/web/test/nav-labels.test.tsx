@@ -270,6 +270,16 @@ vi.mock("@/components/instrument-visit-tracker", () => ({
 }));
 
 vi.mock("@/components/reports/reports-data", () => ({ startReportsLoads: vi.fn() }));
+// The frame is a client component (tested on its own in report-frame.test.tsx); the hub test
+// only needs its title and children.
+vi.mock("@/components/reports/frame/report-frame", () => ({
+  ReportFrame: ({ title, children }: { title: string; children?: React.ReactNode }) => (
+    <div>
+      <h1>{title}</h1>
+      {children}
+    </div>
+  ),
+}));
 vi.mock("@/components/reports/reports-status", () => ({ ReportsStatus: () => null }));
 vi.mock("@/components/reports/report-card-skeleton", () => ({ ReportCardSkeleton: () => null }));
 vi.mock("@/components/reports/reports-cards", () => ({
