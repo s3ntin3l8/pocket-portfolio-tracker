@@ -39,6 +39,7 @@ function getter(
     tax?: unknown;
     taxSummary?: unknown;
     fees?: unknown;
+    noSummary?: boolean;
   } = {},
 ) {
   return async (url: string): Promise<unknown> => {
@@ -59,7 +60,9 @@ function getter(
       );
     }
     if (url.endsWith("/transactions?page=1&pageSize=1")) {
-      return { rows: [], total: 0, summary: { totalInvested: "0", totalProceeds: "0" } };
+      return over.noSummary
+        ? { rows: [], total: 0, draftCount: 0 }
+        : { rows: [], total: 0, summary: { totalInvested: "0", totalProceeds: "0" } };
     }
     if (url.endsWith("/history?range=all")) {
       return over.history ?? [{ date: "2026-06-30", netWorth: "100", marketValue: "100" }];
@@ -111,6 +114,11 @@ describe("collectBodies", () => {
     await expect(
       collectBodies(getter({ fees: { currency: "EUR", total: { order: "0" }, traded: {} } })),
     ).rejects.toThrow(/\/networth\/fees total: expected a string "savingsPlan"/);
+  });
+
+  it("leaves the transaction summary out when the list has none (no portfolios)", async () => {
+    const b = await collectBodies(getter({ noSummary: true }));
+    expect(b.networthParity.txSummary).toBeUndefined();
   });
 
   it("names a missing string field and its endpoint", async () => {

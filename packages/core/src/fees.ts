@@ -43,7 +43,10 @@ export function feeParts(tx: CoreTransaction): { kind: FeeKind; amount: Decimal 
       add(tx.type === "savings_plan" || tx.savingsPlanId != null ? "savingsPlan" : "order", fees);
       break;
     case "fee":
-      if (financing !== null) {
+      // A cash_neutral row moved only its fees (`cashFlow`): the reward covered the rest.
+      if (tx.status === "cash_neutral" && financing === null) {
+        add("account", fees);
+      } else if (financing !== null) {
         add("financing", financing);
         add("other", fees);
       } else {

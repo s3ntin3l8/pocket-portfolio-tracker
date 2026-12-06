@@ -122,6 +122,17 @@ describe("GET /networth/fees and /portfolios/:id/fees", () => {
     expect(pf.statusCode).toBe(404);
   });
 
+  it("an account with no portfolios: empty fees, and the integrity check still runs", async () => {
+    const t = await token("fees-empty");
+    const fees = feesResponseSchema.parse(
+      (await app.inject({ method: "GET", url: "/networth/fees", headers: auth(t) })).json(),
+    );
+    expect(fees.total.total).toBe("0");
+    expect(fees.byPortfolio).toEqual([]);
+    const integrity = await app.inject({ method: "GET", url: "/me/integrity", headers: auth(t) });
+    expect(integrity.statusCode).toBe(200);
+  });
+
   it("answers one portfolio in its base currency", async () => {
     const t = await token("fees-portfolio");
     const { portfolioId } = await holderWithDepot(t, "Solo");

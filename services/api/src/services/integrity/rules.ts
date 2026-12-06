@@ -1079,6 +1079,11 @@ export function checkFeesTradingParity(b: IntegrityBodies, skip?: Skip): Finding
         .add(fees.traded.sells)
         .sub(txSummary.totalProceeds),
       new Decimal(fees.total.order).add(fees.total.savingsPlan),
+      // Both sides are small differences of large totals summed in a different order (per
+      // day-bucket vs per row), so the tolerance scales with the totals, not with the fees.
+      tolerance(
+        new Decimal(txSummary.totalInvested).abs().add(new Decimal(txSummary.totalProceeds).abs()),
+      ),
     );
   });
 }

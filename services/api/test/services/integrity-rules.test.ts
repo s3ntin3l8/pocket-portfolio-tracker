@@ -772,6 +772,15 @@ describe("integrity rules", () => {
     expect(rules(c)).toEqual(["FEES_TRADING_PARITY"]);
   });
 
+  it("FEES_TRADING_PARITY: summing order noise on large totals with no fees is not a finding", () => {
+    const b = bodies();
+    // 1e10 traded, no fees; the two sides differ in the 20th digit only.
+    b.networthParity.fees!.total.order = "0";
+    b.networthParity.fees!.traded = { buys: "10000000000.000000025", sells: "0" };
+    b.networthParity.txSummary = { totalInvested: "10000000000", totalProceeds: "0" };
+    expect(rules(b)).toEqual([]);
+  });
+
   it("FEES_TRADING_PARITY: abstains without the bodies or in another currency", () => {
     const b = bodies();
     delete b.networthParity.fees;

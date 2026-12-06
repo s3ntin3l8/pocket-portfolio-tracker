@@ -42,6 +42,10 @@ describe("feeParts", () => {
     ]);
     expect(parts(tx({ type: "dividend", price: "20", fees: "0.5" }))).toEqual([["other", "0.5"]]);
     expect(parts(tx({ type: "tax", price: "30" }))).toEqual([]);
+    // A reward-covered fee row moved only its own fees (as `cashFlow` counts it).
+    expect(parts(tx({ type: "fee", price: "9", fees: "0.2", status: "cash_neutral" }))).toEqual([
+      ["account", "0.2"],
+    ]);
     expect(parts(tx({ type: "buy", fees: "0" }))).toEqual([]);
   });
 

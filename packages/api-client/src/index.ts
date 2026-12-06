@@ -3882,13 +3882,6 @@ export function createApiClient(config: ApiClientConfig) {
       );
     },
 
-    /**
-     * Aggregated German tax summary across all of the user's portfolios, grouped by
-     * holder. Only holders where at least one portfolio has a `taxAllowanceAnnual` (FSA
-     * allocation) are returned. Each entry includes a `distribution` field showing how
-     * much of the holder's per-person cap is allocated across their depots.
-     * Optionally filter to a single holder via `holderId`.
-     */
     /** Costs across all portfolios (or one holder's), in the display currency (docs/fees.md). */
     getNetworthFees: (holderId?: string) =>
       request<FeesReport>(
@@ -3902,6 +3895,13 @@ export function createApiClient(config: ApiClientConfig) {
         validated(feesResponseSchema, "/portfolios/:id/fees", d),
       ),
 
+    /**
+     * Aggregated German tax summary across all of the user's portfolios, grouped by
+     * holder. Only holders where at least one portfolio has a `taxAllowanceAnnual` (FSA
+     * allocation) are returned. Each entry includes a `distribution` field showing how
+     * much of the holder's per-person cap is allocated across their depots.
+     * Optionally filter to a single holder via `holderId`.
+     */
     getNetworthTax: (year?: number, holderId?: string) => {
       const params = new URLSearchParams();
       if (year !== undefined) params.set("year", String(year));

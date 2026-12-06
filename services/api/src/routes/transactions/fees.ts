@@ -1,11 +1,30 @@
 import type { FastifyInstance } from "fastify";
-import { and, eq } from "drizzle-orm";
-import { accountHolders, portfolios, users } from "@portfolio/db";
+import { and, eq, inArray } from "drizzle-orm";
+import { accountHolders, portfolios, transactions, users } from "@portfolio/db";
 import { feesReport, toDateKey, type CoreTransaction } from "@portfolio/core";
-import { mapPool } from "../../lib/promise-pool.js";
 import { currentFxMissing } from "../../lib/fx-missing.js";
 import { getFxRatesForDates, makeFxRateFn } from "../../services/fx.js";
-import { loadValuation, PORTFOLIO_VALUATION_CONCURRENCY, type PortfolioParams } from "./shared.js";
+import { toCoreTxns } from "../../services/tx-core.js";
+import type { PortfolioParams } from "./shared.js";
+
+/**
+ * The confirmed transactions of `portfolioIds` (callers pass ids already owned by the user), per
+ * portfolio. `toCoreTxns` drops drafts and archived rows, the set every derivation reads. No
+ * valuation: the report needs no quotes, and a valuation would record today's FX misses.
+ */
+async function loadBooks(app: FastifyInstance, portfolioIds: string[]) {
+  if (portfolioIds.length === 0) return [];
+  const rows = await app.db
+    .select()
+    .from(transactions)
+    .where(inArray(transactions.portfolioId, portfolioIds));
+  const byPortfolio = new Map<string, typeof rows>(portfolioIds.map((id) => [id, []]));
+  for (const r of rows) byPortfolio.get(r.portfolioId)?.push(r);
+  return portfolioIds.map((portfolioId) => ({
+    portfolioId,
+    transactions: toCoreTxns(byPortfolio.get(portfolioId)!),
+  }));
+}
 
 /**
  * Fees and costs (docs/fees.md) for `books`, in `currency`. One FX load for every currency and
@@ -75,18 +94,17 @@ export function registerFeesRoutes(app: FastifyInstance) {
       }
 
       const pfs = await app.db
-        .select({ id: portfolios.id, cashCounted: portfolios.cashCounted })
+        .select({ id: portfolios.id })
         .from(portfolios)
         .where(
           holderId != null
             ? and(eq(portfolios.userId, id), eq(portfolios.accountHolderId, holderId))
             : eq(portfolios.userId, id),
         );
-      // The valuation's confirmed transactions (drafts and archived rows never count), cached.
-      const books = await mapPool(pfs, PORTFOLIO_VALUATION_CONCURRENCY, async (p) => ({
-        portfolioId: p.id,
-        transactions: (await loadValuation(app, p.id, display, undefined, p.cashCounted)).coreTxns,
-      }));
+      const books = await loadBooks(
+        app,
+        pfs.map((p) => p.id),
+      );
       request.timingMeta = { portfolioCount: pfs.length };
       return feesFor(app, books, display);
     },
@@ -100,14 +118,7 @@ export function registerFeesRoutes(app: FastifyInstance) {
       request.timingName = "GET /portfolios/:id/fees";
       const { portfolioId } = request.params;
       const portfolio = request.portfolio;
-      const { coreTxns } = await loadValuation(
-        app,
-        portfolioId,
-        portfolio.baseCurrency,
-        undefined,
-        portfolio.cashCounted,
-      );
-      return feesFor(app, [{ portfolioId, transactions: coreTxns }], portfolio.baseCurrency);
+      return feesFor(app, await loadBooks(app, [portfolioId]), portfolio.baseCurrency);
     },
   );
 }
