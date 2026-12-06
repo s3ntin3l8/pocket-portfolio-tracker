@@ -56,9 +56,12 @@ export interface ExportRow extends CoreTransaction {
 }
 
 export function rowCells(r: ExportRow): string[] {
-  // The row's own cash effect, as if confirmed: a draft or archived row still shows what it
-  // would move (the `status` column says whether it counts).
-  const amount = cashFlow({ ...r, status: "normal" }).toString();
+  // The row's own cash effect (`cashFlow`). A draft or archived row, which `cashFlow` zeroes, shows
+  // what it would move once confirmed (its `status` says it doesn't count); every other status,
+  // `cash_neutral` included, keeps `cashFlow`'s own figure. Plain decimal, never exponent form.
+  const asIfConfirmed =
+    r.status === "draft" || r.status === "archived" ? { ...r, status: "normal" as const } : r;
+  const amount = cashFlow(asIfConfirmed).toFixed();
   return [
     r.executedAt.toISOString(),
     r.type,
@@ -86,7 +89,11 @@ export function rowCells(r: ExportRow): string[] {
  */
 export function csvStream(
   fetchBatch: (after: { executedAt: Date; id: string } | null) => Promise<ExportRow[]>,
+  /** The first page, already fetched by the caller (so a query error is a 500 before any byte
+   *  is sent); fetched here when omitted. */
+  firstBatch?: ExportRow[],
 ): Readable {
+  let pending = firstBatch;
   let cursor: { executedAt: Date; id: string } | null = null;
   let started = false;
   let done = false;
@@ -102,7 +109,8 @@ export function csvStream(
           this.push(null);
           return;
         }
-        const batch = await fetchBatch(cursor);
+        const batch = pending ?? (await fetchBatch(cursor));
+        pending = undefined;
         if (batch.length > 0) {
           const last = batch[batch.length - 1]!;
           cursor = { executedAt: last.executedAt, id: last.id };

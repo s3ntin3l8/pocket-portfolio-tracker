@@ -249,6 +249,67 @@ describe("transactions CSV export", () => {
     expect(new Set(amounts).size).toBe(1_200);
   });
 
+  it("amount follows cashFlow: cash_neutral moves only fees, a draft shows its confirmed amount", async () => {
+    const pf2 = await portfolio(owner, "Statuses");
+    await app.db.insert(transactions).values([
+      {
+        portfolioId: pf2,
+        instrumentId,
+        type: "buy",
+        quantity: "2",
+        price: "50",
+        fees: "0.5",
+        currency: "EUR",
+        status: "cash_neutral",
+        executedAt: new Date("2025-04-03T10:00:00Z"),
+      },
+      {
+        portfolioId: pf2,
+        instrumentId,
+        type: "buy",
+        quantity: "1",
+        price: "40",
+        currency: "EUR",
+        status: "draft",
+        executedAt: new Date("2025-04-02T10:00:00Z"),
+      },
+      {
+        portfolioId: pf2,
+        type: "transfer_in",
+        instrumentId,
+        quantity: "1",
+        price: "40",
+        fees: "0.00000005",
+        currency: "EUR",
+        executedAt: new Date("2025-04-01T10:00:00Z"),
+      },
+    ]);
+    const res = await app.inject({
+      method: "GET",
+      url: `/portfolios/${pf2}/transactions/export`,
+      headers: auth(owner),
+    });
+    const amounts = lines(res.body)
+      .slice(1)
+      .map((r) => [r.split(",")[11], r.split(",").at(-1)]);
+    expect(amounts).toEqual([
+      ["-0.5", "cash_neutral"],
+      ["-40", "draft"],
+      // Dust: a plain decimal, not 5e-8.
+      ["-0.00000005", "normal"],
+    ]);
+  });
+
+  it("a malformed instrumentId is a 400", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: "/networth/transactions/export?instrumentId=abc",
+      headers: auth(owner),
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: "invalid_instrument_id" });
+  });
+
   it("streams a large set across batches", async () => {
     const big = await portfolio(owner, "Big");
     await app.db.insert(transactions).values(

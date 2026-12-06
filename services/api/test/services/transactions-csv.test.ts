@@ -77,6 +77,18 @@ describe("csvStream", () => {
     expect(lines[1]!.split(",")[11]).toBe("0");
   });
 
+  it("uses a first page the caller already fetched, then continues from it", async () => {
+    const all = Array.from({ length: EXPORT_BATCH_SIZE + 3 }, (_, i) => row(i));
+    const fetchBatch = vi.fn(async () => all.slice(EXPORT_BATCH_SIZE));
+    const text = await readAll(csvStream(fetchBatch, all.slice(0, EXPORT_BATCH_SIZE)));
+    expect(text.trimEnd().split("\r\n")).toHaveLength(all.length + 1);
+    expect(fetchBatch).toHaveBeenCalledTimes(1);
+    expect(fetchBatch).toHaveBeenCalledWith({
+      executedAt: all[EXPORT_BATCH_SIZE - 1]!.executedAt,
+      id: `id-${EXPORT_BATCH_SIZE - 1}`,
+    });
+  });
+
   it("an empty set is the BOM and header only; a failing batch ends the stream with the error", async () => {
     const empty = await readAll(csvStream(async () => []));
     expect(empty.split("\r\n").filter(Boolean)).toHaveLength(1);

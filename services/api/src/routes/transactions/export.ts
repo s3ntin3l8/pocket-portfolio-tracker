@@ -22,13 +22,13 @@ const EXPORT_RATE_LIMIT = { rateLimit: { max: 10, timeWindow: "1 minute" } };
  * keyset pages of `EXPORT_BATCH_SIZE` on `(executed_at, id)`, so no page depends on an offset and
  * only one page is ever in memory.
  */
-function sendCsv(
+async function sendCsv(
   app: FastifyInstance,
   reply: FastifyReply,
   conditions: SQL[],
   portfolioNames: Map<string, string>,
 ) {
-  const stream = csvStream(async (after) => {
+  const fetchPage = async (after: { executedAt: Date; id: string } | null) => {
     const page = await app.db
       .select({
         tx: transactions,
@@ -63,13 +63,22 @@ function sendCsv(
       externalId: r.tx.externalId,
       description: r.tx.description,
     }));
-  });
+  };
+  // The first page before any byte goes out: a failing query is still a proper error response.
+  const stream = csvStream(fetchPage, await fetchPage(null));
   const day = new Date().toISOString().slice(0, 10);
   return reply
     .header("content-type", "text/csv; charset=utf-8")
     .header("content-disposition", `attachment; filename="transactions-${day}.csv"`)
     .header("cache-control", "no-store")
     .send(stream);
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A malformed `instrumentId` is a 400 (the list's query would fail on the uuid cast). */
+function badInstrumentId(query: ExportQuery): boolean {
+  return query.instrumentId !== undefined && !UUID.test(query.instrumentId);
 }
 
 /** The filters of `query`, plus the draft filter the list applies to its rows. */
@@ -96,6 +105,9 @@ export function registerExportRoutes(app: FastifyInstance) {
     "/portfolios/:portfolioId/transactions/export",
     { preHandler: [app.authenticate, app.requirePortfolio], config: EXPORT_RATE_LIMIT },
     async (request, reply) => {
+      if (badInstrumentId(request.query)) {
+        return reply.code(400).send({ error: "invalid_instrument_id" });
+      }
       const p = request.portfolio;
       const conditions = [eq(transactions.portfolioId, request.params.portfolioId)];
       const cash = hideCashRows(p.cashCounted ? [] : [request.params.portfolioId]);
@@ -118,6 +130,9 @@ export function registerExportRoutes(app: FastifyInstance) {
     "/networth/transactions/export",
     { preHandler: app.authenticate, config: EXPORT_RATE_LIMIT },
     async (request, reply) => {
+      if (badInstrumentId(request.query)) {
+        return reply.code(400).send({ error: "invalid_instrument_id" });
+      }
       const pfs = await app.db
         .select({ id: portfolios.id, name: portfolios.name, cashCounted: portfolios.cashCounted })
         .from(portfolios)
