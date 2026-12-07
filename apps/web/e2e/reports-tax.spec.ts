@@ -13,8 +13,10 @@ test("tiers, a sale's lots in the overlay, Back closes it", async ({ page }) => 
     page.getByRole("heading", { name: "What you can still do this year" }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Evidence" })).toBeVisible();
-  // The tax-return page doesn't exist yet, so neither does its button.
-  await expect(page.getByRole("link", { name: /Figures for the tax return/ })).toHaveCount(0);
+  // The lead box opens the person's figures for the tax return (#1444).
+  const toReturn = page.getByRole("link", { name: "Figures for the tax return" }).first();
+  await expect(toReturn).toBeVisible();
+  await expect(toReturn).toHaveAttribute("href", /\/tax\/return\?holder=[^&]+&year=2025/);
   await expect(page.getByTestId("bank-credited")).toContainText("Not known");
 
   const sale = page.locator("a[href*='lots=']").first();

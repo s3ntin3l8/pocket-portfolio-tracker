@@ -33,7 +33,8 @@ import { cn } from "@/lib/utils";
  *   links to the sibling reports. The current one follows the URL (`reportKeyFor`): Tax stays
  *   marked on `/tax/return`, Overview only on `/reports` itself.
  * - **Phones**: no pill row. `/reports` is the menu; every other report gets a back link to it
- *   and the eyebrow "Reports" ("Reports · Tax" on a sub-page such as `/tax/return`).
+ *   and the eyebrow "Reports" ("Reports · Tax" on a sub-page such as `/tax/return`, whose back
+ *   button goes to its report: "Back to Tax").
  *
  * Render it in every state of a page (data, empty, error) and in its `loading.tsx`, so the pill
  * row never blinks out while a sibling report loads.
@@ -78,11 +79,17 @@ export function ReportFrame({
   };
   const parent = current && pages.find((p) => p.key === current);
 
+  const sub = Boolean(parent && isReportSubPage(pathname, pages));
   const eyebrow = isHub
     ? undefined
-    : parent && isReportSubPage(pathname, pages)
+    : sub && parent
       ? t("eyebrowSub", { parent: labels[parent.key] })
       : t("eyebrow");
+  // A sub-page (`/tax/return`) goes back to its report, every other report to the menu.
+  const back =
+    sub && parent
+      ? { href: parent.href, label: t("backTo", { parent: labels[parent.key] }) }
+      : { href: "/reports", label: t("back") };
 
   const action =
     controls || actions ? (
@@ -106,8 +113,8 @@ export function ReportFrame({
             )
           }
           eyebrow={eyebrow}
-          backHref={isHub ? undefined : "/reports"}
-          backLabel={t("back")}
+          backHref={isHub ? undefined : back.href}
+          backLabel={back.label}
           desktopBack={false}
           backFrom="tab"
           action={action}

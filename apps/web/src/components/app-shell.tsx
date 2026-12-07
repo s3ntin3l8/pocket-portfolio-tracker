@@ -110,11 +110,12 @@ export function AppShell({
               {/* `h-app-viewport` (globals.css), not `h-dvh`: `100dvh` can underreport in the
                   iOS standalone PWA, and this is the element that bounds the app's visible
                   content via `overflow-hidden`, so it is the one that needs the fix (#472). */}
-              <div className="flex h-app-viewport overflow-hidden">
+              <div data-shell="viewport" className="flex h-app-viewport overflow-hidden">
                 {/* overscroll-contain: stop rubber-band/scroll-chaining to the page behind it,
                     which matters most in the installed PWA (no browser chrome to absorb it). */}
                 <div
                   ref={scrollContainerRef}
+                  data-shell="scroll"
                   className="flex min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain"
                 >
                   {/* The top bar (DESIGN.md Navigation): one row that never wraps. From `tab:`
@@ -135,6 +136,7 @@ export function AppShell({
                       scrolling flex column, dropping the safe-area padding (#472). */}
                   <header
                     ref={headerRef}
+                    data-shell="chrome"
                     className="sticky top-0 z-30 w-full shrink-0 border-b border-transparent bg-background pt-[env(safe-area-inset-top)] transition-colors will-change-transform data-[scrolled=true]:border-border"
                   >
                     <div className="@container mx-auto flex h-[62px] w-full max-w-[1720px] items-center gap-2 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] tab:gap-3">
