@@ -26,19 +26,23 @@ export interface ReportFigure {
   sub?: React.ReactNode;
 }
 
-/** One to four supporting figures beside the lead: the strip holds 2 to 5 in all. */
+/** One to five supporting figures beside the lead: the strip holds 2 to 6 in all (Tax's lead
+ *  box carries five). */
 export type SupportingFigures =
   | [ReportFigure]
   | [ReportFigure, ReportFigure]
   | [ReportFigure, ReportFigure, ReportFigure]
-  | [ReportFigure, ReportFigure, ReportFigure, ReportFigure];
+  | [ReportFigure, ReportFigure, ReportFigure, ReportFigure]
+  | [ReportFigure, ReportFigure, ReportFigure, ReportFigure, ReportFigure];
 
-/** 760–1199px columns per supporting count: three across, two for one, two or four figures. */
+/** 760–1199px columns per supporting count: three across, two for one, two or four figures
+ *  (five: three, then two). */
 const STRIP_TAB_COLS: Record<SupportingFigures["length"], string> = {
   1: "tab:grid-cols-2",
   2: "tab:grid-cols-2",
   3: "tab:grid-cols-3",
   4: "tab:grid-cols-2",
+  5: "tab:grid-cols-3",
 };
 
 /** Desktop columns per supporting count: the lead takes two shares, each figure one. */
@@ -47,6 +51,7 @@ const STRIP_COLS: Record<SupportingFigures["length"], string> = {
   2: "desk:grid-cols-[minmax(0,2fr)_repeat(2,minmax(0,1fr))]",
   3: "desk:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]",
   4: "desk:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))]",
+  5: "desk:grid-cols-[minmax(0,2fr)_repeat(5,minmax(0,1fr))]",
 };
 
 /**
