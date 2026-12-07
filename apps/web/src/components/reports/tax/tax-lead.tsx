@@ -16,9 +16,9 @@ const LEAD_BOX =
 /** A label-style sub-heading inside the lead box ("How it is covered"). */
 function SubHeading({ children }: { children: React.ReactNode }) {
   return (
-    <h3 className="text-body-sm font-semibold uppercase tracking-label text-muted-foreground">
+    <h2 className="text-body-sm font-semibold uppercase tracking-label text-muted-foreground">
       {children}
-    </h3>
+    </h2>
   );
 }
 
@@ -75,7 +75,7 @@ function PotPanel({
   const carry = Number(pot.carryForwardApplied);
   return (
     <div className="grid min-w-0 content-start gap-0.5 rounded-strip bg-muted px-3.5 py-3">
-      <h4 className="font-medium">{title}</h4>
+      <h3 className="font-medium">{title}</h3>
       <p className="text-body-sm text-muted-foreground">{desc}</p>
       <KvRows
         className="mt-1"

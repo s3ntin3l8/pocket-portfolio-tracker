@@ -95,6 +95,7 @@ describe("TaxHolderId", () => {
   it("draws the three tiers: lead, the tax you pay yourself, then the evidence", () => {
     renderId();
     expect(boxTitles()).toEqual([
+      "lead.coverage",
       "tiers.act.title",
       "id.selfPay.title",
       "id.about.title",
@@ -192,6 +193,7 @@ describe("TaxHolderDe", () => {
     // No distribution, no forecast, no account holder (no carry-forward editor), no detail,
     // no year summary and no ledger.
     expect(boxTitles()).toEqual([
+      "lead.coverage",
       "tiers.act.title",
       "harvest.title",
       "about.title",
@@ -228,6 +230,7 @@ describe("TaxHolderDe", () => {
       { summary: SUMMARY, ledger: LEDGER },
     );
     expect(boxTitles()).toEqual([
+      "lead.coverage",
       "tiers.act.title",
       "distribution.title",
       "forecast.label",
