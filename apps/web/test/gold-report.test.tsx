@@ -120,6 +120,12 @@ describe("GoldReportView", () => {
     const row = screen.getByTestId("gold-paid-off-row");
     expect(row).toHaveAttribute("href", "/en/reports/gold?plan=l2");
     expect(within(row).getByText("Margin paid")).toBeInTheDocument();
+    // The status keeps its own (last) column from `tab:` on. With only its row pinned, grid
+    // auto-placement put it in the first column and the title in the second (seen on the demo).
+    const status = row.querySelector("[data-slot=paid-off-status]")!;
+    expect(status).toBe(row.lastElementChild);
+    expect(status.className).toMatch(/(^|\s)tab:col-start-4(\s|$)/);
+    expect(status.className).not.toMatch(/tab:col-start-auto/);
     expect(screen.getByRole("link", { name: "Schedule" })).toHaveAttribute(
       "href",
       "/en/reports/gold?plan=l1",

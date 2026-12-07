@@ -211,6 +211,7 @@
       "name": "reports-gold-two-up",
       "path": "/en/reports/gold",
       "tags": ["check", "audit"],
+      "target": "[data-slot=settings-side]",
       "viewports": ["w768", "w1024"]
     },
     {
