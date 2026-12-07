@@ -6,7 +6,7 @@ import {
   reportPills,
 } from "../src/lib/reports/report-nav";
 
-const withCosts = REPORT_PAGES.map((p) => (p.key === "costs" ? { ...p, enabled: true } : p));
+const withoutCosts = REPORT_PAGES.map((p) => (p.key === "costs" ? { ...p, enabled: false } : p));
 
 describe("reportKeyFor", () => {
   it.each([
@@ -19,6 +19,7 @@ describe("reportKeyFor", () => {
     ["/tax/return", "tax"],
     ["/reports/gold", "gold"],
     ["/reports/documents", "documents"],
+    ["/reports/costs", "costs"],
   ])("%s → %s", (path, key) => {
     expect(reportKeyFor(path)).toBe(key);
   });
@@ -34,15 +35,15 @@ describe("reportKeyFor", () => {
     expect(reportKeyFor("/reports/unknown")).toBeNull();
   });
 
-  it("leaves Costs unmarked while its route is off, marks it once enabled", () => {
-    expect(reportKeyFor("/reports/costs")).toBeNull();
-    expect(reportKeyFor("/reports/costs", withCosts)).toBe("costs");
+  it("leaves a page unmarked while its flag is off", () => {
+    expect(reportKeyFor("/reports/costs", withoutCosts)).toBeNull();
+    expect(reportKeyFor("/reports/costs")).toBe("costs");
   });
 });
 
 describe("reportPills", () => {
-  it("lists the round-7 order and hides Costs behind its flag", () => {
-    expect(reportPills().map((p) => p.key)).toEqual([
+  it("lists the round-7 order and hides a page behind its flag", () => {
+    expect(reportPills(withoutCosts).map((p) => p.key)).toEqual([
       "overview",
       "income",
       "trades",
@@ -51,7 +52,7 @@ describe("reportPills", () => {
       "gold",
       "documents",
     ]);
-    expect(reportPills(withCosts).map((p) => p.key)).toEqual([
+    expect(reportPills().map((p) => p.key)).toEqual([
       "overview",
       "income",
       "trades",

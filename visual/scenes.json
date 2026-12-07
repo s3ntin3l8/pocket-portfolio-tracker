@@ -88,6 +88,41 @@
       "tags": ["presentation", "check", "audit"]
     },
     {
+      "name": "reports-costs",
+      "path": "/en/reports/costs",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "reports-costs-id",
+      "path": "/id/reports/costs",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "reports-costs-all-years",
+      "path": "/en/reports/costs?year=all",
+      "tags": ["check", "audit"],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "reports-costs-empty-year",
+      "path": "/en/reports/costs?year=2015",
+      "tags": ["check", "audit"],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "reports-costs-tx",
+      "path": "/en/reports/costs",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "[data-cost-row] >> nth=0"
+        },
+        {
+          "waitFor": "[data-report-detail=tx]"
+        }
+      ]
+    },
+    {
       "name": "reports-documents-id",
       "path": "/id/reports/documents",
       "tags": ["check", "audit"]
