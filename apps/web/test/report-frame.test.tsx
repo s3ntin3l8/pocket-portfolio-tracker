@@ -36,12 +36,13 @@ const pills = () =>
   within(screen.getByRole("navigation", { name: "Reports" })).getAllByRole("link");
 
 describe("ReportFrame", () => {
-  it("draws the pills in order, Costs hidden, the current one marked, scope kept", () => {
+  it("draws the pills in order, the current one marked, scope kept", () => {
     renderFrame("/income");
     expect(pills().map((a) => a.textContent)).toEqual([
       "Overview",
       "Income",
       "Realized P&L",
+      "Costs",
       "Savings",
       "Tax",
       "Gold",
@@ -82,10 +83,10 @@ describe("ReportFrame", () => {
     expect(pills().find((a) => a.getAttribute("aria-current"))?.textContent).toBe("Tax");
   });
 
-  it("draws Costs once its flag is on", () => {
-    const pages = REPORT_PAGES.map((p) => ({ ...p, enabled: true }));
+  it("hides a page whose flag is off, and marks Costs on its route", () => {
+    const pages = REPORT_PAGES.map((p) => (p.key === "gold" ? { ...p, enabled: false } : p));
     renderFrame("/reports/costs", { pages });
-    expect(pills().map((a) => a.textContent)).toContain("Costs");
+    expect(pills().map((a) => a.textContent)).not.toContain("Gold");
     expect(pills().find((a) => a.getAttribute("aria-current"))?.textContent).toBe("Costs");
   });
 
