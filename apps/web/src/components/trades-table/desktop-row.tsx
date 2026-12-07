@@ -2,6 +2,8 @@
 
 import { useTranslations, useLocale } from "next-intl";
 import { ChevronRight } from "lucide-react";
+import { ReportDetailLink } from "@/components/reports/frame/report-detail";
+import { TRADE_PARAM } from "@/components/trade-detail";
 import type { Trade } from "@portfolio/api-client";
 import {
   TableCell,
@@ -16,18 +18,10 @@ import { Badge } from "@/components/ui/badge";
 import { InstrumentLogo } from "@/components/instrument-logo";
 import { ScopeLink } from "@/components/scope-link";
 import { formatMoney, formatSignedMoney, formatPercent, cn } from "@/lib/utils";
-import { pnlToneClass } from "./constants";
+import { pnlToneClass, tradeKey } from "./constants";
 import { InfoTip } from "@/components/ui/tooltip";
 
-export function DesktopRow({
-  tr,
-  currency,
-  onDetail,
-}: {
-  tr: Trade;
-  currency: string;
-  onDetail: (tr: Trade) => void;
-}) {
+export function DesktopRow({ tr, currency }: { tr: Trade; currency: string }) {
   const t = useTranslations("Trades");
   const locale = useLocale();
   const ret = Number(tr.totalReturn);
@@ -65,14 +59,14 @@ export function DesktopRow({
               {tr.instrument?.displayName ?? tr.instrument?.name ?? tr.instrumentId}
             </div>
           </div>
-          <button
-            type="button"
+          <ReportDetailLink
+            param={TRADE_PARAM}
+            value={tradeKey(tr)}
             aria-label={t("showTradeDetail")}
-            onClick={() => onDetail(tr)}
             className="ml-auto relative inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-pill text-muted-foreground before:absolute before:-inset-1.5 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <ChevronRight className="size-4" aria-hidden />
-          </button>
+          </ReportDetailLink>
         </div>
       </TableCell>
       <TableCell className={cn(TABLE_SUBLABEL, "whitespace-nowrap")}>

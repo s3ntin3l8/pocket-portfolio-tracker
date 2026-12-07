@@ -2217,7 +2217,52 @@
     "emptyTitle": "Belum ada transaksi",
     "emptyBody": "Beli sebuah instrumen dan posisi Anda akan muncul di sini sebagai transaksi.",
     "taxDisclaimer": "Angka indikatif untuk pelacakan pribadi — bukan laporan pajak resmi. Jumlah mata uang asing dikonversi pada kurs terkini, bukan tanggal tiap transaksi.",
+    "exportCsv": "Ekspor CSV",
+    "noBonuses": "Tidak ada bonus dari broker.",
+    "footerTotal": "Semua posisi",
+    "csv": {
+      "status": "Status",
+      "entryDate": "Tanggal masuk",
+      "exitDate": "Tanggal keluar",
+      "holdingDays": "Hari dimiliki",
+      "currency": "Mata uang"
+    },
+    "strip": {
+      "label": "Ringkasan P&L terwujud",
+      "totalReturn": "Total imbal hasil",
+      "totalReturnSub": "Terwujud, belum terwujud dan pendapatan, semua posisi · {method}",
+      "allTime": "sepanjang waktu",
+      "realizedThisYear": "Terwujud tahun ini"
+    },
+    "chart": {
+      "title": "Terwujud dan pendapatan per tahun",
+      "description": "Hasil posisi yang terwujud per tahun, di samping pendapatan yang dibayarkan",
+      "gain": "Untung terwujud",
+      "loss": "Rugi terwujud",
+      "income": "Pendapatan"
+    },
+    "wins": {
+      "title": "Menang dan kalah",
+      "description": "{count} posisi tertutup, menurut total imbal hasil termasuk pendapatan",
+      "wins": "Menang ({count})",
+      "losses": "Kalah ({count})",
+      "best": "Terbaik",
+      "worst": "Terburuk",
+      "tradeSub": "{symbol} · dimiliki {period}"
+    },
+    "side": {
+      "methodTitle": "Metode biaya perolehan",
+      "methodBody": "Biaya rata-rata menyatukan setiap pembelian menjadi satu harga per saham; FIFO menjual saham terlama lebih dulu. Keduanya hanya berbeda untuk posisi yang dibeli di beberapa harga dan dijual sebagian.",
+      "methodNote": "Ditampilkan dengan {method}. Pilihan ini hanya mengubah tampilan dan tidak menyimpan apa pun.",
+      "aboutTitle": "Tentang angka ini",
+      "aboutAnnualized": "Tahunan adalah imbal hasil tertimbang uang (IRR) per posisi."
+    },
+    "ledger": {
+      "title": "Posisi",
+      "count": "{closed} tertutup, {open} terbuka · buka salah satu untuk detailnya"
+    },
     "detail": {
+      "heldFor": "dimiliki {period}",
       "closed": "Ditutup {date}",
       "openSince": "Dibuka sejak {date}",
       "held": "ditahan",

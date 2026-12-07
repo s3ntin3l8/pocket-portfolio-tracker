@@ -1,8 +1,8 @@
 "use client";
 
-import { Card } from "@/components/ui/card";
-import { signToneClass } from "@/lib/tone";
+import { gainLossTextClass } from "@/lib/reports/report-colour";
 import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
 import type { Trade } from "@portfolio/api-client";
 import {
@@ -14,8 +14,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { SortableTableHead } from "@/components/ui/sortable-table-head";
-import { TradeDetailSheet } from "@/components/trade-detail-sheet";
-import { formatSignedMoney, cn } from "@/lib/utils";
+import { TradeDetailOverlay } from "@/components/trade-detail";
+import { replaceUrlParam } from "@/lib/url-state";
+import { formatMoney, formatSignedMoney, cn } from "@/lib/utils";
 import { useTableSort } from "@/lib/table-sort";
 import { type StatusFilter, type PnlFilter, COLS, tradeKey } from "./trades-table/constants";
 import { FilterBar } from "./trades-table/filter-bar";
@@ -25,15 +26,22 @@ import { MobileRow } from "./trades-table/mobile-row";
 export interface TradesTableProps {
   trades: Trade[];
   currency: string;
+  /** The trade log's own totals (`totalRealized`, `totalDividends`, `totalReturn`), drawn in
+   *  the footer as the API gives them: they cover every trade, whatever the filters show. */
+  totals?: { realized: string; income: string; totalReturn: string };
 }
 
-export function TradesTable({ trades, currency }: TradesTableProps) {
+export function TradesTable({ trades, currency, totals }: TradesTableProps) {
   const t = useTranslations("Trades");
   const locale = useLocale();
   const { sortKey, sortDir, toggle, sort } = useTableSort<Trade>(COLS);
-  const [detailTrade, setDetailTrade] = useState<Trade | null>(null);
+  const searchParams = useSearchParams();
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [yearFilter, setYearFilter] = useState<string | null>(null);
+  // The year filter is view state in the URL (`?year=`, a shallow replace), so the Overview's
+  // year sheet can link straight to one year's trades.
+  const yearParam = searchParams.get("year");
+  const yearFilter = yearParam && /^\d{4}$/.test(yearParam) ? yearParam : null;
+  const setYearFilter = (year: string | null) => replaceUrlParam("year", year);
   const [pnlFilter, setPnlFilter] = useState<PnlFilter>("all");
   const [query, setQuery] = useState("");
 
@@ -73,15 +81,6 @@ export function TradesTable({ trades, currency }: TradesTableProps) {
   }, [trades, statusFilter, yearFilter, pnlFilter, query]);
   const visible = useMemo(() => sort(filtered), [filtered, sort]);
 
-  // Totals footer — closed trades only (an open position's realized P&L isn't final).
-  const closedTotal = useMemo(
-    () =>
-      trades
-        .filter((tr) => tr.status === "closed")
-        .reduce((s, tr) => s + Number(tr.realizedPnL), 0),
-    [trades],
-  );
-
   return (
     <div className="space-y-3">
       <FilterBar
@@ -97,9 +96,9 @@ export function TradesTable({ trades, currency }: TradesTableProps) {
       />
 
       {visible.length === 0 ? (
-        <Card className="p-8 text-center text-body-sm text-muted-foreground">{t("noMatches")}</Card>
+        <p className="py-8 text-center text-body-sm text-muted-foreground">{t("noMatches")}</p>
       ) : (
-        <Card>
+        <div>
           {/* ── Desktop table (lg+) ── */}
           <div className="hidden lg:block">
             <Table stickyHeader caption={t("title")}>
@@ -187,44 +186,51 @@ export function TradesTable({ trades, currency }: TradesTableProps) {
               </TableHeader>
               <TableBody>
                 {visible.map((tr) => (
-                  <DesktopRow
-                    key={tradeKey(tr)}
-                    tr={tr}
-                    currency={currency}
-                    onDetail={setDetailTrade}
-                  />
+                  <DesktopRow key={tradeKey(tr)} tr={tr} currency={currency} />
                 ))}
               </TableBody>
-              <TableFooter>
-                <TableRow>
-                  <TableCell colSpan={4}>{t("totalRealized")}</TableCell>
-                  <TableCell
-                    numeric
-                    className={cn("text-body-sm font-medium", signToneClass(closedTotal))}
-                  >
-                    {signed(closedTotal)}
-                  </TableCell>
-                  <TableCell colSpan={3} />
-                </TableRow>
-              </TableFooter>
+              {totals && (
+                <TableFooter>
+                  <TableRow>
+                    <TableCell colSpan={4}>{t("footerTotal")}</TableCell>
+                    <TableCell
+                      numeric
+                      className={cn(
+                        "text-body-sm font-medium",
+                        gainLossTextClass(Number(totals.realized)),
+                      )}
+                    >
+                      {signed(Number(totals.realized))}
+                    </TableCell>
+                    <TableCell numeric className="text-body-sm font-medium">
+                      {formatMoney(Number(totals.income), currency, locale)}
+                    </TableCell>
+                    <TableCell
+                      numeric
+                      className={cn(
+                        "text-body-sm font-medium",
+                        gainLossTextClass(Number(totals.totalReturn)),
+                      )}
+                    >
+                      {signed(Number(totals.totalReturn))}
+                    </TableCell>
+                    <TableCell />
+                  </TableRow>
+                </TableFooter>
+              )}
             </Table>
           </div>
 
           {/* ── Mobile list (< lg) ── */}
           <div className="divide-y divide-line lg:hidden">
             {visible.map((tr) => (
-              <MobileRow key={tradeKey(tr)} tr={tr} currency={currency} onSelect={setDetailTrade} />
+              <MobileRow key={tradeKey(tr)} tr={tr} currency={currency} />
             ))}
           </div>
-        </Card>
+        </div>
       )}
 
-      <TradeDetailSheet
-        trade={detailTrade}
-        currency={currency}
-        open={detailTrade !== null}
-        onOpenChange={(o) => !o && setDetailTrade(null)}
-      />
+      <TradeDetailOverlay trades={trades} currency={currency} />
     </div>
   );
 }

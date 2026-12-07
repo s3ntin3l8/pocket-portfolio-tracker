@@ -2,6 +2,8 @@
 
 import { useTranslations, useLocale } from "next-intl";
 import { ChevronRight } from "lucide-react";
+import { ReportDetailLink } from "@/components/reports/frame/report-detail";
+import { TRADE_PARAM } from "@/components/trade-detail";
 import type { Trade } from "@portfolio/api-client";
 import { TABLE_LABEL, TABLE_SUBLABEL, TABLE_SUBVALUE } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -11,15 +13,7 @@ import { formatSignedMoney, formatPercent, cn } from "@/lib/utils";
 import { tradeKey, pnlToneClass } from "./constants";
 import { InfoTip } from "@/components/ui/tooltip";
 
-export function MobileRow({
-  tr,
-  currency,
-  onSelect,
-}: {
-  tr: Trade;
-  currency: string;
-  onSelect: (tr: Trade) => void;
-}) {
+export function MobileRow({ tr, currency }: { tr: Trade; currency: string }) {
   const t = useTranslations("Trades");
   const locale = useLocale();
   const ret = Number(tr.totalReturn);
@@ -63,14 +57,14 @@ export function MobileRow({
         </div>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1">
-        <button
-          type="button"
+        <ReportDetailLink
+          param={TRADE_PARAM}
+          value={tradeKey(tr)}
           aria-label={t("showTradeDetail")}
-          onClick={() => onSelect(tr)}
           className="-m-1.5 relative inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-pill text-muted-foreground before:absolute before:-inset-1.5 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           <ChevronRight className="size-4" aria-hidden />
-        </button>
+        </ReportDetailLink>
         <div className="text-right tabular">
           <div className={cn("text-body font-medium", pnlToneClass(ret))}>{signed(ret)}</div>
           {tr.totalReturnPct !== null && (
