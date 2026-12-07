@@ -198,4 +198,140 @@ describe("GoldPlanCard", () => {
   });
 });
 
-export { at, waitFor, fireEvent, ApiError, paidOffPlan };
+// Radix opens its dropdown on keyboard events, not a synthetic click.
+const openMenu = (n: number) =>
+  fireEvent.keyDown(screen.getByRole("button", { name: `Actions for installment #${n}` }), {
+    key: "Enter",
+  });
+
+describe("plan overlays", () => {
+  it("opens a plan's schedule from the card and closes with Back", async () => {
+    wrap(<GoldReportView data={report()} />);
+    fireEvent.click(screen.getByRole("link", { name: "Schedule" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(window.location.search).toBe("?plan=l1");
+    expect(within(dialog).getByText("Installment schedule · 4")).toBeInTheDocument();
+    // The paid installment folds into one row; the open ones are listed.
+    expect(within(dialog).getByTestId("gold-run-paid")).toHaveTextContent("#1");
+    expect(within(dialog).getAllByTestId("gold-schedule-row")).toHaveLength(3);
+    expect(within(dialog).getByText("Next")).toBeInTheDocument();
+    expect(within(dialog).getByText("3 of 4 installments left · next #2 on Mar 13, 2026")).toBeInTheDocument();
+  });
+
+  it("ignores an unknown plan id", () => {
+    at("?plan=nope");
+    wrap(<GoldReportView data={report()} />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("skips an installment from its menu, with Undo restoring it", async () => {
+    at("?plan=l1");
+    wrap(<GoldReportView data={report()} />);
+    openMenu(3);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Skip installment" }));
+    await waitFor(() => expect(api.skipInstallment).toHaveBeenCalledWith("p1", "l1", 3));
+    await waitFor(() => expect(showSaveToast).toHaveBeenCalled());
+    const toast = showSaveToast.mock.calls[0][0];
+    expect(toast.message).toBe("Installment skipped");
+    expect(refresh).toHaveBeenCalled();
+    toast.action.onAction();
+    await waitFor(() => expect(api.unskipInstallment).toHaveBeenCalledWith("p1", "l1", 3));
+  });
+
+  it("restores a skipped installment and says when a skip fails", async () => {
+    const skippedPlan = plan({
+      schedule: plan().schedule.map((r) => (r.n === 4 ? { ...r, skipped: true } : r)),
+    });
+    at("?plan=l1");
+    wrap(<GoldReportView data={report({ plans: [skippedPlan] })} />);
+    expect(screen.getByText("Skipped")).toBeInTheDocument();
+    expect(screen.getByText(/stays owed until you restore it or pay the plan off/)).toBeInTheDocument();
+    openMenu(4);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Restore installment" }));
+    await waitFor(() => expect(api.unskipInstallment).toHaveBeenCalledWith("p1", "l1", 4));
+
+    api.skipInstallment.mockRejectedValueOnce(
+      new ApiError(400, '{"error":"installment_not_found"}'),
+    );
+    openMenu(3);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Skip installment" }));
+    await waitFor(() =>
+      expect(showSaveToast).toHaveBeenLastCalledWith(
+        expect.objectContaining({ tone: "failure", message: "That installment no longer exists." }),
+      ),
+    );
+  });
+
+  it("pays a plan off early with the date and fees, with Undo reopening it", async () => {
+    at("?payoff=l1");
+    wrap(<GoldReportView data={report()} />);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Principal still open")).toBeInTheDocument();
+    // Margin not yet paid: the three open installments' margin, from the schedule.
+    expect(within(dialog).getByText(/375,000/)).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText("Payoff date"), {
+      target: { value: "2026-02-20" },
+    });
+    fireEvent.change(within(dialog).getByLabelText(/Fees \(optional\)/), {
+      target: { value: "50000,5" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Pay off" }));
+    await waitFor(() =>
+      expect(api.payoffLoan).toHaveBeenCalledWith("p1", "l1", {
+        date: "2026-02-20",
+        fees: "50000.5",
+      }),
+    );
+    await waitFor(() => expect(showSaveToast).toHaveBeenCalled());
+    const toast = showSaveToast.mock.calls[0][0];
+    expect(toast.message).toBe("Plan paid off");
+    expect(window.location.search).toBe("");
+    toast.action.onAction();
+    await waitFor(() => expect(api.reopenLoan).toHaveBeenCalledWith("p1", "l1"));
+  });
+
+  it("omits fees when none were entered and keeps the sheet open on failure", async () => {
+    api.payoffLoan.mockRejectedValueOnce(new ApiError(400, '{"error":"payoff_in_future"}'));
+    at("?payoff=l1");
+    wrap(<GoldReportView data={report()} />);
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Pay off" }));
+    await waitFor(() =>
+      expect(api.payoffLoan).toHaveBeenCalledWith("p1", "l1", { date: expect.any(String) }),
+    );
+    await waitFor(() =>
+      expect(showSaveToast).toHaveBeenCalledWith(
+        expect.objectContaining({ message: "The payoff date can't be in the future." }),
+      ),
+    );
+    expect(window.location.search).toBe("?payoff=l1");
+  });
+
+  it("shows a paid-off plan with its payoff and undoes it after a confirm", async () => {
+    at("?plan=l2");
+    wrap(<GoldReportView data={report()} />);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByTestId("gold-plan-lead")).toHaveTextContent(
+      /early, at installment #2 of 4/,
+    );
+    expect(within(dialog).getByTestId("gold-run-closed")).toHaveTextContent("#2–4");
+    expect(within(dialog).queryByRole("button", { name: /Actions for installment/ })).toBeNull();
+    fireEvent.click(within(dialog).getByRole("link", { name: "Undo payoff" }));
+    await waitFor(() => expect(window.location.search).toBe("?plan=l2&undo=l2"));
+    const confirm = screen
+      .getAllByRole("dialog")
+      .find((d) => within(d).queryByText("Undo this payoff?"))!;
+    expect(within(confirm).getByText(/Installments #2 to #4 become open again/)).toBeInTheDocument();
+    fireEvent.click(within(confirm).getByRole("button", { name: "Undo payoff" }));
+    await waitFor(() => expect(api.reopenLoan).toHaveBeenCalledWith("p1", "l2"));
+    await waitFor(() =>
+      expect(showSaveToast).toHaveBeenCalledWith({ message: "Payoff undone" }),
+    );
+  });
+
+  it("offers no payoff for a paid-off plan's id", () => {
+    at("?payoff=l2");
+    wrap(<GoldReportView data={report({ plans: [paidOffPlan()] })} />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
