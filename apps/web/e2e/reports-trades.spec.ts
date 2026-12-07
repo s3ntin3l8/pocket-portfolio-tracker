@@ -56,19 +56,26 @@ test("the year filter lives in ?year=: a deep link, a pick, and the cost-method 
   const year = page.getByRole("button", { name: "Year" });
   await expect(year).toContainText("2025");
 
-  // Back to all years, then pick one from the menu: the ledger follows the URL.
-  await year.click();
-  await page.getByRole("menuitem", { name: "All years" }).click();
+  // The ledger sits low on the page and the menu can open partly past the viewport edge,
+  // where Playwright refuses a pointer click: centre the trigger, open the menu, and select
+  // an item with a DOM click (Radix selects a menu item on click).
+  const pickYear = async (name: string | RegExp) => {
+    await year.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await year.click();
+    const item = page.getByRole("menuitem", { name }).first();
+    await expect(item).toBeVisible();
+    const label = (await item.textContent())!.trim();
+    await item.dispatchEvent("click");
+    return label;
+  };
+
+  // Back to all years, then pick a year: the ledger follows the URL.
+  await pickYear("All years");
   await expect(page).not.toHaveURL(/year=/);
   await expect(year).toContainText("All years");
   const allRows = await page.locator("tbody tr").count();
-  await year.click();
-  const first = page
-    .getByRole("menuitem")
-    .filter({ hasText: /^\d{4}$/ })
-    .first();
-  const picked = (await first.textContent())!.trim();
-  await first.click();
+
+  const picked = await pickYear(/^\d{4}$/);
   await expect(page).toHaveURL(new RegExp(`year=${picked}`));
   await expect(year).toContainText(picked);
   await expect.poll(() => page.locator("tbody tr").count()).toBeLessThan(allRows);
