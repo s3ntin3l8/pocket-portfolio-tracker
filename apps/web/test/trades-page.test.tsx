@@ -172,9 +172,12 @@ describe("Realized P&L page", () => {
 
   it("offers a CSV export in the header", async () => {
     await renderPage();
-    expect(
-      within(screen.getByTestId("actions")).getByRole("button", { name: /Export CSV/ }),
-    ).toBeEnabled();
+    const exports = within(screen.getByTestId("actions")).getAllByRole("button", {
+      name: /Export CSV/,
+    });
+    // An icon on phones, the labelled button from 760px.
+    expect(exports).toHaveLength(2);
+    for (const b of exports) expect(b).toBeEnabled();
   });
 
   it("shows the empty state when there are no trades", async () => {
