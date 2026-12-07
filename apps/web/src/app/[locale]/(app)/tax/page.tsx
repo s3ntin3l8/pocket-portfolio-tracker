@@ -75,6 +75,9 @@ export default async function TaxPage({
   // Selectable tax years: every year with activity across holders, plus the current year
   // and whichever year is selected (so a deep link to an empty year stays selectable).
   const yearOptions = new Set<number>([currentYear, shownYear]);
+  // German regime: the year ledger is the one per-year source (the rough estimate it replaced
+  // is gone). Without it (a failed best-effort load) the picker keeps the current and selected
+  // year, and every other year stays reachable by `?year=`.
   for (const l of ledgerByHolder.values()) for (const y of l.years) yearOptions.add(y.year);
   for (const d of detailByHolder.values())
     for (const y of d.indonesianFinalTax?.byYear ?? []) yearOptions.add(y.year);

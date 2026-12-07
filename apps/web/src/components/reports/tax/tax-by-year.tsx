@@ -92,7 +92,7 @@ export function TaxByYear({
                   )}
                 </TaxCell>
                 <TaxCell numeric label={t("income")}>
-                  {money(y.income.gross)}
+                  {Number(y.income.gross) === 0 ? dash : money(y.income.gross)}
                 </TaxCell>
                 <TaxCell numeric label={t("allowanceUsed")}>
                   {y.tax.allowanceUsed == null ? dash : money(y.tax.allowanceUsed)}

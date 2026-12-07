@@ -119,13 +119,19 @@ export function TaxTransactionsList({ ids, label }: { ids: readonly string[]; la
       {state.status === "error" && (
         <div role="alert" className="grid gap-2 border-t border-line pt-2.5">
           <p className="text-body-sm text-muted-foreground">{t("loadError")}</p>
-          <Button variant="outline" className="justify-self-start" onClick={() => void loadNext()}>
+          <Button
+            type="button"
+            variant="outline"
+            className="justify-self-start"
+            onClick={() => void loadNext()}
+          >
             {t("retry")}
           </Button>
         </div>
       )}
       {state.status === "ready" && more && (
         <Button
+          type="button"
           variant="outline"
           className="mt-2 justify-self-start"
           onClick={() => void loadNext()}

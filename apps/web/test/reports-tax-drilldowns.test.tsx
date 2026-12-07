@@ -317,6 +317,22 @@ describe("TaxByYear", () => {
     expect(screen.getByText(messages.Tax.ledger.partial)).toBeInTheDocument();
   });
 
+  it("shows a quiet year's income as a dash, like its other empty figures", () => {
+    wrap(
+      <TaxByYear
+        ledger={ledger([
+          year({
+            realizedGains: "0",
+            income: { net: "0", taxWithheld: "0", gross: "0", payments: 0, cashInterest: "0" },
+          }),
+        ])}
+      />,
+    );
+    const row = screen.getAllByRole("row")[1]!;
+    expect(row).not.toHaveTextContent("€0.00 €");
+    expect(within(row).getAllByText("—").length).toBeGreaterThanOrEqual(2);
+  });
+
   it("renders nothing for an empty ledger", () => {
     const { container } = wrap(<TaxByYear ledger={ledger([])} />);
     expect(container).toBeEmptyDOMElement();
