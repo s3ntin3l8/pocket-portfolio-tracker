@@ -2982,6 +2982,7 @@
     "stripLabel": "Gold at a glance",
     "statValue": "Buyback value",
     "noMeasuredGain": "No measured gain: no buyback price yet",
+    "noMeasuredGainFx": "No measured gain: no exchange rate for this gold",
     "statGrams": "Total gold",
     "holdingsCount": "{count, plural, one {# holding} other {# holdings}}",
     "statPrice": "Buyback price",

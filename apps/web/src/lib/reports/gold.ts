@@ -1,3 +1,4 @@
+import Decimal from "decimal.js";
 import type { GoldHoldingRow, GoldPlan, GoldPlanScheduleRow } from "@portfolio/api-client";
 
 /**
@@ -63,8 +64,6 @@ export interface FoldedRun {
   from: GoldPlanScheduleRow;
   to: GoldPlanScheduleRow;
   count: number;
-  /** Sum of the run's installments (principal + margin) as a decimal string. */
-  total: string;
   rows: GoldPlanScheduleRow[];
 }
 
@@ -83,7 +82,6 @@ export function scheduleView(schedule: GoldPlanScheduleRow[]): {
           from: rows[0],
           to: rows[rows.length - 1],
           count: rows.length,
-          total: sumDecimal(rows.map((r) => r.angsuran)),
           rows,
         };
   const sorted = [...schedule].sort((a, b) => a.n - b.n);
@@ -106,20 +104,7 @@ export function openMargin(plan: GoldPlan): string {
   return sumDecimal(plan.schedule.filter((r) => !r.paid && !r.closed).map((r) => r.sewaModal));
 }
 
-/**
- * Sum decimal strings exactly enough for display. Amounts here are whole rupiah or cents, so a
- * scaled-integer sum (6 decimal places) is exact; it avoids float drift over many rows.
- */
+/** Sum decimal strings exactly (Decimal.js, so exponent forms and long fractions are kept). */
 export function sumDecimal(values: string[]): string {
-  const SCALE = 1_000_000n;
-  let total = 0n;
-  for (const v of values) {
-    const [int, frac = ""] = v.replace(/^-/, "").split(".");
-    const n = BigInt(int || "0") * SCALE + BigInt((frac + "000000").slice(0, 6));
-    total += v.startsWith("-") ? -n : n;
-  }
-  const neg = total < 0n;
-  const abs = neg ? -total : total;
-  const frac = (abs % SCALE).toString().padStart(6, "0").replace(/0+$/, "");
-  return `${neg ? "-" : ""}${abs / SCALE}${frac ? `.${frac}` : ""}`;
+  return values.reduce((sum, v) => sum.add(v), new Decimal(0)).toString();
 }

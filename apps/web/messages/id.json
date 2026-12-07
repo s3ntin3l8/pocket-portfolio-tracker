@@ -2982,6 +2982,7 @@
     "stripLabel": "Ringkasan emas",
     "statValue": "Nilai buyback",
     "noMeasuredGain": "Belum ada keuntungan terukur: belum ada harga buyback",
+    "noMeasuredGainFx": "Belum ada keuntungan terukur: tidak ada kurs untuk emas ini",
     "statGrams": "Total emas",
     "holdingsCount": "{count, plural, other {# kepemilikan}}",
     "statPrice": "Harga buyback",

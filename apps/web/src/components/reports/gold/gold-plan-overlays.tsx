@@ -85,7 +85,6 @@ function FoldedRow({ run, plan, locale }: { run: FoldedRun; plan: GoldPlan; loca
             <span className="text-muted-foreground">{dates}</span>
           </span>
           <span className="flex items-center gap-2">
-            {run.kind === "paid" && <span className="tabular">{money(run.total)}</span>}
             <Badge variant="outline" className="border-line text-muted-foreground">
               {run.kind === "paid" ? t("rowPaid") : t("rowClosed")}
             </Badge>
@@ -313,11 +312,19 @@ export function GoldPayoffOverlay({ plans }: { plans: GoldPlan[] }) {
   const locale = useLocale();
   const router = useRouter();
   const api = useApiClient();
-  const { close } = useReportDetail("payoff");
+  const { value: openId, close } = useReportDetail("payoff");
   const title = usePlanTitle();
   const [busy, setBusy] = useState(false);
   const [date, setDate] = useState(todayKey);
   const [fees, setFees] = useState("");
+  // The form belongs to one plan: a fresh date and no fees each time a payoff opens, so an
+  // amount typed for one contract is never booked on another.
+  const [formFor, setFormFor] = useState(openId);
+  if (openId !== formFor) {
+    setFormFor(openId);
+    setDate(todayKey());
+    setFees("");
+  }
   const find = (id: string) =>
     plans.find((p) => p.loanId === id && !isPlanFinished(p) && Number(p.outstandingPrincipal) > 0);
 

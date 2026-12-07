@@ -336,6 +336,21 @@ describe("plan overlays", () => {
     await waitFor(() => expect(showSaveToast).toHaveBeenCalledWith({ message: "Payoff undone" }));
   });
 
+  it("starts a fresh form for each plan's payoff", async () => {
+    const other = plan({ loanId: "l3", instrumentId: "i3", currency: "USD" });
+    at("?payoff=l1");
+    wrap(<GoldReportView data={report({ plans: [plan(), other] })} />);
+    let dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(/Fees \(optional\)/), {
+      target: { value: "50000" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(window.location.search).toBe(""));
+    at("?payoff=l3");
+    dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText(/Fees \(optional\) \(USD\)/)).toHaveValue("");
+  });
+
   it("offers no payoff for a paid-off plan's id", () => {
     at("?payoff=l2");
     wrap(<GoldReportView data={report({ plans: [paidOffPlan()] })} />);

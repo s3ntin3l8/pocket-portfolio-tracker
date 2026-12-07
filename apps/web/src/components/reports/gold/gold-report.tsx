@@ -132,6 +132,8 @@ export function GoldReportView({ data }: { data: GoldReport }) {
                 amountClassName="font-medium"
                 pctClassName="font-medium"
               />
+            ) : data.holdings.length > 0 && data.holdings.every((h) => h.fxMissing) ? (
+              t("noMeasuredGainFx")
             ) : (
               t("noMeasuredGain")
             ),

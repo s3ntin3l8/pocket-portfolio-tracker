@@ -71,7 +71,7 @@ describe("gold report helpers", () => {
     expect(view.closed?.to.n).toBe(4);
     expect(view.open).toEqual([]);
     const openView = scheduleView(plan().schedule);
-    expect(openView.paid?.total).toBe("1375000");
+    expect(openView.paid?.count).toBe(1);
     expect(openView.closed).toBeNull();
     expect(openView.open.map((r) => r.n)).toEqual([2, 3, 4]);
   });
@@ -82,6 +82,7 @@ describe("gold report helpers", () => {
 
   it("sums decimal strings without float drift", () => {
     expect(sumDecimal(["0.1", "0.2"])).toBe("0.3");
+    expect(sumDecimal(["1e+3", "0.1234567"])).toBe("1000.1234567");
     expect(sumDecimal(["10", "-2.5"])).toBe("7.5");
     expect(sumDecimal([])).toBe("0");
   });
