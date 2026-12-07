@@ -1,0 +1,63 @@
+import { expect, test } from "@playwright/test";
+
+/**
+ * The Documents report against the demo's tax reports: the coverage grid, an upload from a
+ * missing cell (depot and year preset) that fills the cell, and the delete confirm that empties
+ * it again, so the demo data is left as it was found. jsdom has no real upload or history.
+ */
+
+const PDF = Buffer.from("%PDF-1.4\n%e2e\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+
+test("upload into a missing cell, open it, delete it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/reports/documents");
+  const grid = page.getByTestId("coverage-grid");
+  const missing = grid.getByRole("link", {
+    name: "Upload the Interactive Brokers report for 2025",
+  });
+  await expect(missing).toBeVisible();
+
+  await missing.click();
+  await expect(page).toHaveURL(/[?&]upload=/);
+  const sheet = page.getByRole("dialog", { name: "Upload a document" });
+  await expect(sheet.getByRole("combobox", { name: "Portfolio" })).toHaveValue(/.+/);
+  await expect(sheet.getByRole("combobox", { name: "Tax year" })).toHaveValue("2025");
+  await sheet.getByLabel("Choose a PDF").setInputFiles({
+    name: "e2e_statement_2025.pdf",
+    mimeType: "application/pdf",
+    buffer: PDF,
+  });
+  await sheet.getByRole("button", { name: "Upload" }).click();
+  await expect(page.getByText("Document uploaded")).toBeVisible();
+  await expect(sheet).toBeHidden();
+  await expect(page).not.toHaveURL(/upload=/);
+
+  const cell = grid.getByRole("link", { name: "Interactive Brokers 2025: open the report" });
+  await expect(cell).toBeVisible();
+  await cell.click();
+  const details = page.getByRole("dialog", { name: "e2e_statement_2025.pdf" });
+  await expect(details).toBeVisible();
+  // Back closes the details (one shallow history entry).
+  await page.goBack();
+  await expect(details).toBeHidden();
+
+  const ledger = page.getByTestId("documents-ledger");
+  await ledger.getByRole("link", { name: "Delete e2e_statement_2025.pdf" }).first().click();
+  const confirm = page.getByRole("dialog", { name: "Delete this document?" });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("Document deleted")).toBeVisible();
+  await expect(missing).toBeVisible();
+  await expect(ledger.getByText("e2e_statement_2025.pdf")).toHaveCount(0);
+});
+
+test("phones: the grid shows depot codes with the names listed under it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/en/reports/documents");
+  await expect(page.getByTestId("coverage-grid")).toBeVisible();
+  await expect(page.getByTestId("coverage-depot-legend")).toBeVisible();
+  const scroll = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(scroll).toBeLessThanOrEqual(0);
+});

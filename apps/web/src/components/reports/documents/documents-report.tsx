@@ -289,19 +289,14 @@ export function DocumentsReport({
         </div>
       )}
 
-      <ReportLedger
-        id="documents"
-        title={t("ledgerTitle")}
-        aside={
-          <span className="text-body-sm text-muted-foreground">
-            {t("ledgerSummary", {
-              count: summary.total,
-              sync: summary.fromSync,
-              uploaded: summary.uploaded,
-            })}
-          </span>
-        }
-      >
+      <ReportLedger id="documents" title={t("ledgerTitle")}>
+        <p className="-mt-2 text-body-sm text-muted-foreground">
+          {t("ledgerSummary", {
+            count: summary.total,
+            sync: summary.fromSync,
+            uploaded: summary.uploaded,
+          })}
+        </p>
         <DocumentsLedgerList
           documents={documents}
           depots={depots}

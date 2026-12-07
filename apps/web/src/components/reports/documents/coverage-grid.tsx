@@ -1,5 +1,6 @@
 "use client";
 
+import type * as React from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { FileText, Plus } from "lucide-react";
 import { DepotCode } from "@/components/depot-code";
@@ -51,14 +52,12 @@ export function CoverageGrid({
         role="table"
         aria-label={t("coverageTitle")}
         data-testid="coverage-grid"
-        className="grid min-w-0 items-center gap-1"
-        style={{
-          gridTemplateColumns: `minmax(4.5rem, 1.4fr) repeat(${years.length}, minmax(0, 1fr))`,
-        }}
+        className="grid min-w-0 grid-cols-[auto_repeat(var(--years),minmax(0,1fr))] items-center gap-1 tab:grid-cols-[minmax(6rem,1.2fr)_repeat(var(--years),minmax(0,1fr))]"
+        style={{ "--years": years.length } as React.CSSProperties}
       >
         <div role="row" className="contents">
-          <span role="columnheader" className="sr-only">
-            {t("kvPortfolio")}
+          <span role="columnheader">
+            <span className="sr-only">{t("kvPortfolio")}</span>
           </span>
           {years.map((y) => (
             <span
@@ -80,7 +79,11 @@ export function CoverageGrid({
                 className="flex min-w-0 items-center gap-1.5 text-body-sm font-medium"
               >
                 {depot?.code && <DepotCode code={depot.code} size="sm" />}
-                <span className="truncate" title={name}>
+                {/* Phones: the code alone, the names in the legend under the grid. */}
+                <span
+                  className={cn("truncate", depot?.code && "sr-only tab:not-sr-only")}
+                  title={name}
+                >
                   {name}
                 </span>
               </span>
@@ -130,6 +133,23 @@ export function CoverageGrid({
           );
         })}
       </div>
+      {rows.some((r) => depots.get(r.depot.id)?.code) && (
+        <ul
+          aria-hidden
+          data-testid="coverage-depot-legend"
+          className="grid gap-1 text-body-sm text-muted-foreground tab:hidden"
+        >
+          {rows.map((r) => {
+            const code = depots.get(r.depot.id)?.code;
+            return code ? (
+              <li key={r.depot.id} className="flex min-w-0 items-center gap-1.5">
+                <DepotCode code={code} size="sm" />
+                <span className="truncate">{r.depot.name}</span>
+              </li>
+            ) : null;
+          })}
+        </ul>
+      )}
       <p className="text-body-sm text-muted-foreground">
         {t("coverageNote", { next: coverage.latestYear + 1 })}
       </p>

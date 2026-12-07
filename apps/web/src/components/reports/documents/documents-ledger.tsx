@@ -189,13 +189,13 @@ export function DocumentsLedgerList({
             <caption className="sr-only">{t("ledgerTitle")}</caption>
             <thead>
               <tr className="text-left text-body-sm uppercase tracking-label text-muted-foreground">
-                <th scope="col" className="w-[34%] pb-2 font-medium">
+                <th scope="col" className="w-[31%] pb-2 font-medium">
                   {t("colDocument")}
                 </th>
                 <th scope="col" className="w-[8%] pb-2 text-right font-medium">
                   {t("colYear")}
                 </th>
-                <th scope="col" className="w-[13%] pb-2 pl-4 font-medium">
+                <th scope="col" className="w-[16%] pb-2 pl-4 font-medium">
                   {t("colSource")}
                 </th>
                 <th scope="col" className="w-[21%] pb-2 font-medium">
@@ -230,7 +230,9 @@ export function DocumentsLedgerList({
                   <tr key={doc.id} className="border-t border-line" data-doc-row={doc.id}>
                     <td className="min-w-0 py-1 pr-3">{fileLink(doc)}</td>
                     <td className="tabular text-right">{doc.taxYear ?? "—"}</td>
-                    <td className="pl-4 text-muted-foreground">{sourceLabel(doc.source, t)}</td>
+                    <td className="truncate pl-4 text-muted-foreground">
+                      {sourceLabel(doc.source, t)}
+                    </td>
                     <td className="min-w-0 pr-3">{depotCell(doc)}</td>
                     <td className="tabular text-right text-muted-foreground">
                       {size(doc.sizeBytes)}
