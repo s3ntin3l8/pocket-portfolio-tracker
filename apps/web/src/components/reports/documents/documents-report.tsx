@@ -117,11 +117,30 @@ export function DocumentsReport({
 
   async function handleUpload(file: File, portfolioId: string, taxYear: number | null) {
     try {
-      await api.uploadDocument(file, {
+      const res = await api.uploadDocument(file, {
         category: "tax_report",
         portfolioId,
         ...(taxYear == null ? {} : { taxYear }),
       });
+      // The API keeps one copy per file: the same PDF again stores nothing and keeps the depot
+      // and year it was filed under, so say that instead of "uploaded".
+      if (res.duplicate) {
+        const existing = documents.find((d) => d.id === res.id);
+        toast.done(
+          existing
+            ? t("uploadDuplicateAt", {
+                place: [
+                  (existing.portfolioId && depots.get(existing.portfolioId)?.name) ??
+                    existing.portfolioLabel,
+                  existing.taxYear ?? t("noYear"),
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+              })
+            : t("uploadDuplicate"),
+        );
+        return true;
+      }
       toast.done(t("uploadSuccess"));
       await refresh();
       router.refresh();

@@ -19,6 +19,12 @@ const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 const OUTLINE = "shadow-[inset_0_0_0_1px_var(--line-strong)]";
 const FILTER_SELECT = "h-hit w-auto min-w-0 max-w-full pr-9 tab:max-w-[16rem]";
 
+/** A depot in a native picker: its name, with the owner when known, so two holders' depots
+ *  of the same name stay apart (a native option cannot draw the depot code). */
+export function depotOptionLabel(d: DocumentsDepot): string {
+  return d.accountHolder ? `${d.name} · ${d.accountHolder}` : d.name;
+}
+
 /** "Uploaded" / "Trade Republic": where a document came from, as plain neutral text. */
 export function sourceLabel(
   source: string | null,
@@ -48,8 +54,27 @@ export function DocumentsLedgerList({
   const t = useTranslations("TaxReports");
   const locale = useLocale();
   const searchParams = useSearchParams();
-  const depot = searchParams.get("depot");
-  const year = searchParams.get("dyear");
+  // The filters live in state and the URL mirrors them (`replaceUrlParam`): a shallow write
+  // does not reach `useSearchParams`, so reading them back from the router would never filter.
+  // Back/forward changes the URL without a remount, so follow it when it changes.
+  const urlDepot = searchParams.get("depot");
+  const urlYear = searchParams.get("dyear");
+  const [depot, setDepotState] = useState(urlDepot);
+  const [year, setYearState] = useState(urlYear);
+  const [seen, setSeen] = useState({ depot: urlDepot, year: urlYear });
+  if (seen.depot !== urlDepot || seen.year !== urlYear) {
+    setSeen({ depot: urlDepot, year: urlYear });
+    setDepotState(urlDepot);
+    setYearState(urlYear);
+  }
+  const setDepot = (v: string | null) => {
+    setDepotState(v);
+    replaceUrlParam("depot", v);
+  };
+  const setYear = (v: string | null) => {
+    setYearState(v);
+    replaceUrlParam("dyear", v);
+  };
   const [query, setQuery] = useState("");
   const df = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }), [locale]);
 
@@ -123,20 +148,20 @@ export function DocumentsLedgerList({
         <Select
           aria-label={t("filterDepot")}
           value={depotFilter ?? ""}
-          onChange={(e) => replaceUrlParam("depot", e.target.value || null)}
+          onChange={(e) => setDepot(e.target.value || null)}
           className={FILTER_SELECT}
         >
           <option value="">{t("allDepots")}</option>
           {depotOrder.map((d) => (
             <option key={d.id} value={d.id}>
-              {d.name}
+              {depotOptionLabel(d)}
             </option>
           ))}
         </Select>
         <Select
           aria-label={t("filterYear")}
           value={yearFilter ?? ""}
-          onChange={(e) => replaceUrlParam("dyear", e.target.value || null)}
+          onChange={(e) => setYear(e.target.value || null)}
           className={FILTER_SELECT}
         >
           <option value="">{t("allYears")}</option>

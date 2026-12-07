@@ -235,7 +235,9 @@
     "deleteNote": "Ini menghapus PDF dari Pocket. Transaksi yang diimpor darinya tetap ada.",
     "deleteNoteSync": "Laporan Trade Republic bisa muncul lagi pada sinkronisasi berikutnya.",
     "downloadNamed": "Unduh {name}",
-    "deleteNamed": "Hapus {name}"
+    "deleteNamed": "Hapus {name}",
+    "uploadDuplicate": "PDF ini sudah ada di Pocket. Tidak ada yang diubah.",
+    "uploadDuplicateAt": "PDF ini sudah ada di Pocket, tersimpan di {place}. Tidak ada yang diubah."
   },
   "Insights": {
     "title": "Wawasan",

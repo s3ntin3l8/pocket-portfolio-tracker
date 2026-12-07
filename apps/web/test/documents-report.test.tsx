@@ -235,6 +235,48 @@ describe("DocumentsReport", () => {
     expect(refresh).toHaveBeenCalled();
   });
 
+  it("says so when the PDF is already in Pocket instead of reporting an upload", async () => {
+    uploadDocument.mockResolvedValueOnce({ id: "b24", duplicate: true });
+    renderReport();
+    fireEvent.click(screen.getByRole("link", { name: "Upload the Bank B report for 2025" }));
+    const dialog = await screen.findByRole("dialog", { name: "Upload a document" });
+    const file = new File([new Uint8Array([1])], "bank_2024.pdf", { type: "application/pdf" });
+    fireEvent.change(within(dialog).getByLabelText("Choose a PDF"), { target: { files: [file] } });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Upload" }));
+    });
+    expect(toastDone).toHaveBeenCalledWith(
+      "This PDF is already in Pocket, filed under Bank B · 2024. Nothing was changed.",
+    );
+    expect(toastDone).not.toHaveBeenCalledWith("Document uploaded");
+  });
+
+  it("starts the upload sheet empty again after it closed", async () => {
+    renderReport();
+    const open = () =>
+      fireEvent.click(screen.getByRole("link", { name: "Upload the Bank B report for 2025" }));
+    open();
+    let dialog = await screen.findByRole("dialog", { name: "Upload a document" });
+    const file = new File([new Uint8Array([1])], "a.pdf", { type: "application/pdf" });
+    fireEvent.change(within(dialog).getByLabelText("Choose a PDF"), { target: { files: [file] } });
+    expect(within(dialog).getByText("Chosen: a.pdf")).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    open();
+    dialog = await screen.findByRole("dialog", { name: "Upload a document" });
+    expect(within(dialog).queryByText("Chosen: a.pdf")).not.toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Upload" })).toBeDisabled();
+  });
+
+  it("names the owner beside each depot in the pickers", async () => {
+    renderReport();
+    expect(
+      within(screen.getByRole("combobox", { name: "Depot" })).getByRole("option", {
+        name: "Bank B · Sample Investor",
+      }),
+    ).toBeInTheDocument();
+  });
+
   it("shows the empty state with Upload, or guidance without a depot", () => {
     const { unmount } = renderReport({ initialDocuments: [] });
     expect(screen.getByText("No tax reports yet")).toBeInTheDocument();

@@ -17,7 +17,7 @@ import {
 import { parseUploadParam } from "@/lib/reports/documents-coverage";
 import { cn, formatBytes } from "@/lib/utils";
 import type { DocumentsDepot } from "./depots";
-import { sourceLabel } from "./documents-ledger";
+import { depotOptionLabel, sourceLabel } from "./documents-ledger";
 
 const NOTE = "rounded-box bg-muted px-3.5 py-3 text-body-sm text-muted-foreground";
 
@@ -200,7 +200,7 @@ export function UploadDocumentOverlay({
   /** Tax years offered, newest first. */
   years: number[];
   defaultYear: number;
-  /** Uploads the file; resolves true when it is stored. */
+  /** Uploads the file; resolves true when the sheet may close (stored, or already in). */
   onUpload: (file: File, portfolioId: string, taxYear: number | null) => Promise<boolean>;
 }) {
   const t = useTranslations("TaxReports");
@@ -214,7 +214,11 @@ export function UploadDocumentOverlay({
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
 
-  // A new `?upload=` value starts a fresh form with its preset (render-time reset, no effect).
+  // A new `?upload=` value starts a fresh form with its preset (render-time reset, no effect),
+  // and a closed sheet forgets its form, so reopening the same `?upload=1` starts empty.
+  if (value === null && form.key !== null) {
+    setForm({ key: null, portfolioId: "", year: "", file: null });
+  }
   if (value !== null && value !== form.key) {
     const preset = parseUploadParam(value);
     const portfolioId =
@@ -282,7 +286,7 @@ export function UploadDocumentOverlay({
               >
                 {portfolios.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {depots.get(p.id)?.name ?? p.name}
+                    {depotOptionLabel(depots.get(p.id) ?? p)}
                   </option>
                 ))}
               </Select>

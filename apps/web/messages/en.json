@@ -235,7 +235,9 @@
     "deleteNote": "This removes the PDF from Pocket. Transactions imported from it stay.",
     "deleteNoteSync": "A Trade Republic report may come back with a later sync.",
     "downloadNamed": "Download {name}",
-    "deleteNamed": "Delete {name}"
+    "deleteNamed": "Delete {name}",
+    "uploadDuplicate": "This PDF is already in Pocket. Nothing was changed.",
+    "uploadDuplicateAt": "This PDF is already in Pocket, filed under {place}. Nothing was changed."
   },
   "Insights": {
     "title": "Insights",

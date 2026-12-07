@@ -61,3 +61,21 @@ test("phones: the grid shows depot codes with the names listed under it", async 
   );
   expect(scroll).toBeLessThanOrEqual(0);
 });
+
+test("the list filters by year and the URL keeps it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/reports/documents");
+  const ledger = page.getByTestId("documents-ledger");
+  await expect(
+    ledger.getByRole("link", { name: "ActivityStatement_2023.pdf" }).first(),
+  ).toBeVisible();
+  await page.getByRole("combobox", { name: "Year" }).selectOption("2024");
+  await expect(page).toHaveURL(/[?&]dyear=2024/);
+  await expect(ledger.getByRole("link", { name: "ActivityStatement_2023.pdf" })).toHaveCount(0);
+  await expect(
+    ledger.getByRole("link", { name: "ActivityStatement_2024.pdf" }).first(),
+  ).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("combobox", { name: "Year" })).toHaveValue("2024");
+  await expect(ledger.getByRole("link", { name: "ActivityStatement_2023.pdf" })).toHaveCount(0);
+});
