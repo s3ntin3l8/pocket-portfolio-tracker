@@ -2,8 +2,8 @@
  * The Reports sub-navigation (STRUCTURE-reports round 7): one list drives the pill row, the
  * active pill and the phone eyebrow (labels: `ReportFrame.pills.<key>`), so a new report is one entry here.
  *
- * Order: Overview, Income, Realized P&L, Costs, Savings, Tax, Gold, Documents. Costs is listed
- * but stays hidden (`enabled: false`) until its route exists; the tax-return figures live under
+ * Order: Overview, Income, Realized P&L, Costs, Savings, Tax, Gold, Documents. A page with
+ * `enabled: false` is listed but hidden until its route exists; the tax-return figures live under
  * Tax (`/tax/return`), so Tax stays marked there.
  */
 export type ReportKey =
@@ -20,7 +20,7 @@ export const REPORT_PAGES: readonly ReportPage[] = [
   { key: "overview", href: "/reports", enabled: true },
   { key: "income", href: "/income", enabled: true },
   { key: "trades", href: "/trades", enabled: true },
-  { key: "costs", href: "/reports/costs", enabled: false },
+  { key: "costs", href: "/reports/costs", enabled: true },
   { key: "savings", href: "/savings", enabled: true },
   { key: "tax", href: "/tax", enabled: true },
   { key: "gold", href: "/reports/gold", enabled: true },
