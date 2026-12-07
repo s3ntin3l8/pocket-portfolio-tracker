@@ -7,6 +7,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { Decimal } from "decimal.js";
 import {
   benchmarkPrices,
+  documents,
   fxRates,
   lastPrices,
   portfolios,
@@ -70,6 +71,33 @@ describe("seedDemo — admin bootstrap", () => {
     expect(row.authSub).toBe("local|seed-demo-admin-test@example.com");
     // The demo user owns a full dataset, so it must not be gated into onboarding.
     expect(row.onboardingCompletedAt).not.toBeNull();
+  }, 30_000);
+
+  it("files annual tax reports with gaps for the Documents coverage grid", async () => {
+    await ensureDb();
+    await seedDemo();
+    const db = getDb();
+    const [user] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, "seed-demo-admin-test@example.com"));
+    const rows = await db
+      .select({ portfolioId: documents.portfolioId, taxYear: documents.taxYear })
+      .from(documents)
+      .where(and(eq(documents.userId, user.id), eq(documents.category, "tax_report")));
+    const pfs = await db
+      .select({ id: portfolios.id, name: portfolios.name })
+      .from(portfolios)
+      .where(eq(portfolios.userId, user.id));
+    const has = (name: string, year: number) =>
+      rows.some(
+        (r) => r.portfolioId === pfs.find((p) => p.name === name)?.id && r.taxYear === year,
+      );
+    expect(rows.length).toBeGreaterThan(5);
+    expect(has("Trade Republic", 2025)).toBe(true);
+    expect(has("Interactive Brokers", 2024)).toBe(true);
+    // The gap the grid shows as "missing for 2025".
+    expect(has("Interactive Brokers", 2025)).toBe(false);
   }, 30_000);
 
   it("sets each demo portfolio's country, so cash interest is classified by it", async () => {
