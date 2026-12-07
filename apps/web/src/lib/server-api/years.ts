@@ -1,4 +1,4 @@
-import type { FeesReport, Portfolio, YearLedger } from "@portfolio/api-client";
+import type { FeesReport, YearLedger } from "@portfolio/api-client";
 import { classifyFailure, type DataFailure } from "@/lib/data-status";
 import {
   getSelectedPortfolioId,
@@ -13,8 +13,7 @@ import {
  * depots → `/networth/…?holderId=`, otherwise every portfolio.
  */
 
-export type YearLedgerView =
-  { status: "ok"; data: YearLedger; portfolios: Portfolio[] } | { status: "empty" } | DataFailure;
+export type YearLedgerView = { status: "ok"; data: YearLedger } | { status: "empty" } | DataFailure;
 
 export type FeesOverviewView =
   { status: "ok"; data: FeesReport } | { status: "empty" } | DataFailure;
@@ -24,12 +23,7 @@ async function scope() {
   const wanted = await getSelectedPortfolioId();
   const selected = portfolios.find((p) => p.id === wanted) ?? null;
   const holderId = selected ? undefined : await resolveHolderScope(portfolios);
-  const inScope = selected
-    ? [selected]
-    : holderId
-      ? portfolios.filter((p) => p.accountHolderId === holderId)
-      : portfolios;
-  return { portfolios, selected, holderId, inScope };
+  return { portfolios, selected, holderId };
 }
 
 /** `GET /networth/years` (or `/portfolios/:id/years`): one row per calendar year. The cost
@@ -38,12 +32,12 @@ export async function loadYearLedger(): Promise<YearLedgerView> {
   const api = await getServerApi();
   if (!api) return { status: "unauthorized" };
   try {
-    const { portfolios, selected, holderId, inScope } = await scope();
+    const { portfolios, selected, holderId } = await scope();
     if (portfolios.length === 0) return { status: "empty" };
     const data = selected
       ? await api.getPortfolioYears(selected.id)
       : await api.getNetworthYears(holderId);
-    return { status: "ok", data, portfolios: inScope };
+    return { status: "ok", data };
   } catch (err) {
     return classifyFailure(err);
   }

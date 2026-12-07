@@ -64,7 +64,8 @@ export function YearLedgerSection({
   const scales = columnScales(ledger.years);
   const totals = ledgerTotals(ledger.years);
   const m = (v: number) => formatMoney(v, currency, locale);
-  const sm = (v: number) => formatSignedMoney(v, currency, locale);
+  // Signed when non-zero; a zero gain is a plain zero, never "+0".
+  const sm = (v: number) => (v === 0 ? m(0) : formatSignedMoney(v, currency, locale));
   const ytd = ledger.years.find((r) => r.ytd);
   const holderLevel = ledger.years.some((r) => r.tax.unavailable === "holder_level");
   const partial = ledger.years.some((r) => r.tax.partial);
@@ -95,11 +96,8 @@ export function YearLedgerSection({
     }
     if (v === null) return <span className="text-muted-foreground">—</span>;
     if (column === "realized") {
-      return v === 0 ? (
-        <span className="text-muted-foreground">—</span>
-      ) : (
-        <span className={gainLossTextClass(v)}>{sm(v)}</span>
-      );
+      // Nothing realized is a plain zero ("—" means not measured).
+      return v === 0 ? m(0) : <span className={gainLossTextClass(v)}>{sm(v)}</span>;
     }
     return (
       <>

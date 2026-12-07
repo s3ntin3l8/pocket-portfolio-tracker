@@ -126,7 +126,7 @@ export function YearSheet({
         sub: t("realizedSub"),
         value:
           realized === 0 ? (
-            "—"
+            m(0)
           ) : (
             <span className={gainLossTextClass(realized)}>
               {formatSignedMoney(realized, currency, locale)}

@@ -17,7 +17,10 @@ import {
   tradesReport,
   yearsReport,
 } from "@/components/reports/reports-data";
+import { GainFigure } from "@/components/gain-figure";
 import { mergeContributionValue } from "@/lib/chart-series";
+import { ID_ALL_PORTFOLIOS_ID } from "@/lib/server-api/_shared";
+import { toneOf } from "@/lib/tone";
 import { firstCostYear, largestKind, yearRow } from "@/lib/reports/costs";
 import { documentsCoverage, documentsSummary, uploadParam } from "@/lib/reports/documents-coverage";
 import {
@@ -255,11 +258,7 @@ export async function CostsBox({ locale, currentYear }: BoxProps) {
 }
 
 export async function SavingsBox({ locale }: BoxProps) {
-  const [t, tg, contributions] = await Promise.all([
-    getTranslations("Reports"),
-    getTranslations("Gain"),
-    contributionsReport(),
-  ]);
+  const [t, contributions] = await Promise.all([getTranslations("Reports"), contributionsReport()]);
   if (contributions.status !== "ok") return null;
   const s = contributions.data;
   const currency = s.displayCurrency;
@@ -294,12 +293,14 @@ export async function SavingsBox({ locale }: BoxProps) {
       lead={formatMoney(value, currency, locale)}
       leadSub={
         s.simpleGainPct !== null ? (
-          <span>
-            <span className={cn("tabular font-medium", gainLossTextClass(gain))}>
-              {formatSignedMoney(gain, currency, locale)}
-            </span>{" "}
-            {tg("basisContributed")}
-          </span>
+          <GainFigure
+            layout="inline"
+            amount={formatSignedMoney(gain, currency, locale)}
+            tone={toneOf(gain)}
+            basis="contributed"
+            amountClassName="font-medium"
+            className="text-body-sm"
+          />
         ) : (
           t("savings.lead")
         )
@@ -353,38 +354,41 @@ export async function TaxBox({ locale, currentYear }: BoxProps) {
 
   const people =
     regime === "ID"
-      ? holders.map((h) => {
-          const id = idDetail?.get(h.holder.id)?.indonesianFinalTax;
-          const total = n(id?.estimatedTax);
-          const withheld = n(id?.taxWithheldAtSource);
-          const self = n(id?.taxToSelfPay);
-          return (
-            <li key={h.holder.id} className="grid gap-1.5 border-t border-line pt-2">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="min-w-0 truncate text-body font-medium">{h.holder.name}</span>
-                <span className="tabular text-body">{m(total, h.currency)}</span>
-              </div>
-              {total > 0 ? (
-                <>
-                  <HubBar
-                    segments={[
-                      { key: "withheld", value: withheld, style: neutralStepStyle(0) },
-                      { key: "self", value: self, style: neutralStepStyle(2) },
-                    ]}
-                  />
-                  <span className="text-body-sm text-muted-foreground">
-                    {t("tax.idSplit", {
-                      withheld: m(withheld, h.currency),
-                      self: m(self, h.currency),
-                    })}
-                  </span>
-                </>
-              ) : (
-                <span className="text-body-sm text-muted-foreground">{t("tax.idNone")}</span>
-              )}
-            </li>
-          );
-        })
+      ? holders
+          // All portfolios under ID is one merged entry, not a person: the lead already is it.
+          .filter((h) => h.holder.id !== ID_ALL_PORTFOLIOS_ID)
+          .map((h) => {
+            const id = idDetail?.get(h.holder.id)?.indonesianFinalTax;
+            const total = n(id?.estimatedTax);
+            const withheld = n(id?.taxWithheldAtSource);
+            const self = n(id?.taxToSelfPay);
+            return (
+              <li key={h.holder.id} className="grid gap-1.5 border-t border-line pt-2">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 truncate text-body font-medium">{h.holder.name}</span>
+                  <span className="tabular text-body">{m(total, h.currency)}</span>
+                </div>
+                {total > 0 ? (
+                  <>
+                    <HubBar
+                      segments={[
+                        { key: "withheld", value: withheld, style: neutralStepStyle(0) },
+                        { key: "self", value: self, style: neutralStepStyle(2) },
+                      ]}
+                    />
+                    <span className="text-body-sm text-muted-foreground">
+                      {t("tax.idSplit", {
+                        withheld: m(withheld, h.currency),
+                        self: m(self, h.currency),
+                      })}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-body-sm text-muted-foreground">{t("tax.idNone")}</span>
+                )}
+              </li>
+            );
+          })
       : holders
           .filter((h) => h.allowanceUsage)
           .map((h) => {
@@ -428,9 +432,11 @@ export async function TaxBox({ locale, currentYear }: BoxProps) {
       leadSub={
         estimated === null && row?.tax.unavailable === "no_tax_allowance"
           ? t("tax.leadUnavailable")
-          : regime === "ID"
-            ? t("tax.leadId")
-            : t("tax.lead")
+          : estimated === null && row?.tax.unavailable === "holder_level"
+            ? t("tax.leadHolderLevel")
+            : regime === "ID"
+              ? t("tax.leadId")
+              : t("tax.lead")
       }
       extra={
         people.length > 0 ? (

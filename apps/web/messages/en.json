@@ -139,6 +139,7 @@
       "lead": "estimated, per person below",
       "leadId": "final tax, estimated · per person below",
       "leadUnavailable": "No estimate: no Freistellungsauftrag is set on any depot.",
+      "leadHolderLevel": "No household estimate: tax is per person. Choose a person or all portfolios.",
       "used": "{used} of {cap} allowance used",
       "exceeded": "exceeded",
       "idSplit": "{withheld} withheld · {self} to pay yourself",

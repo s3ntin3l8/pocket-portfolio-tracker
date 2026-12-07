@@ -139,6 +139,7 @@
       "lead": "estimasi, per orang di bawah",
       "leadId": "pajak final, estimasi · per orang di bawah",
       "leadUnavailable": "Tidak ada estimasi: belum ada Freistellungsauftrag di depot mana pun.",
+      "leadHolderLevel": "Tidak ada estimasi gabungan: pajak dihitung per orang. Pilih satu orang atau semua portofolio.",
       "used": "{used} dari keringanan {cap} terpakai",
       "exceeded": "terlampaui",
       "idSplit": "{withheld} dipotong · {self} dibayar sendiri",

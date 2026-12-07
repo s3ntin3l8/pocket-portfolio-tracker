@@ -45,8 +45,10 @@ test("phones: the overview is the menu, a box is one link", async ({ page }) => 
   );
   expect(overflow).toBeLessThanOrEqual(0);
   // Tap the box away from its open button: the stretched link takes it to the report.
-  const income = page.locator("section", { has: page.getByRole("link", { name: "Open Income" }) });
+  const income = page.locator("[data-slot=hub-grid] > section", {
+    has: page.getByRole("link", { name: "Open Income" }),
+  });
   const box = (await income.boundingBox())!;
-  await page.mouse.click(box.x + 40, box.y + box.height - 20);
+  await income.click({ position: { x: 40, y: box.height - 20 } });
   await expect(page).toHaveURL(/\/en\/income/);
 });

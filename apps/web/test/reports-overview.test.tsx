@@ -85,7 +85,7 @@ beforeEach(() => {
   data.taxIdDetailReport.mockResolvedValue(null);
   data.taxDocumentsReport.mockResolvedValue([]);
   data.documentsScopeReport.mockResolvedValue({ portfolios: [], portfolioIds: null });
-  data.yearsReport.mockResolvedValue({ status: "ok", data: sampleLedger(), portfolios: [] });
+  data.yearsReport.mockResolvedValue({ status: "ok", data: sampleLedger() });
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -235,7 +235,7 @@ describe("Reports overview boxes", () => {
     });
     wrap(await SavingsBox(props));
     expect(screen.getByText("+€20.00")).toHaveClass("text-success");
-    expect(screen.getByText(messages.Gain.basisContributed, { exact: false })).toBeInTheDocument();
+    expect(screen.getByText(messages.Gain.basisContributed)).toBeInTheDocument();
     expect(
       screen.getByRole("img", { name: messages.Reports.savings.chartLabel }),
     ).toBeInTheDocument();
@@ -279,11 +279,34 @@ describe("Reports overview boxes", () => {
         partial: false,
       },
     });
-    data.yearsReport.mockResolvedValue({ status: "ok", data: ledger, portfolios: [] });
+    data.yearsReport.mockResolvedValue({ status: "ok", data: ledger });
     data.taxReport.mockResolvedValue({ status: "ok", holders: [] });
     wrap(await TaxBox(props));
     expect(screen.getByText("—")).toBeInTheDocument();
     expect(screen.getByText(messages.Reports.tax.leadUnavailable)).toBeInTheDocument();
+  });
+
+  it("Tax on one depot: no household estimate says tax is per person", async () => {
+    const ledger = sampleLedger();
+    ledger.years[2] = row(2026, {
+      ytd: true,
+      tax: { estimated: null, allowanceUsed: null, unavailable: "holder_level", partial: false },
+    });
+    data.yearsReport.mockResolvedValue({ status: "ok", data: ledger });
+    data.taxReport.mockResolvedValue({ status: "ok", holders: [] });
+    wrap(await TaxBox(props));
+    expect(screen.getByText(messages.Reports.tax.leadHolderLevel)).toBeInTheDocument();
+  });
+
+  it("Tax (ID), all portfolios: the merged entry is not listed as a person", async () => {
+    data.taxRegimeOf.mockResolvedValue("ID");
+    data.taxReport.mockResolvedValue({
+      status: "ok",
+      holders: [{ holder: { id: "__id_all_portfolios__", name: "" }, currency: "IDR" }],
+    });
+    data.taxIdDetailReport.mockResolvedValue(new Map());
+    wrap(await TaxBox(props));
+    expect(document.querySelector("[data-slot=tax-people]")).toBeNull();
   });
 
   it("Tax (ID): withheld against what each person pays themselves", async () => {
@@ -378,7 +401,6 @@ describe("Reports overview header", () => {
     data.yearsReport.mockResolvedValue({
       status: "ok",
       data: { ...sampleLedger(), years: [] },
-      portfolios: [],
     });
     wrap(await HubLedger({ currentYear: 2026 }));
     expect(screen.getByText(messages.Reports.ledger.empty)).toBeInTheDocument();
@@ -426,6 +448,20 @@ describe("Money by year", () => {
     const note = document.querySelector("[data-slot=year-ledger-note]")!.textContent!;
     expect(note).toContain("German tax module");
     expect(note).toContain(messages.Reports.ledger.notePartial);
+  });
+
+  it("writes nothing realized as a plain zero, in a row and in the total", () => {
+    const ledger = sampleLedger();
+    for (const y of ledger.years) y.realizedGains = "0";
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <YearLedgerSection ledger={ledger} documents={[]} depots={[]} currentYear={2026} />
+      </NextIntlClientProvider>,
+    );
+    const total = document.querySelector("[data-slot=year-ledger-total]") as HTMLElement;
+    expect(within(total).queryByText("+€0.00")).toBeNull();
+    const y2024 = document.querySelector("[data-year-row='2024']") as HTMLElement;
+    expect(within(y2024).getAllByText("€0.00").length).toBeGreaterThan(0);
   });
 
   it("opens a year in the sheet: each line links into its report for that year", async () => {

@@ -34,27 +34,24 @@ beforeEach(() => {
 
 describe("overview loaders", () => {
   it("read every portfolio by default", async () => {
-    const r = await loadYearLedger();
+    expect((await loadYearLedger()).status).toBe("ok");
     expect(h.api!.getNetworthYears).toHaveBeenCalledWith(undefined);
-    expect(r.status === "ok" && r.portfolios.map((p) => p.id)).toEqual(["p1", "p2", "p3"]);
     await loadFeesOverview();
     expect(h.api!.getNetworthFees).toHaveBeenCalledWith(undefined);
   });
 
   it("read one holder's depots on a holder scope", async () => {
     h.holderId = "h1";
-    const r = await loadYearLedger();
+    await loadYearLedger();
     expect(h.api!.getNetworthYears).toHaveBeenCalledWith("h1");
-    expect(r.status === "ok" && r.portfolios.map((p) => p.id)).toEqual(["p1", "p2"]);
     await loadFeesOverview();
     expect(h.api!.getNetworthFees).toHaveBeenCalledWith("h1");
   });
 
   it("read the selected portfolio's own routes", async () => {
     h.selected = "p3";
-    const r = await loadYearLedger();
+    await loadYearLedger();
     expect(h.api!.getPortfolioYears).toHaveBeenCalledWith("p3");
-    expect(r.status === "ok" && r.portfolios.map((p) => p.id)).toEqual(["p3"]);
     await loadFeesOverview();
     expect(h.api!.getPortfolioFees).toHaveBeenCalledWith("p3");
   });

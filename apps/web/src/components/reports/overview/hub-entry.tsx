@@ -58,8 +58,10 @@ export function HubEntry({
           data-hub-open
           className={cn(
             BACK_BUTTON_CLASS,
-            // Phones: the box is the link (the hub is the Reports menu).
-            "-my-2.5 max-tab:static max-tab:after:absolute max-tab:after:inset-0 max-tab:after:rounded-box max-tab:after:content-['']",
+            // Phones: the box is the link (the hub is the Reports menu). No press scale there: a
+            // transform makes the button the stretched area's containing block, so a press would
+            // shrink it to the button and end on the box, and the click would never reach the link.
+            "-my-2.5 max-tab:static max-tab:active:scale-none max-tab:after:absolute max-tab:after:inset-0 max-tab:after:rounded-box max-tab:after:content-['']",
           )}
         >
           <ChevronRight className="size-[18px]" strokeWidth={2} aria-hidden />
