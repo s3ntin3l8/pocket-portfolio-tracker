@@ -1,0 +1,315 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { FileText, Plus } from "lucide-react";
+import type { InboxDocument } from "@portfolio/api-client";
+import { BentoBox } from "@/components/holdings/bento-box";
+import { Button } from "@/components/ui/button";
+import { useSaveToast } from "@/components/ui/save-toast";
+import { EmptyState } from "@/components/empty-state";
+import { DepotName, depotCodesById } from "@/components/transactions-table/row-parts";
+import { ReportDetailLink } from "@/components/reports/frame/report-detail";
+import { ReportLeadBox, ReportLedger, ReportStrip } from "@/components/reports/frame/report-slots";
+import { SettingsColumns } from "@/components/settings-frame/settings-frame";
+import {
+  byStoredAtDesc,
+  documentsCoverage,
+  documentsSummary,
+  uploadParam,
+} from "@/lib/reports/documents-coverage";
+import { useApiClient } from "@/lib/api";
+import { useRouter } from "@/i18n/navigation";
+import { cn } from "@/lib/utils";
+import type { DocumentsDepot } from "./depots";
+import { CoverageGrid } from "./coverage-grid";
+import { DocumentsLedgerList } from "./documents-ledger";
+import {
+  DeleteDocumentOverlay,
+  DocumentDetailOverlay,
+  UploadDocumentOverlay,
+  failureToast,
+} from "./document-overlays";
+
+const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+/** The header's Upload action: opens the upload sheet (`?upload=1`). */
+export function DocumentsUploadAction() {
+  const t = useTranslations("TaxReports");
+  return (
+    <Button asChild>
+      <ReportDetailLink param="upload" value="1">
+        <Plus aria-hidden />
+        {t("upload")}
+      </ReportDetailLink>
+    </Button>
+  );
+}
+
+/**
+ * The Documents report (`/reports/documents`, STRUCTURE-reports "Documents"): the strip, the
+ * coverage grid by depot and tax year (dropped for a one-depot scope, where it would be one
+ * row), what is missing for the last completed year and where reports come from, then all
+ * documents. Details, upload and the delete confirm open in the report overlay (`?doc=`,
+ * `?upload=`, `?delete=`).
+ */
+export function DocumentsReport({
+  initialDocuments,
+  scopeDepots,
+  depots: depotList,
+  withCodes = true,
+  scopedPortfolioIds,
+  currentYear,
+}: {
+  initialDocuments: InboxDocument[];
+  /** The scope's depots in list order: the grid's rows and where an upload may go. */
+  scopeDepots: DocumentsDepot[];
+  /** Every depot (codes are assigned over the full list), to name a document's depot. */
+  depots: DocumentsDepot[];
+  /** False when `depots` is not the full list (it failed to load): codes would differ from
+   *  every other page, so names stand alone. */
+  withCodes?: boolean;
+  /** `null`: all portfolios. Otherwise the ids a refresh asks for, one by one (#1155). */
+  scopedPortfolioIds: string[] | null;
+  currentYear: number;
+}) {
+  const t = useTranslations("TaxReports");
+  const tToast = useTranslations("SaveToast");
+  const locale = useLocale();
+  const api = useApiClient();
+  const router = useRouter();
+  const toast = useSaveToast();
+  const [documents, setDocuments] = useState(initialDocuments);
+
+  // Codes over the FULL depot list, so a depot keeps its code whatever the scope.
+  const depots = useMemo(() => {
+    const codes = withCodes ? depotCodesById(depotList) : new Map();
+    return new Map(depotList.map((d) => [d.id, { ...d, code: codes.get(d.id) }]));
+  }, [depotList, withCodes]);
+  const coverage = useMemo(
+    () => documentsCoverage(scopeDepots, documents, currentYear),
+    [scopeDepots, documents, currentYear],
+  );
+  const summary = documentsSummary(documents);
+  const showGrid = scopeDepots.length > 1;
+  const df = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
+  // Upload years: the grid's years plus the year in progress, newest first.
+  const uploadYears = useMemo(() => {
+    const from = Math.min(coverage.years[0] ?? coverage.latestYear, coverage.latestYear - 4);
+    return Array.from({ length: currentYear - from + 1 }, (_, i) => currentYear - i);
+  }, [coverage, currentYear]);
+  const ledgerDepots = useMemo(() => {
+    const ids = new Set(documents.map((d) => d.portfolioId));
+    return scopeDepots.filter((d) => ids.has(d.id));
+  }, [documents, scopeDepots]);
+
+  async function refresh() {
+    try {
+      const lists =
+        scopedPortfolioIds == null
+          ? [await api.listDocuments("tax_report")]
+          : await Promise.all(scopedPortfolioIds.map((id) => api.listDocuments("tax_report", id)));
+      setDocuments(lists.flat().sort(byStoredAtDesc));
+    } catch {
+      // Keep the current list: the page still works from its server-rendered snapshot.
+    }
+  }
+
+  async function handleUpload(file: File, portfolioId: string, taxYear: number | null) {
+    try {
+      await api.uploadDocument(file, {
+        category: "tax_report",
+        portfolioId,
+        ...(taxYear == null ? {} : { taxYear }),
+      });
+      toast.done(t("uploadSuccess"));
+      await refresh();
+      router.refresh();
+      return true;
+    } catch {
+      failureToast(
+        t("uploadError"),
+        tToast("retry"),
+        () => void handleUpload(file, portfolioId, taxYear),
+      );
+      return false;
+    }
+  }
+
+  async function handleDelete(doc: InboxDocument) {
+    try {
+      await api.deleteDocument(doc.id);
+      setDocuments((prev) => prev.filter((d) => d.id !== doc.id));
+      toast.done(t("deleteSuccess"));
+      router.refresh();
+      return true;
+    } catch {
+      failureToast(t("deleteError"), tToast("retry"), () => void handleDelete(doc));
+      return false;
+    }
+  }
+
+  async function handleDownload(doc: InboxDocument) {
+    try {
+      const { url } = await api.getDocumentUrl(doc.id);
+      window.open(url, "_blank", "noopener,noreferrer");
+    } catch {
+      failureToast(t("downloadError"), tToast("retry"), () => void handleDownload(doc));
+    }
+  }
+
+  const overlays = (
+    <>
+      <DocumentDetailOverlay documents={documents} depots={depots} onDownload={handleDownload} />
+      <DeleteDocumentOverlay documents={documents} depots={depots} onDelete={handleDelete} />
+      <UploadDocumentOverlay
+        portfolios={scopeDepots}
+        depots={depots}
+        years={uploadYears}
+        defaultYear={coverage.latestYear}
+        onUpload={handleUpload}
+      />
+    </>
+  );
+
+  if (documents.length === 0) {
+    return (
+      <>
+        <EmptyState
+          icon={FileText}
+          title={t("emptyTitle")}
+          description={t("emptyBody")}
+          action={
+            scopeDepots.length > 0 ? (
+              <DocumentsUploadAction />
+            ) : (
+              <p className="text-body-sm text-muted-foreground">{t("noPortfolio")}</p>
+            )
+          }
+        />
+        {overlays}
+      </>
+    );
+  }
+
+  const latest = coverage.latestYear;
+  const newest = summary.newest;
+
+  const missingBox = (
+    <BentoBox title={t("missingTitle", { year: latest })} tone="side" wrapTitle>
+      {coverage.latestMissing.length === 0 ? (
+        <p className="text-body-sm text-muted-foreground">{t("missingNone", { year: latest })}</p>
+      ) : (
+        <ul className="grid" data-testid="missing-list">
+          {coverage.latestMissing.map((d) => (
+            <li key={d.id} className="border-t border-line first:border-t-0">
+              <ReportDetailLink
+                param="upload"
+                value={uploadParam(d.id, latest)}
+                className={cn(
+                  "flex min-h-hit min-w-0 items-center justify-between gap-3 rounded-sm text-body hover:bg-muted/60",
+                  FOCUS,
+                )}
+              >
+                <DepotName name={depots.get(d.id)?.name ?? d.name} code={depots.get(d.id)?.code} />
+                <span className="shrink-0 text-body-sm font-semibold uppercase tracking-label">
+                  {t("cellUpload")}
+                </span>
+              </ReportDetailLink>
+            </li>
+          ))}
+        </ul>
+      )}
+    </BentoBox>
+  );
+
+  const sourcesBox = (
+    <BentoBox title={t("sourcesTitle")} tone="side" wrapTitle>
+      <p className="text-body-sm text-muted-foreground">{t("sourcesBody")}</p>
+    </BentoBox>
+  );
+
+  return (
+    <>
+      <ReportStrip
+        label={t("stripLabel")}
+        lead={{
+          key: "documents",
+          label: t("figDocuments"),
+          value: summary.total,
+          sub: [
+            t("figDocumentsSub", { depots: summary.depots }),
+            newest ? t("lastAdded", { date: df.format(new Date(newest.storedAt)) }) : null,
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        }}
+        figures={[
+          {
+            key: "coverage",
+            label: t("figCoverage", { year: latest }),
+            value: t("coverageValue", { in: coverage.latestIn, total: scopeDepots.length }),
+            sub: t("coverageSub"),
+          },
+          {
+            key: "missing",
+            label: t("figMissing"),
+            value: coverage.latestMissing.length,
+            sub: t("missingSub", { year: latest }),
+          },
+          {
+            key: "sync",
+            label: t("figSync"),
+            value: summary.fromSync,
+            sub: t("figSyncSub"),
+          },
+          { key: "uploaded", label: t("figUploaded"), value: summary.uploaded },
+        ]}
+      />
+
+      {showGrid ? (
+        <SettingsColumns
+          sideTwoUp
+          main={
+            <ReportLeadBox title={t("coverageTitle")} description={t("coverageDesc")}>
+              <CoverageGrid coverage={coverage} depots={depots} />
+            </ReportLeadBox>
+          }
+          side={
+            <>
+              {missingBox}
+              {sourcesBox}
+            </>
+          }
+        />
+      ) : (
+        <div className="grid min-w-0 items-start gap-3 tab:grid-cols-2">
+          {missingBox}
+          {sourcesBox}
+        </div>
+      )}
+
+      <ReportLedger
+        id="documents"
+        title={t("ledgerTitle")}
+        aside={
+          <span className="text-body-sm text-muted-foreground">
+            {t("ledgerSummary", {
+              count: summary.total,
+              sync: summary.fromSync,
+              uploaded: summary.uploaded,
+            })}
+          </span>
+        }
+      >
+        <DocumentsLedgerList
+          documents={documents}
+          depots={depots}
+          depotOrder={ledgerDepots}
+          onDownload={handleDownload}
+        />
+      </ReportLedger>
+      {overlays}
+    </>
+  );
+}
