@@ -95,6 +95,15 @@ describe("GoldReportView", () => {
     expect(within(strip).getByText(/latest Feb 20, 2026/)).toBeInTheDocument();
   });
 
+  it("leaves the plan figures out when there is no plan", () => {
+    wrap(<GoldReportView data={report({ plans: [] })} />);
+    const strip = screen.getByRole("region", { name: "Gold at a glance" });
+    expect(within(strip).getByText("Total gold")).toBeInTheDocument();
+    expect(within(strip).queryByText("Open plans")).not.toBeInTheDocument();
+    expect(within(strip).queryByText("Still owed on plans")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Plans" })).not.toBeInTheDocument();
+  });
+
   it("says when dealers' prices differ instead of naming one", () => {
     const data = report({
       holdings: [holding(), holding({ instrumentId: "i2", pricePerGram: "1300000" })],
@@ -152,7 +161,10 @@ describe("GoldHoldingsTable", () => {
     expect(screen.getByText(/GALERI24 · plan paid off Feb 2026/)).toBeInTheDocument();
     const total = screen.getByRole("row", { name: /Total/ });
     expect(within(total).getByText("10 g")).toBeInTheDocument();
-    expect(within(total).getByText(/\+.*200,000/)).toHaveClass("text-success");
+    // The gain shows once per layout: under the value on phones, in its own column from sm.
+    for (const gain of within(total).getAllByText(/\+.*200,000/)) {
+      expect(gain).toHaveClass("text-success");
+    }
   });
 
   it("shows — instead of a made-up zero gain for at-cost and no-FX rows", () => {

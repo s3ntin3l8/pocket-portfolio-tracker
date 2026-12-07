@@ -74,7 +74,9 @@ export function GoldHoldingsTable({
               {t("colPricePerGram")}
             </TableHead>
             <TableHead className={cn(HEAD, "text-right")}>{t("colValue")}</TableHead>
-            <TableHead className={cn(HEAD, "text-right")}>{t("colGain")}</TableHead>
+            <TableHead className={cn(HEAD, "hidden text-right sm:table-cell")}>
+              {t("colGain")}
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -106,8 +108,19 @@ export function GoldHoldingsTable({
                   {h.value !== null && !h.fxMissing
                     ? formatMoney(Number(h.value), displayCurrency, locale)
                     : "—"}
+                  {/* Phones: the gain under the value, so the table never scrolls sideways. */}
+                  <span
+                    className={cn(
+                      "block text-body-sm font-normal sm:hidden",
+                      gainLossTextClass(gain),
+                    )}
+                  >
+                    {gain !== null ? formatSignedMoney(gain, displayCurrency, locale) : "—"}
+                  </span>
                 </TableCell>
-                <TableCell className={cn(TABLE_VALUE, gainLossTextClass(gain))}>
+                <TableCell
+                  className={cn(TABLE_VALUE, "hidden sm:table-cell", gainLossTextClass(gain))}
+                >
                   {gain !== null ? formatSignedMoney(gain, displayCurrency, locale) : "—"}
                 </TableCell>
               </TableRow>
@@ -124,8 +137,22 @@ export function GoldHoldingsTable({
               <TableCell className="hidden sm:table-cell" />
               <TableCell className={TABLE_VALUE_STRONG}>
                 {formatMoney(Number(totals.value), displayCurrency, locale)}
+                <span
+                  className={cn(
+                    "block text-body-sm font-normal sm:hidden",
+                    gainLossTextClass(totalGain),
+                  )}
+                >
+                  {totalGain !== null ? formatSignedMoney(totalGain, displayCurrency, locale) : "—"}
+                </span>
               </TableCell>
-              <TableCell className={cn(TABLE_VALUE_STRONG, gainLossTextClass(totalGain))}>
+              <TableCell
+                className={cn(
+                  TABLE_VALUE_STRONG,
+                  "hidden sm:table-cell",
+                  gainLossTextClass(totalGain),
+                )}
+              >
                 {totalGain !== null ? formatSignedMoney(totalGain, displayCurrency, locale) : "—"}
               </TableCell>
             </TableRow>

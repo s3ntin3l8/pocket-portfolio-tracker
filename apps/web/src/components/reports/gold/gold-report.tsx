@@ -6,7 +6,11 @@ import { BentoBox } from "@/components/holdings/bento-box";
 import { ExportCsvButton } from "@/components/export-csv-button";
 import { FxMissingBanner } from "@/components/fx-missing-banner";
 import { GainFigure } from "@/components/gain-figure";
-import { ReportLeadBox, ReportStrip } from "@/components/reports/frame/report-slots";
+import {
+  ReportLeadBox,
+  ReportStrip,
+  type ReportFigure,
+} from "@/components/reports/frame/report-slots";
 import { SettingsColumns } from "@/components/settings-frame/settings-frame";
 import { collectFxMissing } from "@/lib/fx-missing";
 import { nextInstallment, sharedBuybackPrice, sortPlans } from "@/lib/reports/gold";
@@ -111,6 +115,40 @@ export function GoldReportView({ data }: { data: GoldReport }) {
     .sort()
     .pop();
 
+  // Without a plan the plan figures would all read 0: the strip then carries weight and price.
+  const gramsFigure: ReportFigure = {
+    key: "grams",
+    label: t("statGrams"),
+    value: formatQuantity(Number(data.totals.grams), "grams", locale),
+    sub: t("holdingsCount", { count: data.holdings.length }),
+  };
+  const priceFigure: ReportFigure = {
+    key: "price",
+    label: t("statPrice"),
+    value: price ? formatMoney(Number(price.price), price.currency, locale) : "—",
+    sub: price ? t("statPriceSub") : t("statPriceVaries"),
+  };
+  const owedFigure: ReportFigure = {
+    key: "owed",
+    label: t("statOutstanding"),
+    value: outstanding || "—",
+    sub: outstanding ? t("statOutstandingSub") : t("statOutstandingNone"),
+  };
+  const openFigure: ReportFigure = {
+    key: "open",
+    label: t("statOpenPlans"),
+    value: open.length,
+    sub: next ? t("statNext", { date: formatPlanDate(next, locale) }) : undefined,
+  };
+  const finishedFigure: ReportFigure = {
+    key: "finished",
+    label: t("statPaidOff"),
+    value: finished.length,
+    sub: latestPayoff
+      ? t("statPaidOffLatest", { date: formatPlanDate(latestPayoff, locale) })
+      : undefined,
+  };
+
   return (
     <>
       <FxMissingBanner currencies={collectFxMissing(data)} />
@@ -138,40 +176,11 @@ export function GoldReportView({ data }: { data: GoldReport }) {
               t("noMeasuredGain")
             ),
         }}
-        figures={[
-          {
-            key: "grams",
-            label: t("statGrams"),
-            value: formatQuantity(Number(data.totals.grams), "grams", locale),
-            sub: t("holdingsCount", { count: data.holdings.length }),
-          },
-          {
-            key: "price",
-            label: t("statPrice"),
-            value: price ? formatMoney(Number(price.price), price.currency, locale) : "—",
-            sub: price ? t("statPriceSub") : t("statPriceVaries"),
-          },
-          {
-            key: "owed",
-            label: t("statOutstanding"),
-            value: outstanding || "—",
-            sub: outstanding ? t("statOutstandingSub") : t("statOutstandingNone"),
-          },
-          {
-            key: "open",
-            label: t("statOpenPlans"),
-            value: open.length,
-            sub: next ? t("statNext", { date: formatPlanDate(next, locale) }) : undefined,
-          },
-          {
-            key: "finished",
-            label: t("statPaidOff"),
-            value: finished.length,
-            sub: latestPayoff
-              ? t("statPaidOffLatest", { date: formatPlanDate(latestPayoff, locale) })
-              : undefined,
-          },
-        ]}
+        figures={
+          data.plans.length === 0
+            ? [gramsFigure, priceFigure]
+            : [gramsFigure, priceFigure, owedFigure, openFigure, finishedFigure]
+        }
       />
 
       <SettingsColumns
