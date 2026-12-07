@@ -1,27 +1,51 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within, fireEvent, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { ApiError } from "@portfolio/api-client";
-import type { GoldHoldingRow, GoldPlan } from "@portfolio/api-client";
 import messages from "../messages/en.json";
+import { holding, paidOffPlan, plan, report } from "./gold-fixtures";
 
-const { refresh, toastSuccess, toastError, api } = vi.hoisted(() => ({
+// A search-params store that follows the real history, as Next's patched history does.
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
+vi.mock("next/navigation", async (importOriginal) => {
+  const React = await import("react");
+  return {
+    ...(await importOriginal<typeof import("next/navigation")>()),
+    usePathname: () => window.location.pathname,
+    useSearchParams: () => {
+      const search = React.useSyncExternalStore(
+        (cb: () => void) => {
+          listeners.add(cb);
+          return () => listeners.delete(cb);
+        },
+        () => window.location.search,
+      );
+      return new URLSearchParams(search);
+    },
+  };
+});
+
+const { refresh, showSaveToast, api } = vi.hoisted(() => ({
   refresh: vi.fn(),
-  toastSuccess: vi.fn(),
-  toastError: vi.fn(),
+  showSaveToast: vi.fn(),
   api: {
-    skipInstallment: vi.fn(async () => undefined),
-    unskipInstallment: vi.fn(async () => undefined),
-    payoffLoan: vi.fn(async () => ({ principal: "3750000" })),
-    reopenLoan: vi.fn(async () => undefined),
+    skipInstallment: vi.fn(async (..._a: unknown[]) => undefined),
+    unskipInstallment: vi.fn(async (..._a: unknown[]) => undefined),
+    payoffLoan: vi.fn(async (..._a: unknown[]) => ({ principal: "3750000" })),
+    reopenLoan: vi.fn(async (..._a: unknown[]) => undefined),
   },
 }));
-vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
 vi.mock("@/lib/api", () => ({ useApiClient: () => api }));
-vi.mock("sonner", () => ({ toast: { success: toastSuccess, error: toastError } }));
+vi.mock("@/components/ui/save-toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/components/ui/save-toast")>()),
+  showSaveToast,
+}));
 
-import { GoldPlanCard } from "../src/components/reports/gold/gold-plan-card";
+import { GoldReportView, useGoldCsv } from "../src/components/reports/gold/gold-report";
 import { GoldHoldingsTable } from "../src/components/reports/gold/gold-holdings-table";
+import { GoldPlanCard } from "../src/components/reports/gold/gold-plan-card";
 
 const wrap = (ui: React.ReactElement) =>
   render(
@@ -30,287 +54,330 @@ const wrap = (ui: React.ReactElement) =>
     </NextIntlClientProvider>,
   );
 
-const PLAN: GoldPlan = {
-  loanId: "l1",
-  instrumentId: "i1",
-  portfolioId: "p1",
-  provider: "GALERI24",
-  contractNo: "C-1",
-  currency: "IDR",
-  grams: "5",
-  purchasePrice: "6000000",
-  downPayment: "1000000",
-  principal: "5000000",
-  marginTotal: "500000",
-  tenorMonths: 4,
-  monthlyInstallment: "1375000",
-  startDate: "2026-01-13",
-  paidCount: 1,
-  remainingCount: 3,
-  closedAt: null,
-  paidPrincipal: "1250000",
-  paidMargin: "125000",
-  outstandingPrincipal: "3750000",
-  nextDue: { n: 2, dueDate: "2026-02-13", amount: "1375000", overdue: false },
-  completed: false,
-  value: "6100000",
-  valuedAtCost: false,
-  fxMissing: false,
-  schedule: [1, 2, 3, 4].map((n) => ({
-    n,
-    dueDate: `2026-0${n + 1}-13`,
-    pokok: "1250000",
-    sewaModal: "125000",
-    angsuran: "1375000",
-    paid: n === 1,
-    skipped: false,
-    closed: false,
-    overdue: false,
-  })),
-};
+const realPush = window.history.pushState.bind(window.history);
+const realReplace = window.history.replaceState.bind(window.history);
 
 beforeEach(() => {
+  realReplace(null, "", "/en/reports/gold");
+  vi.spyOn(window.history, "pushState").mockImplementation((...args) => {
+    realPush(...args);
+    notify();
+  });
+  vi.spyOn(window.history, "replaceState").mockImplementation((...args) => {
+    realReplace(...args);
+    notify();
+  });
+  window.addEventListener("popstate", notify);
   refresh.mockClear();
-  toastSuccess.mockClear();
-  toastError.mockClear();
+  showSaveToast.mockClear();
   for (const fn of Object.values(api)) fn.mockClear();
 });
+afterEach(() => {
+  window.removeEventListener("popstate", notify);
+  vi.restoreAllMocks();
+});
 
-// Radix opens its dropdown on keyboard events, not a synthetic click.
-const openMenuIn = (row: HTMLElement) =>
-  fireEvent.keyDown(within(row).getByRole("button", { name: "More options" }), { key: "Enter" });
+/** Navigate to `?…` as a deep link would. */
+const at = (search: string) =>
+  act(() => window.history.replaceState(null, "", `/en/reports/gold${search}`));
 
-describe("GoldPlanCard", () => {
-  it("shows progress, what is owed and the next installment", () => {
-    wrap(<GoldPlanCard plan={PLAN} title="LM 5 Gram" displayCurrency="IDR" locale="en" />);
-    expect(screen.getByRole("heading", { name: "LM 5 Gram" })).toBeInTheDocument();
-    expect(screen.getByText("1 of 4 installments paid")).toBeInTheDocument();
-    const bar = screen.getByRole("progressbar");
-    expect(bar).toHaveAttribute("aria-valuenow", "1");
-    expect(bar).toHaveAttribute("aria-valuemax", "4");
-    expect(screen.getByText("On track")).toBeInTheDocument();
-    expect(screen.getByText(/Next installment:/)).toBeInTheDocument();
-    expect(screen.getByText("5 g")).toBeInTheDocument();
-    // Still owed (3,750,000) is shown in the contract currency.
-    expect(screen.getByText(/3,750,000/)).toBeInTheDocument();
+describe("GoldReportView", () => {
+  it("leads with the buyback value and its gain vs cost, then the supporting figures", () => {
+    wrap(<GoldReportView data={report()} />);
+    const strip = screen.getByRole("region", { name: "Gold at a glance" });
+    expect(within(strip).getByText("Buyback value")).toBeInTheDocument();
+    expect(within(strip).getByText(/12,200,000/)).toBeInTheDocument();
+    expect(within(strip).getByText("vs cost of holdings")).toBeInTheDocument();
+    expect(within(strip).getByText("2 holdings")).toBeInTheDocument();
+    expect(within(strip).getByText("per gram, today")).toBeInTheDocument();
+    expect(within(strip).getByText("principal; future margin not included")).toBeInTheDocument();
+    expect(within(strip).getByText(/next Mar 13, 2026/)).toBeInTheDocument();
+    expect(within(strip).getByText(/latest payoff Feb 20, 2026/)).toBeInTheDocument();
   });
 
-  it("lists the schedule with a status per installment", () => {
-    wrap(<GoldPlanCard plan={PLAN} title={null} displayCurrency="IDR" locale="en" />);
-    const rows = screen.getAllByRole("row").slice(1); // drop the header row
-    expect(rows).toHaveLength(4);
-    expect(within(rows[0]).getByText("Paid")).toBeInTheDocument();
-    expect(within(rows[1]).getByText("Upcoming")).toBeInTheDocument();
-    // No title → falls back to the contract number.
-    expect(screen.getByRole("heading", { name: "C-1" })).toBeInTheDocument();
+  it("leaves the plan figures out when there is no plan", () => {
+    wrap(<GoldReportView data={report({ plans: [] })} />);
+    const strip = screen.getByRole("region", { name: "Gold at a glance" });
+    expect(within(strip).getByText("Total gold")).toBeInTheDocument();
+    expect(within(strip).queryByText("Open plans")).not.toBeInTheDocument();
+    expect(within(strip).queryByText("Still owed on plans")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Plans" })).not.toBeInTheDocument();
   });
 
-  it("flags an overdue installment", () => {
-    const overdue: GoldPlan = {
-      ...PLAN,
-      nextDue: { n: 2, dueDate: "2026-02-13", amount: "1375000", overdue: true },
-      schedule: PLAN.schedule.map((r) => (r.n === 2 ? { ...r, overdue: true } : r)),
-    };
-    wrap(<GoldPlanCard plan={overdue} title="LM" displayCurrency="IDR" locale="en" />);
-    // The plan status badge and the overdue schedule row.
-    expect(screen.getAllByText("Overdue")).toHaveLength(2);
-    expect(screen.getByText(/Overdue installment:/)).toBeInTheDocument();
+  it("says when dealers' prices differ instead of naming one", () => {
+    const data = report({
+      holdings: [holding(), holding({ instrumentId: "i2", pricePerGram: "1300000" })],
+    });
+    wrap(<GoldReportView data={data} />);
+    expect(screen.getByText("differs by dealer, see Holdings")).toBeInTheDocument();
   });
 
-  it("marks a finished plan completed with no next installment", () => {
-    const done: GoldPlan = {
-      ...PLAN,
-      paidCount: 4,
-      remainingCount: 0,
-      outstandingPrincipal: "0",
-      nextDue: null,
-      completed: true,
-      schedule: PLAN.schedule.map((r) => ({ ...r, paid: true })),
-    };
-    wrap(<GoldPlanCard plan={done} title="LM" displayCurrency="IDR" locale="en" />);
-    expect(screen.getByText("Completed")).toBeInTheDocument();
-    expect(screen.queryByText(/Next installment:/)).not.toBeInTheDocument();
-    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "4");
-  });
-
-  it("shows no buyback value without an FX rate, and notes at-cost valuation", () => {
-    wrap(
-      <GoldPlanCard
-        plan={{ ...PLAN, fxMissing: true, value: null }}
-        title="LM"
-        displayCurrency="EUR"
-        locale="en"
-      />,
+  it("lists open plans as cards and folds a paid-off plan to one row", () => {
+    wrap(<GoldReportView data={report()} />);
+    expect(
+      screen.getByText("1 open, 1 paid off · a plan's schedule opens beside the page"),
+    ).toBeInTheDocument();
+    const row = screen.getByTestId("gold-paid-off-row");
+    expect(row).toHaveAttribute("href", "/en/reports/gold?plan=l2");
+    expect(within(row).getByText("Margin paid")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Schedule" })).toHaveAttribute(
+      "href",
+      "/en/reports/gold?plan=l1",
     );
-    expect(screen.getByText("Buyback value").nextElementSibling).toHaveTextContent("—");
+    expect(screen.getByRole("link", { name: "Pay off early" })).toHaveAttribute(
+      "href",
+      "/en/reports/gold?payoff=l1",
+    );
+  });
+
+  it("builds the CSV from the loaded holdings and plans", () => {
+    let csv: ReturnType<typeof useGoldCsv> | null = null;
+    function Probe() {
+      csv = useGoldCsv(report());
+      return null;
+    }
+    wrap(<Probe />);
+    expect(csv!.rows).toHaveLength(4);
+    expect(csv!.rows[0][0]).toBe("Holding");
+    expect(csv!.rows[2]).toEqual(
+      expect.arrayContaining(["Plan", "Cicilan emas · 5 g", "3750000", 1, 3, "IDR"]),
+    );
+  });
+});
+
+describe("GoldHoldingsTable", () => {
+  it("names the plan behind a holding and adds a total row", () => {
+    const data = report();
     wrap(
-      <GoldPlanCard
-        plan={{ ...PLAN, valuedAtCost: true }}
-        title="LM2"
+      <GoldHoldingsTable
+        holdings={data.holdings}
+        plans={data.plans}
+        totals={data.totals}
         displayCurrency="IDR"
         locale="en"
       />,
     );
-    expect(screen.getByText("No buyback price available — valued at cost.")).toBeInTheDocument();
-  });
-});
-
-const ROW: GoldHoldingRow = {
-  portfolioId: "p1",
-  instrumentId: "i1",
-  symbol: "G24:1",
-  name: "LM 5 Gram",
-  market: "GALERI24",
-  grams: "5",
-  pricePerGram: "1220000",
-  currency: "IDR",
-  value: "6100000",
-  cost: "6000000",
-  unrealized: "100000",
-  valuedAtCost: false,
-  fxMissing: false,
-};
-
-describe("GoldHoldingsTable", () => {
-  it("renders weight, buyback per gram, value and a signed gain", () => {
-    wrap(<GoldHoldingsTable holdings={[ROW]} displayCurrency="IDR" locale="en" />);
-    expect(screen.getByText("LM 5 Gram")).toBeInTheDocument();
-    expect(screen.getByText("GALERI24")).toBeInTheDocument();
-    expect(screen.getByText("5 g")).toBeInTheDocument();
-    expect(screen.getByText(/\+.*100,000/)).toBeInTheDocument();
+    expect(screen.getByText("GALERI24 · 3 installments left")).toBeInTheDocument();
+    expect(screen.getByText(/GALERI24 · plan paid off Feb 2026/)).toBeInTheDocument();
+    const total = screen.getByRole("row", { name: /Total/ });
+    expect(within(total).getByText("10 g")).toBeInTheDocument();
+    // The gain shows once per layout: under the value on phones, in its own column from sm.
+    for (const gain of within(total).getAllByText(/\+.*200,000/)) {
+      expect(gain).toHaveClass("text-success");
+    }
   });
 
   it("shows — instead of a made-up zero gain for at-cost and no-FX rows", () => {
-    const atCost: GoldHoldingRow = {
-      ...ROW,
-      instrumentId: "i2",
-      name: "UBS 2 Gram",
-      valuedAtCost: true,
-      unrealized: "0",
-    };
-    const noFx: GoldHoldingRow = {
-      ...ROW,
-      instrumentId: "i3",
-      name: "Foreign bar",
-      fxMissing: true,
-      value: null,
-      unrealized: null,
-    };
-    wrap(<GoldHoldingsTable holdings={[atCost, noFx]} displayCurrency="IDR" locale="en" />);
+    wrap(
+      <GoldHoldingsTable
+        holdings={[
+          holding({ valuedAtCost: true, unrealized: "0" }),
+          holding({ instrumentId: "x", fxMissing: true, value: null, unrealized: null }),
+        ]}
+        displayCurrency="IDR"
+        locale="en"
+      />,
+    );
     expect(screen.getByText("valued at cost")).toBeInTheDocument();
     expect(screen.getByText("no FX rate")).toBeInTheDocument();
-    const [atCostRow, noFxRow] = screen.getAllByRole("row").slice(1);
-    // Gain cell (last) is "—" for both; the FX-less row also has no value.
-    expect(within(atCostRow).getAllByRole("cell").at(-1)).toHaveTextContent("—");
-    expect(within(noFxRow).getAllByRole("cell").at(-1)).toHaveTextContent("—");
-    expect(within(noFxRow).getAllByRole("cell").at(-2)).toHaveTextContent("—");
-    expect(screen.queryByText(/\+0/)).not.toBeInTheDocument();
+    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("GoldPlanCard", () => {
+  it("shows status, progress, the four facts and the next installment", () => {
+    wrap(<GoldPlanCard plan={plan()} displayCurrency="IDR" locale="en" />);
+    expect(screen.getByRole("heading", { name: "Cicilan emas · 5 g" })).toBeInTheDocument();
+    expect(screen.getByText(/GALERI24 · contract ••••1234 · started/)).toBeInTheDocument();
+    expect(screen.getByText("On track")).toBeInTheDocument();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
+    expect(screen.getByText("Financed gold")).toBeInTheDocument();
+    expect(screen.getByText("Per month")).toBeInTheDocument();
+    expect(screen.getByText(/#2 on Mar 13, 2026/)).toBeInTheDocument();
   });
 
-  it("shows a skipped installment, its note, and no menu on a paid row", () => {
-    const plan: GoldPlan = {
-      ...PLAN,
-      schedule: PLAN.schedule.map((r) => (r.n === 2 ? { ...r, skipped: true } : r)),
-    };
-    wrap(<GoldPlanCard plan={plan} title="LM" displayCurrency="IDR" locale="en" />);
-    const rows = screen.getAllByRole("row").slice(1);
-    expect(within(rows[1]).getByText("Skipped")).toBeInTheDocument();
-    expect(screen.getByText(messages.GoldReport.skippedNote)).toBeInTheDocument();
-    expect(within(rows[0]).queryByRole("button", { name: "More options" })).toBeNull();
-  });
-
-  it("skips an unpaid installment from the row menu", async () => {
-    wrap(<GoldPlanCard plan={PLAN} title="LM" displayCurrency="IDR" locale="en" />);
-    openMenuIn(screen.getAllByRole("row")[2]!);
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Skip installment" }));
-    await waitFor(() => expect(api.skipInstallment).toHaveBeenCalledWith("p1", "l1", 2));
-    expect(toastSuccess).toHaveBeenCalledWith(messages.GoldReport.skipped);
-    expect(refresh).toHaveBeenCalled();
-  });
-
-  it("restores a skipped installment", async () => {
-    const plan: GoldPlan = {
-      ...PLAN,
-      schedule: PLAN.schedule.map((r) => (r.n === 2 ? { ...r, skipped: true } : r)),
-    };
-    wrap(<GoldPlanCard plan={plan} title="LM" displayCurrency="IDR" locale="en" />);
-    openMenuIn(screen.getAllByRole("row")[2]!);
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Restore installment" }));
-    await waitFor(() => expect(api.unskipInstallment).toHaveBeenCalledWith("p1", "l1", 2));
-    expect(toastSuccess).toHaveBeenCalledWith(messages.GoldReport.unskipped);
-  });
-
-  it("translates an API error code instead of a generic failure", async () => {
-    api.skipInstallment.mockRejectedValueOnce(
-      new ApiError(409, JSON.stringify({ error: "loan_closed" })),
+  it("marks an overdue plan and drops Pay off early when nothing is owed", () => {
+    wrap(
+      <GoldPlanCard
+        plan={plan({
+          outstandingPrincipal: "0",
+          nextDue: { n: 2, dueDate: "2026-03-13", amount: "1375000", overdue: true },
+        })}
+        displayCurrency="IDR"
+        locale="en"
+      />,
     );
-    wrap(<GoldPlanCard plan={PLAN} title="LM" displayCurrency="IDR" locale="en" />);
-    openMenuIn(screen.getAllByRole("row")[2]!);
+    expect(screen.getByText("Overdue")).toBeInTheDocument();
+    expect(screen.getByText("Overdue installment:")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Pay off early" })).not.toBeInTheDocument();
+  });
+});
+
+// Radix opens its dropdown on keyboard events, not a synthetic click.
+const openMenu = (n: number) =>
+  fireEvent.keyDown(screen.getByRole("button", { name: `Actions for installment #${n}` }), {
+    key: "Enter",
+  });
+
+describe("plan overlays", () => {
+  it("opens a plan's schedule from the card and closes with Back", async () => {
+    wrap(<GoldReportView data={report()} />);
+    fireEvent.click(screen.getByRole("link", { name: "Schedule" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(window.location.search).toBe("?plan=l1");
+    expect(within(dialog).getByText("Installment schedule · 4")).toBeInTheDocument();
+    // The paid installment folds into one row; the open ones are listed.
+    expect(within(dialog).getByTestId("gold-run-paid")).toHaveTextContent("#1");
+    expect(within(dialog).getAllByTestId("gold-schedule-row")).toHaveLength(3);
+    expect(within(dialog).getByText("Next")).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("3 of 4 installments left · next #2 on Mar 13, 2026"),
+    ).toBeInTheDocument();
+  });
+
+  it("labels a paid run by count when it is not contiguous", async () => {
+    const gappy = plan({
+      paidCount: 2,
+      schedule: plan().schedule.map((r) => ({ ...r, paid: r.n === 1 || r.n === 3 })),
+    });
+    at("?plan=l1");
+    wrap(<GoldReportView data={report({ plans: [gappy] })} />);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByTestId("gold-run-paid")).toHaveTextContent("2 installments");
+    expect(within(dialog).getByTestId("gold-run-paid")).not.toHaveTextContent("#1–3");
+  });
+
+  it("ignores an unknown plan id", () => {
+    at("?plan=nope");
+    wrap(<GoldReportView data={report()} />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("skips an installment from its menu, with Undo restoring it", async () => {
+    at("?plan=l1");
+    wrap(<GoldReportView data={report()} />);
+    openMenu(3);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Skip installment" }));
+    await waitFor(() => expect(api.skipInstallment).toHaveBeenCalledWith("p1", "l1", 3));
+    await waitFor(() => expect(showSaveToast).toHaveBeenCalled());
+    const toast = showSaveToast.mock.calls[0][0];
+    expect(toast.message).toBe("Installment skipped");
+    expect(refresh).toHaveBeenCalled();
+    toast.action.onAction();
+    await waitFor(() => expect(api.unskipInstallment).toHaveBeenCalledWith("p1", "l1", 3));
+  });
+
+  it("restores a skipped installment and says when a skip fails", async () => {
+    const skippedPlan = plan({
+      schedule: plan().schedule.map((r) => (r.n === 4 ? { ...r, skipped: true } : r)),
+    });
+    at("?plan=l1");
+    wrap(<GoldReportView data={report({ plans: [skippedPlan] })} />);
+    expect(screen.getByText("Skipped")).toBeInTheDocument();
+    expect(
+      screen.getByText(/stays owed until you restore it or pay the plan off/),
+    ).toBeInTheDocument();
+    openMenu(4);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Restore installment" }));
+    await waitFor(() => expect(api.unskipInstallment).toHaveBeenCalledWith("p1", "l1", 4));
+
+    api.skipInstallment.mockRejectedValueOnce(
+      new ApiError(400, '{"error":"installment_not_found"}'),
+    );
+    openMenu(3);
     fireEvent.click(await screen.findByRole("menuitem", { name: "Skip installment" }));
     await waitFor(() =>
-      expect(toastError).toHaveBeenCalledWith(messages.GoldReport.errors.loan_closed),
+      expect(showSaveToast).toHaveBeenLastCalledWith(
+        expect.objectContaining({ tone: "failure", message: "That installment no longer exists." }),
+      ),
     );
-    expect(refresh).not.toHaveBeenCalled();
   });
 
-  it("pays the plan off early with the chosen date and fees", async () => {
-    wrap(<GoldPlanCard plan={PLAN} title="LM" displayCurrency="IDR" locale="en" />);
-    fireEvent.click(screen.getByRole("button", { name: "Pay off early" }));
+  it("pays a plan off early with the date and fees, with Undo reopening it", async () => {
+    at("?payoff=l1");
+    wrap(<GoldReportView data={report()} />);
     const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(/3,750,000/)).toBeInTheDocument(); // remaining principal
+    expect(within(dialog).getByText("Principal still open")).toBeInTheDocument();
+    // Margin not yet paid: the three open installments' margin, from the schedule.
+    expect(within(dialog).getByText(/375,000/)).toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText("Payoff date"), {
-      target: { value: "2026-03-01" },
+      target: { value: "2026-02-20" },
     });
-    fireEvent.change(within(dialog).getByLabelText("Fees or penalty (optional)"), {
+    fireEvent.change(within(dialog).getByLabelText(/Fees \(optional\)/), {
       target: { value: "50000,5" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Pay off" }));
     await waitFor(() =>
       expect(api.payoffLoan).toHaveBeenCalledWith("p1", "l1", {
-        date: "2026-03-01",
+        date: "2026-02-20",
         fees: "50000.5",
       }),
     );
-    expect(refresh).toHaveBeenCalled();
+    await waitFor(() => expect(showSaveToast).toHaveBeenCalled());
+    const toast = showSaveToast.mock.calls[0][0];
+    expect(toast.message).toBe("Plan paid off");
+    expect(window.location.search).toBe("");
+    toast.action.onAction();
+    await waitFor(() => expect(api.reopenLoan).toHaveBeenCalledWith("p1", "l1"));
   });
 
-  it("omits fees when none were entered", async () => {
-    wrap(<GoldPlanCard plan={PLAN} title="LM" displayCurrency="IDR" locale="en" />);
-    fireEvent.click(screen.getByRole("button", { name: "Pay off early" }));
+  it("omits fees when none were entered and keeps the sheet open on failure", async () => {
+    api.payoffLoan.mockRejectedValueOnce(new ApiError(400, '{"error":"payoff_in_future"}'));
+    at("?payoff=l1");
+    wrap(<GoldReportView data={report()} />);
     const dialog = await screen.findByRole("dialog");
-    fireEvent.change(within(dialog).getByLabelText("Payoff date"), {
-      target: { value: "2026-03-01" },
-    });
     fireEvent.click(within(dialog).getByRole("button", { name: "Pay off" }));
     await waitFor(() =>
-      expect(api.payoffLoan).toHaveBeenCalledWith("p1", "l1", { date: "2026-03-01" }),
+      expect(api.payoffLoan).toHaveBeenCalledWith("p1", "l1", { date: expect.any(String) }),
     );
+    await waitFor(() =>
+      expect(showSaveToast).toHaveBeenCalledWith(
+        expect.objectContaining({ message: "The payoff date can't be in the future." }),
+      ),
+    );
+    expect(window.location.search).toBe("?payoff=l1");
   });
 
-  it("offers no payoff on a completed plan", () => {
-    const done: GoldPlan = { ...PLAN, completed: true, outstandingPrincipal: "0", nextDue: null };
-    wrap(<GoldPlanCard plan={done} title="LM" displayCurrency="IDR" locale="en" />);
-    expect(screen.queryByRole("button", { name: "Pay off early" })).toBeNull();
+  it("shows a paid-off plan with its payoff and undoes it after a confirm", async () => {
+    at("?plan=l2");
+    wrap(<GoldReportView data={report()} />);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByTestId("gold-plan-lead")).toHaveTextContent(
+      /early, at installment #2 of 4/,
+    );
+    expect(within(dialog).getByTestId("gold-run-closed")).toHaveTextContent("#2–4");
+    expect(within(dialog).queryByRole("button", { name: /Actions for installment/ })).toBeNull();
+    fireEvent.click(within(dialog).getByRole("link", { name: "Undo payoff" }));
+    await waitFor(() => expect(window.location.search).toBe("?plan=l2&undo=l2"));
+    const confirm = screen
+      .getAllByRole("dialog")
+      .find((d) => within(d).queryByText("Undo this payoff?"))!;
+    expect(
+      within(confirm).getByText(/Installments #2 to #4 become open again/),
+    ).toBeInTheDocument();
+    fireEvent.click(within(confirm).getByRole("button", { name: "Undo payoff" }));
+    await waitFor(() => expect(api.reopenLoan).toHaveBeenCalledWith("p1", "l2"));
+    await waitFor(() => expect(showSaveToast).toHaveBeenCalledWith({ message: "Payoff undone" }));
   });
 
-  it("shows a paid-off plan with its date, closed rows, and an undo", async () => {
-    const closed: GoldPlan = {
-      ...PLAN,
-      closedAt: "2026-03-01",
-      completed: true,
-      outstandingPrincipal: "0",
-      nextDue: null,
-      schedule: PLAN.schedule.map((r) => (r.paid ? r : { ...r, closed: true })),
-    };
-    wrap(<GoldPlanCard plan={closed} title="LM" displayCurrency="IDR" locale="en" />);
-    // The plan status badge plus the three installments the payoff closed.
-    expect(screen.getAllByText("Paid off")).toHaveLength(4);
-    expect(screen.getByText(/Paid off on/)).toBeInTheDocument();
-    const rows = screen.getAllByRole("row").slice(1);
-    expect(within(rows[1]).getByText("Paid off")).toBeInTheDocument();
-    expect(within(rows[1]).queryByRole("button", { name: "More options" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Undo payoff" }));
-    await waitFor(() => expect(api.reopenLoan).toHaveBeenCalledWith("p1", "l1"));
-    expect(refresh).toHaveBeenCalled();
+  it("starts a fresh form for each plan's payoff", async () => {
+    const other = plan({ loanId: "l3", instrumentId: "i3", currency: "USD" });
+    at("?payoff=l1");
+    wrap(<GoldReportView data={report({ plans: [plan(), other] })} />);
+    let dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(/Fees \(optional\)/), {
+      target: { value: "50000" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(window.location.search).toBe(""));
+    at("?payoff=l3");
+    dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByLabelText(/Fees \(optional\) \(USD\)/)).toHaveValue("");
+  });
+
+  it("offers no payoff for a paid-off plan's id", () => {
+    at("?payoff=l2");
+    wrap(<GoldReportView data={report({ plans: [paidOffPlan()] })} />);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
