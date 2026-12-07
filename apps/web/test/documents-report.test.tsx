@@ -141,7 +141,7 @@ describe("DocumentsReport", () => {
     renderReport();
     const grid = screen.getByTestId("coverage-grid");
     expect(
-      within(grid).getByRole("link", { name: "Broker A 2024: open the report" }),
+      within(grid).getByRole("link", { name: /^Broker A 2024: open the report/ }),
     ).toHaveAttribute("href", "/en/reports/documents?doc=a24");
     expect(
       within(grid).getByRole("link", { name: "Upload the Bank B report for 2025" }),

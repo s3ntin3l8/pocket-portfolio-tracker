@@ -32,7 +32,7 @@ test("upload into a missing cell, open it, delete it", async ({ page }) => {
   await expect(sheet).toBeHidden();
   await expect(page).not.toHaveURL(/upload=/);
 
-  const cell = grid.getByRole("link", { name: "Interactive Brokers 2025: open the report" });
+  const cell = grid.getByRole("link", { name: /^Interactive Brokers 2025: open the report/ });
   await expect(cell).toBeVisible();
   await cell.click();
   const details = page.getByRole("dialog", { name: "e2e_statement_2025.pdf" });

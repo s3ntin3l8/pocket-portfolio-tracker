@@ -93,10 +93,14 @@ export function CoverageGrid({
                     <ReportDetailLink
                       param="doc"
                       value={cell.doc.id}
-                      aria-label={t("cellIn", { depot: name, year: cell.year })}
                       data-cell="in"
                       className={cn(CELL, "bg-muted text-foreground hover:bg-muted/70", FOCUS)}
                     >
+                      {/* Named by text, not aria-label, so the visible size stays part of the
+                          link's name (axe label-content-name-mismatch). */}
+                      <span className="sr-only">
+                        {t("cellIn", { depot: name, year: cell.year })}
+                      </span>
                       <FileText aria-hidden className="size-4" />
                       <span className="tabular hidden truncate text-muted-foreground tab:block">
                         {cell.doc.sizeBytes == null
