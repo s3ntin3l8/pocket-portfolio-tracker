@@ -120,6 +120,39 @@ describe("ReportDetailOverlay", () => {
     await waitFor(() => expect(screen.queryByText("Detail of Beta")).toBeNull());
   });
 
+  // The save toast is mounted outside the panel, but its Undo acts on what the panel shows (the
+  // Gold plan's skipped installment): pressing it must not close the panel. A press anywhere
+  // else outside still does.
+  it("stays open when the save toast is pressed, and closes on any other outside press", async () => {
+    realReplace(null, "", "/en/trades?trade=b");
+    render(
+      <>
+        <Page />
+        <div data-slot="save-toast">
+          <button type="button">Undo</button>
+        </div>
+        <button type="button">Elsewhere</button>
+      </>,
+    );
+    expect(await screen.findByRole("dialog", { name: "Beta" })).toBeTruthy();
+    // Radix starts listening for outside presses a tick after the panel mounts.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+    // A press: Radix defers an outside dismissal from the pointerdown to its click.
+    const press = async (el: HTMLElement) => {
+      fireEvent.pointerDown(el);
+      fireEvent.focus(el);
+      fireEvent.click(el);
+      await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+    };
+    await press(screen.getByText("Undo"));
+    expect(window.location.search).toBe("?trade=b");
+    expect(screen.getByText("Detail of Beta")).toBeTruthy();
+
+    await press(screen.getByText("Elsewhere"));
+    expect(window.location.search).toBe("");
+  });
+
   it("stays closed for an id the page does not know", () => {
     realReplace(null, "", "/en/trades?trade=zzz");
     render(<Page />);

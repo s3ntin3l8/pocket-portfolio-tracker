@@ -22,6 +22,8 @@ const SCENE_SETTINGS = {
   "tax-id": { displayCurrency: "EUR" },
   "tax-disposals": { displayCurrency: "EUR" },
   "tax-evidence": { displayCurrency: "EUR" },
+  "tax-withheld": { displayCurrency: "EUR" },
+  "tax-country": { displayCurrency: "EUR" },
   "tax-by-year": { displayCurrency: "EUR" },
   "tax-final-id": { taxRegime: "ID" },
   "tax-fsa-depots": { displayCurrency: "EUR" },

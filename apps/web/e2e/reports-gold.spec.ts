@@ -3,8 +3,9 @@ import { expect, test } from "@playwright/test";
 /**
  * The Gold report against the demo's gold depot: the strip leads with the buyback value, the
  * holdings table carries a total row, the side column explains the valuation, and on a phone
- * the page is a report sub-page (back to Reports). The demo has no purchase plan, so the plan
- * cards and overlays are covered by the component tests (`test/gold-report.test.tsx`).
+ * the page is a report sub-page (back to Reports). The demo has two purchase plans (one open with
+ * a skipped installment, one paid off early): a plan opens from its card and Back closes it, and
+ * an installment skipped from the schedule is restored from the toast, leaving the demo as found.
  */
 
 test("strip, holdings and how gold is valued", async ({ page }) => {
@@ -27,4 +28,39 @@ test("on a phone the page goes back to Reports", async ({ page }) => {
   await page.goto("/en/reports/gold");
   await expect(page.getByRole("link", { name: "Back to Reports" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Gold at a glance" })).toBeVisible();
+});
+
+test("open a plan from its card, Back closes it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/reports/gold");
+  const plans = page.getByRole("region", { name: "Purchase plans" });
+  await expect(plans.getByTestId("gold-paid-off-row")).toHaveCount(1);
+  await plans.getByRole("link", { name: "Schedule" }).click();
+  await expect(page).toHaveURL(/[?&]plan=/);
+  const detail = page.locator("[data-report-detail=plan]");
+  await expect(detail).toBeVisible();
+  await expect(detail.getByTestId("gold-schedule-row").first()).toBeVisible();
+  await page.goBack();
+  await expect(detail).toBeHidden();
+  await expect(page).not.toHaveURL(/plan=/);
+});
+
+test("skip an installment, then undo it from the toast", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/reports/gold");
+  await page
+    .getByRole("region", { name: "Purchase plans" })
+    .getByRole("link", { name: "Schedule" })
+    .click();
+  const detail = page.locator("[data-report-detail=plan]");
+  // The plan's last installment: far enough ahead that skipping it changes nothing else.
+  const last = detail.getByTestId("gold-schedule-row").last();
+  await expect(last.getByText("Upcoming")).toBeVisible();
+  await last.getByRole("button", { name: /^Actions for installment #/ }).click();
+  await page.getByRole("menuitem", { name: "Skip installment" }).click();
+  const toast = page.locator("[data-slot=save-toast]");
+  await expect(toast).toContainText("Installment skipped");
+  await expect(last.getByText("Skipped")).toBeVisible();
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect(last.getByText("Upcoming")).toBeVisible();
 });
