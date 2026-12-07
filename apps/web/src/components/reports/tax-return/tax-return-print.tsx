@@ -102,9 +102,7 @@ export function TaxReturnPrintSheets({
           >
             <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 border-b border-black pb-3">
               <div className="grid">
-                <h2 className="text-lg font-semibold leading-7">
-                  {t("heading", { year })}
-                </h2>
+                <h2 className="text-lg font-semibold leading-7">{t("heading", { year })}</h2>
                 <span>{t("who", { name: name || tr("person"), currency })}</span>
               </div>
               <span className="print-small text-xs leading-5">

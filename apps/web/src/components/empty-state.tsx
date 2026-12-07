@@ -13,13 +13,17 @@ export function EmptyState({
   description,
   action,
   compact = false,
+  headingLevel = 3,
 }: {
   icon: LucideIcon;
   title: string;
   description?: string;
   action?: React.ReactNode;
   compact?: boolean;
+  /** The title's level: 2 where the state is the page's only content under its h1. */
+  headingLevel?: 2 | 3;
 }) {
+  const Heading = headingLevel === 2 ? "h2" : "h3";
   return (
     <div
       className={cn(
@@ -40,7 +44,7 @@ export function EmptyState({
       {compact ? (
         <p className="text-body font-medium">{title}</p>
       ) : (
-        <h3 className="text-body font-medium">{title}</h3>
+        <Heading className="text-body font-medium">{title}</Heading>
       )}
       {description && (
         <p className="mt-1 max-w-sm text-body-sm text-muted-foreground">{description}</p>

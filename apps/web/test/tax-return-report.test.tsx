@@ -116,6 +116,8 @@ describe("KapLead", () => {
     expect(new URLSearchParams(window.location.search).get("how")).toBe("h1~capitalIncome");
     const dialog = await screen.findByRole("dialog", { name: "Capital income" });
     expect(dialog).toHaveTextContent("Person A · 2025 · Kapitalerträge");
+    // The figure can be copied from the overlay too.
+    expect(within(dialog).getByRole("button", { name: "Copy Capital income" })).toBeInTheDocument();
     expect(within(dialog).getByText(tr.howParts.generalGains)).toBeInTheDocument();
     expect(within(dialog).getByText("€140.00")).toBeInTheDocument();
     expect(within(dialog).getByText("€200.00 before Teilfreistellung")).toBeInTheDocument();
@@ -361,7 +363,11 @@ describe("TaxReturnPrintSheets", () => {
 describe("TaxReturnActions and the print preview bar", () => {
   it("links to the print layout keeping the page's params", () => {
     wrap(<TaxReturnActions people={[{ entry: taxEntry(), name: "Person A" }]} year={2025} />);
-    const link = screen.getByRole("link", { name: tr.printAction });
+    // Phones get an icon, wider screens the labelled link: the same name and target.
+    const links = screen.getAllByRole("link", { name: tr.printAction });
+    expect(links).toHaveLength(2);
+    expect(links[0]!.getAttribute("href")).toBe(links[1]!.getAttribute("href"));
+    const link = links[1]!;
     const url = new URL(link.getAttribute("href")!, "http://x");
     expect(url.pathname).toBe("/tax/return");
     expect(url.searchParams.get("print")).toBe("1");
@@ -382,7 +388,7 @@ describe("TaxReturnActions and the print preview bar", () => {
         year={2025}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: tr.export }));
+    fireEvent.click(screen.getAllByRole("button", { name: tr.export })[1]!);
     const text = await blob!.text();
     const lines = text.split("\n");
     expect(lines[0]).toBe("Person,Year,Line,Line on Anlage KAP,Amount,Currency");

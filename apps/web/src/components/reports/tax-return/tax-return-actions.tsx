@@ -68,23 +68,32 @@ export function TaxReturnActions({
     },
   });
 
+  const exportProps = {
+    filename: `anlage-kap-${year}.csv`,
+    headers: csv.headers,
+    rows: csv.rows,
+    trailer: csv.trailer,
+    label: t("export"),
+  };
+  // Phones: both as icons (STRUCTURE-reports round 6, "Phones"), with their names kept.
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
+    <div className="flex min-w-0 items-center gap-2">
       <Link
         href={printHref}
-        scroll
-        className={cn(buttonVariants({ variant: "outline" }), "min-w-0")}
+        aria-label={t("printAction")}
+        className={cn(buttonVariants({ variant: "outline", size: "icon" }), "tab:hidden")}
+      >
+        <Printer aria-hidden className="size-4" />
+      </Link>
+      <Link
+        href={printHref}
+        className={cn(buttonVariants({ variant: "outline" }), "hidden min-w-0 tab:inline-flex")}
       >
         <Printer aria-hidden className="size-4" />
         {t("printAction")}
       </Link>
-      <ExportCsvButton
-        filename={`anlage-kap-${year}.csv`}
-        headers={csv.headers}
-        rows={csv.rows}
-        trailer={csv.trailer}
-        label={t("export")}
-      />
+      <ExportCsvButton {...exportProps} iconOnly className="tab:hidden" />
+      <ExportCsvButton {...exportProps} className="hidden tab:inline-flex" />
     </div>
   );
 }

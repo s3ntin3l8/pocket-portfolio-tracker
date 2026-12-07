@@ -146,7 +146,15 @@ export function KapLead({
         {(v) => {
           const line = findLine(v);
           if (!line) return null;
-          return <HowBuilt line={line} entry={entry} money={money} instruments={instruments} />;
+          return (
+            <HowBuilt
+              line={line}
+              label={labels[line]}
+              entry={entry}
+              money={money}
+              instruments={instruments}
+            />
+          );
         }}
       </ReportDetailOverlay>
     </ReportLeadBox>
@@ -161,11 +169,14 @@ export function KapLead({
  */
 export function HowBuilt({
   line,
+  label,
   entry,
   money,
   instruments,
 }: {
   line: KapLine;
+  /** The line's meaning, for the copy button's name. */
+  label: string;
   entry: Entry;
   money: (n: string) => string;
   instruments: Readonly<Record<string, TaxReturnInstrument>>;
@@ -217,7 +228,11 @@ export function HowBuilt({
       break;
     case "stockGains":
       rows = [
-        { label: t("stockGains"), value: money(s.disposals.stock.gross.gains), sub: t("noPe") },
+        {
+          label: t("stockGains"),
+          value: money(s.disposals.stock.afterPartialExemption.gains),
+          sub: t("noPe"),
+        },
       ];
       note = t("notes.stockGains");
       break;
@@ -232,7 +247,9 @@ export function HowBuilt({
       note = t("notes.lossesExcludingStocks");
       break;
     case "stockLosses":
-      rows = [{ label: t("stockLosses"), value: money(s.disposals.stock.gross.losses) }];
+      rows = [
+        { label: t("stockLosses"), value: money(s.disposals.stock.afterPartialExemption.losses) },
+      ];
       note = t("notes.stockLosses");
       break;
     case "allowanceUsed":
@@ -292,9 +309,13 @@ export function HowBuilt({
 
   return (
     <>
-      <div className="grid gap-0.5">
-        <span className="text-body-sm text-muted-foreground">{t("onForm")}</span>
-        <span className="tabular text-display font-light">{money(s.filing[line])}</span>
+      <div className="flex items-end justify-between gap-3">
+        <div className="grid gap-0.5">
+          <span className="text-body-sm text-muted-foreground">{t("onForm")}</span>
+          <span className="tabular text-display font-light">{money(s.filing[line])}</span>
+        </div>
+        {/* Copy from here too: and the scrolling body always holds something focusable. */}
+        <CopyFigureButton value={formAmount(s.filing[line])} label={label} />
       </div>
       <KvRows rows={rows} />
       {pe.length > 0 && (

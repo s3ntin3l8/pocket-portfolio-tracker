@@ -94,6 +94,7 @@ export default async function TaxReturnPage({
     return frame(
       <EmptyState
         icon={FileText}
+        headingLevel={2}
         title={t("idRegime.title")}
         description={t("idRegime.body")}
         action={backToTax}
@@ -109,6 +110,7 @@ export default async function TaxReturnPage({
     return frame(
       <EmptyState
         icon={FileText}
+        headingLevel={2}
         title={t("empty.title")}
         description={data.depotWithoutHolder ? t("empty.depot") : t("empty.description")}
         action={backToTax}
@@ -129,6 +131,7 @@ export default async function TaxReturnPage({
       <>
         <TaxReturnPrintStyles />
         <div data-print-screen className="grid justify-items-center pb-4">
+          <h1 className="sr-only">{t("title")}</h1>
           <PrintPreviewBar />
         </div>
         <TaxReturnPrintSheets people={people} year={year} printedOn={today} preview />
