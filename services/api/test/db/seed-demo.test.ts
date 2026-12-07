@@ -463,7 +463,7 @@ describe("seedDemo — GET /insights on the seeded history (#1020, #1029)", () =
     expect(open.schedule.some((r) => r.overdue)).toBe(false);
     expect(open.nextDue!.overdue).toBe(false);
     expect(open.nextDue!.dueDate > today).toBe(true);
-    // Four installments' principal repaid of twelve owed: the skipped one is still owed.
+    // Three installments' principal repaid (1, 2 and 4) of twelve: the skipped #3 is still owed.
     expect(open.outstandingPrincipal).toBe("9000000");
 
     expect(paidOff.closedAt! <= today).toBe(true);

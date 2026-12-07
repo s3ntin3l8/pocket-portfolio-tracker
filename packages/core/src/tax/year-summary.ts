@@ -173,11 +173,14 @@ const SOLI = D("0.055");
 const cents = (d: Decimal): string => d.toFixed(2);
 /**
  * Withheld minus credited, as the two are shown: the withheld amount rounded to the cent first
- * (the credit already is), and never below zero. A converted withholding of 1.4766 credited as
- * 1.48 would otherwise read "-0.00".
+ * (the credit already is). A converted withholding of 1.4766 credited as 1.48 would otherwise
+ * read "-0.00". A shortfall of one cent is rounding (a country's whole-cent share of the credit)
+ * and reads 0.00; anything larger is a real over-credit and stays visible as a negative.
  */
-const notCreditableOf = (withheld: Decimal, credited: Decimal): string =>
-  cents(Decimal.max(ZERO, D(cents(withheld)).minus(credited)));
+const notCreditableOf = (withheld: Decimal, credited: Decimal): string => {
+  const diff = D(cents(withheld)).minus(credited);
+  return cents(diff.lt(ZERO) && diff.gte(D("-0.01")) ? ZERO : diff);
+};
 const sumOf = (xs: Iterable<Decimal>): Decimal => {
   let t = ZERO;
   for (const x of xs) t = t.plus(x);

@@ -1957,6 +1957,11 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
   // The schedule hangs off an anchor ten days before `NOW` with its day capped at 28, so adding
   // months never overflows into the next one (Jan 31 + 1 month) and the anchor month's
   // installment is always past while the next one is always ahead.
+  //
+  // Known gap (#1459): the boundary walk counts each plan's full purchase as contribution and
+  // ignores the loan legs, while net worth subtracts what is still owed, so the gold depot's
+  // XIRR and "vs net contributed" gain read low while a plan is open. Pre-existing core
+  // behaviour that these plans make visible, not something the seed adds.
   // =========================================================================
   const GOLD_PLAN_PRICE = { price: "1520000", previousClose: "1510000" };
   const planAnchor = daysAgo(10, 0);
