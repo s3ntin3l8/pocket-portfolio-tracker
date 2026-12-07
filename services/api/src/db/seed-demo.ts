@@ -1568,14 +1568,14 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       type: "dividend",
       quantity: "0",
       price: "40.70",
-      perShare: "1.10",
+      perShare: "1.30",
       shares: "37",
       currency: "EUR",
       executedAt: daysAgo(350),
       // German tax withheld, itemised on its source below (WITHHELD_SOURCES): the Tax page's
-      // "Tax withheld by kind" drill-down (scene `tax-withheld`). `price` stays the net paid.
+      // "Tax withheld by kind" drill-down (scene `tax-withheld`). `price` stays the net paid; gross 1.30 × 37 = 48.10.
       id: demoId(SEED_EMAIL, "transaction", "vwce-dividend-withheld"),
-      tax: "6.45",
+      tax: "7.40",
     },
   );
 
@@ -1666,12 +1666,12 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       type: "dividend",
       quantity: "0",
       price: "8.40",
-      perShare: "0.42",
+      perShare: "0.49",
       shares: "20",
       currency: "CAD",
       executedAt: daysAgo(350),
       // Tax withheld with no breakdown (no source document): "not itemised" on the Tax page.
-      tax: "1.26",
+      tax: "1.40",
     },
   );
 
@@ -2524,7 +2524,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
   // to its row's `tax`. No stored document: the rows exist for the Tax page's withheld-by-kind
   // and foreign-tax drill-downs (scenes `tax-withheld`, `tax-country`).
   const WITHHELD_SOURCES: [string, Record<string, string>][] = [
-    ["vwce-dividend-withheld", { kapitalertragsteuer: "6.12", solidaritaetszuschlag: "0.33" }],
+    ["vwce-dividend-withheld", { kapitalertragsteuer: "7.01", solidaritaetszuschlag: "0.39" }],
     [
       "msft-dividend-withheld",
       { quellensteuer: "1.62", kapitalertragsteuer: "1.08", solidaritaetszuschlag: "0.06" },
