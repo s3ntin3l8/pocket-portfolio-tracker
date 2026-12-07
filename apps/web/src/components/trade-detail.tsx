@@ -14,7 +14,6 @@ import {
   formatDate,
   cn,
 } from "@/lib/utils";
-import { tradeKey } from "./trades-table/constants";
 
 /** The search param that holds the open trade (`?trade=<instrumentId>:<entryDate>`). */
 export const TRADE_PARAM = "trade";
@@ -196,10 +195,19 @@ export function TradeDetail({ trade, currency }: { trade: Trade; currency: strin
  * `?trade=`. It finds the trade among the rows the page already holds; an unknown id leaves it
  * closed.
  */
-export function TradeDetailOverlay({ trades, currency }: { trades: Trade[]; currency: string }) {
+export function TradeDetailOverlay({
+  trades,
+  detailKeys,
+  currency,
+}: {
+  trades: Trade[];
+  /** Each trade's id in `?trade=` (`tradeDetailKeys`), unique within the log. */
+  detailKeys: Map<Trade, string>;
+  currency: string;
+}) {
   const t = useTranslations("Trades");
   const locale = useLocale();
-  const byKey = (key: string) => trades.find((tr) => tradeKey(tr) === key) ?? null;
+  const byKey = (key: string) => trades.find((tr) => detailKeys.get(tr) === key) ?? null;
 
   return (
     <ReportDetailOverlay

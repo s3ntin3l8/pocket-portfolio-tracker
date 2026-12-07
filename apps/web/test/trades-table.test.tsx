@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 
@@ -178,6 +178,11 @@ const openWithRealized: Trade = {
     industry: null,
   },
 };
+
+function cleanupAndRender(trades: Trade[]) {
+  cleanup();
+  return renderTable(trades);
+}
 
 function renderTable(trades: Trade[]) {
   return render(
@@ -556,7 +561,34 @@ describe("TradesTable", () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "2024" }));
       expect(window.location.search).toBe("?year=2024");
       expect(window.history.pushState).not.toHaveBeenCalled();
+      // `null` state: Next's patched replaceState skips a write that carries its own state
+      // marker, and then useSearchParams would never see the year.
+      expect(window.history.replaceState).toHaveBeenLastCalledWith(
+        null,
+        "",
+        "/en/trades?year=2024",
+      );
       expect(screen.queryByText("TLKM")).toBeNull();
+    });
+  });
+
+  describe("same instrument, same day, two depots", () => {
+    it("gives each row its own ?trade= id, so a click opens the row it sits on", () => {
+      const depotA: Trade = { ...closed, invested: "1000" };
+      const depotB: Trade = { ...closed, invested: "2000", realizedPnL: "900", totalReturn: "900" };
+      renderTable([depotA, depotB]);
+      const links = screen
+        .getAllByRole("link", { name: /detail/i })
+        .map((a) => a.getAttribute("href"));
+      expect(new Set(links)).toEqual(
+        new Set([
+          "/en/trades?trade=i-tlkm%3A2021-01-01",
+          "/en/trades?trade=i-tlkm%3A2021-01-01%7E2",
+        ]),
+      );
+      realReplace(null, "", "/en/trades?trade=i-tlkm:2021-01-01~2");
+      cleanupAndRender([depotA, depotB]);
+      expect(within(screen.getByRole("dialog")).getAllByText("+€900.00").length).toBeGreaterThan(0);
     });
   });
 

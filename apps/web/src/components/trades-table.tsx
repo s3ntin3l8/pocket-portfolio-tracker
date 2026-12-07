@@ -15,10 +15,9 @@ import {
 } from "@/components/ui/table";
 import { SortableTableHead } from "@/components/ui/sortable-table-head";
 import { TradeDetailOverlay } from "@/components/trade-detail";
-import { replaceUrlParam } from "@/lib/url-state";
 import { formatMoney, formatSignedMoney, cn } from "@/lib/utils";
 import { useTableSort } from "@/lib/table-sort";
-import { type StatusFilter, type PnlFilter, COLS, tradeKey } from "./trades-table/constants";
+import { type StatusFilter, type PnlFilter, COLS, tradeDetailKeys } from "./trades-table/constants";
 import { FilterBar } from "./trades-table/filter-bar";
 import { DesktopRow } from "./trades-table/desktop-row";
 import { MobileRow } from "./trades-table/mobile-row";
@@ -41,7 +40,16 @@ export function TradesTable({ trades, currency, totals }: TradesTableProps) {
   // year sheet can link straight to one year's trades.
   const yearParam = searchParams.get("year");
   const yearFilter = yearParam && /^\d{4}$/.test(yearParam) ? yearParam : null;
-  const setYearFilter = (year: string | null) => replaceUrlParam("year", year);
+  // `null` history state: Next folds the write into its router, so `useSearchParams` (and the
+  // cost-method switch, which builds its link from it) see the new year. Passing the current
+  // state through would carry Next's own marker and the router would ignore the change.
+  const setYearFilter = (year: string | null) => {
+    const url = new URL(window.location.href);
+    if (year === null) url.searchParams.delete("year");
+    else url.searchParams.set("year", year);
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  };
+  const detailKeys = useMemo(() => tradeDetailKeys(trades), [trades]);
   const [pnlFilter, setPnlFilter] = useState<PnlFilter>("all");
   const [query, setQuery] = useState("");
 
@@ -186,7 +194,12 @@ export function TradesTable({ trades, currency, totals }: TradesTableProps) {
               </TableHeader>
               <TableBody>
                 {visible.map((tr) => (
-                  <DesktopRow key={tradeKey(tr)} tr={tr} currency={currency} />
+                  <DesktopRow
+                    key={detailKeys.get(tr)}
+                    tr={tr}
+                    detailKey={detailKeys.get(tr)!}
+                    currency={currency}
+                  />
                 ))}
               </TableBody>
               {totals && (
@@ -224,13 +237,18 @@ export function TradesTable({ trades, currency, totals }: TradesTableProps) {
           {/* ── Mobile list (< lg) ── */}
           <div className="divide-y divide-line lg:hidden">
             {visible.map((tr) => (
-              <MobileRow key={tradeKey(tr)} tr={tr} currency={currency} />
+              <MobileRow
+                key={detailKeys.get(tr)}
+                tr={tr}
+                detailKey={detailKeys.get(tr)!}
+                currency={currency}
+              />
             ))}
           </div>
         </div>
       )}
 
-      <TradeDetailOverlay trades={trades} currency={currency} />
+      <TradeDetailOverlay trades={trades} detailKeys={detailKeys} currency={currency} />
     </div>
   );
 }

@@ -10,10 +10,19 @@ import { Badge } from "@/components/ui/badge";
 import { InstrumentLogo } from "@/components/instrument-logo";
 import { ScopeLink } from "@/components/scope-link";
 import { formatSignedMoney, formatPercent, cn } from "@/lib/utils";
-import { tradeKey, pnlToneClass } from "./constants";
+import { pnlToneClass } from "./constants";
 import { InfoTip } from "@/components/ui/tooltip";
 
-export function MobileRow({ tr, currency }: { tr: Trade; currency: string }) {
+export function MobileRow({
+  tr,
+  detailKey,
+  currency,
+}: {
+  tr: Trade;
+  /** This row's id in `?trade=` (`tradeDetailKeys`). */
+  detailKey: string;
+  currency: string;
+}) {
   const t = useTranslations("Trades");
   const locale = useLocale();
   const ret = Number(tr.totalReturn);
@@ -23,10 +32,7 @@ export function MobileRow({ tr, currency }: { tr: Trade; currency: string }) {
     days >= 365 ? `${(days / 365).toFixed(1)}${t("yearsAbbr")}` : `${days}${t("daysAbbr")}`;
 
   return (
-    <div
-      key={tradeKey(tr)}
-      className="flex items-start justify-between gap-3 px-3.5 py-3 tab:px-[1.125rem]"
-    >
+    <div className="flex items-start justify-between gap-3 px-3.5 py-3 tab:px-[1.125rem]">
       <div className="flex min-w-0 items-start gap-2.5">
         <InstrumentLogo
           label={tr.instrument?.symbol ?? tr.instrumentId}
@@ -59,7 +65,7 @@ export function MobileRow({ tr, currency }: { tr: Trade; currency: string }) {
       <div className="flex shrink-0 flex-col items-end gap-1">
         <ReportDetailLink
           param={TRADE_PARAM}
-          value={tradeKey(tr)}
+          value={detailKey}
           aria-label={t("showTradeDetail")}
           className="-m-1.5 relative inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-pill text-muted-foreground before:absolute before:-inset-1.5 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >

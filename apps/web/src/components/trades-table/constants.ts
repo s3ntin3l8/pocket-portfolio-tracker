@@ -22,3 +22,21 @@ export const tradeKey = (t: Trade) => `${t.instrumentId}:${t.entryDate}`;
 export function pnlToneClass(n: number): string {
   return flatToneClass(n);
 }
+
+/**
+ * The id of each trade in the details overlay's URL (`?trade=`), unique within one trade log.
+ * The household log joins every depot's trades and `Trade` carries no depot, so two depots
+ * holding the same instrument from the same day give the same `tradeKey`; the second and later
+ * get `~2`, `~3`, … in log order, so a link always opens the row it sits on.
+ */
+export function tradeDetailKeys(trades: Trade[]): Map<Trade, string> {
+  const seen = new Map<string, number>();
+  const keys = new Map<Trade, string>();
+  for (const tr of trades) {
+    const base = tradeKey(tr);
+    const n = (seen.get(base) ?? 0) + 1;
+    seen.set(base, n);
+    keys.set(tr, n === 1 ? base : `${base}~${n}`);
+  }
+  return keys;
+}

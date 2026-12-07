@@ -48,8 +48,33 @@ test("phones: the strip comes first and a trade opens full screen", async ({ pag
   await expect(page).not.toHaveURL(/trade=/);
 });
 
-test("a ?year= deep link keeps the year in the URL and the filter", async ({ page }) => {
+test("the year filter lives in ?year=: a deep link, a pick, and the cost-method switch keep it", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/en/trades?year=2025");
-  await expect(page.getByRole("button", { name: "Year" })).toContainText("2025");
+  const year = page.getByRole("button", { name: "Year" });
+  await expect(year).toContainText("2025");
+
+  // Back to all years, then pick one from the menu: the ledger follows the URL.
+  await year.click();
+  await page.getByRole("menuitem", { name: "All years" }).click();
+  await expect(page).not.toHaveURL(/year=/);
+  await expect(year).toContainText("All years");
+  const allRows = await page.locator("tbody tr").count();
+  await year.click();
+  const first = page
+    .getByRole("menuitem")
+    .filter({ hasText: /^\d{4}$/ })
+    .first();
+  const picked = (await first.textContent())!.trim();
+  await first.click();
+  await expect(page).toHaveURL(new RegExp(`year=${picked}`));
+  await expect(year).toContainText(picked);
+  await expect.poll(() => page.locator("tbody tr").count()).toBeLessThan(allRows);
+
+  // Switching the cost method keeps the picked year.
+  await page.getByRole("radio", { name: "FIFO" }).click();
+  await expect(page).toHaveURL(/method=fifo/);
+  await expect(page).toHaveURL(new RegExp(`year=${picked}`));
 });

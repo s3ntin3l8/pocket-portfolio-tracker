@@ -18,10 +18,19 @@ import { Badge } from "@/components/ui/badge";
 import { InstrumentLogo } from "@/components/instrument-logo";
 import { ScopeLink } from "@/components/scope-link";
 import { formatMoney, formatSignedMoney, formatPercent, cn } from "@/lib/utils";
-import { pnlToneClass, tradeKey } from "./constants";
+import { pnlToneClass } from "./constants";
 import { InfoTip } from "@/components/ui/tooltip";
 
-export function DesktopRow({ tr, currency }: { tr: Trade; currency: string }) {
+export function DesktopRow({
+  tr,
+  detailKey,
+  currency,
+}: {
+  tr: Trade;
+  /** This row's id in `?trade=` (`tradeDetailKeys`). */
+  detailKey: string;
+  currency: string;
+}) {
   const t = useTranslations("Trades");
   const locale = useLocale();
   const ret = Number(tr.totalReturn);
@@ -61,7 +70,7 @@ export function DesktopRow({ tr, currency }: { tr: Trade; currency: string }) {
           </div>
           <ReportDetailLink
             param={TRADE_PARAM}
-            value={tradeKey(tr)}
+            value={detailKey}
             aria-label={t("showTradeDetail")}
             className="ml-auto relative inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-pill text-muted-foreground before:absolute before:-inset-1.5 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
