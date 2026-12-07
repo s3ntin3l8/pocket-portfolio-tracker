@@ -3776,7 +3776,7 @@
     "instrumentDesc": "{period}. Gold financing counts on the gold it paid for.",
     "showAll": "Show all {count}",
     "allInstrumentsTitle": "Costs by instrument",
-    "allInstrumentsDesc": "{period} · all {count}",
+    "allInstrumentsDesc": "{period} · all {count} instruments{fees, select, yes {, then account fees} other {}}",
     "noInstrument": "No instrument",
     "noInstrumentSub": "account fees",
     "unknownInstrument": "Instrument not found",

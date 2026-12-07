@@ -3776,7 +3776,7 @@
     "instrumentDesc": "{period}. Pembiayaan emas dihitung pada emas yang dibiayainya.",
     "showAll": "Tampilkan semua {count}",
     "allInstrumentsTitle": "Biaya per instrumen",
-    "allInstrumentsDesc": "{period} · semua {count}",
+    "allInstrumentsDesc": "{period} · semua {count} instrumen{fees, select, yes {, lalu biaya rekening} other {}}",
     "noInstrument": "Tanpa instrumen",
     "noInstrumentSub": "biaya rekening",
     "unknownInstrument": "Instrumen tidak ditemukan",

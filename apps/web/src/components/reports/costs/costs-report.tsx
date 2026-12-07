@@ -407,7 +407,13 @@ export function CostsReport({
       <ReportDetailOverlay
         param="all"
         title={() => t("allInstrumentsTitle")}
-        description={() => t("allInstrumentsDesc", { period, count: named.length })}
+        description={() =>
+          t("allInstrumentsDesc", {
+            period,
+            count: named.length,
+            fees: noInstrument.length > 0 ? "yes" : "no",
+          })
+        }
       >
         {(v) =>
           v === "instruments" && instrumentRows.length > 0 ? (

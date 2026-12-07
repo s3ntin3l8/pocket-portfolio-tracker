@@ -202,6 +202,7 @@ describe("CostsReport", () => {
     const all = screen.getByTestId("costs-all-instruments");
     expect(within(all).getAllByRole("listitem")).toHaveLength(13);
     expect(within(all).getByText("No instrument")).toBeTruthy();
+    expect(screen.getByText("2026 · all 12 instruments, then account fees")).toBeTruthy();
   });
 
   it("lists the costs inside the side column", () => {
