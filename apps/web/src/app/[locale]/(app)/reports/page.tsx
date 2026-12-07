@@ -14,6 +14,7 @@ import {
 } from "@/components/reports/overview/hub-boxes";
 import { HubExport, HubLedger, HubSubtitle } from "@/components/reports/overview/hub-ledger";
 import {
+  HUB_LAST_BOX_CLASS,
   HubBoxSkeleton,
   HubGrid,
   LedgerSkeleton,
@@ -68,7 +69,9 @@ export default async function ReportsPage({ params }: { params: Promise<{ locale
         {box(<SavingsBox {...props} />)}
         {box(<TaxBox {...props} />)}
         {box(<GoldBox {...props} />)}
-        {box(<DocumentsBox {...props} />)}
+        <Suspense fallback={<HubBoxSkeleton className={HUB_LAST_BOX_CLASS} />}>
+          <DocumentsBox {...props} />
+        </Suspense>
       </HubGrid>
 
       <Suspense fallback={<LedgerSkeleton />}>

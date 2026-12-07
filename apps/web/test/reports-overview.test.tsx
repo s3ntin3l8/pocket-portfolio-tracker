@@ -465,7 +465,12 @@ describe("Money by year", () => {
   });
 
   it("opens a year in the sheet: each line links into its report for that year", async () => {
-    render(<Ledger documents={[doc("d1", "p1", 2025, "pytr")]} />);
+    // A re-upload for the same depot and year lists once (its newest), like the count.
+    const older = {
+      ...doc("d0", "p1", 2025),
+      storedAt: "2026-01-01T00:00:00.000Z",
+    } as InboxDocument;
+    render(<Ledger documents={[older, doc("d1", "p1", 2025, "pytr")]} />);
     fireEvent.click(document.querySelector("[data-year-row='2025']")!);
     expect(window.location.search).toBe("?year=2025");
     const sheet = await screen.findByRole("dialog");
@@ -484,6 +489,8 @@ describe("Money by year", () => {
     expect(within(sheet).getByText(/5\.00%/)).toHaveClass("text-destructive");
     // The year's tax reports: the one in, and the depot still missing one.
     expect(within(sheet).getByText("1 of 2 depots")).toBeInTheDocument();
+    expect(within(sheet).getAllByText("Broker One")).toHaveLength(1);
+    expect(within(sheet).getByText(messages.Reports.sheet.fromTr)).toBeInTheDocument();
     expect(within(sheet).getByText("Broker Two").closest("a")!.getAttribute("href")).toContain(
       "upload=",
     );

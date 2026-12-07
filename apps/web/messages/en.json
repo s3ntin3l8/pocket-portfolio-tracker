@@ -101,9 +101,7 @@
       "nextPaymentSub": "about {amount}",
       "ttm": "Trailing 12 months",
       "vsLastYear": "Full year vs {year}",
-      "vsLastYearSub": "estimate vs received",
-      "barReceived": "Received",
-      "barExpected": "Expected by 31 Dec"
+      "vsLastYearSub": "estimate vs received"
     },
     "trades": {
       "title": "Realized P&L",
@@ -120,8 +118,7 @@
       "shareSub": "order and plan fees ÷ amount traded",
       "shareNone": "nothing traded this year",
       "largest": "Largest kind",
-      "largestSub": "{amount} lifetime",
-      "nothing": "No costs recorded yet."
+      "largestSub": "{amount} lifetime"
     },
     "savings": {
       "title": "Savings",
@@ -143,9 +140,7 @@
       "used": "{used} of {cap} allowance used",
       "exceeded": "exceeded",
       "idSplit": "{withheld} withheld · {self} to pay yourself",
-      "idNone": "Nothing taxed yet this year",
-      "barUsed": "Allowance used",
-      "barLeft": "Allowance left"
+      "idNone": "Nothing taxed yet this year"
     },
     "gold": {
       "title": "Gold",
@@ -169,7 +164,6 @@
       "heading": "Money by year",
       "description": "What went in, what came back, what it is worth. Open a year to read it across every report.",
       "legendIncome": "Income received",
-      "legendRealized": "Realized gain or loss",
       "legendNeutral": "Contributed, costs, tax, value",
       "columns": {
         "year": "Year",

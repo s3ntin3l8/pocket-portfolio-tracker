@@ -8,7 +8,7 @@ import { ExportCsvButton } from "@/components/export-csv-button";
 import { ScopeLink } from "@/components/scope-link";
 import { Button } from "@/components/ui/button";
 import { ReportDetailOverlay, useReportDetail } from "@/components/reports/frame/report-detail";
-import { documentsCoverage, uploadParam } from "@/lib/reports/documents-coverage";
+import { byStoredAtDesc, documentsCoverage, uploadParam } from "@/lib/reports/documents-coverage";
 import { gainLossTextClass } from "@/lib/reports/report-colour";
 import {
   paidKinds,
@@ -224,7 +224,18 @@ export function YearSheet({
         if (!row) return null;
         const start = yearStartValue(ledger.years, row.year);
         const end = row.netWorthYearEnd;
-        const docs = documents.filter((d) => d.taxYear === row.year);
+        // One row per depot (its newest upload), as the coverage counts depots; a document
+        // without a depot keeps its own row.
+        const seen = new Set<string>();
+        const docs = documents
+          .filter((d) => d.taxYear === row.year)
+          .sort(byStoredAtDesc)
+          .filter((d) => {
+            if (!d.portfolioId) return true;
+            if (seen.has(d.portfolioId)) return false;
+            seen.add(d.portfolioId);
+            return true;
+          });
         const yearIndex = coverage.years.indexOf(row.year);
         const expected =
           yearIndex < 0

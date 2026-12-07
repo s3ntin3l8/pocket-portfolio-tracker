@@ -101,9 +101,7 @@
       "nextPaymentSub": "sekitar {amount}",
       "ttm": "12 bulan terakhir",
       "vsLastYear": "Setahun penuh vs {year}",
-      "vsLastYearSub": "perkiraan vs diterima",
-      "barReceived": "Diterima",
-      "barExpected": "Diperkirakan sampai 31 Des"
+      "vsLastYearSub": "perkiraan vs diterima"
     },
     "trades": {
       "title": "P&L Terwujud",
@@ -120,8 +118,7 @@
       "shareSub": "biaya order dan rencana ÷ nilai transaksi",
       "shareNone": "tidak ada transaksi tahun ini",
       "largest": "Jenis terbesar",
-      "largestSub": "{amount} sepanjang masa",
-      "nothing": "Belum ada biaya tercatat."
+      "largestSub": "{amount} sepanjang masa"
     },
     "savings": {
       "title": "Tabungan",
@@ -143,9 +140,7 @@
       "used": "{used} dari keringanan {cap} terpakai",
       "exceeded": "terlampaui",
       "idSplit": "{withheld} dipotong · {self} dibayar sendiri",
-      "idNone": "Belum ada yang dikenai pajak tahun ini",
-      "barUsed": "Keringanan terpakai",
-      "barLeft": "Sisa keringanan"
+      "idNone": "Belum ada yang dikenai pajak tahun ini"
     },
     "gold": {
       "title": "Emas",
@@ -169,7 +164,6 @@
       "heading": "Uang per tahun",
       "description": "Apa yang masuk, apa yang kembali, berapa nilainya. Buka satu tahun untuk membacanya di semua laporan.",
       "legendIncome": "Pendapatan diterima",
-      "legendRealized": "Laba atau rugi terealisasi",
       "legendNeutral": "Setoran, biaya, pajak, nilai",
       "columns": {
         "year": "Tahun",

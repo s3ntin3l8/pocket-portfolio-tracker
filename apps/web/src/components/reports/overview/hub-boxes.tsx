@@ -38,6 +38,7 @@ import {
 } from "@/lib/utils";
 import { HubBar, INCOME_PROJECTION_CLASS, TAX_EXCESS_CLASS } from "./hub-bar";
 import { HubEntry, Raised } from "./hub-entry";
+import { HUB_LAST_BOX_CLASS } from "./hub-skeleton";
 import { SavingsMiniChart } from "./savings-mini-chart";
 
 /*
@@ -532,7 +533,7 @@ export async function DocumentsBox({ currentYear }: BoxProps) {
       title={t("documents.title")}
       href="/reports/documents"
       openLabel={t("open", { report: tp("pills.documents") })}
-      className="tab:col-span-2 desk:col-span-3"
+      className={HUB_LAST_BOX_CLASS}
       bodyClassName="desk:flex-row desk:items-end desk:gap-10"
       lead={String(summary.total)}
       leadSub={t("documents.lead", { fromTr: summary.fromSync, uploaded: summary.uploaded })}

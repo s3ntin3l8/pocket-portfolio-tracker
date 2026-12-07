@@ -1,4 +1,8 @@
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
+
+/** The last box (Tax reports) spans its row from 760px, in the page and its loading state. */
+export const HUB_LAST_BOX_CLASS = "tab:col-span-2 desk:col-span-3";
 
 /** The overview's report boxes: three across from 1200px, two from 760px, one on phones (an
  *  auto-flow grid, so a new report adds a box; the last box spans its row). */
@@ -15,11 +19,14 @@ export function HubGrid({ label, children }: { label: string; children: React.Re
 }
 
 /** A report box's footprint while it loads (the Suspense fallback and loading.tsx). */
-export function HubBoxSkeleton() {
+export function HubBoxSkeleton({ className }: { className?: string }) {
   return (
     <div
       aria-hidden
-      className="grid content-start gap-3 rounded-box bg-card p-3.5 tab:p-[1.125rem]"
+      className={cn(
+        "grid content-start gap-3 rounded-box bg-card p-3.5 tab:p-[1.125rem]",
+        className,
+      )}
     >
       <div className="flex items-center justify-between">
         <Skeleton className="h-4 w-24" />

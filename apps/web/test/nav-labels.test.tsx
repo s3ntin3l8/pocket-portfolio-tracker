@@ -282,14 +282,19 @@ vi.mock("@/components/reports/frame/report-frame", () => ({
   ),
 }));
 vi.mock("@/components/reports/reports-status", () => ({ ReportsStatus: () => null }));
-vi.mock("@/components/reports/report-card-skeleton", () => ({ ReportCardSkeleton: () => null }));
-vi.mock("@/components/reports/reports-cards", () => ({
-  IncomeCard: () => null,
-  TradesCard: () => null,
-  SavingsCard: () => null,
-  TaxCard: () => null,
-  GoldCard: () => null,
-  DocumentsCard: () => null,
+vi.mock("@/components/reports/overview/hub-boxes", () => ({
+  IncomeBox: () => null,
+  TradesBox: () => null,
+  CostsBox: () => null,
+  SavingsBox: () => null,
+  TaxBox: () => null,
+  GoldBox: () => null,
+  DocumentsBox: () => null,
+}));
+vi.mock("@/components/reports/overview/hub-ledger", () => ({
+  HubLedger: () => null,
+  HubSubtitle: () => null,
+  HubExport: () => null,
 }));
 
 import InstrumentPage from "../src/app/[locale]/(app)/instruments/[id]/page";
