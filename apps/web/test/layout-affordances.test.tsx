@@ -219,7 +219,7 @@ describe("table layout switch", () => {
     "src/components/import-review/mobile.tsx",
     "src/components/import-history.tsx",
     "src/components/corporate-actions-manager.tsx",
-    "src/components/tax-reports-inbox.tsx",
+    "src/components/reports/documents/documents-ledger.tsx",
     "src/app/[locale]/(app)/reports/documents/loading.tsx",
   ];
   it("tables and their mobile lists switch at lg, not md", () => {
