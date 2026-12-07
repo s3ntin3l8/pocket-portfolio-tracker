@@ -63,15 +63,7 @@ function rowStatus(r: GoldPlanScheduleRow, nextN: number | null, t: (k: string) 
 
 /** One folded run (all paid installments, or all settled by the payoff): a disclosure whose
  *  summary is the range, the dates and the sum, and whose body lists the rows. */
-function FoldedRow({
-  run,
-  plan,
-  locale,
-}: {
-  run: FoldedRun;
-  plan: GoldPlan;
-  locale: string;
-}) {
+function FoldedRow({ run, plan, locale }: { run: FoldedRun; plan: GoldPlan; locale: string }) {
   const t = useTranslations("GoldReport");
   const money = (v: string) => formatMoney(Number(v), plan.currency, locale);
   const range = run.count === 1 ? `#${run.from.n}` : `#${run.from.n}–${run.to.n}`;
@@ -256,18 +248,14 @@ export function GoldPlanOverlay({
                 </>
               ) : plan.completed ? (
                 <>
-                  <span className="text-body-sm text-muted-foreground">
-                    {t("statusCompleted")}
-                  </span>
+                  <span className="text-body-sm text-muted-foreground">{t("statusCompleted")}</span>
                   <span className="tabular text-hero font-light">
                     {t("progress", { paid: plan.paidCount, total })}
                   </span>
                 </>
               ) : (
                 <>
-                  <span className="text-body-sm text-muted-foreground">
-                    {t("planOutstanding")}
-                  </span>
+                  <span className="text-body-sm text-muted-foreground">{t("planOutstanding")}</span>
                   <span className="tabular text-hero font-light">
                     {money(plan.outstandingPrincipal)}
                   </span>

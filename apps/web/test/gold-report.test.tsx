@@ -78,7 +78,8 @@ afterEach(() => {
 });
 
 /** Navigate to `?…` as a deep link would. */
-const at = (search: string) => act(() => window.history.replaceState(null, "", `/en/reports/gold${search}`));
+const at = (search: string) =>
+  act(() => window.history.replaceState(null, "", `/en/reports/gold${search}`));
 
 describe("GoldReportView", () => {
   it("leads with the buyback value and its gain vs cost, then the supporting figures", () => {
@@ -104,7 +105,9 @@ describe("GoldReportView", () => {
 
   it("lists open plans as cards and folds a paid-off plan to one row", () => {
     wrap(<GoldReportView data={report()} />);
-    expect(screen.getByText("1 open, 1 paid off · a plan's schedule opens beside the page")).toBeInTheDocument();
+    expect(
+      screen.getByText("1 open, 1 paid off · a plan's schedule opens beside the page"),
+    ).toBeInTheDocument();
     const row = screen.getByTestId("gold-paid-off-row");
     expect(row).toHaveAttribute("href", "/en/reports/gold?plan=l2");
     expect(within(row).getByText("Margin paid")).toBeInTheDocument();
@@ -215,7 +218,9 @@ describe("plan overlays", () => {
     expect(within(dialog).getByTestId("gold-run-paid")).toHaveTextContent("#1");
     expect(within(dialog).getAllByTestId("gold-schedule-row")).toHaveLength(3);
     expect(within(dialog).getByText("Next")).toBeInTheDocument();
-    expect(within(dialog).getByText("3 of 4 installments left · next #2 on Mar 13, 2026")).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("3 of 4 installments left · next #2 on Mar 13, 2026"),
+    ).toBeInTheDocument();
   });
 
   it("ignores an unknown plan id", () => {
@@ -245,7 +250,9 @@ describe("plan overlays", () => {
     at("?plan=l1");
     wrap(<GoldReportView data={report({ plans: [skippedPlan] })} />);
     expect(screen.getByText("Skipped")).toBeInTheDocument();
-    expect(screen.getByText(/stays owed until you restore it or pay the plan off/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/stays owed until you restore it or pay the plan off/),
+    ).toBeInTheDocument();
     openMenu(4);
     fireEvent.click(await screen.findByRole("menuitem", { name: "Restore installment" }));
     await waitFor(() => expect(api.unskipInstallment).toHaveBeenCalledWith("p1", "l1", 4));
@@ -321,12 +328,12 @@ describe("plan overlays", () => {
     const confirm = screen
       .getAllByRole("dialog")
       .find((d) => within(d).queryByText("Undo this payoff?"))!;
-    expect(within(confirm).getByText(/Installments #2 to #4 become open again/)).toBeInTheDocument();
+    expect(
+      within(confirm).getByText(/Installments #2 to #4 become open again/),
+    ).toBeInTheDocument();
     fireEvent.click(within(confirm).getByRole("button", { name: "Undo payoff" }));
     await waitFor(() => expect(api.reopenLoan).toHaveBeenCalledWith("p1", "l2"));
-    await waitFor(() =>
-      expect(showSaveToast).toHaveBeenCalledWith({ message: "Payoff undone" }),
-    );
+    await waitFor(() => expect(showSaveToast).toHaveBeenCalledWith({ message: "Payoff undone" }));
   });
 
   it("offers no payoff for a paid-off plan's id", () => {

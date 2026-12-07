@@ -7,8 +7,7 @@ import type { GoldHoldingRow, GoldPlan, GoldPlanScheduleRow } from "@portfolio/a
  */
 
 /** A plan with nothing left to pay: paid off early (`closedAt`) or every installment paid. */
-export const isPlanFinished = (plan: GoldPlan): boolean =>
-  plan.closedAt !== null || plan.completed;
+export const isPlanFinished = (plan: GoldPlan): boolean => plan.closedAt !== null || plan.completed;
 
 /** Open plans first (soonest next installment first), then finished plans (latest first). */
 export function sortPlans(plans: GoldPlan[]): { open: GoldPlan[]; finished: GoldPlan[] } {

@@ -212,12 +212,17 @@ export function GoldPaidOffRow({ plan, locale }: { plan: GoldPlan; locale: strin
         <span className="tabular">
           {plan.closedAt
             ? formatPlanDate(plan.closedAt, locale)
-            : formatPlanDate(plan.schedule[plan.schedule.length - 1]?.dueDate ?? plan.startDate, locale)}
+            : formatPlanDate(
+                plan.schedule[plan.schedule.length - 1]?.dueDate ?? plan.startDate,
+                locale,
+              )}
         </span>
       </span>
       <span className="col-start-1 text-body-sm tab:col-start-auto tab:text-right">
         <span className="block text-muted-foreground">{t("planMarginPaid")}</span>
-        <span className="tabular">{formatMoney(Number(plan.paidMargin), plan.currency, locale)}</span>
+        <span className="tabular">
+          {formatMoney(Number(plan.paidMargin), plan.currency, locale)}
+        </span>
       </span>
       <span className="col-start-2 row-start-1 justify-self-end tab:col-start-auto">
         <PlanStatus plan={plan} />

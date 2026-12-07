@@ -20,8 +20,14 @@ describe("gold report helpers", () => {
   });
 
   it("sorts open plans by next installment and finished plans latest first", () => {
-    const a = plan({ loanId: "a", nextDue: { n: 2, dueDate: "2026-05-01", amount: "1", overdue: false } });
-    const b = plan({ loanId: "b", nextDue: { n: 2, dueDate: "2026-04-01", amount: "1", overdue: false } });
+    const a = plan({
+      loanId: "a",
+      nextDue: { n: 2, dueDate: "2026-05-01", amount: "1", overdue: false },
+    });
+    const b = plan({
+      loanId: "b",
+      nextDue: { n: 2, dueDate: "2026-04-01", amount: "1", overdue: false },
+    });
     const c = paidOffPlan({ loanId: "c", closedAt: "2024-01-01" });
     const d = paidOffPlan({ loanId: "d", closedAt: "2025-01-01" });
     const { open, finished } = sortPlans([a, c, b, d]);

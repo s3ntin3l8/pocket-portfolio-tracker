@@ -19,7 +19,9 @@ export default async function GoldReportPage({ params }: { params: Promise<{ loc
     <ReportFrame
       title={t("title")}
       subtitle={t("subtitle")}
-      actions={hasData && result.status === "ok" ? <GoldExportAction data={result.data} /> : undefined}
+      actions={
+        hasData && result.status === "ok" ? <GoldExportAction data={result.data} /> : undefined
+      }
     >
       {result.status !== "ok" ? (
         <DataState

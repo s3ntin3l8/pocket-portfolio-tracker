@@ -177,7 +177,11 @@ export function GoldReportView({ data }: { data: GoldReport }) {
         main={
           <>
             {data.holdings.length > 0 && (
-              <ReportLeadBox id="holdings" title={t("holdingsTitle")} description={t("holdingsSubtitle")}>
+              <ReportLeadBox
+                id="holdings"
+                title={t("holdingsTitle")}
+                description={t("holdingsSubtitle")}
+              >
                 <GoldHoldingsTable
                   holdings={data.holdings}
                   plans={data.plans}
@@ -199,7 +203,12 @@ export function GoldReportView({ data }: { data: GoldReport }) {
                   </p>
                 </div>
                 {open.map((p) => (
-                  <GoldPlanCard key={p.loanId} plan={p} displayCurrency={currency} locale={locale} />
+                  <GoldPlanCard
+                    key={p.loanId}
+                    plan={p}
+                    displayCurrency={currency}
+                    locale={locale}
+                  />
                 ))}
                 {finished.map((p) => (
                   <GoldPaidOffRow key={p.loanId} plan={p} locale={locale} />
