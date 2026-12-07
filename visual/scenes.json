@@ -298,6 +298,44 @@
       "tags": ["check", "audit"]
     },
     {
+      "name": "tax-return",
+      "serial": true,
+      "path": "/en/tax/return",
+      "tags": ["presentation", "check", "audit"]
+    },
+    {
+      "name": "tax-return-id",
+      "serial": true,
+      "path": "/id/tax/return",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "tax-return-how",
+      "serial": true,
+      "path": "/en/tax/return",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "a[href*='how='] >> nth=0"
+        },
+        {
+          "waitFor": "[data-report-detail=how]"
+        }
+      ]
+    },
+    {
+      "name": "tax-return-print",
+      "serial": true,
+      "path": "/en/tax/return?print=1",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "tax-return-regime-id",
+      "serial": true,
+      "path": "/en/tax/return",
+      "tags": ["check", "audit"]
+    },
+    {
       "name": "trades",
       "path": "/en/trades",
       "tags": ["check", "audit"]

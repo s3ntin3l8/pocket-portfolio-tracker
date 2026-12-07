@@ -81,6 +81,11 @@ describe("ReportFrame", () => {
     renderFrame("/tax/return");
     expect(screen.getByText("Reports · Tax")).toBeTruthy();
     expect(pills().find((a) => a.getAttribute("aria-current"))?.textContent).toBe("Tax");
+    // A sub-page goes back to its report, not to the menu.
+    expect(screen.getByRole("link", { name: "Back to Tax" }).getAttribute("href")).toMatch(
+      /\/tax(\?|$)/,
+    );
+    expect(screen.queryByRole("link", { name: "Back to Reports" })).toBeNull();
   });
 
   it("hides a page whose flag is off, and marks Costs on its route", () => {
@@ -103,6 +108,6 @@ describe("ReportFrame", () => {
     renderFrame("/tax/return", {}, "id");
     expect(screen.getByRole("navigation", { name: "Laporan" })).toBeTruthy();
     expect(screen.getByText("Laporan · Pajak")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Kembali ke Laporan" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Kembali ke Pajak" })).toBeTruthy();
   });
 });

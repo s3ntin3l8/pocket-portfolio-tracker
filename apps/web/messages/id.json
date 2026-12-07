@@ -2630,7 +2630,9 @@
       "taxable": "Kena pajak di atas batas",
       "saving": "Sisa penghematan pajak",
       "coverage": "Cara pajak tertutup",
-      "ofAllowance": "{used} dari batas {annual}"
+      "ofAllowance": "{used} dari batas {annual}",
+      "returnLink": "Angka untuk SPT pajak",
+      "returnDesc": "Setiap baris Anlage KAP untuk tahun yang sudah selesai, untuk disalin atau dicetak"
     },
     "tiers": {
       "act": {
@@ -2714,7 +2716,8 @@
         "no_tax_allowance": "Tahun tanpa batas bebas pajak (tanpa Freistellungsauftrag) tidak punya perkiraan."
       },
       "partial": "Beberapa depot bukan milik orang yang punya batas bebas pajak dan tidak masuk perkiraan.",
-      "basis": "Setiap tahun dihitung oleh modul pajak yang sama, dengan pengaturan hari ini (batas, tarif pajak, pajak gereja) dan tarif Teilfreistellung hari ini. Keuntungan terealisasi memakai biaya rata-rata; pendapatan diterima termasuk bunga kas."
+      "basis": "Setiap tahun dihitung oleh modul pajak yang sama, dengan pengaturan hari ini (batas, tarif pajak, pajak gereja) dan tarif Teilfreistellung hari ini. Keuntungan terealisasi memakai biaya rata-rata; pendapatan diterima termasuk bunga kas.",
+      "openReturn": "Buka angka untuk SPT pajak {year}"
     }
   },
   "Anomalies": {
@@ -3988,6 +3991,211 @@
       "gold": "Emas",
       "documents": "Dokumen"
     },
-    "detailClose": "Tutup detail"
+    "detailClose": "Tutup detail",
+    "backTo": "Kembali ke {parent}"
+  },
+  "TaxReturn": {
+    "title": "Angka untuk SPT pajak Anda",
+    "subtitle": "Jerman · Anlage KAP · per orang dan tahun",
+    "person": "Orang ini",
+    "backToTax": "Kembali ke Pajak",
+    "print": {
+      "back": "Kembali ke angka",
+      "button": "Cetak / simpan sebagai PDF",
+      "hint": "Satu halaman A4 per orang. Pilih “Simpan sebagai PDF” sebagai printer untuk mendapatkan file.",
+      "heading": "Angka untuk SPT pajak {year} Anda",
+      "who": "{name} · Jerman · semua depot · {currency}",
+      "printed": "Pocket · dicetak {date}",
+      "colForm": "Baris di Anlage KAP",
+      "colMeaning": "Arti",
+      "colAmount": "Jumlah",
+      "bankCredited": "Pajak luar negeri yang sudah dikreditkan bank Anda",
+      "notKnown": "tidak diketahui",
+      "estTitle": "Perkiraan pajak dibanding pajak dipotong",
+      "estSplit": "Perkiraan pajak (Abgeltungsteuer {a}, Soli {s}, pajak gereja {k})",
+      "estUnsplit": "Perkiraan pajak (tarif khusus, tidak dipisah)",
+      "withheld": "Dipotong di Jerman",
+      "withheldIncludes": "Dipotong di Jerman (termasuk jumlah tanpa rincian)",
+      "difference": "Selisih (perkiraan dikurangi yang dipotong)",
+      "foreignTitle": "Pajak luar negeri per negara",
+      "colWithheld": "Dipotong",
+      "colCreditable": "Dapat dikreditkan",
+      "colCredited": "Dikreditkan",
+      "countryUnknown": "Negara tidak diketahui",
+      "caveat": "Alat bantu untuk Anlage KAP, bukan nasihat pajak. Jahressteuerbescheinigung dari broker Anda yang berlaku. Reksa dana masuk Anlage KAP-INV sebelum Teilfreistellung.",
+      "basis": "Berdasarkan pengaturan hari ini (batas, tarif pajak, pajak gereja), tarif Teilfreistellung hari ini dan kurs hari ini.",
+      "coverage": "{count} dari {total} transaksi tidak punya rincian pajak.",
+      "vorab": "Vorabpauschale {amount} diperkirakan dari harga.",
+      "leftOut": "Tidak dihitung: jumlah dalam {currencies} (tidak ada kurs)."
+    },
+    "printAction": "Cetak / simpan sebagai PDF",
+    "export": "Ekspor CSV",
+    "notFinished": "{asked} belum selesai, dan formulir diisi untuk tahun yang sudah selesai. Ini angka untuk {year}.",
+    "idRegime": {
+      "title": "Hanya untuk rezim Jerman",
+      "body": "Angka untuk Anlage KAP hanya ada di rezim pajak Jerman. Rezim pajak Anda adalah pajak final Indonesia, yang tidak punya SPT untuk diisi di sini. Rezim diatur di Pengaturan › Investasi."
+    },
+    "empty": {
+      "title": "Tidak ada angka untuk SPT pajak",
+      "description": "Angka ini per orang. Tetapkan orang dengan batas bebas pajak ke sebuah depot di Akun untuk melihatnya.",
+      "depot": "Depot ini tidak punya orang, dan angka untuk SPT pajak dihitung per orang. Tetapkan seseorang ke depot ini di Akun."
+    },
+    "groups": {
+      "income": "Pendapatan dan keuntungan",
+      "losses": "Kerugian",
+      "allowance": "Batas bebas pajak",
+      "withheld": "Pajak dipotong di Jerman",
+      "foreign": "Pajak luar negeri"
+    },
+    "lines": {
+      "capitalIncome": "Pendapatan modal",
+      "stockGains": "di antaranya keuntungan dari penjualan saham",
+      "lossesExcludingStocks": "Kerugian, bukan dari saham",
+      "stockLosses": "Kerugian dari penjualan saham",
+      "allowanceUsed": "Batas bebas pajak terpakai",
+      "kapitalertragsteuer": "Kapitalertragsteuer",
+      "solidaritaetszuschlag": "Solidaritätszuschlag",
+      "kirchensteuer": "Kirchensteuer",
+      "foreignTaxCreditable": "Pajak luar negeri yang dapat dikreditkan"
+    },
+    "lead": {
+      "title": "Untuk Anlage KAP · {year}",
+      "desc": "{name} · semua depot · dalam {currency}. Salin angka, atau buka untuk melihat cara menyusunnya."
+    },
+    "sameOnForm": "nama baris yang sama di formulir",
+    "bankCreditedWhy": "Pocket tidak dapat mengetahui apa yang sudah dikreditkan bank Anda. Ambil dari Jahressteuerbescheinigung.",
+    "copy": "Salin {label}",
+    "copied": "Tersalin",
+    "how": "Cara menyusunnya",
+    "howFor": "Cara menyusunnya: {label}",
+    "howParts": {
+      "onForm": "Di formulir",
+      "stockGains": "Keuntungan dari penjualan saham",
+      "generalGains": "Keuntungan dari penjualan reksa dana dan obligasi",
+      "beforePe": "{amount} sebelum Teilfreistellung",
+      "grossAmount": "{amount} kotor",
+      "dividends": "Dividen",
+      "distributions": "Distribusi reksa dana",
+      "interest": "Bunga",
+      "coupons": "Kupon",
+      "incomeAfterPe": "Pendapatan setelah Teilfreistellung",
+      "vorabBooked": "Vorabpauschale, dibukukan broker",
+      "vorabEstimated": "Vorabpauschale, perkiraan",
+      "vorabEstimatedSub": "diperkirakan dari harga awal dan akhir tahun",
+      "vorabAfterPe": "Vorabpauschale setelah Teilfreistellung",
+      "noPe": "saham tidak punya Teilfreistellung",
+      "generalLosses": "Kerugian dari penjualan reksa dana dan obligasi",
+      "afterPe": "setelah Teilfreistellung",
+      "stockLosses": "Kerugian dari penjualan saham",
+      "potStockUsed": "Pot saham, terpakai",
+      "potGeneralUsed": "Pot umum, terpakai",
+      "carried": "setelah {amount} dibawa dari tahun lalu",
+      "allowance": "Batas bebas pajak",
+      "allowanceLeft": "sisa {amount}",
+      "withheldItemised": "Dipotong, dengan rincian",
+      "withheldNotItemised": "Dipotong, tanpa rincian",
+      "withheldNotItemisedSub": "satu jumlah per transaksi, tidak dipisah per pajak",
+      "foreignWithheld": "Pajak luar negeri dipotong",
+      "foreignCreditable": "Dapat dikreditkan",
+      "foreignCreditableSub": "tiap pembayaran dibatasi 25%, setelah Teilfreistellung",
+      "foreignCredited": "Dikreditkan dalam perkiraan ini",
+      "foreignCreditedNone": "tidak ada yang bisa dikreditkan: tidak ada pajak terutang",
+      "peTitle": "Teilfreistellung per instrumen",
+      "peSales": "penjualan {amount}",
+      "peIncome": "pendapatan {amount}",
+      "peVorab": "Vorabpauschale {amount}",
+      "peTotal": "Total Teilfreistellung: {amount}",
+      "unknownInstrument": "Instrumen tidak ditemukan",
+      "coverageSome": "{itemised} dari {total} transaksi punya rincian pajak dari dokumen broker.",
+      "coverageAll": "Setiap transaksi punya rincian pajak dari dokumen broker.",
+      "notes": {
+        "capitalIncome": "Keuntungan kedua pot, pendapatan dan Vorabpauschale, setelah Teilfreistellung, sebelum kerugian.",
+        "stockGains": "Satu penjualan adalah semua lot yang dijual pada satu hari, jadi satu penjualan adalah satu keuntungan atau satu kerugian, tidak pernah keduanya.",
+        "lossesExcludingStocks": "Kerugian yang dilaporkan bank Anda bergantung pada apa yang sudah ia perhitungkan selama tahun ini. Ini total Anda di semua depot.",
+        "stockLosses": "Kerugian saham hanya mengurangi keuntungan saham.",
+        "allowanceUsed": "Total orang ini di semua depot, bukan angka satu bank.",
+        "withheld": "Hanya jumlah yang terinci ada di baris ini. {coverage}",
+        "foreign": "Ini barisnya jika bank Anda tidak mengkreditkan apa pun selama tahun ini. Jika bank sudah mengkreditkan sebagian, hanya sisanya yang masuk di sini: Jahressteuerbescheinigung Anda menyebut berapa. Kantor pajak menerapkan batas tahunan sendiri."
+      }
+    },
+    "tiers": {
+      "owed": {
+        "title": "Terutang atau kembali",
+        "desc": "Perkiraan pajak tahun ini dibanding yang dipotong bank"
+      },
+      "withheld": {
+        "title": "Pajak dipotong dan pajak luar negeri",
+        "desc": "Asal angka potongan di atas"
+      }
+    },
+    "est": {
+      "title": "Perkiraan pajak dibanding pajak dipotong",
+      "desc": "Seluruh tahun Anda di semua depot, dibanding yang dipotong bank",
+      "estimated": "Perkiraan",
+      "abgeltungsteuer": "Abgeltungsteuer",
+      "kapitalertragsteuer": "Kapitalertragsteuer",
+      "soli": "Solidaritätszuschlag",
+      "kirchensteuer": "Kirchensteuer",
+      "noChurch": "pajak gereja tidak diatur",
+      "total": "Perkiraan pajak",
+      "customRate": "Tarif pajak Anda diatur khusus {rate}%, jadi hanya totalnya yang diperkirakan: pembagian ke Abgeltungsteuer, Soli dan pajak gereja memerlukan tarif resmi.",
+      "customRateUnknown": "Tarif pajak Anda diatur khusus, jadi hanya totalnya yang diperkirakan: pembagian ke Abgeltungsteuer, Soli dan pajak gereja memerlukan tarif resmi.",
+      "withheldIn": "Dipotong di Jerman",
+      "withheld": "Dipotong",
+      "withheldIncludes": "termasuk jumlah tanpa rincian, dihitung sebagai pajak Jerman",
+      "difference": "Selisih: {amount}",
+      "refund": "Dipotong {amount} lebih banyak dari perkiraan: Anda mungkin mendapatkannya kembali dengan mengisi Anlage KAP.",
+      "owe": "Perkiraan {amount} lebih tinggi dari yang dipotong: perkirakan membayar sekitar itu.",
+      "match": "Yang dipotong dan perkiraan sama.",
+      "notItemised": "Sebagian jumlah potongan tidak punya rincian dan dihitung sebagai pajak Jerman, jadi selisihnya hanya setepat {count, plural, other {# transaksi}} itu."
+    },
+    "income": {
+      "title": "Pendapatan per jenis",
+      "desc": "{year}, kotor",
+      "dividends": "Dividen",
+      "distributions": "Distribusi reksa dana",
+      "interest": "Bunga",
+      "coupons": "Kupon",
+      "total": "Total",
+      "afterPe": "{amount} setelah Teilfreistellung"
+    },
+    "foreignShared": "Batas tahunan berlaku untuk totalnya; kredit tiap negara adalah bagiannya.",
+    "foreignNoneCredited": "Tahun ini tidak ada yang dikreditkan: tidak ada pajak untuk dikreditkan. Di formulir jumlah yang dapat dikreditkan tetap dihitung.",
+    "side": {
+      "aidTitle": "Alat bantu, bukan nasihat pajak",
+      "aid": "Angka ini membantu Anda mengisi Anlage KAP. Jahressteuerbescheinigung dari broker Anda yang berlaku: jika berbeda, pakai sertifikat itu.",
+      "kapInv": "Reksa dana masuk Anlage KAP-INV sebelum Teilfreistellung; baris ini setelahnya.",
+      "basisTitle": "Dasar angka ini",
+      "settings": "Pengaturan Anda",
+      "settingsValue": "seperti hari ini",
+      "settingsSub": "batas, tarif pajak dan pajak gereja untuk setiap tahun",
+      "pe": "Teilfreistellung",
+      "peValue": "tarif hari ini",
+      "peSub": "dari data tiap reksa dana sekarang",
+      "fx": "Kurs",
+      "fxValue": "hari ini",
+      "fxSub": "jumlah asing dengan kurs hari ini",
+      "coverage": "Rincian pajak",
+      "coverageValue": "{itemised} dari {total}",
+      "coverageNone": "tidak ada potongan",
+      "coverageSome": "{count, plural, other {# transaksi}} tanpa rincian",
+      "coverageAll": "setiap transaksi punya rincian",
+      "vorab": "Vorabpauschale",
+      "vorabValue": "sebagian perkiraan",
+      "vorabSub": "{amount} dari harga awal dan akhir tahun"
+    },
+    "csv": {
+      "person": "Orang",
+      "year": "Tahun",
+      "line": "Baris",
+      "form": "Baris di Anlage KAP",
+      "amount": "Jumlah",
+      "currency": "Mata uang",
+      "notKnown": "tidak diketahui",
+      "basis": "{name} {year}: pengaturan seperti hari ini; Teilfreistellung dengan tarif hari ini; kurs hari ini",
+      "coverage": "{name} {year}: {itemised} dari {total} transaksi punya rincian pajak",
+      "vorab": "{name}: Vorabpauschale {amount} diperkirakan dari harga awal dan akhir tahun",
+      "leftOut": "{name}: jumlah dalam {currencies} tidak dihitung (tidak ada kurs)"
+    }
   }
 }

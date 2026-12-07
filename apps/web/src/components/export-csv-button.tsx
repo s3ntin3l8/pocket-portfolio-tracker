@@ -17,6 +17,7 @@ export function ExportCsvButton({
   filename,
   headers,
   rows,
+  trailer = [],
   label,
   iconOnly = false,
   className,
@@ -24,12 +25,16 @@ export function ExportCsvButton({
   filename: string;
   headers: string[];
   rows: (string | number)[][];
+  /** Lines after the rows, written as they are (e.g. `# basis: …` comments); a line break
+   *  inside one is flattened to a space so it stays one line. */
+  trailer?: readonly string[];
   label: string;
   iconOnly?: boolean;
   className?: string;
 }) {
   function download() {
-    const blob = new Blob([toCsv(headers, rows)], {
+    const tail = trailer.map((l) => `\n${l.replace(/[\r\n]+/g, " ")}`).join("");
+    const blob = new Blob([toCsv(headers, rows) + tail], {
       type: "text/csv;charset=utf-8;",
     });
     const url = URL.createObjectURL(blob);

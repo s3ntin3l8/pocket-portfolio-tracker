@@ -2630,7 +2630,9 @@
       "taxable": "Taxable above allowance",
       "saving": "Tax saving left",
       "coverage": "How it is covered",
-      "ofAllowance": "{used} of {annual} allowance"
+      "ofAllowance": "{used} of {annual} allowance",
+      "returnLink": "Figures for the tax return",
+      "returnDesc": "Each line of Anlage KAP for a finished year, to copy or print"
     },
     "tiers": {
       "act": {
@@ -2714,7 +2716,8 @@
         "no_tax_allowance": "A year without an allowance (no Freistellungsauftrag set) has no estimate."
       },
       "partial": "Some depots belong to no person with an allowance and are not in the estimate.",
-      "basis": "Every year is computed by the same tax module, with today's settings (allowance, tax rate, church tax) and today's Teilfreistellung rates. Realized gains are at average cost; income received includes cash interest."
+      "basis": "Every year is computed by the same tax module, with today's settings (allowance, tax rate, church tax) and today's Teilfreistellung rates. Realized gains are at average cost; income received includes cash interest.",
+      "openReturn": "Open the figures for the {year} tax return"
     }
   },
   "Anomalies": {
@@ -3988,6 +3991,211 @@
       "gold": "Gold",
       "documents": "Documents"
     },
-    "detailClose": "Close details"
+    "detailClose": "Close details",
+    "backTo": "Back to {parent}"
+  },
+  "TaxReturn": {
+    "title": "Figures for your tax return",
+    "subtitle": "Germany · Anlage KAP · per person and year",
+    "person": "This person",
+    "backToTax": "Back to Tax",
+    "print": {
+      "back": "Back to the figures",
+      "button": "Print / save as PDF",
+      "hint": "One A4 page per person. Choose “Save as PDF” as the printer for a file.",
+      "heading": "Figures for your {year} tax return",
+      "who": "{name} · Germany · every depot · {currency}",
+      "printed": "Pocket · printed {date}",
+      "colForm": "Line on Anlage KAP",
+      "colMeaning": "Meaning",
+      "colAmount": "Amount",
+      "bankCredited": "Foreign tax your bank already credited",
+      "notKnown": "not known",
+      "estTitle": "Estimated tax against tax withheld",
+      "estSplit": "Estimated tax (Abgeltungsteuer {a}, Soli {s}, church tax {k})",
+      "estUnsplit": "Estimated tax (custom tax rate, not split)",
+      "withheld": "Withheld in Germany",
+      "withheldIncludes": "Withheld in Germany (includes amounts with no breakdown)",
+      "difference": "Difference (estimate minus withheld)",
+      "foreignTitle": "Foreign tax by country",
+      "colWithheld": "Withheld",
+      "colCreditable": "Creditable",
+      "colCredited": "Credited",
+      "countryUnknown": "Country unknown",
+      "caveat": "An aid for Anlage KAP, not tax advice. Your broker's Jahressteuerbescheinigung is authoritative. Funds go on Anlage KAP-INV before Teilfreistellung.",
+      "basis": "Based on today's settings (allowance, tax rate, church tax), today's Teilfreistellung rates and today's exchange rates.",
+      "coverage": "{count} of {total} transactions have no tax breakdown.",
+      "vorab": "Vorabpauschale {amount} estimated from prices.",
+      "leftOut": "Left out: amounts in {currencies} (no exchange rate)."
+    },
+    "printAction": "Print / save as PDF",
+    "export": "Export CSV",
+    "notFinished": "{asked} is not finished yet, and the form is filed for a finished year. These are the figures for {year}.",
+    "idRegime": {
+      "title": "Only under the German regime",
+      "body": "The figures for Anlage KAP exist only under the German tax regime. Your tax regime is Indonesian final tax, which has no return to fill in here. The regime is set in Settings › Investing."
+    },
+    "empty": {
+      "title": "No figures for the tax return",
+      "description": "These figures are per person. Assign a person with a tax allowance to a depot under Accounts to see them.",
+      "depot": "This depot has no person, and the figures for the tax return are per person. Assign a person to it under Accounts."
+    },
+    "groups": {
+      "income": "Income and gains",
+      "losses": "Losses",
+      "allowance": "Allowance",
+      "withheld": "Tax withheld in Germany",
+      "foreign": "Foreign tax"
+    },
+    "lines": {
+      "capitalIncome": "Capital income",
+      "stockGains": "of which gains from selling stocks",
+      "lossesExcludingStocks": "Losses, not from stocks",
+      "stockLosses": "Losses from selling stocks",
+      "allowanceUsed": "Allowance used",
+      "kapitalertragsteuer": "Kapitalertragsteuer",
+      "solidaritaetszuschlag": "Solidaritätszuschlag",
+      "kirchensteuer": "Kirchensteuer",
+      "foreignTaxCreditable": "Creditable foreign tax"
+    },
+    "lead": {
+      "title": "For Anlage KAP · {year}",
+      "desc": "{name} · every depot · in {currency}. Copy a figure, or open it to see how it is built."
+    },
+    "sameOnForm": "same line name on the form",
+    "bankCreditedWhy": "Pocket cannot tell what your bank already credited. Take it from the Jahressteuerbescheinigung.",
+    "copy": "Copy {label}",
+    "copied": "Copied",
+    "how": "How this is built",
+    "howFor": "How this is built: {label}",
+    "howParts": {
+      "onForm": "On the form",
+      "stockGains": "Gains from selling stocks",
+      "generalGains": "Gains from selling funds and bonds",
+      "beforePe": "{amount} before Teilfreistellung",
+      "grossAmount": "{amount} gross",
+      "dividends": "Dividends",
+      "distributions": "Fund distributions",
+      "interest": "Interest",
+      "coupons": "Coupons",
+      "incomeAfterPe": "Income after Teilfreistellung",
+      "vorabBooked": "Vorabpauschale, booked by the broker",
+      "vorabEstimated": "Vorabpauschale, estimated",
+      "vorabEstimatedSub": "estimated from year-start and year-end prices",
+      "vorabAfterPe": "Vorabpauschale after Teilfreistellung",
+      "noPe": "stocks have no Teilfreistellung",
+      "generalLosses": "Losses from selling funds and bonds",
+      "afterPe": "after Teilfreistellung",
+      "stockLosses": "Losses from selling stocks",
+      "potStockUsed": "Stock pot, used",
+      "potGeneralUsed": "General pot, used",
+      "carried": "after {amount} carried forward",
+      "allowance": "Allowance",
+      "allowanceLeft": "{amount} left over",
+      "withheldItemised": "Withheld, with a breakdown",
+      "withheldNotItemised": "Withheld, no breakdown",
+      "withheldNotItemisedSub": "one amount per transaction, not split by tax",
+      "foreignWithheld": "Foreign tax withheld",
+      "foreignCreditable": "Creditable",
+      "foreignCreditableSub": "each payment capped at 25%, after Teilfreistellung",
+      "foreignCredited": "Credited in this estimate",
+      "foreignCreditedNone": "nothing to credit it against: no tax is due",
+      "peTitle": "Teilfreistellung per instrument",
+      "peSales": "sales {amount}",
+      "peIncome": "income {amount}",
+      "peVorab": "Vorabpauschale {amount}",
+      "peTotal": "Teilfreistellung in total: {amount}",
+      "unknownInstrument": "Instrument not found",
+      "coverageSome": "{itemised} of {total} transactions have a tax breakdown from a broker document.",
+      "coverageAll": "Every transaction has a tax breakdown from a broker document.",
+      "notes": {
+        "capitalIncome": "Gains of both pots, income and Vorabpauschale, after Teilfreistellung, before losses.",
+        "stockGains": "A sale is every lot sold on one day summed, so one sale is one gain or one loss, never both.",
+        "lossesExcludingStocks": "What your bank reports as losses depends on what it already netted during the year. These are your totals over every depot.",
+        "stockLosses": "Stock losses only offset stock gains.",
+        "allowanceUsed": "The person's total over every depot, not one bank's figure.",
+        "withheld": "Only the itemised amounts are on this line. {coverage}",
+        "foreign": "This is the line where your bank credited nothing during the year. If it credited part of it, only the rest belongs here: your Jahressteuerbescheinigung says how much. The tax office applies the year cap itself."
+      }
+    },
+    "tiers": {
+      "owed": {
+        "title": "Owed or due back",
+        "desc": "The year's estimated tax against what the banks kept back"
+      },
+      "withheld": {
+        "title": "Tax withheld and foreign tax",
+        "desc": "Where the withheld figures above come from"
+      }
+    },
+    "est": {
+      "title": "Estimated tax against tax withheld",
+      "desc": "Your whole year over every depot, against what the banks kept back",
+      "estimated": "Estimated",
+      "abgeltungsteuer": "Abgeltungsteuer",
+      "kapitalertragsteuer": "Kapitalertragsteuer",
+      "soli": "Solidaritätszuschlag",
+      "kirchensteuer": "Kirchensteuer",
+      "noChurch": "no church tax set",
+      "total": "Estimated tax",
+      "customRate": "Your tax rate is set to a custom {rate}%, so only the total is estimated: the split into Abgeltungsteuer, Soli and church tax needs the statutory rate.",
+      "customRateUnknown": "Your tax rate is a custom one, so only the total is estimated: the split into Abgeltungsteuer, Soli and church tax needs the statutory rate.",
+      "withheldIn": "Withheld in Germany",
+      "withheld": "Withheld",
+      "withheldIncludes": "includes amounts with no breakdown, counted as German tax",
+      "difference": "Difference: {amount}",
+      "refund": "Withheld {amount} more than the estimate: you may get it back by filing Anlage KAP.",
+      "owe": "The estimate is {amount} more than was withheld: expect to pay about that.",
+      "match": "Withheld and estimated match.",
+      "notItemised": "Some withheld amounts have no breakdown and are counted as German tax, so the difference is only as good as those {count, plural, one {# transaction} other {# transactions}}."
+    },
+    "income": {
+      "title": "Income by kind",
+      "desc": "{year}, gross",
+      "dividends": "Dividends",
+      "distributions": "Fund distributions",
+      "interest": "Interest",
+      "coupons": "Coupons",
+      "total": "Total",
+      "afterPe": "{amount} after Teilfreistellung"
+    },
+    "foreignShared": "The year cap applies to the total; each country's credit is its share of it.",
+    "foreignNoneCredited": "Credited is nothing this year: there is no tax to credit it against. On the form the creditable amount still counts.",
+    "side": {
+      "aidTitle": "An aid, not tax advice",
+      "aid": "These figures help you fill in Anlage KAP. Your broker's Jahressteuerbescheinigung is what counts: where they differ, use the certificate.",
+      "kapInv": "Funds go on Anlage KAP-INV before Teilfreistellung; these lines are after it.",
+      "basisTitle": "What these figures are based on",
+      "settings": "Your settings",
+      "settingsValue": "as today",
+      "settingsSub": "allowance, tax rate and church tax for every year",
+      "pe": "Teilfreistellung",
+      "peValue": "today's rates",
+      "peSub": "from each fund's data now",
+      "fx": "Exchange rates",
+      "fxValue": "today's",
+      "fxSub": "foreign amounts at today's rate",
+      "coverage": "Tax breakdown",
+      "coverageValue": "{itemised} of {total}",
+      "coverageNone": "nothing withheld",
+      "coverageSome": "{count, plural, one {# transaction has} other {# transactions have}} no breakdown",
+      "coverageAll": "every transaction has one",
+      "vorab": "Vorabpauschale",
+      "vorabValue": "partly estimated",
+      "vorabSub": "{amount} from year-start and year-end prices"
+    },
+    "csv": {
+      "person": "Person",
+      "year": "Year",
+      "line": "Line",
+      "form": "Line on Anlage KAP",
+      "amount": "Amount",
+      "currency": "Currency",
+      "notKnown": "not known",
+      "basis": "{name} {year}: settings as today; Teilfreistellung at today's rates; exchange rates at today's rate",
+      "coverage": "{name} {year}: {itemised} of {total} transactions have a tax breakdown",
+      "vorab": "{name}: Vorabpauschale {amount} estimated from year-start and year-end prices",
+      "leftOut": "{name}: left out amounts in {currencies} (no exchange rate)"
+    }
   }
 }
