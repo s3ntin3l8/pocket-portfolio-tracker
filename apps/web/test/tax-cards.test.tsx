@@ -3,13 +3,11 @@ import { render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import idMessages from "../messages/id.json";
+import { TaxLeadDe, TaxLeadId } from "../src/components/reports/tax/tax-lead";
 import {
-  EstimatedTaxBox,
   DistributionBox,
   VorabBox,
   ForecastBox,
-  CoverageBox,
-  IdEstimatedTaxBox,
   KvRows,
   signedMoney,
   type TaxTranslator,
@@ -18,7 +16,6 @@ import { HarvestBox, HarvestRow, HarvestSummaryNote } from "../src/components/ta
 import { harvestSummary } from "@portfolio/core";
 import {
   DividendsTable,
-  ByYearTable,
   IdIncomeTable,
   IdForeignIncomeTable,
   IdByYearTable,
@@ -60,10 +57,10 @@ const LOCALE = "en";
 const money = (n: string | number) => `Rp ${Number(n).toLocaleString("en")}`;
 const t = makeT();
 
-describe("EstimatedTaxBox", () => {
+describe("TaxLeadDe: the estimate and its figures", () => {
   it("shows the estimate with its basis, and every former rail figure with its sub-label", () => {
     render(
-      <EstimatedTaxBox
+      <TaxLeadDe
         allowanceUsage={makeAllowanceUsage({
           usedYtd: "1000",
           realizedGainsAdjusted: "1051.09",
@@ -74,22 +71,24 @@ describe("EstimatedTaxBox", () => {
           remaining: "0",
           taxSavingAvailable: "0",
         })}
-        estimatedTax={75.7}
+        estimatedTax="75.7"
         disposalCount={4}
         money={money}
         locale="en"
         t={t}
       />,
     );
-    expect(screen.getByRole("heading", { name: "Estimated tax · 2026" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Estimated tax 2026" })).toBeInTheDocument();
+    expect(screen.getByText("Estimated tax · 2026")).toBeInTheDocument();
     expect(screen.getByText("Rp 75.7")).toBeInTheDocument();
+    expect(screen.getByText("Taxable above allowance")).toBeInTheDocument();
     expect(
       screen.getByText("Abgeltungsteuer 26.375% on Rp 365.64, less Rp 20.74 foreign tax"),
     ).toBeInTheDocument();
     expect(screen.getByText("of Rp 1,000 allowance")).toBeInTheDocument();
     // The disposal count is the year's real count, not a hard-coded 0.
     expect(screen.getByText("4 disposals · Tf-adjusted")).toBeInTheDocument();
-    expect(screen.getByText("gross · Tf-adjusted · before allowance")).toBeInTheDocument();
+    expect(screen.getByText("Tf-adjusted, before allowance")).toBeInTheDocument();
     expect(screen.getByText("on Rp 0 remaining")).toBeInTheDocument();
     const gain = screen.getByText("+Rp 1,051.09");
     expect(gain.className).toContain("text-success");
@@ -97,9 +96,9 @@ describe("EstimatedTaxBox", () => {
 
   it("tones a net realized loss as a loss, and zero neutral", () => {
     const { rerender } = render(
-      <EstimatedTaxBox
+      <TaxLeadDe
         allowanceUsage={makeAllowanceUsage({ realizedGainsAdjusted: "-22.78" })}
-        estimatedTax={0}
+        estimatedTax="0"
         disposalCount={1}
         money={money}
         locale="en"
@@ -108,9 +107,9 @@ describe("EstimatedTaxBox", () => {
     );
     expect(screen.getByText("Rp -22.78").className).toContain("text-destructive");
     rerender(
-      <EstimatedTaxBox
+      <TaxLeadDe
         allowanceUsage={makeAllowanceUsage({ realizedGainsAdjusted: "0" })}
-        estimatedTax={0}
+        estimatedTax="0"
         disposalCount={0}
         money={money}
         locale="en"
@@ -183,31 +182,6 @@ describe("DividendsTable", () => {
   it("renders the empty state when there's no investment income", () => {
     wrapClient(<DividendsTable rows={[]} totalsByCurrency={[]} locale="en" year={2026} />);
     expect(screen.getByText(/No investment income/)).toBeInTheDocument();
-  });
-});
-
-describe("ByYearTable", () => {
-  it("renders newest-first rows with realized/dividends/FSA used/tax columns", () => {
-    wrapClient(
-      <ByYearTable
-        rows={[
-          { year: 2026, realized: "240", dividends: "168", fsaUsed: "408.00", tax: "0.00" },
-          { year: 2025, realized: "100", dividends: "227", fsaUsed: "327.00", tax: "0.00" },
-        ]}
-        currency={CURRENCY}
-        locale={LOCALE}
-      />,
-    );
-    const years = screen.getAllByText(/^(2026|2025)$/).map((el) => el.textContent);
-    expect(years).toEqual(["2026", "2025"]);
-    expect(screen.getByRole("columnheader", { name: /FSA used/ })).toBeInTheDocument();
-    expect(screen.getByText("IDR 408")).toBeInTheDocument();
-    expect(screen.getByText("IDR 327")).toBeInTheDocument();
-  });
-
-  it("renders nothing when there are no years", () => {
-    const { container } = wrapClient(<ByYearTable rows={[]} currency={CURRENCY} locale={LOCALE} />);
-    expect(container).toBeEmptyDOMElement();
   });
 });
 
@@ -332,12 +306,14 @@ describe("VorabBox estimate flag", () => {
   });
 });
 
-describe("CoverageBox", () => {
+describe("TaxLeadDe: how it is covered", () => {
   it("shows the taxable-excess branch when gains exceed the FSA, even in a year with a net trading loss", () => {
     // Stock pot loss, but dividends push taxableExcess above zero — the two-pot
     // system means a net trading loss does NOT imply no tax is owed.
     render(
-      <CoverageBox
+      <TaxLeadDe
+        estimatedTax="0"
+        disposalCount={0}
         allowanceUsage={makeAllowanceUsage({
           realizedGainsAdjusted: "-5000",
           taxableExcess: "2000",
@@ -351,9 +327,33 @@ describe("CoverageBox", () => {
     expect(screen.queryByText(/losses carried forward/)).not.toBeInTheDocument();
   });
 
+  it("draws the allowance solid and the taxable part above it hatched, both neutral", () => {
+    render(
+      <TaxLeadDe
+        estimatedTax="96.44"
+        disposalCount={0}
+        allowanceUsage={makeAllowanceUsage({
+          allowanceAnnual: "1000",
+          usedYtd: "1000",
+          taxableExcess: "365.64",
+        })}
+        money={money}
+        locale="en"
+        t={t}
+      />,
+    );
+    const bar = screen.getByTestId("allowance-cover-bar");
+    const excess = screen.getByTestId("allowance-cover-excess");
+    expect(parseFloat(excess.style.width)).toBeCloseTo((365.64 / 1365.64) * 100, 3);
+    expect(bar.innerHTML).not.toMatch(/success|destructive/);
+    expect(screen.getByText("Rp 1,000 of Rp 1,000 allowance")).toBeInTheDocument();
+  });
+
   it("shows the loss-carried-forward branch only when nothing is taxable and there's a net trading loss", () => {
     render(
-      <CoverageBox
+      <TaxLeadDe
+        estimatedTax="0"
+        disposalCount={0}
         allowanceUsage={makeAllowanceUsage({
           realizedGainsAdjusted: "-500",
           taxableExcess: "0",
@@ -368,7 +368,9 @@ describe("CoverageBox", () => {
 
   it("shows the FSA-covered branch when nothing is taxable and there's no net trading loss", () => {
     render(
-      <CoverageBox
+      <TaxLeadDe
+        estimatedTax="0"
+        disposalCount={0}
         allowanceUsage={makeAllowanceUsage({ realizedGainsAdjusted: "400", taxableExcess: "0" })}
         money={money}
         locale="en"
@@ -380,7 +382,9 @@ describe("CoverageBox", () => {
 
   it("reads the carry-forward-applied amount from the pots, not raw configured figures", () => {
     render(
-      <CoverageBox
+      <TaxLeadDe
+        estimatedTax="0"
+        disposalCount={0}
         allowanceUsage={makeAllowanceUsage({
           stockPot: { netGainLoss: "0", carryForwardApplied: "0.00", used: "0" },
           generalPot: { netGainLoss: "0", carryForwardApplied: "300.00", used: "0" },
@@ -395,7 +399,9 @@ describe("CoverageBox", () => {
 
   it("renders per-pot net gain/loss and used rows", () => {
     render(
-      <CoverageBox
+      <TaxLeadDe
+        estimatedTax="0"
+        disposalCount={0}
         allowanceUsage={makeAllowanceUsage({
           stockPot: { netGainLoss: "-500", carryForwardApplied: "0.00", used: "150" },
           generalPot: { netGainLoss: "1200", carryForwardApplied: "0.00", used: "800" },
@@ -415,7 +421,9 @@ describe("CoverageBox", () => {
 
   it("hides carry-forward row when zero", () => {
     render(
-      <CoverageBox
+      <TaxLeadDe
+        estimatedTax="0"
+        disposalCount={0}
         allowanceUsage={makeAllowanceUsage({
           stockPot: { netGainLoss: "100", carryForwardApplied: "0.00", used: "50" },
           generalPot: { netGainLoss: "200", carryForwardApplied: "0.00", used: "100" },
@@ -430,7 +438,9 @@ describe("CoverageBox", () => {
 
   it("shows carry-forward row when non-zero", () => {
     render(
-      <CoverageBox
+      <TaxLeadDe
+        estimatedTax="0"
+        disposalCount={0}
         allowanceUsage={makeAllowanceUsage({
           stockPot: { netGainLoss: "0", carryForwardApplied: "100.00", used: "0" },
           generalPot: { netGainLoss: "0", carryForwardApplied: "0.00", used: "0" },
@@ -462,7 +472,7 @@ describe("DistributionBox", () => {
         t={t}
       />,
     );
-    expect(screen.getByText("FSA distribution across depots")).toBeInTheDocument();
+    expect(screen.getByText("Allowance across depots")).toBeInTheDocument();
     expect(screen.getAllByText("€1,000").length).toBe(2); // cap + allocated (whole euros)
     expect(screen.queryByText(/IDR|Rp/)).not.toBeInTheDocument();
   });
@@ -1147,10 +1157,10 @@ describe("ForecastBox", () => {
   });
 });
 
-describe("IdEstimatedTaxBox", () => {
-  it("shows the total with its withheld and self-pay split, then sales and income tax", () => {
+describe("TaxLeadId", () => {
+  it("shows the final tax with its five figures and the withheld vs to-pay-yourself split", () => {
     render(
-      <IdEstimatedTaxBox
+      <TaxLeadId
         year={2026}
         estimatedTax="266201"
         withheld="76761"
@@ -1158,21 +1168,45 @@ describe("IdEstimatedTaxBox", () => {
         salesTax="7954"
         proceeds="7954400"
         incomeTax="258247"
-        incomeGross="2546567"
+        foreignIncome="257.81"
         money={money}
+        locale="en"
         t={t}
       >
         <p>note</p>
-      </IdEstimatedTaxBox>,
+      </TaxLeadId>,
     );
-    expect(screen.getByRole("heading", { name: "Estimated tax · 2026" })).toBeInTheDocument();
+    expect(screen.getByText("Estimated tax · 2026")).toBeInTheDocument();
     expect(screen.getByText("Rp 266,201")).toBeInTheDocument();
-    expect(
-      screen.getByText("Rp 76,761 withheld at source · Rp 189,440 to pay yourself"),
-    ).toBeInTheDocument();
     expect(screen.getByText("on Rp 7,954,400 of share sales")).toBeInTheDocument();
-    expect(screen.getByText("on Rp 2,546,567 of Indonesian income")).toBeInTheDocument();
+    expect(screen.getByText("Rp 257.81")).toBeInTheDocument();
+    expect(screen.getByText("29% withheld already")).toBeInTheDocument();
+    expect(screen.getByText("Rp 189,440 is yours to pay; the rest is settled")).toBeInTheDocument();
+    // Tax is neutral: both bar parts are neutral steps, never green or red.
+    const bar = screen.getByTestId("id-cover-bar");
+    expect(bar.innerHTML).not.toMatch(/success|destructive/);
     expect(screen.getByText("note")).toBeInTheDocument();
+  });
+
+  it("says there is no tax, and draws no bar, when nothing is due", () => {
+    render(
+      <TaxLeadId
+        year={2026}
+        estimatedTax="0"
+        withheld="0"
+        selfPay="0"
+        salesTax="0"
+        proceeds="0"
+        incomeTax="0"
+        foreignIncome="0"
+        money={money}
+        locale="en"
+        t={t}
+      />,
+    );
+    expect(screen.getByText("No tax this year")).toBeInTheDocument();
+    expect(screen.queryByTestId("id-cover-bar")).toBeNull();
+    expect(screen.getByText("—")).toBeInTheDocument();
   });
 });
 
@@ -1201,10 +1235,12 @@ describe("HarvestBox without an allowance", () => {
   });
 });
 
-describe("CoverageBox without an allowance", () => {
+describe("TaxLeadDe without an allowance", () => {
   it("doesn't call a zero year covered by an allowance that isn't there", () => {
     render(
-      <CoverageBox
+      <TaxLeadDe
+        estimatedTax="0"
+        disposalCount={0}
         allowanceUsage={makeAllowanceUsage({ allowanceAnnual: "0", taxableExcess: "0" })}
         money={money}
         locale="en"

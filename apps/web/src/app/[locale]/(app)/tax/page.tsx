@@ -10,10 +10,15 @@ import { PeriodSelect } from "@/components/period-select";
 import { TaxPageCommands } from "@/components/tax/tax-page-commands";
 import { RegimeIndicator } from "@/components/tax/regime-indicator";
 import { TaxHolderPane, TaxHolderSwitch, TaxHolderTabs } from "@/components/tax/tax-holder-tabs";
-import { loadNetworthTaxResult, loadPreferences, loadTaxYearDetail } from "@/lib/server-api";
+import {
+  loadNetworthTaxResult,
+  loadPreferences,
+  loadTaxYearDetail,
+  loadTaxYearLedgers,
+  loadTaxYearSummaries,
+} from "@/lib/server-api";
 import { listPortfoliosCached } from "@/lib/server-api/_shared";
 import { formatMoney } from "@/lib/utils";
-import { TAX_CONTAINER, TAX_GRID } from "@/lib/tax-bento-layout";
 import { fsaDepots } from "@/lib/tax-fsa-depots";
 import { taxDepotRefs } from "@/lib/tax-depot-refs";
 import { TaxHolderDe, TaxHolderId } from "./tax-detail-section";
@@ -42,7 +47,11 @@ export default async function TaxPage({
 
   const taxResult = await loadNetworthTaxResult(year, regime);
   const holders = taxResult.status === "ok" ? taxResult.holders : [];
-  const detailByHolder = await loadTaxYearDetail(holders, year);
+  const [detailByHolder, summaryByHolder, ledgerByHolder] = await Promise.all([
+    loadTaxYearDetail(holders, year),
+    regime === "DE" ? loadTaxYearSummaries(holders, year) : Promise.resolve(new Map()),
+    regime === "DE" ? loadTaxYearLedgers(holders) : Promise.resolve(new Map()),
+  ]);
 
   if (TIMING) {
     // eslint-disable-next-line react-hooks/purity
@@ -66,7 +75,9 @@ export default async function TaxPage({
   // Selectable tax years: every year with activity across holders, plus the current year
   // and whichever year is selected (so a deep link to an empty year stays selectable).
   const yearOptions = new Set<number>([currentYear, shownYear]);
-  for (const d of detailByHolder.values()) for (const y of d.byYear) yearOptions.add(y.year);
+  for (const l of ledgerByHolder.values()) for (const y of l.years) yearOptions.add(y.year);
+  for (const d of detailByHolder.values())
+    for (const y of d.indonesianFinalTax?.byYear ?? []) yearOptions.add(y.year);
   const years = [...yearOptions].sort((a, b) => b - a).map(String);
 
   const frame = (children: React.ReactNode) => (
@@ -125,52 +136,67 @@ export default async function TaxPage({
         <>
           {/* DE: e.g. "EUR" when the euro allowance had no rate into the display currency (on the
           holder entries); ID: misses from the payloads the final-tax detail is built from. */}
-          <FxMissingBanner currencies={collectFxMissing(...holders, ...detailByHolder.values())} />
+          <FxMissingBanner
+            currencies={collectFxMissing(
+              ...holders,
+              ...detailByHolder.values(),
+              ...summaryByHolder.values(),
+              ...ledgerByHolder.values(),
+            )}
+          />
           <TaxPageCommands
             years={years}
             selected={String(shownYear)}
             currentYear={String(currentYear)}
           />
-          <div className={TAX_CONTAINER}>
-            {holders.map((entry) => {
-              const detail = detailByHolder.get(entry.holder.id) ?? null;
-              const currency =
-                regime === "ID" ? (detail?.currency ?? entry.currency) : entry.currency;
-              const money = (n: string | number) => formatMoney(Number(n), currency, locale);
-              return (
-                <TaxHolderPane
-                  key={entry.holder.id}
-                  holderId={entry.holder.id}
-                  className={TAX_GRID}
-                >
-                  {regime === "DE" ? (
-                    <TaxHolderDe
-                      entry={entry}
-                      detail={detail}
-                      depots={fsaDepots(
-                        { accountHolderId: entry.accountHolderId, entryId: entry.holder.id },
-                        portfolios,
-                        entry.distribution?.depots,
-                      )}
-                      depotRefs={depotRefs}
-                      locale={locale}
-                      t={t}
-                    />
-                  ) : (
-                    <TaxHolderId
-                      detail={detail}
-                      money={money}
-                      currency={currency}
-                      locale={locale}
-                      year={entry.year}
-                      depotRefs={depotRefs}
-                      t={t}
-                    />
-                  )}
-                </TaxHolderPane>
-              );
-            })}
-          </div>
+          {holders.map((entry) => {
+            const detail = detailByHolder.get(entry.holder.id) ?? null;
+            const currency =
+              regime === "ID" ? (detail?.currency ?? entry.currency) : entry.currency;
+            const money = (n: string | number) => formatMoney(Number(n), currency, locale);
+            // Overlays say whose sale or payment it is only when there is a choice of holders.
+            const holderName =
+              holderOptions.length > 1
+                ? holderOptions.find((h) => h.id === entry.holder.id)?.name
+                : undefined;
+            return (
+              <TaxHolderPane
+                key={entry.holder.id}
+                holderId={entry.holder.id}
+                className="grid min-w-0 gap-3"
+              >
+                {regime === "DE" ? (
+                  <TaxHolderDe
+                    entry={entry}
+                    detail={detail}
+                    summary={summaryByHolder.get(entry.holder.id) ?? null}
+                    ledger={ledgerByHolder.get(entry.holder.id) ?? null}
+                    depots={fsaDepots(
+                      { accountHolderId: entry.accountHolderId, entryId: entry.holder.id },
+                      portfolios,
+                      entry.distribution?.depots,
+                    )}
+                    depotRefs={depotRefs}
+                    holderName={holderName}
+                    locale={locale}
+                    t={t}
+                  />
+                ) : (
+                  <TaxHolderId
+                    detail={detail}
+                    money={money}
+                    currency={currency}
+                    locale={locale}
+                    year={entry.year}
+                    holderKey={entry.holder.id}
+                    holderName={holderName}
+                    depotRefs={depotRefs}
+                    t={t}
+                  />
+                )}
+              </TaxHolderPane>
+            );
+          })}
         </>,
       )}
     </TaxHolderTabs>

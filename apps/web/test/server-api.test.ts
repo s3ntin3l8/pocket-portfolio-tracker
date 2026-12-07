@@ -1151,7 +1151,7 @@ describe("loadTaxYearDetail", () => {
     const detail = map.get("p1");
     expect(detail).toBeDefined();
     // Only the 2026 leg — the 2025 leg is excluded from the disposal table (scoped to
-    // the selected tax year), but still folds into the by-year rollup below.
+    // the selected tax year).
     // A single-lot disposal — grouped, but with only one leg in `.lots` (a multi-lot
     // disposal is covered separately below).
     expect(detail!.disposals).toEqual([
@@ -1170,6 +1170,7 @@ describe("loadTaxYearDetail", () => {
         tfRate: "0",
         gainAdjusted: "240.00",
         quantity: "10",
+        cost: "1000.00",
         avgBuyPrice: "100",
         sellPrice: "124",
         lots: [
@@ -1199,16 +1200,8 @@ describe("loadTaxYearDetail", () => {
       { currency: "EUR", gross: "168.00", tax: "35.00", net: "133.00" },
     ]);
 
-    // By year, newest first. The selected year (2026) ties out to the already-loaded
-    // allowanceUsage figures: taxable = max(0, 240 + 168 − 408) = 0 → tax "0.00",
-    // fsaUsed = allowanceUsage.usedYtd = "408".
-    expect(detail!.byYear).toEqual([
-      { year: 2026, realized: "240", dividends: "168", fsaUsed: "408", tax: "0.00" },
-      // 2025 uses the plain (non-TF-adjusted) trade-log figures and applies the
-      // *current* allowance uniformly: taxable = max(0, 100 + 227 − 1000) = 0,
-      // fsaUsed = min(1000, max(0, 100 + 227)) = 327.00.
-      { year: 2025, realized: "100", dividends: "227.00", fsaUsed: "327.00", tax: "0.00" },
-    ]);
+    // "By year" now comes from the year ledger (loadTaxYearLedgers), not a rough estimate here.
+    expect(detail).not.toHaveProperty("byYear");
   });
 
   it("groups multi-lot disposals into one aggregate row with a per-lot breakdown", async () => {
@@ -1572,6 +1565,66 @@ describe("loadTaxYearDetail", () => {
     // portfolio", not filtered down by a (non-existent) accountHolderId match.
     expect(listIncomeByYear).toHaveBeenCalledWith("p1", 2026);
     expect(listIncomeByYear).toHaveBeenCalledWith("p2", 2026);
+  });
+});
+
+describe("loadTaxYearSummaries / loadTaxYearLedgers (Tax report)", () => {
+  const holders = [
+    { holder: { id: "h1" }, year: 2026, currency: "EUR" },
+    { holder: { id: "h2" }, year: 2026, currency: "EUR" },
+  ] as unknown as TaxSummaryHolder[];
+
+  it("keys the year summary by holder, keeps only the page's holders and the German entries", async () => {
+    h.client.listPortfolios = async () => PF;
+    h.client.getNetworthTaxSummary = vi.fn(async () => [
+      { regime: "DE", holder: { id: "h1" }, summary: { year: 2026 } },
+      { regime: "ID", holder: { id: "h2" }, summary: null },
+      { regime: "DE", holder: { id: "other" }, summary: { year: 2026 } },
+    ]);
+    const map = await api.loadTaxYearSummaries(holders, 2026);
+    expect([...map.keys()]).toEqual(["h1"]);
+    expect(h.client.getNetworthTaxSummary).toHaveBeenCalledWith(2026, undefined);
+  });
+
+  it("loads no year summary for a single depot: tax is a person's figure", async () => {
+    h.client.listPortfolios = async () => PF;
+    h.cookies = { pf: "p1" };
+    h.client.getNetworthTaxSummary = vi.fn();
+    expect((await api.loadTaxYearSummaries(holders, 2026)).size).toBe(0);
+    expect(h.client.getNetworthTaxSummary).not.toHaveBeenCalled();
+  });
+
+  it("leaves the summary out on a failed load instead of failing the page", async () => {
+    h.client.listPortfolios = async () => PF;
+    h.client.getNetworthTaxSummary = vi.fn(async () => {
+      throw new Error("down");
+    });
+    expect((await api.loadTaxYearSummaries(holders, 2026)).size).toBe(0);
+  });
+
+  it("reads each holder's year ledger, or the depot's in a single-depot scope", async () => {
+    h.client.listPortfolios = async () => PF;
+    h.client.getNetworthYears = vi.fn(async (holderId?: string) => ({ currency: "EUR", holderId }));
+    h.client.getPortfolioYears = vi.fn(async () => ({ currency: "IDR" }));
+    const all = await api.loadTaxYearLedgers(holders);
+    expect(h.client.getNetworthYears).toHaveBeenCalledWith("h1");
+    expect(h.client.getNetworthYears).toHaveBeenCalledWith("h2");
+    expect(all.get("h2")).toEqual({ currency: "EUR", holderId: "h2" });
+
+    h.cookies = { pf: "p1" };
+    const depot = await api.loadTaxYearLedgers([holders[0]!]);
+    expect(h.client.getPortfolioYears).toHaveBeenCalledWith("p1");
+    expect(depot.get("h1")).toEqual({ currency: "IDR" });
+  });
+
+  it("drops a holder whose ledger fails, keeping the others", async () => {
+    h.client.listPortfolios = async () => PF;
+    h.client.getNetworthYears = vi.fn(async (holderId?: string) => {
+      if (holderId === "h1") throw new Error("down");
+      return { currency: "EUR" };
+    });
+    const map = await api.loadTaxYearLedgers(holders);
+    expect([...map.keys()]).toEqual(["h2"]);
   });
 });
 

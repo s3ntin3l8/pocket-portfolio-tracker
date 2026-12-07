@@ -1,10 +1,9 @@
 import { harvestSummary } from "@portfolio/core";
+import type { TaxYearSummaryEntry, YearLedger } from "@portfolio/api-client";
+import { Link } from "@/i18n/navigation";
 import {
-  CoverageBox,
   DistributionBox,
-  EstimatedTaxBox,
   ForecastBox,
-  IdEstimatedTaxBox,
   VorabBox,
   type FsaDepot,
   type TaxTranslator,
@@ -13,53 +12,95 @@ import { HarvestBox } from "@/components/tax/harvest-cards";
 import { LossCarryforwardEditor } from "@/components/tax/loss-carryforward-editor";
 import {
   DividendsTable,
-  ByYearTable,
   IdIncomeTable,
   IdForeignIncomeTable,
   IdByYearTable,
 } from "@/components/tax/tax-tables";
 import { DisposalTable, IdSalesTable } from "@/components/tax/disposal-table";
-import { TaxNote } from "@/components/tax/tax-table";
+import { TaxBox, TaxEmpty, TaxNote } from "@/components/tax/tax-table";
+import { SettingsColumns } from "@/components/settings-frame/settings-frame";
+import { ReportBreakdowns } from "@/components/reports/frame/report-slots";
+import { TaxLeadDe, TaxLeadId } from "@/components/reports/tax/tax-lead";
+import { TaxTierHeading } from "@/components/reports/tax/tax-tier";
+import { TaxByYear } from "@/components/reports/tax/tax-by-year";
+import { ForeignTaxByCountry, WithheldByKind } from "@/components/reports/tax/tax-withheld";
 import type { TaxYearDetail } from "@/lib/server-api";
 import type { TaxSummaryHolderWithCarryForward } from "@/lib/server-api/_shared";
-import { taxDePlacement, taxIdPlacement } from "@/lib/tax-bento-layout";
-import { formatMoneyWhole } from "@/lib/utils";
+import { cn, formatMoney, formatMoneyWhole } from "@/lib/utils";
 import type { TaxDepotRef } from "@/lib/tax-depot-refs";
 
+/** Two boxes side by side from 760px; a lone one spans the row. */
+const PAIR = "grid min-w-0 items-start gap-3 tab:grid-cols-2";
+const pairSpan = (count: number) => (count === 1 ? "tab:col-span-2" : undefined);
+
+/** "The regime is set in Settings › Investing." (the regime is a global preference). */
+function RegimeLink({ t }: { t: TaxTranslator }) {
+  return (
+    <p className="text-body-sm text-muted-foreground">
+      {t("about.regimeSet")}{" "}
+      <Link
+        href="/settings/investing"
+        className="font-medium text-foreground underline underline-offset-2"
+      >
+        {t("about.settingsLink")}
+      </Link>
+      .
+    </p>
+  );
+}
+
 /**
- * One holder's boxes under the German regime, in the order a phone stacks them (see
- * `taxDePlacement` for the grid). Renders nothing without allowance data (`allowanceUsage`
- * is absent): the detail tables are suppressed with it, as before.
+ * One holder's Tax report under the German regime (STRUCTURE-reports round 6, "Tax: three
+ * tiers", round 7 section 4):
+ *
+ * 1. The lead box: estimated tax and how it is covered.
+ * 2. "What you can still do this year": allowance across depots, expected income, harvest.
+ *    Beside tiers 1 and 2, the side column: loss carry-forward and "About this estimate".
+ * 3. "Evidence", spanning both columns: realized gains (lots in the overlay), income and tax
+ *    withheld, Vorabpauschale, tax withheld by kind and foreign tax by country (each opening its
+ *    payments), and "By year" last.
+ *
+ * Renders nothing without allowance data (`allowanceUsage` is absent), as before.
  */
 export function TaxHolderDe({
   entry,
   detail,
+  summary,
+  ledger,
   depots,
   depotRefs,
+  holderName,
   locale,
   t,
 }: {
   entry: TaxSummaryHolderWithCarryForward;
   detail: TaxYearDetail | null;
+  /** The year summary (holder scope only; absent for a single depot or on a failed load). */
+  summary?: (TaxYearSummaryEntry & { regime: "DE" }) | null;
+  /** The year ledger behind "By year". */
+  ledger?: YearLedger | null;
   depots: readonly FsaDepot[];
   /** Portfolio id → name and code, for the paying depot of a cash income row. */
   depotRefs?: Readonly<Record<string, TaxDepotRef>>;
+  /** Shown in overlays when the page has several holders. */
+  holderName?: string;
   locale: string;
   t: TaxTranslator;
 }) {
   const u = entry.allowanceUsage;
   if (!u) return null;
   const currency = entry.currency;
+  const holderKey = entry.holder.id;
   // Whole amounts drop their ".00" in these summary figures (the FSA tiles do the same), so the
   // allowance never shows as "€1,000" in one box and "€1,000.00" in the next.
   const money = (n: string | number) => formatMoneyWhole(Number(n), currency, locale);
+  const moneyCents = (n: string | number) => formatMoney(Number(n), currency, locale);
   const { harvestSuggestions, distribution, accountHolderId } = entry;
 
-  const taxable = Number(u.taxableExcess);
   const estimatedTax =
     u.estimatedTax != null && u.estimatedTax !== ""
-      ? Number(u.estimatedTax)
-      : taxable * Number(u.taxRate);
+      ? u.estimatedTax
+      : String(Number(u.taxableExcess) * Number(u.taxRate));
   const ratePct = (Number(u.taxRate) * 100).toLocaleString(locale, { maximumFractionDigits: 3 });
   const hasForecast = Number(u.forecastIncomeRestOfYear) > 0;
   const combinedHarvest = harvestSummary(
@@ -67,102 +108,145 @@ export function TaxHolderDe({
     u.projectedRemaining ?? u.remaining,
     u.taxRate,
   );
-  const place = taxDePlacement({
-    distribution: Boolean(distribution),
-    forecast: hasForecast,
-    carryForward: Boolean(accountHolderId),
-  });
+  const tier2Count = (distribution ? 1 : 0) + (hasForecast ? 1 : 0);
+  const sum = summary?.summary;
 
   return (
     <>
-      <EstimatedTaxBox
-        className={place.hero}
-        allowanceUsage={u}
-        estimatedTax={estimatedTax}
-        disposalCount={detail?.disposals.length ?? 0}
-        money={money}
-        locale={locale}
-        t={t}
+      <SettingsColumns
+        sideTwoUp
+        main={
+          <>
+            <TaxLeadDe
+              allowanceUsage={u}
+              estimatedTax={estimatedTax}
+              disposalCount={detail?.disposals.length ?? 0}
+              money={moneyCents}
+              locale={locale}
+              t={t}
+            />
+            <TaxTierHeading title={t("tiers.act.title")} description={t("tiers.act.desc")} />
+            <div className={PAIR}>
+              {distribution && (
+                <DistributionBox
+                  className={pairSpan(tier2Count)}
+                  distribution={distribution}
+                  depots={depots}
+                  locale={locale}
+                  t={t}
+                />
+              )}
+              {hasForecast && (
+                <ForecastBox
+                  className={pairSpan(tier2Count)}
+                  allowanceUsage={u}
+                  money={money}
+                  t={t}
+                />
+              )}
+              <HarvestBox
+                className="tab:col-span-2"
+                allowanceUsage={u}
+                suggestions={harvestSuggestions}
+                combined={combinedHarvest}
+                hasForecast={hasForecast}
+                estimatedTax={Number(estimatedTax)}
+                currency={currency}
+                money={money}
+                t={t}
+              />
+            </div>
+          </>
+        }
+        side={
+          <>
+            {accountHolderId && (
+              <LossCarryforwardEditor
+                tone="side"
+                holderId={accountHolderId}
+                currentYear={entry.year}
+              />
+            )}
+            <TaxBox title={t("about.title")} tone="side">
+              <p className="text-body-sm text-muted-foreground">
+                {t("footnote", { rate: ratePct, allowance: money(u.allowanceAnnual) })}
+              </p>
+              <RegimeLink t={t} />
+            </TaxBox>
+          </>
+        }
       />
-      <CoverageBox
-        className={place.coverage}
-        allowanceUsage={u}
-        money={money}
-        locale={locale}
-        t={t}
-      />
-      {distribution && (
-        <DistributionBox
-          className={place.distribution}
-          distribution={distribution}
-          depots={depots}
-          locale={locale}
+      <TaxTierHeading title={t("tiers.evidence.title")} description={t("tiers.evidence.desc")} />
+      <ReportBreakdowns>
+        {detail && (
+          <>
+            <DisposalTable
+              tone="side"
+              className="tab:col-span-2"
+              rows={detail.disposals}
+              totalProceeds={detail.totalProceeds}
+              totalGain={detail.totalGain}
+              currency={currency}
+              locale={locale}
+              year={entry.year}
+              holderKey={holderKey}
+              holderName={holderName}
+            />
+            <DividendsTable
+              tone="side"
+              rows={detail.dividendRows}
+              totalsByCurrency={detail.dividendTotalsByCurrency}
+              depotRefs={depotRefs}
+              locale={locale}
+              year={entry.year}
+            />
+          </>
+        )}
+        <VorabBox
+          tone="side"
+          className={cn(!detail && "tab:col-span-2")}
+          allowanceUsage={u}
+          money={moneyCents}
           t={t}
         />
-      )}
-      <VorabBox className={place.vorab} allowanceUsage={u} money={money} t={t} />
-      {hasForecast && (
-        <ForecastBox className={place.forecast} allowanceUsage={u} money={money} t={t} />
-      )}
-      {accountHolderId && (
-        <LossCarryforwardEditor
-          className={place.carryForward}
-          holderId={accountHolderId}
-          currentYear={entry.year}
-        />
-      )}
-      <HarvestBox
-        className={place.harvest}
-        allowanceUsage={u}
-        suggestions={harvestSuggestions}
-        combined={combinedHarvest}
-        hasForecast={hasForecast}
-        estimatedTax={estimatedTax}
-        currency={currency}
-        money={money}
-        t={t}
-      />
-      {detail && (
-        <>
-          <DisposalTable
-            className={place.disposals}
-            rows={detail.disposals}
-            totalProceeds={detail.totalProceeds}
-            totalGain={detail.totalGain}
-            currency={currency}
-            locale={locale}
-            year={entry.year}
-          />
-          <DividendsTable
-            className={place.income}
-            rows={detail.dividendRows}
-            totalsByCurrency={detail.dividendTotalsByCurrency}
-            depotRefs={depotRefs}
-            locale={locale}
-            year={entry.year}
-          />
-          <ByYearTable
-            className={place.byYear}
-            rows={detail.byYear}
-            currency={currency}
-            locale={locale}
-          />
-        </>
-      )}
-      <TaxNote className={`${place.footnote} border-t-0 px-1 pt-1`}>
-        {t("footnote", { rate: ratePct, allowance: money(u.allowanceAnnual) })}
-      </TaxNote>
+        {sum && summary && (
+          <>
+            <WithheldByKind
+              withheld={sum.withheld}
+              currency={summary.currency}
+              year={entry.year}
+              holderKey={holderKey}
+              holderName={holderName}
+            />
+            <ForeignTaxByCountry
+              foreignTax={sum.foreignTax}
+              currency={summary.currency}
+              year={entry.year}
+              holderKey={holderKey}
+              holderName={holderName}
+            />
+          </>
+        )}
+        {ledger && <TaxByYear className="tab:col-span-2" ledger={ledger} holderName={holderName} />}
+      </ReportBreakdowns>
     </>
   );
 }
 
-/** One holder's boxes under the Indonesian final-tax regime (see `taxIdPlacement`). */
+/**
+ * One holder's Tax report under the Indonesian final-tax regime, in the same three tiers: the
+ * final tax and how it is covered; the tax you pay yourself; then share sales (lots in the
+ * overlay), income by type, foreign income and "By year". Side column: how final tax works and
+ * foreign income.
+ */
 export function TaxHolderId({
   detail,
   money,
   currency,
   locale,
   year,
+  holderKey,
+  holderName,
   depotRefs,
   t,
 }: {
@@ -171,6 +255,8 @@ export function TaxHolderId({
   currency: string;
   locale: string;
   year: number;
+  holderKey: string;
+  holderName?: string;
   depotRefs?: Readonly<Record<string, TaxDepotRef>>;
   t: TaxTranslator;
 }) {
@@ -180,7 +266,7 @@ export function TaxHolderId({
   const idTax = detail?.indonesianFinalTax;
   if (!idTax) {
     return (
-      <p className="col-span-full text-body-sm text-muted-foreground">
+      <p className="text-body-sm text-muted-foreground">
         {t("id.unavailable", { defaultValue: "Indonesian tax breakdown is unavailable." })}
       </p>
     );
@@ -188,79 +274,133 @@ export function TaxHolderId({
 
   const domesticIncome = idTax.income.filter((r) => r.category !== "foreign");
   const foreignIncome = idTax.income.filter((r) => r.category === "foreign");
-  const place = taxIdPlacement({
-    foreign: foreignIncome.length > 0,
-    byYear: idTax.byYear.length > 0,
-  });
+  // Tax the payer does not withhold (domestic dividends): the rows the API marks so.
+  const selfPayRows = domesticIncome.filter(
+    (r) => !r.withheldAtSource && r.tax != null && Number(r.tax) > 0,
+  );
 
   return (
     <>
-      <IdEstimatedTaxBox
-        className={place.hero}
-        year={year}
-        estimatedTax={idTax.estimatedTax}
-        withheld={idTax.taxWithheldAtSource}
-        selfPay={idTax.taxToSelfPay}
-        salesTax={idTax.totalSalesTax}
-        proceeds={idTax.totalProceeds}
-        incomeTax={idTax.totalIncomeTax}
-        incomeGross={idTax.totalIncomeGross}
-        money={money}
-        t={t}
-      >
-        {(idTax.cryptoDisposals?.length ?? 0) > 0 && (
-          <TaxNote>
-            {t("id.crypto.line", {
-              tax: money(idTax.totalCryptoTax ?? "0"),
-              proceeds: money(idTax.totalCryptoProceeds ?? "0"),
-            })}
-          </TaxNote>
-        )}
-        {(idTax.goldDisposals?.length ?? 0) > 0 && (
-          <TaxNote>
-            {t("id.gold.line", {
-              tax: money(idTax.totalGoldTax ?? "0"),
-              proceeds: money(idTax.totalGoldProceeds ?? "0"),
-            })}
-          </TaxNote>
-        )}
-        <TaxNote className="mt-auto">{t("id.footnote")}</TaxNote>
-      </IdEstimatedTaxBox>
-      <IdSalesTable
-        className={place.sales}
-        rows={idTax.disposals}
-        totalProceeds={idTax.totalProceeds}
-        totalSalesTax={idTax.totalSalesTax}
-        currency={currency}
-        locale={locale}
-        year={year}
+      <SettingsColumns
+        sideTwoUp
+        main={
+          <>
+            <TaxLeadId
+              year={year}
+              estimatedTax={idTax.estimatedTax}
+              withheld={idTax.taxWithheldAtSource}
+              selfPay={idTax.taxToSelfPay}
+              salesTax={idTax.totalSalesTax}
+              proceeds={idTax.totalProceeds}
+              incomeTax={idTax.totalIncomeTax}
+              foreignIncome={idTax.foreignIncomeGross}
+              money={money}
+              locale={locale}
+              t={t}
+            >
+              {(idTax.cryptoDisposals?.length ?? 0) > 0 && (
+                <TaxNote>
+                  {t("id.crypto.line", {
+                    tax: money(idTax.totalCryptoTax ?? "0"),
+                    proceeds: money(idTax.totalCryptoProceeds ?? "0"),
+                  })}
+                </TaxNote>
+              )}
+              {(idTax.goldDisposals?.length ?? 0) > 0 && (
+                <TaxNote>
+                  {t("id.gold.line", {
+                    tax: money(idTax.totalGoldTax ?? "0"),
+                    proceeds: money(idTax.totalGoldProceeds ?? "0"),
+                  })}
+                </TaxNote>
+              )}
+            </TaxLeadId>
+            <TaxTierHeading title={t("tiers.act.title")} description={t("id.tiers.actDesc")} />
+            <TaxBox title={t("id.selfPay.title")}>
+              {selfPayRows.length === 0 ? (
+                <TaxEmpty>{t("id.selfPay.none", { year })}</TaxEmpty>
+              ) : (
+                <ul className="grid">
+                  {selfPayRows.map((r) => (
+                    <li
+                      key={`${r.instrumentId ?? r.symbol}:${r.category}:${r.currency}`}
+                      className="flex min-w-0 items-baseline justify-between gap-3 border-t border-line py-2"
+                    >
+                      <span className="grid min-w-0">
+                        <span className="font-medium">{r.symbol}</span>
+                        <span className="text-body-sm text-muted-foreground">
+                          {t("id.selfPay.line", {
+                            gross: formatMoney(Number(r.gross), r.currency, locale),
+                          })}
+                        </span>
+                      </span>
+                      <span className="tabular whitespace-nowrap font-medium">
+                        {formatMoney(Number(r.tax), r.currency, locale)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <TaxNote>{t("id.notes.domestic_dividend")}</TaxNote>
+            </TaxBox>
+          </>
+        }
+        side={
+          <>
+            <TaxBox title={t("id.about.title")} tone="side">
+              <p className="text-body-sm text-muted-foreground">{t("id.footnote")}</p>
+              <RegimeLink t={t} />
+            </TaxBox>
+            <TaxBox title={t("id.about.foreignTitle")} tone="side">
+              <p className="text-body-sm text-muted-foreground">{t("id.about.foreign")}</p>
+            </TaxBox>
+          </>
+        }
       />
-      <IdIncomeTable
-        className={place.income}
-        rows={domesticIncome}
-        totalIncomeGross={idTax.totalIncomeGross}
-        totalIncomeTax={idTax.totalIncomeTax}
-        totalIncomeNet={idTax.totalIncomeNet}
-        depotRefs={depotRefs}
-        currency={currency}
-        locale={locale}
-        year={year}
-      />
-      <IdForeignIncomeTable
-        className={place.foreign}
-        rows={foreignIncome}
-        foreignIncomeGross={idTax.foreignIncomeGross}
-        foreignTaxWithheld={idTax.foreignTaxWithheld}
-        depotRefs={depotRefs}
-        currency={currency}
-        locale={locale}
-      />
-      <IdByYearTable
-        className={place.byYear}
-        rows={idTax.byYear}
-        currency={currency}
-        locale={locale}
-      />
+      <TaxTierHeading title={t("tiers.evidence.title")} description={t("tiers.evidence.desc")} />
+      <ReportBreakdowns>
+        <IdSalesTable
+          tone="side"
+          className="tab:col-span-2"
+          rows={idTax.disposals}
+          totalProceeds={idTax.totalProceeds}
+          totalSalesTax={idTax.totalSalesTax}
+          currency={currency}
+          locale={locale}
+          year={year}
+          holderKey={holderKey}
+          holderName={holderName}
+        />
+        <IdIncomeTable
+          tone="side"
+          className="tab:col-span-2"
+          rows={domesticIncome}
+          totalIncomeGross={idTax.totalIncomeGross}
+          totalIncomeTax={idTax.totalIncomeTax}
+          totalIncomeNet={idTax.totalIncomeNet}
+          depotRefs={depotRefs}
+          currency={currency}
+          locale={locale}
+          year={year}
+        />
+        <IdForeignIncomeTable
+          tone="side"
+          className="tab:col-span-2"
+          rows={foreignIncome}
+          foreignIncomeGross={idTax.foreignIncomeGross}
+          foreignTaxWithheld={idTax.foreignTaxWithheld}
+          depotRefs={depotRefs}
+          currency={currency}
+          locale={locale}
+        />
+        <IdByYearTable
+          tone="side"
+          className="tab:col-span-2"
+          rows={idTax.byYear}
+          currency={currency}
+          locale={locale}
+        />
+      </ReportBreakdowns>
     </>
   );
 }
