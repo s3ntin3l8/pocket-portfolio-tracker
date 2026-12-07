@@ -8,21 +8,23 @@ import {
   contributionsReport,
   goldReport,
   taxReport,
+  yearsReport,
+  feesReport,
 } from "@/components/reports/reports-data";
 
 /**
- * The Reports page's cross-card notices: the first failed loader (so a failure never
+ * The Reports overview's cross-box notices: the first failed loader (so a failure never
  * masquerades as "no data" nor leaves a silently partial page) and the FX-missing banner
- * (audit B2: currencies with no rate are left out of the card totals, never converted 1:1).
+ * (audit B2: currencies with no rate are left out of the totals, never converted 1:1).
  *
- * Streamed behind its own `<Suspense>` — it needs every card's payload, but the cards no
- * longer wait for each other or for this. The loaders are request-cached, so awaiting them
- * here shares the cards' in-flight calls rather than issuing new ones. The FX list is read
- * from the response BODIES (`fxMissingCurrencies`), exactly as before; nothing depends on
- * the request-scoped header, so streaming does not change what it reports.
+ * Streamed behind its own `<Suspense>`: it needs every box's payload, but the boxes do not wait
+ * for each other or for this. The loaders are request-cached, so awaiting them here shares the
+ * boxes' in-flight calls. The FX list is read from the response BODIES (`fxMissingCurrencies`).
  */
 export async function ReportsStatus() {
-  const [income, trades, contributions, taxResult, gold] = await Promise.all([
+  const [years, fees, income, trades, contributions, taxResult, gold] = await Promise.all([
+    yearsReport(),
+    feesReport(),
     incomeReport(),
     tradesReport(),
     contributionsReport(),
@@ -30,12 +32,14 @@ export async function ReportsStatus() {
     goldReport(),
   ]);
 
-  const failure = [income, trades, contributions, taxResult].find(
+  const failure = [years, fees, income, trades, contributions, taxResult].find(
     (r) => r.status === "unauthorized" || r.status === "rate_limited" || r.status === "unavailable",
   );
 
   // Currencies with no FX rate in any of the report sources.
   const fxMissing = collectFxMissing(
+    years.status === "ok" ? years.data : null,
+    fees.status === "ok" ? fees.data : null,
     income.status === "ok" ? income.data : null,
     trades.status === "ok" ? trades.data : null,
     contributions.status === "ok" ? contributions.data : null,

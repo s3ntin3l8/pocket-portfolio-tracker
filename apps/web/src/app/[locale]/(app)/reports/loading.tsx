@@ -1,17 +1,23 @@
 import { getTranslations } from "next-intl/server";
 import { ReportFrame } from "@/components/reports/frame/report-frame";
-import { ReportCardSkeleton } from "@/components/reports/report-card-skeleton";
-import { ReportsBox } from "@/components/reports/report-card";
+import {
+  HUB_LAST_BOX_CLASS,
+  HubBoxSkeleton,
+  HubGrid,
+  LedgerSkeleton,
+} from "@/components/reports/overview/hub-skeleton";
 
 export default async function Loading() {
   const t = await getTranslations("Reports");
   return (
     <ReportFrame title={t("title")}>
-      <ReportsBox label="">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <ReportCardSkeleton key={i} />
+      <HubGrid label={t("title")}>
+        {Array.from({ length: 7 }).map((_, i) => (
+          // Seven reports; the last (Tax reports) spans its row, as on the page.
+          <HubBoxSkeleton key={i} className={i === 6 ? HUB_LAST_BOX_CLASS : undefined} />
         ))}
-      </ReportsBox>
+      </HubGrid>
+      <LedgerSkeleton />
     </ReportFrame>
   );
 }
