@@ -135,6 +135,11 @@
       "tags": ["check", "audit"]
     },
     {
+      "name": "reports-gold-id",
+      "path": "/id/reports/gold",
+      "tags": ["check", "audit"]
+    },
+    {
       "name": "income",
       "path": "/en/income",
       "tags": ["check", "audit"]
