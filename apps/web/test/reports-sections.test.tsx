@@ -184,8 +184,8 @@ describe("Reports cards", () => {
     expect(messages.Tax.ledger.income).toMatch(/investment income/i);
     expect(messages.Tax.ledger.basis).toMatch(/today's settings/);
     // /trades shows the same all-income series.
-    expect(messages.Trades.dividendsByYear).toMatch(/investment income/i);
-    expect(idMessages.Trades.dividendsByYear).toMatch(/pendapatan investasi/i);
+    expect(messages.Trades.chart.income).toMatch(/investment income/i);
+    expect(idMessages.Trades.chart.income).toMatch(/pendapatan investasi/i);
     // The /trades summary card is a narrower figure (dividends + coupons inside each
     // trade's holding window), so it gets its own name rather than plain "Dividends".
     expect(messages.Trades.totalDividends).toMatch(/while held/i);

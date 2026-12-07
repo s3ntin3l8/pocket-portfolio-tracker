@@ -54,3 +54,10 @@ export const gainLossBarClass = (amount: number | null | undefined): string =>
 
 /** Bar fill of income received: money earned, so green. Its amount text stays ink. */
 export const INCOME_BAR_CLASS = "bg-success";
+
+/**
+ * Bar fill of income received when it is drawn BESIDE realized gains in one chart (Realized
+ * P&L's per-year pairs): the same green, pale with a green outline, so the two kinds of money
+ * earned stay apart while both read as earned.
+ */
+export const INCOME_OUTLINE_BAR_CLASS = "bg-success/30 shadow-[inset_0_0_0_1px_var(--success)]";

@@ -2,6 +2,8 @@
 
 import { useTranslations, useLocale } from "next-intl";
 import { ChevronRight } from "lucide-react";
+import { ReportDetailLink } from "@/components/reports/frame/report-detail";
+import { TRADE_PARAM } from "@/components/trade-detail";
 import type { Trade } from "@portfolio/api-client";
 import {
   TableCell,
@@ -21,12 +23,13 @@ import { InfoTip } from "@/components/ui/tooltip";
 
 export function DesktopRow({
   tr,
+  detailKey,
   currency,
-  onDetail,
 }: {
   tr: Trade;
+  /** This row's id in `?trade=` (`tradeDetailKeys`). */
+  detailKey: string;
   currency: string;
-  onDetail: (tr: Trade) => void;
 }) {
   const t = useTranslations("Trades");
   const locale = useLocale();
@@ -65,14 +68,14 @@ export function DesktopRow({
               {tr.instrument?.displayName ?? tr.instrument?.name ?? tr.instrumentId}
             </div>
           </div>
-          <button
-            type="button"
+          <ReportDetailLink
+            param={TRADE_PARAM}
+            value={detailKey}
             aria-label={t("showTradeDetail")}
-            onClick={() => onDetail(tr)}
             className="ml-auto relative inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-pill text-muted-foreground before:absolute before:-inset-1.5 hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             <ChevronRight className="size-4" aria-hidden />
-          </button>
+          </ReportDetailLink>
         </div>
       </TableCell>
       <TableCell className={cn(TABLE_SUBLABEL, "whitespace-nowrap")}>
