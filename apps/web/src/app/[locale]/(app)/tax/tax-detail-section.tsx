@@ -1,6 +1,9 @@
 import { harvestSummary } from "@portfolio/core";
 import type { TaxYearSummaryEntry, YearLedger } from "@portfolio/api-client";
 import { Link } from "@/i18n/navigation";
+import { ScopeLink } from "@/components/scope-link";
+import { buttonVariants } from "@/components/ui/button";
+import { taxReturnHref } from "@/lib/reports/tax-return";
 import {
   DistributionBox,
   ForecastBox,
@@ -109,6 +112,7 @@ export function TaxHolderDe({
     u.taxRate,
   );
   const tier2Count = (distribution ? 1 : 0) + (hasForecast ? 1 : 0);
+  const currentYear = new Date().getUTCFullYear();
   const sum = summary?.summary;
 
   return (
@@ -124,7 +128,20 @@ export function TaxHolderDe({
               money={moneyCents}
               locale={locale}
               t={t}
-            />
+            >
+              {/* The figures for Anlage KAP (round 7): per person, so only with a person. */}
+              {accountHolderId && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-3">
+                  <ScopeLink
+                    href={taxReturnHref(accountHolderId, entry.year, currentYear)}
+                    className={buttonVariants({ variant: "outline" })}
+                  >
+                    {t("lead.returnLink")}
+                  </ScopeLink>
+                  <span className="text-body-sm text-muted-foreground">{t("lead.returnDesc")}</span>
+                </div>
+              )}
+            </TaxLeadDe>
             <TaxTierHeading title={t("tiers.act.title")} description={t("tiers.act.desc")} />
             <div className={PAIR}>
               {distribution && (
@@ -227,7 +244,14 @@ export function TaxHolderDe({
             />
           </>
         )}
-        {ledger && <TaxByYear className="tab:col-span-2" ledger={ledger} holderName={holderName} />}
+        {ledger && (
+          <TaxByYear
+            className="tab:col-span-2"
+            ledger={ledger}
+            holderName={holderName}
+            returnFor={accountHolderId ? { holderId: accountHolderId, currentYear } : undefined}
+          />
+        )}
       </ReportBreakdowns>
     </>
   );

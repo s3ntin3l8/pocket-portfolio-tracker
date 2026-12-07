@@ -47,4 +47,25 @@ describe("ExportCsvButton", () => {
     expect(button.className).toContain("shrink-0");
     expect(button.className).toContain("md:size-8");
   });
+
+  it("appends trailer lines after the rows, one line each", async () => {
+    let blob: Blob | undefined;
+    URL.createObjectURL = vi.fn((b: Blob) => {
+      blob = b;
+      return "blob:x";
+    }) as typeof URL.createObjectURL;
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ExportCsvButton
+          filename="x.csv"
+          headers={["a"]}
+          rows={[["1"]]}
+          trailer={["# basis: today", "# two\nlines"]}
+          label="Export CSV"
+        />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));
+    expect(await blob!.text()).toBe("a\n1\n# basis: today\n# two lines");
+  });
 });

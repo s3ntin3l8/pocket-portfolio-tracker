@@ -211,6 +211,8 @@ export function ForeignTaxByCountry({
   year,
   holderKey,
   holderName,
+  showBankCredited = true,
+  note,
   className,
 }: {
   foreignTax: TaxYearSummary["foreignTax"];
@@ -218,6 +220,11 @@ export function ForeignTaxByCountry({
   year: number;
   holderKey: string;
   holderName?: string;
+  /** The "already credited by the bank" row; off where the page shows it elsewhere (the
+   *  tax-return figures carry it in their lead list). */
+  showBankCredited?: boolean;
+  /** A line under the countries (the tax-return figures say how the credit was shared out). */
+  note?: React.ReactNode;
   className?: string;
 }) {
   const t = useTranslations("Tax.drill");
@@ -275,14 +282,19 @@ export function ForeignTaxByCountry({
           />
         </>
       )}
+      {note && foreignTax.byCountry.length > 0 && (
+        <p className="text-body-sm text-muted-foreground">{note}</p>
+      )}
       {/* `bankCredited` is always unavailable: no broker's tax components carry it. */}
-      <div className="grid gap-0.5 border-t border-line pt-2.5" data-testid="bank-credited">
-        <div className="flex items-baseline justify-between gap-3">
-          <span className="text-body-sm">{t("bankCredited")}</span>
-          <span className="font-medium">{t("notKnown")}</span>
+      {showBankCredited && (
+        <div className="grid gap-0.5 border-t border-line pt-2.5" data-testid="bank-credited">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="text-body-sm">{t("bankCredited")}</span>
+            <span className="font-medium">{t("notKnown")}</span>
+          </div>
+          <p className="text-body-sm text-muted-foreground">{t("bankCreditedWhy")}</p>
         </div>
-        <p className="text-body-sm text-muted-foreground">{t("bankCreditedWhy")}</p>
-      </div>
+      )}
 
       <ReportDetailOverlay
         param={COUNTRY_PARAM}
