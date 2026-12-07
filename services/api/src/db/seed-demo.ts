@@ -18,6 +18,8 @@ import {
   trConnections,
   screenshotImports,
   documents,
+  loans,
+  transactionSources,
 } from "@portfolio/db";
 import { cashFlow, toDateKey } from "@portfolio/core";
 import type { MarketDataService } from "@portfolio/market-data";
@@ -726,6 +728,9 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     "MSFT",
     "XAUIDR",
     "RDSAHAM",
+    // The gold purchase plans' instruments (one per contract, as the import keys them).
+    "G24:DEMO-0117",
+    "G24:DEMO-0042",
   ];
   for (const symbol of symbols) {
     await db.delete(instruments).where(eq(instruments.symbol, symbol));
@@ -909,6 +914,9 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       {
         symbol: "MSFT",
         market: "US",
+        // The ISIN is what names a dividend's source country (`incomeSourceCountry`), so the
+        // Tax page can list its withholding under US.
+        isin: "US5949181045",
         assetClass: "equity",
         unit: "shares",
         currency: "USD",
@@ -1560,10 +1568,14 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       type: "dividend",
       quantity: "0",
       price: "40.70",
-      perShare: "1.10",
+      perShare: "1.30",
       shares: "37",
       currency: "EUR",
       executedAt: daysAgo(350),
+      // German tax withheld, itemised on its source below (WITHHELD_SOURCES): the Tax page's
+      // "Tax withheld by kind" drill-down (scene `tax-withheld`). `price` stays the net paid; gross 1.30 × 37 = 48.10.
+      id: demoId(SEED_EMAIL, "transaction", "vwce-dividend-withheld"),
+      tax: "7.40",
     },
   );
 
@@ -1654,10 +1666,12 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       type: "dividend",
       quantity: "0",
       price: "8.40",
-      perShare: "0.42",
+      perShare: "0.49",
       shares: "20",
       currency: "CAD",
       executedAt: daysAgo(350),
+      // Tax withheld with no breakdown (no source document): "not itemised" on the Tax page.
+      tax: "1.40",
     },
   );
 
@@ -1822,6 +1836,23 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       currency: "USD",
       executedAt: daysAgo(700),
     },
+    // US dividend with US withholding (Quellensteuer) and the German tax on top, itemised on
+    // its source below (WITHHELD_SOURCES): the Tax page's "Foreign tax by country" (US, by the
+    // ISIN) and its drill-down (scene `tax-country`). Same day as the two taxed TR rows above,
+    // so all three always fall in one tax year. Gross 0.83 × 13 = 10.79; `price` is the net.
+    {
+      id: demoId(SEED_EMAIL, "transaction", "msft-dividend-withheld"),
+      portfolioId: trPortfolio.id,
+      instrumentId: msft.id,
+      type: "dividend",
+      quantity: "0",
+      price: "8.03",
+      tax: "2.76",
+      perShare: "0.83",
+      shares: "13",
+      currency: "USD",
+      executedAt: daysAgo(350),
+    },
     // 2025: Dividend
     {
       portfolioId: trPortfolio.id,
@@ -1912,6 +1943,174 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       executedAt: daysAgo(300),
     },
   );
+
+  // =========================================================================
+  // Pegadaian Gold — two Galeri 24 purchase plans (cicilan, docs/loans.md), written as the
+  // contract import writes them (`writeGoldContracts`: the buy, the drawdown and the admin fee,
+  // each contract on its own instrument) plus the installments the daily job books
+  // (`bookDueInstallments`), so the Gold report has a plan card and a paid-off row (scenes
+  // `reports-gold-plan*`). The open plan: 12 months, installments 1, 2 and 4 booked, 3 skipped,
+  // 5 due after `NOW`. The paid-off plan: 24 months, 10 installments, then the rest of the
+  // principal in one early payoff two weeks after the 10th. Both instruments take the depot's
+  // Antam buyback price, so the report keeps one shared price per gram.
+  //
+  // The schedule hangs off an anchor ten days before `NOW` with its day capped at 28, so adding
+  // months never overflows into the next one (Jan 31 + 1 month) and the anchor month's
+  // installment is always past while the next one is always ahead.
+  //
+  // Known gap (#1459): the boundary walk counts each plan's full purchase as contribution and
+  // ignores the loan legs, while net worth subtracts what is still owed, so the gold depot's
+  // XIRR and "vs net contributed" gain read low while a plan is open. Pre-existing core
+  // behaviour that these plans make visible, not something the seed adds.
+  // =========================================================================
+  const GOLD_PLAN_PRICE = { price: "1520000", previousClose: "1510000" };
+  const planAnchor = daysAgo(10, 0);
+  planAnchor.setUTCDate(Math.min(planAnchor.getUTCDate(), 28));
+  const planMonth = (offset: number): Date => {
+    const d = new Date(planAnchor);
+    d.setUTCMonth(d.getUTCMonth() + offset);
+    return d;
+  };
+  const GOLD_PLANS = [
+    {
+      contractNo: "DEMO-0117",
+      goldName: "Emas Antam 10 gr",
+      grams: "10",
+      purchasePrice: "15000000",
+      downPayment: "3000000",
+      adminFee: "50000",
+      principal: "12000000",
+      tenorMonths: 12,
+      pokok: "1000000",
+      sewaModal: "120000",
+      startOffset: -4,
+      booked: [1, 2, 4],
+      skipped: [3],
+      payoffAfter: null,
+    },
+    {
+      contractNo: "DEMO-0042",
+      goldName: "Emas Antam 5 gr",
+      grams: "5",
+      purchasePrice: "7000000",
+      downPayment: "1000000",
+      adminFee: "25000",
+      principal: "6000000",
+      tenorMonths: 24,
+      pokok: "250000",
+      sewaModal: "60000",
+      startOffset: -20,
+      booked: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      skipped: [],
+      payoffAfter: 10,
+    },
+  ] as const;
+  for (const plan of GOLD_PLANS) {
+    const [inst] = await db
+      .insert(instruments)
+      .values({
+        symbol: `G24:${plan.contractNo}`,
+        market: "ANTAM",
+        assetClass: "gold",
+        unit: "grams",
+        currency: "IDR",
+        name: plan.goldName,
+      })
+      .returning();
+    await db.insert(lastPrices).values({
+      instrumentId: inst!.id,
+      ...GOLD_PLAN_PRICE,
+      currency: "IDR",
+      asOf: NOW,
+    });
+
+    const start = planMonth(plan.startOffset);
+    const principal = new Decimal(plan.principal);
+    const schedule = Array.from({ length: plan.tenorMonths }, (_, i) => {
+      const n = i + 1;
+      return {
+        n,
+        dueDate: toDateKey(planMonth(plan.startOffset + n)),
+        pokok: plan.pokok,
+        sewaModal: plan.sewaModal,
+        angsuran: new Decimal(plan.pokok).add(plan.sewaModal).toFixed(0),
+        sisaPokok: principal.sub(new Decimal(plan.pokok).mul(n)).toFixed(0),
+        ...((plan.skipped as readonly number[]).includes(n) ? { skipped: true } : {}),
+      };
+    });
+    const payoffDate =
+      plan.payoffAfter === null
+        ? null
+        : new Date(planMonth(plan.startOffset + plan.payoffAfter).getTime() + 14 * 86_400_000);
+    const loanId = demoId(SEED_EMAIL, "loan", plan.contractNo);
+    await db.insert(loans).values({
+      id: loanId,
+      portfolioId: goldPortfolio.id,
+      instrumentId: inst!.id,
+      contractNo: plan.contractNo,
+      provider: "GALERI24",
+      purchasePrice: plan.purchasePrice,
+      downPayment: plan.downPayment,
+      adminFee: plan.adminFee,
+      principal: plan.principal,
+      marginTotal: new Decimal(plan.sewaModal).mul(plan.tenorMonths).toFixed(0),
+      tenorMonths: plan.tenorMonths,
+      monthlyInstallment: schedule[0]!.angsuran,
+      startDate: toDateKey(start),
+      schedule,
+      closedAt: payoffDate ? toDateKey(payoffDate) : null,
+      currency: "IDR",
+    });
+
+    const leg = {
+      portfolioId: goldPortfolio.id,
+      quantity: "0",
+      fees: "0",
+      currency: "IDR",
+      source: "pdf" as const,
+      loanId,
+    };
+    txRows.push(
+      {
+        ...leg,
+        instrumentId: inst!.id,
+        type: "buy",
+        quantity: plan.grams,
+        price: new Decimal(plan.purchasePrice).div(plan.grams).toFixed(2),
+        executedAt: start,
+      },
+      {
+        ...leg,
+        instrumentId: null,
+        type: "loan_drawdown",
+        price: plan.principal,
+        executedAt: start,
+      },
+      { ...leg, instrumentId: null, type: "fee", price: plan.adminFee, executedAt: start },
+      ...plan.booked.map((n) => ({
+        ...leg,
+        instrumentId: null,
+        type: "loan_repayment" as const,
+        price: plan.pokok,
+        fees: plan.sewaModal,
+        executedAt: new Date(`${schedule[n - 1]!.dueDate}T00:00:00.000Z`),
+        installmentN: n,
+        externalId: `loan:${loanId}:inst:${n}`,
+      })),
+    );
+    if (payoffDate) {
+      // What `payoffLoan` books: the principal still owed, no installment number.
+      const owed = principal.sub(new Decimal(plan.pokok).mul(plan.booked.length));
+      txRows.push({
+        ...leg,
+        instrumentId: null,
+        type: "loan_repayment",
+        price: owed.toFixed(0),
+        executedAt: new Date(`${toDateKey(payoffDate)}T00:00:00.000Z`),
+        externalId: `loan:${loanId}:payoff`,
+      });
+    }
+  }
 
   // =========================================================================
   // Bibit Reksa Dana (IDR, child holder) — 36-month Sparplan + dividends.
@@ -2325,6 +2524,34 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
 
   await db.insert(transactions).values(txRows);
 
+  // The itemised taxes of the two taxed dividends above, as a broker's dividend statement
+  // carries them (`transaction_sources.tax_components`, read by `loadItemisedTaxes`). Each sums
+  // to its row's `tax`. No stored document: the rows exist for the Tax page's withheld-by-kind
+  // and foreign-tax drill-downs (scenes `tax-withheld`, `tax-country`).
+  const WITHHELD_SOURCES: [string, Record<string, string>][] = [
+    ["vwce-dividend-withheld", { kapitalertragsteuer: "7.01", solidaritaetszuschlag: "0.39" }],
+    [
+      "msft-dividend-withheld",
+      { quellensteuer: "1.62", kapitalertragsteuer: "1.08", solidaritaetszuschlag: "0.06" },
+    ],
+  ];
+  await db.insert(transactionSources).values(
+    WITHHELD_SOURCES.map(([key, taxComponents]) => {
+      const id = demoId(SEED_EMAIL, "transaction", key);
+      const row = txRows.find((r) => r.id === id)!;
+      return {
+        id: demoId(SEED_EMAIL, "transaction-source", key),
+        transactionId: id,
+        sourceType: "pdf" as const,
+        externalId: `demo:${key}`,
+        tax: row.tax,
+        perShare: row.perShare,
+        shares: row.shares,
+        taxComponents,
+      };
+    }),
+  );
+
   await seedDraftImport(db, user.id, trPortfolio.id, vwcePlan[0]!, vwcePlan[1]!);
 
   // --- Last prices (drives live valuation without hitting a market-data provider —
@@ -2484,11 +2711,12 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
   //
   // One scale for all three columns: `netWorth` = V; `marketValue` and `effectiveFlow` =
   // V and F times the securities sleeve's share of today's net worth. In this dataset that
-  // share is exactly 1 for every outside-boundary portfolio (net worth is the securities)
-  // and 0 for the cash-only Tagesgeld (cash inside its boundary, no securities), so TWR,
-  // which reads only the sleeve, ignores the Tagesgeld as the daily job does; no demo
-  // portfolio has a fractional share. TWR's 1 + r_t = (V_t − flow_t) / V_{t−1} then
-  // recovers r_t exactly. Today's flow (none in this dataset) lands on today's row.
+  // share is exactly 1 for every outside-boundary portfolio without a loan (net worth is the
+  // securities), a little above 1 for the gold depot (its open purchase plan is a liability
+  // net worth subtracts), and 0 for the cash-only Tagesgeld (cash inside its boundary, no
+  // securities), so TWR, which reads only the sleeve, ignores the Tagesgeld as the daily job
+  // does. Scaling V and F by the same share keeps TWR's 1 + r_t = (V_t − flow_t) / V_{t−1}
+  // recovering r_t exactly. Today's flow (none in this dataset) lands on today's row.
   //
   // A modelling choice, not the daily job's bookkeeping: outside the boundary a sell,
   // dividend or coupon is money leaving to the investor, so here it leaves the sleeve

@@ -175,6 +175,46 @@
       "tags": ["check", "audit"]
     },
     {
+      "name": "reports-gold-plans",
+      "path": "/en/reports/gold",
+      "tags": ["check", "audit"],
+      "target": "section[aria-labelledby=gold-plans]"
+    },
+    {
+      "name": "reports-gold-plan",
+      "path": "/en/reports/gold?plan=71054d40-8a7b-425f-98ea-a93def1077f7",
+      "tags": ["check", "audit"],
+      "steps": [{ "waitFor": "[data-report-detail=plan]" }]
+    },
+    {
+      "name": "reports-gold-plan-paid-off",
+      "path": "/en/reports/gold?plan=7fd389bf-e15a-4c01-83d8-1b92251f29c9",
+      "tags": ["check", "audit"],
+      "steps": [{ "waitFor": "[data-report-detail=plan]" }],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "reports-gold-payoff",
+      "path": "/en/reports/gold?payoff=71054d40-8a7b-425f-98ea-a93def1077f7",
+      "tags": ["check", "audit"],
+      "steps": [{ "waitFor": "[data-report-detail=payoff]" }],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "reports-gold-undo",
+      "path": "/en/reports/gold?undo=7fd389bf-e15a-4c01-83d8-1b92251f29c9",
+      "tags": ["check", "audit"],
+      "steps": [{ "waitFor": "[data-report-detail=undo]" }],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "reports-gold-two-up",
+      "path": "/en/reports/gold",
+      "tags": ["check", "audit"],
+      "target": "[data-slot=settings-side]",
+      "viewports": ["w768", "w1024"]
+    },
+    {
       "name": "income",
       "path": "/en/income",
       "tags": ["check", "audit"]
@@ -277,6 +317,20 @@
       "tags": ["check", "audit"],
       "target": "section:has-text(\"Tax withheld by kind\")",
       "viewports": ["desktop"]
+    },
+    {
+      "name": "tax-withheld",
+      "serial": true,
+      "path": "/en/tax?year=2025",
+      "tags": ["check", "audit"],
+      "steps": [{ "click": "a[href*='wh='] >> nth=0" }, { "waitFor": "[data-report-detail=wh]" }]
+    },
+    {
+      "name": "tax-country",
+      "serial": true,
+      "path": "/en/tax?year=2025",
+      "tags": ["check", "audit"],
+      "steps": [{ "click": "a[href*='cty='] >> nth=0" }, { "waitFor": "[data-report-detail=cty]" }]
     },
     {
       "name": "tax-by-year",
@@ -1189,6 +1243,14 @@
     "wide": {
       "width": 1600,
       "height": 900
+    },
+    "w768": {
+      "width": 768,
+      "height": 1024
+    },
+    "w1024": {
+      "width": 1024,
+      "height": 768
     }
   }
 }

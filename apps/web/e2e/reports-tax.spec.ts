@@ -52,9 +52,13 @@ test("phones: back to Reports, the lead box first, the overlay full height", asy
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/en/tax?year=2025");
   await expect(page.getByRole("link", { name: "Back to Reports" })).toBeVisible();
-  await page.locator("a[href*='lots=']").first().click();
   const details = page.locator("[data-report-detail=lots]");
-  await expect(details).toBeVisible();
+  // Retried until hydration has attached the link's click handler (a click before that is
+  // swallowed on a slow dev server, as in CI).
+  await expect(async () => {
+    await page.locator("a[href*='lots=']").first().click();
+    await expect(details).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   const box = await details.boundingBox();
   expect(box?.width).toBeGreaterThanOrEqual(389);
   const overflow = await page.evaluate(

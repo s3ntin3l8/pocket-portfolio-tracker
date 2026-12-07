@@ -224,7 +224,13 @@ export function GoldPaidOffRow({ plan, locale }: { plan: GoldPlan; locale: strin
           {formatMoney(Number(plan.paidMargin), plan.currency, locale)}
         </span>
       </span>
-      <span className="col-start-2 row-start-1 justify-self-end tab:col-start-auto">
+      {/* Pinned to its column at every width: an item with only a row pinned (`row-start-1`)
+          is placed before the auto-placed ones, so at `tab:` it took the first, widest column
+          and pushed the title right. */}
+      <span
+        data-slot="paid-off-status"
+        className="col-start-2 row-start-1 justify-self-end tab:col-start-4"
+      >
         <PlanStatus plan={plan} />
       </span>
     </ReportDetailLink>

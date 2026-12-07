@@ -169,6 +169,13 @@ export function ReportDetailOverlay({
           hideClose
           className="flex flex-col gap-0 overflow-hidden p-0"
           data-report-detail={param}
+          // The save toast is mounted outside the panel, but its Undo or Retry acts on what the
+          // panel shows (a Gold plan's skipped installment): pressing it is not "outside".
+          onInteractOutside={(event) => {
+            if (event.target instanceof Element && event.target.closest("[data-slot=save-toast]")) {
+              event.preventDefault();
+            }
+          }}
           {...(desc ? {} : { "aria-describedby": undefined })}
         >
           <div className="flex shrink-0 items-center gap-3 border-b border-line px-4 py-3 md:px-6">
