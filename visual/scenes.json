@@ -220,6 +220,16 @@
       "tags": ["check", "audit"]
     },
     {
+      "name": "reports-year",
+      "path": "/en/reports?year=2025",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-report-detail=year]"
+        }
+      ]
+    },
+    {
       "name": "savings",
       "path": "/en/savings",
       "tags": ["check", "audit"]

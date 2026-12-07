@@ -6,11 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { InboxDocument, YearLedger, YearLedgerRow } from "@portfolio/api-client";
 import { ReportDetailLink } from "@/components/reports/frame/report-detail";
 import { ReportLedger } from "@/components/reports/frame/report-slots";
-import {
-  INCOME_BAR_CLASS,
-  gainLossBarClass,
-  gainLossTextClass,
-} from "@/lib/reports/report-colour";
+import { INCOME_BAR_CLASS, gainLossBarClass, gainLossTextClass } from "@/lib/reports/report-colour";
 import {
   barShare,
   cellNumber,
@@ -129,7 +125,10 @@ export function YearLedgerSection({
           : "bg-foreground";
     return (
       <span aria-hidden className="mt-1.5 hidden h-1 w-full rounded-pill bg-muted desk:flex">
-        <span className={cn("ml-auto h-full rounded-pill", fill)} style={{ width: `${share * 100}%` }} />
+        <span
+          className={cn("ml-auto h-full rounded-pill", fill)}
+          style={{ width: `${share * 100}%` }}
+        />
       </span>
     );
   };
@@ -293,9 +292,7 @@ export function YearLedgerSection({
                   "desk:order-none",
                 )}
               >
-                <span className="desk:sr-only">
-                  {columns.find(([c]) => c === column)?.[1]}{" "}
-                </span>
+                <span className="desk:sr-only">{columns.find(([c]) => c === column)?.[1]} </span>
                 <span className="text-foreground">{value}</span>
               </span>
             ))}
@@ -324,12 +321,7 @@ export function YearLedgerSection({
           {notes.join(" ")}
         </p>
       </ReportLedger>
-      <YearSheet
-        ledger={ledger}
-        documents={documents}
-        depots={depots}
-        currentYear={currentYear}
-      />
+      <YearSheet ledger={ledger} documents={documents} depots={depots} currentYear={currentYear} />
     </>
   );
 }

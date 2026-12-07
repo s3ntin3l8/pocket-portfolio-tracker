@@ -1,0 +1,479 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { NextIntlClientProvider, createTranslator } from "next-intl";
+import type * as React from "react";
+import type { InboxDocument } from "@portfolio/api-client";
+import messages from "../messages/en.json";
+import { row, sampleLedger } from "./overview-fixtures";
+
+// A search-params store that follows the real history, as Next's patched history does.
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
+vi.mock("next/navigation", async (importOriginal) => {
+  const React = await import("react");
+  return {
+    ...(await importOriginal<typeof import("next/navigation")>()),
+    usePathname: () => window.location.pathname,
+    useSearchParams: () => {
+      const search = React.useSyncExternalStore(
+        (cb: () => void) => {
+          listeners.add(cb);
+          return () => listeners.delete(cb);
+        },
+        () => window.location.search,
+      );
+      return new URLSearchParams(search);
+    },
+  };
+});
+vi.mock("@/components/scope-link", () => ({
+  ScopeLink: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+vi.mock("next-intl/server", () => ({
+  getTranslations: async (namespace: string) =>
+    createTranslator({ locale: "en", messages, namespace: namespace as never }),
+}));
+
+const data = vi.hoisted(() => ({
+  incomeReport: vi.fn(),
+  tradesReport: vi.fn(),
+  contributionsReport: vi.fn(),
+  goldReport: vi.fn(),
+  taxReport: vi.fn(),
+  taxRegimeOf: vi.fn(),
+  taxIdDetailReport: vi.fn(),
+  taxDocumentsReport: vi.fn(),
+  documentsScopeReport: vi.fn(),
+  yearsReport: vi.fn(),
+  feesReport: vi.fn(),
+}));
+vi.mock("@/components/reports/reports-data", () => data);
+
+import {
+  CostsBox,
+  DocumentsBox,
+  GoldBox,
+  IncomeBox,
+  SavingsBox,
+  TaxBox,
+  TradesBox,
+} from "../src/components/reports/overview/hub-boxes";
+import { HubExport, HubLedger, HubSubtitle } from "../src/components/reports/overview/hub-ledger";
+import { YearLedgerSection } from "../src/components/reports/overview/year-ledger";
+import { sampleReport, totals } from "./costs-fixtures";
+
+const realPush = window.history.pushState.bind(window.history);
+const realReplace = window.history.replaceState.bind(window.history);
+
+beforeEach(() => {
+  realReplace(null, "", "/en/reports");
+  vi.spyOn(window.history, "pushState").mockImplementation((...args) => {
+    realPush(...args);
+    notify();
+  });
+  vi.spyOn(window.history, "replaceState").mockImplementation((...args) => {
+    realReplace(...args);
+    notify();
+  });
+  window.addEventListener("popstate", notify);
+  for (const fn of Object.values(data)) fn.mockReset();
+  data.taxRegimeOf.mockResolvedValue("DE");
+  data.taxIdDetailReport.mockResolvedValue(null);
+  data.taxDocumentsReport.mockResolvedValue([]);
+  data.documentsScopeReport.mockResolvedValue({ portfolios: [], portfolioIds: null });
+  data.yearsReport.mockResolvedValue({ status: "ok", data: sampleLedger(), portfolios: [] });
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  window.removeEventListener("popstate", notify);
+});
+
+const wrap = (ui: React.ReactNode) =>
+  render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      {ui}
+    </NextIntlClientProvider>,
+  );
+
+const props = { locale: "en", currentYear: 2026 };
+
+const doc = (id: string, portfolioId: string, taxYear: number, source = "upload") =>
+  ({
+    id,
+    portfolioId,
+    taxYear,
+    source,
+    storedAt: `${taxYear + 1}-02-01T00:00:00.000Z`,
+    originalFilename: `${id}.pdf`,
+  }) as unknown as InboxDocument;
+
+describe("Reports overview boxes", () => {
+  it("renders nothing for a box whose source failed or is empty", async () => {
+    data.incomeReport.mockResolvedValue({ status: "unavailable" });
+    data.tradesReport.mockResolvedValue({ status: "ok", data: { trades: [] } });
+    data.contributionsReport.mockResolvedValue({ status: "empty" });
+    data.feesReport.mockResolvedValue({ status: "unavailable" });
+    data.goldReport.mockResolvedValue({ status: "ok", data: { holdings: [], plans: [] } });
+    data.taxReport.mockResolvedValue({ status: "empty" });
+    data.yearsReport.mockResolvedValue({ status: "unavailable" });
+    expect(await IncomeBox(props)).toBeNull();
+    expect(await TradesBox(props)).toBeNull();
+    expect(await SavingsBox(props)).toBeNull();
+    expect(await CostsBox(props)).toBeNull();
+    expect(await GoldBox(props)).toBeNull();
+    expect(await TaxBox(props)).toBeNull();
+  });
+
+  it("Income: received this year, the expected full year, the next payment and an open link", async () => {
+    data.incomeReport.mockResolvedValue({
+      status: "ok",
+      data: {
+        displayCurrency: "EUR",
+        thisYear: "100",
+        lastYear: "100",
+        forecastFullYear: "150",
+        forecastRestOfYear: "50",
+        ttm: "120",
+        upcoming: [
+          {
+            date: "2999-03-01",
+            symbol: "LATER",
+            amount: "1",
+            currency: "USD",
+            status: "projected",
+          },
+          {
+            date: "2999-01-18",
+            symbol: "MSFT",
+            amount: "5.46",
+            currency: "USD",
+            status: "announced",
+          },
+        ],
+      },
+    });
+    wrap(await IncomeBox(props));
+    expect(screen.getByRole("link", { name: "Open Income" })).toHaveAttribute("href", "/income");
+    expect(screen.getByText("€100.00")).toBeInTheDocument();
+    expect(screen.getByText(/€150\.00 expected by 31 Dec/)).toBeInTheDocument();
+    expect(screen.getByText(/MSFT/)).toBeInTheDocument();
+    expect(screen.getByText("about $5.46")).toBeInTheDocument();
+    // Full year (150) against last year's received (100).
+    expect(screen.getByText("+50.00%")).toBeInTheDocument();
+    // The bar: received green, the rest hatched green.
+    const bar = document.querySelector("[data-slot=hub-bar]")!;
+    expect(bar.querySelector("[data-segment=received]")!.className).toContain("bg-success");
+    expect(bar.querySelector("[data-segment=expected]")!.className).toContain("var(--success)");
+  });
+
+  it("Realized P&L: nothing realized this year is a plain zero, the win rate unsigned", async () => {
+    data.tradesReport.mockResolvedValue({
+      status: "ok",
+      data: {
+        displayCurrency: "EUR",
+        trades: [
+          { status: "closed", totalReturn: "120" },
+          { status: "closed", totalReturn: "-20" },
+        ],
+        realizedByYear: [{ year: 2025, amount: "100" }],
+        totalRealized: "100",
+        winRate: 0.5,
+      },
+    });
+    wrap(await TradesBox(props));
+    expect(screen.getByText("€0.00")).toBeInTheDocument();
+    expect(screen.queryByText("+€0.00")).toBeNull();
+    expect(screen.getByText("50.00%")).toBeInTheDocument();
+    expect(screen.getByText("2 closed trades")).toBeInTheDocument();
+    expect(screen.getByText("+€100.00")).toHaveClass("text-success");
+  });
+
+  it("Costs: this year's total by kind, the cost share and the largest kind", async () => {
+    const report = sampleReport();
+    report.byYear = [
+      {
+        year: 2026,
+        ...totals({ order: "4", financing: "6", total: "10" }),
+        traded: { buys: "0", sells: "100", total: "100" },
+        tradingCostShare: "0.04",
+      },
+    ];
+    report.total = totals({ order: "10", financing: "30", total: "40" });
+    data.feesReport.mockResolvedValue({ status: "ok", data: report });
+    wrap(await CostsBox(props));
+    expect(screen.getByRole("link", { name: "Open Costs" })).toHaveAttribute(
+      "href",
+      "/reports/costs",
+    );
+    expect(screen.getByText("€10.00")).toBeInTheDocument();
+    expect(screen.getByText("4.00%")).toBeInTheDocument();
+    expect(screen.getByText(messages.CostsReport.kinds.financing)).toBeInTheDocument();
+    expect(document.querySelector("[data-slot=kind-bar]")).not.toBeNull();
+  });
+
+  it("Savings: the gain names its basis", async () => {
+    data.contributionsReport.mockResolvedValue({
+      status: "ok",
+      data: {
+        displayCurrency: "EUR",
+        netContributed: "100",
+        currentValue: "120",
+        monthlyAverage: "10",
+        simpleGainPct: 0.2,
+        xirr: 0.05,
+        series: [{ month: "2021-01", contributed: "100" }],
+        dailySeries: [{ date: "2021-01-05", contributed: "100" }],
+      },
+      valueHistory: [
+        { date: "2021-01-05", netWorth: "100" },
+        { date: "2021-06-01", netWorth: "120" },
+      ],
+    });
+    wrap(await SavingsBox(props));
+    expect(screen.getByText("+€20.00")).toHaveClass("text-success");
+    expect(screen.getByText(messages.Gain.basisContributed, { exact: false })).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: messages.Reports.savings.chartLabel }),
+    ).toBeInTheDocument();
+  });
+
+  it("Tax (DE): the year ledger's estimate leads, then each person's allowance", async () => {
+    data.taxReport.mockResolvedValue({
+      status: "ok",
+      holders: [
+        {
+          holder: { id: "h1", name: "Person A" },
+          currency: "EUR",
+          allowanceUsage: {
+            allowanceAnnual: "1000",
+            usedYtd: "1000",
+            taxableExcess: "200",
+            estimatedTax: "52.75",
+          },
+        },
+      ],
+    });
+    wrap(await TaxBox(props));
+    expect(screen.getByRole("heading", { name: "Tax · 2026" })).toBeInTheDocument();
+    // The lead is the ledger's own figure for 2026 (fixture: 0.00), never a sum in the browser.
+    expect(screen.getByText("€0.00")).toBeInTheDocument();
+    expect(screen.getByText("Person A")).toBeInTheDocument();
+    expect(screen.getByText("€52.75")).toBeInTheDocument();
+    expect(
+      screen.getByText(/€1,000\.00 of €1,000\.00 allowance used · exceeded/),
+    ).toBeInTheDocument();
+  });
+
+  it("Tax: no estimate says why", async () => {
+    const ledger = sampleLedger();
+    ledger.years[2] = row(2026, {
+      ytd: true,
+      tax: {
+        estimated: null,
+        allowanceUsed: null,
+        unavailable: "no_tax_allowance",
+        partial: false,
+      },
+    });
+    data.yearsReport.mockResolvedValue({ status: "ok", data: ledger, portfolios: [] });
+    data.taxReport.mockResolvedValue({ status: "ok", holders: [] });
+    wrap(await TaxBox(props));
+    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getByText(messages.Reports.tax.leadUnavailable)).toBeInTheDocument();
+  });
+
+  it("Tax (ID): withheld against what each person pays themselves", async () => {
+    data.taxRegimeOf.mockResolvedValue("ID");
+    data.taxReport.mockResolvedValue({
+      status: "ok",
+      holders: [{ holder: { id: "h1", name: "Person A" }, currency: "IDR" }],
+    });
+    data.taxIdDetailReport.mockResolvedValue(
+      new Map([
+        [
+          "h1",
+          {
+            indonesianFinalTax: {
+              estimatedTax: "1000",
+              taxWithheldAtSource: "600",
+              taxToSelfPay: "400",
+            },
+          },
+        ],
+      ]),
+    );
+    wrap(await TaxBox(props));
+    expect(screen.getByText(messages.Reports.tax.leadId)).toBeInTheDocument();
+    expect(screen.getByText(/withheld · .* to pay yourself/)).toBeInTheDocument();
+  });
+
+  it("Gold: buyback value, gain against cost, what is still owed", async () => {
+    data.goldReport.mockResolvedValue({
+      status: "ok",
+      data: {
+        displayCurrency: "EUR",
+        holdings: [{}],
+        plans: [{ completed: false }],
+        totals: {
+          value: "3000",
+          unrealized: "500",
+          measuredCost: "2500",
+          grams: "40",
+          outstandingByCurrency: { IDR: "1000000" },
+        },
+      },
+    });
+    wrap(await GoldBox(props));
+    expect(screen.getByText("€3,000.00")).toBeInTheDocument();
+    expect(screen.getByText("+€500.00")).toHaveClass("text-success");
+    expect(screen.getByText(messages.Gain.basisCost)).toBeInTheDocument();
+    expect(screen.getByText("1 open plan")).toBeInTheDocument();
+  });
+
+  it("Tax reports: the latest year's coverage, and Upload goes to the first missing depot", async () => {
+    data.documentsScopeReport.mockResolvedValue({
+      portfolios: [
+        { id: "p1", name: "Broker One" },
+        { id: "p2", name: "Broker Two" },
+      ],
+      portfolioIds: null,
+    });
+    data.taxDocumentsReport.mockResolvedValue([
+      doc("d1", "p1", 2025, "pytr"),
+      doc("d2", "p2", 2024),
+    ]);
+    wrap(await DocumentsBox(props));
+    expect(screen.getByText("2025: 1 of 2 depots in")).toBeInTheDocument();
+    expect(screen.getByText(/1 from TR, 1 uploaded/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Upload/ }).getAttribute("href")).toContain(
+      "/reports/documents?upload=",
+    );
+    expect(screen.getByRole("link", { name: "Open Documents" })).toHaveAttribute(
+      "href",
+      "/reports/documents",
+    );
+  });
+});
+
+describe("Reports overview header", () => {
+  it("states the years and currency the ledger covers, and exports it", async () => {
+    wrap(<>{await HubSubtitle()}</>);
+    expect(screen.getByText("2024 to 2026, EUR")).toBeInTheDocument();
+    wrap(await HubExport());
+    expect(screen.getByRole("button", { name: /Export CSV/ })).toBeInTheDocument();
+  });
+
+  it("says nothing when the ledger did not load", async () => {
+    data.yearsReport.mockResolvedValue({ status: "unavailable" });
+    expect(await HubSubtitle()).toBeNull();
+    expect(await HubExport()).toBeNull();
+    expect(await HubLedger({ currentYear: 2026 })).toBeNull();
+  });
+
+  it("shows the empty state for a ledger with no years", async () => {
+    data.yearsReport.mockResolvedValue({
+      status: "ok",
+      data: { ...sampleLedger(), years: [] },
+      portfolios: [],
+    });
+    wrap(await HubLedger({ currentYear: 2026 }));
+    expect(screen.getByText(messages.Reports.ledger.empty)).toBeInTheDocument();
+  });
+});
+
+function Ledger({ documents = [] as InboxDocument[] }) {
+  return (
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <YearLedgerSection
+        ledger={sampleLedger()}
+        documents={documents}
+        depots={[
+          { id: "p1", name: "Broker One" },
+          { id: "p2", name: "Broker Two" },
+        ]}
+        currentYear={2026}
+      />
+    </NextIntlClientProvider>
+  );
+}
+
+describe("Money by year", () => {
+  it("lists the years newest first, the current one marked YTD, then a total row", () => {
+    render(<Ledger />);
+    const rows = [...document.querySelectorAll("[data-year-row]")].map((r) =>
+      r.getAttribute("data-year-row"),
+    );
+    expect(rows).toEqual(["2026", "2025", "2024"]);
+    const ytd = document.querySelector("[data-year-row='2026']") as HTMLElement;
+    expect(within(ytd).getByText("YTD")).toBeInTheDocument();
+    const total = document.querySelector("[data-slot=year-ledger-total]") as HTMLElement;
+    expect(within(total).getByText("€600.00")).toBeInTheDocument();
+    expect(within(total).getByText("+€230.00")).toHaveClass("text-success");
+    expect(within(total).getByText("€950.00")).toBeInTheDocument();
+  });
+
+  it("tones realized gains and losses, marks a partial estimate and says the basis", () => {
+    render(<Ledger />);
+    const y2025 = document.querySelector("[data-year-row='2025']") as HTMLElement;
+    expect(within(y2025).getByText("+€250.00")).toHaveClass("text-success");
+    expect(within(y2025).getByTitle(messages.Reports.ledger.partialMark)).toBeInTheDocument();
+    const y2026 = document.querySelector("[data-year-row='2026']") as HTMLElement;
+    expect(within(y2026).getByText(/€20\.00/)).toHaveClass("text-destructive");
+    const note = document.querySelector("[data-slot=year-ledger-note]")!.textContent!;
+    expect(note).toContain("German tax module");
+    expect(note).toContain(messages.Reports.ledger.notePartial);
+  });
+
+  it("opens a year in the sheet: each line links into its report for that year", async () => {
+    render(<Ledger documents={[doc("d1", "p1", 2025, "pytr")]} />);
+    fireEvent.click(document.querySelector("[data-year-row='2025']")!);
+    expect(window.location.search).toBe("?year=2025");
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText("2025")).toBeInTheDocument();
+    // The start is the year before's year-end value.
+    expect(within(sheet).getByText(/from €1,100\.00 at the start of 2025/)).toBeInTheDocument();
+    const href = (key: string) =>
+      sheet.querySelector(`[data-sheet-line=${key}]`)!.getAttribute("href");
+    expect(href("income")).toBe("/income?year=2025");
+    expect(href("realized")).toBe("/trades?year=2025");
+    expect(href("costs")).toBe("/reports/costs?year=2025");
+    expect(href("tax")).toBe("/tax?year=2025");
+    expect(within(sheet).getByText(/€30\.00 of it cash interest/)).toBeInTheDocument();
+    expect(within(sheet).getByText(/€1,000\.00 of the allowance used/)).toBeInTheDocument();
+    expect(within(sheet).getByText(/Order fees €2\.50 · Account fees €5\.00/)).toBeInTheDocument();
+    expect(within(sheet).getByText(/5\.00%/)).toHaveClass("text-destructive");
+    // The year's tax reports: the one in, and the depot still missing one.
+    expect(within(sheet).getByText("1 of 2 depots")).toBeInTheDocument();
+    expect(within(sheet).getByText("Broker Two").closest("a")!.getAttribute("href")).toContain(
+      "upload=",
+    );
+    expect(within(sheet).getByRole("button", { name: /Export 2025/ })).toBeInTheDocument();
+  });
+
+  it("says this year's reports come after the year ends", async () => {
+    realReplace(null, "", "/en/reports?year=2026");
+    render(<Ledger />);
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getByText("2026 · year to date")).toBeInTheDocument();
+    expect(within(sheet).getByText(/after the year ends/)).toBeInTheDocument();
+    expect(within(sheet).getByText(messages.Reports.sheet.valueToday)).toBeInTheDocument();
+  });
+
+  it("leaves the sheet closed for a year the ledger does not hold", () => {
+    realReplace(null, "", "/en/reports?year=1999");
+    render(<Ledger />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("Done closes the sheet", async () => {
+    realReplace(null, "", "/en/reports?year=2024");
+    render(<Ledger />);
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.click(within(sheet).getByRole("button", { name: "Done" }));
+    expect(window.location.search).toBe("");
+  });
+});

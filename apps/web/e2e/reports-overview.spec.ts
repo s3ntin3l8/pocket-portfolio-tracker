@@ -1,0 +1,52 @@
+import { expect, test } from "@playwright/test";
+
+/**
+ * The Reports overview against the demo data: a box per report, the year ledger "Money by year",
+ * a year row opening the year sheet (`?year=`, Back closes it), a sheet line linking into its
+ * report for that year, and on phones the overview as the Reports menu (a box is one link) with
+ * no sideways scroll.
+ */
+
+test("open a year, close it with Back, follow a line into Costs", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/reports");
+  await expect(page.getByRole("heading", { name: "Reports", level: 1 })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Reports" });
+  await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "Open Costs" })).toBeVisible();
+
+  const ledger = page.locator("[data-slot=year-ledger]");
+  const first = ledger.locator("[data-year-row]").nth(1);
+  await expect(first).toBeVisible();
+  const year = await first.getAttribute("data-year-row");
+  await first.click();
+  await expect(page).toHaveURL(new RegExp(`[?&]year=${year}`));
+  const sheet = page.locator("[data-report-detail=year]");
+  await expect(sheet).toBeVisible();
+  await expect(sheet.locator(`[data-year-sheet='${year}']`)).toBeVisible();
+  await page.goBack();
+  await expect(sheet).toBeHidden();
+  await expect(page).not.toHaveURL(/year=/);
+
+  await first.click();
+  await sheet.locator("[data-sheet-line=costs]").click();
+  await expect(page).toHaveURL(new RegExp(`/en/reports/costs\\?(.*&)?year=${year}`));
+  await expect(page.getByRole("heading", { name: "Costs", level: 1 })).toBeVisible();
+});
+
+test("phones: the overview is the menu, a box is one link", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/en/reports");
+  await expect(page.getByRole("navigation", { name: "Reports" })).toBeHidden();
+  await expect(page.getByRole("link", { name: "Back to Reports" })).toHaveCount(0);
+  await expect(page.locator("[data-slot=year-ledger]")).toBeVisible();
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+  // Tap the box away from its open button: the stretched link takes it to the report.
+  const income = page.locator("section", { has: page.getByRole("link", { name: "Open Income" }) });
+  const box = (await income.boundingBox())!;
+  await page.mouse.click(box.x + 40, box.y + box.height - 20);
+  await expect(page).toHaveURL(/\/en\/income/);
+});

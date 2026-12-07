@@ -1,6 +1,10 @@
 import { getTranslations } from "next-intl/server";
 import { ReportFrame } from "@/components/reports/frame/report-frame";
-import { HubBoxSkeleton, HubGrid, LedgerSkeleton } from "@/components/reports/overview/hub-skeleton";
+import {
+  HubBoxSkeleton,
+  HubGrid,
+  LedgerSkeleton,
+} from "@/components/reports/overview/hub-skeleton";
 
 export default async function Loading() {
   const t = await getTranslations("Reports");

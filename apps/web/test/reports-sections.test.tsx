@@ -108,7 +108,6 @@ describe("Reports cards", () => {
     expect(messages.Savings.totalReturn).toMatch(/gross contributed/i);
     expect(idMessages.Savings.totalReturn).toMatch(/setoran kotor/i);
   });
-
 });
 
 describe("ReportsStatus", () => {

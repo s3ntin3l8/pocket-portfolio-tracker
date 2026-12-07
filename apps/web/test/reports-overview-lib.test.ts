@@ -16,7 +16,12 @@ import { fees, row, sampleLedger } from "./overview-fixtures";
 describe("reports overview helpers", () => {
   it("reads each column from its own field, null where nothing was measured", () => {
     const r = row(2024, {
-      tax: { estimated: null, allowanceUsed: null, unavailable: "no_tax_allowance", partial: false },
+      tax: {
+        estimated: null,
+        allowanceUsed: null,
+        unavailable: "no_tax_allowance",
+        partial: false,
+      },
       netWorthYearEnd: null,
     });
     expect(cellNumber(r, "netContributed")).toBe(1000);

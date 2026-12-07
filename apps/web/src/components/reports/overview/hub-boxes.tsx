@@ -26,7 +26,13 @@ import {
   gainLossTextClass,
   neutralStepStyle,
 } from "@/lib/reports/report-colour";
-import { cn, formatMoney, formatPercent, formatPercentUnsigned, formatSignedMoney } from "@/lib/utils";
+import {
+  cn,
+  formatMoney,
+  formatPercent,
+  formatPercentUnsigned,
+  formatSignedMoney,
+} from "@/lib/utils";
 import { HubBar, INCOME_PROJECTION_CLASS, TAX_EXCESS_CLASS } from "./hub-bar";
 import { HubEntry, Raised } from "./hub-entry";
 import { SavingsMiniChart } from "./savings-mini-chart";
@@ -52,18 +58,22 @@ const n = (v: string | null | undefined): number => {
 function shortDate(date: string, locale: string): string {
   const d = new Date(`${date}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return date;
-  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(
-    d,
-  );
+  return new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  }).format(d);
 }
 
 /** "Jan 2021" in the page's language. */
 function monthYear(month: string, locale: string): string {
   const d = new Date(`${month}-01T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return month;
-  return new Intl.DateTimeFormat(locale, { month: "short", year: "numeric", timeZone: "UTC" }).format(
-    d,
-  );
+  return new Intl.DateTimeFormat(locale, {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(d);
 }
 
 export async function IncomeBox({ locale, currentYear }: BoxProps) {
@@ -260,7 +270,11 @@ export async function SavingsBox({ locale }: BoxProps) {
   const firstMonth = s.series[0]?.month ?? null;
 
   const facts: KvRow[] = [
-    { key: "monthly", label: t("savings.monthly"), value: formatMoney(n(s.monthlyAverage), currency, locale) },
+    {
+      key: "monthly",
+      label: t("savings.monthly"),
+      value: formatMoney(n(s.monthlyAverage), currency, locale),
+    },
   ];
   if (s.xirr !== null) {
     facts.push({
@@ -534,10 +548,7 @@ export async function DocumentsBox({ currentYear }: BoxProps) {
                     depot: d.name,
                     state: d.in ? t("documents.dotIn") : t("documents.dotMissing"),
                   })}
-                  className={cn(
-                    "h-2 w-5 rounded-xs",
-                    d.in ? "bg-foreground" : TAX_EXCESS_CLASS,
-                  )}
+                  className={cn("h-2 w-5 rounded-xs", d.in ? "bg-foreground" : TAX_EXCESS_CLASS)}
                 >
                   <span className="sr-only">
                     {t("documents.coverageDot", {

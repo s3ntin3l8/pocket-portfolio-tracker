@@ -264,9 +264,7 @@ export function YearSheet({
                   >
                     <span className="grid min-w-0">
                       <span className="text-body">{l.label}</span>
-                      {l.sub && (
-                        <span className="text-body-sm text-muted-foreground">{l.sub}</span>
-                      )}
+                      {l.sub && <span className="text-body-sm text-muted-foreground">{l.sub}</span>}
                     </span>
                     <span className="tabular whitespace-nowrap text-body font-medium">
                       {l.value}

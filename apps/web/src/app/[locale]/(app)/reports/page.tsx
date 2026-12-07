@@ -13,7 +13,11 @@ import {
   TradesBox,
 } from "@/components/reports/overview/hub-boxes";
 import { HubExport, HubLedger, HubSubtitle } from "@/components/reports/overview/hub-ledger";
-import { HubBoxSkeleton, HubGrid, LedgerSkeleton } from "@/components/reports/overview/hub-skeleton";
+import {
+  HubBoxSkeleton,
+  HubGrid,
+  LedgerSkeleton,
+} from "@/components/reports/overview/hub-skeleton";
 
 /**
  * Reports › Overview (`/reports`, STRUCTURE-reports rounds 6/7): a box per report carrying its
@@ -36,9 +40,7 @@ export default async function ReportsPage({ params }: { params: Promise<{ locale
 
   startReportsLoads();
 
-  const box = (node: React.ReactNode) => (
-    <Suspense fallback={<HubBoxSkeleton />}>{node}</Suspense>
-  );
+  const box = (node: React.ReactNode) => <Suspense fallback={<HubBoxSkeleton />}>{node}</Suspense>;
   const props = { locale, currentYear };
 
   return (

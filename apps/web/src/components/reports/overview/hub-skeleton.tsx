@@ -17,7 +17,10 @@ export function HubGrid({ label, children }: { label: string; children: React.Re
 /** A report box's footprint while it loads (the Suspense fallback and loading.tsx). */
 export function HubBoxSkeleton() {
   return (
-    <div aria-hidden className="grid content-start gap-3 rounded-box bg-card p-3.5 tab:p-[1.125rem]">
+    <div
+      aria-hidden
+      className="grid content-start gap-3 rounded-box bg-card p-3.5 tab:p-[1.125rem]"
+    >
       <div className="flex items-center justify-between">
         <Skeleton className="h-4 w-24" />
         <Skeleton className="size-hit rounded-pill" />

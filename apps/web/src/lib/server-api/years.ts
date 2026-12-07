@@ -14,11 +14,10 @@ import {
  */
 
 export type YearLedgerView =
-  | { status: "ok"; data: YearLedger; portfolios: Portfolio[] }
-  | { status: "empty" }
-  | DataFailure;
+  { status: "ok"; data: YearLedger; portfolios: Portfolio[] } | { status: "empty" } | DataFailure;
 
-export type FeesOverviewView = { status: "ok"; data: FeesReport } | { status: "empty" } | DataFailure;
+export type FeesOverviewView =
+  { status: "ok"; data: FeesReport } | { status: "empty" } | DataFailure;
 
 async function scope() {
   const portfolios = await listPortfoliosCached();
