@@ -54,6 +54,7 @@ const TAB_ROUTE: Record<string, string> = {
 const REPORT_CARD_PAGE: Record<string, string> = {
   income: "Income",
   trades: "Trades",
+  costs: "CostsReport",
   savings: "Savings",
   tax: "Tax",
   gold: "GoldReport",

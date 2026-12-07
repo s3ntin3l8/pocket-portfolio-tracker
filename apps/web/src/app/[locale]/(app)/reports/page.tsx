@@ -1,57 +1,77 @@
 import { Suspense } from "react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { ReportFrame } from "@/components/reports/frame/report-frame";
-import { ReportCardSkeleton } from "@/components/reports/report-card-skeleton";
-import { ReportsBox } from "@/components/reports/report-card";
-import {
-  IncomeCard,
-  TradesCard,
-  SavingsCard,
-  TaxCard,
-  GoldCard,
-  DocumentsCard,
-} from "@/components/reports/reports-cards";
 import { ReportsStatus } from "@/components/reports/reports-status";
 import { startReportsLoads } from "@/components/reports/reports-data";
+import {
+  CostsBox,
+  DocumentsBox,
+  GoldBox,
+  IncomeBox,
+  SavingsBox,
+  TaxBox,
+  TradesBox,
+} from "@/components/reports/overview/hub-boxes";
+import { HubExport, HubLedger, HubSubtitle } from "@/components/reports/overview/hub-ledger";
+import { HubBoxSkeleton, HubGrid, LedgerSkeleton } from "@/components/reports/overview/hub-skeleton";
 
 /**
- * Reports hub: one box with a row per report (no sketch; a statement list rather than a row of
- * identical cards, DESIGN.md). The heading paints immediately; every row is its own async server component
- * behind its own `<Suspense>`, so a slow endpoint (tax, trades) no longer holds back the
- * rest. All loaders are started up-front (request-cached, see reports-data) so the cards
- * overlap rather than waterfall. A card with no data renders nothing once it resolves.
+ * Reports › Overview (`/reports`, STRUCTURE-reports rounds 6/7): a box per report carrying its
+ * real figure (Income, Realized P&L, Costs, Savings, Tax, Gold, Tax reports), then the year
+ * ledger "Money by year" (`GET /networth/years`), whose rows open the year sheet (`?year=`).
  *
- * The cards follow the SELECTED scope, exactly like the neighbouring pages: every loader in
- * `reports-data.ts` resolves the scope itself (`getSelectedPortfolioId()` → the portfolio
- * endpoint, `resolveHolderScope()` → the holder endpoint, neither → the all-portfolio one).
- * So the page states no scope of its own — the shell's `PortfolioSwitcher` is the scope
- * control here, and a hard-coded scope line would be false for every scoped page.
+ * On phones this page is the Reports menu: no pill row, and each box is one link to its report.
+ *
+ * Every box and the ledger is its own async server component behind its own <Suspense>, so a
+ * slow endpoint holds back only its own box. All loaders start up front (request-cached, see
+ * reports-data) so they overlap. Everything follows the SELECTED scope (the scope picker states
+ * it), so the page claims no scope of its own.
  */
 export default async function ReportsPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("Reports");
+  // Today's year, read once on the server so every box and the sheet agree on "this year".
+  const currentYear = new Date().getUTCFullYear();
 
   startReportsLoads();
 
-  const card = (node: React.ReactNode) => (
-    <Suspense fallback={<ReportCardSkeleton />}>{node}</Suspense>
+  const box = (node: React.ReactNode) => (
+    <Suspense fallback={<HubBoxSkeleton />}>{node}</Suspense>
   );
+  const props = { locale, currentYear };
 
   return (
-    <ReportFrame title={t("title")}>
+    <ReportFrame
+      title={t("title")}
+      subtitle={
+        <Suspense fallback={null}>
+          <HubSubtitle />
+        </Suspense>
+      }
+      actions={
+        <Suspense fallback={null}>
+          <HubExport />
+        </Suspense>
+      }
+    >
       <Suspense fallback={null}>
         <ReportsStatus />
       </Suspense>
 
-      <ReportsBox label={t("title")}>
-        {card(<IncomeCard locale={locale} />)}
-        {card(<TradesCard locale={locale} />)}
-        {card(<SavingsCard locale={locale} />)}
-        {card(<TaxCard locale={locale} />)}
-        {card(<GoldCard locale={locale} />)}
-        {card(<DocumentsCard />)}
-      </ReportsBox>
+      <HubGrid label={t("title")}>
+        {box(<IncomeBox {...props} />)}
+        {box(<TradesBox {...props} />)}
+        {box(<CostsBox {...props} />)}
+        {box(<SavingsBox {...props} />)}
+        {box(<TaxBox {...props} />)}
+        {box(<GoldBox {...props} />)}
+        {box(<DocumentsBox {...props} />)}
+      </HubGrid>
+
+      <Suspense fallback={<LedgerSkeleton />}>
+        <HubLedger currentYear={currentYear} />
+      </Suspense>
     </ReportFrame>
   );
 }
