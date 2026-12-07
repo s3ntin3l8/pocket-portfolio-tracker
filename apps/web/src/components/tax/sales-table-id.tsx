@@ -1,15 +1,18 @@
 "use client";
 
-import { Fragment } from "react";
 import { useTranslations } from "next-intl";
-import { ID_SALES_TAX_RATE } from "@portfolio/core";
 import type { IdDisposalTax } from "@portfolio/core";
 import type { TaxDisposalLot } from "@/lib/server-api";
 import { formatMoney } from "@/lib/utils";
 import { useTableSort, type ColDef } from "@/lib/table-sort";
-import { onActivateKey } from "@/lib/a11y";
-import { useExpandedRows } from "./use-expanded-rows";
-import { DisposalCell, LotRow } from "./disposal-cells";
+import {
+  DisposalLinkCell,
+  saleRowClass,
+  LotsOverlay,
+  RowChevron,
+  lotsValue,
+  type DisposalSummary,
+} from "./disposal-cells";
 import type { TaxTranslator } from "./tax-cards";
 import {
   TaxBody,
@@ -31,11 +34,22 @@ const ID_SALES_COLS: ColDef<IdDisposalTax>[] = [
   { key: "tax", get: (r) => Number(r.tax), type: "numeric" },
 ];
 
-/** "Share sales · 0.1% final" disposal table — the Indonesian counterpart to
- *  `DisposalTable`, same aggregate-row + collapsible-lot-detail treatment. Each
- *  lot's tax share is computed client-side (proceeds × 0.1%, the same flat rate
- *  `indonesianFinalTax` applies to the aggregate) since the core computation only
- *  prices the aggregate row, not individual lots. */
+type SaleRow = DisposalSummary & { proceeds: string; tax: string };
+
+const toSale = (r: IdDisposalTax): SaleRow => ({
+  symbol: r.symbol,
+  when: r.when,
+  instrumentId: r.instrumentId ?? null,
+  quantity: r.quantity ?? "0",
+  avgBuyPrice: r.avgBuyPrice ?? "0",
+  sellPrice: r.sellPrice ?? "0",
+  lots: (r.lots ?? []) as TaxDisposalLot[],
+  proceeds: r.proceeds,
+  tax: r.tax,
+});
+
+/** "Share sales · 0.1% final" (Indonesian regime): one row per sale with its proceeds and the
+ *  API's final tax. A row opens its FIFO lots in the details overlay (`?lots=`). */
 export function IdSalesTable({
   rows,
   totalProceeds,
@@ -43,6 +57,9 @@ export function IdSalesTable({
   currency,
   locale,
   year,
+  holderKey,
+  holderName,
+  tone,
   className,
 }: {
   rows: IdDisposalTax[];
@@ -51,19 +68,23 @@ export function IdSalesTable({
   currency: string;
   locale: string;
   year: number;
+  holderKey: string;
+  holderName?: string;
+  /** `side`: the quiet secondary box (the Evidence tier). */
+  tone?: "main" | "side";
   className?: string;
 }) {
   const t = useTranslations("Tax") as unknown as TaxTranslator;
   const money = (n: string | number) => formatMoney(Number(n), currency, locale);
-  const { expanded, toggle } = useExpandedRows();
   const sort = useTableSort<IdDisposalTax>(ID_SALES_COLS);
-  const salesRate = Number(ID_SALES_TAX_RATE);
+  const sales = rows.map(toSale);
   return (
-    <TaxBox title={t("id.sales.title")} className={className}>
+    <TaxBox title={t("id.sales.title")} className={className} tone={tone}>
+      <p className="-mt-1.5 text-body-sm text-muted-foreground">{t("id.sales.subtitle")}</p>
       {rows.length === 0 ? (
         <TaxEmpty>{t("id.sales.empty", { year })}</TaxEmpty>
       ) : (
-        <TaxTable caption={t("id.sales.title")} widths={[undefined, "10rem", "8rem"]}>
+        <TaxTable caption={t("id.sales.title")} widths={[undefined, "10rem", "9rem"]}>
           <TaxHead>
             <TaxTh colKey="disposal" sort={sort}>
               {t("id.sales.disposal")}
@@ -76,54 +97,25 @@ export function IdSalesTable({
             </TaxTh>
           </TaxHead>
           <TaxBody>
-            {sort.sort(rows).map((r) => {
-              const key = `${r.instrumentId ?? r.symbol}:${r.when}`;
-              const lots = r.lots ?? [];
-              const hasLots = lots.length > 1;
-              const isOpen = expanded.has(key);
+            {sort.sort(rows).map((raw) => {
+              const r = toSale(raw);
               return (
-                <Fragment key={key}>
-                  <TaxRow
-                    className={hasLots ? "cursor-pointer hover:bg-muted/50" : undefined}
-                    tabIndex={hasLots ? 0 : undefined}
-                    aria-expanded={hasLots ? isOpen : undefined}
-                    onClick={hasLots ? () => toggle(key) : undefined}
-                    onKeyDown={hasLots ? onActivateKey(() => toggle(key)) : undefined}
-                  >
-                    <DisposalCell
-                      row={{
-                        symbol: r.symbol,
-                        when: r.when,
-                        instrumentId: r.instrumentId ?? null,
-                        proceeds: r.proceeds,
-                        gain: "0",
-                        tfRate: "0",
-                        gainAdjusted: "0",
-                        quantity: r.quantity ?? "0",
-                        avgBuyPrice: r.avgBuyPrice ?? "0",
-                        sellPrice: r.sellPrice ?? "0",
-                        lots: lots as TaxDisposalLot[],
-                      }}
-                      money={money}
-                      t={t}
-                      isOpen={isOpen}
-                    />
-                    <TaxCell numeric label={t("id.sales.proceeds")}>
-                      {money(r.proceeds)}
-                    </TaxCell>
-                    <TaxMainCell>{money(r.tax)}</TaxMainCell>
-                  </TaxRow>
-                  {isOpen &&
-                    lots.map((lot, li) => (
-                      <LotRow
-                        key={`${key}:lot:${li}`}
-                        lot={lot as TaxDisposalLot}
-                        money={money}
-                        proceedsLabel={t("id.sales.proceeds")}
-                        secondaryValue={money((Number(lot.proceeds) * salesRate).toFixed(2))}
-                      />
-                    ))}
-                </Fragment>
+                <TaxRow key={lotsValue(holderKey, r)} className={saleRowClass(r.lots)}>
+                  <DisposalLinkCell
+                    row={r}
+                    value={lotsValue(holderKey, r)}
+                    money={money}
+                    locale={locale}
+                    t={t}
+                  />
+                  <TaxCell numeric label={t("id.sales.proceeds")}>
+                    {money(r.proceeds)}
+                  </TaxCell>
+                  <TaxMainCell>
+                    {money(r.tax)}
+                    {r.lots.length > 0 && <RowChevron />}
+                  </TaxMainCell>
+                </TaxRow>
               );
             })}
           </TaxBody>
@@ -138,6 +130,18 @@ export function IdSalesTable({
           </TaxFoot>
         </TaxTable>
       )}
+      <LotsOverlay
+        holderKey={holderKey}
+        rows={sales}
+        holderName={holderName}
+        money={money}
+        locale={locale}
+        lead={(r) => ({ label: t("id.sales.tax"), value: money(r.tax) })}
+        facts={(r) => [
+          { label: t("id.sales.proceeds"), value: money(r.proceeds) },
+          { label: t("lots.quantity"), value: r.quantity },
+        ]}
+      />
     </TaxBox>
   );
 }

@@ -253,27 +253,41 @@
       "tags": ["check", "audit"],
       "steps": [
         {
-          "click": "tr[aria-expanded=false] >> nth=0"
+          "click": "a[href*='lots='] >> nth=0"
         },
         {
-          "waitFor": "tr[aria-expanded=true]"
+          "waitFor": "[data-report-detail=lots]"
         }
-      ],
-      "target": "section:has-text(\"Realized gains · Abgeltungsteuer\")"
+      ]
+    },
+    {
+      "name": "tax-evidence",
+      "serial": true,
+      "path": "/en/tax?year=2025",
+      "tags": ["check", "audit"],
+      "target": "section:has-text(\"Tax withheld by kind\")",
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "tax-by-year",
+      "serial": true,
+      "path": "/en/tax",
+      "tags": ["check", "audit"],
+      "target": "section:has(h2:text-is(\"By year\"))"
     },
     {
       "name": "tax-fsa-depots",
       "serial": true,
       "path": "/en/tax",
       "tags": ["check", "audit"],
-      "target": "section:has-text(\"FSA distribution across depots\")"
+      "target": "section:has-text(\"Allowance across depots\")"
     },
     {
       "name": "tax-income-depots",
       "serial": true,
       "path": "/en/tax",
       "tags": ["check", "audit"],
-      "target": "section:has-text(\"Investment income · tax withheld\")"
+      "target": "section:has-text(\"Investment income and tax withheld\")"
     },
     {
       "name": "tax-final-id-income",

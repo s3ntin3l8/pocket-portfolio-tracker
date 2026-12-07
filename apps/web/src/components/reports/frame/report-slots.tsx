@@ -65,12 +65,16 @@ export function ReportStrip({
   label,
   lead,
   figures,
+  stacked = false,
   className,
 }: {
   /** Accessible name of the strip ("Realized P&L at a glance"). */
   label: string;
   lead: ReportFigure;
   figures: SupportingFigures;
+  /** Keep the 760–1199px layout (the lead on its own row) at every width: for figures too long
+   *  to share one row, such as rupiah amounts in Tax's Indonesian lead box. */
+  stacked?: boolean;
   className?: string;
 }) {
   return (
@@ -80,13 +84,13 @@ export function ReportStrip({
       className={cn(
         "grid min-w-0 grid-cols-2 items-start gap-x-4 gap-y-3 rounded-box bg-card p-3.5 text-card-foreground tab:gap-x-6 tab:p-[1.125rem]",
         STRIP_TAB_COLS[figures.length],
-        STRIP_COLS[figures.length],
+        !stacked && STRIP_COLS[figures.length],
         className,
       )}
     >
       <div
         data-slot="report-strip-lead"
-        className="col-span-full grid min-w-0 gap-1 desk:col-span-1"
+        className={cn("col-span-full grid min-w-0 gap-1", !stacked && "desk:col-span-1")}
       >
         <span className="text-body-sm text-muted-foreground">{lead.label}</span>
         <div className="tabular text-hero font-light">{lead.value}</div>
@@ -96,7 +100,10 @@ export function ReportStrip({
         <div
           key={f.key}
           data-slot="report-strip-figure"
-          className="grid min-w-0 gap-0.5 border-t border-line pt-2.5 desk:border-l desk:border-t-0 desk:pl-4 desk:pt-0"
+          className={cn(
+            "grid min-w-0 gap-0.5 border-t border-line pt-2.5",
+            !stacked && "desk:border-l desk:border-t-0 desk:pl-4 desk:pt-0",
+          )}
         >
           <span className="text-body-sm text-muted-foreground">{f.label}</span>
           <div className="tabular text-xl font-medium">{f.value}</div>

@@ -29,6 +29,42 @@ describe("ReportStrip", () => {
     rerender(<ReportStrip label="s" lead={fig("0")} figures={[fig("1"), fig("2"), fig("3")]} />);
     expect(strip().className).toContain("tab:grid-cols-3");
   });
+
+  it("takes five supporting figures (Tax's lead box): three across, then two", () => {
+    render(
+      <ReportStrip
+        label="s5"
+        lead={fig("0")}
+        figures={[fig("1"), fig("2"), fig("3"), fig("4"), fig("5")]}
+      />,
+    );
+    const strip = screen.getByRole("region", { name: "s5" });
+    expect(strip.querySelectorAll("[data-slot=report-strip-figure]")).toHaveLength(5);
+    expect(strip.className).toContain("tab:grid-cols-3");
+    expect(strip.className).toContain("desk:grid-cols-[minmax(0,2fr)_repeat(5,minmax(0,1fr))]");
+  });
+});
+
+describe("ReportStrip stacked", () => {
+  it("keeps the lead on its own row at every width (no one-row desktop layout)", () => {
+    render(
+      <ReportStrip
+        stacked
+        label="st"
+        lead={fig("0")}
+        figures={[fig("1"), fig("2"), fig("3"), fig("4"), fig("5")]}
+      />,
+    );
+    const strip = screen.getByRole("region", { name: "st" });
+    expect(strip.className).toContain("tab:grid-cols-3");
+    expect(strip.className).not.toMatch(/desk:grid-cols/);
+    expect(strip.querySelector("[data-slot=report-strip-lead]")!.className).not.toContain(
+      "desk:col-span-1",
+    );
+    expect(strip.querySelector("[data-slot=report-strip-figure]")!.className).not.toContain(
+      "desk:border-l",
+    );
+  });
 });
 
 describe("report boxes", () => {

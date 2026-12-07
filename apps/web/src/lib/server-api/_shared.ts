@@ -486,6 +486,8 @@ export interface TaxDisposalRow {
   tfRate: string;
   gainAdjusted: string;
   quantity: string;
+  /** The FIFO cost of the lots sold (Σ lot cost, from the trade log). */
+  cost: string;
   avgBuyPrice: string;
   sellPrice: string;
   lots: TaxDisposalLot[];
@@ -514,14 +516,6 @@ export interface TaxCurrencyTotal {
   net: string;
 }
 
-export interface TaxYearRow {
-  year: number;
-  realized: string;
-  dividends: string;
-  tax: string;
-  fsaUsed: string;
-}
-
 /** The API's Indonesian final-tax payload (`/portfolios/:id/tax`, `/networth/tax`). */
 export type IndonesianFinalTaxLike = import("@portfolio/api-client").IndonesianFinalTax;
 
@@ -534,7 +528,6 @@ export interface TaxYearDetail {
   totalGain: string;
   dividendRows: TaxDividendRow[];
   dividendTotalsByCurrency: TaxCurrencyTotal[];
-  byYear: TaxYearRow[];
   /**
    * Server-computed Indonesian final-tax breakdown for the same year. Only populated
    * when `userPreferences.taxRegime === "ID"`. The web tier treats this as the
