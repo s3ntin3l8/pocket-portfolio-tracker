@@ -2202,15 +2202,11 @@
     "totalRealized": "Realized P&L",
     "totalDividends": "Income while held",
     "winRate": "Win rate",
-    "realizedByYearChartTitle": "Realized P&L per year",
     "winLossTitle": "Win / loss",
     "winLossSubtitle": "{winners} of {total} closed",
     "realizedByYear": "Realized gains by year",
-    "dividendsByYear": "Investment income by year",
-    "bonusesByYear": "Bonuses by year",
     "bonusesNote": "Broker-credited rewards (Kindergeld, saveback, free shares). Not counted in total return.",
     "noRealized": "No realized gains yet.",
-    "noDividends": "No investment income received yet.",
     "year": "Year",
     "received": "Received",
     "withholding": "Tax withheld",
@@ -2239,7 +2235,7 @@
       "description": "What trades realized each year, beside the income they paid",
       "gain": "Realized gain",
       "loss": "Realized loss",
-      "income": "Income"
+      "income": "Investment income"
     },
     "wins": {
       "title": "Wins and losses",

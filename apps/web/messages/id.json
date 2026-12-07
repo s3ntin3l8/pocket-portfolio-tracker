@@ -2202,15 +2202,11 @@
     "totalRealized": "Laba/rugi terealisasi",
     "totalDividends": "Pendapatan selama dimiliki",
     "winRate": "Tingkat menang",
-    "realizedByYearChartTitle": "Untung/rugi terealisasi per tahun",
     "winLossTitle": "Menang / kalah",
     "winLossSubtitle": "{winners} dari {total} ditutup",
     "realizedByYear": "Keuntungan terealisasi per tahun",
-    "dividendsByYear": "Pendapatan investasi per tahun",
-    "bonusesByYear": "Bonus per tahun",
     "bonusesNote": "Reward dari broker (Kindergeld, saveback, saham gratis). Tidak termasuk dalam total return.",
     "noRealized": "Belum ada keuntungan terealisasi.",
-    "noDividends": "Belum ada pendapatan investasi yang diterima.",
     "year": "Tahun",
     "received": "Diterima",
     "withholding": "Pajak dipotong",
@@ -2239,7 +2235,7 @@
       "description": "Hasil posisi yang terwujud per tahun, di samping pendapatan yang dibayarkan",
       "gain": "Untung terwujud",
       "loss": "Rugi terwujud",
-      "income": "Pendapatan"
+      "income": "Pendapatan investasi"
     },
     "wins": {
       "title": "Menang dan kalah",

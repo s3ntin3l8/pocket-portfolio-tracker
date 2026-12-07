@@ -61,8 +61,10 @@ export function TradesTable({ trades, currency, totals }: TradesTableProps) {
       if (tr.entryDate) years.add(tr.entryDate.slice(0, 4));
       if (tr.exitDate) years.add(tr.exitDate.slice(0, 4));
     }
+    // A deep-linked year stays pickable even when no trade falls in it.
+    if (yearFilter) years.add(yearFilter);
     return [...years].sort().reverse();
-  }, [trades]);
+  }, [trades, yearFilter]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

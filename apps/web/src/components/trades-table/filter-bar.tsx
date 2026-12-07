@@ -48,7 +48,9 @@ export function FilterBar({
             </FilterChip>
           ))}
 
-          {yearOptions.length > 1 && (
+          {/* Also while a year is set (a ?year= deep link to a year with no trades, or a
+              one-year log), so there is always a way back to all years. */}
+          {(yearOptions.length > 1 || yearFilter !== null) && (
             <YearFilterDropdown
               value={yearFilter}
               options={yearOptions}

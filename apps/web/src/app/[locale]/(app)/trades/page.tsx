@@ -154,69 +154,40 @@ export default async function TradesPage({
     days >= 365 ? `${(days / 365).toFixed(1)}${t("yearsAbbr")}` : `${days}${t("daysAbbr")}`;
   const symbolOf = (tr: Trade) => tr.instrument?.symbol ?? tr.instrumentId.slice(0, 8);
 
+  const csv = {
+    filename: `trades-${method}.csv`,
+    label: t("exportCsv"),
+    headers: [
+      t("instrument"),
+      t("csv.status"),
+      t("csv.entryDate"),
+      t("csv.exitDate"),
+      t("csv.holdingDays"),
+      t("invested"),
+      t("realized"),
+      t("dividends"),
+      t("totalReturn"),
+      t("csv.currency"),
+    ],
+    rows: log.trades.map((tr) => [
+      symbolOf(tr),
+      tr.status,
+      tr.entryDate,
+      tr.exitDate ?? "",
+      tr.holdingDays,
+      tr.invested,
+      tr.realizedPnL,
+      tr.dividends,
+      tr.totalReturn,
+      currency,
+    ]),
+  };
   const exportCsv = (
     <>
       <TradesPageCommands current={method} />
       {/* Phones: Export as an icon beside the cost-method picker; from 760px the labelled button. */}
-      <ExportCsvButton
-        iconOnly
-        className="tab:hidden"
-        filename={`trades-${method}.csv`}
-        label={t("exportCsv")}
-        headers={[
-          t("instrument"),
-          t("csv.status"),
-          t("csv.entryDate"),
-          t("csv.exitDate"),
-          t("csv.holdingDays"),
-          t("invested"),
-          t("realized"),
-          t("dividends"),
-          t("totalReturn"),
-          t("csv.currency"),
-        ]}
-        rows={log.trades.map((tr) => [
-          symbolOf(tr),
-          tr.status,
-          tr.entryDate,
-          tr.exitDate ?? "",
-          tr.holdingDays,
-          tr.invested,
-          tr.realizedPnL,
-          tr.dividends,
-          tr.totalReturn,
-          currency,
-        ])}
-      />
-      <ExportCsvButton
-        className="hidden tab:inline-flex"
-        filename={`trades-${method}.csv`}
-        label={t("exportCsv")}
-        headers={[
-          t("instrument"),
-          t("csv.status"),
-          t("csv.entryDate"),
-          t("csv.exitDate"),
-          t("csv.holdingDays"),
-          t("invested"),
-          t("realized"),
-          t("dividends"),
-          t("totalReturn"),
-          t("csv.currency"),
-        ]}
-        rows={log.trades.map((tr) => [
-          symbolOf(tr),
-          tr.status,
-          tr.entryDate,
-          tr.exitDate ?? "",
-          tr.holdingDays,
-          tr.invested,
-          tr.realizedPnL,
-          tr.dividends,
-          tr.totalReturn,
-          currency,
-        ])}
-      />
+      <ExportCsvButton iconOnly className="tab:hidden" {...csv} />
+      <ExportCsvButton className="hidden tab:inline-flex" {...csv} />
     </>
   );
 

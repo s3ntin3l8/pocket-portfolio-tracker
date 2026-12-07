@@ -548,6 +548,18 @@ describe("TradesTable", () => {
       expect(screen.queryByText("LATER")).toBeNull();
     });
 
+    it("keeps the Year control for a deep-linked year with no trades, so All years is reachable", () => {
+      realReplace(null, "", "/en/trades?year=1999");
+      renderTable([closed]);
+      expect(screen.getByText("No trades match your filters.")).toBeInTheDocument();
+      const year = screen.getByRole("button", { name: "Year" });
+      expect(year).toHaveTextContent("1999");
+      fireEvent.keyDown(year, { key: "Enter" });
+      fireEvent.click(screen.getByRole("menuitem", { name: "All years" }));
+      expect(window.location.search).toBe("");
+      expect(screen.getAllByText("TLKM").length).toBeGreaterThan(0);
+    });
+
     it("writes the picked year to ?year= without a new history entry", () => {
       const later: Trade = {
         ...closed,

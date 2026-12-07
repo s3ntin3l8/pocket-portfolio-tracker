@@ -36,7 +36,7 @@ export function RealizedIncomeChart({
   rows: RealizedIncomeYear[];
   formatSigned: (amount: number) => string;
   formatMoney: (amount: number) => string;
-  /** The short year label under a column (e.g. "’24"). */
+  /** The year label under a column (e.g. "2024"). */
   yearLabel: (year: number) => string;
 }) {
   const values = rows.flatMap((r) => [r.realized ?? 0, r.income ?? 0]);
