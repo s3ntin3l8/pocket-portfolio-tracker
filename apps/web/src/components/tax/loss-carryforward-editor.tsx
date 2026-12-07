@@ -4,7 +4,7 @@ import { useState, useEffect, useId, useRef } from "react";
 import { TaxBox } from "./tax-table";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { toast } from "sonner";
+import { dismissSaveToast, showSaveToast } from "@/components/ui/save-toast";
 import { useApiClient } from "@/lib/api";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,13 +18,17 @@ type LoadStatus = "loading" | "loaded" | "error";
 export function LossCarryforwardEditor({
   holderId,
   currentYear,
+  tone,
   className,
 }: {
   holderId: string;
   currentYear: number;
+  /** `side`: the quiet secondary box (the report's side column). */
+  tone?: "main" | "side";
   className?: string;
 }) {
   const t = useTranslations("Tax");
+  const tToast = useTranslations("SaveToast");
   const tError = useTranslations("Error");
   const tDataState = useTranslations("DataState");
   const api = useApiClient();
@@ -53,6 +57,15 @@ export function LossCarryforwardEditor({
   // changing the number the user typed.
   const [negativeIgnored, setNegativeIgnored] = useState({ stock: false, general: false });
   const clearedKeyRef = useRef<string | null>(null);
+  // What the server holds for the year on screen (as loaded, then as last saved): Undo writes
+  // it back.
+  const savedRef = useRef<{ year: number; stock: string; general: string } | null>(null);
+  // The year on screen now: Undo runs from a toast created on an earlier render, when another
+  // year may have been on screen.
+  const yearRef = useRef(year);
+  useEffect(() => {
+    yearRef.current = year;
+  }, [year]);
 
   useEffect(() => {
     let cancelled = false;
@@ -80,6 +93,11 @@ export function LossCarryforwardEditor({
         const generalEntry = res.entries.find((e) => e.pot === "general");
         setStock(stockEntry?.amount ?? "0");
         setGeneral(generalEntry?.amount ?? "0");
+        savedRef.current = {
+          year,
+          stock: stockEntry?.amount ?? "",
+          general: generalEntry?.amount ?? "",
+        };
         setLoad((prev) =>
           prev.key === key && prev.status === "loaded" ? prev : { key, status: "loaded" },
         );
@@ -97,35 +115,73 @@ export function LossCarryforwardEditor({
     };
   }, [api, holderId, year, loadKey]);
 
+  /** The entries the API stores for these amounts: an emptied field means "no carry-forward for
+   *  this pot" (the API replaces the whole set for the year, so leaving it out clears it). */
+  const entriesOf = (amounts: { stock: string; general: string }) =>
+    (
+      [
+        { pot: "stock", amount: amounts.stock },
+        { pot: "general", amount: amounts.general },
+      ] as { pot: "stock" | "general"; amount: string }[]
+    ).filter((e) => e.amount.trim() !== "");
+
   const handleSave = async () => {
     // Only ever save what the user saw loaded: while the load is in flight, or after
     // it failed, the amounts on screen are unknown.
     if (status !== "loaded") return;
     setSaving(true);
+    const before = savedRef.current?.year === year ? savedRef.current : null;
+    const attempted = { year, stock, general };
     try {
-      // The amounts go out exactly as they are on screen — no `|| "0"` fallback,
-      // which would silently write a zero over a real carry-forward. An emptied
-      // field means "no carry-forward for this pot"; the API replaces the whole set
-      // for the year, so leaving that pot out clears it.
-      const allEntries: { pot: "stock" | "general"; amount: string }[] = [
-        { pot: "stock", amount: stock },
-        { pot: "general", amount: general },
-      ];
-      const entries = allEntries.filter((e) => e.amount.trim() !== "");
-      await api.setLossCarryforward(holderId, {
-        taxYear: year,
-        entries,
+      // The amounts go out exactly as they are on screen — no `|| "0"` fallback, which would
+      // silently write a zero over a real carry-forward.
+      await api.setLossCarryforward(holderId, { taxYear: year, entries: entriesOf(attempted) });
+      savedRef.current = attempted;
+      showSaveToast({
+        message: t("lossCarryforward.success"),
+        action: before
+          ? { label: tToast("undo"), onAction: () => void undo(before, attempted) }
+          : undefined,
       });
-      toast.success(t("lossCarryforward.success"));
       // Refresh server-rendered tax figures (estimated tax, allowance usage, harvest
       // suggestions) that depend on carry-forward data. A single post-save refresh is
       // safe — the mount-path fetch already populated local state, so there's no
       // re-render cascade.
       router.refresh();
     } catch {
-      toast.error(t("lossCarryforward.error"));
+      showSaveToast({
+        message: tToast("failed"),
+        tone: "failure",
+        action: { label: tToast("retry"), onAction: () => void handleSave() },
+      });
     } finally {
       setSaving(false);
+    }
+  };
+
+  /** Undo: write the amounts the year held before the save back, and show them. */
+  const undo = async (
+    before: { year: number; stock: string; general: string },
+    after: { year: number; stock: string; general: string },
+  ) => {
+    try {
+      await api.setLossCarryforward(holderId, {
+        taxYear: before.year,
+        entries: entriesOf(before),
+      });
+      savedRef.current = before;
+      if (before.year === yearRef.current) {
+        setStock(before.stock === "" ? "0" : before.stock);
+        setGeneral(before.general === "" ? "0" : before.general);
+      }
+      dismissSaveToast();
+      router.refresh();
+    } catch {
+      showSaveToast({
+        message: tToast("failed"),
+        tone: "failure",
+        action: { label: tToast("retry"), onAction: () => void undo(before, after) },
+      });
     }
   };
 
@@ -183,7 +239,7 @@ export function LossCarryforwardEditor({
   );
 
   return (
-    <TaxBox title={t("lossCarryforward.title")} className={cn("@container", className)}>
+    <TaxBox title={t("lossCarryforward.title")} className={cn("@container", className)} tone={tone}>
       <p className="-mt-1.5 text-body-sm text-muted-foreground">
         {t("lossCarryforward.description")}
       </p>

@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import { DisposalTable } from "../src/components/tax/disposal-table";
-import { ByYearTable } from "../src/components/tax/year-table";
+import { TaxByYear } from "../src/components/reports/tax/tax-by-year";
 import { Field } from "../src/components/import-review/edit-dialog";
 import { Field as StorageField } from "../src/components/admin-storage/field";
 import { Input } from "../src/components/ui/input";
@@ -36,6 +36,12 @@ vi.mock("@/i18n/navigation", () => ({
   ),
 }));
 
+// The disposal rows are links to the details overlay (`?lots=`), driven by the search params.
+vi.mock("next/navigation", async (orig) => ({
+  ...(await orig<typeof import("next/navigation")>()),
+  ...(await import("./url-search-params-utils")).navigationHooks,
+}));
+
 vi.mock("@/lib/api", () => ({
   useApiClient: () => ({
     globalSearch: vi.fn().mockResolvedValue({ instruments: [], transactions: [] }),
@@ -61,6 +67,7 @@ const row = (symbol: string, gain: string): TaxDisposalRow => ({
   tfRate: "0",
   gainAdjusted: gain,
   quantity: "2",
+  cost: "20",
   avgBuyPrice: "10",
   sellPrice: "20",
   lots: [lot(gain), lot(gain)],
@@ -76,6 +83,7 @@ function renderTable(rows: TaxDisposalRow[], totalGain: string) {
         currency="EUR"
         locale="en"
         year={2026}
+        holderKey="h1"
       />
     </NextIntlClientProvider>,
   );
@@ -98,15 +106,11 @@ describe("onActivateKey", () => {
 });
 
 describe("tax disposal rows", () => {
-  it("expand with the keyboard and expose aria-expanded", () => {
+  it("open their lots through a real link, so the keyboard reaches each sale", () => {
     renderTable([row("IWDA", "100")], "100");
-    const tr = screen.getByText("IWDA").closest("tr")!;
-    expect(tr).toHaveAttribute("tabindex", "0");
-    expect(tr).toHaveAttribute("aria-expanded", "false");
-    fireEvent.keyDown(tr, { key: "Enter" });
-    expect(tr).toHaveAttribute("aria-expanded", "true");
-    fireEvent.keyDown(tr, { key: " " });
-    expect(tr).toHaveAttribute("aria-expanded", "false");
+    const link = screen.getByRole("link", { name: /IWDA/ });
+    expect(link.closest("tr")).toContainElement(link);
+    expect(link.getAttribute("href")).toMatch(/[?&]lots=h1%7EIWDA%3A2026-04-01/);
   });
 
   it("tones a loss red and a gain green instead of always green", () => {
@@ -415,6 +419,7 @@ describe("table names", () => {
           currency="EUR"
           locale="en"
           year={2026}
+          holderKey="h1"
         />
       </NextIntlClientProvider>,
     );
@@ -427,16 +432,55 @@ describe("table names", () => {
   it("names the per-year tax table", () => {
     const { container } = render(
       <NextIntlClientProvider locale="en" messages={messages}>
-        <ByYearTable
-          rows={[{ year: 2026, realized: "240", dividends: "168", fsaUsed: "408", tax: "0" }]}
-          currency="EUR"
-          locale="en"
+        <TaxByYear
+          ledger={{
+            currency: "EUR",
+            regime: "DE",
+            years: [
+              {
+                year: 2026,
+                ytd: true,
+                netContributed: "0",
+                income: {
+                  net: "150",
+                  taxWithheld: "18",
+                  gross: "168",
+                  payments: 2,
+                  cashInterest: "0",
+                },
+                realizedGains: "240",
+                fees: {
+                  order: "0",
+                  savingsPlan: "0",
+                  account: "0",
+                  financing: "0",
+                  other: "0",
+                  total: "0",
+                },
+                tax: {
+                  estimated: "0.00",
+                  allowanceUsed: "408.00",
+                  unavailable: null,
+                  partial: false,
+                },
+                netWorthYearEnd: null,
+                twr: null,
+                xirr: null,
+              },
+            ],
+            basis: {
+              costBasisMode: "purchase_price",
+              realizedMethod: "average",
+              currentSettings: true,
+            },
+            fxMissingCurrencies: [],
+          }}
         />
       </NextIntlClientProvider>,
     );
     expectTablesNamed(container);
     expect(container.querySelector("table")?.getAttribute("aria-label")).toBe(
-      messages.Tax.byYear.title,
+      messages.Tax.ledger.title,
     );
   });
 

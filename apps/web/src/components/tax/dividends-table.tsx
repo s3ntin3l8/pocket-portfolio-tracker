@@ -41,6 +41,7 @@ export function DividendsTable({
   depotRefs,
   locale,
   year,
+  tone,
   className,
 }: {
   rows: TaxDividendRow[];
@@ -49,6 +50,8 @@ export function DividendsTable({
   depotRefs?: Readonly<Record<string, TaxDepotRef>>;
   locale: string;
   year: number;
+  /** `side`: the quiet secondary box (the Evidence tier). */
+  tone?: "main" | "side";
   className?: string;
 }) {
   const t = useTranslations("Tax");
@@ -84,7 +87,7 @@ export function DividendsTable({
   const splitCash = new Set(cashKeys).size < cashKeys.length;
 
   return (
-    <TaxBox title={t("dividendsTable.title")} className={className}>
+    <TaxBox title={t("dividendsTable.title")} className={className} tone={tone}>
       {rows.length === 0 ? (
         <TaxEmpty>{t("dividendsTable.empty", { year })}</TaxEmpty>
       ) : (

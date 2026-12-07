@@ -2504,7 +2504,7 @@
       "description": "Add a Freistellungsauftrag (FSA) allocation to at least one portfolio in its settings to see headroom and harvest suggestions."
     },
     "distribution": {
-      "title": "FSA distribution across depots",
+      "title": "Allowance across depots",
       "cap": "Allowance cap",
       "capDesc": "Per-person Sparer­pausch­betrag",
       "allocated": "Allocated",
@@ -2551,19 +2551,15 @@
       "estimatedTax": "Estimated tax · {year}",
       "estimatedTaxDesc": "Abgeltungsteuer {rate}% on {taxable}",
       "estimatedTaxDescCredit": "Abgeltungsteuer {rate}% on {taxable}, less {credit} foreign tax",
-      "realizedGains": "Realized gains · YTD",
       "realizedGainsDesc": "{count} disposals · Tf-adjusted",
-      "dividendsYtd": "Investment income · YTD",
-      "dividendsYtdDesc": "gross · Tf-adjusted · before allowance",
-      "fsaUsed": "FSA used",
+      "dividendsYtdDesc": "Tf-adjusted, before allowance",
       "fsaUsedDesc": "of {allowance} allowance"
     },
-    "taxSavingAvailable": "Tax saving",
     "taxSavingAvailableDesc": "on {remaining} remaining",
     "disposals": {
-      "title": "Realized gains · Abgeltungsteuer",
-      "subtitle": "Gain shown is gross; rows with a Teilfreistellung rate show the Tf-adjusted amount that actually counts against your allowance underneath.",
-      "disposal": "Disposal",
+      "title": "Realized gains",
+      "subtitle": "Gross gain; with a Teilfreistellung the amount that counts is underneath. Open a sale for its lots.",
+      "disposal": "Sale",
       "proceeds": "Proceeds",
       "gain": "Gain",
       "total": "Total",
@@ -2572,7 +2568,7 @@
       "tfAdjusted": "→ {adjusted} after {pct}% TF"
     },
     "dividendsTable": {
-      "title": "Investment income · tax withheld",
+      "title": "Investment income and tax withheld",
       "source": "Source",
       "gross": "Gross",
       "tax": "Tax",
@@ -2588,15 +2584,6 @@
       "taxableGains": "Taxable gains YTD",
       "taxableGainsDesc": "after allowance · ~{tax} tax if unharvested"
     },
-    "byYear": {
-      "title": "By year",
-      "year": "Year",
-      "realized": "Realized gains",
-      "dividends": "Investment income",
-      "fsaUsed": "FSA used",
-      "tax": "Abgeltungsteuer",
-      "note": "The selected year comes from the allowance calculation: income and gains after the Teilfreistellung, with losses netted in FSA used and the tax. Earlier years are rough estimates on gross figures, without the Teilfreistellung and with today's allowance."
-    },
     "footnote": "Germany taxes investment income at a flat {rate}% (Abgeltungsteuer + Solidaritätszuschlag). Your {allowance} Sparer-Pauschbetrag is applied first, then losses offset gains within the same year. Estimate only, not tax advice.",
     "regime": {
       "indicator": "Regime: {regime}",
@@ -2607,11 +2594,8 @@
     "id": {
       "hero": {
         "estimatedTax": "Estimated tax · {year}",
-        "estimatedTaxDesc": "{withheld} withheld at source · {selfPay} to pay yourself",
         "salesTax": "Sales tax · 0.1%",
-        "salesTaxDesc": "on {amount} of share sales",
-        "dividendTax": "Investment income tax · rate by type",
-        "dividendTaxDesc": "on {amount} of Indonesian income"
+        "salesTaxDesc": "on {amount} of share sales"
       },
       "sales": {
         "title": "Share sales · 0.1% final",
@@ -2619,7 +2603,8 @@
         "proceeds": "Proceeds",
         "tax": "Tax",
         "total": "Total",
-        "empty": "No disposals in {year}."
+        "empty": "No disposals in {year}.",
+        "subtitle": "Open a sale for its lots."
       },
       "incomeTable": {
         "title": "Investment income · final tax by type",
@@ -2681,7 +2666,36 @@
         "line": "Gold-bar PPh 22 of {tax} withheld on {proceeds} sold above Rp10 million, from 1 Aug 2025. A withholding, not a final tax, so it is not part of the estimate or of tax still to pay. A sale at or under Rp10,000,000 is not charged."
       },
       "footnote": "Indonesia taxes listed-share sales at a final 0.1% and investment income at a final rate per type. Sales tax and interest tax are withheld at source; tax on dividends you pay yourself unless you reinvest them. Foreign income isn't final-taxed and isn't in this estimate. There are no losses to harvest. A peer-to-peer loan booked as bank interest, bonus shares booked as a dividend, or a fund booked as a share is taxed as if it were. This is an estimate, not tax advice.",
-      "unavailable": "Indonesian tax breakdown is unavailable."
+      "unavailable": "Indonesian tax breakdown is unavailable.",
+      "lead": {
+        "desc": "final tax: each sale and each payment is taxed once, at its own rate",
+        "withheld": "Withheld at source",
+        "withheldSub": "by broker, issuer or bank",
+        "selfPay": "To pay yourself",
+        "selfPaySub": "dividends, by the 15th",
+        "incomeTax": "Investment income tax",
+        "incomeTaxSub": "rate by type",
+        "foreign": "Foreign income",
+        "foreignSub": "not in the estimate",
+        "withheldShare": "{pct} withheld already",
+        "yoursToPay": "{amount} is yours to pay; the rest is settled",
+        "allWithheld": "All of it is withheld at source",
+        "noTax": "No tax this year",
+        "noOffset": "No allowance and no loss offset: a loss on a sale doesn't lower the tax."
+      },
+      "tiers": {
+        "actDesc": "Until 31 Dec: pay what is due"
+      },
+      "selfPay": {
+        "title": "Tax you pay yourself",
+        "none": "Nothing to pay yourself in {year}.",
+        "line": "Dividend · gross {gross}"
+      },
+      "about": {
+        "title": "How final tax works",
+        "foreignTitle": "Foreign income",
+        "foreign": "Taxed at your marginal rate (5–35%) in your annual tax return, with a credit for foreign tax withheld. It is listed under Evidence but not in the estimate."
+      }
     },
     "vorabpauschale": {
       "title": "Vorabpauschale",
@@ -2693,10 +2707,7 @@
       "estimatedBasis": "Estimated from year-start and year-end prices; your broker's figure replaces it once imported"
     },
     "coverage": {
-      "title": "How your tax is covered · {year}",
       "fsa": {
-        "title": "FSA allowance used",
-        "usedDesc": "{used} of {annual}",
         "allUsed": "All gains and income within your FSA cap",
         "exceeded": "Gains and income exceed your FSA cap",
         "noFsa": "No FSA configured — all income is taxable"
@@ -2735,6 +2746,101 @@
       "loading": "Loading the carry-forward…",
       "loadError": "Couldn't load your loss carry-forward. The amounts below are unknown — nothing has been changed.",
       "negativeIgnored": "Negative amounts aren't accepted — the amount is used as a positive figure."
+    },
+    "lead": {
+      "label": "Estimated tax {year}",
+      "figures": "Estimated tax at a glance",
+      "allowanceUsed": "Allowance used",
+      "realizedGains": "Realized gains",
+      "income": "Investment income",
+      "taxable": "Taxable above allowance",
+      "saving": "Tax saving left",
+      "coverage": "How it is covered",
+      "ofAllowance": "{used} of {annual} allowance"
+    },
+    "tiers": {
+      "act": {
+        "title": "What you can still do this year",
+        "desc": "Until 31 Dec: spread the allowance, use what is left, plan for what is still coming"
+      },
+      "evidence": {
+        "title": "Evidence",
+        "desc": "What the estimate is built from"
+      }
+    },
+    "about": {
+      "title": "About this estimate",
+      "regimeSet": "The regime is set in",
+      "settingsLink": "Settings › Investing"
+    },
+    "lots": {
+      "title": "{symbol} · sold {date}",
+      "count": "{count, plural, one {# lot} other {# lots}} · first in, first out",
+      "realized": "Realized gain",
+      "afterTf": "{adjusted} counts after {pct}% Teilfreistellung",
+      "cost": "Cost of the lots sold",
+      "gainGross": "Gain, gross",
+      "tf": "Teilfreistellung",
+      "heading": "Lots sold",
+      "bought": "Bought {date}",
+      "quantity": "Shares sold"
+    },
+    "drill": {
+      "withheldTitle": "Tax withheld by kind",
+      "withheldDesc": "{year}, every depot. Open a kind for the payments it was taken from.",
+      "kinds": {
+        "kapitalertragsteuer": "Kapitalertragsteuer",
+        "solidaritaetszuschlag": "Solidaritätszuschlag",
+        "kirchensteuer": "Kirchensteuer",
+        "quellensteuer": "Foreign withholding tax",
+        "quellensteuerSub": "Quellensteuer, itemised",
+        "notItemised": "No breakdown",
+        "notItemisedSub": "one amount per transaction"
+      },
+      "withheldTotal": "Total withheld",
+      "notItemisedNote": "{count, plural, one {# transaction has} other {# transactions have}} no tax breakdown, only one withheld amount. {itemised, plural, =0 {None has} one {# has} other {# have}} one from a broker document.",
+      "allItemised": "{count, plural, one {The transaction has} other {All # transactions have}} a tax breakdown from a broker document.",
+      "overlayDesc": "{amount} in {year}",
+      "notItemisedExplain": "These payments carry one withheld amount without a split into its kinds. Each is counted as German tax.",
+      "payments": "{count, plural, one {# payment} other {# payments}}",
+      "taxOnPayment": "withheld on it",
+      "loadError": "Couldn't load these payments.",
+      "retry": "Try again",
+      "showMore": "Show {count} more",
+      "foreignTitle": "Foreign tax by country",
+      "foreignDesc": "Withheld abroad, what can be credited and what this estimate credits. The source country comes from each instrument.",
+      "foreignEmpty": "No foreign tax withheld in {year}.",
+      "countryLine": "creditable {creditable} · credited {credited}",
+      "foreignTotal": "Total",
+      "countryUnknown": "Country unknown",
+      "countryUnknownWhy": "No source country could be derived for these payments.",
+      "foreignWithheld": "Withheld abroad",
+      "creditable": "Creditable",
+      "credited": "Credited",
+      "creditedSub": "in this estimate",
+      "notCredited": "Not credited",
+      "bankCredited": "Foreign tax your bank already credited",
+      "notKnown": "Not known",
+      "bankCreditedWhy": "Pocket cannot tell what your bank already credited during the year: no broker document carries it. Take it from the Jahressteuerbescheinigung.",
+      "countryOverlayDesc": "Foreign tax in {year}"
+    },
+    "ledger": {
+      "title": "By year",
+      "whoHolder": "{name}, every depot.",
+      "whoAll": "Every depot.",
+      "whoDepot": "This depot.",
+      "year": "Year",
+      "realized": "Realized gains",
+      "income": "Investment income, gross",
+      "allowanceUsed": "Allowance used",
+      "tax": "Estimated tax",
+      "ytd": "YTD",
+      "unavailable": {
+        "holder_level": "Tax is per person, so one depot has no estimate or allowance figure. Choose all portfolios or a person to see them.",
+        "no_tax_allowance": "A year without an allowance (no Freistellungsauftrag set) has no estimate."
+      },
+      "partial": "Some depots belong to no person with an allowance and are not in the estimate.",
+      "basis": "Every year is computed by the same tax module, with today's settings (allowance, tax rate, church tax) and today's Teilfreistellung rates. Realized gains are at average cost; income received includes cash interest."
     }
   },
   "Anomalies": {

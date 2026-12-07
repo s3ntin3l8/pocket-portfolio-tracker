@@ -2504,7 +2504,7 @@
       "description": "Tambahkan alokasi Freistellungsauftrag (FSA) pada setidaknya satu portofolio di pengaturannya untuk melihat sisa batas dan saran panen."
     },
     "distribution": {
-      "title": "Distribusi FSA di seluruh depot",
+      "title": "Batas bebas pajak di seluruh depot",
       "cap": "Plafon tunjangan",
       "capDesc": "Sparer­pausch­betrag per orang",
       "allocated": "Dialokasikan",
@@ -2551,19 +2551,15 @@
       "estimatedTax": "Perkiraan pajak · {year}",
       "estimatedTaxDesc": "Abgeltungsteuer {rate}% dari {taxable}",
       "estimatedTaxDescCredit": "Abgeltungsteuer {rate}% dari {taxable}, dikurangi {credit} pajak luar negeri",
-      "realizedGains": "Keuntungan terealisasi · YTD",
       "realizedGainsDesc": "{count} pelepasan · disesuaikan Tf",
-      "dividendsYtd": "Pendapatan investasi · YTD",
-      "dividendsYtdDesc": "kotor · disesuaikan Tf · sebelum batas",
-      "fsaUsed": "FSA terpakai",
+      "dividendsYtdDesc": "disesuaikan Tf, sebelum batas",
       "fsaUsedDesc": "dari batas {allowance}"
     },
-    "taxSavingAvailable": "Penghematan pajak",
     "taxSavingAvailableDesc": "pada sisa {remaining}",
     "disposals": {
-      "title": "Keuntungan terealisasi · Abgeltungsteuer",
-      "subtitle": "Untung yang ditampilkan adalah kotor; baris dengan tarif Teilfreistellung menampilkan jumlah yang disesuaikan Tf yang benar-benar mengurangi batas bebas pajak Anda di bawahnya.",
-      "disposal": "Pelepasan",
+      "title": "Keuntungan terealisasi",
+      "subtitle": "Keuntungan kotor; dengan Teilfreistellung, jumlah yang dihitung ada di bawahnya. Buka satu penjualan untuk melihat lotnya.",
+      "disposal": "Penjualan",
       "proceeds": "Hasil",
       "gain": "Untung",
       "total": "Total",
@@ -2572,7 +2568,7 @@
       "tfAdjusted": "→ {adjusted} setelah TF {pct}%"
     },
     "dividendsTable": {
-      "title": "Pendapatan investasi · pajak dipotong",
+      "title": "Pendapatan investasi dan pajak dipotong",
       "source": "Sumber",
       "gross": "Kotor",
       "tax": "Pajak",
@@ -2588,15 +2584,6 @@
       "taxableGains": "Keuntungan kena pajak YTD",
       "taxableGainsDesc": "setelah batas bebas pajak · ~{tax} pajak jika tidak dipanen"
     },
-    "byYear": {
-      "title": "Per tahun",
-      "year": "Tahun",
-      "realized": "Keuntungan terealisasi",
-      "dividends": "Pendapatan investasi",
-      "fsaUsed": "FSA terpakai",
-      "tax": "Abgeltungsteuer",
-      "note": "Tahun yang dipilih berasal dari perhitungan tunjangan: pendapatan dan keuntungan setelah Teilfreistellung, dengan rugi digabungkan dalam FSA terpakai dan pajak. Tahun-tahun sebelumnya adalah estimasi kasar berdasarkan angka bruto, tanpa Teilfreistellung dan dengan tunjangan saat ini."
-    },
     "footnote": "Jerman mengenakan pajak penghasilan investasi sebesar {rate}% flat (Abgeltungsteuer + Solidaritätszuschlag). Sparer-Pauschbetrag {allowance} Anda diterapkan lebih dulu, lalu kerugian mengimbangi keuntungan dalam tahun yang sama. Hanya perkiraan, bukan nasihat pajak.",
     "regime": {
       "indicator": "Rezim: {regime}",
@@ -2607,11 +2594,8 @@
     "id": {
       "hero": {
         "estimatedTax": "Estimasi pajak · {year}",
-        "estimatedTaxDesc": "{withheld} dipotong di sumber · {selfPay} disetor sendiri",
         "salesTax": "Pajak penjualan · 0,1%",
-        "salesTaxDesc": "atas {amount} penjualan saham",
-        "dividendTax": "Pajak pendapatan investasi · tarif per jenis",
-        "dividendTaxDesc": "atas {amount} penghasilan dalam negeri"
+        "salesTaxDesc": "atas {amount} penjualan saham"
       },
       "sales": {
         "title": "Penjualan saham · final 0,1%",
@@ -2619,7 +2603,8 @@
         "proceeds": "Hasil",
         "tax": "Pajak",
         "total": "Total",
-        "empty": "Tidak ada penjualan di {year}."
+        "empty": "Tidak ada penjualan di {year}.",
+        "subtitle": "Buka satu penjualan untuk melihat lotnya."
       },
       "incomeTable": {
         "title": "Pendapatan investasi · pajak final per jenis",
@@ -2681,7 +2666,36 @@
         "line": "PPh 22 emas batangan {tax} dipotong atas {proceeds} yang dijual di atas Rp10 juta, sejak 1 Agustus 2025. Ini pemotongan, bukan pajak final, jadi tidak masuk estimasi dan bukan pajak yang masih harus disetor. Penjualan sampai Rp10.000.000 tidak dipungut."
       },
       "footnote": "Indonesia mengenakan pajak final 0,1% atas penjualan saham tercatat dan pajak final per jenis atas pendapatan investasi. Pajak penjualan dan pajak bunga dipotong di sumber; pajak dividen disetor sendiri kecuali diinvestasikan kembali. Penghasilan luar negeri tidak dikenakan pajak final dan tidak termasuk estimasi ini. Tidak ada kerugian untuk dipanen. Pinjaman peer-to-peer yang dicatat sebagai bunga bank, saham bonus yang dicatat sebagai dividen, atau reksa dana yang dicatat sebagai saham dikenai tarif seolah-olah memang demikian. Ini hanya perkiraan, bukan nasihat pajak.",
-      "unavailable": "Rincian pajak Indonesia tidak tersedia."
+      "unavailable": "Rincian pajak Indonesia tidak tersedia.",
+      "lead": {
+        "desc": "pajak final: tiap penjualan dan tiap pembayaran dipajaki sekali, dengan tarifnya sendiri",
+        "withheld": "Dipotong di sumber",
+        "withheldSub": "oleh broker, penerbit atau bank",
+        "selfPay": "Bayar sendiri",
+        "selfPaySub": "dividen, paling lambat tanggal 15",
+        "incomeTax": "Pajak pendapatan investasi",
+        "incomeTaxSub": "tarif per jenis",
+        "foreign": "Pendapatan luar negeri",
+        "foreignSub": "tidak masuk perkiraan",
+        "withheldShare": "{pct} sudah dipotong",
+        "yoursToPay": "{amount} harus Anda bayar sendiri; sisanya sudah beres",
+        "allWithheld": "Semuanya dipotong di sumber",
+        "noTax": "Tidak ada pajak tahun ini",
+        "noOffset": "Tanpa batas bebas pajak dan tanpa kompensasi rugi: rugi penjualan tidak menurunkan pajak."
+      },
+      "tiers": {
+        "actDesc": "Sampai 31 Des: bayar yang jatuh tempo"
+      },
+      "selfPay": {
+        "title": "Pajak yang Anda bayar sendiri",
+        "none": "Tidak ada yang perlu dibayar sendiri di {year}.",
+        "line": "Dividen · kotor {gross}"
+      },
+      "about": {
+        "title": "Cara kerja pajak final",
+        "foreignTitle": "Pendapatan luar negeri",
+        "foreign": "Dipajaki dengan tarif marginal Anda (5–35%) di SPT tahunan, dengan kredit untuk pajak luar negeri yang dipotong. Tercantum di Bukti tetapi tidak masuk perkiraan."
+      }
     },
     "vorabpauschale": {
       "title": "Vorabpauschale",
@@ -2693,10 +2707,7 @@
       "estimatedBasis": "Perkiraan dari harga awal dan akhir tahun; angka dari broker Anda akan menggantikannya setelah diimpor"
     },
     "coverage": {
-      "title": "Bagaimana pajak Anda ditutupi · {year}",
       "fsa": {
-        "title": "Tunjangan FSA terpakai",
-        "usedDesc": "{used} dari {annual}",
         "allUsed": "Semua keuntungan dan penghasilan dalam batas FSA Anda",
         "exceeded": "Keuntungan dan penghasilan melebihi batas FSA Anda",
         "noFsa": "FSA tidak dikonfigurasi — semua penghasilan kena pajak"
@@ -2735,6 +2746,101 @@
       "loading": "Memuat penangguhan kerugian…",
       "loadError": "Tidak dapat memuat penangguhan kerugian Anda. Jumlah di bawah tidak diketahui — tidak ada yang diubah.",
       "negativeIgnored": "Jumlah negatif tidak diterima — jumlah tersebut digunakan apa adanya (positif)."
+    },
+    "lead": {
+      "label": "Perkiraan pajak {year}",
+      "figures": "Perkiraan pajak sekilas",
+      "allowanceUsed": "Batas bebas pajak terpakai",
+      "realizedGains": "Keuntungan terealisasi",
+      "income": "Pendapatan investasi",
+      "taxable": "Kena pajak di atas batas",
+      "saving": "Sisa penghematan pajak",
+      "coverage": "Cara pajak tertutup",
+      "ofAllowance": "{used} dari batas {annual}"
+    },
+    "tiers": {
+      "act": {
+        "title": "Yang masih bisa Anda lakukan tahun ini",
+        "desc": "Sampai 31 Des: bagi batas bebas pajak, pakai sisanya, rencanakan yang masih akan datang"
+      },
+      "evidence": {
+        "title": "Bukti",
+        "desc": "Dasar perhitungan perkiraan ini"
+      }
+    },
+    "about": {
+      "title": "Tentang perkiraan ini",
+      "regimeSet": "Rezim diatur di",
+      "settingsLink": "Pengaturan › Investasi"
+    },
+    "lots": {
+      "title": "{symbol} · dijual {date}",
+      "count": "{count, plural, other {# lot}} · masuk pertama, keluar pertama",
+      "realized": "Keuntungan terealisasi",
+      "afterTf": "{adjusted} dihitung setelah Teilfreistellung {pct}%",
+      "cost": "Biaya lot yang dijual",
+      "gainGross": "Keuntungan, kotor",
+      "tf": "Teilfreistellung",
+      "heading": "Lot yang dijual",
+      "bought": "Dibeli {date}",
+      "quantity": "Unit dijual"
+    },
+    "drill": {
+      "withheldTitle": "Pajak dipotong per jenis",
+      "withheldDesc": "{year}, semua depot. Buka satu jenis untuk melihat pembayaran asalnya.",
+      "kinds": {
+        "kapitalertragsteuer": "Kapitalertragsteuer",
+        "solidaritaetszuschlag": "Solidaritätszuschlag",
+        "kirchensteuer": "Kirchensteuer",
+        "quellensteuer": "Pajak potong luar negeri",
+        "quellensteuerSub": "Quellensteuer, terinci",
+        "notItemised": "Tanpa rincian",
+        "notItemisedSub": "satu jumlah per transaksi"
+      },
+      "withheldTotal": "Total dipotong",
+      "notItemisedNote": "{count, plural, other {# transaksi}} tidak punya rincian pajak, hanya satu jumlah potongan. {itemised, plural, =0 {Tidak ada yang} other {# transaksi}} punya rincian dari dokumen broker.",
+      "allItemised": "{count, plural, other {Semua # transaksi}} punya rincian pajak dari dokumen broker.",
+      "overlayDesc": "{amount} di {year}",
+      "notItemisedExplain": "Pembayaran ini membawa satu jumlah potongan tanpa rincian per jenis. Masing-masing dihitung sebagai pajak Jerman.",
+      "payments": "{count, plural, other {# pembayaran}}",
+      "taxOnPayment": "dipotong darinya",
+      "loadError": "Pembayaran ini tidak dapat dimuat.",
+      "retry": "Coba lagi",
+      "showMore": "Tampilkan {count} lagi",
+      "foreignTitle": "Pajak luar negeri per negara",
+      "foreignDesc": "Dipotong di luar negeri, yang dapat dikreditkan dan yang dikreditkan perkiraan ini. Negara sumber diambil dari tiap instrumen.",
+      "foreignEmpty": "Tidak ada pajak luar negeri yang dipotong di {year}.",
+      "countryLine": "dapat dikreditkan {creditable} · dikreditkan {credited}",
+      "foreignTotal": "Total",
+      "countryUnknown": "Negara tidak diketahui",
+      "countryUnknownWhy": "Negara sumber pembayaran ini tidak dapat ditentukan.",
+      "foreignWithheld": "Dipotong di luar negeri",
+      "creditable": "Dapat dikreditkan",
+      "credited": "Dikreditkan",
+      "creditedSub": "dalam perkiraan ini",
+      "notCredited": "Tidak dikreditkan",
+      "bankCredited": "Pajak luar negeri yang sudah dikreditkan bank Anda",
+      "notKnown": "Tidak diketahui",
+      "bankCreditedWhy": "Pocket tidak dapat mengetahui apa yang sudah dikreditkan bank Anda selama tahun ini: tidak ada dokumen broker yang memuatnya. Ambil dari Jahressteuerbescheinigung.",
+      "countryOverlayDesc": "Pajak luar negeri di {year}"
+    },
+    "ledger": {
+      "title": "Per tahun",
+      "whoHolder": "{name}, semua depot.",
+      "whoAll": "Semua depot.",
+      "whoDepot": "Depot ini.",
+      "year": "Tahun",
+      "realized": "Keuntungan terealisasi",
+      "income": "Pendapatan investasi, kotor",
+      "allowanceUsed": "Batas terpakai",
+      "tax": "Perkiraan pajak",
+      "ytd": "YTD",
+      "unavailable": {
+        "holder_level": "Pajak dihitung per orang, jadi satu depot tidak punya perkiraan atau angka batas bebas pajak. Pilih semua portofolio atau satu orang untuk melihatnya.",
+        "no_tax_allowance": "Tahun tanpa batas bebas pajak (tanpa Freistellungsauftrag) tidak punya perkiraan."
+      },
+      "partial": "Beberapa depot bukan milik orang yang punya batas bebas pajak dan tidak masuk perkiraan.",
+      "basis": "Setiap tahun dihitung oleh modul pajak yang sama, dengan pengaturan hari ini (batas, tarif pajak, pajak gereja) dan tarif Teilfreistellung hari ini. Keuntungan terealisasi memakai biaya rata-rata; pendapatan diterima termasuk bunga kas."
     }
   },
   "Anomalies": {

@@ -2,7 +2,6 @@ import { TriangleAlert } from "lucide-react";
 import { DepotCode } from "@/components/depot-code";
 import type { TaxDistribution, AllowanceUsage } from "@portfolio/api-client";
 import type { DepotCode as DepotCodeValue } from "@/lib/holdings-map/depot-code";
-import { signToneClass } from "@/lib/tone";
 import { cn, formatMoney, formatMoneyWhole } from "@/lib/utils";
 import { TaxBox, TaxNote } from "./tax-table";
 
@@ -92,207 +91,6 @@ export function AllowanceBar({ pct, className }: { pct: number; className?: stri
     >
       <i className="block h-full rounded-pill bg-foreground" style={{ width: `${w}%` }} />
     </span>
-  );
-}
-
-/**
- * Estimated tax (German regime): the year's figure with its basis, then the allowance, the
- * realized gains, the income and the tax saving as rows (each keeps its basis label).
- */
-export function EstimatedTaxBox({
-  allowanceUsage: u,
-  estimatedTax,
-  disposalCount,
-  money,
-  locale,
-  t,
-  className,
-}: {
-  allowanceUsage: AllowanceUsage;
-  estimatedTax: number;
-  disposalCount: number;
-  money: Money;
-  locale: string;
-  t: TaxTranslator;
-  className?: string;
-}) {
-  const ratePct = (Number(u.taxRate) * 100).toLocaleString(locale, { maximumFractionDigits: 3 });
-  const taxable = Number(u.taxableExcess);
-  const credit = Number(u.foreignTaxCredit ?? 0);
-  return (
-    <TaxBox title={t("hero.estimatedTax", { year: u.year })} className={className}>
-      <Lead value={money(estimatedTax)}>
-        <p className="text-body-sm text-muted-foreground">
-          {credit > 0
-            ? t("hero.estimatedTaxDescCredit", {
-                rate: ratePct,
-                taxable: money(taxable),
-                credit: money(credit),
-              })
-            : t("hero.estimatedTaxDesc", { rate: ratePct, taxable: money(taxable) })}
-        </p>
-      </Lead>
-      <KvRows
-        rows={[
-          {
-            label: t("hero.fsaUsed"),
-            value: money(u.usedYtd),
-            sub: t("hero.fsaUsedDesc", { allowance: money(u.allowanceAnnual) }),
-          },
-          {
-            label: t("hero.realizedGains"),
-            value: signedMoney(u.realizedGainsAdjusted, money),
-            valueClassName: signToneClass(Number(u.realizedGainsAdjusted)),
-            sub: t("hero.realizedGainsDesc", { count: disposalCount }),
-          },
-          {
-            label: t("hero.dividendsYtd"),
-            value: money(u.incomeYtd),
-            sub: t("hero.dividendsYtdDesc"),
-          },
-          {
-            label: t("taxSavingAvailable"),
-            value: money(u.taxSavingAvailable),
-            sub: t("taxSavingAvailableDesc", { remaining: money(u.remaining) }),
-          },
-        ]}
-      />
-    </TaxBox>
-  );
-}
-
-function PotPanel({
-  title,
-  desc,
-  pot,
-  money,
-  t,
-}: {
-  title: string;
-  desc: string;
-  pot: AllowanceUsage["stockPot"];
-  money: Money;
-  t: TaxTranslator;
-}) {
-  const carry = pot.carryForwardApplied;
-  return (
-    <div className="grid min-w-0 content-start gap-0.5 rounded-strip bg-muted px-3.5 py-3">
-      <h3 className="font-medium">{title}</h3>
-      <p className="text-body-sm text-muted-foreground">{desc}</p>
-      <KvRows
-        className="mt-1"
-        rows={[
-          {
-            label: t("coverage.pots.net"),
-            value: signedMoney(pot.netGainLoss, money),
-            valueClassName: signToneClass(Number(pot.netGainLoss)),
-          },
-          { label: t("coverage.pots.used"), value: money(pot.used) },
-          ...(Number(carry) > 0
-            ? [{ label: t("coverage.pots.carryForward"), value: money(carry) }]
-            : []),
-        ]}
-      />
-    </div>
-  );
-}
-
-/**
- * How the year's tax is covered: the allowance used (with a bar), the two loss pots, and the
- * outcome (taxable excess, losses carried forward, or covered by the allowance).
- */
-export function CoverageBox({
-  allowanceUsage: u,
-  money,
-  locale,
-  t,
-  className,
-}: {
-  allowanceUsage: AllowanceUsage;
-  money: Money;
-  locale: string;
-  t: TaxTranslator;
-  className?: string;
-}) {
-  const hasFsa = Number(u.allowanceAnnual) > 0;
-  const usedPct = hasFsa ? (Number(u.usedYtd) / Number(u.allowanceAnnual)) * 100 : 0;
-  // Read what the backend actually applied (stockPot/generalPot.carryForwardApplied is
-  // "0.00" whenever the multi-depot rule declines to apply it — see tax.test.ts), not
-  // the raw configured row, so this can't overstate coverage the numbers below don't
-  // reflect.
-  const hasCf =
-    Number(u.stockPot.carryForwardApplied) > 0 || Number(u.generalPot.carryForwardApplied) > 0;
-  const isTaxable = Number(u.taxableExcess) > 0;
-  const hasLoss = !isTaxable && Number(u.realizedGainsAdjusted) < 0;
-  const ratePct = (Number(u.taxRate) * 100).toLocaleString(locale, { maximumFractionDigits: 3 });
-
-  return (
-    <TaxBox title={t("coverage.title", { year: u.year })} className={cn("@container", className)}>
-      {hasFsa ? (
-        <div className="grid gap-1.5">
-          <div className="flex items-baseline justify-between gap-3">
-            <span>{t("coverage.fsa.title")}</span>
-            <span className="tabular whitespace-nowrap font-medium">
-              {t("coverage.fsa.usedDesc", {
-                used: money(u.usedYtd),
-                annual: money(u.allowanceAnnual),
-              })}
-            </span>
-          </div>
-          <AllowanceBar pct={usedPct} />
-          <p className="text-body-sm text-muted-foreground">
-            {isTaxable ? t("coverage.fsa.exceeded") : t("coverage.fsa.allUsed")}
-          </p>
-        </div>
-      ) : (
-        <p className="text-body-sm text-muted-foreground">{t("coverage.fsa.noFsa")}</p>
-      )}
-
-      <div className="grid grid-cols-1 gap-3 @min-[30rem]:grid-cols-2">
-        <PotPanel
-          title={t("coverage.pots.stock")}
-          desc={t("coverage.pots.stockDesc")}
-          pot={u.stockPot}
-          money={money}
-          t={t}
-        />
-        <PotPanel
-          title={t("coverage.pots.general")}
-          desc={t("coverage.pots.generalDesc")}
-          pot={u.generalPot}
-          money={money}
-          t={t}
-        />
-      </div>
-
-      {hasCf && (
-        <p className="text-body-sm text-muted-foreground">{t("coverage.pots.editorHint")}</p>
-      )}
-
-      <div className="mt-auto grid gap-0.5 border-t border-line-strong pt-2.5">
-        {isTaxable ? (
-          <>
-            <p className="font-medium">
-              {t("coverage.summary.taxable")}: {money(u.taxableExcess)}
-            </p>
-            <p className="text-body-sm text-muted-foreground">
-              {t("coverage.summary.abgeltungsteuer", { rate: ratePct })} ·{" "}
-              {money(u.estimatedTax ?? Number(u.taxableExcess) * Number(u.taxRate))} ·{" "}
-              {t("coverage.summary.withheld")}
-            </p>
-          </>
-        ) : hasLoss ? (
-          <p className="font-medium">
-            {t("coverage.summary.noTax")} · {money(Math.abs(Number(u.realizedGainsAdjusted)))}
-          </p>
-        ) : hasFsa ? (
-          <p className="font-medium">{t("coverage.summary.coveredByFsa")}</p>
-        ) : (
-          // Without an allowance nothing can be "covered by" it (the line above says so).
-          <p className="font-medium">{t("coverage.summary.nothingTaxable")}</p>
-        )}
-      </div>
-    </TaxBox>
   );
 }
 
@@ -437,15 +235,18 @@ export function VorabBox({
   allowanceUsage: u,
   money,
   t,
+  tone,
   className,
 }: {
   allowanceUsage: AllowanceUsage;
   money: Money;
   t: TaxTranslator;
+  /** `side`: the quiet secondary box (the Evidence tier). */
+  tone?: "main" | "side";
   className?: string;
 }) {
   return (
-    <TaxBox title={t("vorabpauschale.title")} className={className}>
+    <TaxBox title={t("vorabpauschale.title")} className={className} tone={tone}>
       <Lead
         label={t("vorabpauschale.accrued")}
         value={money(u.vorabpauschaleAccrued)}
@@ -507,61 +308,6 @@ export function ForecastBox({
         ]}
       />
       <TaxNote className="mt-auto">{t("forecast.disclaimer")}</TaxNote>
-    </TaxBox>
-  );
-}
-
-/** Estimated tax (Indonesian regime): the total, then sales tax and income tax as rows. */
-export function IdEstimatedTaxBox({
-  year,
-  estimatedTax,
-  withheld,
-  selfPay,
-  salesTax,
-  proceeds,
-  incomeTax,
-  incomeGross,
-  money,
-  t,
-  children,
-  className,
-}: {
-  year: number;
-  estimatedTax: string;
-  withheld: string;
-  selfPay: string;
-  salesTax: string;
-  proceeds: string;
-  incomeTax: string;
-  incomeGross: string;
-  money: Money;
-  t: TaxTranslator;
-  /** Notes under the rows (crypto, gold, the regime footnote). */
-  children?: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <TaxBox title={t("id.hero.estimatedTax", { year })} className={className}>
-      <Lead value={money(estimatedTax)}>
-        <p className="text-body-sm text-muted-foreground">
-          {t("id.hero.estimatedTaxDesc", { withheld: money(withheld), selfPay: money(selfPay) })}
-        </p>
-      </Lead>
-      <KvRows
-        rows={[
-          {
-            label: t("id.hero.salesTax"),
-            value: money(salesTax),
-            sub: t("id.hero.salesTaxDesc", { amount: money(proceeds) }),
-          },
-          {
-            label: t("id.hero.dividendTax"),
-            value: money(incomeTax),
-            sub: t("id.hero.dividendTaxDesc", { amount: money(incomeGross) }),
-          },
-        ]}
-      />
-      {children}
     </TaxBox>
   );
 }
