@@ -259,6 +259,19 @@
       "tags": ["check", "audit"]
     },
     {
+      "name": "trades-detail",
+      "path": "/en/trades",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "a[aria-label=\"Show trade detail\"] >> visible=true >> nth=0"
+        },
+        {
+          "waitFor": "[data-report-detail=trade]"
+        }
+      ]
+    },
+    {
       "name": "holdings-tr-expired",
       "path": "/en/holdings",
       "tags": ["check", "audit"]

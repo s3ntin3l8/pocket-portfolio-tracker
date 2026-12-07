@@ -2264,22 +2264,63 @@
     "totalRealized": "Realized P&L",
     "totalDividends": "Income while held",
     "winRate": "Win rate",
-    "realizedByYearChartTitle": "Realized P&L per year",
     "winLossTitle": "Win / loss",
     "winLossSubtitle": "{winners} of {total} closed",
     "realizedByYear": "Realized gains by year",
-    "dividendsByYear": "Investment income by year",
-    "bonusesByYear": "Bonuses by year",
     "bonusesNote": "Broker-credited rewards (Kindergeld, saveback, free shares). Not counted in total return.",
     "noRealized": "No realized gains yet.",
-    "noDividends": "No investment income received yet.",
     "year": "Year",
     "received": "Received",
     "withholding": "Tax withheld",
     "emptyTitle": "No trades yet",
     "emptyBody": "Buy an instrument and your positions will show up here as trades.",
     "taxDisclaimer": "Indicative figures for your own tracking — not an official tax statement. Foreign-currency amounts are converted at the latest rate, not each transaction's date.",
+    "exportCsv": "Export CSV",
+    "noBonuses": "No broker bonuses received.",
+    "footerTotal": "All trades",
+    "csv": {
+      "status": "Status",
+      "entryDate": "Entry date",
+      "exitDate": "Exit date",
+      "holdingDays": "Days held",
+      "currency": "Currency"
+    },
+    "strip": {
+      "label": "Realized P&L at a glance",
+      "totalReturn": "Total return",
+      "totalReturnSub": "Realized, unrealized and income, all trades · {method}",
+      "allTime": "all time",
+      "realizedThisYear": "Realized this year"
+    },
+    "chart": {
+      "title": "Realized and income per year",
+      "description": "What trades realized each year, beside the income they paid",
+      "gain": "Realized gain",
+      "loss": "Realized loss",
+      "income": "Investment income"
+    },
+    "wins": {
+      "title": "Wins and losses",
+      "description": "{count, plural, one {# closed trade} other {# closed trades}}, by total return incl. income",
+      "wins": "Wins ({count})",
+      "losses": "Losses ({count})",
+      "best": "Best",
+      "worst": "Worst",
+      "tradeSub": "{symbol} · held {period}"
+    },
+    "side": {
+      "methodTitle": "Cost basis method",
+      "methodBody": "Average cost spreads every buy into one price per share; FIFO sells the oldest shares first. The two differ only for positions bought at several prices and sold in part.",
+      "methodNote": "Shown with {method}. The switch only changes this view and saves nothing.",
+      "aboutTitle": "About these figures",
+      "aboutAnnualized": "Annualized is money-weighted (IRR) per trade."
+    },
+    "ledger": {
+      "title": "Trades",
+      "count": "{closed} closed, {open} open · open one for its details"
+    },
     "detail": {
+      "heldFor": "held {period}",
       "closed": "Closed {date}",
       "openSince": "Open since {date}",
       "held": "held",

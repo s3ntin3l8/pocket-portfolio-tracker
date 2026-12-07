@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   INCOME_BAR_CLASS,
+  INCOME_OUTLINE_BAR_CLASS,
   NEUTRAL_STEPS,
   gainLossBarClass,
   gainLossTextClass,
@@ -46,5 +47,11 @@ describe("money colours", () => {
 
   it("draws received income green", () => {
     expect(INCOME_BAR_CLASS).toBe("bg-success");
+  });
+
+  it("draws income beside realized gains as the same green, pale with a green outline", () => {
+    expect(INCOME_OUTLINE_BAR_CLASS).toContain("bg-success/");
+    expect(INCOME_OUTLINE_BAR_CLASS).toContain("var(--success)");
+    expect(INCOME_OUTLINE_BAR_CLASS).not.toBe(INCOME_BAR_CLASS);
   });
 });

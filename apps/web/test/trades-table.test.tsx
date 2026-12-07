@@ -1,17 +1,66 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
+import { cleanup, render, screen, fireEvent, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 
 const routerPush = vi.fn();
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({ push: routerPush }),
-  Link: ({ children, onClick }: { children: React.ReactNode; onClick?: (e: unknown) => void }) => (
-    <a onClick={onClick}>{children}</a>
+  Link: ({
+    children,
+    onClick,
+    href,
+  }: {
+    children: React.ReactNode;
+    onClick?: (e: unknown) => void;
+    href?: string;
+  }) => (
+    <a onClick={onClick} href={href}>
+      {children}
+    </a>
   ),
 }));
 
+// A search-params store that follows the real history, as Next's patched history does: the
+// year filter (`?year=`) and the details overlay (`?trade=`) live in the URL.
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
+vi.mock("next/navigation", async (importOriginal) => {
+  const React = await import("react");
+  return {
+    ...(await importOriginal<typeof import("next/navigation")>()),
+    usePathname: () => window.location.pathname,
+    useSearchParams: () => {
+      const search = React.useSyncExternalStore(
+        (cb: () => void) => {
+          listeners.add(cb);
+          return () => listeners.delete(cb);
+        },
+        () => window.location.search,
+      );
+      return new URLSearchParams(search);
+    },
+  };
+});
+
 import { TradesTable } from "../src/components/trades-table";
+
+const realPush = window.history.pushState.bind(window.history);
+const realReplace = window.history.replaceState.bind(window.history);
+beforeEach(() => {
+  realReplace(null, "", "/en/trades");
+  vi.spyOn(window.history, "pushState").mockImplementation((...args) => {
+    realPush(...args);
+    notify();
+  });
+  vi.spyOn(window.history, "replaceState").mockImplementation((...args) => {
+    realReplace(...args);
+    notify();
+  });
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 import type { Trade } from "@portfolio/api-client";
 
 const closed: Trade = {
@@ -130,6 +179,11 @@ const openWithRealized: Trade = {
   },
 };
 
+function cleanupAndRender(trades: Trade[]) {
+  cleanup();
+  return renderTable(trades);
+}
+
 function renderTable(trades: Trade[]) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
@@ -147,18 +201,18 @@ describe("TradesTable", () => {
     expect(screen.getAllByText(/Tax-free/).length).toBeGreaterThan(0);
   });
 
-  it("opens the trade detail sheet from the mobile card for a closed trade", () => {
+  it("opens the trade details overlay from the mobile card for a closed trade", () => {
     renderTable([closed]);
     // Both desktop + mobile render in jsdom — the detail buttons appear twice (one
     // per breakpoint). Click the mobile card's detail button (second match).
-    const detailButtons = screen.getAllByRole("button", { name: /detail/i });
+    const detailButtons = screen.getAllByRole("link", { name: /detail/i });
     fireEvent.click(detailButtons[detailButtons.length - 1]);
     expect(screen.getByText(/Closed Jun 1, 2021/)).toBeInTheDocument();
   });
 
-  it("opens the trade detail sheet from the mobile card for an open trade", () => {
+  it("opens the trade details overlay from the mobile card for an open trade", () => {
     renderTable([open]);
-    const detailButtons = screen.getAllByRole("button", { name: /detail/i });
+    const detailButtons = screen.getAllByRole("link", { name: /detail/i });
     fireEvent.click(detailButtons[detailButtons.length - 1]);
     // Header reads "Open since {entryDate}" for open trades.
     expect(screen.getByText(/Open since Feb 1, 2021/)).toBeInTheDocument();
@@ -215,15 +269,15 @@ describe("TradesTable", () => {
   });
 
   describe("detail-sheet open via keyboard-reachable button", () => {
-    it("opens the trade detail sheet via a keyboard-reachable button for a closed trade", () => {
+    it("opens the trade details overlay via a keyboard-reachable button for a closed trade", () => {
       renderTable([closed]);
-      fireEvent.click(screen.getAllByRole("button", { name: /detail/i })[0]);
+      fireEvent.click(screen.getAllByRole("link", { name: /detail/i })[0]);
       expect(screen.getByText(/Closed Jun 1, 2021/)).toBeInTheDocument();
     });
 
-    it("opens the trade detail sheet for an open trade via the same button", () => {
+    it("opens the trade details overlay for an open trade via the same button", () => {
       renderTable([open]);
-      fireEvent.click(screen.getAllByRole("button", { name: /detail/i })[0]);
+      fireEvent.click(screen.getAllByRole("link", { name: /detail/i })[0]);
       // Open-trade header reads "Open since {entryDate}" (no realized exit).
       expect(screen.getByText(/Open since Feb 1, 2021/)).toBeInTheDocument();
     });
@@ -243,10 +297,10 @@ describe("TradesTable", () => {
     });
   });
 
-  describe("open trade detail sheet content", () => {
+  describe("open trade details overlay content", () => {
     it("shows total return as hero for open trades (not realized P&L)", () => {
       renderTable([open]);
-      fireEvent.click(screen.getAllByRole("button", { name: /detail/i })[0]);
+      fireEvent.click(screen.getAllByRole("link", { name: /detail/i })[0]);
       const dialog = screen.getByRole("dialog");
       expect(within(dialog).getAllByText("Total return").length).toBeGreaterThanOrEqual(1);
       expect(within(dialog).queryByText("Realized P&L")).toBeNull();
@@ -254,7 +308,7 @@ describe("TradesTable", () => {
 
     it("shows realized P&L row in breakdown when open trade has interim partial sell", () => {
       renderTable([openWithRealized]);
-      fireEvent.click(screen.getAllByRole("button", { name: /detail/i })[0]);
+      fireEvent.click(screen.getAllByRole("link", { name: /detail/i })[0]);
       const dialog = screen.getByRole("dialog");
       const realizedRows = within(dialog).getAllByText("Realized P&L");
       expect(realizedRows.length).toBe(1);
@@ -262,7 +316,7 @@ describe("TradesTable", () => {
 
     it("hides 'Income while held' card for open trades (dividends shown in breakdown instead)", () => {
       renderTable([open]);
-      fireEvent.click(screen.getAllByRole("button", { name: /detail/i })[0]);
+      fireEvent.click(screen.getAllByRole("link", { name: /detail/i })[0]);
       const dialog = screen.getByRole("dialog");
       expect(within(dialog).queryByText("Income while held")).toBeNull();
       expect(within(dialog).getByText("Income collected")).toBeInTheDocument();
@@ -288,14 +342,14 @@ describe("TradesTable", () => {
   });
 
   describe("keyboard accessibility", () => {
-    it("renders exactly one focusable anchor per collapsed row (the per-cell instrument link)", () => {
+    it("renders two anchors per row: the instrument link and the trade details link", () => {
       renderTable([open, closed]);
       const dataRows = screen.getAllByRole("row").filter((r) => r.querySelector("a[onclick], a"));
       // Both trade rows should be present.
       expect(dataRows.length).toBeGreaterThan(0);
       for (const row of dataRows) {
         const anchors = row.querySelectorAll("a");
-        expect(anchors.length, `row ${row.textContent}`).toBe(1);
+        expect(anchors.length, `row ${row.textContent}`).toBe(2);
       }
     });
 
@@ -453,6 +507,122 @@ describe("TradesTable", () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "2022" }));
       expect(screen.getAllByText("OPENCROSS").length).toBeGreaterThan(0);
       expect(screen.queryByText("OTHEROPEN")).toBeNull();
+    });
+  });
+
+  describe("URL view state", () => {
+    it("opens the details overlay from a ?trade= deep link, with a link to the trade's transactions", () => {
+      realReplace(null, "", "/en/trades?trade=i-tlkm:2021-01-01");
+      renderTable([open, closed]);
+      const dialog = screen.getByRole("dialog");
+      expect(within(dialog).getByText("TLKM · Telkom")).toBeInTheDocument();
+      expect(within(dialog).getByText(/Closed Jun 1, 2021/)).toBeInTheDocument();
+      const link = within(dialog).getByRole("link", { name: "View transactions" });
+      expect(link.getAttribute("href")).toContain("/transactions?q=TLKM");
+    });
+
+    it("leaves the overlay closed for an unknown trade id", () => {
+      realReplace(null, "", "/en/trades?trade=nope");
+      renderTable([open, closed]);
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("pushes ?trade= when a row's details link is clicked, and Close removes it", () => {
+      renderTable([closed]);
+      fireEvent.click(screen.getAllByRole("link", { name: /detail/i })[0]);
+      expect(window.location.search).toBe("?trade=i-tlkm%3A2021-01-01");
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+    });
+
+    it("filters to the year in ?year= (the Overview's year sheet links here)", () => {
+      realReplace(null, "", "/en/trades?year=2021");
+      const later: Trade = {
+        ...closed,
+        instrumentId: "i-later",
+        entryDate: "2024-01-01",
+        exitDate: "2024-06-01",
+        instrument: { ...closed.instrument!, symbol: "LATER" },
+      };
+      renderTable([closed, later]);
+      expect(screen.getAllByText("TLKM").length).toBeGreaterThan(0);
+      expect(screen.queryByText("LATER")).toBeNull();
+    });
+
+    it("keeps the Year control for a deep-linked year with no trades, so All years is reachable", () => {
+      realReplace(null, "", "/en/trades?year=1999");
+      renderTable([closed]);
+      expect(screen.getByText("No trades match your filters.")).toBeInTheDocument();
+      const year = screen.getByRole("button", { name: "Year" });
+      expect(year).toHaveTextContent("1999");
+      fireEvent.keyDown(year, { key: "Enter" });
+      fireEvent.click(screen.getByRole("menuitem", { name: "All years" }));
+      expect(window.location.search).toBe("");
+      expect(screen.getAllByText("TLKM").length).toBeGreaterThan(0);
+    });
+
+    it("writes the picked year to ?year= without a new history entry", () => {
+      const later: Trade = {
+        ...closed,
+        instrumentId: "i-later",
+        entryDate: "2024-01-01",
+        exitDate: "2024-06-01",
+        instrument: { ...closed.instrument!, symbol: "LATER" },
+      };
+      renderTable([closed, later]);
+      fireEvent.keyDown(screen.getByRole("button", { name: "Year" }), { key: "Enter" });
+      fireEvent.click(screen.getByRole("menuitem", { name: "2024" }));
+      expect(window.location.search).toBe("?year=2024");
+      expect(window.history.pushState).not.toHaveBeenCalled();
+      // `null` state: Next's patched replaceState skips a write that carries its own state
+      // marker, and then useSearchParams would never see the year.
+      expect(window.history.replaceState).toHaveBeenLastCalledWith(
+        null,
+        "",
+        "/en/trades?year=2024",
+      );
+      expect(screen.queryByText("TLKM")).toBeNull();
+    });
+  });
+
+  describe("same instrument, same day, two depots", () => {
+    it("gives each row its own ?trade= id, so a click opens the row it sits on", () => {
+      const depotA: Trade = { ...closed, invested: "1000" };
+      const depotB: Trade = { ...closed, invested: "2000", realizedPnL: "900", totalReturn: "900" };
+      renderTable([depotA, depotB]);
+      const links = screen
+        .getAllByRole("link", { name: /detail/i })
+        .map((a) => a.getAttribute("href"));
+      expect(new Set(links)).toEqual(
+        new Set([
+          "/en/trades?trade=i-tlkm%3A2021-01-01",
+          "/en/trades?trade=i-tlkm%3A2021-01-01%7E2",
+        ]),
+      );
+      realReplace(null, "", "/en/trades?trade=i-tlkm:2021-01-01~2");
+      cleanupAndRender([depotA, depotB]);
+      expect(within(screen.getByRole("dialog")).getAllByText("+€900.00").length).toBeGreaterThan(0);
+    });
+  });
+
+  describe("totals footer", () => {
+    it("draws the trade log's own totals, coloured by sign (income stays ink)", () => {
+      render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <TradesTable
+            trades={[open, closed]}
+            currency="EUR"
+            totals={{ realized: "-50", income: "100", totalReturn: "2850" }}
+          />
+        </NextIntlClientProvider>,
+      );
+      const footer = document.querySelector("tfoot")!;
+      expect(within(footer as HTMLElement).getByText("All trades")).toBeInTheDocument();
+      expect(within(footer as HTMLElement).getByText("-€50.00").className).toContain(
+        "text-destructive",
+      );
+      expect(within(footer as HTMLElement).getByText("€100.00").className).not.toMatch(
+        /success|destructive/,
+      );
     });
   });
 });
