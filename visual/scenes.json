@@ -98,6 +98,38 @@
       "tags": ["check", "audit"]
     },
     {
+      "name": "reports-documents-delete",
+      "path": "/en/reports/documents?delete=40f467ff-0bc4-40c6-9e7e-4fd2da106358",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-report-detail=delete]"
+        }
+      ],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "reports-documents-doc",
+      "path": "/en/reports/documents?doc=8469cfc7-77e5-4b73-a9af-e4e295902f19",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-report-detail=doc]"
+        }
+      ]
+    },
+    {
+      "name": "reports-documents-upload",
+      "path": "/en/reports/documents?upload=3e5d0181-bfb2-4706-bba8-611354027fdb~2025",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-report-detail=upload]"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
       "name": "reports-gold",
       "path": "/en/reports/gold",
       "tags": ["check", "audit"]

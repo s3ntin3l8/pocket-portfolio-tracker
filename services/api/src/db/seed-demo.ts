@@ -17,6 +17,7 @@ import {
   benchmarkPrices,
   trConnections,
   screenshotImports,
+  documents,
 } from "@portfolio/db";
 import { cashFlow, toDateKey } from "@portfolio/core";
 import type { MarketDataService } from "@portfolio/market-data";
@@ -640,6 +641,40 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     status: "expired",
     lastSyncAt: daysAgo(2),
   });
+
+  // Annual tax reports in the inbox (Reports › Documents, the coverage grid): rows only, no
+  // stored file, so the grid and list render but a download in the demo has nothing to serve.
+  // Gaps on purpose: Interactive Brokers and Bibit have no 2025 report, and Pegadaian (gold)
+  // has none at all. Fixed dates, so the page reads the same on every run.
+  const DEMO_DOCS: [typeof trPortfolio, number, string, "pytr" | "upload", number, string][] = [
+    [trPortfolio, 2022, "Steuerbericht_2022.pdf", "pytr", 166_012, "2023-02-04"],
+    [trPortfolio, 2023, "Steuerbericht_2023.pdf", "pytr", 179_340, "2024-02-05"],
+    [trPortfolio, 2024, "Steuerbericht_2024.pdf", "pytr", 192_118, "2025-02-06"],
+    [trPortfolio, 2025, "Steuerbericht_2025.pdf", "pytr", 65_204, "2026-02-07"],
+    [trPortfolio, 2025, "Depotauszug_31-12-2025.pdf", "pytr", 212_480, "2026-01-05"],
+    [cashPortfolio, 2024, "Jahressteuerbescheinigung_2024.pdf", "upload", 89_310, "2025-03-12"],
+    [cashPortfolio, 2025, "Jahressteuerbescheinigung_2025.pdf", "upload", 102_044, "2026-03-19"],
+    [ibkrPortfolio, 2023, "ActivityStatement_2023.pdf", "upload", 113_552, "2024-03-08"],
+    [ibkrPortfolio, 2024, "ActivityStatement_2024.pdf", "upload", 126_730, "2025-03-10"],
+    [idPortfolio, 2025, "Bukti_potong_2025.pdf", "upload", 176_206, "2026-03-21"],
+    [kidPortfolio, 2025, "Steuerbericht_2025.pdf", "pytr", 110_118, "2026-02-12"],
+  ];
+  await db.insert(documents).values(
+    DEMO_DOCS.map(([p, taxYear, filename, source, sizeBytes, stored]) => ({
+      id: demoId(SEED_EMAIL, "document", p.name, String(taxYear), filename),
+      userId: user.id,
+      portfolioId: p.id,
+      storageKey: `demo/tax_report/${taxYear}/${filename}`,
+      mimeType: "application/pdf",
+      originalFilename: filename,
+      sizeBytes,
+      status: "retained",
+      source,
+      category: "tax_report",
+      taxYear,
+      storedAt: new Date(`${stored}T09:00:00Z`),
+    })),
+  );
 
   // --- Instruments (global reference data) ----------------------------------
 
