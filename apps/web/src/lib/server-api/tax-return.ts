@@ -91,13 +91,25 @@ export async function loadTaxReturn(year: number): Promise<TaxReturnResult> {
           .sort((a, b) => b - a)
       : [];
 
-  const ids = [
+  const allIds = [
     ...new Set(
       people.flatMap((p) =>
         p.entry.summary.partialExemption.byInstrument.map((i) => i.instrumentId),
       ),
     ),
-  ].slice(0, MAX_LOOKUPS);
+  ];
+  if (allIds.length > MAX_LOOKUPS) {
+    // The rows past the cap show "Instrument not found": say so in the log, not only on screen.
+    console.warn(
+      JSON.stringify({
+        level: "warn",
+        msg: "[tax-return] instrument lookups capped",
+        instruments: allIds.length,
+        cap: MAX_LOOKUPS,
+      }),
+    );
+  }
+  const ids = allIds.slice(0, MAX_LOOKUPS);
   const looked = await Promise.allSettled(ids.map((id) => api.getInstrument(id)));
   const instruments: Record<string, TaxReturnInstrument> = {};
   looked.forEach((r, i) => {

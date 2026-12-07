@@ -43,21 +43,25 @@ export function CopyFigureButton({
   };
 
   const Icon = copied ? Check : Copy;
+  // The live region is the button's sibling: a button's children are presentational, so a
+  // status inside it would not be announced.
   return (
-    <button
-      type="button"
-      onClick={() => void onCopy()}
-      aria-label={copied ? t("copied") : t("copy", { label })}
-      className={cn(
-        "inline-flex size-hit shrink-0 items-center justify-center rounded-pill text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-        copied && "text-foreground",
-        className,
-      )}
-    >
-      <Icon aria-hidden className="size-4" />
+    <>
+      <button
+        type="button"
+        onClick={() => void onCopy()}
+        aria-label={copied ? t("copied") : t("copy", { label })}
+        className={cn(
+          "inline-flex size-hit shrink-0 items-center justify-center rounded-pill text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+          copied && "text-foreground",
+          className,
+        )}
+      >
+        <Icon aria-hidden className="size-4" />
+      </button>
       <span role="status" className="sr-only">
         {copied ? t("copied") : ""}
       </span>
-    </button>
+    </>
   );
 }
