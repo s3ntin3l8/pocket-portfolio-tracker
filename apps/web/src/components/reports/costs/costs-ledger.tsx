@@ -18,8 +18,12 @@ export const LEDGER_FIRST = 8;
 export const LEDGER_STEP = 20;
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-const COLS =
-  "grid-cols-[minmax(0,1fr)_auto] tab:grid-cols-[4.5rem_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_7rem]";
+/** Phones: two-line rows. From 760px: date, instrument, type, depot, fee (a wider date column
+ *  when it carries the year). */
+const cols = (withYear: boolean) =>
+  withYear
+    ? "grid-cols-[minmax(0,1fr)_auto] tab:grid-cols-[7rem_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_7rem]"
+    : "grid-cols-[minmax(0,1fr)_auto] tab:grid-cols-[4.5rem_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_7rem]";
 
 export interface LedgerDepot {
   name: string;
@@ -76,7 +80,7 @@ export function CostsLedgerRows({
         aria-hidden
         className={cn(
           "hidden gap-3 pb-1 text-body-sm uppercase tracking-label text-muted-foreground tab:grid",
-          COLS,
+          cols(withYear),
         )}
       >
         <span>{t("colDate")}</span>
@@ -99,11 +103,13 @@ export function CostsLedgerRows({
                 data-cost-row={tx.id}
                 className={cn(
                   "grid min-h-hit min-w-0 items-center gap-x-3 rounded-sm py-1.5 text-body hover:bg-muted/60",
-                  COLS,
+                  cols(withYear),
                   FOCUS,
                 )}
               >
-                <span className="tabular hidden text-muted-foreground tab:block">{day}</span>
+                <span className="tabular hidden whitespace-nowrap text-muted-foreground tab:block">
+                  {day}
+                </span>
                 <span className="grid min-w-0">
                   <span className="truncate font-medium">{instrument}</span>
                   <span className="truncate text-body-sm text-muted-foreground tab:hidden">
