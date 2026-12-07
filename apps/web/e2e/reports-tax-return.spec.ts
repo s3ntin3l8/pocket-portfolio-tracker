@@ -37,10 +37,10 @@ test("from Tax to the figures, a line's parts in the overlay, Back closes it", a
 test("the year select offers finished years only", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/en/tax/return");
-  const options = await page
-    .getByRole("combobox", { name: "Tax year" })
-    .locator("option")
-    .allTextContents();
+  const select = page.getByRole("combobox", { name: "Tax year" });
+  // `allTextContents` doesn't wait: let the page replace its loading skeleton first.
+  await expect(select.locator("option").first()).toHaveText(String(lastYear));
+  const options = await select.locator("option").allTextContents();
   expect(options[0]).toBe(String(lastYear));
   expect(options.map(Number).every((y) => y <= lastYear)).toBe(true);
 });
@@ -68,6 +68,9 @@ test("print layout: the sheets without the shell, and back to the figures", asyn
 test("phones: back to Tax under the eyebrow Reports · Tax", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/en/tax/return");
+  // The loading frame hands over to the page's: read the eyebrow once the figures are in.
+  await expect(page.locator("[data-kap-line]:visible").first()).toBeVisible();
+  await expect(page.getByText("Reports · Tax")).toHaveCount(1);
   await expect(page.getByText("Reports · Tax")).toBeVisible();
   const back = page.getByRole("link", { name: "Back to Tax" });
   await expect(back).toBeVisible();
