@@ -27,34 +27,13 @@ const data = vi.hoisted(() => ({
   taxRegimeOf: vi.fn(),
   taxIdDetailReport: vi.fn(),
   taxDocumentsReport: vi.fn(),
+  yearsReport: vi.fn(),
+  feesReport: vi.fn(),
 }));
 vi.mock("@/components/reports/reports-data", () => data);
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-// Pass-through spy: lets the win-rate case pin WHICH formatter renders it (for a 0..1
-// share, `formatPercent(…).replace("+", "")` would print the same string).
-vi.mock("@/lib/utils", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../src/lib/utils")>();
-  return { ...actual, formatPercentUnsigned: vi.fn(actual.formatPercentUnsigned) };
-});
 
-vi.mock("@/components/reports/report-card", () => ({
-  ReportCard: (p: { title: string; value: string; href: string }) => (
-    <a href={p.href} data-testid="card">
-      {p.title}={p.value}
-    </a>
-  ),
-}));
-
-import {
-  IncomeCard,
-  TradesCard,
-  SavingsCard,
-  TaxCard,
-  GoldCard,
-  DocumentsCard,
-} from "../src/components/reports/reports-cards";
 import { ReportsStatus } from "../src/components/reports/reports-status";
-import { formatPercentUnsigned } from "@/lib/utils";
 
 const wrap = (ui: React.ReactNode) =>
   render(
@@ -76,103 +55,6 @@ beforeEach(() => {
 });
 
 describe("Reports cards", () => {
-  it("each data card renders nothing when its source failed or is empty", async () => {
-    data.incomeReport.mockResolvedValue({ status: "unavailable" });
-    data.tradesReport.mockResolvedValue(ok({ trades: [] }));
-    data.contributionsReport.mockResolvedValue({ status: "empty" });
-    data.taxReport.mockResolvedValue({ status: "empty" });
-    data.goldReport.mockResolvedValue(ok({ holdings: [], plans: [] }));
-    expect(await IncomeCard({ locale: "en" })).toBeNull();
-    expect(await TradesCard({ locale: "en" })).toBeNull();
-    expect(await SavingsCard({ locale: "en" })).toBeNull();
-    expect(await TaxCard({ locale: "en" })).toBeNull();
-    expect(await GoldCard({ locale: "en" })).toBeNull();
-  });
-
-  it("income card renders its headline and links to /income", async () => {
-    data.incomeReport.mockResolvedValue(
-      ok({
-        thisYear: "100",
-        lastYear: "50",
-        forecastFullYear: "200",
-        ttm: "120",
-        lifetimeTotal: "500",
-      }),
-    );
-    wrap(await IncomeCard({ locale: "en" }));
-    expect(screen.getByTestId("card")).toHaveAttribute("href", "/income");
-    expect(screen.getByTestId("card").textContent).toContain("100");
-  });
-
-  it("income card names what it counts and that its trend compares a full-year estimate", async () => {
-    data.incomeReport.mockResolvedValue(
-      ok({
-        thisYear: "50",
-        lastYear: "100",
-        forecastFullYear: "200",
-        ttm: "1",
-        lifetimeTotal: "1",
-      }),
-    );
-    const el = (await IncomeCard({ locale: "en" }))!;
-    // Interest is not in this figure (the /income page shows it as its own line).
-    expect(el.props.caption).toMatch(/dividends & coupons/i);
-    // +100% = 200 (estimated full year) vs 100 last year — not the 50 received so far (−50%).
-    expect(el.props.trend.label).toMatch(/est/i);
-    expect(el.props.trend.label).toContain("+100");
-  });
-
-  it("savings card labels total return with its basis and never swaps in another basis", async () => {
-    const base = {
-      netContributed: "100",
-      currentValue: "127.89",
-      monthlyAverage: "10",
-      simpleGainPct: 0.2789,
-      xirr: 0.07,
-    };
-    data.contributionsReport.mockResolvedValue(ok({ ...base, totalReturnPct: 0.2816 }));
-    const withTotal = (await SavingsCard({ locale: "en" }))!;
-    const ret = withTotal.props.metrics.find((m: { value: string }) => m.value.includes("28.16"));
-    expect(ret.label).not.toBe("Total return");
-    // Its denominator is gross contributed, unlike the headline's net — the label names it.
-    expect(ret.label).toMatch(/gross contributed/i);
-
-    // No total return (cash-inside scope, whose headline gain already is total return):
-    // the metric is omitted, not filled with simpleGainPct under the "Total return" label.
-    data.contributionsReport.mockResolvedValue(ok({ ...base, totalReturnPct: null }));
-    const without = (await SavingsCard({ locale: "en" }))!;
-    expect(without.props.metrics.some((m: { value: string }) => m.value.includes("27.89"))).toBe(
-      false,
-    );
-    expect(without.props.metrics).toHaveLength(1);
-
-    // An absent field (an API predating it) is treated like null, never formatted as "NaN%".
-    data.contributionsReport.mockResolvedValue(ok({ ...base }));
-    const absent = (await SavingsCard({ locale: "en" }))!;
-    expect(absent.props.metrics).toHaveLength(1);
-  });
-
-  it("DE tax card calls its income figure investment income, not dividends", async () => {
-    data.taxReport.mockResolvedValue({
-      status: "ok",
-      holders: [
-        {
-          currency: "EUR",
-          allowanceUsage: {
-            usedYtd: "300",
-            allowanceAnnual: "1000",
-            realizedGainsAdjusted: "10",
-            incomeYtd: "5",
-          },
-        },
-      ],
-    });
-    const el = (await TaxCard({ locale: "en" }))!;
-    const labels = el.props.metrics.map((m: { label: string }) => m.label);
-    expect(labels).toContain("Investment income YTD");
-    expect(labels.join(" ")).not.toMatch(/dividends/i);
-  });
-
   it("tax hero labels its income figure as all capital income before the allowance", () => {
     for (const msgs of [messages, idMessages]) {
       const hero = (msgs as unknown as { Tax: { hero: Record<string, string> } }).Tax.hero;
@@ -195,7 +77,6 @@ describe("Reports cards", () => {
       [messages, /investment income/i, /while held/i],
       [idMessages, /pendapatan investasi/i, /selama dimiliki/i],
     ] as const) {
-      expect(msgs.Reports.tax.idMetricDividends).toMatch(income);
       expect(msgs.Tax.id.incomeTable.title).toMatch(income);
       expect(msgs.Tax.dividendsTable.title).toMatch(income);
       expect(msgs.Trades.dividends).toMatch(held);
@@ -227,75 +108,12 @@ describe("Reports cards", () => {
     expect(messages.Savings.totalReturn).toMatch(/gross contributed/i);
     expect(idMessages.Savings.totalReturn).toMatch(/setoran kotor/i);
   });
-
-  it("DE tax card uses the allowance usage sums", async () => {
-    data.taxReport.mockResolvedValue({
-      status: "ok",
-      holders: [
-        {
-          currency: "EUR",
-          allowanceUsage: {
-            usedYtd: "300",
-            allowanceAnnual: "1000",
-            realizedGainsAdjusted: "10",
-            incomeYtd: "5",
-          },
-        },
-      ],
-    });
-    wrap(await TaxCard({ locale: "en" }));
-    expect(screen.getByTestId("card")).toHaveAttribute("href", "/tax");
-    expect(screen.getByTestId("card").textContent).toContain("300");
-  });
-
-  it("ID tax card aggregates the per-holder final-tax breakdown", async () => {
-    data.taxRegimeOf.mockResolvedValue("ID");
-    data.taxReport.mockResolvedValue({
-      status: "ok",
-      holders: [{ holder: { id: "h1" }, currency: "IDR" }],
-    });
-    data.taxIdDetailReport.mockResolvedValue(
-      new Map([
-        [
-          "h1",
-          {
-            indonesianFinalTax: {
-              estimatedTax: "1000",
-              totalProceeds: "2000",
-              totalIncomeGross: "3000",
-            },
-          },
-        ],
-      ]),
-    );
-    wrap(await TaxCard({ locale: "en" }));
-    expect(screen.getByTestId("card").textContent).toMatch(/1[.,]?000/);
-  });
-
-  it("documents card is always present, even with no documents", async () => {
-    wrap(await DocumentsCard());
-    expect(screen.getByTestId("card")).toHaveAttribute("href", "/reports/documents");
-  });
-});
-
-describe("TradesCard win rate", () => {
-  it("renders the win rate unsigned (a share, not a change)", async () => {
-    data.tradesReport.mockResolvedValue(
-      ok({
-        trades: [{ status: "closed", totalReturn: "120", avgHoldingDays: 30 }],
-        realizedByYear: [],
-        winRate: 0.75,
-      }),
-    );
-    const el = (await TradesCard({ locale: "en" }))!;
-    expect(el.props.trend.label).toContain('"pct":"75.00%"');
-    expect(el.props.trend.label).not.toContain("+");
-    expect(formatPercentUnsigned).toHaveBeenCalledWith(0.75, "en");
-  });
 });
 
 describe("ReportsStatus", () => {
   function allOk() {
+    data.yearsReport.mockResolvedValue(ok());
+    data.feesReport.mockResolvedValue(ok());
     data.incomeReport.mockResolvedValue(ok());
     data.tradesReport.mockResolvedValue(ok());
     data.contributionsReport.mockResolvedValue(ok());
@@ -316,6 +134,14 @@ describe("ReportsStatus", () => {
     wrap(await ReportsStatus());
     const banner = screen.getByRole("status");
     expect(banner).toHaveTextContent("CHF, USD");
+  });
+
+  it("includes the year ledger's and the fees' missing currencies", async () => {
+    allOk();
+    data.yearsReport.mockResolvedValue(ok({ fxMissingCurrencies: ["CAD"] }));
+    data.feesReport.mockResolvedValue(ok({ fxMissingCurrencies: ["NOK"] }));
+    wrap(await ReportsStatus());
+    expect(screen.getByRole("status")).toHaveTextContent("CAD, NOK");
   });
 
   it("includes the tax payload's missing currencies (EUR allowance without a rate)", async () => {
