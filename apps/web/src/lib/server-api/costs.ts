@@ -1,5 +1,6 @@
 import type { ApiClient, FeesReport, Portfolio, Transaction } from "@portfolio/api-client";
 import { classifyFailure, type DataFailure } from "@/lib/data-status";
+import { countsAsCost } from "@/lib/reports/costs";
 import { getServerApi, listPortfoliosCached, resolveEffectiveScope } from "./_shared";
 
 /** The API caps one list page at 100 rows. */
@@ -140,8 +141,11 @@ export async function loadCostsReport(year: number | null): Promise<CostsReportR
   ]);
   if (reportResult.status === "rejected") return classifyFailure(reportResult.reason);
   const report = reportResult.value;
-  const rows = rowsResult.status === "fulfilled" ? rowsResult.value.rows : null;
-  const rowsTotal = rowsResult.status === "fulfilled" ? rowsResult.value.total : 0;
+  // The list also shows drafts and archived rows, which the report leaves out: drop them, and
+  // from the count too (exact when every row was read; past the cap, the loaded ones only).
+  const loaded = rowsResult.status === "fulfilled" ? rowsResult.value : null;
+  const rows = loaded ? loaded.rows.filter(countsAsCost) : null;
+  const rowsTotal = loaded ? loaded.total - (loaded.rows.length - (rows?.length ?? 0)) : 0;
 
   const instruments: Record<string, CostsInstrument> = {};
   for (const tx of rows ?? []) {

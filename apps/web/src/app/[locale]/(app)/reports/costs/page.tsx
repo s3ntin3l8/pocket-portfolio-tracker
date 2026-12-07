@@ -52,7 +52,9 @@ export default async function CostsReportPage({
   const nothing =
     amount(report.total.total) === 0 &&
     report.byYear.every((y) => amount(y.total) === 0) &&
-    report.byCurrency.length === 0;
+    report.byCurrency.length === 0 &&
+    // Costs left out for lack of an exchange rate are not "nothing": the banner must show.
+    report.fxMissingCurrencies.length === 0;
   const years = report.byYear.map((y) => y.year);
   const depotNames = Object.fromEntries(allPortfolios.map((p) => [p.id, p.name]));
 

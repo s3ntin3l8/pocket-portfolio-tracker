@@ -3814,7 +3814,6 @@
     "costFee": "Fee",
     "costMargin": "Margin in this installment",
     "costFees": "Fees on this transaction",
-    "notInTotals": "no {currency} rate, so not in the totals",
     "factType": "Type",
     "factDate": "Date",
     "factDepot": "Depot",

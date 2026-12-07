@@ -225,15 +225,12 @@ describe("CostsReport", () => {
     const feeRow = ledger.querySelector('[data-cost-row="t0"]')!;
     expect(feeRow.textContent).toContain("$3.00");
     expect(feeRow.textContent).toContain("Account fees");
-    // The CAD row is tagged: not in the totals.
-    expect(ledger.querySelector('[data-cost-row="t1"]')!.textContent).toContain("no rate");
 
     fireEvent.click(ledger.querySelector('[data-cost-row="t1"]')!);
     expect(window.location.search).toBe("?tx=t1");
     const detail = screen.getByTestId("cost-detail");
-    expect(detail.textContent).toContain(
-      "Counted as an order fee · no CAD rate, so not in the totals",
-    );
+    expect(detail.textContent).toContain("Counted as an order fee");
+    expect(detail.textContent).toContain("CA$1.00");
     expect(detail.textContent).toContain("Interactive Brokers");
     expect(screen.getByRole("link", { name: "Open in Activity" }).getAttribute("href")).toBe(
       "/transactions/t1",

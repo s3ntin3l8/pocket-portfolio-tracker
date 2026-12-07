@@ -9,6 +9,7 @@ import { ExportCsvButton } from "@/components/export-csv-button";
 import { buildPeriodHref } from "@/components/period-select";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { ALL_YEARS, costsCsv } from "@/lib/reports/costs";
+import { useCostsLabels } from "./use-costs-labels";
 
 /**
  * The Costs page's year picker (`?year=`, view state: it never saves). This year is the absent
@@ -86,9 +87,10 @@ export function CostsExport({
 }) {
   const t = useTranslations("CostsReport");
   const tt = useTranslations("TxType");
+  const labels = useCostsLabels();
   const csv = costsCsv(rows, report, {
     depot: (id) => depotNames[id] ?? "",
-    kind: (kind: FeeKind | null | undefined) => (kind ? t(`kinds.${kind}`) : ""),
+    kind: (kind: FeeKind | null | undefined) => (kind ? labels.kind[kind] : ""),
     type: (type) => (tt.has(type) ? tt(type) : type),
   });
   return (

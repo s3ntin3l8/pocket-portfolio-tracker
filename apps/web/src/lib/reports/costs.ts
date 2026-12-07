@@ -1,3 +1,5 @@
+import Decimal from "decimal.js";
+import { feeParts } from "@portfolio/core";
 import type { FeeKind, FeeTotals, FeesReport, Transaction } from "@portfolio/api-client";
 
 /**
@@ -70,14 +72,35 @@ export function kindSegments(totals: FeeTotals): { kind: FeeKind; index: number;
   );
 }
 
+/** The fields `rowCost` reads from a transaction row. */
+export type CostRow = Pick<Transaction, "type" | "price" | "fees" | "status"> & {
+  loanId?: string | null;
+};
+
 /**
- * What one transaction row cost, in its own currency (docs/fees.md "Kinds"): a standalone `fee`
- * row costs its price plus its own fees (a `cash_neutral` one, covered by a reward, only its
- * fees); any other row costs its `fees`.
+ * What one transaction row cost, in its own currency, as a decimal string: the sum of the cost
+ * parts the fees report's own classifier gives it (`feeParts`, `packages/core/src/fees.ts`), so
+ * a row costs here exactly what it adds to the report (a standalone `fee` row: its price plus its
+ * own fees; a loan's `fee` leg: its price as financing plus its fees; a reward-covered fee row:
+ * only its fees).
  */
-export function rowCost(tx: Pick<Transaction, "type" | "price" | "fees" | "status">): number {
-  if (tx.type === "fee" && tx.status !== "cash_neutral") return num(tx.price) + num(tx.fees);
-  return num(tx.fees);
+export function rowCost(tx: CostRow): string {
+  const parts = feeParts({
+    type: tx.type,
+    price: tx.price,
+    fees: tx.fees,
+    status: tx.status,
+    loanId: tx.loanId ?? null,
+    // Only splits order from savings-plan fees, never the amount.
+    savingsPlanId: null,
+  } as Parameters<typeof feeParts>[0]);
+  return parts.reduce((sum, p) => sum.plus(p.amount), new Decimal(0)).toString();
+}
+
+/** Rows the report leaves out: drafts and archived rows, which the transaction list still
+ *  shows (docs/fees.md "Fee kind on each transaction"). */
+export function countsAsCost(tx: Pick<Transaction, "status">): boolean {
+  return tx.status === "normal" || tx.status === "cash_neutral";
 }
 
 /** The by-instrument list in the API's order (largest first is not promised: sort it), with the
@@ -119,7 +142,7 @@ export function costsCsv(
     tx.quantity,
     tx.price,
     tx.fees,
-    String(rowCost(tx)),
+    rowCost(tx),
     tx.currency,
     labels.kind(tx.feeKind),
   ]);

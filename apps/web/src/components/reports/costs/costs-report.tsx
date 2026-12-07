@@ -27,6 +27,7 @@ import type { DepotCode as DepotCodeValue } from "@/lib/holdings-map/depot-code"
 import { cn, formatMoney, formatPercentUnsigned } from "@/lib/utils";
 import { CostsPerYearChart } from "./costs-per-year-chart";
 import { CostTransactionOverlay, CostsLedgerRows, type LedgerDepot } from "./costs-ledger";
+import { useCostsLabels } from "./use-costs-labels";
 import { KindBar, KindLegend, KindSwatch } from "./kind-bar";
 
 /** Instruments listed in the box before "Show all". */
@@ -81,6 +82,7 @@ export function CostsReport({
   currentYear: number;
 }) {
   const t = useTranslations("CostsReport");
+  const labels = useCostsLabels();
   const locale = useLocale();
   const cur = report.currency;
   const m = (n: number, currency = cur) => formatMoney(n, currency, locale);
@@ -201,7 +203,7 @@ export function CostsReport({
           {
             key: "largest",
             label: t("figLargest"),
-            value: largest ? t(`kinds.${largest.kind}`) : "—",
+            value: largest ? labels.kind[largest.kind] : "—",
             sub: largest
               ? t("largestSub", {
                   amount: m(largest.amount),
@@ -228,7 +230,7 @@ export function CostsReport({
             <ReportLeadBox title={t("perYearTitle")} description={t("perYearDesc")}>
               <KindLegend
                 label={t("perYearLegend")}
-                kinds={FEE_KINDS.map((kind, index) => ({ kind, index, name: t(`kinds.${kind}`) }))}
+                kinds={FEE_KINDS.map((kind, index) => ({ kind, index, name: labels.kind[kind] }))}
               />
               <CostsPerYearChart report={report} currentYear={currentYear} />
               <p className="text-body-sm text-muted-foreground">{t("perYearNote")}</p>
@@ -346,7 +348,7 @@ export function CostsReport({
               <p className="text-body-sm text-muted-foreground">{t("notIncludedIntro")}</p>
               <ul className="grid list-disc gap-1 pl-5 text-body-sm">
                 {report.notIncluded.map((k) => (
-                  <li key={k}>{t(`notIncluded.${k}`)}</li>
+                  <li key={k}>{labels.notIncluded[k] ?? k}</li>
                 ))}
               </ul>
             </BentoBox>
@@ -356,10 +358,10 @@ export function CostsReport({
                   <div key={kind} className="grid gap-0.5">
                     <dt className="flex items-center gap-2 font-medium">
                       <KindSwatch index={index} />
-                      {t(`kinds.${kind}`)}
+                      {labels.kind[kind]}
                     </dt>
                     <dd className="pl-4.5 text-body-sm text-muted-foreground">
-                      {t(`kindDefs.${kind}`)}
+                      {labels.kindDef[kind]}
                     </dd>
                   </div>
                 ))}
@@ -384,7 +386,6 @@ export function CostsReport({
               total={rowsTotal}
               rows={rows}
               depots={depots}
-              fxMissing={fxMissing}
               withYear={year == null}
             />
             {rows.length < rowsTotal && (
@@ -397,7 +398,7 @@ export function CostsReport({
         )}
       </ReportLedger>
 
-      {rows && <CostTransactionOverlay rows={rows} depots={depots} fxMissing={fxMissing} />}
+      {rows && <CostTransactionOverlay rows={rows} depots={depots} />}
       <ReportDetailOverlay
         param="all"
         title={() => t("allInstrumentsTitle")}

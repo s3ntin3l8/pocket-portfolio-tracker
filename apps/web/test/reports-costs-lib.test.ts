@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Transaction } from "@portfolio/api-client";
 import {
   costsCsv,
+  countsAsCost,
   firstCostYear,
   kindSegments,
   largestKind,
@@ -71,11 +72,36 @@ const tx = (o: Partial<Transaction>): Transaction =>
   }) as Transaction;
 
 describe("rowCost", () => {
-  it("is the fees of a trade and price plus fees of a fee row", () => {
-    expect(rowCost(tx({}))).toBe(1.5);
-    expect(rowCost(tx({ type: "fee", price: "3", fees: "0.5" }))).toBe(3.5);
+  it("is what the report's classifier counts for the row, as a decimal string", () => {
+    expect(rowCost(tx({}))).toBe("1.5");
+    expect(rowCost(tx({ type: "fee", price: "1.1", fees: "2.2" }))).toBe("3.3");
     // Covered by a reward: only its own fees.
-    expect(rowCost(tx({ type: "fee", price: "3", fees: "0.5", status: "cash_neutral" }))).toBe(0.5);
+    expect(rowCost(tx({ type: "fee", price: "3", fees: "0.5", status: "cash_neutral" }))).toBe(
+      "0.5",
+    );
+    // A loan's fee leg counts its price as financing even when reward-covered.
+    expect(
+      rowCost({ type: "fee", price: "3", fees: "0.5", status: "cash_neutral", loanId: "l1" }),
+    ).toBe("3.5");
+    // A repayment's fees are its financing margin.
+    expect(
+      rowCost({
+        type: "loan_repayment",
+        price: "987500",
+        fees: "192500",
+        status: "normal",
+        loanId: "l1",
+      }),
+    ).toBe("192500");
+  });
+});
+
+describe("countsAsCost", () => {
+  it("leaves drafts and archived rows out, as the report does", () => {
+    expect(countsAsCost({ status: "normal" })).toBe(true);
+    expect(countsAsCost({ status: "cash_neutral" })).toBe(true);
+    expect(countsAsCost({ status: "draft" })).toBe(false);
+    expect(countsAsCost({ status: "archived" })).toBe(false);
   });
 });
 

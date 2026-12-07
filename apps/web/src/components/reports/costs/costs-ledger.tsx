@@ -9,6 +9,7 @@ import { DepotName } from "@/components/transactions-table/row-parts";
 import { ReportDetailLink, ReportDetailOverlay } from "@/components/reports/frame/report-detail";
 import { Link } from "@/i18n/navigation";
 import { rowCost } from "@/lib/reports/costs";
+import { useCostsLabels } from "./use-costs-labels";
 import type { DepotCode as DepotCodeValue } from "@/lib/holdings-map/depot-code";
 import { cn, formatMoney } from "@/lib/utils";
 
@@ -30,14 +31,14 @@ const isoDay = (iso: string) => iso.slice(0, 10);
 /**
  * "Transactions with costs": the rows of the chosen year that carried a cost, newest first
  * (`hasFees=true`), each fee in its transaction's own currency. A row opens the transaction
- * overlay (`?tx=`). A currency without an exchange rate is tagged: its fee is not in the totals.
+ * overlay (`?tx=`). Whether a row's currency had a rate on its day is not on the row, so
+ * the page banner and the by-currency box say what is left out, not the rows.
  */
 export function CostsLedgerRows({
   period,
   total,
   rows,
   depots,
-  fxMissing,
   withYear,
 }: {
   /** "2026" or "Lifetime", for the summary line. */
@@ -46,13 +47,12 @@ export function CostsLedgerRows({
   total: number;
   rows: Transaction[];
   depots: Map<string, LedgerDepot>;
-  /** Currencies left out of the converted totals. */
-  fxMissing: Set<string>;
   /** Write the year in the date (the ledger spans several years). */
   withYear: boolean;
 }) {
   const t = useTranslations("CostsReport");
   const tt = useTranslations("TxType");
+  const labels = useCostsLabels();
   const locale = useLocale();
   const [shown, setShown] = useState(LEDGER_FIRST);
   const date = new Intl.DateTimeFormat(locale, {
@@ -90,7 +90,7 @@ export function CostsLedgerRows({
           const depot = depots.get(tx.portfolioId);
           const day = date.format(new Date(tx.executedAt));
           const instrument =
-            tx.instrument?.symbol ?? (tx.type === "fee" ? t("kinds.account") : "—");
+            tx.instrument?.symbol ?? (tx.type === "fee" ? labels.kind.account : "—");
           return (
             <li key={tx.id} className="border-t border-line first:border-t-0">
               <ReportDetailLink
@@ -117,11 +117,8 @@ export function CostsLedgerRows({
                 </span>
                 <span className="grid justify-items-end text-right">
                   <span className="tabular whitespace-nowrap font-medium">
-                    {formatMoney(rowCost(tx), tx.currency, locale)}
+                    {formatMoney(Number(rowCost(tx)), tx.currency, locale)}
                   </span>
-                  {fxMissing.has(tx.currency) && (
-                    <span className="text-body-sm text-muted-foreground">{t("noRate")}</span>
-                  )}
                 </span>
               </ReportDetailLink>
             </li>
@@ -144,14 +141,13 @@ export function CostsLedgerRows({
 export function CostTransactionOverlay({
   rows,
   depots,
-  fxMissing,
 }: {
   rows: Transaction[];
   depots: Map<string, LedgerDepot>;
-  fxMissing: Set<string>;
 }) {
   const t = useTranslations("CostsReport");
   const tt = useTranslations("TxType");
+  const labels = useCostsLabels();
   const tx = useTranslations("Transactions");
   const locale = useLocale();
   const byId = new Map(rows.map((r) => [r.id, r]));
@@ -192,19 +188,15 @@ export function CostTransactionOverlay({
             : row.type === "loan_repayment"
               ? t("costMargin")
               : t("costFees");
-        const counted = t(`countedAs.${row.feeKind ?? "none"}`);
+        const counted = labels.countedAs[row.feeKind ?? "none"];
         return (
           <div className="grid gap-4" data-testid="cost-detail">
             <div className="grid gap-1">
               <span className="text-body-sm text-muted-foreground">{costLabel}</span>
               <span className="tabular text-hero font-light">
-                {formatMoney(rowCost(row), row.currency, locale)}
+                {formatMoney(Number(rowCost(row)), row.currency, locale)}
               </span>
-              <span className="text-body-sm text-muted-foreground">
-                {fxMissing.has(row.currency)
-                  ? `${counted} · ${t("notInTotals", { currency: row.currency })}`
-                  : counted}
-              </span>
+              <span className="text-body-sm text-muted-foreground">{counted}</span>
             </div>
             <KvRows
               rows={[
