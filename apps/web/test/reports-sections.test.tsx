@@ -178,23 +178,17 @@ describe("Reports cards", () => {
       const hero = (msgs as unknown as { Tax: { hero: Record<string, string> } }).Tax.hero;
       expect(hero.dividendsYtdDesc).not.toContain("{allowance}");
     }
-    expect(messages.Tax.hero.dividendsYtd).toMatch(/investment income/i);
-    // The By-year column holds the same kind of income (dividends, coupons, interest), so
-    // it carries the same name — but not one basis: the selected year is the Tf-adjusted
-    // incomeYtd, earlier years are gross. The table says so in `byYear.note`.
-    expect(messages.Tax.byYear.dividends).toMatch(/investment income/i);
-    expect(messages.Tax.byYear.note).toMatch(/Teilfreistellung/);
-    // Pin the clause that changed (the netting lands in FSA used / the tax, not in the
-    // gains column) — the older ID note already had the Teilfreistellung clause.
-    expect(idMessages.Tax.byYear.note).toMatch(/dengan rugi digabungkan dalam FSA terpakai/);
-    expect(messages.Tax.byYear.note).toMatch(/with losses netted in FSA used/);
+    expect(messages.Tax.lead.income).toMatch(/investment income/i);
+    // "By year" holds the same kind of income (the year ledger's gross income), so it carries
+    // the same name. Every year has one basis now (today's settings), which the table says.
+    expect(messages.Tax.ledger.income).toMatch(/investment income/i);
+    expect(messages.Tax.ledger.basis).toMatch(/today's settings/);
     // /trades shows the same all-income series.
     expect(messages.Trades.chart.income).toMatch(/investment income/i);
     expect(idMessages.Trades.chart.income).toMatch(/pendapatan investasi/i);
     // The /trades summary card is a narrower figure (dividends + coupons inside each
     // trade's holding window), so it gets its own name rather than plain "Dividends".
     expect(messages.Trades.totalDividends).toMatch(/while held/i);
-    expect(messages.Tax.byYear.note).toMatch(/income and gains after the Teilfreistellung/);
     // Every other label over a dividend+coupon+interest population uses the same name, in
     // both regimes; the per-trade figure (income inside the holding window) has its own.
     for (const [msgs, income, held] of [
@@ -206,7 +200,7 @@ describe("Reports cards", () => {
       expect(msgs.Tax.dividendsTable.title).toMatch(income);
       expect(msgs.Trades.dividends).toMatch(held);
       expect(msgs.Trades.totalDividends).toMatch(held);
-      expect(msgs.Tax.id.hero.dividendTax).toMatch(income);
+      expect(msgs.Tax.id.lead.incomeTax).toMatch(income);
       expect(msgs.Tax.dividendsTable.empty).toMatch(income);
       expect(msgs.Tax.id.incomeTable.empty).toMatch(income);
     }
@@ -226,7 +220,7 @@ describe("Reports cards", () => {
     // part), so it carries the same name — in both locales.
     expect(messages.Tax.id.byYear.income).toMatch(/investment income/i);
     expect(idMessages.Tax.id.byYear.income).toMatch(/pendapatan investasi/i);
-    expect(idMessages.Tax.byYear.dividends).toMatch(/pendapatan investasi/i);
+    expect(idMessages.Tax.ledger.income).toMatch(/pendapatan investasi/i);
   });
 
   it("names the gross-contributed basis of totalReturnPct on Savings as well as Reports", () => {

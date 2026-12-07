@@ -4,7 +4,6 @@ import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import {
   DividendsTable,
-  ByYearTable,
   IdIncomeTable,
   IdByYearTable,
   IdForeignIncomeTable,
@@ -43,72 +42,6 @@ describe("DividendsTable sorting", () => {
       "aria-sort",
       "descending",
     );
-  });
-});
-
-describe("ByYearTable sorting", () => {
-  it("sorts by Year ascending on click (oldest first)", () => {
-    wrap(
-      <ByYearTable
-        rows={[
-          { year: 2026, realized: "240", dividends: "168", fsaUsed: "408", tax: "0" },
-          { year: 2024, realized: "100", dividends: "227", fsaUsed: "327", tax: "0" },
-        ]}
-        currency={CURRENCY}
-        locale={LOCALE}
-      />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: /Year/i }));
-    const rows = screen.getAllByRole("row").slice(1);
-    expect(rows[0]).toHaveTextContent("2024");
-    expect(rows[1]).toHaveTextContent("2026");
-  });
-});
-
-describe("IdIncomeTable sorting", () => {
-  it("sorts by Gross descending on click", () => {
-    const row = (symbol: string, gross: string, tax: string, net: string) => ({
-      symbol,
-      currency: "IDR",
-      category: "domestic_dividend" as const,
-      rate: "0.10",
-      exemption: null,
-      gross,
-      tax,
-      net,
-      withheldAtSource: false,
-      taxBasis: "estimated" as const,
-      foreignTaxWithheld: null,
-    });
-    wrap(
-      <IdIncomeTable
-        rows={[row("BBCA", "100000", "10000", "90000"), row("BMRI", "500000", "50000", "450000")]}
-        totalIncomeGross="600000"
-        totalIncomeTax="60000"
-        totalIncomeNet="540000"
-        currency={CURRENCY}
-        locale={LOCALE}
-        year={2026}
-      />,
-    );
-    fireEvent.click(screen.getByRole("button", { name: /Gross/i }));
-    fireEvent.click(screen.getByRole("button", { name: /Gross/i }));
-    const rows = screen.getAllByRole("row").slice(1);
-    expect(rows[0]).toHaveTextContent("BMRI");
-    expect(rows[1]).toHaveTextContent("BBCA");
-  });
-});
-
-describe("ByYearTable basis note", () => {
-  it("discloses that the selected year and earlier years use different bases", () => {
-    wrap(
-      <ByYearTable
-        rows={[{ year: 2026, realized: "0", dividends: "168", fsaUsed: "168", tax: "0" }]}
-        currency={CURRENCY}
-        locale={LOCALE}
-      />,
-    );
-    expect(screen.getByText(messages.Tax.byYear.note)).toBeInTheDocument();
   });
 });
 

@@ -1,18 +1,24 @@
 import { getTranslations } from "next-intl/server";
 import { ReportFrame } from "@/components/reports/frame/report-frame";
+import { SettingsColumns } from "@/components/settings-frame/settings-frame";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TAX_CONTAINER, TAX_GRID, taxDePlacement } from "@/lib/tax-bento-layout";
 import { cn } from "@/lib/utils";
 
-/** The Tax page's shape while it loads: the header, then the German-regime bento. */
-export default async function Loading() {
-  const t = await getTranslations("Tax");
-  const place = taxDePlacement({ distribution: true, forecast: true, carryForward: true });
-  const box = (className: string, rows: number, key: string) => (
+/** A box's shape while it loads: a label, a figure and `rows` lines. */
+function BoxSkeleton({
+  rows,
+  side = false,
+  className,
+}: {
+  rows: number;
+  side?: boolean;
+  className?: string;
+}) {
+  return (
     <div
-      key={key}
       className={cn(
-        "grid content-start gap-3 rounded-box bg-card p-3.5 tab:p-[1.125rem]",
+        "grid content-start gap-3 rounded-box p-3.5 tab:p-[1.125rem]",
+        side ? "shadow-[inset_0_0_0_1px_var(--line)]" : "bg-card",
         className,
       )}
     >
@@ -23,21 +29,32 @@ export default async function Loading() {
       ))}
     </div>
   );
+}
+
+/** The Tax report's shape while it loads: the lead box and tier 2 beside the side column. */
+export default async function Loading() {
+  const t = await getTranslations("Tax");
   return (
     <ReportFrame title={t("title")} controls={<Skeleton className="h-hit w-24 rounded-pill" />}>
-      <div className={TAX_CONTAINER}>
-        <div className={TAX_GRID}>
-          {box(place.hero, 4, "hero")}
-          {box(place.coverage, 4, "coverage")}
-          {box(place.distribution, 3, "distribution")}
-          {box(place.vorab, 2, "vorab")}
-          {box(place.forecast, 2, "forecast")}
-          {box(place.carryForward, 2, "carry")}
-          {box(place.harvest, 3, "harvest")}
-          {box(place.disposals, 4, "disposals")}
-          {box(place.income, 4, "income")}
-        </div>
-      </div>
+      <SettingsColumns
+        sideTwoUp
+        main={
+          <>
+            <BoxSkeleton rows={5} />
+            <Skeleton className="mt-3 h-5 w-64" />
+            <div className="grid gap-3 tab:grid-cols-2">
+              <BoxSkeleton rows={3} />
+              <BoxSkeleton rows={3} />
+            </div>
+          </>
+        }
+        side={
+          <>
+            <BoxSkeleton rows={3} side />
+            <BoxSkeleton rows={1} side />
+          </>
+        }
+      />
     </ReportFrame>
   );
 }

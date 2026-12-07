@@ -84,6 +84,7 @@ export function IdIncomeTable({
   currency,
   locale,
   year,
+  tone,
   className,
 }: {
   /** Indonesian rows only (callers drop `category === "foreign"`). */
@@ -96,6 +97,8 @@ export function IdIncomeTable({
   currency: string;
   locale: string;
   year: number;
+  /** `side`: the quiet secondary box (the Evidence tier). */
+  tone?: "main" | "side";
   className?: string;
 }) {
   const t = useTranslations("Tax");
@@ -134,7 +137,7 @@ export function IdIncomeTable({
   };
 
   return (
-    <TaxBox title={t("id.incomeTable.title")} className={className}>
+    <TaxBox title={t("id.incomeTable.title")} className={className} tone={tone}>
       {rows.length === 0 ? (
         <TaxEmpty>{t("id.incomeTable.empty", { year })}</TaxEmpty>
       ) : (
@@ -229,6 +232,7 @@ export function IdForeignIncomeTable({
   depotRefs,
   currency,
   locale,
+  tone,
   className,
 }: {
   /** Foreign rows only (`category === "foreign"`). */
@@ -239,6 +243,8 @@ export function IdForeignIncomeTable({
   depotRefs?: DepotRefs;
   currency: string;
   locale: string;
+  /** `side`: the quiet secondary box (the Evidence tier). */
+  tone?: "main" | "side";
   className?: string;
 }) {
   const t = useTranslations("Tax");
@@ -249,7 +255,7 @@ export function IdForeignIncomeTable({
   if (rows.length === 0) return null;
 
   return (
-    <TaxBox title={t("id.foreignTable.title")} className={className}>
+    <TaxBox title={t("id.foreignTable.title")} className={className} tone={tone}>
       <TaxTable caption={t("id.foreignTable.title")} widths={[undefined, "9rem", "9rem"]}>
         <TaxHead>
           <TaxTh colKey="source" sort={sort}>

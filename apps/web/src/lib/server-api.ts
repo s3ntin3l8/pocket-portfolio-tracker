@@ -34,7 +34,6 @@ export {
   type TaxDisposalRow,
   type TaxDividendRow,
   type TaxCurrencyTotal,
-  type TaxYearRow,
   type TaxYearDetail,
   type TaxSummaryHolderWithCarryForward,
   type HolderTransactionsOptions,
