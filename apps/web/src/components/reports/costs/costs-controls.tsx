@@ -77,22 +77,31 @@ export function CostsYearSelect({
 export function CostsExport({
   report,
   rows,
+  rowsTotal,
   depotNames,
   year,
 }: {
   report: FeesReport;
   rows: Transaction[];
+  /** How many cost rows match in all (`rows` may be capped). */
+  rowsTotal: number;
   depotNames: Record<string, string>;
   year: number | null;
 }) {
   const t = useTranslations("CostsReport");
   const tt = useTranslations("TxType");
   const labels = useCostsLabels();
-  const csv = costsCsv(rows, report, {
-    depot: (id) => depotNames[id] ?? "",
-    kind: (kind: FeeKind | null | undefined) => (kind ? labels.kind[kind] : ""),
-    type: (type) => (tt.has(type) ? tt(type) : type),
-  });
+  const csv = costsCsv(
+    rows,
+    report,
+    {
+      depot: (id) => depotNames[id] ?? "",
+      kind: (kind: FeeKind | null | undefined) => (kind ? labels.kind[kind] : ""),
+      type: (type) => (tt.has(type) ? tt(type) : type),
+      truncated: (loaded, total) => t("csvTruncated", { loaded, total }),
+    },
+    rowsTotal,
+  );
   return (
     <ExportCsvButton
       filename={`costs-${year ?? "all"}.csv`}

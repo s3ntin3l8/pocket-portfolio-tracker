@@ -3802,6 +3802,7 @@
     "ledgerSummary": "{period} · {shown} terbaru dari {total} transaksi yang dikenai biaya",
     "ledgerSummaryAll": "{period} · {total} transaksi yang dikenai biaya",
     "ledgerCapped": "{loaded} terbaru ditampilkan di sini; Aktivitas memuat semuanya.",
+    "csvTruncated": "Hanya {loaded} terbaru dari {total} baris dengan biaya; Aktivitas memuat semuanya.",
     "ledgerNote": "Setiap biaya dalam mata uang transaksinya sendiri. Buka baris untuk melihat transaksinya.",
     "showMore": "Tampilkan {count} lagi",
     "ledgerEmpty": "{year, select, all {Belum ada transaksi yang dikenai biaya.} other {Tidak ada transaksi yang dikenai biaya pada {year}.}}",
@@ -3821,7 +3822,7 @@
     "factQtyPrice": "Jumlah × harga",
     "factFees": "Biaya",
     "factSource": "Sumber",
-    "openInActivity": "Buka di Aktivitas",
+    "openTransaction": "Ubah transaksi",
     "emptyTitle": "Belum ada biaya",
     "emptyBody": "Biaya pembelian, penjualan, dan rencana investasi, biaya rekening, serta pembiayaan cicilan emas muncul di sini setelah transaksi Anda mencatatnya."
   },

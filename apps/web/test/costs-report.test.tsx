@@ -192,9 +192,12 @@ describe("CostsReport", () => {
   it("shows the top 10 instruments and the rest in the overlay", () => {
     renderReport();
     const list = screen.getByTestId("costs-by-instrument");
-    expect(within(list).getAllByRole("listitem")).toHaveLength(10);
+    // The top 10, then the no-instrument row (account fees) pinned last.
+    const items = within(list).getAllByRole("listitem");
+    expect(items).toHaveLength(11);
+    expect(items.at(-1)!.textContent).toContain("No instrument");
     expect(screen.getByText(/top 10 of 12/)).toBeTruthy();
-    fireEvent.click(screen.getByRole("link", { name: "Show all 13" }));
+    fireEvent.click(screen.getByRole("link", { name: "Show all 12" }));
     expect(window.location.search).toBe("?all=instruments");
     const all = screen.getByTestId("costs-all-instruments");
     expect(within(all).getAllByRole("listitem")).toHaveLength(13);
@@ -232,8 +235,8 @@ describe("CostsReport", () => {
     expect(detail.textContent).toContain("Counted as an order fee");
     expect(detail.textContent).toContain("CA$1.00");
     expect(detail.textContent).toContain("Interactive Brokers");
-    expect(screen.getByRole("link", { name: "Open in Activity" }).getAttribute("href")).toBe(
-      "/transactions/t1",
+    expect(screen.getByRole("link", { name: "Edit transaction" }).getAttribute("href")).toBe(
+      "/transactions/t1/edit",
     );
   });
 
@@ -272,7 +275,13 @@ describe("Costs controls", () => {
     vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     render(
       <NextIntlClientProvider locale="en" messages={messages}>
-        <CostsExport report={report()} rows={rows} depotNames={{ p1: "Broker One" }} year={2026} />
+        <CostsExport
+          report={report()}
+          rows={rows}
+          rowsTotal={rows.length}
+          depotNames={{ p1: "Broker One" }}
+          year={2026}
+        />
       </NextIntlClientProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Export CSV" }));

@@ -3802,6 +3802,7 @@
     "ledgerSummary": "{period} · the latest {shown} of {total} transactions that carried a fee",
     "ledgerSummaryAll": "{period} · {total, plural, one {# transaction} other {# transactions}} that carried a fee",
     "ledgerCapped": "The latest {loaded} are listed here; Activity has every one.",
+    "csvTruncated": "Only the latest {loaded} of {total} rows with costs; Activity has every one.",
     "ledgerNote": "Each fee in its transaction's own currency. Open a row for the transaction.",
     "showMore": "Show {count} more",
     "ledgerEmpty": "{year, select, all {No transaction has carried a fee yet.} other {No transaction carried a fee in {year}.}}",
@@ -3821,7 +3822,7 @@
     "factQtyPrice": "Quantity × price",
     "factFees": "Fees",
     "factSource": "Source",
-    "openInActivity": "Open in Activity",
+    "openTransaction": "Edit transaction",
     "emptyTitle": "No costs yet",
     "emptyBody": "Fees on buys, sells and savings plans, account fees and gold-plan financing show up here once your transactions carry them."
   },

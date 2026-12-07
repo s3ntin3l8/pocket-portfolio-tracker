@@ -126,7 +126,12 @@ export function CostsReport({
   const instrumentRows = sortedInstruments(report.byInstrument);
   const named = instrumentRows.filter((r) => r.instrumentId !== null);
   const needsOverlay = named.length > TOP_INSTRUMENTS;
-  const boxInstruments = needsOverlay ? named.slice(0, TOP_INSTRUMENTS) : instrumentRows;
+  // The no-instrument row (account fees) stays last in the box too; the counts are of
+  // instruments only, so "top 10 of 12" and "Show all 12" agree.
+  const noInstrument = instrumentRows.filter((r) => r.instrumentId === null);
+  const boxInstruments = needsOverlay
+    ? [...named.slice(0, TOP_INSTRUMENTS), ...noInstrument]
+    : instrumentRows;
   const maxInstrument = Math.max(0, ...instrumentRows.map((r) => amount(r.total)));
   const missingInCurrency = report.byCurrency.filter((c) => c.fxMissing).map((c) => c.currency);
 
@@ -317,7 +322,7 @@ export function CostsReport({
                         FOCUS,
                       )}
                     >
-                      {t("showAll", { count: instrumentRows.length })}
+                      {t("showAll", { count: named.length })}
                     </ReportDetailLink>
                   ) : undefined
                 }
@@ -402,7 +407,7 @@ export function CostsReport({
       <ReportDetailOverlay
         param="all"
         title={() => t("allInstrumentsTitle")}
-        description={() => t("allInstrumentsDesc", { period, count: instrumentRows.length })}
+        description={() => t("allInstrumentsDesc", { period, count: named.length })}
       >
         {(v) =>
           v === "instruments" && instrumentRows.length > 0 ? (

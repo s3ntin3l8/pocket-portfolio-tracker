@@ -120,7 +120,11 @@ export function costsCsv(
     depot: (portfolioId: string) => string;
     kind: (kind: FeeKind | null | undefined) => string;
     type: (type: string) => string;
+    /** The note written when `rows` is not every matching row. */
+    truncated: (loaded: number, total: number) => string;
   },
+  /** How many rows match in all; more than `rows.length` adds the truncation note. */
+  total: number = rows.length,
 ): { headers: string[]; rows: (string | number)[][] } {
   const headers = [
     "date",
@@ -146,6 +150,7 @@ export function costsCsv(
     tx.currency,
     labels.kind(tx.feeKind),
   ]);
+  if (total > rows.length) out.push([labels.truncated(rows.length, total)]);
   out.push([]);
   out.push([
     "year",

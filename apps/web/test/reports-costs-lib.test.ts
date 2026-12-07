@@ -106,11 +106,23 @@ describe("countsAsCost", () => {
 });
 
 describe("costsCsv", () => {
+  it("says when the rows are not every matching row", () => {
+    const labels = {
+      depot: () => "",
+      kind: () => "",
+      type: (t: string) => t,
+      truncated: (n: number, total: number) => `only ${n} of ${total}`,
+    };
+    expect(costsCsv([tx({ id: "x" })], sampleReport(), labels, 3).rows[1]).toEqual(["only 1 of 3"]);
+    expect(costsCsv([tx({ id: "x" })], sampleReport(), labels, 1).rows[1]).toEqual([]);
+  });
+
   it("writes the rows, then the per-year section", () => {
     const csv = costsCsv([tx({ id: "x" })], sampleReport(), {
       depot: () => "Depot A",
       kind: (k) => k ?? "",
       type: (t) => t,
+      truncated: (n, total) => `only ${n} of ${total}`,
     });
     expect(csv.headers[0]).toBe("date");
     expect(csv.rows[0]).toEqual([

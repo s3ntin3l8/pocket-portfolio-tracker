@@ -143,7 +143,8 @@ export function CostsLedgerRows({
 }
 
 /** The transaction overlay (`?tx=<id>`): what the row cost, which kind it counts as, and the
- *  transaction's facts, with a link to it in Activity. */
+ *  transaction's facts, with a link to the transaction itself (`/transactions/<id>/edit`, as the
+ *  detail sheet and search open it: Activity has no link to one transaction yet). */
 export function CostTransactionOverlay({
   rows,
   depots,
@@ -180,7 +181,7 @@ export function CostTransactionOverlay({
       }}
       footer={(id) => (
         <Button asChild variant="outline">
-          <Link href={`/transactions/${id}`}>{t("openInActivity")}</Link>
+          <Link href={`/transactions/${id}/edit`}>{t("openTransaction")}</Link>
         </Button>
       )}
     >

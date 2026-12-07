@@ -69,7 +69,13 @@ export default async function CostsReportPage({
       }
       actions={
         nothing ? undefined : (
-          <CostsExport report={report} rows={rows ?? []} depotNames={depotNames} year={year} />
+          <CostsExport
+            report={report}
+            rows={rows ?? []}
+            rowsTotal={rows ? rowsTotal : 0}
+            depotNames={depotNames}
+            year={year}
+          />
         )
       }
     >
