@@ -1,4 +1,18 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+/** Open the open plan's schedule from its card. Retried until hydration has attached the link's
+ *  click handler: a click before that is swallowed on a slow dev server (CI). */
+async function openSchedule(page: Page) {
+  const detail = page.locator("[data-report-detail=plan]");
+  await expect(async () => {
+    await page
+      .getByRole("region", { name: "Purchase plans" })
+      .getByRole("link", { name: "Schedule" })
+      .click();
+    await expect(detail).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  return detail;
+}
 
 /**
  * The Gold report against the demo's gold depot: the strip leads with the buyback value, the
@@ -35,10 +49,8 @@ test("open a plan from its card, Back closes it", async ({ page }) => {
   await page.goto("/en/reports/gold");
   const plans = page.getByRole("region", { name: "Purchase plans" });
   await expect(plans.getByTestId("gold-paid-off-row")).toHaveCount(1);
-  await plans.getByRole("link", { name: "Schedule" }).click();
+  const detail = await openSchedule(page);
   await expect(page).toHaveURL(/[?&]plan=/);
-  const detail = page.locator("[data-report-detail=plan]");
-  await expect(detail).toBeVisible();
   await expect(detail.getByTestId("gold-schedule-row").first()).toBeVisible();
   await page.goBack();
   await expect(detail).toBeHidden();
@@ -48,11 +60,7 @@ test("open a plan from its card, Back closes it", async ({ page }) => {
 test("skip an installment, then undo it from the toast", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/en/reports/gold");
-  await page
-    .getByRole("region", { name: "Purchase plans" })
-    .getByRole("link", { name: "Schedule" })
-    .click();
-  const detail = page.locator("[data-report-detail=plan]");
+  const detail = await openSchedule(page);
   // The plan's last installment: far enough ahead that skipping it changes nothing else.
   const last = detail.getByTestId("gold-schedule-row").last();
   await expect(last.getByText("Upcoming")).toBeVisible();
