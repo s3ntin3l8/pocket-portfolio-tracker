@@ -92,7 +92,7 @@ describe("GoldReportView", () => {
     expect(within(strip).getByText("per gram, today")).toBeInTheDocument();
     expect(within(strip).getByText("principal; future margin not included")).toBeInTheDocument();
     expect(within(strip).getByText(/next Mar 13, 2026/)).toBeInTheDocument();
-    expect(within(strip).getByText(/latest Feb 20, 2026/)).toBeInTheDocument();
+    expect(within(strip).getByText(/latest payoff Feb 20, 2026/)).toBeInTheDocument();
   });
 
   it("leaves the plan figures out when there is no plan", () => {
@@ -233,6 +233,18 @@ describe("plan overlays", () => {
     expect(
       within(dialog).getByText("3 of 4 installments left · next #2 on Mar 13, 2026"),
     ).toBeInTheDocument();
+  });
+
+  it("labels a paid run by count when it is not contiguous", async () => {
+    const gappy = plan({
+      paidCount: 2,
+      schedule: plan().schedule.map((r) => ({ ...r, paid: r.n === 1 || r.n === 3 })),
+    });
+    at("?plan=l1");
+    wrap(<GoldReportView data={report({ plans: [gappy] })} />);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByTestId("gold-run-paid")).toHaveTextContent("2 installments");
+    expect(within(dialog).getByTestId("gold-run-paid")).not.toHaveTextContent("#1–3");
   });
 
   it("ignores an unknown plan id", () => {

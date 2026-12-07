@@ -66,7 +66,15 @@ function rowStatus(r: GoldPlanScheduleRow, nextN: number | null, t: (k: string) 
 function FoldedRow({ run, plan, locale }: { run: FoldedRun; plan: GoldPlan; locale: string }) {
   const t = useTranslations("GoldReport");
   const money = (v: string) => formatMoney(Number(v), plan.currency, locale);
-  const range = run.count === 1 ? `#${run.from.n}` : `#${run.from.n}–${run.to.n}`;
+  // A range only when the run is contiguous: a repayment linked to a later installment can leave
+  // earlier ones open, and "#1–4" would then claim installments that were not paid.
+  const contiguous = run.to.n - run.from.n + 1 === run.count;
+  const range =
+    run.count === 1
+      ? `#${run.from.n}`
+      : contiguous
+        ? `#${run.from.n}–${run.to.n}`
+        : t("installmentCount", { count: run.count });
   const dates =
     run.kind === "closed" && plan.closedAt
       ? t("closedOn", { date: formatPlanDate(plan.closedAt, locale) })
