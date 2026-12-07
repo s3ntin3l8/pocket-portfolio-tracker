@@ -268,6 +268,33 @@ describe("DocumentsReport", () => {
     expect(within(dialog).getByRole("button", { name: "Upload" })).toBeDisabled();
   });
 
+  it("drops a preset depot outside the scope instead of filing under another one", async () => {
+    realReplace(null, "", "/en/reports/documents?upload=elsewhere~2025");
+    renderReport();
+    const dialog = await screen.findByRole("dialog", { name: "Upload a document" });
+    expect(within(dialog).getByRole("combobox", { name: "Portfolio" })).toHaveValue("");
+    const file = new File([new Uint8Array([1])], "a.pdf", { type: "application/pdf" });
+    fireEvent.change(within(dialog).getByLabelText("Choose a PDF"), { target: { files: [file] } });
+    expect(within(dialog).getByRole("button", { name: "Upload" })).toBeDisabled();
+  });
+
+  it("refuses a file that is not a PDF before it reaches the API", async () => {
+    realReplace(null, "", "/en/reports/documents?upload=1");
+    renderReport();
+    const dialog = await screen.findByRole("dialog", { name: "Upload a document" });
+    const file = new File([new Uint8Array([1])], "photo.png", { type: "image/png" });
+    fireEvent.change(within(dialog).getByLabelText("Choose a PDF"), { target: { files: [file] } });
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("This file is not a PDF.");
+    expect(within(dialog).getByRole("button", { name: "Upload" })).toBeDisabled();
+  });
+
+  it("drops a stale filter from the URL", async () => {
+    realReplace(null, "", "/en/reports/documents?depot=gone&dyear=1999");
+    renderReport();
+    await waitFor(() => expect(window.location.search).toBe(""));
+    expect(screen.getByRole("combobox", { name: "Depot" })).toHaveValue("");
+  });
+
   it("names the owner beside each depot in the pickers", async () => {
     renderReport();
     expect(

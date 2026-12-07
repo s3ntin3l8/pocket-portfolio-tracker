@@ -237,7 +237,10 @@
     "downloadNamed": "Download {name}",
     "deleteNamed": "Delete {name}",
     "uploadDuplicate": "This PDF is already in Pocket. Nothing was changed.",
-    "uploadDuplicateAt": "This PDF is already in Pocket, filed under {place}. Nothing was changed."
+    "uploadDuplicateAt": "This PDF is already in Pocket, filed under {place}. Nothing was changed.",
+    "pickDepot": "Choose a depot",
+    "fileNotPdf": "This file is not a PDF. Choose a PDF.",
+    "fileTooLarge": "This PDF is larger than 25 MB."
   },
   "Insights": {
     "title": "Insights",

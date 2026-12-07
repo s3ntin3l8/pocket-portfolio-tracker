@@ -237,7 +237,10 @@
     "downloadNamed": "Unduh {name}",
     "deleteNamed": "Hapus {name}",
     "uploadDuplicate": "PDF ini sudah ada di Pocket. Tidak ada yang diubah.",
-    "uploadDuplicateAt": "PDF ini sudah ada di Pocket, tersimpan di {place}. Tidak ada yang diubah."
+    "uploadDuplicateAt": "PDF ini sudah ada di Pocket, tersimpan di {place}. Tidak ada yang diubah.",
+    "pickDepot": "Pilih depot",
+    "fileNotPdf": "File ini bukan PDF. Pilih PDF.",
+    "fileTooLarge": "PDF ini lebih besar dari 25 MB."
   },
   "Insights": {
     "title": "Wawasan",

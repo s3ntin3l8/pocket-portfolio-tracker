@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Download, FileText, Search, Trash2, X } from "lucide-react";
@@ -85,6 +85,12 @@ export function DocumentsLedgerList({
   // A filter value the list no longer has (a deleted depot's last document) shows everything.
   const depotFilter = depot && depotOrder.some((d) => d.id === depot) ? depot : null;
   const yearFilter = year && years.some((y) => String(y ?? "none") === year) ? year : null;
+  // A stale filter in the URL (a deleted depot's last document, a shared link) shows everything,
+  // so drop it from the address bar too: the URL never claims a filter the list does not apply.
+  useEffect(() => {
+    if (depot && !depotFilter) replaceUrlParam("depot", null);
+    if (year && !yearFilter) replaceUrlParam("dyear", null);
+  }, [depot, depotFilter, year, yearFilter]);
   const shown = filterDocuments(documents, { depot: depotFilter, year: yearFilter, query });
   const groups = groupByYear(shown);
   const size = (n: number | null) => (n == null ? "—" : formatBytes(n, locale));

@@ -19,6 +19,9 @@ import { cn, formatBytes } from "@/lib/utils";
 import type { DocumentsDepot } from "./depots";
 import { depotOptionLabel, sourceLabel } from "./documents-ledger";
 
+/** The API's upload limit (`routes/documents/upload.ts`, 413 above it). */
+const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+
 const NOTE = "rounded-box bg-muted px-3.5 py-3 text-body-sm text-muted-foreground";
 
 function KeyValues({ rows }: { rows: [string, ReactNode][] }) {
@@ -221,10 +224,13 @@ export function UploadDocumentOverlay({
   }
   if (value !== null && value !== form.key) {
     const preset = parseUploadParam(value);
-    const portfolioId =
-      preset.portfolioId && portfolios.some((p) => p.id === preset.portfolioId)
+    // A preset depot outside the scope (a link copied before the scope changed) is dropped, not
+    // swapped for another depot: the user picks. With no preset, the first depot is the default.
+    const portfolioId = preset.portfolioId
+      ? portfolios.some((p) => p.id === preset.portfolioId)
         ? preset.portfolioId
-        : (portfolios[0]?.id ?? "");
+        : ""
+      : (portfolios[0]?.id ?? "");
     setForm({
       key: value,
       portfolioId,
@@ -233,7 +239,15 @@ export function UploadDocumentOverlay({
     });
   }
 
-  const canUpload = Boolean(form.file && form.portfolioId) && !busy;
+  // What the sheet promises ("PDF only, up to 25 MB") is checked here, before the API refuses it.
+  const fileProblem = !form.file
+    ? null
+    : form.file.type !== "application/pdf"
+      ? t("fileNotPdf")
+      : form.file.size > MAX_UPLOAD_BYTES
+        ? t("fileTooLarge")
+        : null;
+  const canUpload = Boolean(form.file && form.portfolioId) && !fileProblem && !busy;
 
   async function submit() {
     if (!form.file || !form.portfolioId) return;
@@ -284,6 +298,11 @@ export function UploadDocumentOverlay({
                 value={form.portfolioId}
                 onChange={(e) => setForm((f) => ({ ...f, portfolioId: e.target.value }))}
               >
+                {form.portfolioId === "" && (
+                  <option value="" disabled>
+                    {t("pickDepot")}
+                  </option>
+                )}
                 {portfolios.map((p) => (
                   <option key={p.id} value={p.id}>
                     {depotOptionLabel(depots.get(p.id) ?? p)}
@@ -327,6 +346,11 @@ export function UploadDocumentOverlay({
               <span className="text-body-sm text-muted-foreground">
                 {form.file ? t("chosen", { name: form.file.name }) : t("chooseHint")}
               </span>
+              {fileProblem && (
+                <span role="alert" className="text-body-sm font-medium text-foreground">
+                  {fileProblem}
+                </span>
+              )}
               <input
                 type="file"
                 accept="application/pdf"
