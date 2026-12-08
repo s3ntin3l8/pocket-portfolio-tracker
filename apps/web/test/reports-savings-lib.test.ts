@@ -150,7 +150,10 @@ describe("helpers", () => {
     const base = { retirementAge: 67, currentYear: 2026 };
     expect(yearsToTarget({ ...base, birthYear: 2020, portfolioType: "child" })).toBe(12);
     expect(yearsToTarget({ ...base, birthYear: 1990, portfolioType: "standard" })).toBe(31);
-    expect(yearsToTarget({ ...base, birthYear: 2000, portfolioType: "child" })).toBe(1);
+    expect(yearsToTarget({ ...base, birthYear: 2009, portfolioType: "child" })).toBe(1);
+    // Already 18 or retired: no preset.
+    expect(yearsToTarget({ ...base, birthYear: 2000, portfolioType: "child" })).toBeNull();
+    expect(yearsToTarget({ ...base, birthYear: 1950, portfolioType: "standard" })).toBeNull();
     expect(yearsToTarget({ ...base, birthYear: null, portfolioType: "child" })).toBeNull();
     expect(
       yearsToTarget({ ...base, retirementAge: null, birthYear: 1990, portfolioType: "standard" }),

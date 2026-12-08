@@ -34,6 +34,7 @@ export function ProjectionSettings({
   currency,
   target,
   showing,
+  canShow = true,
   onMonthly,
   onRate,
   onYears,
@@ -50,6 +51,8 @@ export function ProjectionSettings({
   target: { kind: "child" | "retirement"; years: number } | null;
   /** Whether the chart shows the projection (hides "Show in chart"). */
   showing: boolean;
+  /** Whether the chart can draw a projection at all (it needs value history). */
+  canShow?: boolean;
   onMonthly: (n: number) => void;
   onRate: (n: number) => void;
   onYears: (n: number) => void;
@@ -153,7 +156,7 @@ export function ProjectionSettings({
           <h3 className="text-body-sm font-semibold uppercase tracking-label">
             {t("inYears", { count: years })}
           </h3>
-          {!showing && (
+          {canShow && !showing && (
             <button
               type="button"
               onClick={onShow}

@@ -6,6 +6,7 @@ import path from "node:path";
 import messages from "../messages/en.json";
 import { AllocationDonut } from "../src/components/charts/allocation-donut";
 import { ContributionsChart } from "../src/components/charts/contributions-chart";
+import { SavingsChart } from "../src/components/charts/savings-chart";
 import { EpsActualEstimateChart } from "../src/components/charts/eps-actual-estimate-chart";
 import { HeroOverlayChart } from "../src/components/charts/hero-overlay-chart";
 import { IncomeBarChart } from "../src/components/charts/income-bar-chart";
@@ -79,6 +80,24 @@ const charts: { name: string; render: () => HTMLElement; title: string }[] = [
               { date: "2026-01-01", netWorth: "1000" },
               { date: "2026-01-02", netWorth: "1100" },
             ]}
+          />,
+        ),
+      ).container,
+    title: "Contributions and portfolio value",
+  },
+  {
+    name: "SavingsChart",
+    render: () =>
+      render(
+        wrap(
+          <SavingsChart
+            currency="EUR"
+            dailySeries={[{ date: "2026-01-01", contributed: "1000" }]}
+            valueHistory={[
+              { date: "2026-01-01", netWorth: "1000" },
+              { date: "2026-01-02", netWorth: "1100" },
+            ]}
+            projection={null}
           />,
         ),
       ).container,

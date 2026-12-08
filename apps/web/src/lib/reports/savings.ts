@@ -176,7 +176,7 @@ export function separateLabels(ys: number[], gap: number): number[] {
 }
 
 /** Years to a target age (18 for a child depot, the retirement age for an adult), clamped to the
- *  horizon slider; null when there is no target. */
+ *  horizon slider; null when there is no target or it has already been reached. */
 export function yearsToTarget({
   birthYear,
   portfolioType,
@@ -192,6 +192,8 @@ export function yearsToTarget({
   const age = currentYear - birthYear;
   const target = portfolioType === "child" ? 18 : retirementAge;
   if (target == null) return null;
+  // A target age already reached is no preset at all (not "in 1 year").
+  if (target - age < YEARS_MIN) return null;
   return clampNumber(target - age, YEARS_MIN, YEARS_MAX);
 }
 

@@ -363,6 +363,7 @@ export function SavingsReport({
               currency={currency}
               target={target}
               showing={on && hasHistory}
+              canShow={hasHistory}
               onMonthly={setMonthly}
               onRate={setRatePct}
               onYears={setYears}

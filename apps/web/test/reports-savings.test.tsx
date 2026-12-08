@@ -331,6 +331,12 @@ describe("SavingsReport", () => {
     expect(window.location.search).toBe("?projection=1&years=12");
   });
 
+  it("offers no projection without value history", () => {
+    renderReport({ valueHistory: [] });
+    expect(screen.queryByRole("switch", { name: "Show projection" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Show in chart" })).toBeNull();
+  });
+
   it("seeds the monthly amount from the scope's plan total, else the monthly average", () => {
     renderReport();
     expect(screen.getByLabelText("Monthly amount")).toHaveValue(200);
