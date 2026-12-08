@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import type { IncomeEvent, UpcomingPayment } from "@portfolio/api-client";
 import { monogram } from "@/lib/brokerages";
 import { cn } from "@/lib/utils";
+import { upcomingKey } from "@/lib/reports/income";
 
 /** Unified row type: historical events + upcoming payments merged into one table. */
 export type IncomeEventRow = IncomeEvent & {
@@ -66,4 +67,15 @@ export function TimelineBadge({ label, forecast }: { label: string; forecast: bo
       {monogram(label)}
     </span>
   );
+}
+
+/** The search param of the Income report's payment overlay. */
+export const PAY_PARAM = "pay";
+
+/** The `?pay=` key of a timeline row: its transaction id when received, its upcoming key when
+ *  forecast; null for a received row with no transaction behind it. */
+export function payKeyOf(e: IncomeEventRow): string | null {
+  if (e.status)
+    return e.instrumentId ? upcomingKey({ instrumentId: e.instrumentId, date: e.date }) : null;
+  return e.transactionId ?? null;
 }

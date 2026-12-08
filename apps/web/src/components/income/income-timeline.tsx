@@ -49,9 +49,8 @@ type TimelineGroup = {
 /**
  * "Payments timeline" card — year dropdown + received/forecast chips + search over
  * the merged historical/upcoming rows, grouped by year (newest first, next-year
- * forecasts split into their own section) after filtering. Filters are local,
- * ephemeral `useState` (matches the Activity/transactions and Trades pages — not
- * URL-persisted).
+ * forecasts split into their own section) after filtering. The year (`?year=`) and the
+ * grouping (`?group=instrument`) are URL state; status and search are local `useState`.
  *
  * Year groups are collapsible (accordion-style). Current year + next-year forecast
  * start expanded; all others start collapsed. Older years without pre-loaded rows
@@ -88,7 +87,15 @@ export function IncomeTimeline({
   };
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [query, setQuery] = useState("");
-  const [groupByInstrument, setGroupByInstrument] = useState(false);
+  // Group by is URL state too (`?group=instrument`), read back through `useSearchParams`: the
+  // write passes `null` history state, or Next ignores it and the view would not follow (#1447).
+  const groupByInstrument = searchParams?.get("group") === "instrument";
+  const setGroupByInstrument = (byInstrument: boolean) => {
+    const url = new URL(window.location.href);
+    if (byInstrument) url.searchParams.set("group", "instrument");
+    else url.searchParams.delete("group");
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+  };
   const [loadedYears, setLoadedYears] = useState<Map<string, IncomeEventRow[]>>(new Map());
   const [loadingYear, setLoadingYear] = useState<string | null>(null);
 
@@ -266,7 +273,7 @@ export function IncomeTimeline({
   const nextOlder = yearFilter === "all" && !hasActiveTextFilter ? sortedOlder[0] : null;
 
   return (
-    <BentoBox title={t("paymentsTimelineTitle")}>
+    <BentoBox title={t("paymentsTimelineTitle")} id="income-timeline">
       <div className="-mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <p className="min-w-0 text-body-sm text-muted-foreground">
           {t("paymentsTimelineSubtitle")}

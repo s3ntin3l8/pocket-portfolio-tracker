@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { act, render, screen, fireEvent } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 
@@ -8,8 +8,40 @@ vi.mock("@/i18n/navigation", () => ({
   usePathname: () => "/income",
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
 }));
-let mockSearch = new URLSearchParams();
-vi.mock("next/navigation", () => ({ useSearchParams: () => mockSearch }));
+// A search-params store that follows the real history, as Next's patched history does: the
+// group-by switch writes `?group=` with `replaceState` and reads it back from here.
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
+vi.mock("next/navigation", async () => {
+  const React = await import("react");
+  return {
+    usePathname: () => window.location.pathname,
+    useSearchParams: () => {
+      const search = React.useSyncExternalStore(
+        (cb: () => void) => {
+          listeners.add(cb);
+          return () => listeners.delete(cb);
+        },
+        () => window.location.search,
+      );
+      return new URLSearchParams(search);
+    },
+  };
+});
+const realReplace = window.history.replaceState.bind(window.history);
+/** Move the URL to `?search` as back/forward would, and tell the store. */
+function setUrl(search: string) {
+  realReplace(null, "", `/en/income${search}`);
+  notify();
+}
+beforeEach(() => {
+  setUrl("");
+  vi.spyOn(window.history, "replaceState").mockImplementation((...args) => {
+    realReplace(...args);
+    notify();
+  });
+});
+afterEach(() => vi.restoreAllMocks());
 vi.mock("@/lib/api", () => ({
   useApiClient: () => ({ listTransactions: vi.fn(async () => []) }),
 }));
@@ -64,13 +96,9 @@ function wrap(rows: IncomeEventRow[]) {
 }
 
 describe("IncomeTimeline year as URL state", () => {
-  afterEach(() => {
-    mockSearch = new URLSearchParams();
-  });
-
   it("opens on ?year= and follows back/forward URL changes", () => {
     const rows = [bbca2026, sap2025];
-    mockSearch = new URLSearchParams("year=2025");
+    setUrl("?year=2025");
     const { rerender } = wrap(rows);
     // Older years start collapsed — expand the (only) 2025 group header.
     fireEvent.click(screen.getByRole("button", { name: /^2025/ }));
@@ -78,13 +106,13 @@ describe("IncomeTimeline year as URL state", () => {
     expect(screen.queryByText("BBCA")).toBeNull();
 
     // Back/forward to a URL with a different year: no remount, URL differs from state.
-    mockSearch = new URLSearchParams("year=2026");
+    act(() => setUrl("?year=2026"));
     rerender(tree(rows));
     expect(screen.getAllByText("BBCA").length).toBeGreaterThan(0);
     expect(screen.queryByText("SAP")).toBeNull();
 
     // And back to no param => All years.
-    mockSearch = new URLSearchParams();
+    act(() => setUrl(""));
     rerender(tree(rows));
     expect(screen.getAllByText("BBCA").length).toBeGreaterThan(0);
     expect(screen.getAllByText("2025").length).toBeGreaterThan(0);
@@ -196,6 +224,8 @@ describe("IncomeTimeline", () => {
     const instrumentBtns = screen.getAllByText("Instrument");
     const instrumentBtn = instrumentBtns.find((el) => el.tagName === "BUTTON")!;
     fireEvent.click(instrumentBtn);
+    // Group by is URL state, written without a new history entry.
+    expect(window.location.search).toBe("?group=instrument");
 
     // In instrument mode, per-event date text should NOT be visible
     // (child rows are collapsed into group headers)
@@ -205,6 +235,7 @@ describe("IncomeTimeline", () => {
     const dateBtns = screen.getAllByText("Date");
     const dateBtn = dateBtns.find((el) => el.tagName === "BUTTON")!;
     fireEvent.click(dateBtn);
+    expect(window.location.search).toBe("");
 
     // In date mode, per-event date text is visible again
     expect(screen.getByText("Jul 15")).toBeInTheDocument();

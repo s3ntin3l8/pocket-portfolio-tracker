@@ -7,6 +7,7 @@ import { formatMoney, cn } from "@/lib/utils";
 import {
   TIMELINE_GRID,
   TimelineBadge,
+  payKeyOf,
   type IncomeEventRow,
   type InstrumentGroup,
 } from "@/components/income/timeline-shared";
@@ -16,14 +17,12 @@ export function InstrumentGroupRow({
   expanded,
   onToggle,
   openRow,
-  loadingId,
   groupByMonth,
 }: {
   group: InstrumentGroup;
   expanded: boolean;
   onToggle: () => void;
   openRow: (e: IncomeEventRow) => void;
-  loadingId: string | null;
   groupByMonth?: boolean;
 }) {
   const t = useTranslations("Income");
@@ -95,7 +94,7 @@ export function InstrumentGroupRow({
           const mc = e.date.slice(0, 7);
           const showBand = groupByMonth && (i === 0 || group.rows[i - 1].date.slice(0, 7) !== mc);
           const forecast = Boolean(e.status);
-          const clickable = !forecast && Boolean(e.transactionId && e.portfolioId);
+          const clickable = payKeyOf(e) !== null;
           const typeLabel = tt(e.type);
           const dateLabel = df.format(new Date(e.date));
           const amountLabel = formatMoney(Number(e.amount), e.currency, locale);
@@ -127,7 +126,6 @@ export function InstrumentGroupRow({
                 </div>
               )}
               <div
-                style={forecast ? { opacity: 0.78 } : undefined}
                 role={clickable ? "button" : undefined}
                 tabIndex={clickable ? 0 : undefined}
                 onClick={clickable ? () => openRow(e) : undefined}
@@ -136,7 +134,7 @@ export function InstrumentGroupRow({
                     ? (ev) => {
                         if (ev.key === "Enter" || ev.key === " ") {
                           ev.preventDefault();
-                          void openRow(e);
+                          openRow(e);
                         }
                       }
                     : undefined
@@ -144,7 +142,6 @@ export function InstrumentGroupRow({
                 className={cn(
                   "border-t border-line",
                   clickable && "cursor-pointer transition-colors hover:bg-muted/40",
-                  loadingId === e.transactionId && "opacity-60",
                 )}
               >
                 {/* Desktop */}
