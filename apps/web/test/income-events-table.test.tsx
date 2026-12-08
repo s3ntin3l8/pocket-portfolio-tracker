@@ -1,42 +1,39 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 
-const refresh = vi.fn();
-const listTransactionsByIds = vi.fn(async (_portfolioId: string, _ids: string[]) => [
-  {
-    id: "tx1",
-    portfolioId: "p1",
-    instrumentId: "i1",
-    type: "dividend",
-    quantity: "100",
-    price: "500000",
-    fees: "0",
-    tax: null,
-    fxRate: null,
-    description: null,
-    tags: null,
-    currency: "IDR",
-    executedAt: "2025-07-15T00:00:00.000Z",
-    source: "manual",
-    kind: null,
-    status: "normal",
-    importId: null,
-    externalId: null,
-    instrument: { symbol: "BBCA", name: "Bank Central Asia", assetClass: "equity", unit: null },
-    hasDocument: false,
-  },
-]);
+// A search-params store that follows the real history, as Next's patched history does.
+const listeners = new Set<() => void>();
+const notify = () => listeners.forEach((l) => l());
+vi.mock("next/navigation", async (importOriginal) => {
+  const React = await import("react");
+  return {
+    ...(await importOriginal<typeof import("next/navigation")>()),
+    usePathname: () => window.location.pathname,
+    useSearchParams: () => {
+      const search = React.useSyncExternalStore(
+        (cb: () => void) => {
+          listeners.add(cb);
+          return () => listeners.delete(cb);
+        },
+        () => window.location.search,
+      );
+      return new URLSearchParams(search);
+    },
+  };
+});
 
-vi.mock("@/i18n/navigation", () => ({
-  useRouter: () => ({ refresh }),
-  Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
-}));
-vi.mock("@/lib/api", () => ({
-  useApiClient: () => ({ listTransactionsByIds }),
-}));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() } }));
+const realPush = window.history.pushState.bind(window.history);
+const realReplace = window.history.replaceState.bind(window.history);
+beforeEach(() => {
+  realReplace(null, "", "/en/income");
+  vi.spyOn(window.history, "pushState").mockImplementation((...args) => {
+    realPush(...args);
+    notify();
+  });
+});
+afterEach(() => vi.restoreAllMocks());
 
 import {
   IncomeEventsTable,
@@ -87,16 +84,16 @@ describe("IncomeEventsTable", () => {
     expect(screen.queryByText("est.")).not.toBeInTheDocument();
   });
 
-  it("de-emphasises forecast payments with an est. tag and reduced opacity", () => {
+  it("marks forecast payments with an est. tag and a muted amount, not by dimming the row", () => {
     const { container } = wrap(<IncomeEventsTable rows={[UPCOMING]} />);
     expect(screen.getAllByText("TLKM").length).toBeGreaterThan(0);
     // Forecast is conveyed by the "est." micro-tag (no separate status pill).
     expect(screen.getAllByText("est.").length).toBeGreaterThan(0);
-    // The row wrapper carries opacity 0.78 (reference forecast de-emphasis).
+    // A dimmed row put its muted text under the contrast floor; nothing is dimmed.
     const dimmed = Array.from(container.querySelectorAll<HTMLElement>("[style]")).some(
-      (el) => el.style.opacity === "0.78",
+      (el) => el.style.opacity !== "",
     );
-    expect(dimmed).toBe(true);
+    expect(dimmed).toBe(false);
   });
 
   it("renders mixed historical and upcoming rows", () => {
@@ -114,19 +111,26 @@ describe("IncomeEventsTable", () => {
     expect(dimmed).toBe(false);
   });
 
-  it("clicking a received dividend row opens its transaction detail sheet", async () => {
+  it("a received row opens its payment in the report overlay (?pay=<transaction id>)", () => {
     const { container } = wrap(<IncomeEventsTable rows={[HISTORICAL]} />);
     const row = container.querySelector('[role="button"]');
     expect(row).not.toBeNull();
     fireEvent.click(row!);
-    // Fetches just the clicked row by id — not the whole list (audit D5).
-    await waitFor(() => expect(listTransactionsByIds).toHaveBeenCalledWith("p1", ["tx1"]));
-    // The sheet renders the linked transaction once loaded (symbol appears again in the sheet).
-    await waitFor(() => expect(screen.getAllByText("BBCA").length).toBeGreaterThan(2));
+    expect(window.location.search).toBe("?pay=tx1");
   });
 
-  it("forecast rows are not clickable (no backing transaction)", () => {
+  it("a forecast row opens its upcoming payment (?pay=c-<instrument>-<date>) from the keyboard", () => {
     const { container } = wrap(<IncomeEventsTable rows={[UPCOMING]} />);
+    const row = container.querySelector('[role="button"]');
+    expect(row).not.toBeNull();
+    fireEvent.keyDown(row!, { key: "Enter" });
+    expect(window.location.search).toBe("?pay=c-i2-2026-08-20");
+  });
+
+  it("a received row without a transaction is not clickable", () => {
+    const { container } = wrap(
+      <IncomeEventsTable rows={[{ ...HISTORICAL, transactionId: null }]} />,
+    );
     expect(container.querySelector('[role="button"]')).toBeNull();
   });
 });

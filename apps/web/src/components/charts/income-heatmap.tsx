@@ -1,26 +1,33 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useLocale, useTranslations } from "next-intl";
-import { cn, formatMoney } from "@/lib/utils";
+import { cn, formatMoney, formatMoneyCompact } from "@/lib/utils";
+import { HEAT_OPACITY, heatBounds, heatStep } from "@/lib/reports/income";
 import { useChartTooltip } from "@/components/ui/use-chart-tooltip";
 import { ChartTooltipPanel, type ChartTooltipRow } from "@/components/ui/chart-tooltip-panel";
 
+/** A step's fill: the gain green mixed toward transparent, so a focus or active ring drawn on the
+ *  same element keeps full strength (an `opacity` would dim it too). */
+function heatFill(step: number): CSSProperties {
+  const pct = Math.round(HEAT_OPACITY[step]! * 100);
+  return {
+    backgroundColor:
+      pct === 100 ? "var(--success)" : `color-mix(in srgb, var(--success) ${pct}%, transparent)`,
+  };
+}
+
 /**
- * Monthly seasonality grid: one row per month, one column per year, each cell's
- * fill scaled by its share of the busiest month. A plain CSS grid (no recharts) so
- * it stays compact and legible on a phone.
+ * Monthly seasonality grid (STRUCTURE-reports round 6): one row per year, one column per
+ * month. Received income is money earned, so each cell is the gain green in one of five steps
+ * of the busiest month (`heatStep`), or outlined when nothing was received. Relative steps read
+ * the same in any display currency; the legend names each step's upper bound.
  *
  * Two read affordances, both layered:
- * - Subtitle (above the grid): the keyboard/server-rendered fallback that updates
- *   when a cell is clicked. Always present, no JS interaction needed.
- * - Floating tooltip (portal'd, hover/focus/tap): the explicit hover affordance
- *   matching the rest of the app's chart tooltips (same visual shell as
- *   `ChartTooltipPanel`).
- *
- * Both display the same content ({month, amount}) so a screen-reader/keyboard
- * user gets the same data as a mouse user.
+ * - The line under the grid: the keyboard/server-rendered fallback that updates when a cell is
+ *   clicked or tapped.
+ * - Floating tooltip (portal'd, hover/focus/tap), the same shell as the other chart tooltips.
  */
 export function IncomeHeatmap({
   monthly,
@@ -47,92 +54,119 @@ export function IncomeHeatmap({
   }
   const years = [...byYear.keys()].sort();
 
-  const monthFullFmt = new Intl.DateTimeFormat(locale, { month: "short" });
+  const monthFullFmt = new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" });
   const monthFullLabels = Array.from({ length: 12 }, (_, i) =>
     monthFullFmt.format(new Date(Date.UTC(2020, i, 1))),
   );
+  const monthInitialFmt = new Intl.DateTimeFormat(locale, { month: "narrow", timeZone: "UTC" });
+  const monthInitials = Array.from({ length: 12 }, (_, i) =>
+    monthInitialFmt.format(new Date(Date.UTC(2020, i, 1))),
+  );
 
   const activeValue = active ? (byYear.get(active.year)?.[active.monthIdx] ?? 0) : 0;
-  const subtitle = active
+  const caption = active
     ? t("heatmapCellSubtitle", {
         month: `${monthFullLabels[active.monthIdx]} ${active.year}`,
         amount: activeValue > 0 ? formatMoney(activeValue, currency, locale) : "—",
       })
     : t("heatmapDefaultSubtitle");
+  const compact = (v: number) => formatMoneyCompact(v, currency, locale);
+  const bounds = heatBounds(max);
 
   return (
-    <div className="space-y-2 text-body-sm">
-      <p className="min-h-4 font-medium text-muted-foreground">{subtitle}</p>
-      {/* Months run down the rows and years across the columns, so each cell can be a 44px
-          target on a phone; many years scroll sideways rather than shrinking the cells. */}
-      <div className="-mx-1 overflow-x-auto px-1">
-        <div
-          className="grid items-center gap-1 text-center text-muted-foreground"
-          style={{ gridTemplateColumns: `2.5rem repeat(${years.length}, minmax(2.75rem, 1fr))` }}
-        >
-          <span />
-          {years.map((year) => (
-            <span key={year} className="tabular">
-              {year}
-            </span>
-          ))}
-          {monthFullLabels.map((monthLabel, i) => (
-            <Fragment key={i}>
-              <span className="text-left">{monthLabel}</span>
-              {years.map((year) => {
-                const value = byYear.get(year)?.[i] ?? 0;
-                const cellTitle =
-                  value > 0
-                    ? `${monthLabel} ${year}: ${formatMoney(value, currency, locale)}`
-                    : `${monthLabel} ${year}`;
-                const isActive = active?.year === year && active.monthIdx === i;
-                // Pull the bind's listeners into a const so the explicit onClick below
-                // composes with the hook's click-toggle rather than overwriting it (JSX
-                // props merge left-to-right — the bug the #478 review caught).
-                const listeners = tip.bind({
-                  title: `${monthLabel} ${year}`,
-                  rows: [
-                    {
-                      label: t("heatmapCellAmount"),
-                      value: value > 0 ? formatMoney(value, currency, locale) : "—",
-                      dot: "var(--color-primary)",
-                    },
-                  ],
-                });
-                return (
-                  <button
-                    key={year}
-                    {...listeners}
-                    type="button"
-                    title={cellTitle}
-                    aria-label={cellTitle}
-                    aria-pressed={isActive}
-                    onClick={(e) => {
-                      setActive({ year, monthIdx: i });
-                      // Run the hook's tap-toggle after the subtitle update so the floating
-                      // tooltip opens on touch devices (no real mouseenter there).
-                      listeners.onClick(e);
-                    }}
+    <div className="grid min-w-0 gap-2 text-body-sm">
+      <div
+        className="grid items-center gap-x-1 text-center text-muted-foreground"
+        style={{ gridTemplateColumns: "2.75rem repeat(12, minmax(0, 1fr))" }}
+      >
+        <span />
+        {monthInitials.map((m, i) => (
+          <span key={i} aria-hidden className="text-micro">
+            {m}
+          </span>
+        ))}
+        {years.map((year) => (
+          <Fragment key={year}>
+            <span className="tabular text-left text-micro">{year}</span>
+            {monthFullLabels.map((monthLabel, i) => {
+              const value = byYear.get(year)?.[i] ?? 0;
+              const step = heatStep(value, max);
+              const cellTitle =
+                value > 0
+                  ? `${monthLabel} ${year}: ${formatMoney(value, currency, locale)}`
+                  : `${monthLabel} ${year}`;
+              const isActive = active?.year === year && active.monthIdx === i;
+              // Pull the bind's listeners into a const so the explicit onClick below
+              // composes with the hook's click-toggle rather than overwriting it (JSX
+              // props merge left-to-right — the bug the #478 review caught).
+              const listeners = tip.bind({
+                title: `${monthLabel} ${year}`,
+                rows: [
+                  {
+                    label: t("heatmapCellAmount"),
+                    value: value > 0 ? formatMoney(value, currency, locale) : "—",
+                    dot: "var(--color-success)",
+                  },
+                ],
+              });
+              return (
+                <button
+                  key={i}
+                  {...listeners}
+                  type="button"
+                  title={cellTitle}
+                  aria-label={cellTitle}
+                  aria-pressed={isActive}
+                  data-step={step}
+                  onClick={(e) => {
+                    setActive({ year, monthIdx: i });
+                    // Run the hook's tap-toggle after the caption update so the floating
+                    // tooltip opens on touch devices (no real mouseenter there).
+                    listeners.onClick(e);
+                  }}
+                  // 44px tall (DESIGN.md: every control, on desktop too); the swatch painted
+                  // inside is 24px, the grid's look. Twelve columns leave ~22px of width on
+                  // a 390px phone, plus the gap.
+                  className="group flex h-11 min-w-0 items-center p-0 focus-visible:outline-none"
+                >
+                  <span
+                    aria-hidden
                     className={cn(
-                      "min-h-11 min-w-11 rounded-cell p-0",
-                      value > 0 ? "bg-primary" : "bg-muted",
+                      "h-6 w-full rounded-cell group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-ring",
+                      step === 0 && "shadow-[inset_0_0_0_1px_var(--line-strong)]",
                       isActive && "ring-2 ring-foreground ring-offset-1 ring-offset-background",
                     )}
-                    style={value > 0 ? { opacity: 0.14 + 0.86 * (value / max) } : undefined}
+                    style={step > 0 ? heatFill(step) : undefined}
                   />
-                );
-              })}
-            </Fragment>
-          ))}
-        </div>
-      </div>
-      <div className="flex items-center justify-end gap-1.5 pt-1 text-muted-foreground">
-        <span>{t("heatmapLess")}</span>
-        {[0.14, 0.4, 0.66, 1].map((opacity) => (
-          <span key={opacity} className="size-2.5 rounded-cell bg-primary" style={{ opacity }} />
+                </button>
+              );
+            })}
+          </Fragment>
         ))}
-        <span>{t("heatmapMore")}</span>
       </div>
+      <p className="min-h-5 font-medium text-muted-foreground" aria-live="polite">
+        {caption}
+      </p>
+      <ul
+        aria-label={t("heatmapLegend")}
+        className="flex flex-wrap items-center gap-x-3 gap-y-1 text-micro text-muted-foreground"
+      >
+        <li className="flex items-center gap-1.5">
+          <span
+            aria-hidden
+            className="size-2.5 rounded-cell shadow-[inset_0_0_0_1px_var(--line-strong)]"
+          />
+          {t("heatmapNone")}
+        </li>
+        {bounds.map((upper, i) => (
+          <li key={i} className="tabular flex items-center gap-1.5">
+            <span aria-hidden className="size-2.5 rounded-cell" style={heatFill(i + 1)} />
+            {i === 0
+              ? t("heatmapUpTo", { amount: compact(upper) })
+              : t("heatmapRange", { from: compact(bounds[i - 1]!), to: compact(upper) })}
+          </li>
+        ))}
+      </ul>
       {tip.open &&
         tip.content &&
         typeof document !== "undefined" &&
