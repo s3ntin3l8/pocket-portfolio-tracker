@@ -77,14 +77,16 @@ export function GainExplainerBody({ gain }: { gain: GainSummary }) {
     <>
       <dl className="space-y-3">
         {FIELDS.map((f) => (
-          <div key={f.key} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
-            <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-sm font-bold">{t(f.label)}</dt>
-              <dd className="tabular text-sm font-bold">
-                {formatNetWorth(gain[f.key], gain.displayCurrency, locale)}
-              </dd>
-            </div>
-            <p className="mt-0.5 text-xs text-text-2">{t(f.def)}</p>
+          // dt and dd sit directly in the item (a nested wrapper breaks the list's semantics).
+          <div
+            key={f.key}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 border-t border-line pt-3 first:border-t-0 first:pt-0"
+          >
+            <dt className="text-sm font-bold">{t(f.label)}</dt>
+            <dd className="tabular text-sm font-bold">
+              {formatNetWorth(gain[f.key], gain.displayCurrency, locale)}
+            </dd>
+            <dd className="col-span-2 mt-0.5 text-xs text-text-2">{t(f.def)}</dd>
           </div>
         ))}
       </dl>

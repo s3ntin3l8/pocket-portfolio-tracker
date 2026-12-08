@@ -282,6 +282,7 @@ export function SavingsReport({
                       checked={on}
                       onCheckedChange={setOn}
                       data-testid="projection-switch"
+                      aria-label={t("showProjection")}
                       className="focus-visible:outline-none"
                     />
                     {t("showProjection")}
