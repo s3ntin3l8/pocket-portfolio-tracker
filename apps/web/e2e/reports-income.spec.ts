@@ -108,8 +108,18 @@ test("the timeline's grouping is URL state", async ({ page }) => {
   await page.goto("/en/income?group=instrument");
   const byInstrument = page.getByRole("radio", { name: "Instrument", exact: true });
   await expect(byInstrument).toHaveAttribute("aria-checked", "true");
-  await page.getByRole("radio", { name: "Date", exact: true }).click();
+  const byDate = page.getByRole("radio", { name: "Date", exact: true });
+  // Each click is retried until the view follows: a click before hydration is swallowed on a slow
+  // dev server (CI), and the URL write re-renders the group through a transition, so a click that
+  // lands before that commits hits the old selection and does nothing.
+  await expect(async () => {
+    await byDate.click();
+    await expect(byDate).toHaveAttribute("aria-checked", "true", { timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(page).not.toHaveURL(/group=/);
-  await byInstrument.click();
+  await expect(async () => {
+    await byInstrument.click();
+    await expect(byInstrument).toHaveAttribute("aria-checked", "true", { timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(page).toHaveURL(/group=instrument/);
 });

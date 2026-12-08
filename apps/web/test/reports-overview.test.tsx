@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider, createTranslator } from "next-intl";
 import type * as React from "react";
-import type { InboxDocument } from "@portfolio/api-client";
+import type { InboxDocument, YearLedger } from "@portfolio/api-client";
 import messages from "../messages/en.json";
 import { row, sampleLedger } from "./overview-fixtures";
 
@@ -483,6 +483,8 @@ describe("Money by year", () => {
     expect(href("realized")).toBe("/trades?year=2025");
     expect(href("costs")).toBe("/reports/costs?year=2025");
     expect(href("tax")).toBe("/tax?year=2025");
+    expect(href("taxReturn")).toBe("/tax/return?year=2025");
+    expect(within(sheet).getByText("Anlage KAP")).toBeInTheDocument();
     expect(within(sheet).getByText(/€30\.00 of it cash interest/)).toBeInTheDocument();
     expect(within(sheet).getByText(/€1,000\.00 of the allowance used/)).toBeInTheDocument();
     expect(within(sheet).getByText(/Order fees €2\.50 · Account fees €5\.00/)).toBeInTheDocument();
@@ -504,6 +506,61 @@ describe("Money by year", () => {
     expect(within(sheet).getByText("2026 · year to date")).toBeInTheDocument();
     expect(within(sheet).getByText(/after the year ends/)).toBeInTheDocument();
     expect(within(sheet).getByText(messages.Reports.sheet.valueToday)).toBeInTheDocument();
+  });
+
+  it("puts the tax-return line in the year's CSV", async () => {
+    let blob: Blob | undefined;
+    const create = URL.createObjectURL;
+    const revoke = URL.revokeObjectURL;
+    URL.createObjectURL = vi.fn((b: Blob) => {
+      blob = b;
+      return "blob:x";
+    }) as typeof URL.createObjectURL;
+    URL.revokeObjectURL = vi.fn();
+    try {
+      realReplace(null, "", "/en/reports?year=2025");
+      render(<Ledger />);
+      const sheet = await screen.findByRole("dialog");
+      fireEvent.click(within(sheet).getByRole("button", { name: /Export 2025/ }));
+      const csv = await blob!.text();
+      expect(csv).toContain(messages.Reports.sheet.taxReturn);
+      expect(csv).toContain(`Anlage KAP · ${messages.Reports.sheet.taxReturnSub}`);
+    } finally {
+      URL.createObjectURL = create;
+      URL.revokeObjectURL = revoke;
+    }
+  });
+
+  it.each([
+    ["the current year", 2026, (l: YearLedger) => l],
+    ["the Indonesian regime", 2025, (l: YearLedger) => ({ ...l, regime: "ID" as const })],
+    [
+      "a year without an estimate",
+      2025,
+      (l: YearLedger) => ({
+        ...l,
+        years: l.years.map((r) =>
+          r.year === 2025
+            ? { ...r, tax: { ...r.tax, estimated: null, unavailable: "holder_level" as const } }
+            : r,
+        ),
+      }),
+    ],
+  ])("leaves the tax-return line out for %s", async (_, year, edit) => {
+    realReplace(null, "", `/en/reports?year=${year}`);
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <YearLedgerSection
+          ledger={edit(sampleLedger())}
+          documents={[]}
+          depots={[]}
+          currentYear={2026}
+        />
+      </NextIntlClientProvider>,
+    );
+    const sheet = await screen.findByRole("dialog");
+    expect(sheet.querySelector("[data-sheet-line=tax]")).not.toBeNull();
+    expect(sheet.querySelector("[data-sheet-line=taxReturn]")).toBeNull();
   });
 
   it("leaves the sheet closed for a year the ledger does not hold", () => {
