@@ -323,7 +323,8 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   `ScopeLink`/`withScope`. The hero chart range (`?range=`) and the Income year filter
   (`?year=`) and the holdings map's Group and Colour switches (`?view=`, `?basis=`) are shallow
   `history.replaceState` writes (`lib/url-state.ts`); the Tax year
-  (`PeriodSelect`) is a `router.replace`. Scope changes `router.push`; range/period never add
+  (`PeriodSelect`) is a `router.replace`. The Income timeline's grouping (`?group=instrument`) is
+  read back through `useSearchParams`, so it writes `replaceState(null, …)` (#1447). Scope changes `router.push`; range/period never add
   history entries. The URL is the source of truth; the `pf` cookie is the fallback for
   scope-less URLs only (written on a switcher click, not on a deep link). The `(app)` layout (scope picker props) is not re-rendered by a
   search-param navigation or by back/forward across scopes, so `ScopeSync` (in `AppShell`) compares the URL's

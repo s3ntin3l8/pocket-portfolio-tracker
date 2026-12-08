@@ -59,7 +59,7 @@ function wrap(ui: React.ReactNode) {
 }
 
 describe("IncomeBarChart", () => {
-  it("renders a bar per year plus a dashed-outline forecast bar", () => {
+  it("renders received bars green and the next-year forecast as a neutral bar", () => {
     wrap(
       <IncomeBarChart
         currency="IDR"
@@ -74,13 +74,12 @@ describe("IncomeBarChart", () => {
     const cells = screen.getAllByTestId("cell");
     // 3 value cells + 3 projected cells (all zero, but still rendered)
     expect(cells).toHaveLength(6);
-    // The forecast bar reads as a dashed green outline, not a filled/muted bar.
+    // Report colour rule: received income is money earned (green); a forecast is neutral ink.
     const forecast = cells[2];
-    expect(forecast).toHaveAttribute("data-fill", "var(--color-primary)");
-    expect(forecast).toHaveAttribute("data-opacity", "0.12");
-    expect(forecast).toHaveAttribute("data-stroke", "var(--color-primary)");
-    expect(forecast).toHaveAttribute("data-stroke-dash", "4 3");
-    expect(cells[0]).toHaveAttribute("data-fill", "var(--color-primary)");
+    expect(forecast).toHaveAttribute("data-fill", "var(--color-foreground)");
+    expect(forecast).toHaveAttribute("data-opacity", "0.24");
+    expect(cells[0]).toHaveAttribute("data-fill", "var(--color-success)");
+    expect(cells[0]).toHaveAttribute("data-opacity", "1");
   });
 
   it("renders a striped-pattern projected segment for the current year", () => {
@@ -281,26 +280,33 @@ describe("IncomeHeatmap", () => {
     expect(peak).toHaveStyle({ opacity: "1" });
   });
 
-  it("lays months down the rows with 44px-high cells and one column per year", () => {
+  it("draws one row per year and twelve month columns, in five green steps plus none", () => {
     const { container } = wrap(
       <IncomeHeatmap
         currency="IDR"
         monthly={[
           { month: "2025-03", total: "50" },
           { month: "2026-03", total: "100" },
+          { month: "2026-04", total: "10" },
         ]}
       />,
     );
     const grid = container.querySelector("div[style*='grid-template-columns']") as HTMLElement;
-    expect(grid.style.gridTemplateColumns).toContain("repeat(2,");
+    expect(grid.style.gridTemplateColumns).toContain("repeat(12,");
     const cells = screen.getAllByRole("button");
-    expect(cells).toHaveLength(24); // 12 months × 2 years
-    for (const cell of cells) expect(cell).toHaveClass("min-h-11", "min-w-11");
+    expect(cells).toHaveLength(24); // 2 years × 12 months
+    expect(screen.getByTitle(/Mar 2026/)).toHaveAttribute("data-step", "5");
+    expect(screen.getByTitle(/Mar 2025/)).toHaveAttribute("data-step", "3");
+    expect(screen.getByTitle(/Apr 2026/)).toHaveAttribute("data-step", "1");
+    expect(screen.getByTitle("May 2026")).toHaveAttribute("data-step", "0");
+    // The legend names "None" and the five steps.
+    const legend = screen.getByRole("list", { name: "Seasonality steps" });
+    expect(legend.querySelectorAll("li")).toHaveLength(6);
   });
 
   it("defaults to a 'tap a cell' hint and updates it on click", () => {
     wrap(<IncomeHeatmap currency="IDR" monthly={[{ month: "2026-06", total: "532000" }]} />);
-    expect(screen.getByText("Tap a cell to see the month's income")).toBeInTheDocument();
+    expect(screen.getByText("Tap or point at a month to see its amount")).toBeInTheDocument();
 
     const cell = screen.getByTitle(/Jun 2026/);
     fireEvent.click(cell);
@@ -336,7 +342,10 @@ describe("IncomeHeatmap", () => {
     // The exact formatted value is locale-dependent; just check that the
     // raw number 532000 appears in the value cell (Intl.NumberFormat
     // preserves the integer IDR value).
-    expect(screen.getByText(/532[.,\s\u00a0\u202f]?000/)).toBeInTheDocument();
+    // (The legend's top step names the same amount, so match the tooltip's own row.)
+    expect(screen.getByText("Amount").parentElement!.textContent).toMatch(
+      /532[.,\s\u00a0\u202f]?000/,
+    );
   });
 
   it("dismisses the floating tooltip on mouseleave", () => {

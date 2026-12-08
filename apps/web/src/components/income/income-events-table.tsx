@@ -3,22 +3,21 @@
 import { useState, useMemo, Fragment } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { formatMoney, formatPercentPoints, cn } from "@/lib/utils";
-import { useApiClient } from "@/lib/api";
-import { useRouter } from "@/i18n/navigation";
-import { TransactionDetailSheet } from "@/components/transaction-detail-sheet";
-import type { TxRow } from "@/components/transactions-table";
+import { useReportDetail } from "@/components/reports/frame/report-detail";
 
 import {
   TIMELINE_GRID,
   TimelineBadge,
   TimelineColumnHeader,
+  PAY_PARAM,
+  payKeyOf,
   type IncomeEventRow,
   type InstrumentGroup,
 } from "@/components/income/timeline-shared";
 import { InstrumentGroupRow } from "@/components/income/instrument-group-row";
 
 // Re-exported so existing importers keep working.
-export { TIMELINE_GRID, TimelineColumnHeader };
+export { TIMELINE_GRID, TimelineColumnHeader, PAY_PARAM, payKeyOf };
 export type { IncomeEventRow };
 
 export function IncomeEventsTable({
@@ -96,10 +95,6 @@ export function IncomeEventsTable({
     return [...map.values()];
   }, [rows, groupByInstrument, locale]);
 
-  const api = useApiClient();
-  const router = useRouter();
-  const [detailTx, setDetailTx] = useState<TxRow | null>(null);
-  const [loadingId, setLoadingId] = useState<string | null>(null);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const toggleGroup = (key: string) =>
     setExpandedGroups((prev) => {
@@ -109,18 +104,12 @@ export function IncomeEventsTable({
       return next;
     });
 
-  // Received (non-forecast) rows carry the underlying transaction id/portfolio — open the
-  // same detail sheet used on the Activity page. Forecast rows have no backing transaction.
-  const openRow = async (e: IncomeEventRow) => {
-    if (!e.transactionId || !e.portfolioId) return;
-    setLoadingId(e.transactionId);
-    try {
-      // Fetch just this row (audit D5: the full-list read is a bounded export now).
-      const list = await api.listTransactionsByIds(e.portfolioId, [e.transactionId]);
-      setDetailTx(list.find((r) => r.id === e.transactionId) ?? null);
-    } finally {
-      setLoadingId(null);
-    }
+  // A received row opens its payment (`?pay=<transaction id>`), a forecast row its upcoming
+  // payment (`?pay=c-…`), both in the report's details overlay (PAY_PARAM).
+  const { open } = useReportDetail(PAY_PARAM);
+  const openRow = (e: IncomeEventRow) => {
+    const key = payKeyOf(e);
+    if (key) open(key);
   };
 
   return (
@@ -133,7 +122,6 @@ export function IncomeEventsTable({
               expanded={expandedGroups.has(g.key)}
               onToggle={() => toggleGroup(g.key)}
               openRow={openRow}
-              loadingId={loadingId}
               groupByMonth={groupByMonth}
             />
           ))
@@ -141,7 +129,7 @@ export function IncomeEventsTable({
             const mc = e.date.slice(0, 7);
             const showBand = groupByMonth && (i === 0 || rows[i - 1].date.slice(0, 7) !== mc);
             const forecast = Boolean(e.status);
-            const clickable = !forecast && Boolean(e.transactionId && e.portfolioId);
+            const clickable = payKeyOf(e) !== null;
             const label = e.symbol ?? e.displayName ?? e.name ?? "—";
             const typeLabel = tt(e.type);
             const dateLabel = df.format(new Date(e.date));
@@ -201,7 +189,7 @@ export function IncomeEventsTable({
                       ? (ev) => {
                           if (ev.key === "Enter" || ev.key === " ") {
                             ev.preventDefault();
-                            void openRow(e);
+                            openRow(e);
                           }
                         }
                       : undefined
@@ -209,7 +197,6 @@ export function IncomeEventsTable({
                   className={cn(
                     i > 0 && "border-t border-line",
                     clickable && "cursor-pointer transition-colors hover:bg-muted/40",
-                    loadingId === e.transactionId && "opacity-60",
                   )}
                 >
                   {/* Desktop: 6-column grid. */}
@@ -264,18 +251,6 @@ export function IncomeEventsTable({
               </Fragment>
             );
           })}
-
-      <TransactionDetailSheet
-        tx={detailTx}
-        open={!!detailTx}
-        onOpenChange={(o) => {
-          if (!o) setDetailTx(null);
-        }}
-        onDeleted={() => {
-          setDetailTx(null);
-          router.refresh();
-        }}
-      />
     </div>
   );
 }

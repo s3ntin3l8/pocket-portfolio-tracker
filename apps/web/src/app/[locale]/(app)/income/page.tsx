@@ -1,71 +1,48 @@
-import { Suspense } from "react";
-import { DataState } from "@/components/data-state";
-import { retryAfterOf } from "@/lib/data-status";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Coins } from "lucide-react";
+import { DataState } from "@/components/data-state";
 import { EmptyState } from "@/components/empty-state";
-import { ReportFrame } from "@/components/reports/frame/report-frame";
 import { incomeStatsOnce } from "@/components/income/income-data";
+import { ReportFrame } from "@/components/reports/frame/report-frame";
 import {
-  IncomeYearChartSection,
-  IncomeSeasonalitySection,
-  IncomeSummarySection,
-  IncomeCalendarSection,
-  IncomeTimelineSection,
-  IncomeStatsSection,
-  IncomeCashInterestSection,
-  IncomeAllocationSection,
-  IncomeCurrencySection,
-} from "@/components/income/income-sections";
-import { IncomeCardSkeleton, IncomeStatsSkeleton } from "@/components/income/income-skeletons";
-import { PageRail, PageWithRail } from "@/components/page-with-rail";
+  IncomeExportAction,
+  IncomeReportView,
+  type IncomeDepot,
+} from "@/components/reports/income/income-report";
+import { retryAfterOf } from "@/lib/data-status";
+import { listPortfoliosCached } from "@/lib/server-api/_shared";
 
-const TIMING = typeof process !== "undefined" && process.env?.TIMING_ENABLED === "true";
-
+/**
+ * The Income report (STRUCTURE-reports round 8). `/income` carries every figure; the portfolio
+ * list names the depot a payment was paid into (without it a payment shows no depot).
+ */
 export default async function IncomePage({ params }: { params: Promise<{ locale: string }> }) {
-  // eslint-disable-next-line react-hooks/purity
-  const t0 = TIMING ? performance.now() : 0;
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("Income");
   const te = await getTranslations("Empty");
 
-  // Holder scope is now global (cookie-based via the portfolio switcher).
-  // loadIncomeStats() reads it automatically.
-  const result = await incomeStatsOnce();
-
-  if (TIMING) {
-    // eslint-disable-next-line react-hooks/purity
-    const durationMs = performance.now() - t0;
-    console.log(
-      JSON.stringify({
-        level: "info",
-        msg: `[timing] IncomePage data fetch`,
-        durationMs: Math.round(durationMs * 100) / 100,
-      }),
-    );
-  }
-
-  const frame = (children: React.ReactNode) => (
-    <ReportFrame title={t("title")} subtitle={t("subtitle")}>
-      {children}
-    </ReportFrame>
-  );
+  const [result, portfolios] = await Promise.all([
+    incomeStatsOnce(),
+    listPortfoliosCached().catch(() => []),
+  ]);
 
   if (result.status !== "ok") {
-    return frame(
-      <DataState
-        status={result.status}
-        retryAfter={retryAfterOf(result)}
-        icon={Coins}
-        empty={{ title: te("noPortfolioTitle"), description: te("noPortfolioBody") }}
-      />,
+    return (
+      <ReportFrame title={t("title")} subtitle={t("subtitle")}>
+        <DataState
+          status={result.status}
+          retryAfter={retryAfterOf(result)}
+          icon={Coins}
+          empty={{ title: te("noPortfolioTitle"), description: te("noPortfolioBody") }}
+        />
+      </ReportFrame>
     );
   }
 
   const s = result.data;
-  // Cash interest counts too: an interest-only scope must reach the page (its sidebar
-  // shows the interest line), not the "nothing recorded yet" empty state.
+  // Cash interest counts too: an interest-only scope must reach the page (its side column
+  // shows the interest box), not the "nothing recorded yet" empty state.
   const hasIncome =
     s.events.length > 0 ||
     s.yields.length > 0 ||
@@ -73,47 +50,34 @@ export default async function IncomePage({ params }: { params: Promise<{ locale:
     Number(s.interest?.lifetime ?? 0) > 0;
 
   if (!hasIncome) {
-    return frame(<EmptyState icon={Coins} title={t("emptyTitle")} description={t("emptyBody")} />);
+    return (
+      <ReportFrame title={t("title")} subtitle={t("subtitle")}>
+        <EmptyState icon={Coins} title={t("emptyTitle")} description={t("emptyBody")} />
+      </ReportFrame>
+    );
   }
 
-  return frame(
-    <>
-      <PageWithRail className="gap-3">
-        {/* ── Main column: charts + summary + calendar + timeline ── */}
-        <div className="space-y-3">
-          <Suspense fallback={<IncomeCardSkeleton />}>
-            <IncomeYearChartSection />
-          </Suspense>
-          <Suspense fallback={<IncomeCardSkeleton />}>
-            <IncomeSeasonalitySection />
-          </Suspense>
-          <Suspense fallback={<IncomeCardSkeleton />}>
-            <IncomeSummarySection locale={locale} />
-          </Suspense>
-          <Suspense fallback={<IncomeCardSkeleton />}>
-            <IncomeCalendarSection />
-          </Suspense>
-          <Suspense fallback={<IncomeCardSkeleton height="h-64" />}>
-            <IncomeTimelineSection locale={locale} />
-          </Suspense>
-        </div>
+  // Years with income that are not in the first events window: collapsed headers in the
+  // timeline that load on demand.
+  const eventYears = new Set(s.events.map((e) => e.date.slice(0, 4)));
+  const olderYears = s.byYear
+    .map((y) => String(y.year))
+    .filter((y) => !eventYears.has(y))
+    .sort((a, b) => Number(b) - Number(a));
+  const depots: IncomeDepot[] = portfolios.map((p) => ({
+    id: p.id,
+    name: p.name,
+    accountHolderId: p.accountHolderId ?? null,
+    country: p.country ?? null,
+  }));
 
-        {/* ── Sidebar: headline box + cash interest + allocation donut (sticky on wide containers) ── */}
-        <PageRail className="space-y-3">
-          <Suspense fallback={<IncomeStatsSkeleton />}>
-            <IncomeStatsSection locale={locale} />
-          </Suspense>
-          <Suspense fallback={null}>
-            <IncomeCashInterestSection locale={locale} />
-          </Suspense>
-          <Suspense fallback={null}>
-            <IncomeAllocationSection />
-          </Suspense>
-          <Suspense fallback={null}>
-            <IncomeCurrencySection />
-          </Suspense>
-        </PageRail>
-      </PageWithRail>
-    </>,
+  return (
+    <ReportFrame
+      title={t("title")}
+      subtitle={t("subtitle")}
+      actions={<IncomeExportAction stats={s} />}
+    >
+      <IncomeReportView stats={s} depots={depots} olderYears={olderYears} />
+    </ReportFrame>
   );
 }

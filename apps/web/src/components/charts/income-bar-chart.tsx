@@ -1,6 +1,6 @@
 "use client";
 
-import { CHART_AXIS_TICK, CHART_BAR_CURSOR, CHART_SERIES_DASH } from "@/lib/chart-style";
+import { CHART_AXIS_TICK, CHART_BAR_CURSOR } from "@/lib/chart-style";
 import {
   BarChart,
   Bar,
@@ -58,15 +58,22 @@ export function ChartTooltip({
   const projected = bar.projected ?? 0;
 
   const rows: TooltipRow[] = bar.forecast
-    ? [{ label: t("tooltipForecast"), value: money(bar.value), dot: "var(--color-primary)" }]
+    ? [
+        {
+          label: t("tooltipForecast"),
+          value: money(bar.value),
+          dot: "var(--color-foreground)",
+          dotOpacity: 0.24,
+        },
+      ]
     : [
-        { label: t("tooltipReceived"), value: money(bar.value), dot: "var(--color-primary)" },
+        { label: t("tooltipReceived"), value: money(bar.value), dot: "var(--color-success)" },
         ...(projected > 0
           ? [
               {
                 label: t("tooltipProjected"),
                 value: money(projected),
-                dot: "var(--color-primary)",
+                dot: "var(--color-success)",
                 dotOpacity: 0.4,
               },
             ]
@@ -190,8 +197,8 @@ function BarTotalLabels({
 
 /**
  * Income per calendar year as a bar chart, with the next-year forecast appended as
- * a muted bar. Current-year bars stack projected rest-of-year income on top of
- * paid amounts as a shaded segment. Theming + axes mirror
+ * a neutral bar. Received income is green (money earned); the current year stacks its
+ * projected rest-of-year income on top as the same green, hatched. Theming + axes mirror
  * {@link ForecastChart}/{@link PriceChart}.
  */
 export function IncomeBarChart({ data, currency }: { data: IncomeBar[]; currency: string }) {
@@ -225,14 +232,14 @@ export function IncomeBarChart({ data, currency }: { data: IncomeBar[]; currency
               patternTransform="rotate(45)"
               patternUnits="userSpaceOnUse"
             >
-              <rect width={6} height={6} fill="var(--color-primary)" fillOpacity={0.14} />
+              <rect width={6} height={6} fill="var(--color-success)" fillOpacity={0.18} />
               <line
                 x1={0}
                 y1={0}
                 x2={0}
                 y2={6}
-                stroke="var(--color-primary)"
-                strokeOpacity={0.55}
+                stroke="var(--color-success)"
+                strokeOpacity={0.9}
                 strokeWidth={2}
               />
             </pattern>
@@ -253,13 +260,12 @@ export function IncomeBarChart({ data, currency }: { data: IncomeBar[]; currency
             radius={[4, 4, 0, 0]}
           >
             {data.map((d, i) => (
+              // Received income is money earned: green. Next year's forecast is neutral ink
+              // (report colour rule, `lib/reports/report-colour.ts`).
               <Cell
                 key={i}
-                fill="var(--color-primary)"
-                fillOpacity={d.forecast ? 0.12 : 1}
-                stroke={d.forecast ? "var(--color-primary)" : undefined}
-                strokeWidth={d.forecast ? 2 : undefined}
-                strokeDasharray={d.forecast ? CHART_SERIES_DASH : undefined}
+                fill={d.forecast ? "var(--color-foreground)" : "var(--color-success)"}
+                fillOpacity={d.forecast ? 0.24 : 1}
               />
             ))}
           </Bar>
