@@ -1,0 +1,363 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T22:38:00+00:00",
+  "title": "Design System: Pocket",
+  "extensions": {
+    "colorMeta": {
+      "ink-dark": {
+        "role": "primary",
+        "displayName": "Paper Ink (dark theme)",
+        "canonical": "#F2F2EE"
+      },
+      "ink-light": {
+        "role": "primary",
+        "displayName": "Sleeve Black Ink (light theme)",
+        "canonical": "#0B0B0C"
+      },
+      "gain-text-dark": {
+        "role": "secondary",
+        "displayName": "Gain Green text (dark)",
+        "canonical": "#3BD16F",
+        "tonalRamp": ["#17301F", "#1B4A2C", "#23743F", "#2FA557", "#3BD16F"]
+      },
+      "gain-text-light": {
+        "role": "secondary",
+        "displayName": "Gain Green text (light)",
+        "canonical": "#0F6B34",
+        "tonalRamp": ["#C2E6CC", "#A3D9B4", "#7CCB95", "#4FBB76", "#22A455"]
+      },
+      "loss-text-dark": {
+        "role": "secondary",
+        "displayName": "Loss Red text (dark)",
+        "canonical": "#FF6F5E",
+        "tonalRamp": ["#3A1B16", "#64251B", "#A63325"]
+      },
+      "loss-text-light": {
+        "role": "secondary",
+        "displayName": "Loss Red text (light)",
+        "canonical": "#B32C17",
+        "tonalRamp": ["#F5C9BF", "#F0AB9C", "#E9836F"]
+      },
+      "loss-fill": {
+        "role": "secondary",
+        "displayName": "Destructive Loss Fill",
+        "canonical": "#B32C17"
+      },
+      "code-yellow-dark": {
+        "role": "tertiary",
+        "displayName": "Depot Code Yellow",
+        "canonical": "#F2C230"
+      },
+      "code-blue-dark": {
+        "role": "tertiary",
+        "displayName": "Depot Code Blue",
+        "canonical": "#3D7BFF"
+      },
+      "ground-dark": {
+        "role": "neutral",
+        "displayName": "Sleeve Black Ground",
+        "canonical": "#0B0B0C",
+        "tonalRamp": ["#0B0B0C", "#151517", "#1B1B1E", "#202023"]
+      },
+      "ground-light": {
+        "role": "neutral",
+        "displayName": "Catalogue Paper Ground",
+        "canonical": "#F2F2EE",
+        "tonalRamp": ["#FFFFFF", "#F7F7F4", "#F2F2EE", "#EDEDE8"]
+      },
+      "muted-dark": {
+        "role": "neutral",
+        "displayName": "Muted Grey (dark)",
+        "canonical": "#A9A9A4"
+      },
+      "muted-light": {
+        "role": "neutral",
+        "displayName": "Muted Grey (light)",
+        "canonical": "#5A5A56"
+      }
+    },
+    "typographyMeta": {
+      "hero": {
+        "displayName": "Hero",
+        "purpose": "The one total on a page; a report strip's lead figure."
+      },
+      "display": {
+        "displayName": "Display",
+        "purpose": "Large figures below the hero."
+      },
+      "heading": {
+        "displayName": "Heading",
+        "purpose": "Page titles."
+      },
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Supporting figures in a report's headline strip."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Names, values, rows, the toast."
+      },
+      "body-sm": {
+        "displayName": "Body small",
+        "purpose": "Secondary lines, figure labels, map tile text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase headings, buttons, switches and pills."
+      },
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "Axis ticks, badges, the parent name above a phone sub-page title."
+      }
+    },
+    "chartRamps": {
+      "neutral-light": ["#0B0B0C", "#6E6E6A", "#AEAEA8", "#48484A", "#CFCFC9", "#8E8E88"],
+      "neutral-dark": ["#F2F2EE", "#A0A09B", "#5C5C58", "#C6C6C1", "#3E3E42", "#7C7C77"],
+      "neutral-steps-ink-opacity": [1, 0.62, 0.4, 0.24, 0.12],
+      "share-bar-ink-opacity": [1, 0.75, 0.55, 0.4, 0.28, 0.18]
+    },
+    "shadows": [
+      {
+        "name": "floating",
+        "value": "0 12px 32px rgba(0,0,0,0.4), inset 0 0 0 1px var(--line)",
+        "purpose": "Toast, popovers, menus, the phone map card (no scrim)."
+      },
+      {
+        "name": "sheet-up",
+        "value": "0 -12px 32px rgba(0,0,0,0.22) (dark: 0.5)",
+        "purpose": "A sheet rising from the bottom edge."
+      },
+      {
+        "name": "card",
+        "value": "0 0 #0000",
+        "purpose": "Flat: no resting shadow on boxes."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-quint",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Overlay and page enter."
+      },
+      {
+        "name": "overlay-in / overlay-out",
+        "value": "150ms ease-out / 120ms ease-in",
+        "purpose": "Scrim fade."
+      },
+      {
+        "name": "pop-in / pop-out",
+        "value": "160ms quint / 110ms ease-in, opacity + scale 0.96",
+        "purpose": "Centred dialogs, popovers, menus."
+      },
+      {
+        "name": "page-in / page-out",
+        "value": "220ms quint / 140ms ease-in, opacity + 8px rise",
+        "purpose": "Phone full-screen pages and sheets."
+      },
+      {
+        "name": "drawer-in / drawer-out",
+        "value": "220ms quint / 160ms ease-in, translate 100% x",
+        "purpose": "The details overlay from 768px."
+      },
+      {
+        "name": "holdings-map-zoom",
+        "value": "260ms cubic-bezier(0.2, 0, 0, 1)",
+        "purpose": "Map group zoom (view transition)."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "every --animate-* token is none; view transitions 0s",
+        "purpose": "prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "tab",
+        "value": "760px (47.5rem)",
+        "purpose": "Top bar instead of bottom bar; pill rows; segmented switches."
+      },
+      {
+        "name": "md",
+        "value": "768px",
+        "purpose": "Overlays: centred dialog / side panel instead of a phone page or sheet."
+      },
+      {
+        "name": "desk",
+        "value": "1200px (75rem)",
+        "purpose": "Frame grid: main + 22rem side column."
+      },
+      {
+        "name": "bento-14",
+        "value": "72rem content width (container query)",
+        "purpose": "Holdings, Instrument, Insights 14-column bento."
+      }
+    ],
+    "materials": [
+      {
+        "name": "material-chrome",
+        "purpose": "A blurred surface holding content: solid under reduced transparency or more contrast."
+      },
+      {
+        "name": "material-blur",
+        "purpose": "A blurred scrim: only loses its blur."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary-dark",
+      "description": "Ink pill with the opposite neutral label; the one primary action of a form or page.",
+      "html": "<button class=\"ds-btn-primary\">Save</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 1.1rem; border: 0; border-radius: 99px; background: var(--primary); color: var(--primary-foreground); font-family: var(--font-jost), system-ui, sans-serif; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; transition: background-color .15s; } .ds-btn-primary:hover { background: color-mix(in srgb, var(--primary) 90%, transparent); } .ds-btn-primary:active { transform: scale(.98); } .ds-btn-primary:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline-dark",
+      "description": "Transparent pill with an inset line-strong outline; secondary actions and Cancel.",
+      "html": "<button class=\"ds-btn-outline\">Cancel</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 1.1rem; border: 0; border-radius: 99px; background: transparent; color: var(--foreground); box-shadow: inset 0 0 0 1px var(--line-strong); font-family: var(--font-jost), system-ui, sans-serif; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; transition: background-color .15s; } .ds-btn-outline:hover { background: var(--accent); } .ds-btn-outline:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }"
+    },
+    {
+      "name": "Destructive Button",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Loss-red fill: only the confirm step of a delete or a one-click irreversible action.",
+      "html": "<button class=\"ds-btn-destructive\">Delete depot</button>",
+      "css": ".ds-btn-destructive { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 1.1rem; border: 0; border-radius: 99px; background: var(--destructive-fill); color: var(--destructive-foreground); font-family: var(--font-jost), system-ui, sans-serif; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; } .ds-btn-destructive:hover { background: color-mix(in srgb, var(--destructive-fill) 95%, transparent); } .ds-btn-destructive:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }"
+    },
+    {
+      "name": "Pill row",
+      "kind": "nav",
+      "refersTo": "pill-marked-dark",
+      "description": "The one uppercase pill: jump pills on Settings, Accounts and Admin, route pills between reports.",
+      "html": "<nav class=\"ds-pills\" aria-label=\"Jump to a section\"><a class=\"ds-pill ds-pill-on\" href=\"#a\" aria-current=\"location\">Investing</a><a class=\"ds-pill\" href=\"#b\">Preferences</a><a class=\"ds-pill\" href=\"#c\">Sign-in</a></nav>",
+      "css": ".ds-pills { display: flex; gap: .5rem; background: var(--background); padding: .5rem 0; } .ds-pill { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 .9rem; border-radius: 99px; color: var(--muted-foreground); box-shadow: inset 0 0 0 1px var(--line-strong); text-decoration: none; font-family: var(--font-jost), system-ui, sans-serif; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; transition: color .15s; } .ds-pill:hover { color: var(--foreground); } .ds-pill-on { background: var(--pill); color: var(--pill-foreground); box-shadow: none; } .ds-pill:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }"
+    },
+    {
+      "name": "Segmented switch",
+      "kind": "chip",
+      "refersTo": "pill-marked-dark",
+      "description": "A pill outline holding uppercase options; the selected option is an ink pill inset 3px.",
+      "html": "<div class=\"ds-seg\" role=\"radiogroup\" aria-label=\"Colour\"><button class=\"ds-seg-item\" role=\"radio\" aria-checked=\"true\">Vs cost</button><button class=\"ds-seg-item\" role=\"radio\" aria-checked=\"false\">Today</button><button class=\"ds-seg-item\" role=\"radio\" aria-checked=\"false\">This year</button></div>",
+      "css": ".ds-seg { display: inline-flex; border-radius: 99px; box-shadow: inset 0 0 0 1px var(--line-strong); } .ds-seg-item { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 .9rem; border: 3px solid transparent; background-clip: padding-box; border-radius: 99px; background-color: transparent; color: var(--muted-foreground); font-family: var(--font-jost), system-ui, sans-serif; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; } .ds-seg-item:hover { color: var(--foreground); } .ds-seg-item[aria-checked=true] { background-color: var(--pill); color: var(--pill-foreground); } .ds-seg-item:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "input-dark",
+      "description": "A 44px pill on the surface with an inset line-strong outline; invalid is a 2px loss-red outline.",
+      "html": "<input class=\"ds-input\" placeholder=\"Depot name\" />",
+      "css": ".ds-input { min-height: 2.75rem; width: 16rem; padding: 0 1rem; border: 0; border-radius: 99px; background: var(--card); color: var(--foreground); box-shadow: inset 0 0 0 1px var(--line-strong); font: 500 0.9375rem/1.375rem var(--font-jost), system-ui, sans-serif; } .ds-input::placeholder { color: var(--muted-foreground); } .ds-input[aria-invalid=true] { box-shadow: inset 0 0 0 2px var(--destructive); } .ds-input:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }"
+    },
+    {
+      "name": "Main and side box",
+      "kind": "card",
+      "refersTo": "box-dark",
+      "description": "BentoBox: the surface box with a label heading; tone side is the quiet hairline box of the side column and report breakdowns.",
+      "html": "<div class=\"ds-boxes\"><section class=\"ds-box\"><h2 class=\"ds-box-h\">Investing</h2><p>Tax regime, cost basis, display currency.</p></section><section class=\"ds-box ds-box-side\"><h2 class=\"ds-box-h\">About</h2><p>How these settings are used.</p></section></div>",
+      "css": ".ds-boxes { display: grid; grid-template-columns: minmax(0,1fr) 22rem; gap: .75rem; } .ds-box { display: flex; flex-direction: column; gap: .75rem; padding: 1.125rem; border-radius: 1.15rem; background: var(--card); color: var(--card-foreground); font: 400 0.9375rem/1.375rem var(--font-jost), system-ui, sans-serif; } .ds-box p { margin: 0; } .ds-box-side { background: transparent; box-shadow: inset 0 0 0 1px var(--line); } .ds-box-h { margin: 0; color: var(--muted-foreground); font-family: var(--font-jost), system-ui, sans-serif; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }"
+    },
+    {
+      "name": "Headline strip",
+      "kind": "custom",
+      "refersTo": "box-dark",
+      "description": "A report's first box: one hero lead figure, then supporting figures each after a hairline.",
+      "html": "<section class=\"ds-strip\" aria-label=\"At a glance\"><div><span class=\"ds-strip-l\">This year</span><div class=\"ds-strip-lead\">€1,284.50</div></div><div class=\"ds-strip-f\"><span class=\"ds-strip-l\">Last 12 months</span><div class=\"ds-strip-v\">€1,410.20</div></div><div class=\"ds-strip-f\"><span class=\"ds-strip-l\">Payments</span><div class=\"ds-strip-v\">38</div></div></section>",
+      "css": ".ds-strip { display: grid; grid-template-columns: minmax(0,2fr) repeat(2,minmax(0,1fr)); gap: .75rem 1.5rem; padding: 1.125rem; border-radius: 1.15rem; background: var(--card); color: var(--card-foreground); font-family: var(--font-jost), system-ui, sans-serif; font-variant-numeric: tabular-nums; } .ds-strip-l { font-size: .8125rem; line-height: 1.1875rem; color: var(--muted-foreground); } .ds-strip-lead { font-size: 2.25rem; line-height: 2.5rem; font-weight: 300; letter-spacing: -0.02em; } .ds-strip-f { border-left: 1px solid var(--line); padding-left: 1rem; } .ds-strip-v { font-size: 1.25rem; line-height: 1.75rem; font-weight: 500; }"
+    },
+    {
+      "name": "Save toast",
+      "kind": "custom",
+      "refersTo": "toast-dark",
+      "description": "The one confirmation of every save: floating pill, check icon, message, one text action.",
+      "html": "<div class=\"ds-toast\" role=\"status\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg><p>Saved</p><button class=\"ds-toast-a\">Undo</button></div>",
+      "css": ".ds-toast { display: flex; align-items: center; gap: .625rem; min-height: 2.75rem; max-width: 22rem; width: max-content; padding: 0 .25rem 0 1rem; border-radius: 99px; background: var(--popover); color: var(--popover-foreground); box-shadow: var(--shadow-modal); font: 500 0.9375rem/1.375rem var(--font-jost), system-ui, sans-serif; } .ds-toast p { margin: 0; flex: 1; } .ds-toast-a { min-height: 2.75rem; min-width: 2.75rem; padding: 0 .875rem; border: 0; border-radius: 99px; background: transparent; color: inherit; font-family: var(--font-jost), system-ui, sans-serif; font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; } .ds-toast-a:hover { background: var(--muted); } .ds-toast-a:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Catalog Sleeve",
+    "overview": "Pocket looks like the printed sleeve of a record catalogue: a neutral ground, plain type, and colour used only where it carries a fact. The page's job is to answer \"what do I own, and where?\" for a household with depots at several brokers, in two countries, owned by different people. The answer is a map, not a dashboard of charts.\n\nThe system is dense on purpose. Figures are shown, not hidden behind hover or drill-down, and the same page works on a phone and on a wide desktop with equal weight. Shapes are soft (rounded boxes, pill controls); the ground is flat. Every page is built from the same few pieces: two page grids, one box, one pill, one toast, one details overlay.\n\nThe two things this design refuses are a generic dashboard look (rows of identical stat cards around a line chart) and any loss of density compared with the previous interface.",
+    "keyCharacteristics": [
+      "Neutral ground in both themes; colour only for money earned or lost, for the depot code, and (the one exception) the loss red on destructive confirmations and errors.",
+      "One typeface (Jost), light weight for the big figure, uppercase letter-spaced labels.",
+      "Two page grids: the bento (Holdings, Instrument, Insights) and the frame (Settings, Accounts, Admin, Reports: a main column and a 22rem side column).",
+      "Every control is at least 44px tall and pill shaped.",
+      "Dark and light themes are equals; neither is the \"real\" one."
+    ],
+    "rules": [
+      {
+        "name": "The Two Jobs Rule",
+        "body": "Colour means money earned or lost, or it is part of a depot code. Green and red are for realized and unrealized gains and losses and for income received (income is money earned, so its bars are green; an income amount is unsigned, so its text stays ink). This year's projected income is the same green, hatched. Everything else is neutral: contributions, values, costs, tax, allowances, coverage, forecasts, announced-but-unpaid payments and projections (a projection is not money earned, so a projected value is ink at low opacity, never green or red). No coloured buttons, headers, icons, decorative charts or brand accents. Company and broker logos are shown in greyscale for the same reason.",
+        "section": "colors"
+      },
+      {
+        "name": "The Loss Red Exception Rule",
+        "body": "The loss red has one job outside money: danger. It fills the `destructive` button, used for the confirm step of a delete and for a one-click irreversible action (clearing a stored credential, revoking a token), and it colours error text and an invalid field's outline. It is never used for status, attention or decoration: a warning, an alert icon, the FX-missing banner and \"needs attention\" marks are ink, and the icon and wording carry them. The failure toast's icon follows the toast, not this exception: it is ink.",
+        "section": "colors"
+      },
+      {
+        "name": "The Blocks Only Rule",
+        "body": "Depot code colours are never text and never a fill under text. They appear only as the small blocks of the code, and the code is never the only carrier of its meaning: the depot's name is always printed beside it, and owner and country are printed wherever a depot is listed. Depot colours only identify a depot; they are never a series colour for something else. Measured against all three backgrounds (ground, surface, raised surface): in the dark theme every block is at least 4.2:1; in the light theme every block except yellow is at least 3.2:1, and yellow is about 1.6:1 to 1.9:1. Yellow is the one accepted exception, because the code is redundant to printed text. Any change to these colours keeps the other blocks at 3.2:1 or more on the raised surface, the weakest case.",
+        "section": "colors"
+      },
+      {
+        "name": "The No Tell Rule",
+        "body": "No cyan, magenta or violet anywhere, flat or in a gradient. They read as a generated palette.",
+        "section": "colors"
+      },
+      {
+        "name": "The Basis Rule",
+        "body": "Every gain figure and every colour scale names its basis (\"vs cost\", \"today\", \"this year\", \"vs net contributed\"). A position valued at cost, or without an exchange rate, has no measured gain: it is hatched and neutral on the map and \"—\" in a list, never a green \"+0.00\".",
+        "section": "colors"
+      },
+      {
+        "name": "The Whole Pixel Rule",
+        "body": "Every line box is a whole number of pixels. The type tokens are rem values that are whole pixels at the 16px root, and a component's own leading must be too (`text-xs leading-5`, not `leading-relaxed`; a ratio only where size times ratio is whole). A fractional line box puts text on a half pixel, where rendering differs between runs. `apps/web/test/type-scale.test.ts` checks the tokens and every class string. Letter-spacing is exempt: it moves glyphs sideways, not the baseline.",
+        "section": "typography"
+      },
+      {
+        "name": "The Compact Money Rule",
+        "body": "On the map, amounts are compact (€8.5k; Indonesian: €8,5 rb). Everywhere else amounts are exact. The map has its own formatter (compact from 1,000, one decimal, \"k\" in English and \"rb\" in Indonesian); the compact formatter that starts at one million is not reused for it.",
+        "section": "typography"
+      },
+      {
+        "name": "The Side Column Rule",
+        "body": "The main column holds what the user works with or reads at width: lists, editors, forms, switches, charts. The side column holds what configures or explains it: a short explanation, status and counts, links out, small forms (a report's projection settings or loss carry-forward). The side column is never its own scroll container (no max height, no overflow) and is not taller than the main column beside it. It sticks under the pinned pills only where it fits (Settings, measured and re-checked); Accounts, Admin and reports leave it in the flow.",
+        "section": "layout"
+      },
+      {
+        "name": "The Stable Box Rule",
+        "body": "Interaction never changes the size of a box. The strip under the map has a fixed height, the map box is the same size zoomed and unzoomed, and zooming out returns the page to its previous scroll position.",
+        "section": "layout"
+      }
+    ],
+    "dos": [
+      "Do keep every interactive control at least 44px tall, on desktop too.",
+      "Do name the basis next to every gain figure and colour scale.",
+      "Do put configuring and explaining content in the 22rem side column and pure data full width.",
+      "Do confirm every save with the one toast, and give a form a button.",
+      "Do open a detail in the overlay through its URL param.",
+      "Do keep line boxes whole pixels.",
+      "Do show both themes and both languages (English, Indonesian) in every visual check; Indonesian labels are longer.",
+      "Do keep the map box and the strip the same size through every interaction.",
+      "Do use tabular numerals for all figures."
+    ],
+    "donts": [
+      "Don't colour anything that is not money earned or lost, a depot code, or a destructive or error state.",
+      "Don't colour costs, tax, contributions, forecasts or projections green or red.",
+      "Don't use the loss red for status, attention or decoration.",
+      "Don't use cyan, magenta or violet.",
+      "Don't let the side column scroll on its own, or size a side column per section.",
+      "Don't add a second toast, grid, pill row, dialog or overlay.",
+      "Don't merge small positions into a \"+N\" tile.",
+      "Don't show a green \"+0.00\" for a position valued at cost or without an exchange rate.",
+      "Don't put logos on the map, or show a logo in colour.",
+      "Don't build a row of identical stat cards.",
+      "Don't let a control or label wrap to a second line in the top bar.",
+      "Don't blur a surface without `material-chrome` or `material-blur`."
+    ]
+  }
+}
