@@ -80,6 +80,8 @@ export interface DepotContribution {
   netContributed: number | null;
   /** The depot's own currency (`/portfolios/:id/contributions` answers in it). */
   currency: string | null;
+  /** Currencies with no rate into the depot's currency: left out of its figure, and said so. */
+  fxMissingCurrencies?: string[];
 }
 
 /** "By depot": each depot's own net contributed on its own boundary, in the depot's own
@@ -121,6 +123,11 @@ export function ContributedByDepot({
                   : formatMoney(d.netContributed, d.currency, locale)}
               </span>
             </span>
+            {d.fxMissingCurrencies && d.fxMissingCurrencies.length > 0 && (
+              <span className="text-body-sm text-muted-foreground" data-testid="depot-fx-missing">
+                {t("depotFxMissing", { currencies: d.fxMissingCurrencies.join(", ") })}
+              </span>
+            )}
             {d.netContributed !== null && d.netContributed > 0 && max > 0 && (
               <span aria-hidden className="h-1.5 overflow-hidden rounded-pill bg-muted">
                 <span

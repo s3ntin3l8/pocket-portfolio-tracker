@@ -341,6 +341,21 @@ describe("SavingsReport", () => {
     expect(screen.getByLabelText("Monthly amount")).toHaveValue(42);
   });
 
+  it("says which currencies a depot's own figure leaves out", () => {
+    renderReport({
+      depots: [
+        {
+          id: "d1",
+          name: "Broker One",
+          netContributed: 2000,
+          currency: "EUR",
+          fxMissingCurrencies: ["USD"],
+        },
+      ],
+    });
+    expect(screen.getByTestId("depot-fx-missing")).toHaveTextContent("USD");
+  });
+
   it("keeps each depot in its own currency and draws no bars across currencies", () => {
     renderReport({
       depots: [

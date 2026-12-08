@@ -945,6 +945,7 @@
     "byDepotDesc": "Net contributed since each depot opened, on its own boundary",
     "byDepotDescMixed": "Net contributed since each depot opened, on its own boundary, in the depot's own currency",
     "depotUnavailable": "not available",
+    "depotFxMissing": "Amounts in {currencies} are left out: no exchange rate into this depot's currency",
     "kindsTitle": "Two kinds of depot",
     "kindsBody": "Savings depots count their cash inside: deposits minus withdrawals are the contribution. Invest-only depots count buys minus sells. The gain above is measured on the same boundary as the contribution.",
     "groupMonthly": "{amount}/mo · {count, plural, one {# active} other {# active}}",

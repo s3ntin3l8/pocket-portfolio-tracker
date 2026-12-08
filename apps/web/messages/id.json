@@ -945,6 +945,7 @@
     "byDepotDesc": "Setoran bersih sejak tiap depot dibuka, dengan batasnya sendiri",
     "byDepotDescMixed": "Setoran bersih sejak tiap depot dibuka, dengan batasnya sendiri, dalam mata uang depot itu",
     "depotUnavailable": "tidak tersedia",
+    "depotFxMissing": "Jumlah dalam {currencies} tidak dihitung: tidak ada kurs ke mata uang depot ini",
     "kindsTitle": "Dua jenis depot",
     "kindsBody": "Depot tabungan menghitung kasnya di dalam: setoran dikurangi penarikan adalah kontribusi. Depot khusus investasi menghitung beli dikurangi jual. Untung di atas diukur dengan batas yang sama dengan kontribusi.",
     "groupMonthly": "{amount}/bln · {count, plural, other {# aktif}}",

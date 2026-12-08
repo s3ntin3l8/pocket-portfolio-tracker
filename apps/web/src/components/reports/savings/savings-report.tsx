@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { Decimal } from "decimal.js";
 import { useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import type { ContributionStats, GainSummary, PerformancePoint } from "@portfolio/api-client";
@@ -103,7 +104,9 @@ export function SavingsReport({
   // the chart's figures and the explainer agree (audit G2).
   const value = Number(gain?.value ?? c.currentValue);
   const netContributed = Number(gain?.netContributed ?? c.netContributed);
-  const gainAmount = value - netContributed;
+  const gainAmount = new Decimal(gain?.value ?? c.currentValue)
+    .minus(gain?.netContributed ?? c.netContributed)
+    .toNumber();
   const gainPct = c.simpleGainPct !== null ? formatPercent(c.simpleGainPct, locale) : null;
 
   // --- Projection: view state in the URL, inputs in React state (never saved).

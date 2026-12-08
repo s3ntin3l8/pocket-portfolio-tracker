@@ -66,6 +66,7 @@ export default async function SavingsPage({ params }: { params: Promise<{ locale
         name: d.portfolio.name,
         netContributed: d.netContributed === null ? null : Number(d.netContributed),
         currency: d.currency,
+        fxMissingCurrencies: d.fxMissingCurrencies,
       }))}
       planGroups={(depots?.plans ?? []).map((g) => ({
         depotId: g.portfolio.id,

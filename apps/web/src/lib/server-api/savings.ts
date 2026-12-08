@@ -70,8 +70,10 @@ export async function loadSavingsDepots(): Promise<SavingsDepotsData | null> {
     single
       ? Promise.resolve([])
       : Promise.allSettled(scopePortfolios.map((p) => api.getPortfolioContributions(p.id))),
-    // Each depot answers in its own currency; the scope total is in the display currency.
-    single ? Promise.resolve(null) : api.getSparplan(holderId).catch(() => null),
+    // Each depot answers in its own currency. The monthly seed must be in the same currency as
+    // `loadContributions`' figures, so it comes from the same kind of route: the depot's when a
+    // depot is selected, else the scope's (display currency), even when the scope has one depot.
+    selected ? Promise.resolve(null) : api.getSparplan(holderId).catch(() => null),
   ]);
 
   const plans = scopePortfolios.map((portfolio, i) => {
@@ -84,7 +86,7 @@ export async function loadSavingsDepots(): Promise<SavingsDepotsData | null> {
     currency: r.status === "fulfilled" ? r.value.displayCurrency : null,
     fxMissingCurrencies: r.status === "fulfilled" ? (r.value.fxMissingCurrencies ?? []) : [],
   }));
-  const scopeMonthly = single
+  const scopeMonthly = selected
     ? (plans[0]?.data?.activeMonthlyTotalDisplay ?? null)
     : (scopePlans?.activeMonthlyTotalDisplay ?? null);
   return { scopePortfolios, allPortfolios, single, plans, contributions, scopeMonthly };
