@@ -106,3 +106,7 @@ docs/audit/assets/
 **/.impeccable/live/deferred-svelte-component-accepts.json
 **/.impeccable/live/*.png
 # impeccable-ignore-end
+
+# Design mocks and briefs are local working material, never committed (the sidecar
+# .impeccable/design.json is).
+**/.impeccable/mocks/
