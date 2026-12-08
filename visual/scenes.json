@@ -285,6 +285,76 @@
       "tags": ["check", "audit"]
     },
     {
+      "name": "savings-projection-10",
+      "path": "/en/savings?projection=1&years=10",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-testid=savings-chart][data-projection=on]"
+        }
+      ]
+    },
+    {
+      "name": "savings-projection-25",
+      "path": "/en/savings?projection=1&years=25",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-testid=savings-chart][data-projection=on]"
+        }
+      ]
+    },
+    {
+      "name": "savings-projection-id",
+      "path": "/id/savings?projection=1&years=25",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-testid=savings-chart][data-projection=on]"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "savings-plan",
+      "path": "/en/savings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "a[href*=\"plan=\"] >> nth=0"
+        },
+        {
+          "waitFor": "[data-report-detail=plan]"
+        }
+      ],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "savings-targets",
+      "path": "/en/savings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "a[href*=\"targets=\"] >> nth=0"
+        },
+        {
+          "waitFor": "[data-report-detail=targets]"
+        }
+      ],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "savings-explain",
+      "path": "/en/savings?explain=1",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-report-detail=explain]"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
       "name": "tax",
       "serial": true,
       "path": "/en/tax",

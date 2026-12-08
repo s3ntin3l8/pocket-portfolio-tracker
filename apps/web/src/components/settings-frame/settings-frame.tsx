@@ -83,6 +83,7 @@ export function SettingsColumns({
   sideFrom = "desk",
   sticky = false,
   sideTwoUp = false,
+  interleave = false,
   className,
 }: {
   main: React.ReactNode;
@@ -90,6 +91,10 @@ export function SettingsColumns({
   /** Reports: between 760 and 1199px the side boxes sit two across under the main column (a
    *  lone box spans both). Only with the default `sideFrom="desk"`. */
   sideTwoUp?: boolean;
+  /** Reports (Savings, round 8): below 1200px both columns dissolve into one sequence, so a side
+   *  box can sit between main boxes (settings right under the chart). Each box orders itself with
+   *  `max-desk:order-N`. Only with the default `sideFrom="desk"`; replaces `sideTwoUp`. */
+  interleave?: boolean;
   /** `tab`: the Settings exception, an 18rem side column from 760px (22rem from 1200px). */
   sideFrom?: "desk" | "tab";
   /** Keep the side column in view while it fits below the pinned pill row. */
@@ -106,11 +111,22 @@ export function SettingsColumns({
         className,
       )}
     >
-      <div data-slot="settings-main" className="grid min-w-0 gap-3">
+      <div
+        data-slot="settings-main"
+        className={cn(
+          "grid min-w-0 gap-3",
+          interleave && sideFrom === "desk" && "max-desk:contents",
+        )}
+      >
         {main}
       </div>
       {side && (
-        <SideColumn sticky={sticky} sideFrom={sideFrom} twoUp={sideTwoUp && sideFrom === "desk"}>
+        <SideColumn
+          sticky={sticky}
+          sideFrom={sideFrom}
+          twoUp={sideTwoUp && !interleave && sideFrom === "desk"}
+          interleave={interleave && sideFrom === "desk"}
+        >
           {side}
         </SideColumn>
       )}
@@ -122,11 +138,13 @@ function SideColumn({
   sticky,
   sideFrom,
   twoUp = false,
+  interleave = false,
   children,
 }: {
   sticky: boolean;
   sideFrom: "desk" | "tab";
   twoUp?: boolean;
+  interleave?: boolean;
   children: React.ReactNode;
 }) {
   const ref = React.useRef<HTMLDivElement>(null);
@@ -142,6 +160,7 @@ function SideColumn({
       className={cn(
         "grid min-w-0 content-start gap-3",
         twoUp && "tab:max-desk:grid-cols-2 tab:max-desk:[&>*:only-child]:col-span-2",
+        interleave && "max-desk:contents",
         sticky &&
           fits &&
           (sideFrom === "tab" ? "tab:sticky tab:self-start" : "desk:sticky desk:self-start"),

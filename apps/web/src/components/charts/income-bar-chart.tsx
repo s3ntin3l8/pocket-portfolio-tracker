@@ -192,7 +192,7 @@ function BarTotalLabels({
  * Income per calendar year as a bar chart, with the next-year forecast appended as
  * a muted bar. Current-year bars stack projected rest-of-year income on top of
  * paid amounts as a shaded segment. Theming + axes mirror
- * {@link ForecastChart}/{@link PriceChart}.
+ * {@link PriceChart}.
  */
 export function IncomeBarChart({ data, currency }: { data: IncomeBar[]; currency: string }) {
   const reducedMotion = useReducedMotion();
