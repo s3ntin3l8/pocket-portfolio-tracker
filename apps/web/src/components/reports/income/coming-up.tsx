@@ -60,22 +60,20 @@ export function ComingUpBox({
                   <ReportDetailLink
                     param={PAY_PARAM}
                     value={upcomingKey(p)}
-                    aria-label={t("comingUpOpen", {
-                      symbol: p.symbol,
-                      date: dayFmt.format(new Date(`${p.date}T00:00:00Z`)),
-                    })}
                     className="flex min-h-11 min-w-0 items-center gap-2.5 py-1.5 transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     <span className="tabular w-12 shrink-0 text-body-sm text-muted-foreground">
                       {dayFmt.format(new Date(`${p.date}T00:00:00Z`))}
                     </span>
-                    <InstrumentLogo
-                      label={p.displayName ?? p.name ?? p.symbol}
-                      symbol={p.symbol}
-                      market={p.market}
-                      assetClass={p.assetClass}
-                      className="!size-6 !rounded-tile"
-                    />
+                    <span aria-hidden className="contents">
+                      <InstrumentLogo
+                        label={p.displayName ?? p.name ?? p.symbol}
+                        symbol={p.symbol}
+                        market={p.market}
+                        assetClass={p.assetClass}
+                        className="!size-6 !rounded-tile"
+                      />
+                    </span>
                     <span className="min-w-0 flex-1 truncate text-body-sm font-medium">
                       {p.symbol}
                     </span>

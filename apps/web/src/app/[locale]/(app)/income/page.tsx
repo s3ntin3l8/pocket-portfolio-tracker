@@ -10,6 +10,7 @@ import {
   type IncomeDepot,
 } from "@/components/reports/income/income-report";
 import { retryAfterOf } from "@/lib/data-status";
+import { todayKey } from "@/lib/reports/income";
 import { listPortfoliosCached } from "@/lib/server-api/_shared";
 
 /**
@@ -77,7 +78,7 @@ export default async function IncomePage({ params }: { params: Promise<{ locale:
       subtitle={t("subtitle")}
       actions={<IncomeExportAction stats={s} />}
     >
-      <IncomeReportView stats={s} depots={depots} olderYears={olderYears} />
+      <IncomeReportView stats={s} depots={depots} olderYears={olderYears} today={todayKey()} />
     </ReportFrame>
   );
 }

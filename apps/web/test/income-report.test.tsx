@@ -299,7 +299,7 @@ describe("IncomeReportView", () => {
 describe("Coming up and the payment overlay", () => {
   it("opens an upcoming payment from Coming up, and Back closes it", async () => {
     wrap(<IncomeReportView stats={stats()} depots={depots} olderYears={[]} />);
-    const link = screen.getAllByRole("link", { name: /MSFT, Nov 18: open the payment/ })[0]!;
+    const link = screen.getAllByRole("link", { name: /Nov 18.*MSFT.*\$5\.46/ })[0]!;
     expect(link).toHaveAttribute("href", "/en/income?pay=c-i-msft-2026-11-18");
     fireEvent.click(link);
     const dialog = await screen.findByRole("dialog");
@@ -406,6 +406,36 @@ describe("Coming up and the payment overlay", () => {
     wrap(<IncomeReportView stats={stats()} depots={depots} olderYears={[]} />);
     await waitFor(() => expect(api.listNetworthTransactionsByIds).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("opens with a skeleton while a deep-linked payment the page does not hold loads", async () => {
+    let resolve: (rows: unknown[]) => void = () => {};
+    api.listNetworthTransactionsByIds.mockImplementationOnce(
+      () => new Promise<unknown[]>((r) => (resolve = r)),
+    );
+    deepLink("?pay=tx-older");
+    wrap(<IncomeReportView stats={stats()} depots={depots} olderYears={[]} />);
+    const dialog = await screen.findByRole("dialog", { name: "Payment" });
+    expect(within(dialog).getByTestId("received-payment-loading")).toBeInTheDocument();
+    await act(async () =>
+      resolve([
+        {
+          id: "tx-older",
+          portfolioId: "p1",
+          type: "coupon",
+          quantity: "0",
+          price: "60",
+          fees: "0",
+          tax: "6",
+          currency: "EUR",
+          executedAt: "2023-03-15T00:00:00.000Z",
+          source: "manual",
+          instrument: { symbol: "BOND", name: "A bond" },
+        },
+      ]),
+    );
+    expect(await within(dialog).findByText("Coupon · BOND")).toBeInTheDocument();
+    expect(within(dialog).getByText("€66.00")).toBeInTheDocument();
   });
 
   it("stays closed when a deep-linked transaction cannot be found", async () => {

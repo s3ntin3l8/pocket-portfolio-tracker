@@ -84,16 +84,16 @@ describe("IncomeEventsTable", () => {
     expect(screen.queryByText("est.")).not.toBeInTheDocument();
   });
 
-  it("de-emphasises forecast payments with an est. tag and reduced opacity", () => {
+  it("marks forecast payments with an est. tag and a muted amount, not by dimming the row", () => {
     const { container } = wrap(<IncomeEventsTable rows={[UPCOMING]} />);
     expect(screen.getAllByText("TLKM").length).toBeGreaterThan(0);
     // Forecast is conveyed by the "est." micro-tag (no separate status pill).
     expect(screen.getAllByText("est.").length).toBeGreaterThan(0);
-    // The row wrapper carries opacity 0.78 (reference forecast de-emphasis).
+    // A dimmed row put its muted text under the contrast floor; nothing is dimmed.
     const dimmed = Array.from(container.querySelectorAll<HTMLElement>("[style]")).some(
-      (el) => el.style.opacity === "0.78",
+      (el) => el.style.opacity !== "",
     );
-    expect(dimmed).toBe(true);
+    expect(dimmed).toBe(false);
   });
 
   it("renders mixed historical and upcoming rows", () => {

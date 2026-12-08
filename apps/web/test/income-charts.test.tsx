@@ -275,9 +275,10 @@ describe("IncomeHeatmap", () => {
     expect(screen.getByText("2026")).toBeInTheDocument();
     // The peak month carries a title with its formatted amount (a colon marks a
     // real value, distinguishing it from the zero months' bare "Mon YYYY" title)
-    // and full opacity.
+    // and the full green step.
     const peak = screen.getByTitle(/2026:/);
-    expect(peak).toHaveStyle({ opacity: "1" });
+    expect(peak).toHaveAttribute("data-step", "5");
+    expect((peak.firstElementChild as HTMLElement).style.backgroundColor).toBe("var(--success)");
   });
 
   it("draws one row per year and twelve month columns, in five green steps plus none", () => {
@@ -295,6 +296,11 @@ describe("IncomeHeatmap", () => {
     expect(grid.style.gridTemplateColumns).toContain("repeat(12,");
     const cells = screen.getAllByRole("button");
     expect(cells).toHaveLength(24); // 2 years × 12 months
+    // Each cell is a 44px-tall target (DESIGN.md); the swatch inside is 24px.
+    for (const cell of cells) {
+      expect(cell).toHaveClass("h-11");
+      expect(cell.firstElementChild).toHaveClass("h-6");
+    }
     expect(screen.getByTitle(/Mar 2026/)).toHaveAttribute("data-step", "5");
     expect(screen.getByTitle(/Mar 2025/)).toHaveAttribute("data-step", "3");
     expect(screen.getByTitle(/Apr 2026/)).toHaveAttribute("data-step", "1");

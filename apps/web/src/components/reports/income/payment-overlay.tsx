@@ -122,6 +122,7 @@ export function IncomePaymentOverlay({
     const tx = txOf(key);
     const type = ev?.type ?? tx?.type ?? "";
     const symbol = ev?.symbol ?? tx?.instrument?.symbol ?? null;
+    if (!type) return t("pay.title");
     return symbol ? `${typeLabel(type)} · ${symbol}` : typeLabel(type);
   };
 
@@ -168,7 +169,9 @@ export function IncomePaymentOverlay({
         if (isUpcomingKey(key)) return null;
         const ev = eventOf(key);
         const f = fetched.get(key);
-        if (!ev && (!f || f.status === "missing")) return null;
+        // Closed only once the id is known not to be a payment; while a deep-linked payment
+        // the page does not hold is loading, the panel opens with its skeleton.
+        if (!ev && f?.status === "missing") return null;
         return (
           <ReceivedDetail
             event={ev}
@@ -233,7 +236,18 @@ function ReceivedDetail({
   const t = useTranslations("Income");
   const tx_ = useTranslations("Transactions");
   const locale = useLocale();
-  const currency = event?.currency ?? tx?.currency ?? "";
+  // A deep link to a payment the page does not hold: nothing to show until it loads.
+  if (!event && !tx) {
+    return (
+      <div className="grid gap-3" data-testid="received-payment-loading" aria-busy="true">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-10 w-40" />
+        <Skeleton className="h-5 w-full" />
+        <Skeleton className="h-5 w-full" />
+      </div>
+    );
+  }
+  const currency = (event?.currency ?? tx?.currency)!;
   const m = (n: number | string) => formatMoney(Number(n), currency, locale);
   // The net figure is the API's own (`/income` events are net of fees and withholding); only a
   // deep link to a payment the page does not hold falls back to the transaction's cash flow.

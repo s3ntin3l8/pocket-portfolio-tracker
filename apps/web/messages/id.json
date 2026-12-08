@@ -809,7 +809,6 @@
     "comingUpTitle": "Segera datang",
     "comingUpSubtitle": "{count, plural, =0 {Belum ada yang diharapkan} one {Pembayaran berikutnya} other {# pembayaran berikutnya}}",
     "comingUpNone": "Tidak ada yang diharapkan",
-    "comingUpOpen": "{symbol}, {date}: buka pembayaran",
     "comingUpAll": "Semua di kalender",
     "state": {
       "announced": "Diumumkan",
@@ -852,6 +851,7 @@
       "expected": "Diharapkan"
     },
     "pay": {
+      "title": "Pembayaran",
       "netReceived": "Diterima bersih",
       "breakdown": "Rincian",
       "breakdownUnavailable": "Transaksi di balik pembayaran ini tidak dapat dimuat.",

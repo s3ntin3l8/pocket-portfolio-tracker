@@ -131,8 +131,11 @@ export function IncomeReportView({
   stats,
   depots,
   olderYears,
+  today = todayKey(),
 }: {
   stats: IncomeStats;
+  /** Today as `YYYY-MM-DD` (UTC), read once on the server. */
+  today?: string;
   depots: IncomeDepot[];
   /** Years with income outside the timeline's first window, loaded on demand. */
   olderYears: string[];
@@ -141,9 +144,10 @@ export function IncomeReportView({
   const locale = useLocale();
   const currency = stats.displayCurrency;
   const m = (n: number | string) => formatMoney(Number(n), currency, locale);
-  const now = new Date();
-  const currentYear = String(now.getUTCFullYear());
-  const next = useMemo(() => comingUp(stats.upcoming, todayKey(now)), [stats.upcoming]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Today comes from the server, so the server HTML and hydration agree across midnight.
+  const now = new Date(`${today}T00:00:00Z`);
+  const currentYear = today.slice(0, 4);
+  const next = useMemo(() => comingUp(stats.upcoming, today), [stats.upcoming, today]);
   const rows = useMemo(() => timelineRows(stats), [stats]);
   const depotMap = useMemo(() => {
     const codes = depotCodesById(depots);

@@ -67,28 +67,31 @@ function MonthLogo({
       };
     });
 
-  const isProjected = payments.some((p) => p.status === "projected" || p.status === "grown");
-
   const listeners = tip.bind({ title: label, rows });
 
   return (
     <button
       type="button"
       {...listeners}
-      aria-label={`${label} — ${t("calendarDayEvents", { count: payments.length })}`}
       className={cn(
         "inline-flex cursor-pointer items-center justify-center rounded-tile bg-muted transition-opacity",
         "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-        isProjected && "opacity-60",
       )}
     >
-      <InstrumentLogo
-        label={label}
-        symbol={rep.symbol}
-        market={rep.market}
-        assetClass={rep.assetClass}
-        className="!size-5 !rounded-tile"
-      />
+      {/* The logo (or its monogram) is decoration; the button is named by the hidden text, so no
+          `aria-label` contradicts the monogram a sighted user sees.
+          Projected payments are not dimmed: the tooltip and the legend carry the state, and a
+          dimmed monogram fails contrast. */}
+      <span aria-hidden className="contents">
+        <InstrumentLogo
+          label={label}
+          symbol={rep.symbol}
+          market={rep.market}
+          assetClass={rep.assetClass}
+          className="!size-5 !rounded-tile"
+        />
+      </span>
+      <span className="sr-only">{`${label} — ${t("calendarDayEvents", { count: payments.length })}`}</span>
     </button>
   );
 }

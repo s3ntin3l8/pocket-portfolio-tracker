@@ -126,7 +126,6 @@ export function InstrumentGroupRow({
                 </div>
               )}
               <div
-                style={forecast ? { opacity: 0.78 } : undefined}
                 role={clickable ? "button" : undefined}
                 tabIndex={clickable ? 0 : undefined}
                 onClick={clickable ? () => openRow(e) : undefined}

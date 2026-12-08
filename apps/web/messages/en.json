@@ -809,7 +809,6 @@
     "comingUpTitle": "Coming up",
     "comingUpSubtitle": "{count, plural, =0 {Nothing expected yet} one {The next payment} other {The next # payments}}",
     "comingUpNone": "None expected",
-    "comingUpOpen": "{symbol}, {date}: open the payment",
     "comingUpAll": "All in the calendar",
     "state": {
       "announced": "Announced",
@@ -852,6 +851,7 @@
       "expected": "Expected"
     },
     "pay": {
+      "title": "Payment",
       "netReceived": "Net received",
       "breakdown": "Breakdown",
       "breakdownUnavailable": "The transaction behind this payment could not be loaded.",
