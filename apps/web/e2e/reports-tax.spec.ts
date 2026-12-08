@@ -47,9 +47,10 @@ test("a deep link opens the sale; closing it removes the param in place", async 
   await page.goto(href!);
   const details = page.locator("[data-report-detail=lots]");
   await expect(details).toBeVisible();
-  // Retried until hydration has attached the button's handler.
+  // Retried until hydration has attached the button's handler, clicking only while it is open.
   await expect(async () => {
-    await page.getByRole("button", { name: "Close details" }).click();
+    if (await details.isVisible())
+      await page.getByRole("button", { name: "Close details" }).click();
     await expect(details).toBeHidden({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
   await expect(page).not.toHaveURL(/lots=/);
