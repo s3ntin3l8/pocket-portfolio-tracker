@@ -22,10 +22,10 @@ test("tiers, a sale's lots in the overlay, Back closes it", async ({ page }) => 
   const sale = page.locator("a[href*='lots=']").first();
   await expect(sale).toBeVisible();
   const details = page.locator("[data-report-detail=lots]");
-  // Retried until hydration has attached the link's click handler (a click before that is
-  // swallowed on a slow dev server, as in CI).
+  // Retried on a slow dev server (CI): a click before hydration is a full navigation to the deep
+  // link, so the overlay can open late; click again only while it is still closed.
   await expect(async () => {
-    await sale.click();
+    if (!(await details.isVisible())) await sale.click();
     await expect(details).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
   await expect(page).toHaveURL(/[?&]lots=/);
@@ -60,10 +60,9 @@ test("phones: back to Reports, the lead box first, the overlay full height", asy
   await page.goto("/en/tax?year=2025");
   await expect(page.getByRole("link", { name: "Back to Reports" })).toBeVisible();
   const details = page.locator("[data-report-detail=lots]");
-  // Retried until hydration has attached the link's click handler (a click before that is
-  // swallowed on a slow dev server, as in CI).
+  // Retried on a slow dev server (CI), clicking again only while the overlay is still closed.
   await expect(async () => {
-    await page.locator("a[href*='lots=']").first().click();
+    if (!(await details.isVisible())) await page.locator("a[href*='lots=']").first().click();
     await expect(details).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
   const box = await details.boundingBox();
