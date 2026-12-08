@@ -715,9 +715,13 @@ exception to the rule; remove the entry when it is fixed.
   jump-pill and Settings' Admin-pill alert icons and the Activity anomaly badge use the loss red
   for attention; Settings, Accounts, the reports and the FX-missing banner draw the same marks
   in ink.
-- **Floating shadow:** `Dialog`, `Sheet`, the tooltip, the selection bar and the switch thumb
-  use Tailwind's `shadow-lg` instead of `shadow-modal`.
+- **Floating shadow:** `Dialog`, the phone selection bar and the switch thumb use Tailwind's
+  `shadow-lg`, the full-height sheet `shadow-xl` and the tooltip `shadow-md`, instead of the
+  vocabulary above. (The bottom sheet's `shadow-sheet-up` is correct.)
 - **Two grid triggers:** the frame grid switches at the 1200px viewport, the bento at a 72rem
   content width, so with the assistant docked they collapse at different window widths.
 - **Two ink step scales:** Holdings share bars (100/75/55/40/28/18%) and report kinds
   (`NEUTRAL_STEPS`, 100/62/40/24/12%).
+- **Leftovers:** `components/page-with-rail.tsx` is no longer used by any page (a stale
+  comment in `report-frame.tsx` still mentions it), and the development kits
+  (`/dev/settings-kit`, `/dev/reports-kit`) and their scenes are still in place.

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-08T22:48:47+00:00",
+  "generatedAt": "2026-12-08T22:54:09+00:00",
   "title": "Design System: Pocket",
   "extensions": {
     "colorMeta": {
@@ -120,7 +120,12 @@
       {
         "name": "floating",
         "value": "0 12px 32px rgba(0,0,0,0.4), inset 0 0 0 1px var(--line)",
-        "purpose": "Toast, popovers, menus, the phone map card (no scrim)."
+        "purpose": "Toast, popovers, menus (no scrim). The phone map card uses the same drop shadow with a line-strong inset, as a literal."
+      },
+      {
+        "name": "floating-map-card",
+        "value": "0 12px 32px rgba(0,0,0,0.4), inset 0 0 0 1px var(--line-strong)",
+        "purpose": "The phone card beside a tapped map tile (holdings-map/details.tsx)."
       },
       {
         "name": "sheet-up",
