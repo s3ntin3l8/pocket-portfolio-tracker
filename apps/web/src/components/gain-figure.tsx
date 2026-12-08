@@ -57,7 +57,7 @@ export function GainFigure({
 
   return (
     <div className={className}>
-      <div className="flex items-baseline gap-2">
+      <div className="flex flex-wrap items-baseline gap-x-2">
         {amount != null && (
           <p className={cn("tabular text-lg font-bold", colour, amountClassName)}>{amount}</p>
         )}

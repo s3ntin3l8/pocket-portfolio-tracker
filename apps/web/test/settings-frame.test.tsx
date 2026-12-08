@@ -440,3 +440,32 @@ describe("SettingsMenu / MenuTile", () => {
     expect(screen.getByRole("heading", { name: "Accounts" })).toBeTruthy();
   });
 });
+
+describe("SettingsColumns interleave (Reports › Savings, round 8)", () => {
+  it("dissolves both columns below 1200px so side boxes can sit between main boxes", () => {
+    const { container } = render(
+      <SettingsColumns
+        interleave
+        sideTwoUp
+        main={<div className="max-desk:order-1">lead</div>}
+        side={<div className="max-desk:order-2">settings</div>}
+      />,
+    );
+    const main = container.querySelector('[data-slot="settings-main"]')!;
+    const side = container.querySelector('[data-slot="settings-side"]')!;
+    expect(main.className).toContain("max-desk:contents");
+    expect(side.className).toContain("max-desk:contents");
+    // Interleaving replaces the two-up side grid.
+    expect(side.className).not.toContain("tab:max-desk:grid-cols-2");
+  });
+
+  it("keeps the two columns by default", () => {
+    const { container } = render(<SettingsColumns sideTwoUp main={<div />} side={<div />} />);
+    expect(container.querySelector('[data-slot="settings-main"]')!.className).not.toContain(
+      "contents",
+    );
+    expect(container.querySelector('[data-slot="settings-side"]')!.className).toContain(
+      "tab:max-desk:grid-cols-2",
+    );
+  });
+});

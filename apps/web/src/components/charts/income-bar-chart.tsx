@@ -199,7 +199,7 @@ function BarTotalLabels({
  * Income per calendar year as a bar chart, with the next-year forecast appended as
  * a neutral bar. Received income is green (money earned); the current year stacks its
  * projected rest-of-year income on top as the same green, hatched. Theming + axes mirror
- * {@link ForecastChart}/{@link PriceChart}.
+ * {@link PriceChart}.
  */
 export function IncomeBarChart({ data, currency }: { data: IncomeBar[]; currency: string }) {
   const reducedMotion = useReducedMotion();

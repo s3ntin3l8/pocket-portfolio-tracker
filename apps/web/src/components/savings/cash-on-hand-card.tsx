@@ -16,7 +16,18 @@ const ASSUMED_IDLE_RATE = 0.04;
  * for why. Each row reuses `BrokerageIcon`'s monogram/tint fallback (passing the
  * currency code through it) rather than inventing new badge-color logic.
  */
-export function CashOnHandCard({ cash, locale }: { cash: Record<string, string>; locale: string }) {
+export function CashOnHandCard({
+  cash,
+  locale,
+  tone,
+  className,
+}: {
+  cash: Record<string, string>;
+  locale: string;
+  /** `side`: the quiet box of a report's side column. */
+  tone?: "main" | "side";
+  className?: string;
+}) {
   const t = useTranslations("Savings");
 
   const entries = Object.entries(cash).filter(([, v]) => Number(v) > 0);
@@ -34,7 +45,7 @@ export function CashOnHandCard({ cash, locale }: { cash: Record<string, string>;
   }).format(ASSUMED_IDLE_RATE);
 
   return (
-    <BentoBox title={t("cashOnHandTitle")}>
+    <BentoBox title={t("cashOnHandTitle")} tone={tone} className={className}>
       <div className="-mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <p className="min-w-0 text-body-sm text-muted-foreground">{t("cashOnHandSubtitle")}</p>
         <p className="tabular shrink-0 text-display font-light">{totalLabel}</p>

@@ -34,16 +34,6 @@ const FIELDS = [
  */
 export function GainExplainer({ gain }: { gain: GainSummary }) {
   const t = useTranslations("Gain");
-  const tAssistant = useTranslations("Assistant");
-  const assistant = useAssistant();
-  const locale = useLocale();
-  const boundaryNote =
-    gain.boundary === "inside"
-      ? t("boundaryInside")
-      : gain.boundary === "outside"
-        ? t("boundaryOutside")
-        : t("boundaryMixed");
-
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -60,38 +50,64 @@ export function GainExplainer({ gain }: { gain: GainSummary }) {
           <DialogTitle>{t("explainerTitle")}</DialogTitle>
           <DialogDescription>{t("explainerIntro")}</DialogDescription>
         </DialogHeader>
-        <dl className="space-y-3">
-          {FIELDS.map((f) => (
-            <div key={f.key} className="border-t border-line pt-3 first:border-t-0 first:pt-0">
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-sm font-bold">{t(f.label)}</dt>
-                <dd className="tabular text-sm font-bold">
-                  {formatNetWorth(gain[f.key], gain.displayCurrency, locale)}
-                </dd>
-              </div>
-              <p className="mt-0.5 text-xs text-text-2">{t(f.def)}</p>
-            </div>
-          ))}
-        </dl>
-        <p className="text-xs text-text-2">{t("holdingsGainLine")}</p>
-        <p className="text-xs text-text-2">{t("savingsGainLine")}</p>
-        <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-text-2">{boundaryNote}</p>
-        {assistant.available && (
-          // Closes this explainer, then hands the question to the assistant panel.
-          <DialogClose asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="self-start"
-              onClick={() => assistant.open(tAssistant("explainGainPrompt"))}
-            >
-              <Sparkles />
-              {tAssistant("explainGain")}
-            </Button>
-          </DialogClose>
-        )}
+        <GainExplainerBody gain={gain} />
       </DialogContent>
     </Dialog>
+  );
+}
+
+/**
+ * The explainer's content: every {@link GainSummary} field with its definition, the two bases
+ * and this scope's boundary. Rendered by the dialog above and by Reports › Savings' `?explain=1`
+ * side overlay (both are Radix dialogs, so the assistant hand-off's `DialogClose` closes either).
+ */
+export function GainExplainerBody({ gain }: { gain: GainSummary }) {
+  const t = useTranslations("Gain");
+  const tAssistant = useTranslations("Assistant");
+  const assistant = useAssistant();
+  const locale = useLocale();
+  const boundaryNote =
+    gain.boundary === "inside"
+      ? t("boundaryInside")
+      : gain.boundary === "outside"
+        ? t("boundaryOutside")
+        : t("boundaryMixed");
+
+  return (
+    <>
+      <dl className="space-y-3">
+        {FIELDS.map((f) => (
+          // dt and dd sit directly in the item (a nested wrapper breaks the list's semantics).
+          <div
+            key={f.key}
+            className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 border-t border-line pt-3 first:border-t-0 first:pt-0"
+          >
+            <dt className="text-sm font-bold">{t(f.label)}</dt>
+            <dd className="tabular text-sm font-bold">
+              {formatNetWorth(gain[f.key], gain.displayCurrency, locale)}
+            </dd>
+            <dd className="col-span-2 mt-0.5 text-xs text-text-2">{t(f.def)}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-xs text-text-2">{t("holdingsGainLine")}</p>
+      <p className="text-xs text-text-2">{t("savingsGainLine")}</p>
+      <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-text-2">{boundaryNote}</p>
+      {assistant.available && (
+        // Closes this explainer, then hands the question to the assistant panel.
+        <DialogClose asChild>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={() => assistant.open(tAssistant("explainGainPrompt"))}
+          >
+            <Sparkles />
+            {tAssistant("explainGain")}
+          </Button>
+        </DialogClose>
+      )}
+    </>
   );
 }

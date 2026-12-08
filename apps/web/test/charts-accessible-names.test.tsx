@@ -6,8 +6,8 @@ import path from "node:path";
 import messages from "../messages/en.json";
 import { AllocationDonut } from "../src/components/charts/allocation-donut";
 import { ContributionsChart } from "../src/components/charts/contributions-chart";
+import { SavingsChart } from "../src/components/charts/savings-chart";
 import { EpsActualEstimateChart } from "../src/components/charts/eps-actual-estimate-chart";
-import { ForecastChart } from "../src/components/charts/forecast-chart";
 import { HeroOverlayChart } from "../src/components/charts/hero-overlay-chart";
 import { IncomeBarChart } from "../src/components/charts/income-bar-chart";
 import { PriceChart } from "../src/components/charts/price-chart";
@@ -86,6 +86,24 @@ const charts: { name: string; render: () => HTMLElement; title: string }[] = [
     title: "Contributions and portfolio value",
   },
   {
+    name: "SavingsChart",
+    render: () =>
+      render(
+        wrap(
+          <SavingsChart
+            currency="EUR"
+            dailySeries={[{ date: "2026-01-01", contributed: "1000" }]}
+            valueHistory={[
+              { date: "2026-01-01", netWorth: "1000" },
+              { date: "2026-01-02", netWorth: "1100" },
+            ]}
+            projection={null}
+          />,
+        ),
+      ).container,
+    title: "Contributions and portfolio value",
+  },
+  {
     name: "EpsActualEstimateChart",
     render: () =>
       render(
@@ -97,23 +115,6 @@ const charts: { name: string; render: () => HTMLElement; title: string }[] = [
         ),
       ).container,
     title: "Quarterly earnings per share",
-  },
-  {
-    name: "ForecastChart",
-    render: () =>
-      render(
-        wrap(
-          <ForecastChart
-            currency="EUR"
-            presentValue="1000"
-            series={[
-              { monthIndex: 0, value: "1000", contributed: "0" },
-              { monthIndex: 1, value: "1100", contributed: "100" },
-            ]}
-          />,
-        ),
-      ).container,
-    title: "Savings forecast",
   },
   {
     name: "HeroOverlayChart",
@@ -277,23 +278,5 @@ describe("the text equivalent of a chart's series (audit E8)", () => {
     const summary = container.querySelector(".sr-only");
     expect(summary?.textContent ?? "").toContain("Highest");
     expect(summary?.textContent ?? "").toContain("130.00%");
-  });
-
-  it("the forecast chart exposes its series as text", () => {
-    const { container } = render(
-      wrap(
-        <ForecastChart
-          currency="EUR"
-          presentValue="1000"
-          series={[
-            { monthIndex: 0, value: "1000", contributed: "0" },
-            { monthIndex: 1, value: "1500", contributed: "100" },
-          ]}
-        />,
-      ),
-    );
-    const summary = container.querySelector(".sr-only");
-    expect(summary?.textContent ?? "").toContain("Highest");
-    expect(summary?.textContent ?? "").toContain("€1,500.00");
   });
 });

@@ -35,12 +35,12 @@ export const LazyContributionsChart = dynamic(
   () => import("@/components/charts/contributions-chart").then((m) => m.ContributionsChart),
   { ssr: false, loading },
 );
-export const LazyYearlyReturnsCard = dynamic(
-  () => import("@/components/insights/yearly-returns-card").then((m) => m.YearlyReturnsCard),
+export const LazySavingsChart = dynamic(
+  () => import("@/components/charts/savings-chart").then((m) => m.SavingsChart),
   { ssr: false, loading },
 );
-export const LazyForecastChart = dynamic(
-  () => import("@/components/charts/forecast-chart").then((m) => m.ForecastChart),
+export const LazyYearlyReturnsCard = dynamic(
+  () => import("@/components/insights/yearly-returns-card").then((m) => m.YearlyReturnsCard),
   { ssr: false, loading },
 );
 export const LazyPriceChart = dynamic(
