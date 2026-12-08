@@ -466,8 +466,9 @@ shadow tokens for cards and hairlines are deliberately empty.
 ### Shadow Vocabulary
 
 - **Floating** (`0 12px 32px rgba(0,0,0,.4)` plus a 1px inset `line` outline, `shadow-modal`):
-  things that float over the page without a scrim: the save toast, popovers and menus, the phone
-  card beside a tapped map tile.
+  things that float over the page without a scrim: the save toast, popovers and menus. The
+  phone card beside a tapped map tile uses the same drop shadow with a stronger `line-strong`
+  inset, written as a literal in `holdings-map/details.tsx`.
 - **Sheet up** (`0 -12px 32px`, 0.22 light, 0.5 dark, `shadow-sheet-up`): a sheet rising from
   the bottom edge.
 
@@ -519,8 +520,9 @@ An alert on a pill is an icon plus words in its accessible name.
   pill, inset 3px so the switch stays 44px. From 760px.
 - **Picker:** below 760px each segmented switch is a native select styled as a pill, so phones
   show their own picker.
-- **On/off switch:** a small track (ink when on) that is always named by its label; its row
-  or a wrapping pill label gives it the 44px target.
+- **On/off switch:** a small track (ink when on) that is always named by its label. It needs a
+  44px target from its row or a wrapping pill label; today only the Savings projection switch
+  has one (see Known deviations).
 - **Field:** a pill on the surface with an inset `line-strong` outline, 16px text on phones (no
   zoom on focus); invalid is a 2px loss-red inset outline with the error text under the field.
 - All switches, pickers, search fields and buttons share the 44px height.
@@ -662,7 +664,9 @@ overlay slides in from the right, a phone page rises 8px, route changes cross-fa
 animation is a `--animate-*` token in a plain `@theme` block (never `@theme inline`, which would
 bake the value into the utility out of the reduced-motion override's reach), overlay enter and
 exit are keyed on Radix `data-[state=…]` in the `ui/` primitives, and under
-`prefers-reduced-motion` every token is `none` and view transitions are instant.
+`prefers-reduced-motion` every token is `none` and view transitions are instant. Two legacy
+tokens, `--animate-fade-in` and `--animate-shimmer`, still sit in `@theme inline` (see Known
+deviations).
 `test/motion-tokens.test.ts` checks that each `animate-*` class there resolves to a token.
 
 ## Do's and Don'ts
@@ -696,3 +700,24 @@ exit are keyed on Radix `data-[state=…]` in the `ui/` primitives, and under
 - **Don't** build a row of identical stat cards.
 - **Don't** let a control or label wrap to a second line in the top bar.
 - **Don't** blur a surface without `material-chrome` or `material-blur`.
+
+## Known deviations
+
+Places where the shipped code does not yet follow this file. Each is a bug in the code, not an
+exception to the rule; remove the entry when it is fixed.
+
+- **Switch hit area** (#1471): the on/off `Switch` is a 20×36px track; `ToggleRow` and Admin's
+  market-data rows do not give it a 44px target.
+- **Reduced motion** (#1472): `--animate-fade-in` and `--animate-shimmer` are declared in
+  `@theme inline`, so the reduced-motion override does not reach them and the skeleton shimmer
+  keeps running.
+- **Loss red for status:** Admin (attention strip, jobs, the "encryption off" key icon), the
+  jump-pill and Settings' Admin-pill alert icons and the Activity anomaly badge use the loss red
+  for attention; Settings, Accounts, the reports and the FX-missing banner draw the same marks
+  in ink.
+- **Floating shadow:** `Dialog`, `Sheet`, the tooltip, the selection bar and the switch thumb
+  use Tailwind's `shadow-lg` instead of `shadow-modal`.
+- **Two grid triggers:** the frame grid switches at the 1200px viewport, the bento at a 72rem
+  content width, so with the assistant docked they collapse at different window widths.
+- **Two ink step scales:** Holdings share bars (100/75/55/40/28/18%) and report kinds
+  (`NEUTRAL_STEPS`, 100/62/40/24/12%).
