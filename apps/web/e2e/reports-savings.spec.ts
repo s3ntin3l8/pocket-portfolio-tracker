@@ -53,6 +53,9 @@ test("phones: the projection settings follow the chart", async ({ page }) => {
 test("a plan opens in the overlay and Back closes it", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/en/savings");
+  // Wait for hydration (the chart is a client-only lazy chunk): a click before it lands races
+  // the router's own first history write, which drops the overlay param.
+  await expect(chart(page)).toHaveAttribute("data-projection", "off");
   const ledger = page.locator("#savings-plans");
   await ledger.locator('a[href*="plan="]').first().click();
   await expect(page).toHaveURL(/[?&]plan=/);
