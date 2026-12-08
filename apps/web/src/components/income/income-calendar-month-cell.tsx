@@ -17,16 +17,17 @@ function paymentLabel(payment: Pick<UpcomingPayment, "displayName" | "name" | "s
 }
 
 /**
- * Status dots on the neutral chart ramp, one step each, so the states stay apart without a hue
- * (DESIGN.md "The Two Jobs Rule": a payment is not a gain). Paid is full ink; the label beside
- * each dot carries the meaning.
+ * Status dots in the tooltip: the same neutral ink steps as the calendar's legend
+ * (`STATE_SWATCH`), so no payment state is drawn in a hue (nothing here is paid yet; report
+ * colour rule). The status word beside each dot carries the meaning.
  */
+const ink = (pct: number) => `color-mix(in srgb, var(--foreground) ${pct}%, transparent)`;
 const STATUS_DOTS: Record<UpcomingPayment["status"], string> = {
-  paid: "var(--chart-1)",
-  announced: "var(--chart-2)",
-  projected: "var(--chart-6)",
-  scheduled: "var(--chart-3)",
-  grown: "var(--chart-5)",
+  paid: ink(60),
+  announced: ink(60),
+  scheduled: ink(40),
+  projected: ink(24),
+  grown: ink(24),
 };
 
 export type MonthBucket = {
