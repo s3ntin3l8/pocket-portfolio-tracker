@@ -9,6 +9,7 @@ import { ScopeLink } from "@/components/scope-link";
 import { Button } from "@/components/ui/button";
 import { ReportDetailOverlay, useReportDetail } from "@/components/reports/frame/report-detail";
 import { byStoredAtDesc, documentsCoverage, uploadParam } from "@/lib/reports/documents-coverage";
+import { taxReturnHref } from "@/lib/reports/tax-return";
 import { gainLossTextClass } from "@/lib/reports/report-colour";
 import {
   paidKinds,
@@ -39,7 +40,8 @@ interface Line {
  *
  * Every figure is that year's row of `/networth/years`; the start value is the year before's
  * year-end value (`netWorthYearEnd`). The tax reports are the year's documents and the depots
- * expected to have one (the Documents report's own coverage rule).
+ * expected to have one (the Documents report's own coverage rule). A finished year with a German
+ * tax estimate also links to the figures for the tax return (`/tax/return?year=`, Anlage KAP).
  */
 export function YearSheet({
   ledger,
@@ -151,6 +153,23 @@ export function YearSheet({
         href: `/tax?year=${y}`,
         csv: { amount: tax.estimated ?? "", currency, note: taxSub },
       },
+      ...(ledger.regime === "DE" && !row.ytd && tax.estimated !== null
+        ? [
+            {
+              key: "taxReturn",
+              label: t("taxReturn"),
+              sub: t("taxReturnSub"),
+              value: t("taxReturnForm"),
+              // Per person: no holder here, so the page opens on its first person with tabs.
+              href: taxReturnHref(null, y, currentYear),
+              csv: {
+                amount: "",
+                currency: "",
+                note: `${t("taxReturnForm")} · ${t("taxReturnSub")}`,
+              },
+            },
+          ]
+        : []),
       {
         key: "twr",
         label: t("twr"),

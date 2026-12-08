@@ -108,8 +108,12 @@ test("the timeline's grouping is URL state", async ({ page }) => {
   await page.goto("/en/income?group=instrument");
   const byInstrument = page.getByRole("radio", { name: "Instrument", exact: true });
   await expect(byInstrument).toHaveAttribute("aria-checked", "true");
-  await page.getByRole("radio", { name: "Date", exact: true }).click();
-  await expect(page).not.toHaveURL(/group=/);
+  // Retried until hydration has attached the radio's handler (a click before that is swallowed
+  // on a slow dev server, as in CI).
+  await expect(async () => {
+    await page.getByRole("radio", { name: "Date", exact: true }).click();
+    await expect(page).not.toHaveURL(/group=/, { timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   await byInstrument.click();
   await expect(page).toHaveURL(/group=instrument/);
 });

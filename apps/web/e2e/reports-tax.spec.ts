@@ -21,10 +21,14 @@ test("tiers, a sale's lots in the overlay, Back closes it", async ({ page }) => 
 
   const sale = page.locator("a[href*='lots=']").first();
   await expect(sale).toBeVisible();
-  await sale.click();
-  await expect(page).toHaveURL(/[?&]lots=/);
   const details = page.locator("[data-report-detail=lots]");
-  await expect(details).toBeVisible();
+  // Retried until hydration has attached the link's click handler (a click before that is
+  // swallowed on a slow dev server, as in CI).
+  await expect(async () => {
+    await sale.click();
+    await expect(details).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(page).toHaveURL(/[?&]lots=/);
   await expect(details.getByRole("heading", { name: "Lots sold" })).toBeVisible();
   await expect(details.getByText(/^Bought /).first()).toBeVisible();
 
@@ -43,8 +47,11 @@ test("a deep link opens the sale; closing it removes the param in place", async 
   await page.goto(href!);
   const details = page.locator("[data-report-detail=lots]");
   await expect(details).toBeVisible();
-  await page.getByRole("button", { name: "Close details" }).click();
-  await expect(details).toBeHidden();
+  // Retried until hydration has attached the button's handler.
+  await expect(async () => {
+    await page.getByRole("button", { name: "Close details" }).click();
+    await expect(details).toBeHidden({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   await expect(page).not.toHaveURL(/lots=/);
 });
 
