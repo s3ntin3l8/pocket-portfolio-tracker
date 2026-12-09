@@ -129,6 +129,33 @@ describe("KapLead", () => {
     expect(within(dialog).getByText("Teilfreistellung in total: €81.00")).toBeInTheDocument();
   });
 
+  it("lists Teilfreistellung per instrument by symbol, unresolved last, whatever the API order", async () => {
+    const entry = taxEntry();
+    const base = entry.summary.partialExemption.byInstrument[0]!;
+    // API order is by instrument id: the unresolved one and FND1 come before ABC here.
+    entry.summary.partialExemption.byInstrument = [
+      { ...base, instrumentId: "a-unknown" },
+      { ...base, instrumentId: "fund-1" },
+      { ...base, instrumentId: "fund-3" },
+    ];
+    window.history.replaceState(null, "", "/en/tax/return?how=h1~capitalIncome");
+    wrap(
+      <KapLead
+        entry={entry}
+        name=""
+        holderKey="h1"
+        showName={false}
+        instruments={{ ...instruments, "fund-3": { symbol: "ABC", name: "Fund three" } }}
+      />,
+    );
+    const dialog = await screen.findByRole("dialog");
+    const section = within(dialog).getByRole("region", { name: tr.howParts.peTitle });
+    const labels = within(section)
+      .getAllByText(/ · 30%$/)
+      .map((el) => el.textContent);
+    expect(labels).toEqual(["ABC · 30%", "FND1 · 30%", `${tr.howParts.unknownInstrument} · 30%`]);
+  });
+
   it.each([
     ["stockGains", tr.howParts.notes.stockGains],
     ["lossesExcludingStocks", tr.howParts.notes.lossesExcludingStocks],

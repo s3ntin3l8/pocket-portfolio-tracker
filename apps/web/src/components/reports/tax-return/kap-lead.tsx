@@ -303,7 +303,23 @@ export function HowBuilt({
       break;
   }
 
-  const pe = line === "capitalIncome" ? s.partialExemption.byInstrument : [];
+  // The API orders these by instrument id, which means nothing to the reader and differs per
+  // database: list them by the symbol shown, unresolved ones last, the id only as a tie-break.
+  const symbolOf = (id: string) => instruments[id]?.symbol;
+  const pe =
+    line === "capitalIncome"
+      ? [...s.partialExemption.byInstrument].sort((a, b) => {
+          const sa = symbolOf(a.instrumentId);
+          const sb = symbolOf(b.instrumentId);
+          if (sa !== sb) {
+            if (sa === undefined) return 1;
+            if (sb === undefined) return -1;
+            const bySymbol = sa.localeCompare(sb, locale);
+            if (bySymbol !== 0) return bySymbol;
+          }
+          return a.instrumentId < b.instrumentId ? -1 : a.instrumentId > b.instrumentId ? 1 : 0;
+        })
+      : [];
   const pct = (rate: string) =>
     (Number(rate) * 100).toLocaleString(locale, { maximumFractionDigits: 2 });
 
