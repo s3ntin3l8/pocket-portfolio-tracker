@@ -174,6 +174,18 @@ admin fee and margin are paid over two years (counted on the gold instrument), a
 with no rate (left out of the converted figures, still in `byCurrency`). Ledgers can declare
 `loans` and link legs to them (`loan`, `installmentN`), and set a transaction's `savingsPlanId`.
 
+### Financed purchase
+
+**Definition:** `docs/loans.md` › "What a financed purchase contributes" (#1459). The
+`financed-purchase` ledger books the same gold cicilan (full-price buy, drawdown, admin fee leg,
+three installments of principal + margin) in a cash-outside depot and a cash-inside savings depot.
+Both pair a value that nets the outstanding principal with a contribution of own money only, so
+value − contribution is the gold's gain minus the financing costs paid in each. Cash outside, the
+contribution is the down payment + loan fees + each installment (principal + margin), per month;
+the total return never counts the drawdown as money received; and the XIRR of `/contributions` and
+`/performance` is checked as the root of the hand-listed own-money flows (NPV at the reported
+rate), not pasted. Cash inside, the contribution stays the deposit.
+
 Adding a ledger: create `ledgers/<name>.ts` exporting the `Ledger` and its expected figures,
 assert them in `golden.test.ts`, and add it to `ledgers/index.ts` so the invariant suite and
 the metamorphic relations (where it fits) run on it too.

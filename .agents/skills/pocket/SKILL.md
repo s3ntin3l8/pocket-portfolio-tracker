@@ -42,6 +42,14 @@ in AGENTS.md › Conventions and `docs/` (`tax.md`, `integrity.md`, `mcp.md`, `a
   `packages/core/src/contributions.ts`.
 - Income (dividends, interest, coupons, `saveback`, bonus shares) is **return, never
   contribution**.
+- A financed purchase (cicilan) contributes **the investor's own money only**; the value nets
+  the outstanding principal (`liabilityBalances`). Cash outside, `walkOutsideDays` counts every
+  financing leg (`isFinancingLeg`) at `−cashFlow`: the drawdown subtracts, repayments (principal
+  + margin) and loan `fee` legs add. `boundaryFlowsAt` must take the same rows, and
+  `totalReturnPct` must never count the drawdown as money received. The margin and loan fees
+  also join the financed instrument's pool cost (outside walk only), so a sale carries them out;
+  leaving them out of the pool strands them in net contributed after an exit. Dropping a leg from
+  either side brings back #1459 (`docs/loans.md`).
 - `contributionStats`, `boundaryFlowPoints`, `transferFlowPoints` and `boundaryFlows` need the
   valuation's `corporateActions`, because the average-cost pool is split-aware (#823).
   Dropping that argument is a bug.

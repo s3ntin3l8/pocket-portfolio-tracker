@@ -41,7 +41,7 @@
     "@portfolio/market-data": "*",
     "@portfolio/schema": "*",
     "cheerio": "^1.0.0",
-    "cron-parser": "5.10.6",
+    "cron-parser": "5.10.7",
     "decimal.js": "^10.4.3",
     "drizzle-orm": "^0.45.4",
     "fast-xml-parser": "^5.12.1",
