@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
@@ -21,6 +23,7 @@ import {
   type RecordCorpActionClient,
 } from "../src/components/record-corporate-action-form";
 import { InstrumentPicker } from "../src/components/record-corporate-action/instrument-picker";
+import { Switch } from "../src/components/ui/switch";
 import type { Instrument } from "@portfolio/api-client";
 import { onActivateKey, TEXT_HIT_AREA } from "../src/lib/a11y";
 import { signToneClass as signTone } from "../src/lib/tone";
@@ -174,9 +177,25 @@ function tokenPx(token: string): number | null {
   return Number(token) * TAILWIND_UNIT_PX;
 }
 
+/**
+ * The floor the `touch-target` utility (globals.css) gives a positioned element: its
+ * `::before` is `max(100%, Npx)` per axis, read from the CSS so a change to the utility is
+ * caught here. The `::before` is absolute, so it only sizes against a positioned element.
+ */
+const TOUCH_TARGET_FLOOR = (() => {
+  const css = readFileSync(path.resolve(__dirname, "../src/app/globals.css"), "utf8");
+  const body = /@utility touch-target \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
+  const floor = (prop: "width" | "height") =>
+    Number(new RegExp(`\\b${prop}:\\s*max\\(100%,\\s*(\\d+)px\\)`).exec(body)?.[1] ?? 0);
+  return { width: floor("width"), height: floor("height") };
+})();
+
 /** The box the element's classes give it, per axis (null when it declares none). */
 function declaredBoxPx(el: Element): { width: number | null; height: number | null } {
   const classes = [...el.classList];
+  const touch =
+    classes.includes("touch-target") &&
+    classes.some((c) => c === "relative" || c === "absolute" || c === "fixed");
   const size = classes.find((c) => c.startsWith("size-"));
   const axis = (a: "h" | "w"): number | null => {
     const exact = classes.find((c) => c.startsWith(`${a}-`));
@@ -187,7 +206,8 @@ function declaredBoxPx(el: Element): { width: number | null; height: number | nu
         ? tokenPx(exact.slice(a.length + 1))
         : null;
     const minPx = min ? tokenPx(min.slice(`min-${a}-`.length)) : null;
-    const px = Math.max(exactPx ?? 0, minPx ?? 0);
+    const floorPx = touch ? TOUCH_TARGET_FLOOR[a === "h" ? "height" : "width"] : 0;
+    const px = Math.max(exactPx ?? 0, minPx ?? 0, floorPx);
     return px > 0 ? px : null;
   };
   return { width: axis("w"), height: axis("h") };
@@ -232,6 +252,20 @@ describe("target size (WCAG 2.5.8)", () => {
     const dots = screen.getAllByRole("button", { name: /go to slide/i });
     expect(dots).toHaveLength(slides.length);
     for (const dot of dots) expectHit(dot);
+  });
+
+  it("gives the on/off switch a 44x44 hit area around its 20x36 track (#1471)", () => {
+    expect(TOUCH_TARGET_FLOOR).toEqual({ width: 44, height: 44 });
+    render(<Switch aria-label="On" className="focus-visible:outline-none" />);
+    const sw = screen.getByRole("switch", { name: "On" });
+    expect(sw).toHaveClass("h-5", "w-9");
+    expectHit(sw);
+  });
+
+  it("does not count touch-target on an unpositioned element", () => {
+    const el = document.createElement("button");
+    el.className = "touch-target h-5 w-9";
+    expect(declaredBoxPx(el)).toEqual({ width: 36, height: 20 });
   });
 
   it("gives the remove-benchmark button a 24x24 hit area", () => {

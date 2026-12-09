@@ -525,7 +525,8 @@ An alert on a pill is an icon plus words in its accessible name.
   and `ToggleRow` is at least 44px tall so that target stays inside its row.
 - **Field:** a pill on the surface with an inset `line-strong` outline, 16px text on phones (no
   zoom on focus); invalid is a 2px loss-red inset outline with the error text under the field.
-- All switches, pickers, search fields and buttons share the 44px height.
+- All switches, pickers, search fields and buttons share the 44px control height: their pointer
+  target is at least 44px, whatever the drawn size (the on/off switch's track is smaller).
 
 ### Boxes
 
