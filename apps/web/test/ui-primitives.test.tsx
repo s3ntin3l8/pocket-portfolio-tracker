@@ -3,6 +3,8 @@ import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/re
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import { Checkbox } from "../src/components/ui/checkbox";
+import { Switch } from "../src/components/ui/switch";
+import { ToggleRow } from "../src/components/ui/toggle-row";
 import { ToggleGroup, ToggleGroupItem } from "../src/components/ui/toggle-group";
 import { InfoTip } from "../src/components/ui/tooltip";
 import { RangeToggle } from "../src/components/charts/range-toggle";
@@ -37,6 +39,33 @@ describe("Checkbox", () => {
     const box = screen.getByRole("checkbox", { name: "All" });
     expect(box).toHaveAttribute("aria-checked", "mixed");
     expect(box).toBeDisabled();
+  });
+});
+
+describe("Switch", () => {
+  // DESIGN.md: every control has a 44px pointer target. The track stays 20x36; the
+  // `touch-target` ::before (positioned against `relative`) supplies the target (#1471).
+  it("carries a 44px hit area without changing its drawn size", () => {
+    render(<Switch aria-label="On" />);
+    const sw = screen.getByRole("switch", { name: "On" });
+    expect(sw).toHaveClass("touch-target", "relative", "h-5", "w-9");
+  });
+
+  it("keeps the hit area when a call site passes its own classes", () => {
+    render(<Switch aria-label="On" className="focus-visible:outline-none" />);
+    expect(screen.getByRole("switch", { name: "On" })).toHaveClass("touch-target", "relative");
+  });
+});
+
+describe("ToggleRow", () => {
+  it("is at least 44px tall, so the switch's hit area stays inside its row", () => {
+    const onChange = vi.fn();
+    render(<ToggleRow id="t" label="Count cash" checked={false} onCheckedChange={onChange} />);
+    const sw = screen.getByRole("switch", { name: "Count cash" });
+    expect(sw).toHaveClass("touch-target");
+    expect(sw.parentElement).toHaveClass("min-h-hit");
+    fireEvent.click(sw);
+    expect(onChange).toHaveBeenCalledWith(true);
   });
 });
 
