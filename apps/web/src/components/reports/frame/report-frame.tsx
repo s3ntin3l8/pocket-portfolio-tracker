@@ -21,9 +21,7 @@ import { cn } from "@/lib/utils";
  * The frame of every report page (STRUCTURE-reports rounds 6/7): the header, the Reports pill
  * row from 760px, then the page's own sections on the shared grid (`SettingsColumns` /
  * `SettingsSection` from `components/settings-frame`, with `sideTwoUp` for the report rule:
- * side boxes two across between 760 and 1199px). Documents (`/reports/documents`) is the first
- * report page on `SettingsColumns` with `sideTwoUp` (checked at 768 and 1024); the others keep
- * their `PageWithRail` until their own PRs.
+ * side boxes two across between 760 and 1199px; Documents was checked at 768 and 1024).
  *
  * - **Header**: title, an optional subtitle (a tagline: hidden on phones unless
  *   `subtitleOnPhones`, for a line that carries state, such as Tax's regime), then the `controls` slot (scope

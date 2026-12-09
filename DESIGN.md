@@ -715,6 +715,5 @@ exception to the rule; remove the entry when it is fixed.
   content width, so with the assistant docked they collapse at different window widths.
 - **Two ink step scales:** Holdings share bars (100/75/55/40/28/18%) and report kinds
   (`NEUTRAL_STEPS`, 100/62/40/24/12%).
-- **Leftovers:** `components/page-with-rail.tsx` is no longer used by any page (a stale
-  comment in `report-frame.tsx` still mentions it), and the development kits
-  (`/dev/settings-kit`, `/dev/reports-kit`) and their scenes are still in place.
+- **Leftovers:** the development kits (`/dev/settings-kit`, `/dev/reports-kit`) and their
+  scenes are still in place.
