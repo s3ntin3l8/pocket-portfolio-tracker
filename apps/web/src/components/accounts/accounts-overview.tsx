@@ -59,7 +59,7 @@ export function AttentionStrip({
     <section
       aria-label={t("attentionTitle")}
       className={cn(
-        "grid gap-x-6 rounded-box px-3.5 py-1 shadow-[inset_0_0_0_1px_var(--destructive)] tab:px-[1.125rem] desk:grid-cols-2",
+        "grid gap-x-6 rounded-box px-3.5 py-1 shadow-[inset_0_0_0_1px_var(--line-strong)] tab:px-[1.125rem] desk:grid-cols-2",
         className,
       )}
     >

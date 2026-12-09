@@ -27,17 +27,7 @@ const CELL = cn(
   FOCUS,
 );
 
-function Tab({
-  item,
-  active,
-  badge,
-  anomalyError,
-}: {
-  item: NavItem;
-  active: boolean;
-  badge: number | null;
-  anomalyError: boolean;
-}) {
+function Tab({ item, active, badge }: { item: NavItem; active: boolean; badge: number | null }) {
   const t = useTranslations("Nav");
   const Icon = item.icon;
   return (
@@ -55,11 +45,7 @@ function Tab({
         <span className="relative flex">
           <Icon className="size-6" strokeWidth={active ? 2 : 1.6} aria-hidden />
           {badge != null && (
-            <AnomalyBadge
-              count={badge}
-              error={anomalyError}
-              className="absolute -right-2 -top-1 ring-2 ring-card"
-            />
+            <AnomalyBadge count={badge} className="absolute -right-2 -top-1 ring-2 ring-card" />
           )}
         </span>
         {t(item.key)}
@@ -77,11 +63,9 @@ function Tab({
  */
 export function BottomNav({
   anomalyCount = 0,
-  anomalyError = false,
   isAdmin = false,
 }: {
   anomalyCount?: number;
-  anomalyError?: boolean;
   isAdmin?: boolean;
 }) {
   const t = useTranslations("Nav");
@@ -100,7 +84,6 @@ export function BottomNav({
       item={item}
       active={item.key === activeKey}
       badge={item.key === "activity" && anomalyCount > 0 ? anomalyCount : null}
-      anomalyError={anomalyError}
     />
   );
   const half = Math.ceil(tabs.length / 2);

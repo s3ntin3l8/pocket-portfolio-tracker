@@ -97,7 +97,7 @@ export function AttentionStrip({
     items.push(
       <Item
         key={`failed-${h.job.name}`}
-        icon={<TriangleAlert className="text-destructive" aria-hidden />}
+        icon={<TriangleAlert aria-hidden />}
         title={t("attentionFailed", { job: fmt.jobLabel(h.job) })}
         meta={t("attentionFailedMeta", {
           last: h.lastRun ? fmt.when(h.lastRun) : "—",
@@ -121,7 +121,7 @@ export function AttentionStrip({
     items.push(
       <Item
         key={`late-${h.job.name}`}
-        icon={<Clock className="text-destructive" aria-hidden />}
+        icon={<Clock aria-hidden />}
         title={t("attentionLate", { job: fmt.jobLabel(h.job) })}
         meta={t("attentionLateMeta", {
           missed: listTimes(h.missed.map(fmt.when), fmt.locale),
@@ -147,10 +147,7 @@ export function AttentionStrip({
       <li key={`unmapped-${u.userId}`} className="border-t border-line">
         <details className="group">
           <summary className="flex min-h-hit cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
-            <TriangleAlert
-              className="mt-0.5 size-4 shrink-0 self-start text-destructive"
-              aria-hidden
-            />
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 self-start" aria-hidden />
             <span className="min-w-0 flex-1">
               <span className="block text-body font-semibold">
                 {tu("title", { count: u.types.length })}

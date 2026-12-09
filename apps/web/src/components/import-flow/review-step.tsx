@@ -145,7 +145,7 @@ export function ReviewStep({
       )}
 
       {savedReports.length > 0 && (
-        <div className="flex items-start gap-2 rounded-md border border-success/30 bg-success/10 px-3 py-2.5 text-sm text-success-strong">
+        <div className="flex items-start gap-2 rounded-md border border-line px-3 py-2.5 text-sm text-foreground">
           <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" />
           <ul className="flex-1 space-y-1">
             {savedReports.map((r) => (

@@ -118,7 +118,6 @@ export default async function AppLayout({
           serverScope={serverScope}
           isAdmin={Boolean(me?.isAdmin)}
           anomalyCount={anomalyBadge.count}
-          anomalyError={anomalyBadge.hasError}
         >
           {children}
         </AppShell>

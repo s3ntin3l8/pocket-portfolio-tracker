@@ -252,7 +252,11 @@ describe("JumpPills alert", () => {
     );
     const jobs = screen.getByRole("link", { name: "Jobs, 1 failed" });
     expect(jobs).toHaveAttribute("title", "1 failed");
-    expect(jobs.querySelector("svg.text-destructive")).not.toBeNull();
+    // The alert icon is ink (DESIGN.md: never the loss red for attention); its shape and the
+    // name carry it.
+    const icon = jobs.querySelector("svg.lucide-triangle-alert");
+    expect(icon).not.toBeNull();
+    expect(icon!.getAttribute("class")).not.toMatch(/destructive/);
     // A pill without an alert renders exactly as before.
     const overview = screen.getByRole("link", { name: "Overview" });
     expect(overview).not.toHaveAttribute("aria-label");

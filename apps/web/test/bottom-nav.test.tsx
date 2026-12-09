@@ -21,7 +21,7 @@ function Opener({ onOpen }: { onOpen: () => void }) {
 }
 
 function renderNav(
-  props?: { anomalyCount?: number; anomalyError?: boolean; isAdmin?: boolean },
+  props?: { anomalyCount?: number; isAdmin?: boolean },
   { locale = "en", onOpen }: { locale?: "en" | "id"; onOpen?: () => void } = {},
 ) {
   return render(

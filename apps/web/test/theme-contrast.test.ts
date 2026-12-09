@@ -178,12 +178,12 @@ describe("solid fill classes in source", () => {
     }
   });
 
-  it("the needs-review badges pair their fills with foreground tokens, not hard-coded white", () => {
+  it("the needs-review badge is ink with its paired foreground token, never red or white", () => {
     // One badge (`AnomalyBadge`) serves the top bar and the bottom bar.
     for (const [file, code] of FILES(["src/components/frame-nav.tsx"])) {
-      expect(code, file).toContain("bg-destructive-fill text-destructive-foreground");
-      expect(code, file).toContain("bg-gold-fg text-warning-foreground");
-      expect(code, file).not.toContain("text-white");
+      expect(code, file).toContain("bg-foreground");
+      expect(code, file).toContain("text-primary-foreground");
+      expect(code, file).not.toMatch(/destructive|text-white/);
     }
   });
 

@@ -15,17 +15,17 @@ import { tint } from "@/lib/tint";
 export const TYPE_BADGE: Record<string, { icon: LucideIcon; bg: string; fg: string }> = {
   buy: { icon: ArrowRight, ...tint("primary") },
   savings_plan: { icon: ArrowRight, ...tint("primary") },
-  sell: { icon: ArrowLeft, ...tint("destructive") },
+  sell: { icon: ArrowLeft, ...tint("slate") },
   dividend: { icon: Coins, ...tint("gold") },
   coupon: { icon: Coins, ...tint("gold") },
   interest: { icon: ArrowDownLeft, ...tint("primary") },
   deposit: { icon: ArrowDownLeft, ...tint("primary") },
   bonus_cash: { icon: ArrowDownLeft, ...tint("primary") },
   loan_drawdown: { icon: ArrowDownLeft, ...tint("primary") },
-  withdrawal: { icon: ArrowUpRight, ...tint("destructive") },
-  fee: { icon: ArrowUpRight, ...tint("destructive") },
-  tax: { icon: ArrowUpRight, ...tint("destructive") },
-  loan_repayment: { icon: ArrowUpRight, ...tint("destructive") },
+  withdrawal: { icon: ArrowUpRight, ...tint("slate") },
+  fee: { icon: ArrowUpRight, ...tint("slate") },
+  tax: { icon: ArrowUpRight, ...tint("slate") },
+  loan_repayment: { icon: ArrowUpRight, ...tint("slate") },
   split: { icon: Split, ...tint("violet") },
   bonus: { icon: Split, ...tint("violet") },
   rights: { icon: Split, ...tint("violet") },
@@ -46,7 +46,7 @@ export const SOURCE_PILL: Record<string, { bg: string; fg: string }> = {
   screenshot: { ...tint("violet") },
   csv: { ...tint("teal") },
   pytr: { ...tint("teal") },
-  pdf: { ...tint("destructive") },
+  pdf: { ...tint("slate") },
 };
 
 export const DEFAULT_PILL = { bg: "var(--border)", fg: "var(--text-mute)" };

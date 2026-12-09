@@ -318,7 +318,7 @@ export function TransactionDetailSheet({
           <div className="mt-5 rounded-lg border border-warning/40 bg-warning/5 p-3 text-sm">
             <div className="flex items-start gap-2">
               {anomaly.severity === "error" ? (
-                <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
+                <AlertCircle className="mt-0.5 size-4 shrink-0 text-foreground" />
               ) : (
                 <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
               )}

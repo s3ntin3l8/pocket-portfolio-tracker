@@ -2,7 +2,16 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
-import { Check, Cloud, Home, Pencil, ShieldAlert, ShieldCheck } from "lucide-react";
+import {
+  Check,
+  Cloud,
+  Home,
+  Pencil,
+  ShieldAlert,
+  ShieldCheck,
+  TriangleAlert,
+  XCircle,
+} from "lucide-react";
 import type {
   AdminAiConnection,
   AdminAiModel,
@@ -276,7 +285,8 @@ function TaskRow({
           <p className="text-body-sm text-muted-foreground">{ta("aiOllamaPdf")}</p>
         )}
         {setting.provider && !setting.usable && !pendingProvider && (
-          <p role="status" className="text-body-sm text-destructive">
+          <p role="status" className="inline-flex items-center gap-1.5 text-body-sm font-medium">
+            <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
             {ta("aiTaskUnusable")}
           </p>
         )}
@@ -426,7 +436,10 @@ function ConnectionRow({
       {t("connConnected")}
     </span>
   ) : test?.state === "failed" ? (
-    <span className="text-destructive">{ta("aiTestFailed", { code: test.code })}</span>
+    <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+      <XCircle className="size-3.5" aria-hidden />
+      {ta("aiTestFailed", { code: test.code })}
+    </span>
   ) : (
     t("connNotTested")
   );

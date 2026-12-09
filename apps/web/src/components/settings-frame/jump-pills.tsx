@@ -204,7 +204,7 @@ export function JumpPills({
             className={jumpPillClass(on)}
           >
             {item.label}
-            {item.alert && <TriangleAlert className="text-destructive" aria-hidden />}
+            {item.alert && <TriangleAlert aria-hidden />}
           </a>
         );
       })}

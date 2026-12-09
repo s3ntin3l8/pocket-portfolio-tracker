@@ -32,7 +32,7 @@ export function AnomalyBanner({
       className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-box bg-card py-2 pl-4 pr-2 text-body-sm shadow-[inset_0_0_0_1px_var(--line-strong)]"
     >
       {anomalyErrorsCount > 0 ? (
-        <AlertCircle aria-hidden className="size-4 shrink-0 text-destructive" />
+        <AlertCircle aria-hidden className="size-4 shrink-0 text-foreground" />
       ) : (
         <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />
       )}

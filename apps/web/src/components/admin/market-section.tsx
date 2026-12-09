@@ -442,7 +442,7 @@ export function EncryptionLine({ enabled }: { enabled: boolean }) {
   return (
     <div className="grid gap-1 text-body-sm">
       <p className="flex items-center gap-2 font-semibold">
-        <KeyRound className="size-3.5 shrink-0 text-destructive" aria-hidden />
+        <KeyRound className="size-3.5 shrink-0" aria-hidden />
         {t("encryptionOffTitle")}
       </p>
       <p className="text-muted-foreground">

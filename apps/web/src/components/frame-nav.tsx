@@ -24,24 +24,14 @@ const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 /** Menu rows keep the 44px control height (DESIGN.md: every control, desktop too). */
 export const MENU_ROW = "min-h-hit px-3";
 
-/** The Activity "needs review" count: red for an error-severity anomaly, otherwise gold. */
-export function AnomalyBadge({
-  count,
-  error,
-  className,
-}: {
-  count: number;
-  error: boolean;
-  className?: string;
-}) {
+/** The Activity "needs review" count: an ink badge whatever the severity (colour is only for
+ *  money and the depot code; the Activity page itself tells an error from a warning). */
+export function AnomalyBadge({ count, className }: { count: number; className?: string }) {
   const tA = useTranslations("A11y");
   return (
     <span
       className={cn(
-        "flex h-4 min-w-4 items-center justify-center rounded-pill px-1 text-micro font-bold",
-        error
-          ? "bg-destructive-fill text-destructive-foreground"
-          : "bg-gold-fg text-warning-foreground",
+        "flex h-4 min-w-4 items-center justify-center rounded-pill bg-foreground px-1 text-micro font-bold text-primary-foreground",
         className,
       )}
     >
@@ -115,12 +105,10 @@ export function AccountMenuRows() {
 export function TopNav({
   isAdmin = false,
   anomalyCount = 0,
-  anomalyError = false,
   className,
 }: {
   isAdmin?: boolean;
   anomalyCount?: number;
-  anomalyError?: boolean;
   className?: string;
 }) {
   const t = useTranslations("Nav");
@@ -177,7 +165,7 @@ export function TopNav({
               >
                 <LinkPendingSignal id={`top-${item.key}`} />
                 {t(item.key)}
-                {badge != null && <AnomalyBadge count={badge} error={anomalyError} />}
+                {badge != null && <AnomalyBadge count={badge} />}
               </ScopeLink>
             </li>
           );

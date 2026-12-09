@@ -8,11 +8,10 @@
  * light/dark theme with no JS involvement.
  */
 export type TintTone =
-  "primary" | "destructive" | "gold" | "warning" | "violet" | "teal" | "info" | "orange" | "slate";
+  "primary" | "gold" | "warning" | "violet" | "teal" | "info" | "orange" | "slate";
 
 const TONE_VAR: Record<TintTone, string> = {
   primary: "var(--primary)",
-  destructive: "var(--destructive)",
   gold: "var(--gold-fg)",
   warning: "var(--warning)",
   // The redesign has no accent hues (DESIGN.md "The Two Jobs Rule"): these legacy tones read as
@@ -28,7 +27,6 @@ const TONE_VAR: Record<TintTone, string> = {
 /** Default tint opacity (percent) per tone — the weights the hand-written badges used. */
 const TINT_ALPHA: Record<TintTone, number> = {
   primary: 14,
-  destructive: 13,
   gold: 16,
   warning: 15,
   violet: 16,

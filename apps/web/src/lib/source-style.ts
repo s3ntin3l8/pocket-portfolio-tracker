@@ -10,7 +10,7 @@ import { tint } from "./tint";
  */
 export const SRC_STYLE: Record<string, { icon: LucideIcon; bg: string; fg: string }> = {
   csv: { icon: FileSpreadsheet, ...tint("teal") },
-  pdf: { icon: FileText, ...tint("destructive") },
+  pdf: { icon: FileText, ...tint("slate") },
   screenshot: { icon: ScanText, ...tint("violet") },
   pytr: { icon: FileText, ...tint("teal") },
   ibkr: { icon: FileText, ...tint("teal") },

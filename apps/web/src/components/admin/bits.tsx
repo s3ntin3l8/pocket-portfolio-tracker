@@ -24,9 +24,7 @@ export function StatusChip({
     <span
       className={cn(
         "inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-pill px-2.5 text-body-sm shadow-[inset_0_0_0_1px_var(--line-strong)] [&_svg]:size-3.5 [&_svg]:shrink-0",
-        tone === "alert"
-          ? "font-semibold text-foreground [&_svg]:text-destructive"
-          : "text-muted-foreground",
+        tone === "alert" ? "font-semibold text-foreground" : "text-muted-foreground",
         className,
       )}
     >

@@ -10,20 +10,17 @@ describe("tint", () => {
   });
 
   it("accepts a custom opacity", () => {
-    expect(tint("destructive", 12).bg).toBe(
-      "color-mix(in srgb, var(--destructive) 12%, transparent)",
-    );
+    expect(tint("primary", 12).bg).toBe("color-mix(in srgb, var(--primary) 12%, transparent)");
   });
 
   it("uses per-tone default opacity", () => {
     expect(tint("gold").bg).toContain(" 16%");
-    expect(tint("destructive").bg).toContain(" 13%");
+    expect(tint("warning").bg).toContain(" 15%");
   });
 
   it("maps every tone to a CSS variable, never a literal colour", () => {
     for (const tone of [
       "primary",
-      "destructive",
       "gold",
       "warning",
       "violet",
@@ -52,18 +49,9 @@ describe("tint", () => {
   // The fg is drawn as text (monograms, chips), so it must be a token the contrast test measures
   // in both themes, never a chart ramp step or a theme-independent brand token.
   it("draws every tone's text in a contrast-checked text token", () => {
-    const TEXT_TOKENS = [
-      "primary",
-      "destructive",
-      "gold-fg",
-      "warning",
-      "info",
-      "muted-foreground",
-      "orange",
-    ];
+    const TEXT_TOKENS = ["primary", "gold-fg", "warning", "info", "muted-foreground", "orange"];
     for (const tone of [
       "primary",
-      "destructive",
       "gold",
       "warning",
       "violet",

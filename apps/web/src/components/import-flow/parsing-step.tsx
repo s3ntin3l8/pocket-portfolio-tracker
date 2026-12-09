@@ -22,9 +22,11 @@ export function ParsingStep({ fileStatuses }: ParsingStepProps) {
             {fileStatuses.map((fs) => (
               <li key={fs.filename} className="flex items-center gap-3 text-sm">
                 {fs.status === "parsing" && <Spinner size="sm" className="shrink-0 text-primary" />}
-                {fs.status === "done" && <CheckCircle2 className="size-4 shrink-0 text-success" />}
+                {fs.status === "done" && (
+                  <CheckCircle2 className="size-4 shrink-0 text-muted-foreground" />
+                )}
                 {fs.status === "failed" && (
-                  <AlertCircle className="size-4 shrink-0 text-destructive" />
+                  <AlertCircle className="size-4 shrink-0 text-foreground" />
                 )}
                 {fs.status === "pending" && (
                   <span className="size-4 shrink-0 rounded-full border border-border" />

@@ -448,14 +448,14 @@ export function JobsTimeline({
       case "failed":
         return (
           <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
-            <TriangleAlert className="size-3.5 text-destructive" aria-hidden />
+            <TriangleAlert className="size-3.5" aria-hidden />
             {t("timelineFailed", { time: h.lastRun ? fmt.time(h.lastRun) : "—" })}
           </span>
         );
       case "late":
         return (
           <span className="inline-flex items-center gap-1.5 font-semibold text-foreground">
-            <Clock className="size-3.5 text-destructive" aria-hidden />
+            <Clock className="size-3.5" aria-hidden />
             {t("timelineLateSince", { time: fmt.time(h.missed[0]!) })}
           </span>
         );
@@ -544,25 +544,29 @@ export function JobsTimeline({
                 {lane.missedFrom !== null && (
                   <span
                     data-mark="missed"
-                    className="absolute top-1/2 h-2 -translate-y-1/2 rounded-pill bg-[repeating-linear-gradient(135deg,var(--destructive)_0_1px,transparent_1px_5px)] shadow-[inset_0_0_0_1px_var(--destructive)]"
+                    className="absolute top-1/2 h-2 -translate-y-1/2 rounded-pill bg-[repeating-linear-gradient(135deg,var(--foreground)_0_1px,transparent_1px_5px)] shadow-[inset_0_0_0_1px_var(--foreground)]"
                     style={{
                       left: pct(lane.missedFrom),
                       width: pct(Math.max(0, timeline.now - lane.missedFrom)),
                     }}
                   />
                 )}
-                {lane.last !== null && (
-                  <span
-                    data-mark={h.state === "failed" ? "failed" : "last"}
-                    className={cn(
-                      "absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-pill",
-                      h.state === "failed"
-                        ? "size-3.5 bg-background shadow-[inset_0_0_0_1.5px_var(--destructive)]"
-                        : "bg-foreground",
-                    )}
-                    style={{ left: pct(lane.last) }}
-                  />
-                )}
+                {lane.last !== null &&
+                  (h.state === "failed" ? (
+                    // The legend's failed mark itself, so a failed run reads by shape, not colour.
+                    <TriangleAlert
+                      data-mark="failed"
+                      aria-hidden
+                      className="absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 bg-card"
+                      style={{ left: pct(lane.last) }}
+                    />
+                  ) : (
+                    <span
+                      data-mark="last"
+                      className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-pill bg-foreground"
+                      style={{ left: pct(lane.last) }}
+                    />
+                  ))}
                 {h.state === "running" && (
                   <span
                     data-mark="running"
@@ -607,7 +611,7 @@ export function JobsTimeline({
         </Legend>
         <Legend
           mark={
-            <span className="h-2 w-4 rounded-pill bg-[repeating-linear-gradient(135deg,var(--destructive)_0_1px,transparent_1px_5px)] shadow-[inset_0_0_0_1px_var(--destructive)]" />
+            <span className="h-2 w-4 rounded-pill bg-[repeating-linear-gradient(135deg,var(--foreground)_0_1px,transparent_1px_5px)] shadow-[inset_0_0_0_1px_var(--foreground)]" />
           }
         >
           {t("legendMissed")}
@@ -615,9 +619,7 @@ export function JobsTimeline({
         <Legend mark={<span className="h-1.5 w-4 rounded-pill bg-muted-foreground" />}>
           {t("legendRunning")}
         </Legend>
-        <Legend mark={<TriangleAlert className="size-3.5 text-destructive" />}>
-          {t("legendFailed")}
-        </Legend>
+        <Legend mark={<TriangleAlert className="size-3.5" />}>{t("legendFailed")}</Legend>
       </div>
     </div>
   );

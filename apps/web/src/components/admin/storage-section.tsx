@@ -521,7 +521,7 @@ function StorageForm({
               </span>
             )}
             {test?.state === "failed" && (
-              <span className="inline-flex items-center gap-1.5 text-destructive">
+              <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
                 <XCircle className="size-4" aria-hidden />
                 {ta("storageTestFailed")}
                 {test.error && <span className="break-all">{test.error}</span>}

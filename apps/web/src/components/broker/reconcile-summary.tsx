@@ -35,7 +35,7 @@ export function ReconcileSummary({
                 derived: Number(c.derived).toFixed(2),
               })}
             </span>
-            <span className={off ? "text-destructive" : "text-muted-foreground"}>
+            <span className={off ? "font-medium text-foreground" : "text-muted-foreground"}>
               {off ? t("reconcile.off", { diff: c.diff }) : t("reconcile.match")}
             </span>
           </div>

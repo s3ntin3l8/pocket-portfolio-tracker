@@ -146,7 +146,7 @@ function JobsTileValue({
             key={h.job.name}
             className={cn(
               "h-4 rounded-xs",
-              h.state === "failed" && "bg-background shadow-[inset_0_0_0_1.5px_var(--destructive)]",
+              h.state === "failed" && "bg-background shadow-[inset_0_0_0_1.5px_var(--foreground)]",
               h.state === "late" &&
                 "bg-[repeating-linear-gradient(135deg,var(--muted-foreground)_0_1px,transparent_1px_4px)] shadow-[inset_0_0_0_1px_var(--line-strong)]",
               h.state === "running" && "bg-muted-foreground",

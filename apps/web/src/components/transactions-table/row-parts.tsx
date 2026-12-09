@@ -43,7 +43,7 @@ export function TxFlags({
         <InfoTip label={anomalyText} focusable>
           <span aria-label={anomalyText} className="inline-flex shrink-0 items-center">
             {anomaly.severity === "error" ? (
-              <AlertCircle className="size-3.5 shrink-0 text-destructive" />
+              <AlertCircle className="size-3.5 shrink-0 text-foreground" />
             ) : (
               <AlertTriangle className="size-3.5 shrink-0 text-warning" />
             )}

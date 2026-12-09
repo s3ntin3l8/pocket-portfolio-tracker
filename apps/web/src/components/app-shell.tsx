@@ -32,7 +32,6 @@ export function AppShell({
   serverScope = null,
   isAdmin = false,
   anomalyCount = 0,
-  anomalyError = false,
 }: {
   children: React.ReactNode;
   portfolios?: (Pick<Portfolio, "id" | "name" | "brokerage" | "accountHolder"> & {
@@ -46,7 +45,6 @@ export function AppShell({
   serverScope?: string | null;
   isAdmin?: boolean;
   anomalyCount?: number;
-  anomalyError?: boolean;
 }) {
   const tA = useTranslations("A11y");
   const pathname = usePathname();
@@ -149,7 +147,6 @@ export function AppShell({
                       <TopNav
                         isAdmin={isAdmin}
                         anomalyCount={anomalyCount}
-                        anomalyError={anomalyError}
                         className="hidden tab:flex"
                       />
                       {/* The one flexible item: the scope label truncates before anything
@@ -190,11 +187,7 @@ export function AppShell({
                 {/* The assistant's desktop dock mounts here, beside the page column. */}
                 <AssistantSlot />
 
-                <BottomNav
-                  anomalyCount={anomalyCount}
-                  anomalyError={anomalyError}
-                  isAdmin={isAdmin}
-                />
+                <BottomNav anomalyCount={anomalyCount} isAdmin={isAdmin} />
               </div>
             </ShellAddProvider>
           </PageCommandsProvider>

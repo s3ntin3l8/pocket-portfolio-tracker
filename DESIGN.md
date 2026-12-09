@@ -324,7 +324,8 @@ accents. Company and broker logos are shown in greyscale for the same reason.
 `destructive` button, used for the confirm step of a delete and for a one-click irreversible
 action (clearing a stored credential, revoking a token), and it colours error text and an
 invalid field's outline. It is never used for status, attention or decoration: a warning, an
-alert icon, the FX-missing banner and "needs attention" marks are ink, and the icon and wording
+alert icon (on a pill too), the FX-missing banner, "needs attention" marks, a failed job or
+connection test and the Activity "needs review" badge are ink, and the icon, shape and wording
 carry them. The failure toast's icon follows the toast, not this exception: it is ink.
 
 **The Blocks Only Rule.** Depot code colours are never text and never a fill under text. They
@@ -707,10 +708,6 @@ token sits in `@theme inline`.
 Places where the shipped code does not yet follow this file. Each is a bug in the code, not an
 exception to the rule; remove the entry when it is fixed.
 
-- **Loss red for status:** Admin (attention strip, jobs, the "encryption off" key icon), the
-  jump-pill and Settings' Admin-pill alert icons and the Activity anomaly badge use the loss red
-  for attention; Settings, Accounts, the reports and the FX-missing banner draw the same marks
-  in ink.
 - **Floating shadow:** `Dialog`, the phone selection bar and the switch thumb use Tailwind's
   `shadow-lg`, the full-height sheet `shadow-xl` and the tooltip `shadow-md`, instead of the
   vocabulary above. (The bottom sheet's `shadow-sheet-up` is correct.)

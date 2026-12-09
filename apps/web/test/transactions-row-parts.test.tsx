@@ -83,7 +83,10 @@ describe("TxFlags", () => {
         }}
       />,
     );
-    expect(document.querySelector(".text-destructive")).not.toBeNull();
+    // An error is a circle, a warning a triangle: told apart by shape, both in ink.
+    expect(document.querySelector("svg.lucide-circle-alert")).not.toBeNull();
+    expect(document.querySelector("svg.lucide-triangle-alert")).toBeNull();
+    expect(document.querySelector(".text-destructive")).toBeNull();
   });
 });
 

@@ -54,7 +54,7 @@ function StepChip({ step }: { step: ToolStep }) {
     <li
       className={cn(
         "inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-micro font-medium shadow-[inset_0_0_0_1px_var(--line-strong)]",
-        step.status === "failed" ? "text-destructive" : "text-muted-foreground",
+        step.status === "failed" ? "text-foreground" : "text-muted-foreground",
       )}
     >
       {step.status === "running" ? (

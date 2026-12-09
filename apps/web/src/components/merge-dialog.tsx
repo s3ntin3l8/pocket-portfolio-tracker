@@ -167,7 +167,7 @@ export function MergeDialog({
           )}
 
           {!loadingPreview && blocked && preview?.blockedReason && (
-            <div className="rounded-tile px-3 py-2 text-body-sm text-destructive shadow-[inset_0_0_0_1px_var(--line-strong)]">
+            <div className="rounded-tile px-3 py-2 text-body-sm text-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]">
               {t.has(`blocked.${preview.blockedReason}`)
                 ? t(`blocked.${preview.blockedReason}`)
                 : t("blockedOther")}
