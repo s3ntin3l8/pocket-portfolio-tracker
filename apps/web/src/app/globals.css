@@ -361,16 +361,6 @@
   --text-hero: 2.25rem; /* 36px: hero figures */
   --text-hero--line-height: 2.5rem; /* 40px */
   --text-hero--letter-spacing: -0.02em;
-
-  /* Route-transition content blend + skeleton shimmer sweep. Registered here so Tailwind
-     generates `animate-fade-in` / `animate-shimmer` utilities (Tailwind v4 CSS config —
-     no tailwind.config.js). */
-  /* `backwards`, not `both`: `both` keeps the final keyframe's transform/filter applied
-     forever, which makes this wrapper the containing block for every `position: fixed`
-     descendant (selection bar, sticky action bars) — they'd pin to the content's bottom
-     instead of the viewport's. The end state equals no styling, so nothing is lost. */
-  --animate-fade-in: fade-in 0.35s ease-out backwards;
-  --animate-shimmer: shimmer 1.6s linear infinite;
 }
 
 @keyframes overlay-in {
@@ -426,6 +416,14 @@
      right edge. `translate` only, as above. */
   --animate-drawer-in: drawer-in 220ms var(--ease-out-quint);
   --animate-drawer-out: drawer-out 160ms ease-in forwards;
+  /* Skeleton shimmer sweep (`animate-shimmer`: `ui/skeleton.tsx`, pull-to-refresh) and a
+     content fade-in (`animate-fade-in`, no user today). Here, not in the type-scale
+     `@theme inline` block, for the same reason as above: the reduced-motion override has to
+     reach them (#1472). `fade-in` fills `backwards`, not `both`: `both` would keep the last
+     keyframe's transform/filter applied, making the element the containing block for every
+     `position: fixed` descendant. */
+  --animate-fade-in: fade-in 0.35s ease-out backwards;
+  --animate-shimmer: shimmer 1.6s linear infinite;
 }
 
 @keyframes drawer-in {

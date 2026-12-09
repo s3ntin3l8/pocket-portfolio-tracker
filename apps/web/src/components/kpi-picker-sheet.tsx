@@ -68,7 +68,7 @@ export function KpiPickerSheet({ currentKpis }: KpiPickerSheetProps) {
   const fields = (
     <div className="space-y-3">
       {ALL_KPI_KEYS.map((key) => (
-        <div key={key} className="flex items-center gap-2">
+        <div key={key} className="flex min-h-hit items-center gap-2">
           <Switch id={key} checked={selected.has(key)} onCheckedChange={() => toggle(key)} />
           <Label htmlFor={key}>{t(key as KpiKey)}</Label>
         </div>

@@ -34,11 +34,24 @@ describe("ui primitive animation classes", () => {
 describe("reduced motion", () => {
   // The override only reaches a utility whose token lives in a plain `@theme` block: in
   // `@theme inline` the value is baked into the utility and a `:root` override is a no-op.
-  it("zeroes every overlay token inside a prefers-reduced-motion block", () => {
+  const plain = [...css.matchAll(/@theme \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join("\n");
+  const declared = [...plain.matchAll(/--animate-([\w-]+)\s*:/g)].map((m) => m[1]!);
+
+  it("finds the motion tokens in the plain @theme blocks", () => {
+    expect(declared).toEqual(expect.arrayContaining(["shimmer", "fade-in", "overlay-in"]));
+  });
+
+  it.each(declared)("zeroes --animate-%s inside a prefers-reduced-motion block", (t) => {
     const blocks = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g)];
     const reduced = blocks.map((m) => m[1]).join("\n");
-    for (const t of ["overlay-in", "overlay-out", "pop-in", "pop-out", "page-in", "page-out"]) {
-      expect(reduced).toMatch(new RegExp(`--animate-${t}:\\s*none`));
+    expect(reduced).toMatch(new RegExp(`--animate-${t}:\\s*none`));
+  });
+
+  it("declares no --animate-* token in an @theme inline block", () => {
+    const inline = [...css.matchAll(/@theme inline \{([\s\S]*?)\n\}/g)].map((m) => m[1]);
+    expect(inline.length).toBeGreaterThan(0);
+    for (const block of inline) {
+      expect(block).not.toMatch(/--animate-[\w-]+\s*:/);
     }
   });
 });

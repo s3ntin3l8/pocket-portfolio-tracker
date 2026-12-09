@@ -520,9 +520,9 @@ An alert on a pill is an icon plus words in its accessible name.
   pill, inset 3px so the switch stays 44px. From 760px.
 - **Picker:** below 760px each segmented switch is a native select styled as a pill, so phones
   show their own picker.
-- **On/off switch:** a small track (ink when on) that is always named by its label. It needs a
-  44px target from its row or a wrapping pill label; today only the Savings projection switch
-  has one (see Known deviations).
+- **On/off switch:** a small track (ink when on) that is always named by its label. The drawn
+  track stays 20×36px; the `Switch` primitive itself carries a 44×44px target (`touch-target`),
+  and `ToggleRow` is at least 44px tall so that target stays inside its row.
 - **Field:** a pill on the surface with an inset `line-strong` outline, 16px text on phones (no
   zoom on focus); invalid is a 2px loss-red inset outline with the error text under the field.
 - All switches, pickers, search fields and buttons share the 44px height.
@@ -664,10 +664,10 @@ overlay slides in from the right, a phone page rises 8px, route changes cross-fa
 animation is a `--animate-*` token in a plain `@theme` block (never `@theme inline`, which would
 bake the value into the utility out of the reduced-motion override's reach), overlay enter and
 exit are keyed on Radix `data-[state=…]` in the `ui/` primitives, and under
-`prefers-reduced-motion` every token is `none` and view transitions are instant. Two legacy
-tokens, `--animate-fade-in` and `--animate-shimmer`, still sit in `@theme inline` (see Known
-deviations).
-`test/motion-tokens.test.ts` checks that each `animate-*` class there resolves to a token.
+`prefers-reduced-motion` every token is `none` (the skeleton shimmer included) and view
+transitions are instant. `test/motion-tokens.test.ts` checks that each `animate-*` class there
+resolves to a token, that the reduced-motion blocks zero every token, and that no `--animate-*`
+token sits in `@theme inline`.
 
 ## Do's and Don'ts
 
@@ -706,11 +706,6 @@ deviations).
 Places where the shipped code does not yet follow this file. Each is a bug in the code, not an
 exception to the rule; remove the entry when it is fixed.
 
-- **Switch hit area** (#1471): the on/off `Switch` is a 20×36px track; `ToggleRow` and Admin's
-  market-data rows do not give it a 44px target.
-- **Reduced motion** (#1472): `--animate-fade-in` and `--animate-shimmer` are declared in
-  `@theme inline`, so the reduced-motion override does not reach them and the skeleton shimmer
-  keeps running.
 - **Loss red for status:** Admin (attention strip, jobs, the "encryption off" key icon), the
   jump-pill and Settings' Admin-pill alert icons and the Activity anomaly badge use the loss red
   for attention; Settings, Accounts, the reports and the FX-missing banner draw the same marks
