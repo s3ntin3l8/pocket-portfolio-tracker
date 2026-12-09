@@ -300,7 +300,7 @@
       },
       {
         "name": "The Loss Red Exception Rule",
-        "body": "The loss red has one job outside money: danger. It fills the `destructive` button, used for the confirm step of a delete and for a one-click irreversible action (clearing a stored credential, revoking a token), and it colours error text and an invalid field's outline. It is never used for status, attention or decoration: a warning, an alert icon (on a pill too), the FX-missing banner, \"needs attention\" marks, a failed job or connection test and the Activity \"needs review\" badge are ink, and the icon, shape and wording carry them. The failure toast's icon follows the toast, not this exception: it is ink.",
+        "body": "The loss red has one job outside money: danger. It fills the `destructive` button, used for the confirm step of a delete and for a one-click irreversible action (clearing a stored credential, revoking a token), and it colours error text and an invalid field's outline. A button or menu row that only starts a delete or a disconnect (it opens the confirm step) is neutral: an outline or ghost button, or a plain menu row, with its icon and label, never red text or a red tint. It is never used for status, attention or decoration: a warning, an alert icon (on a pill too), the FX-missing banner, \"needs attention\" marks, a failed job or connection test and the Activity \"needs review\" badge are ink, and the icon, shape and wording carry them. The failure toast's icon follows the toast, not this exception: it is ink.",
         "section": "colors"
       },
       {

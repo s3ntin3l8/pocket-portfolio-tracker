@@ -45,10 +45,15 @@ export function useImportSelection(
     [visibleItems, selected],
   );
 
+  // Counted over every item, not just the visible ones: the bulk delete sends every selected
+  // id, so a confirmed import hidden by "Show completed" after it was selected still needs the
+  // confirm step.
   const selectedConfirmedTx = useMemo(
     () =>
-      selectedItems.filter((i) => i.status === "confirmed").reduce((sum, i) => sum + i.count, 0),
-    [selectedItems],
+      allItems
+        .filter((i) => selected.has(i.id) && i.status === "confirmed")
+        .reduce((sum, i) => sum + i.count, 0),
+    [allItems, selected],
   );
 
   function exitSelection() {

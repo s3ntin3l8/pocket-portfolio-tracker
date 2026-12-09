@@ -132,7 +132,7 @@ export function CaSheetContent({
                 </div>
               ) : (
                 <Button
-                  variant="destructive"
+                  variant="outline"
                   className="w-full"
                   onClick={() => onConfirmDeleteChange(true)}
                 >

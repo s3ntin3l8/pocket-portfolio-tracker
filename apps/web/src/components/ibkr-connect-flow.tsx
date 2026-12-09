@@ -168,7 +168,8 @@ export function IbkrConnectFlow({
               {
                 key: "disconnect",
                 label: t("disconnect"),
-                destructive: true,
+                icon: Unplug,
+                separated: true,
                 onSelect: () => setConfirmingDisconnect(true),
               },
             ]}

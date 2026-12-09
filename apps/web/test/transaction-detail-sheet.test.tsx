@@ -281,6 +281,18 @@ describe("TransactionDetailSheet", () => {
     expect(screen.getByRole("button", { name: messages.Manage.delete.label })).toBeInTheDocument();
   });
 
+  it("keeps the Delete starter neutral (icon + label); only the confirm step is red", () => {
+    renderSheet();
+    const del = screen.getByRole("button", { name: messages.Manage.delete.label });
+    expect(del.className).not.toMatch(/destructive/);
+    expect(del.querySelector("svg.lucide-trash-2")).not.toBeNull();
+    expect(del).toHaveTextContent(messages.Manage.delete.label);
+    fireEvent.click(del);
+    expect(screen.getByRole("button", { name: messages.Manage.delete.confirm })).toHaveClass(
+      "bg-destructive-fill",
+    );
+  });
+
   it("#1392: wraps the footer row instead of letting two one-line labels overflow a phone", () => {
     // jsdom has no layout: the classes are the contract. The row wraps, each button grows from its
     // one-line label width (so a wrapped button takes the full row) and keeps the 44px pill.

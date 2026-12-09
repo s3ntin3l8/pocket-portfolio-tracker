@@ -129,10 +129,7 @@ function RowMenu({
           </DropdownMenuItem>
         )}
         {!you && (
-          <DropdownMenuItem
-            onSelect={pick("delete")}
-            className={cn(item, "border-t border-line text-destructive focus:text-destructive")}
-          >
+          <DropdownMenuItem onSelect={pick("delete")} className={cn(item, "border-t border-line")}>
             <Trash2 aria-hidden />
             {ta("deleteUser")}
           </DropdownMenuItem>

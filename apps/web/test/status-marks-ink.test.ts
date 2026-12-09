@@ -74,6 +74,23 @@ describe("status and error marks are ink", () => {
     }
   });
 
+  it("a button or menu row never paints itself red; only the destructive variant does", () => {
+    // A control that only starts a delete is neutral (outline or ghost, icon + label); the red
+    // fill belongs to the confirm step and comes from `variant="destructive"`, never a class.
+    const tag = /<(?:Button|DropdownMenuItem)\b(?:[^>]|=>)*>/g;
+    const offenders: string[] = [];
+    for (const f of files) {
+      if (f.startsWith("components/ui/")) continue;
+      const code = read(f);
+      for (const t of code.match(tag) ?? []) {
+        if (COLOURED.test(t) || RAW_RED.test(t)) offenders.push(`${f}: ${t}`);
+      }
+      // The broker card's ⋯ menu builds its row classes away from the tag.
+      if (/focus:text-destructive/.test(code)) offenders.push(`${f}: focus:text-destructive`);
+    }
+    expect(offenders).toEqual([]);
+  });
+
   it("the raw loss red is only an invalid field's outline", () => {
     const allowed = new Set([
       "components/ui/input.tsx",

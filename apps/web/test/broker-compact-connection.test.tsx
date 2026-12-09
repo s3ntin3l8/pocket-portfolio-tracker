@@ -105,9 +105,15 @@ describe("TrConnectFlow compact", () => {
   it("asks before disconnecting, then disconnects", async () => {
     const { client } = renderTr(TR_CONNECTED);
     openMenu();
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Disconnect" }));
+    // The menu row only starts the disconnect: neutral, with an icon beside its label.
+    const row = await screen.findByRole("menuitem", { name: "Disconnect" });
+    expect(row.className).not.toMatch(/destructive/);
+    expect(row.querySelector("svg.lucide-unplug")).not.toBeNull();
+    fireEvent.click(row);
     expect(client.disconnectTr).not.toHaveBeenCalled();
-    fireEvent.click(await screen.findByRole("button", { name: "Disconnect" }));
+    const confirm = await screen.findByRole("button", { name: "Disconnect" });
+    expect(confirm).toHaveClass("bg-destructive-fill");
+    fireEvent.click(confirm);
     await waitFor(() => expect(client.disconnectTr).toHaveBeenCalled());
   });
 

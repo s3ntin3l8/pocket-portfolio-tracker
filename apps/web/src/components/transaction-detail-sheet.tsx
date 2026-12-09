@@ -404,10 +404,8 @@ export function TransactionDetailSheet({
               </Button>
             )}
             <Button
-              className={cn(
-                FOOTER_BUTTON,
-                "border-none bg-destructive/15 text-destructive-strong hover:bg-destructive/20",
-              )}
+              variant="outline"
+              className={cn(FOOTER_BUTTON, "border-border bg-card hover:bg-secondary")}
               aria-label={td("label")}
               onClick={() => setConfirmingDelete(true)}
             >

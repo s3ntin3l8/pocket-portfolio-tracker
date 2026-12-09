@@ -97,7 +97,7 @@ export function SelectionBar({
               {tb("merge")}
             </Button>
           )}
-          <Button size="sm" variant="destructive" onClick={onRequestDelete} disabled={busy}>
+          <Button size="sm" variant="outline" onClick={onRequestDelete} disabled={busy}>
             <Trash2 className="size-3.5" />
             {tb("delete")}
           </Button>

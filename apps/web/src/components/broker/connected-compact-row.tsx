@@ -3,6 +3,7 @@
 import { TEXT_HIT_AREA } from "@/lib/a11y";
 import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { MoreHorizontal, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,10 @@ export type CompactMenuItem = {
   key: string;
   label: string;
   onSelect: () => void;
-  destructive?: boolean;
+  /** Shown before the label; the row that ends the connection carries one. */
+  icon?: LucideIcon;
+  /** Sets the row apart with a rule above it. Never red: only the confirm step is. */
+  separated?: boolean;
 };
 
 /**
@@ -68,8 +72,9 @@ export function ConnectedCompactRow({
                 <DropdownMenuItem
                   key={item.key}
                   onSelect={item.onSelect}
-                  className={item.destructive ? "text-destructive focus:text-destructive" : ""}
+                  className={item.separated ? "border-t border-line" : ""}
                 >
+                  {item.icon && <item.icon aria-hidden />}
                   {item.label}
                 </DropdownMenuItem>
               ))}

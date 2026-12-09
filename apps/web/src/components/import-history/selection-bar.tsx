@@ -58,7 +58,14 @@ export function SelectionBar({
       </Button>
     </span>
   ) : selected.size > 0 ? (
-    <Button size="sm" variant="destructive" disabled={bulkBusy} onClick={onBulkDelete}>
+    // Neutral while it only opens the confirm step (the selection holds booked
+    // transactions); red when this click deletes at once (drafts and discarded only).
+    <Button
+      size="sm"
+      variant={selectedConfirmedTx > 0 ? "outline" : "destructive"}
+      disabled={bulkBusy}
+      onClick={onBulkDelete}
+    >
       {bulkBusy ? <Spinner size="xs" /> : <Trash2 className="size-3.5" />}
       {t("deleteSelected")}
     </Button>
