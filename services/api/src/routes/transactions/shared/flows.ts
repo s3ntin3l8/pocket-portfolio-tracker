@@ -9,6 +9,7 @@ import {
   cashFlow,
   boundaryFlowPoints,
   transferFlowPoints,
+  isFinancingLeg,
   partitionConvertible,
   toDateKey,
   type FxAt,
@@ -44,6 +45,8 @@ import {
  * this file to delegate wholesale to that walk would silently drop realized gains and
  * dividend income from XIRR/`totalReturnPct`. Only the transfer valuation is shared;
  * see `boundaryFlowPoints`'s doc comment in `@portfolio/core` for the full rationale.
+ * A financed purchase's financing legs (`isFinancingLeg`) are cash-valued here and in the
+ * walk alike (`−cashFlow`), so both count only the investor's own money (docs/loans.md).
  */
 /**
  * Drop every row of the instruments the value side couldn't value for lack of an FX rate
@@ -71,6 +74,12 @@ export function excludeFxMissingInstruments<T extends { instrumentId?: string | 
  */
 export interface KindedCashFlowPoint extends CashFlowPoint {
   kind?: string | null;
+  /**
+   * A financed purchase's financing leg (drawdown, repayment, loan fee leg; docs/loans.md). Its
+   * amount is already netted into the contributed total, so `totalReturnPct` never counts it as
+   * money received (a drawdown is borrowed, not returned). XIRR takes it like any flow.
+   */
+  financing?: boolean;
 }
 
 export async function boundaryFlows(
@@ -172,6 +181,10 @@ export function boundaryFlowsAt(
   const isInvestmentFlow = (t: CoreTransaction): boolean => {
     if (isTransferType(t.type) || isLegacyTransferBonus(t)) return false; // valued below
     if (t.type === "sell" || t.type === "dividend" || t.type === "coupon") return true;
+    // A financed purchase contributes own money only (docs/loans.md, #1459): the drawdown
+    // comes in against the full-price buy, repayments (principal + margin) and loan fee legs
+    // go out — the same rows and amounts as the contribution walk (`walkOutsideDays`).
+    if (isFinancingLeg(t)) return true;
     if (isAcquisitionType(t.type)) return t.kind !== "saveback";
     return false;
   };
@@ -179,6 +192,7 @@ export function boundaryFlowsAt(
     amount: Number(convert(cashFlow(t).toString(), t.currency, target, fxAt(t.executedAt))),
     date: t.executedAt,
     kind: t.kind ?? null,
+    ...(isFinancingLeg(t) ? { financing: true } : {}),
   }));
   const transferValued = transferFlowPoints(
     txns,

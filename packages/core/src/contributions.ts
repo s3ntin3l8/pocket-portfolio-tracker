@@ -1,6 +1,7 @@
 import { Decimal } from "decimal.js";
 import { D } from "./decimal.js";
 import { isAcquisitionType, isTransferType } from "./categorization.js";
+import { cashFlow } from "./cash.js";
 import { convert, type FxRateFn } from "./networth.js";
 import { toDateKey } from "./date-utils.js";
 import { applyShareCorporateAction } from "./holdings.js";
@@ -35,7 +36,10 @@ export interface ContributionInput {
    *   invested capital — externally-funded acquisitions (`buy`/`savings_plan`, and
    *   `transfer_in` share transfers) at cost, minus sells at average cost. Income
    *   (dividend/coupon/interest) and broker-credited reinvestment (`saveback`,
-   *   bonus shares) are return, never contribution.
+   *   bonus shares) are return, never contribution. A financed purchase contributes the
+   *   investor's own money only: every financing leg ({@link isFinancingLeg}) counts at its
+   *   cash amount, so the drawdown nets the buy down to the down payment and each repayment
+   *   (principal + margin) counts when paid (docs/loans.md).
    */
   boundary?: "inside" | "outside";
   /**
@@ -116,6 +120,28 @@ function isExternalAcquisition(tx: CoreTransaction): boolean {
   // dividends) — only a legacy transfer_in-tagged row is contributed capital.
   if (tx.type === "bonus") return tx.kind === "transfer_in";
   return false;
+}
+
+/**
+ * Whether a row is a leg of a financed purchase that moves money between the investor and the
+ * loan: the drawdown, a repayment (principal + margin), or a loan's own `fee` leg (admin fee, or a
+ * negative one for a discount). A repayment counts whether or not it is linked to a loan, the same
+ * as `liabilityBalances` reduces the liability for every one (docs/loans.md).
+ */
+export function isFinancingLeg(tx: Pick<CoreTransaction, "type" | "loanId">): boolean {
+  if (tx.type === "loan_drawdown" || tx.type === "loan_repayment") return true;
+  return tx.type === "fee" && tx.loanId != null;
+}
+
+/**
+ * The investor's own money a financing leg moves into a cash-OUTSIDE boundary (signed: the
+ * drawdown is borrowed money, so it is negative and nets the financed buy down to the down
+ * payment; a repayment's principal + margin and a loan fee leg are positive). Its cash amount
+ * `−cashFlow`, the same figure the XIRR flow list takes (`flows.ts`), so value − contribution =
+ * the asset's gain − the financing costs paid (docs/loans.md).
+ */
+function financingContribution(tx: CoreTransaction, fx: FxRateFn, display: string): Decimal {
+  return D(convert(cashFlow(tx).neg().toString(), tx.currency, display, fx));
 }
 
 /**
@@ -385,6 +411,21 @@ function walkOutsideDays(
 
   for (const tx of sorted) {
     advanceCorporateActions(tx.executedAt);
+    if (isFinancingLeg(tx)) {
+      // A financed purchase contributes the investor's own money only (docs/loans.md, #1459):
+      // the buy above counts in full, the drawdown nets it down to the down payment, and each
+      // repayment (principal + margin) and loan fee leg counts when paid — mirroring the
+      // outstanding principal the value side nets out (`liabilityBalances`). Booked as a
+      // signed `inflow`, so `totalContributed` is own money and `totalWithdrawn` stays sells.
+      const fx = fxAt(tx.executedAt);
+      const key = dayKey(tx.executedAt);
+      const m = months.get(key) ?? { inflow: D(0), outflow: D(0) };
+      const amount = financingContribution(tx, fx, display);
+      m.inflow = m.inflow.add(amount);
+      points.push({ date: tx.executedAt, amount: amount.neg(), isTransfer: false });
+      months.set(key, m);
+      continue;
+    }
     if (!tx.instrumentId) continue;
     if (skippedInstruments.has(tx.instrumentId)) continue;
     const fx = fxAt(tx.executedAt);

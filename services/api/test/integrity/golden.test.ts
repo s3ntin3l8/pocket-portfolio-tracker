@@ -40,6 +40,7 @@ import { multiBase, multiBaseExpected } from "./ledgers/multi-base.js";
 import { fxCarry, fxCarryExpected, fxStale, fxStaleExpected } from "./ledgers/fx-carry.js";
 import { fees, feesExpected } from "./ledgers/fees.js";
 import { years, yearsExpected } from "./ledgers/years.js";
+import { financedPurchase, financedPurchaseExpected } from "./ledgers/financed-purchase.js";
 
 // Golden ledgers: fixed-date scenarios, hand-derived expectations (see ledger.ts). The clock is
 // frozen at each ledger's `asOf` (Date only, so PGlite/Fastify timers keep running) because route
@@ -493,6 +494,102 @@ describe("mixed-boundary", () => {
     expect(nw.gain.boundary).toBe(boundary);
     expectGain(nw.gain, figures, "gain[all]");
     expectDecimal(nw.netWorth, figures.value, "netWorth", ROUNDING);
+  });
+});
+
+/**
+ * Net present value of hand-listed flows plus a terminal value at `asOf`, on XIRR's own
+ * convention (365-day years from the first flow), so a rate the API reports can be checked
+ * against the hand-derived flow list rather than pasted from a run.
+ */
+function npv(
+  flows: { date: string; amount: number }[],
+  terminal: number,
+  asOf: string,
+  rate: number,
+): number {
+  const year = 1000 * 60 * 60 * 24 * 365;
+  const all = [...flows, { date: asOf, amount: terminal }];
+  const t0 = new Date(all[0]!.date).getTime();
+  return all.reduce(
+    (s, f) => s + f.amount / Math.pow(1 + rate, (new Date(f.date).getTime() - t0) / year),
+    0,
+  );
+}
+
+describe("financed-purchase: a cicilan contributes the investor's own money only (#1459)", () => {
+  let l: LoadedLedger;
+  const e = financedPurchaseExpected;
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(financedPurchase.asOf) });
+    l = await loadLedger(app, sign, financedPurchase);
+  }, 60_000);
+
+  it("cash outside: value nets the outstanding principal, contribution is down payment + installments", async () => {
+    const { boundary, ...figures } = e.gold.gain;
+    const s = await get(l, `/portfolios/${l.portfolioIds.gold}/summary`);
+    expect(s.gain.boundary).toBe(boundary);
+    expectGain(s.gain, figures, "gain[gold]");
+    // value − contribution = the gold's gain − the financing costs paid: 1,000,000 − 350,000.
+    expectDecimal(
+      new Decimal(s.gain.value).minus(s.gain.netContributed).toString(),
+      "650000",
+      "value − netContributed",
+    );
+  });
+
+  it("cash outside: the Savings figures, per month, and the total return net of financing", async () => {
+    const c = await get(l, `/portfolios/${l.portfolioIds.gold}/contributions`);
+    expectDecimal(c.netContributed, e.gold.gain.netContributed, "netContributed");
+    expectDecimal(c.totalContributed, e.gold.totalContributed, "totalContributed");
+    expectDecimal(c.totalWithdrawn, e.gold.totalWithdrawn, "totalWithdrawn");
+    expect(c.series.map((m: { month: string }) => m.month)).toEqual(
+      e.gold.series.map((m) => m.month),
+    );
+    e.gold.series.forEach((m, i) =>
+      expectDecimal(c.series[i].contributed, m.contributed, `series[${m.month}]`),
+    );
+    expect(c.totalReturnPct).toBeCloseTo(e.gold.totalReturnPct, 12);
+  });
+
+  it("cash outside: XIRR is the root of the hand-listed own-money flows", async () => {
+    const c = await get(l, `/portfolios/${l.portfolioIds.gold}/contributions`);
+    const p = await get(l, `/portfolios/${l.portfolioIds.gold}/performance`);
+    for (const [label, rate] of [
+      ["contributions", c.xirr],
+      ["performance", p.xirr],
+    ] as const) {
+      expect(rate, label).toEqual(expect.any(Number));
+      // A gain after financing costs: a positive rate.
+      expect(rate, label).toBeGreaterThan(0);
+      expect(
+        Math.abs(npv(e.gold.flows, e.gold.terminal, financedPurchase.asOf, rate)),
+        label,
+      ).toBeLessThan(1);
+    }
+  });
+
+  it("cash inside: unchanged — value nets cash and the liability, contribution is the deposit", async () => {
+    const { boundary, ...figures } = e.savings.gain;
+    const s = await get(l, `/portfolios/${l.portfolioIds.savings}/summary`);
+    expect(s.gain.boundary).toBe(boundary);
+    expectGain(s.gain, figures, "gain[savings]");
+    expectDecimal(s.cash.IDR, e.savings.cash, "cash");
+    expectDecimal(s.totalLiabilities, e.savings.liabilities, "liabilities");
+    const c = await get(l, `/portfolios/${l.portfolioIds.savings}/contributions`);
+    expectDecimal(c.netContributed, e.savings.gain.netContributed, "netContributed");
+    expect(
+      Math.abs(npv(e.savings.flows, e.savings.terminal, financedPurchase.asOf, c.xirr)),
+    ).toBeLessThan(1);
+  });
+
+  it("the aggregate sums the two same-boundary pairs", async () => {
+    const { boundary, ...figures } = e.all;
+    const nw = await get(l, "/networth");
+    expect(nw.gain.boundary).toBe(boundary);
+    expectGain(nw.gain, figures, "gain[all]");
+    const c = await get(l, "/networth/contributions");
+    expectDecimal(c.netContributed, e.all.netContributed, "networth/contributions");
   });
 });
 

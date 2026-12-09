@@ -111,6 +111,7 @@ export {
   mergeContributionStats,
   boundaryFlowPoints,
   transferFlowPoints,
+  isFinancingLeg,
   type ContributionInput,
   type ContributionStats,
   type BoundaryFlowPoint,

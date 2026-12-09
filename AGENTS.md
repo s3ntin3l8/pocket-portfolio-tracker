@@ -171,7 +171,12 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   securities only, cash excluded from net worth. Never mix boundaries (cash in the value but
   not the contribution, or vice versa) — that manufactures phantom gains. Income (dividends/
   interest/coupons, `saveback`, bonus shares) is return, never contribution; `transfer_in` is
-  contributed capital at its carried cost basis. Lives in `packages/core/src/contributions.ts`'s
+  contributed capital at its carried cost basis. A financed purchase (cicilan) contributes the
+  investor's own money only — the down payment on the contract date and each installment when
+  paid — while the value nets the outstanding principal, so value − contribution is the asset's
+  gain minus the financing costs paid. Cash-outside, every financing leg (`isFinancingLeg`)
+  counts at its cash amount (drawdown subtracts, repayment principal + margin and loan fee legs
+  add); cash-inside nothing changes (`docs/loans.md`, #1459). Lives in `packages/core/src/contributions.ts`'s
   `walkInsideDays`/`walkOutsideDays` (the shared boundary walk) + `summarizePortfolio`.
   `boundaryFlowPoints` (that walk's per-transaction projection) and `transferFlowPoints` (just
   its transfer-sourced points) are exported for XIRR-style consumers — see the next bullet.

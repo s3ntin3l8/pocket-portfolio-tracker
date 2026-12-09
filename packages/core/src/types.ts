@@ -21,8 +21,9 @@ export type TransactionType =
   // renders with its own "Bonus" label.
   | "bonus_cash"
   // Financing legs (e.g. Pegadaian/Galeri24 gold cicilan). Source of truth for the
-  // outstanding-liability balance; deliberately excluded from XIRR/contributions
-  // (which whitelist deposit/withdrawal), so booking a loan is not a capital flow.
+  // outstanding-liability balance. Cash inside the boundary they are never a contribution;
+  // cash outside they count at their cash amount, so only the investor's own money is
+  // contributed (`isFinancingLeg`, docs/loans.md).
   | "loan_drawdown"
   | "loan_repayment"
   // Depot-to-depot securities transfers (Depotübertrag). Cash-neutral — shares move
