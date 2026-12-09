@@ -583,6 +583,18 @@ describe("financed-purchase: a cicilan contributes the investor's own money only
     ).toBeLessThan(1);
   });
 
+  it("cash outside, exited: a sale takes the financing costs out with the shares", async () => {
+    const x = e.exited;
+    const s = await get(l, `/portfolios/${l.portfolioIds.exited}/summary`);
+    expectDecimal(s.gain.value, x.value, "value", ROUNDING);
+    expectDecimal(s.gain.netContributed, x.netContributed, "netContributed", ROUNDING);
+    expectDecimal(s.gain.realized, x.realized, "realized", ROUNDING);
+    const c = await get(l, `/portfolios/${l.portfolioIds.exited}/contributions`);
+    expectDecimal(c.totalContributed, x.totalContributed, "totalContributed");
+    expectDecimal(c.totalWithdrawn, x.totalWithdrawn, "totalWithdrawn", ROUNDING);
+    expect(c.totalReturnPct).toBeCloseTo(x.totalReturnPct, 12);
+  });
+
   it("the aggregate sums the two same-boundary pairs", async () => {
     const { boundary, ...figures } = e.all;
     const nw = await get(l, "/networth");

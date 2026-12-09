@@ -134,6 +134,68 @@ describe("contributionStats — a financed purchase, cash OUTSIDE", () => {
     expect(liabilityBalances(txns)).toEqual({ IDR: "0" });
   });
 
+  it("a sale draws the financing costs out of the pool with the shares", () => {
+    // Pay off on 2025-10-01 (remaining 4,000 + a 30 fee), then sell. Pool cost: 10,000 + admin 50
+    // − discount 20 + margin 200 + fee 30 = 10,260 for 10 g.
+    const paidOff = [
+      ...contract(),
+      tx({
+        type: "loan_repayment",
+        price: "4000",
+        fees: "30",
+        loanId: "L",
+        executedAt: at("2025-10-01"),
+      }),
+    ];
+    const sell = (qty: string, d: string) =>
+      tx({ instrumentId: "gold", type: "sell", quantity: qty, price: "1200", executedAt: at(d) });
+    // Contributed: 4,030 + 1,100 + 1,100 + 4,030 = 10,260.
+    // Half sold: 5 × 10,260 / 10 = 5,130 out → 5,130 still contributed, the open half's cost.
+    const half = contributionStats({
+      txns: [...paidOff, sell("5", "2025-10-10")],
+      displayCurrency: "IDR",
+      fx: same,
+      boundary: "outside",
+    });
+    expect(half.totalContributed).toBe("10260");
+    expect(half.totalWithdrawn).toBe("5130");
+    expect(half.netContributed).toBe("5130");
+    // All sold: 10,260 out → nothing left contributed, the same as an unfinanced exit.
+    const all = contributionStats({
+      txns: [...paidOff, sell("10", "2025-10-10")],
+      displayCurrency: "IDR",
+      fx: same,
+      boundary: "outside",
+    });
+    expect(all.totalWithdrawn).toBe("10260");
+    expect(all.netContributed).toBe("0");
+  });
+
+  it("a financing leg booked ahead of its buy at the same instant still joins the pool", () => {
+    // Fee leg first, then the buy and a full sale: 10,000 + 50 in, 10,050 out.
+    const txns = [
+      tx({ type: "fee", price: "50", loanId: "L", executedAt: at("2025-07-01") }),
+      tx({
+        instrumentId: "gold",
+        type: "buy",
+        quantity: "10",
+        price: "1000",
+        loanId: "L",
+        executedAt: at("2025-07-01"),
+      }),
+      tx({
+        instrumentId: "gold",
+        type: "sell",
+        quantity: "10",
+        price: "1000",
+        executedAt: at("2025-08-01"),
+      }),
+    ];
+    const s = contributionStats({ txns, displayCurrency: "IDR", fx: same, boundary: "outside" });
+    expect(s.totalWithdrawn).toBe("10050");
+    expect(s.netContributed).toBe("0");
+  });
+
   it("boundaryFlowPoints carries the same own-money flows, at each row's date", () => {
     expect(boundaryFlowPoints(contract(), "outside", "IDR", same)).toEqual([
       { amount: -10000, date: at("2025-07-01") },

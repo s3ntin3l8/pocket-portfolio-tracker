@@ -37,6 +37,11 @@ changes: the contribution stays deposits − withdrawals, the money for the down
 installments crossed the boundary when it was deposited, and the margin and fees leave the value
 through the cash balance.
 
+- **Selling the financed asset** (cash outside) takes its financing costs out with the shares: the
+  margin and loan fees paid sit in that instrument's average-cost pool next to the purchase price
+  (cost, not quantity), so a sale's cost-of-sold carries them out pro rata, as it does a buy's order
+  fee. A full exit leaves nothing contributed, the same as an unfinanced one. Cash inside they never
+  enter the pool: they left the value through cash and were never contributed.
 - **A skipped installment** books no repayment: nothing is contributed and its principal stays in
   the liabilities. Restoring it books it again, and it contributes on that date.
 - **An early payoff** is one repayment: the remaining principal plus the optional fee contribute on

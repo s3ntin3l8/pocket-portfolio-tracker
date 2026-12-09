@@ -28,8 +28,19 @@ import type { Ledger } from "../ledger.js";
 //   value − contributed = 650,000 = the same gain − financing as cash outside
 //   XIRR flows: 2025-06-20 −8,000,000; terminal +8,650,000 at asOf.
 //
+// CASH OUTSIDE, EXITED ("exited"): the same contract and installments, then an early payoff on
+// 2025-10-05 (the remaining 3,000,000 + a 30,000 fee) and a sale of all 10 g @ 1,100,000 on
+// 2025-10-10 (11,000,000).
+//   contributed  = 10,000,000 − 6,000,000 + 50,000 + 3 × 1,100,000 + 3,030,000 = 10,380,000
+//   withdrawn    = cost of the sold shares: purchase 10,000,000 + financing costs carried in the
+//                  pool (50,000 + 3 × 100,000 + 30,000 = 380,000) = 10,380,000
+//   net contributed 0, value 0 (no holding, no debt) — the same as an unfinanced exit; realized
+//   10 × 1,100,000 − 10,000,000 = 1,000,000 (purchase-price cost basis).
+//   totalReturnPct = (0 + 11,000,000 received − 10,380,000) / 10,380,000 = 620,000 / 10,380,000
+//                  = the gold's 1,000,000 gain − 380,000 financing, over own money.
+//
 // AGGREGATE (/networth, boundary "mixed"): value 16,650,000; netContributed 15,350,000;
-//   costOfOpen 20,000,000; unrealized 2,000,000.
+//   costOfOpen 20,000,000; unrealized 2,000,000 (the exited depot adds 0 to each).
 const T = (iso: string) => `${iso}T10:00:00.000Z`;
 
 function contract(portfolio: string, instrument: string, loan: string) {
@@ -82,6 +93,7 @@ export const financedPurchase: Ledger = {
   portfolios: {
     gold: { name: "Gold depot", baseCurrency: "IDR", cashCounted: false },
     savings: { name: "Gold savings", baseCurrency: "IDR", cashCounted: true },
+    exited: { name: "Sold gold", baseCurrency: "IDR", cashCounted: false },
   },
   instruments: {
     g1: {
@@ -100,10 +112,19 @@ export const financedPurchase: Ledger = {
       name: "Gold 10g (inside)",
       price: "1100000",
     },
+    g3: {
+      symbol: "FP-G3",
+      market: "GALERI24",
+      assetClass: "gold",
+      currency: "IDR",
+      name: "Gold 10g (sold)",
+      price: "1100000",
+    },
   },
   loans: {
     lo: { portfolio: "gold", instrument: "g1", ...loanTerms },
     li: { portfolio: "savings", instrument: "g2", ...loanTerms },
+    lx: { portfolio: "exited", instrument: "g3", ...loanTerms },
   },
   transactions: [
     {
@@ -115,6 +136,25 @@ export const financedPurchase: Ledger = {
     },
     ...contract("gold", "g1", "lo"),
     ...contract("savings", "g2", "li"),
+    ...contract("exited", "g3", "lx"),
+    {
+      portfolio: "exited",
+      type: "loan_repayment",
+      price: "3000000",
+      fees: "30000",
+      currency: "IDR",
+      loan: "lx",
+      at: T("2025-10-05"),
+    },
+    {
+      portfolio: "exited",
+      type: "sell",
+      instrument: "g3",
+      quantity: "10",
+      price: "1100000",
+      currency: "IDR",
+      at: T("2025-10-10"),
+    },
   ],
 };
 
@@ -161,6 +201,14 @@ export const financedPurchaseExpected = {
     liabilities: "3000000",
     flows: [{ date: T("2025-06-20"), amount: -8000000 }],
     terminal: 8650000,
+  },
+  exited: {
+    value: "0",
+    netContributed: "0",
+    realized: "1000000",
+    totalContributed: "10380000",
+    totalWithdrawn: "10380000",
+    totalReturnPct: 620000 / 10380000,
   },
   all: {
     boundary: "mixed",

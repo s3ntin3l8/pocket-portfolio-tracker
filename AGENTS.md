@@ -176,7 +176,8 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   paid — while the value nets the outstanding principal, so value − contribution is the asset's
   gain minus the financing costs paid. Cash-outside, every financing leg (`isFinancingLeg`)
   counts at its cash amount (drawdown subtracts, repayment principal + margin and loan fee legs
-  add); cash-inside nothing changes (`docs/loans.md`, #1459). Lives in `packages/core/src/contributions.ts`'s
+  add, and the financing costs join the instrument's pool cost so a sale carries them out);
+  cash-inside nothing changes (`docs/loans.md`, #1459). Lives in `packages/core/src/contributions.ts`'s
   `walkInsideDays`/`walkOutsideDays` (the shared boundary walk) + `summarizePortfolio`.
   `boundaryFlowPoints` (that walk's per-transaction projection) and `transferFlowPoints` (just
   its transfer-sourced points) are exported for XIRR-style consumers — see the next bullet.

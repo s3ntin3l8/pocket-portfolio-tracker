@@ -2,6 +2,7 @@ import { Decimal } from "decimal.js";
 import { D } from "./decimal.js";
 import { isAcquisitionType, isTransferType } from "./categorization.js";
 import { cashFlow } from "./cash.js";
+import { financingCost } from "./loans.js";
 import { convert, type FxRateFn } from "./networth.js";
 import { toDateKey } from "./date-utils.js";
 import { applyShareCorporateAction } from "./holdings.js";
@@ -321,6 +322,33 @@ function transferOutCarriedCosts(
 }
 
 /**
+ * Add a financing leg's cost ({@link financingCost}: a repayment's margin, a loan fee leg) to the
+ * pool cost of the instrument its loan financed, leaving the quantity alone. Only in the
+ * cash-outside walk: inside the boundary financing costs leave the value through cash and are
+ * never contributed, so they don't belong in the carried cost of shares leaving. A leg whose loan
+ * financed no instrument, or whose currency isn't the pool's, adds nothing.
+ */
+function addFinancingToPool(
+  pool: Map<string, PoolPosition>,
+  tx: CoreTransaction,
+  loanInstrument: Map<string, string>,
+  skippedInstruments: Set<string>,
+): void {
+  const cost = financingCost(tx);
+  if (cost === null || cost.isZero()) return;
+  const id = loanInstrument.get(tx.loanId!);
+  if (!id || skippedInstruments.has(id)) return;
+  let p = pool.get(id);
+  if (!p) {
+    // A leg sorted ahead of its buy (same instant): open the position at zero quantity.
+    p = { qty: D(0), cost: D(0), costCurrency: tx.currency };
+    pool.set(id, p);
+  }
+  if (p.costCurrency !== tx.currency) return;
+  p.cost = p.cost.add(cost);
+}
+
+/**
  * Walks the INSIDE-boundary rules (net external cash) once, producing both the
  * day-bucketed view {@link insideDays} needs and the per-transaction point view
  * {@link boundaryFlowPoints} needs — same amounts, same inclusion rules, two shapes.
@@ -408,6 +436,13 @@ function walkOutsideDays(
   // Splits/bonus issues rescale pool quantities on their ex-date (audit B9) — without
   // this a sale after a 10:1 split drew cost at the pre-split per-share average.
   const advanceCorporateActions = corporateActionCursor(pool, corporateActions);
+  // The instrument each loan financed (its buy leg carries both ids), so a leg's financing
+  // cost joins that instrument's pool — same mapping as `financingByInstrument`.
+  const loanInstrument = new Map<string, string>();
+  for (const tx of sorted) {
+    if (tx.loanId != null && tx.instrumentId != null)
+      loanInstrument.set(tx.loanId, tx.instrumentId);
+  }
 
   for (const tx of sorted) {
     advanceCorporateActions(tx.executedAt);
@@ -424,6 +459,11 @@ function walkOutsideDays(
       m.inflow = m.inflow.add(amount);
       points.push({ date: tx.executedAt, amount: amount.neg(), isTransfer: false });
       months.set(key, m);
+      // The financing cost (margin, admin fee, discount) is capital still deployed in the
+      // financed position — like an order fee in a buy's gross cost — so it joins that
+      // instrument's pool cost (not its quantity) and a sell draws it out pro rata with the
+      // shares. Without this an exited position left the costs in net contributed for good.
+      addFinancingToPool(pool, tx, loanInstrument, skippedInstruments);
       continue;
     }
     if (!tx.instrumentId) continue;
