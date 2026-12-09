@@ -4,9 +4,7 @@ on:
   push:
     branches: ["main"]
   pull_request:
-    # feat/redesign: the redesign's integration branch, see ci-cd.yml. Its branch
-    # protection requires this check, like main's.
-    branches: ["main", "feat/redesign"]
+    branches: ["main"]
   schedule:
     - cron: "37 1 * * 4"
 

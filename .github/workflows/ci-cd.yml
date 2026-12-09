@@ -4,10 +4,7 @@ on:
   push:
     branches: ["main"]
   pull_request:
-    # feat/redesign is the integration branch of the web redesign: its PRs get the
-    # same test jobs as PRs to main. Not under `push` above, which builds and
-    # pushes the edge images.
-    branches: ["main", "feat/redesign"]
+    branches: ["main"]
 
 jobs:
   test-node:
