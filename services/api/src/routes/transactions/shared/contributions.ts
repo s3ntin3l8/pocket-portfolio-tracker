@@ -48,6 +48,9 @@ export function enrichContributions(
   // the pairs cancel naturally.
   const SWAP_KINDS = new Set(["merger", "reinvestment"]);
   const positiveFlows = flows.reduce((s, f) => {
+    // A financing leg is already netted into `gross` (own money only, docs/loans.md): the
+    // drawdown is borrowed money, never money received.
+    if (f.financing) return s;
     const amt = new Decimal(f.amount);
     if (f.kind && SWAP_KINDS.has(f.kind)) return s.plus(amt);
     return amt.gt(0) ? s.plus(amt) : s;
