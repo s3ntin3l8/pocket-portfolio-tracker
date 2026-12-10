@@ -22,6 +22,11 @@ import {
   isValidAttachment,
   prepareAttachments,
 } from "../services/chat/attachments.js";
+import {
+  PROPOSE_TOOL,
+  loadDraftSummaries,
+  proposedImportId,
+} from "../services/chat/draft-summary.js";
 import { runChat, type ChatEvent } from "../services/chat/loop.js";
 import type { AttachmentSupport, ChatAttachment, ChatMessage } from "../services/chat/types.js";
 
@@ -166,7 +171,8 @@ function systemPrompt(
  * user opted in (`assistantSaveHistory`); then only the text of each completed turn is.
  *
  * Events: `status` {provider,local}, `thinking` {text} (a progress note, Claude only), `tool_call`,
- * `tool_result`, `delta` {text}, `message` {text}
+ * `tool_result` {id,name,ok,draft?} (`draft`: the card for a successful `propose_transactions`,
+ * built from the stored import), `delta` {text}, `message` {text}
  * (one per model turn), `conversation` {id,saved} (history on), `error` {error,status?}, `done`
  * {rounds}. Failures are short
  * codes; upstream bodies never reach the client.
@@ -365,6 +371,8 @@ export async function assistantRoute(app: FastifyInstance) {
         // With history on, `done` is held back until the turn has been stored, so the client
         // learns the conversation id before the stream ends.
         const answer: string[] = [];
+        // Drafts proposed this turn (ids only), stored with the answer so a replay can redraw them.
+        const draftImportIds: string[] = [];
         let done: ChatEvent | null = null;
         await runChat({
           provider,
@@ -379,8 +387,21 @@ export async function assistantRoute(app: FastifyInstance) {
           tools: createTools(client, { write: canWrite }),
           signal: abort.signal,
           log: request.log,
+          // The card is read back from the stored import, owner-scoped: only drafts this caller
+          // just created (propose is offered to write-scoped credentials only).
+          resultDetail: async (name, output) => {
+            const importId = name === PROPOSE_TOOL ? proposedImportId(output) : null;
+            if (!importId) return null;
+            const draft = (await loadDraftSummaries(app.db, request.userId, [importId])).get(
+              importId,
+            );
+            return draft ? { draft } : null;
+          },
           emit: (e: ChatEvent) => {
             if (e.type === "message") answer.push(e.text);
+            if (e.type === "tool_result" && e.draft && !draftImportIds.includes(e.draft.importId)) {
+              draftImportIds.push(e.draft.importId);
+            }
             if (e.type === "done" && persist) {
               done = e;
               return;
@@ -403,6 +424,7 @@ export async function assistantRoute(app: FastifyInstance) {
                 scope: body.data.scope,
                 user: userText,
                 assistant: text,
+                draftImportIds,
               });
               if (turn) send("conversation", { id: turn.id, saved: turn.saved });
             } catch (err) {

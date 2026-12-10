@@ -1,5 +1,14 @@
 /** In-app assistant (chat): wire types and the Server-Sent Events reader. See docs/assistant.md. */
 
+import type { AssistantDraftSummary, AssistantStoredDraft } from "@portfolio/schema";
+
+export type {
+  AssistantDraftItem,
+  AssistantDraftStatus,
+  AssistantDraftSummary,
+  AssistantStoredDraft,
+} from "@portfolio/schema";
+
 export interface AssistantStatus {
   available: boolean;
   /** Provider id (`claude`, `openrouter`, `ollama`, `openai-compatible`, …), or null when chat is unavailable. */
@@ -55,7 +64,16 @@ export interface AssistantConversation {
   title: string;
   scope: string | null;
   updatedAt: string;
-  messages: AssistantChatMessage[];
+  messages: AssistantStoredMessage[];
+}
+
+/**
+ * A replayed message. An assistant message whose turn proposed drafts carries `drafts`, rebuilt
+ * from the imports as they are now: `status` is `draft` | `confirmed` | `discarded`, or
+ * `deleted` when the import no longer exists.
+ */
+export interface AssistantStoredMessage extends AssistantChatMessage {
+  drafts?: AssistantStoredDraft[];
 }
 
 export interface AssistantChatMessage {
@@ -88,7 +106,14 @@ export interface AssistantChatRequest {
 export type AssistantEvent =
   | { type: "status"; provider: string; local: boolean }
   | { type: "tool_call"; id: string; name: string; input: unknown }
-  | { type: "tool_result"; id: string; name: string; ok: boolean }
+  | {
+      type: "tool_result";
+      id: string;
+      name: string;
+      ok: boolean;
+      /** Only after a successful `propose_transactions`: the draft card (≤ 10 items). */
+      draft?: AssistantDraftSummary;
+    }
   | { type: "thinking"; text: string }
   | { type: "delta"; text: string }
   | { type: "message"; text: string }

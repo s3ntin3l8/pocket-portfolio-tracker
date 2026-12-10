@@ -3033,8 +3033,13 @@ export {
   type AssistantChatRequestMessage,
   type AssistantConversation,
   type AssistantConversationSummary,
+  type AssistantDraftItem,
+  type AssistantDraftStatus,
+  type AssistantDraftSummary,
   type AssistantEvent,
   type AssistantStatus,
+  type AssistantStoredDraft,
+  type AssistantStoredMessage,
 } from "./assistant.js";
 import {
   parseAssistantStream,
