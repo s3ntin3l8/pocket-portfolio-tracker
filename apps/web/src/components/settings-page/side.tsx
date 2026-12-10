@@ -100,15 +100,18 @@ export function SignOutIconButton() {
   );
 }
 
-/** Monogram, login name and email, with Sign out. */
+/** Monogram, login name and email, with Sign out (unless `signOut` is off). */
 export function Identity({
   name,
   email,
   className,
+  signOut = true,
 }: {
   name: string | null;
   email: string;
   className?: string;
+  /** Off where the page has its own Sign out row (the phone menu). */
+  signOut?: boolean;
 }) {
   return (
     <div className={cn("flex min-w-0 items-center gap-3", className)}>
@@ -122,7 +125,7 @@ export function Identity({
         <p className="truncate text-body font-medium">{name || email}</p>
         <p className="truncate text-body-sm text-muted-foreground">{email}</p>
       </div>
-      <SignOutIconButton />
+      {signOut && <SignOutIconButton />}
     </div>
   );
 }

@@ -55,8 +55,8 @@ const SCOPELESS = ["/accounts"];
  * is a heading and the depot is the choice.
  *
  * One overlay tree for every width (a breakpoint must never swap it): a Radix dialog that is a
- * full-width sheet dropping from the top over a scrim on phones, and a popover anchored under the
- * button, without a scrim, from 760px.
+ * full-width sheet dropping from the top over a scrim on phones (rows in the body size), and a
+ * popover anchored under the button, without a scrim, from 760px.
  *
  * The URL is the source of truth: selecting an item pushes `?scope=` (a history entry, so
  * back/forward restores the previous scope) and also writes the `pf` cookie, which remains the
@@ -199,7 +199,7 @@ export function PortfolioSwitcher({
   const allSelected = !effectiveSelectedId && !effectiveHolderId;
 
   const row =
-    "flex min-h-hit w-full min-w-0 cursor-pointer items-center gap-3 rounded-tile px-3 text-left text-body-sm transition-colors hover:bg-row-hover focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring";
+    "flex min-h-hit w-full min-w-0 cursor-pointer items-center gap-3 rounded-tile px-3 text-left text-body-sm transition-colors max-tab:text-body hover:bg-row-hover focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring";
   const tick = (on: boolean) => (
     <Check aria-hidden className={cn("ml-auto size-4 shrink-0", on ? "visible" : "invisible")} />
   );
@@ -302,7 +302,7 @@ export function PortfolioSwitcher({
                       {tick(holder.id === effectiveHolderId)}
                     </button>
                   ) : (
-                    <p className="flex min-h-10 items-center gap-3 px-3 text-body-sm font-medium text-muted-foreground">
+                    <p className="flex min-h-10 items-center gap-3 px-3 text-body-sm font-medium text-muted-foreground max-tab:min-h-hit max-tab:text-body">
                       <Users aria-hidden className="size-5 shrink-0" />
                       <span className="min-w-0 truncate">{holder.name}</span>
                     </p>

@@ -1,13 +1,15 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { MenuTile, SettingsMenu } from "@/components/settings-frame/settings-menu";
+import { LogOut } from "lucide-react";
+import { MenuAction, MenuTile, SettingsMenu } from "@/components/settings-frame/settings-menu";
 import { useThemeMode } from "@/lib/use-theme-mode";
+import { signOutAndClearCaches } from "@/components/sign-out-button";
 import { ACCOUNTS_HREF, Identity, useDataCheckStatus } from "@/components/settings-page/side";
 
 /**
- * The phone menu at `/settings` (below 760px): the login, Accounts, Admin (admins only), then the
- * four sections as glanceable boxes in a 2 × 2 grid, and the version line.
+ * The phone menu at `/settings` (below 760px): the login, Accounts, the four sections as
+ * glanceable boxes in a 2 × 2 grid, Admin (admins only), Sign out and the version line.
  */
 export function SettingsPhoneMenu({
   identity,
@@ -43,7 +45,7 @@ export function SettingsPhoneMenu({
     <div className="grid gap-3">
       {identity && (
         <div className="rounded-box bg-card p-3.5 text-card-foreground">
-          <Identity name={identity.name} email={identity.email} />
+          <Identity name={identity.name} email={identity.email} signOut={false} />
         </div>
       )}
       <SettingsMenu label={t("title")}>
@@ -63,23 +65,6 @@ export function SettingsPhoneMenu({
             status={accounts.counts}
           />
         )}
-        {server &&
-          (server.alert && server.line ? (
-            <MenuTile
-              href="/admin"
-              title={t("adminLink")}
-              value={tp("serverTitle")}
-              status={server.line}
-              alert
-            />
-          ) : (
-            <MenuTile
-              href="/admin"
-              title={t("adminLink")}
-              value={tp("serverTitle")}
-              status={server.line ?? undefined}
-            />
-          ))}
         <div className="grid grid-cols-2 gap-3">
           <MenuTile href="/settings/preferences" title={t("preferences")} value={preferences} />
           <MenuTile href="/settings/investing" title={t("navInvesting")} value={values.investing} />
@@ -104,8 +89,30 @@ export function SettingsPhoneMenu({
             />
           )}
         </div>
+        {server &&
+          (server.alert && server.line ? (
+            <MenuTile
+              href="/admin"
+              title={t("adminLink")}
+              value={tp("serverTitle")}
+              status={server.line}
+              alert
+            />
+          ) : (
+            <MenuTile
+              href="/admin"
+              title={t("adminLink")}
+              value={tp("serverTitle")}
+              status={server.line ?? undefined}
+            />
+          ))}
       </SettingsMenu>
-      <div className="text-center text-body-sm text-muted-foreground">{version}</div>
+      <MenuAction icon={<LogOut aria-hidden />} onClick={() => void signOutAndClearCaches()}>
+        {t("signOut")}
+      </MenuAction>
+      <div className="text-center text-body-sm text-muted-foreground [&>a]:inline-flex [&>a]:min-h-hit [&>a]:items-center [&>a]:px-3">
+        {version}
+      </div>
     </div>
   );
 }

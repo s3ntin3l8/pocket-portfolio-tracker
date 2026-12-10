@@ -143,6 +143,3 @@ const BAR_TIERS: readonly { link: string; trigger: string }[] = [
 export function barTier(index: number): { link: string; trigger: string } {
   return BAR_TIERS[Math.min(index, BAR_TIERS.length - 1)];
 }
-
-/** How many destinations the phone bottom bar shows; the rest are under its "More". */
-export const PHONE_TABS = 4;

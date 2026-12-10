@@ -42,7 +42,7 @@ export function AnomalyBadge({ count, className }: { count: number; className?: 
 }
 
 /** A destination as a menu row: a scope-keeping link, marked current on its own pages. */
-export function MenuDestination({
+function MenuDestination({
   item,
   active,
   className,
@@ -64,10 +64,10 @@ export function MenuDestination({
 }
 
 /**
- * The account rows every "More" menu ends with: sign out (clearing the per-user caches,
+ * The account rows the top bar's "More" menu ends with: sign out (clearing the per-user caches,
  * same as the Settings card) and the running version, linked to its release notes.
  */
-export function AccountMenuRows() {
+function AccountMenuRows() {
   const t = useTranslations("Nav");
   return (
     <>

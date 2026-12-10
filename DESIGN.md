@@ -614,18 +614,21 @@ One toast for every save (`useSaveToast`), on the shared toaster, bottom centre.
   search, the assistant button, add and theme. It never wraps: the destinations fold into a
   "More" menu by the bar's own width, not the window's (a docked assistant narrows the bar), and
   from a 1200px window without the dock all of them fit. More also holds sign-out and the
-  version, so it is always present. The scope picker is the one item that truncates.
-- **Phone:** bottom bar of icon plus label: four destinations, the central add button, then
-  More holding the remaining destinations, sign-out and the version. The current destination
-  is ink and heavier, the others muted.
-- **Current destination:** marked `aria-current="page"`; when it is folded into More, the More
-  trigger carries the marker instead.
+  version, so it is always present. The scope picker is the one item that truncates. On phones
+  its sheet rows are in the body size.
+- **Phone:** bottom bar of icon plus label: the five destinations around the central add
+  button, each a plain link; Settings carries a gear. The current destination is ink and
+  heavier, the others muted. Admin, sign-out and the version are on the Settings page; Settings
+  is the current tab on the Admin pages too.
+- **Current destination:** marked `aria-current="page"`; on the top bar, when it is folded into
+  More, the More trigger carries the marker instead.
 - **Menu rows** (More, dropdowns) keep the 44px height.
 
 ### Menu tile (phones)
 
 A whole-box link on the surface: a label-style title, a value line, an optional status line
-(with an ink alert icon when it needs attention; the status words say why) and a chevron.
+(with an ink alert icon when it needs attention; the status words say why) and a chevron. An
+action in the same list (Sign out) is a box with one centred icon and label, no chevron.
 
 ### Holdings map
 

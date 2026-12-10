@@ -193,7 +193,7 @@ export function AppShell({
                 {/* The assistant's desktop dock mounts here, beside the page column. */}
                 <AssistantSlot />
 
-                <BottomNav anomalyCount={anomalyCount} isAdmin={isAdmin} />
+                <BottomNav anomalyCount={anomalyCount} />
               </div>
             </PageCommandsProvider>
           </AssistantProvider>

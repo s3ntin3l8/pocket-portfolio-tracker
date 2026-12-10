@@ -5,6 +5,8 @@ import type { IntegrityReport } from "@portfolio/api-client";
 import messages from "../messages/en.json";
 
 const refresh = vi.fn();
+const signOut = vi.fn();
+vi.mock("@/components/sign-out-button", () => ({ signOutAndClearCaches: () => signOut() }));
 const updateMe = vi.fn(async (_body: unknown) => ({}));
 const done = vi.fn();
 const saved = vi.fn();
@@ -109,6 +111,7 @@ beforeEach(() => {
   updateMe.mockClear();
   done.mockClear();
   saved.mockClear();
+  signOut.mockClear();
 });
 
 describe("SettingsView", () => {
@@ -318,6 +321,32 @@ describe("SettingsPhoneMenu", () => {
     );
     // No Server tile for a non-admin.
     expect(screen.queryByText(P.serverTitle)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: S.signOut }));
+    expect(signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("ends with the sections, Admin, Sign out and the version, in that order", () => {
+    wrap(
+      <SettingsPhoneMenu
+        identity={{ name: "Sample Investor", email: "investor@example.com" }}
+        accounts={{ counts: "1 person · 1 depot", attention: null }}
+        server={{ line: "No failed jobs", alert: false }}
+        values={values}
+        version={<a href="https://example.com">v1</a>}
+      />,
+    );
+    const order = [
+      screen.getByRole("link", { name: /Maintenance/ }),
+      screen.getByRole("link", { name: /Admin/ }),
+      screen.getByRole("button", { name: S.signOut }),
+      screen.getByRole("link", { name: "v1" }),
+    ];
+    for (let i = 1; i < order.length; i++) {
+      expect(order[i - 1]!.compareDocumentPosition(order[i]!)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    }
+    expect(screen.getByRole("link", { name: /Admin/ })).toHaveAttribute("href", "/admin");
   });
 
   it("adds the Server tile for admins and the failed checks to Maintenance", () => {

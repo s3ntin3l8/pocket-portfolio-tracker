@@ -9,8 +9,6 @@ vi.mock("@/i18n/navigation", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/i18n/navigation")>()),
   usePathname: () => mockPathname,
 }));
-const signOut = vi.fn();
-vi.mock("@/components/sign-out-button", () => ({ signOutAndClearCaches: () => signOut() }));
 
 import { BottomNav } from "../src/components/bottom-nav";
 import { ShellAddProvider, useRegisterShellAdd } from "../src/components/shell-add";
@@ -21,7 +19,7 @@ function Opener({ onOpen }: { onOpen: () => void }) {
 }
 
 function renderNav(
-  props?: { anomalyCount?: number; isAdmin?: boolean },
+  props?: { anomalyCount?: number },
   { locale = "en", onOpen }: { locale?: "en" | "id"; onOpen?: () => void } = {},
 ) {
   return render(
@@ -35,15 +33,14 @@ function renderNav(
 }
 
 const nav = () => screen.getByRole("navigation", { name: messages.A11y.primaryNav });
-const moreTrigger = () => within(nav()).getByRole("button", { name: messages.Nav.more });
+const settingsTab = () => within(nav()).getByRole("link", { name: messages.Nav.settings });
 
 describe("BottomNav", () => {
   beforeEach(() => {
     mockPathname = "/holdings";
-    signOut.mockClear();
   });
 
-  it("shows four destinations around a centre add button, then More", () => {
+  it("shows the five destinations as links around a centre add button", () => {
     renderNav();
     const cells = within(nav())
       .getAllByRole("listitem")
@@ -54,7 +51,7 @@ describe("BottomNav", () => {
       messages.Manage.addTransaction,
       "Reports",
       "Insights",
-      "More",
+      "Settings",
     ]);
   });
 
@@ -77,50 +74,26 @@ describe("BottomNav", () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
-  it("puts Settings, sign-out and the version under More", () => {
-    mockPathname = "/settings/tokens";
+  it("links Settings straight to its page, with no menu", () => {
     renderNav();
-    expect(moreTrigger().className).toContain("text-foreground");
-    // Settings lives only under More on phones, so More is the bar's current entry.
-    expect(moreTrigger()).toHaveAttribute("aria-current", "page");
-    fireEvent.keyDown(moreTrigger(), { key: "Enter" });
-    const menu = screen.getByRole("menu");
-    expect(within(menu).getByRole("menuitem", { name: "Settings" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    expect(within(menu).queryByRole("menuitem", { name: "Admin" })).toBeNull();
-    expect(within(menu).getByText(/^v/)).toBeInTheDocument();
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Sign out" }));
-    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(settingsTab()).toHaveAttribute("href", expect.stringContaining("/settings"));
+    expect(settingsTab()).not.toHaveAttribute("aria-current");
+    expect(settingsTab()).not.toHaveAttribute("aria-haspopup");
   });
 
-  it("leaves More unmarked when the current destination is a tab", () => {
-    mockPathname = "/insights";
-    renderNav({ isAdmin: true });
-    expect(moreTrigger()).not.toHaveAttribute("aria-current");
-    expect(within(nav()).getByRole("link", { name: "Insights" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-  });
-
-  it("marks More current on an admin page", () => {
-    mockPathname = "/admin/ai";
-    renderNav({ isAdmin: true });
-    expect(moreTrigger()).toHaveAttribute("aria-current", "page");
-  });
-
-  it("adds Admin under More for an admin", () => {
-    renderNav({ isAdmin: true });
-    fireEvent.keyDown(moreTrigger(), { key: "Enter" });
-    expect(screen.getByRole("menuitem", { name: "Admin" })).toHaveAttribute("href", "/admin");
-  });
+  it.each(["/settings", "/settings/preferences", "/admin", "/admin/ai"])(
+    "marks Settings current on %s",
+    (pathname) => {
+      mockPathname = pathname;
+      renderNav();
+      expect(settingsTab()).toHaveAttribute("aria-current", "page");
+    },
+  );
 
   it("uses the Indonesian labels", () => {
     renderNav(undefined, { locale: "id" });
     const idNav = screen.getByRole("navigation", { name: idMessages.A11y.primaryNav });
-    for (const label of ["Kepemilikan", "Aktivitas", "Laporan", "Wawasan", "Lainnya"]) {
+    for (const label of ["Kepemilikan", "Aktivitas", "Laporan", "Wawasan", "Pengaturan"]) {
       expect(within(idNav).getByText(label)).toBeInTheDocument();
     }
   });

@@ -3,7 +3,6 @@ import {
   navActiveKey,
   MAIN_NAV,
   ADMIN_NAV,
-  PHONE_TABS,
   barTier,
   frameNavItems,
 } from "../src/components/nav-items";
@@ -107,14 +106,5 @@ describe("barTier (top bar overflow into More)", () => {
 
   it("clamps an index past the table to the last tier", () => {
     expect(barTier(42)).toEqual(barTier(5));
-  });
-
-  it("keeps four tabs on the phone, the rest under More", () => {
-    expect(PHONE_TABS).toBe(4);
-    expect(
-      frameNavItems(false)
-        .slice(PHONE_TABS)
-        .map((n) => n.key),
-    ).toEqual(["settings"]);
   });
 });

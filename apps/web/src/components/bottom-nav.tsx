@@ -1,22 +1,16 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Ellipsis, Plus } from "lucide-react";
+import { Plus, Settings } from "lucide-react";
 import { usePathname } from "@/i18n/navigation";
 import { ScopeLink } from "@/components/scope-link";
 import { cn } from "@/lib/utils";
-import { PHONE_TABS, frameNavItems, navActiveKey, type NavItem } from "@/components/nav-items";
+import { MAIN_NAV, navActiveKey, type NavItem } from "@/components/nav-items";
 import { LinkPendingSignal } from "@/components/nav-progress";
 import { useAnyFullScreenOverlayOpen } from "@/components/full-screen-overlay";
 import { useOpenShellAdd } from "@/components/shell-add";
 import { preloadAddMenuBodies } from "@/components/add-transaction-menu/lazy-bodies";
-import { AccountMenuRows, AnomalyBadge, MenuDestination } from "@/components/frame-nav";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { AnomalyBadge } from "@/components/frame-nav";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
 
@@ -29,7 +23,8 @@ const CELL = cn(
 
 function Tab({ item, active, badge }: { item: NavItem; active: boolean; badge: number | null }) {
   const t = useTranslations("Nav");
-  const Icon = item.icon;
+  // A gear on the phone tab; the nav model's own icon stays for the desktop menus.
+  const Icon = item.key === "settings" ? Settings : item.icon;
   return (
     <li className="flex min-w-0 flex-auto">
       <ScopeLink
@@ -56,28 +51,19 @@ function Tab({ item, active, badge }: { item: NavItem; active: boolean; badge: n
 
 /**
  * Phone navigation (below `tab:`, 760px): a fixed bottom bar of icon-plus-label destinations
- * with the add button in the centre (DESIGN.md Navigation). The first four destinations are
- * tabs; Settings (and Admin for an admin) sit under "More" with sign-out and the version.
- * Safe-area aware on every edge; hidden while a full-screen task overlay is open, since
- * you're mid-task and tabbing away isn't a case worth preserving nav access for.
+ * with the add button in the centre (DESIGN.md Navigation). The five destinations are all
+ * tabs; Admin, sign-out and the version live on the Settings page, so Settings stays current
+ * on the Admin pages too. Safe-area aware on every edge; hidden while a full-screen task
+ * overlay is open, since you're mid-task and tabbing away isn't a case worth preserving nav
+ * access for.
  */
-export function BottomNav({
-  anomalyCount = 0,
-  isAdmin = false,
-}: {
-  anomalyCount?: number;
-  isAdmin?: boolean;
-}) {
-  const t = useTranslations("Nav");
+export function BottomNav({ anomalyCount = 0 }: { anomalyCount?: number }) {
   const tA = useTranslations("A11y");
   const tm = useTranslations("Manage");
-  const activeKey = navActiveKey(usePathname());
+  const pageKey = navActiveKey(usePathname());
+  const activeKey = pageKey === "admin" ? "settings" : pageKey;
   const overlayOpen = useAnyFullScreenOverlayOpen();
   const openAdd = useOpenShellAdd();
-  const items = frameNavItems(isAdmin);
-  const tabs = items.slice(0, PHONE_TABS);
-  const more = items.slice(PHONE_TABS);
-  const moreActive = more.some((i) => i.key === activeKey);
   const tab = (item: NavItem) => (
     <Tab
       key={item.key}
@@ -86,7 +72,8 @@ export function BottomNav({
       badge={item.key === "activity" && anomalyCount > 0 ? anomalyCount : null}
     />
   );
-  const half = Math.ceil(tabs.length / 2);
+  // Two destinations left of the add button, three right of it.
+  const half = 2;
 
   return (
     <nav
@@ -98,7 +85,7 @@ export function BottomNav({
       )}
     >
       <ul className="flex items-stretch">
-        {tabs.slice(0, half).map(tab)}
+        {MAIN_NAV.slice(0, half).map(tab)}
         <li className="flex flex-none">
           <button
             type="button"
@@ -113,35 +100,7 @@ export function BottomNav({
             </span>
           </button>
         </li>
-        {tabs.slice(half).map(tab)}
-        {more.length > 0 && (
-          <li className="flex min-w-0 flex-auto">
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                // Settings and Admin live only under More on phones: on their pages More is the
-                // current entry in the bar.
-                aria-current={moreActive ? "page" : undefined}
-                className={cn(
-                  CELL,
-                  "w-full",
-                  moreActive
-                    ? "font-semibold text-foreground"
-                    : "font-medium text-muted-foreground",
-                )}
-              >
-                <Ellipsis className="size-6" strokeWidth={moreActive ? 2 : 1.6} aria-hidden />
-                {t("more")}
-              </DropdownMenuTrigger>
-              <DropdownMenuContent side="top" align="end" className="min-w-[13rem]">
-                {more.map((item) => (
-                  <MenuDestination key={item.key} item={item} active={item.key === activeKey} />
-                ))}
-                <DropdownMenuSeparator />
-                <AccountMenuRows />
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </li>
-        )}
+        {MAIN_NAV.slice(half).map(tab)}
       </ul>
     </nav>
   );

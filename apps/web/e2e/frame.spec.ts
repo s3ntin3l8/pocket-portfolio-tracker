@@ -142,14 +142,15 @@ test("sign-out is reachable from the top bar's More menu", async ({ page }) => {
   }).toPass({ timeout: 20_000 });
 });
 
-test("sign-out and Settings are under More in the phone bottom bar", async ({ page }) => {
+test("the phone Settings tab opens Settings, which ends with sign-out", async ({ page }) => {
   await gotoHoldings(page, "en", 390);
-  const bar = page.locator("nav.fixed");
+  const settings = page.locator("nav.fixed").getByRole("link", { name: "Settings" });
   await expect(async () => {
-    await bar.getByRole("button", { name: MORE.en }).click();
-    await expect(page.getByRole("menuitem", { name: SIGN_OUT.en })).toBeVisible({ timeout: 1000 });
+    await settings.click();
+    await expect(page).toHaveURL(/\/en\/settings/, { timeout: 2000 });
   }).toPass({ timeout: 20_000 });
-  await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
+  await expect(settings).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("button", { name: SIGN_OUT.en })).toBeVisible();
 });
 
 test("the phone add button raises the add sheet over the tab bar", async ({ page }) => {
@@ -262,12 +263,6 @@ test("More lists exactly the destinations the bar is hiding", async ({ page }) =
 test("More carries aria-current when the current destination is folded into it", async ({
   page,
 }) => {
-  // Phone: Settings lives only under More.
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/en/settings");
-  const bar = page.locator("nav.fixed");
-  await expect(bar.getByRole("button", { name: MORE.en })).toHaveAttribute("aria-current", "page");
-
   // Top bar: Insights is folded at 800px and back in the bar at 1440px.
   await page.setViewportSize({ width: 800, height: 900 });
   await page.goto("/en/insights");

@@ -46,14 +46,40 @@ type MenuTileProps = {
     }
 );
 
+/** The box a menu entry is drawn in. */
+const TILE =
+  "min-h-hit rounded-box bg-card p-3.5 text-card-foreground transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring tab:p-[1.125rem]";
+
+/** An action in the phone menu's boxes (not a destination, so no chevron): one centred line. */
+export function MenuAction({
+  icon,
+  onClick,
+  children,
+}: {
+  icon: React.ReactNode;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        TILE,
+        "flex w-full cursor-pointer items-center justify-center gap-2 text-body font-medium [&>svg]:size-5 [&>svg]:shrink-0",
+      )}
+    >
+      {icon}
+      {children}
+    </button>
+  );
+}
+
 export function MenuTile({ href, title, value, status, alert = false, className }: MenuTileProps) {
   return (
     <Link
       href={href}
-      className={cn(
-        "relative grid min-h-hit content-start gap-1 rounded-box bg-card p-3.5 pr-14 text-card-foreground transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring tab:p-[1.125rem] tab:pr-14",
-        className,
-      )}
+      className={cn(TILE, "relative grid content-start gap-1 pr-14 tab:pr-14", className)}
     >
       <h2 className="text-body-sm font-semibold uppercase tracking-label text-muted-foreground">
         {title}
