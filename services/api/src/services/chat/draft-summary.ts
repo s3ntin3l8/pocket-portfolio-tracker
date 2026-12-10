@@ -13,7 +13,7 @@ import type { DB } from "../../db/client.js";
 export const PROPOSE_TOOL = "propose_transactions";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** A draft's own name is model-written text: cut it, like portfolio names in the prompt. */
+/** A draft's own name/ticker is model-written text: cut it, like portfolio names in the prompt. */
 const MAX_NAME_CHARS = 120;
 
 /** The import id a successful `propose_transactions` result names, or null. */
@@ -48,11 +48,12 @@ function item(d: StoredDraft, byIsin: Map<string, Known>, byWkn: Map<string, Kno
   const wkn = str(d.wkn);
   const known = (isin && byIsin.get(isin)) || (wkn && byWkn.get(wkn)) || null;
   const ownName = str(d.name);
+  const ownTicker = str(d.ticker);
   const executedAt = str(d.executedAt) ?? (d.executedAt instanceof Date ? d.executedAt : null);
   return {
     type: str(d.action) ?? "unknown",
     instrumentId: known?.id ?? null,
-    symbol: known?.symbol ?? str(d.ticker),
+    symbol: known?.symbol ?? (ownTicker ? scrubText(ownTicker).slice(0, MAX_NAME_CHARS) : null),
     name: known?.name ?? (ownName ? scrubText(ownName).slice(0, MAX_NAME_CHARS) : null),
     isin,
     // Money is passed through exactly as stored (decimal strings), never recomputed.
