@@ -39,8 +39,11 @@ export async function HubLedger({ currentYear }: { currentYear: number }) {
 }
 
 /** Export CSV (the year ledger), once it has loaded. */
-export async function HubExport({ className }: { className?: string } = {}) {
+export async function HubExport({
+  iconOnly,
+  className,
+}: { iconOnly?: boolean; className?: string } = {}) {
   const years = await yearsReport();
   if (years.status !== "ok" || years.data.years.length === 0) return null;
-  return <OverviewExport ledger={years.data} className={className} />;
+  return <OverviewExport ledger={years.data} iconOnly={iconOnly} className={className} />;
 }

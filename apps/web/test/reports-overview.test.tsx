@@ -388,6 +388,13 @@ describe("Reports overview header", () => {
     expect(screen.getByRole("button", { name: /Export CSV/ })).toBeInTheDocument();
   });
 
+  it("exports it from an icon button with the same name, for the pill row", async () => {
+    wrap(await HubExport({ iconOnly: true }));
+    const button = screen.getByRole("button", { name: "Export CSV" });
+    expect(button).toHaveClass("size-hit");
+    expect(button).toHaveTextContent("");
+  });
+
   it("says nothing when the ledger did not load", async () => {
     data.yearsReport.mockResolvedValue({ status: "unavailable" });
     expect(await HubExport()).toBeNull();

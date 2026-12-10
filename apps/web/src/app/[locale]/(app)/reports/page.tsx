@@ -50,7 +50,7 @@ export default async function ReportsPage({ params }: { params: Promise<{ locale
       title={t("title")}
       actions={
         <Suspense fallback={null}>
-          <HubExport />
+          <HubExport iconOnly />
         </Suspense>
       }
     >

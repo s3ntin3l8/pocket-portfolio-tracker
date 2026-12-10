@@ -7,7 +7,16 @@ import { ledgerCsv } from "@/lib/reports/overview";
 
 /** Overview › Export CSV: the year ledger, one line per year, the API's decimal strings
  *  (STRUCTURE-reports "Exports"), built in the browser from what the page loaded. */
-export function OverviewExport({ ledger, className }: { ledger: YearLedger; className?: string }) {
+export function OverviewExport({
+  ledger,
+  iconOnly,
+  className,
+}: {
+  ledger: YearLedger;
+  /** The pill row's form, as on Holdings and Activity: an icon with its label as name and tip. */
+  iconOnly?: boolean;
+  className?: string;
+}) {
   const t = useTranslations("Reports");
   const csv = ledgerCsv(ledger, {
     headers: t.raw("csv.headers") as string[],
@@ -19,6 +28,7 @@ export function OverviewExport({ ledger, className }: { ledger: YearLedger; clas
       headers={csv.headers}
       rows={csv.rows}
       label={t("export")}
+      iconOnly={iconOnly}
       className={className}
     />
   );

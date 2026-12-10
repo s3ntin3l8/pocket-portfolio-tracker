@@ -13,11 +13,12 @@ test("open a year, close it with Back, follow a line into Costs", async ({ page 
   // The top bar names the page; its <h1> is for screen readers only.
   await expect(page.getByRole("heading", { name: "Reports", level: 1 })).toHaveClass("sr-only");
   const nav = page.getByRole("navigation", { name: "Reports" });
-  // Export sits at the right end of the pill row.
+  // Export sits at the right end of the pill row, as a 44px icon button.
   const exportButton = page.getByRole("button", { name: "Export CSV" });
   await expect(exportButton).toHaveCount(1);
   const navBox = (await nav.boundingBox())!;
   const exportBox = (await exportButton.boundingBox())!;
+  expect([exportBox.width, exportBox.height]).toEqual([44, 44]);
   expect(exportBox.x).toBeGreaterThanOrEqual(navBox.x + navBox.width);
   expect(
     Math.abs(exportBox.y + exportBox.height / 2 - (navBox.y + navBox.height / 2)),

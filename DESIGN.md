@@ -456,7 +456,8 @@ reports leave it in the flow.
 tabs.
 
 - **760px and up:** a row of uppercase pills under the title (on the Reports overview, which has
-  no title row, it comes first and carries the page's Export at its right end). On Settings,
+  no title row, it comes first and carries the page's Export, an icon button, at its right end).
+  On Settings,
   Accounts and Admin
   they are jump links (`JumpPills`): pinned under the top bar on the ground colour, a click marks
   its pill and holds it until the user scrolls by hand, otherwise the section whose top passed
@@ -563,8 +564,9 @@ colours its own values.
 1. **Header:** title, an optional subtitle (a tagline is hidden on phones unless it states
    something), view-state controls (scope, period, cost method, holder: they never save) and
    actions (Export, Upload). Then the report pills from 760px. The overview is the exception:
-   no title or subtitle row, its actions sit at the right end of the pill row, and on phones
-   Export follows the report tiles.
+   no title or subtitle row, its actions sit at the right end of the pill row (Export as an icon
+   button, as on Holdings and Activity), and on phones a labelled full-width Export follows the
+   report tiles.
 2. **Headline strip** (full width): one lead figure in hero size and one to five supporting
    figures. Desktop: one row with a hairline before each figure; 760 to 1199px: the lead on its
    own row; phones: the lead first, the rest two across.
