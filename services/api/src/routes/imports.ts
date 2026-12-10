@@ -19,6 +19,7 @@ import { enqueueRecompute } from "../services/scheduler.js";
 import { registerConfirmImportRoute } from "./imports/confirm.js";
 import { registerParseImportRoutes } from "./imports/parse.js";
 import { registerEnrichRoute } from "./imports/enrich.js";
+import { registerResolveManualRoute } from "./imports/resolve-manual.js";
 import {
   withDerivationCache,
   createStore,
@@ -480,6 +481,9 @@ export async function importsRoute(app: FastifyInstance) {
 
   // Confirm an import: write the (possibly edited) drafts as transactions (./imports/confirm.ts).
   registerConfirmImportRoute(app);
+
+  // Close an assistant draft the user added through the By hand form (./imports/resolve-manual.ts).
+  registerResolveManualRoute(app);
 
   // Enrich existing confirmed transactions + document URL endpoint.
   registerEnrichRoute(app);

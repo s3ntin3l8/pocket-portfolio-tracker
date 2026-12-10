@@ -108,6 +108,30 @@ Error codes: `provider_error` (+ `status`), `provider_unreachable`, `provider_ba
 `too_many_tool_rounds`, `chat_failed`. Before the stream starts: `400 invalid_request`, `401`, `429`,
 `503 chat_not_configured`, `429 assistant_rate_limited`.
 
+**Added by hand.** The card offers **Edit by hand** for a one-transaction draft. After the user saves that
+transaction through the form (`POST /portfolios/:id/transactions`), the client closes the draft with
+`POST /imports/:importId/resolve-manual { transactionId }`, instead of discarding it. It answers
+`{ importId, status: "confirmed", transactionId, portfolioId }`. Nothing is written from the draft: the import
+becomes `confirmed` and the existing transaction is linked to it, so the card reads as added (live and on
+replay), `confirm`, `materialize` and `discard` refuse it with `409 already_confirmed`, and a re-proposal of the
+same content returns the same import as `alreadyConfirmed`. Because of the link, the import behaves like any
+confirmed one: undoing it (`DELETE /imports/:importId`) removes that transaction.
+
+It needs write scope, and is refused with:
+
+| Status and error               | When                                                                                    |
+| ------------------------------ | --------------------------------------------------------------------------------------- |
+| `404 import_not_found`         | not your import                                                                         |
+| `404 transaction_not_found`    | not your transaction                                                                    |
+| `409 already_confirmed`        | the import is already confirmed (also a second call)                                    |
+| `409 not_draft`                | the import was discarded                                                                |
+| `409 not_resolvable_by_hand`   | not an assistant (`ai`) import with exactly one draft                                   |
+| `409 depot_mismatch`           | the draft named a depot and the transaction is in another one                           |
+| `409 transaction_not_linkable` | the transaction was not entered by hand, is not booked, or belongs to an import already |
+
+A client whose call fails should discard the draft (`POST /imports/:importId/discard`), so it cannot be
+confirmed a second time.
+
 ## Caps
 
 |                   |                                                                                                                                                                                                                                                                                                                                              |
