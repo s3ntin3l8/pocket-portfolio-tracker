@@ -3,12 +3,6 @@ import { isTradeType, isTransferType } from "@portfolio/core";
 import { formatMoney as formatMoneyCanonical } from "@/lib/utils";
 import { INCOME_TYPES } from "./constants";
 
-/** `"1,234.5"` → `1234.5`. Undoes `formatGrouped` display formatting; NaN for blank/invalid. */
-export function stripGrouping(v: string | null | undefined): number {
-  if (!v) return NaN;
-  return parseFloat(v.replace(/,/g, ""));
-}
-
 /** A raw (dot-decimal, ungrouped) form value as a Decimal, or null when blank or not a number. */
 export function toDecimal(v: string | null | undefined): Decimal | null {
   const s = (v ?? "").trim();

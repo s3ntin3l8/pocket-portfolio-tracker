@@ -61,6 +61,19 @@ function deferredClient() {
   return { client, calls };
 }
 
+/** Makes the next discard stay on its way until the test settles or fails it. */
+function holdNextDiscard(discardImport: ReturnType<typeof setup>["discardImport"]) {
+  const held = { settle: () => undefined as void, fail: (_err: unknown) => undefined as void };
+  discardImport.mockImplementationOnce(
+    () =>
+      new Promise<undefined>((resolve, reject) => {
+        held.settle = () => resolve(undefined);
+        held.fail = reject;
+      }),
+  );
+  return held;
+}
+
 function setup(client: ImportClient, extra: { onAdded?: (n: number) => void } = {}) {
   const discardImport = vi.fn(async () => undefined);
   const hook = renderHook(() =>
@@ -283,6 +296,127 @@ describe("useImportQueue", () => {
     act(() => result.current.remove(result.current.rows[0]!.id));
     act(() => result.current.remove(result.current.rows[0]!.id));
     expect(discardImport).toHaveBeenCalledWith("shared");
+  });
+
+  it("reads a file again rather than adopt the draft import a removed row of it discarded", async () => {
+    const { client, calls } = deferredClient();
+    const { result, discardImport } = setup(client);
+    const discarding = holdNextDiscard(discardImport);
+    act(() => result.current.addFiles([png("a.png")]));
+    act(() => result.current.addFiles([png("a.png")]));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    await act(async () => calls[0]!.resolve(ok("shared")));
+    // The holder is removed while the second row is still reading: its import is discarded.
+    act(() => result.current.remove(result.current.rows[0]!.id));
+    expect(discardImport).toHaveBeenCalledWith("shared");
+    // The API answered the second row before the discard landed: it waits for the discard.
+    await act(async () => calls[1]!.resolve(ok("shared", { alreadyExists: true })));
+    expect(calls).toHaveLength(2);
+    await act(async () => discarding.settle());
+    await waitFor(() => expect(calls).toHaveLength(3));
+    expect(calls[2]!.force).toBe(false);
+    expect(result.current.rows[0]!.status).toBe("reading");
+    await act(async () => calls[2]!.resolve(ok("fresh")));
+    expect(result.current.rows).toHaveLength(1);
+    expect(result.current.rows[0]).toMatchObject({ status: "drafts" });
+    expect(result.current.rows[0]!.result!.importId).toBe("fresh");
+    expect(discardImport).toHaveBeenCalledTimes(1);
+    // The fresh import belongs to this queue: removing its row discards it.
+    act(() => result.current.remove(result.current.rows[0]!.id));
+    expect(discardImport).toHaveBeenLastCalledWith("fresh");
+  });
+
+  it("reads a file again when the row that answered first is removed before the other answers", async () => {
+    const { client, calls } = deferredClient();
+    const { result, discardImport } = setup(client);
+    act(() => result.current.addFiles([png("a.png"), png("a.png")]));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    // The second row answers first and holds the import; the first is still reading.
+    await act(async () => calls[1]!.resolve(ok("shared")));
+    const [first, second] = result.current.rows;
+    expect(first!.status).toBe("reading");
+    expect(second!.status).toBe("drafts");
+    act(() => result.current.remove(second!.id));
+    expect(discardImport).toHaveBeenCalledWith("shared");
+    await act(async () => calls[0]!.resolve(ok("shared", { alreadyExists: true })));
+    await waitFor(() => expect(calls).toHaveLength(3));
+    expect(calls[2]!.force).toBe(false);
+    await act(async () => calls[2]!.resolve(ok("fresh")));
+    expect(result.current.rows).toEqual([
+      expect.objectContaining({ id: first!.id, status: "drafts" }),
+    ]);
+    expect(result.current.rows[0]!.result!.importId).toBe("fresh");
+    expect(discardImport).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds the import again when its discard failed", async () => {
+    const { client, calls } = deferredClient();
+    const { result, discardImport } = setup(client);
+    const discarding = holdNextDiscard(discardImport);
+    act(() => result.current.addFiles([png("a.png"), png("a.png")]));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    await act(async () => calls[0]!.resolve(ok("shared")));
+    act(() => result.current.remove(result.current.rows[0]!.id));
+    // The second row answers while the discard is still on its way, and the discard fails.
+    await act(async () => calls[1]!.resolve(ok("shared", { alreadyExists: true })));
+    expect(calls).toHaveLength(2);
+    await act(async () => discarding.fail(new Error("offline")));
+    // Read again, and the import is still there: the row holds it.
+    await waitFor(() => expect(calls).toHaveLength(3));
+    await act(async () => calls[2]!.resolve(ok("shared", { alreadyExists: true })));
+    expect(result.current.rows[0]).toMatchObject({ status: "drafts" });
+    expect(result.current.rows[0]!.result!.importId).toBe("shared");
+    // The queue made it, so removing the row that holds it now discards it.
+    act(() => result.current.remove(result.current.rows[0]!.id));
+    expect(discardImport).toHaveBeenCalledTimes(2);
+    expect(discardImport).toHaveBeenLastCalledWith("shared");
+  });
+
+  it("reads a file again for each import of it the queue discarded while it was reading", async () => {
+    const { client, calls } = deferredClient();
+    const { result, discardImport } = setup(client);
+    act(() => result.current.addFiles([png("a.png"), png("a.png"), png("a.png")]));
+    await waitFor(() => expect(calls).toHaveLength(3));
+    const [, b, c] = result.current.rows;
+    await act(async () => calls[0]!.resolve(ok("shared")));
+    act(() => result.current.remove(result.current.rows[0]!.id));
+    // Both other rows answered with it: each reads the file again (calls 3 and 4).
+    await act(async () => calls[1]!.resolve(ok("shared", { alreadyExists: true })));
+    await act(async () => calls[2]!.resolve(ok("shared", { alreadyExists: true })));
+    await waitFor(() => expect(calls).toHaveLength(5));
+    // The third row gets a fresh import first, and is removed while the discard is on its way.
+    await act(async () => calls[4]!.resolve(ok("fresh")));
+    expect(row(result.current.rows, "a.png").id).toBe(b!.id);
+    const discarding = holdNextDiscard(discardImport);
+    act(() => result.current.remove(c!.id));
+    expect(discardImport).toHaveBeenLastCalledWith("fresh");
+    // The second row's re-read was answered with that import: it waits and reads once more.
+    await act(async () => calls[3]!.resolve(ok("fresh", { alreadyExists: true })));
+    expect(calls).toHaveLength(5);
+    await act(async () => discarding.settle());
+    await waitFor(() => expect(calls).toHaveLength(6));
+    await act(async () => calls[5]!.resolve(ok("fresher")));
+    expect(result.current.rows).toEqual([expect.objectContaining({ id: b!.id, status: "drafts" })]);
+    expect(result.current.rows[0]!.result!.importId).toBe("fresher");
+  });
+
+  it("does not read a file again when its row is removed while it waits for a discard", async () => {
+    const { client, calls } = deferredClient();
+    const { result, discardImport } = setup(client);
+    const discarding = holdNextDiscard(discardImport);
+    act(() => result.current.addFiles([png("a.png"), png("a.png")]));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    await act(async () => calls[0]!.resolve(ok("shared")));
+    act(() => result.current.remove(result.current.rows[0]!.id));
+    await act(async () => calls[1]!.resolve(ok("shared", { alreadyExists: true })));
+    act(() => result.current.remove(result.current.rows[0]!.id));
+    await act(async () => discarding.settle());
+    expect(result.current.rows).toHaveLength(0);
+    expect(discardImport).toHaveBeenCalledTimes(1);
+    // Its place in the pool is free again: a full batch starts at once.
+    const files = Array.from({ length: IMPORT_CONCURRENCY }, (_, i) => png(`${i}.png`));
+    act(() => result.current.addFiles(files));
+    await waitFor(() => expect(calls).toHaveLength(2 + IMPORT_CONCURRENCY));
   });
 
   it("never discards an import that existed before the queue, even from its holder", async () => {

@@ -3,22 +3,11 @@ import {
   formatMoney,
   receiptFigures,
   receiptKind,
-  stripGrouping,
   toDecimal,
   toRaw,
   workedOutPrice,
   workedOutTotal,
 } from "../src/components/add-transaction-form/totals";
-
-describe("stripGrouping", () => {
-  it("parses a grouped string back to a number", () => {
-    expect(stripGrouping("1,234.5")).toBe(1234.5);
-  });
-  it("returns NaN for blank input", () => {
-    expect(stripGrouping("")).toBeNaN();
-    expect(stripGrouping(null)).toBeNaN();
-  });
-});
 
 const str = (d: { toFixed: () => string } | null | undefined) => (d ? d.toFixed() : null);
 const line = (f: ReturnType<typeof receiptFigures>, key: string) =>

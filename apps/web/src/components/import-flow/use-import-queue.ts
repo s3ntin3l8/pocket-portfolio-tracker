@@ -110,7 +110,7 @@ export function useImportQueue({
     rowsRef.current = rows;
   }, [rows]);
   const batchId = useRef<string | undefined>(undefined);
-  const pending = useRef<{ id: string; force: boolean }[]>([]);
+  const pending = useRef<{ id: string; force: boolean; retriedFor?: string }[]>([]);
   const running = useRef(0);
   // Rows removed while their parse was still running: the result is discarded on arrival.
   const removed = useRef(new Set<string>());
@@ -120,6 +120,12 @@ export function useImportQueue({
   const holders = useRef(new Map<string, string>());
   // Imports the API said existed before this queue (`alreadyExists`): never discarded here.
   const earlier = useRef(new Set<string>());
+  // Imports a row of this queue has held: never "earlier", even when no row holds them now.
+  const ours = useRef(new Set<string>());
+  // Imports this queue discarded, with the discard request. Another row of the same bytes that
+  // was still reading may come back with one of them (the API answered before the discard
+  // landed): it must not adopt a deleted import.
+  const discarded = useRef(new Map<string, Promise<boolean>>());
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -181,8 +187,20 @@ export function useImportQueue({
   }, []);
 
   const discard = useCallback((importId: string) => {
-    if (earlier.current.has(importId)) return;
-    void opts.current.discardImport?.(importId)?.catch(() => undefined);
+    if (earlier.current.has(importId) || discarded.current.has(importId)) return;
+    const request = opts.current.discardImport?.(importId);
+    if (!request) return;
+    discarded.current.set(
+      importId,
+      request.then(
+        () => true,
+        () => {
+          // Not discarded after all: the import still exists and may be held again.
+          discarded.current.delete(importId);
+          return false;
+        },
+      ),
+    );
   }, []);
 
   // The pool re-arms itself after each parse through this ref (the callback is defined below).
@@ -194,11 +212,29 @@ export function useImportQueue({
       const job = pending.current.shift()!;
       if (removed.current.has(job.id)) continue;
       running.current++;
-      void parse(job.id, job.force).then((next) => {
-        running.current--;
+      void parse(job.id, job.force).then(async (next) => {
         const held = heldImportId(next);
-        // `alreadyExists` for an import a row of this queue holds is that row's own upload.
-        if (held && next.result?.alreadyExists && !holders.current.has(held)) {
+        const gone = held ? discarded.current.get(held) : undefined;
+        if (held && gone && held !== job.retriedFor && !removed.current.has(job.id)) {
+          // The answer points at an import this queue discarded when another row of the same
+          // file was removed: once that discard has landed, read the file again (without force,
+          // which would discard what another surviving row of these bytes holds), so it gets a
+          // live import of its own or the one another row holds now.
+          await gone;
+          running.current--;
+          if (removed.current.has(job.id)) {
+            pumpRef.current();
+            return;
+          }
+          pending.current.unshift({ id: job.id, force: false, retriedFor: held });
+          pumpRef.current();
+          return;
+        }
+        running.current--;
+        // Read again and still answered with it: the API says it exists, so it is held as usual.
+        if (held && held === job.retriedFor) discarded.current.delete(held);
+        // `alreadyExists` for an import a row of this queue holds, or held, is its own upload.
+        if (held && next.result?.alreadyExists && !ours.current.has(held)) {
           earlier.current.add(held);
         }
         if (removed.current.has(job.id)) {
@@ -207,7 +243,10 @@ export function useImportQueue({
         } else if (held && holders.current.has(held) && holders.current.get(held) !== job.id) {
           patch(job.id, { ...next, status: "same" });
         } else {
-          if (held) holders.current.set(held, job.id);
+          if (held) {
+            holders.current.set(held, job.id);
+            ours.current.add(held);
+          }
           patch(job.id, next);
         }
         pumpRef.current();
