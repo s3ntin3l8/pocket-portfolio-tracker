@@ -28,6 +28,7 @@
   "Landing": {
     "heroHeadline": "Every asset,\none clear number.",
     "heroSub": "Stocks, funds, gold and cash across every brokerage — tracked in a single, honest figure.",
+    "mapCash": "Cash",
     "glanceLabel": "Total portfolio value",
     "glanceBasis": "vs cost",
     "connected": "Connected to",

@@ -41,7 +41,11 @@ export function Landing({
   authentikAvailable = true,
   devBypass = false,
   needsSetup = false,
+  brandVisual,
 }: {
+  /** The brand panel's visual, rendered by the server page (the static `LandingMap`), so its
+   *  layout code never ships to the client. Shown from the tablet layout up. */
+  brandVisual?: React.ReactNode;
   initialCurrency?: string;
   localAuthAvailable?: boolean;
   /** Whether AUTHENTIK_ISSUER is actually configured — gates the SSO button (and, via
@@ -130,14 +134,20 @@ export function Landing({
           <BrandLogo />
         </div>
 
-        <div className="relative mt-10 space-y-6 md:mt-auto">
-          <div className="space-y-3">
-            <h1 className="whitespace-pre-line text-[clamp(2rem,3.4vw,3.1rem)] font-light leading-[1.1] tracking-tight">
-              {t("heroHeadline")}
-            </h1>
-            <p className="max-w-md text-white/70">{t("heroSub")}</p>
-          </div>
+        <div className="relative mt-10 space-y-3">
+          <h1 className="whitespace-pre-line text-[clamp(2rem,3.4vw,3.1rem)] font-light leading-[1.1] tracking-tight">
+            {t("heroHeadline")}
+          </h1>
+          <p className="max-w-md text-white/70">{t("heroSub")}</p>
+        </div>
 
+        {/* The product as the visual (DESIGN.md "The landing's brand panel"): a static holdings
+            map in the space between the headline and the card, from the tablet layout up. */}
+        {brandVisual && (
+          <div className="relative mt-8 hidden min-h-40 flex-1 md:block">{brandVisual}</div>
+        )}
+
+        <div className="relative mt-6 md:mt-8">
           {/* portfolio glance card */}
           <div className="max-w-md rounded-box bg-brand-card p-[1.125rem]">
             <div className="text-body-sm font-semibold uppercase tracking-label text-white/60">
@@ -174,7 +184,7 @@ export function Landing({
       </section>
 
       {/* Auth panel */}
-      <section className="flex flex-1 items-center justify-center bg-background p-6 md:p-12">
+      <section className="flex flex-1 items-center justify-center bg-background p-6 md:p-12 dark:bg-card">
         <div className="w-full max-w-sm space-y-6">
           <div className="space-y-2">
             <div className="text-body-sm font-semibold uppercase tracking-label text-muted-foreground">

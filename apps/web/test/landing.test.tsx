@@ -146,6 +146,52 @@ describe("Landing (Pocket split-hero sign-in)", () => {
     expect(screen.queryByRole("button", { name: messages.Landing.signIn })).not.toBeInTheDocument();
   });
 
+  describe("brand panel visual (the static holdings map)", () => {
+    const states: [string, React.ComponentProps<typeof Landing>, string][] = [
+      ["dev bypass", { devBypass: true }, messages.Landing.devEnter],
+      ["Authentik", { authentikAvailable: true }, messages.Landing.sso],
+      ["local email/password", { localAuthAvailable: true }, messages.Landing.signIn],
+      [
+        "first-run setup",
+        { localAuthAvailable: true, needsSetup: true },
+        messages.Landing.setupSubmit,
+      ],
+    ];
+
+    it.each(states)(
+      "sits in the brand panel beside the %s state, which keeps its action",
+      (_, props, action) => {
+        renderLanding({ ...props, brandVisual: <div data-testid="brand-visual" /> });
+
+        const visual = screen.getByTestId("brand-visual");
+        // In the brand panel (with the headline), not in the auth panel (with the form).
+        const panel = visual.closest("section")!;
+        expect(panel).toContainElement(screen.getByRole("heading", { level: 1 }));
+        expect(panel.querySelector("form")).toBeNull();
+        expect(screen.getByText(action)).toBeInTheDocument();
+        expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+      },
+    );
+
+    it("is left out on phones (shown from the tablet layout up)", () => {
+      renderLanding({ brandVisual: <div data-testid="brand-visual" /> });
+      expect(screen.getByTestId("brand-visual").parentElement).toHaveClass("hidden", "md:block");
+    });
+
+    it("renders no wrapper when the page passes no visual", () => {
+      const { container } = renderLanding();
+      expect(container.querySelector(".md\\:block")).toBeNull();
+    });
+  });
+
+  it("shows the one-time notice after a forced re-login, then clears its flag", () => {
+    sessionStorage.setItem("pocket:auth-migrated", "1");
+    renderLanding();
+
+    expect(screen.getByRole("status")).toHaveTextContent(messages.Landing.migrationNotice);
+    expect(sessionStorage.getItem("pocket:auth-migrated")).toBeNull();
+  });
+
   describe("first-run setup (needsSetup)", () => {
     it("renders the admin-account setup form instead of the sign-in form", () => {
       renderLanding({ localAuthAvailable: true, needsSetup: true });

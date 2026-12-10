@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { Landing } from "@/components/landing";
+import { LandingMap } from "@/components/landing-map";
 import { isDevAuthBypass } from "@/lib/dev-auth";
 import { getSessionState } from "@/lib/session-token";
 
@@ -81,6 +82,7 @@ export default async function LandingPage({ params }: { params: Promise<{ locale
       authentikAvailable={authentikAvailable}
       devBypass={devBypass}
       needsSetup={needsSetup}
+      brandVisual={<LandingMap className="h-full w-full" />}
     />
   );
 }

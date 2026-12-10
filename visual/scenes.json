@@ -637,7 +637,7 @@
     {
       "name": "home",
       "path": "/en",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
     },
     {
       "name": "settings",

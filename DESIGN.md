@@ -659,6 +659,25 @@ value; inside a group every position is its own cell, sized by value and shaded 
 - **Cash** is a neutral cell. **Valued at cost** is hatched and neutral.
 - **Motion:** the zoom morphs over about a quarter second and is instant under reduced motion.
 
+### The landing's brand panel
+
+The sign-in page is split: a brand panel (always dark, `bg-brand-panel`, in both themes) and the
+sign-in half. The panel shows the product instead of decoration: logo, headline and sub-line,
+then a static holdings map (`LandingMap`), then the "Total portfolio value" card.
+
+- **The map** is the real map's layout (`layoutMap`, `layoutCells`) over hard-coded synthetic
+  positions: invented generic tickers grouped under the three brokers the card names. It is a
+  server component (no data fetching, no client code), `aria-hidden`, with nothing focusable and
+  no motion. It is computed at one nominal size and drawn in percentages, so it fills the height
+  the panel leaves; gaps, corners and name rows are fixed pixels, and each cell is a size
+  container that shows its ticker (and below it, its share) only when the cell as drawn has room.
+- **Colour:** cells are greyscale steps of the panel (white at 6 to 18%), never a gain or loss
+  shade. The card's signed gain stays the panel's one coloured figure.
+- **Sizes:** the map shows from the tablet layout (`md`) up. On phones the panel stays the
+  compact band above the form, so the form is never pushed below the fold.
+- **Dark theme:** the sign-in half sits on the surface (`card`), not the ground, so the two
+  halves stay apart when the panel and the page are both dark.
+
 ### Depot code
 
 Three small blocks before a depot's name, read left to right: owner, country, depot. Depots of
