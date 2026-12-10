@@ -130,6 +130,7 @@ export function AddTransactionForm({
     currency: form.currency,
     date: form.date,
     wantFx: Boolean(toDecimal(form.price)),
+    wantHeld: form.query.trim() !== "",
   });
 
   const qty = (v: string | Decimal) =>
@@ -334,7 +335,9 @@ export function AddTransactionForm({
         )}
 
         <InstrumentField
-          heldIds={ctx.heldIds}
+          heldIn={ctx.heldIn}
+          portfolioId={portfolioId}
+          depots={portfolios}
           contextLine={contextLine}
           hasInstrument={form.hasInstrument}
           selected={form.selected}

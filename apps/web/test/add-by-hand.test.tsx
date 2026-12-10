@@ -174,6 +174,139 @@ describe("quantity × price = total", () => {
   });
 });
 
+describe("instrument search results", () => {
+  const VWCE: Instrument = {
+    id: "i9",
+    isin: "IE00BK5BQT80",
+    wkn: null,
+    symbol: "VWCE",
+    market: "XETRA",
+    assetClass: "etf",
+    unit: "shares",
+    currency: "EUR",
+    name: "Vanguard FTSE All-World UCITS ETF (USD) Accumulating",
+  };
+  const listing = (market: string, source: string, currency = "EUR") => ({
+    symbol: "VWCE",
+    name: VWCE.name,
+    market,
+    assetClass: "etf",
+    currency,
+    isin: "IE00BK5BQT80",
+    source,
+  });
+
+  it("tells listings apart by market and ISIN, once each", async () => {
+    const client = makeClient({
+      searchInstruments: vi.fn(async () => []),
+      lookupInstruments: vi.fn(async () => [
+        listing("XETRA", "eodhd"),
+        listing("XETRA", "yahoo"),
+        listing("MIL", "yahoo"),
+        listing("AMS", "justetf", "USD"),
+      ]),
+    });
+    render(wrap(<AddTransactionForm client={client} portfolioId="p1" />));
+    fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "vwce" } });
+    const group = await screen.findByRole("group", { name: tb.fromMarketData });
+    const rows = within(group).getAllByRole("button");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      expect.stringMatching(/VWCE Vanguard.*XETRA · IE00BK5BQT80.*EUR$/u),
+      expect.stringMatching(/MIL · IE00BK5BQT80.*EUR$/u),
+      expect.stringMatching(/AMS · IE00BK5BQT80.*USD$/u),
+    ]);
+    // The accessible name carries symbol, name and market.
+    expect(within(group).getByRole("button", { name: /VWCE .*Vanguard.*MIL/u })).toBeVisible();
+  });
+
+  it("lists a match held in another depot under In your depots, naming the depot", async () => {
+    const client = makeClient({
+      searchInstruments: vi.fn(async () => [VWCE]),
+      getSummary: vi.fn(async () => ({ displayCurrency: "EUR", holdings: [] })) as never,
+      getNetWorth: vi.fn(async () => ({
+        byPortfolio: [
+          { portfolioId: "p1", name: "Main", holdings: [] },
+          {
+            portfolioId: "p2",
+            name: "Kids",
+            holdings: [{ instrumentId: "i9", quantity: "3" }],
+          },
+        ],
+      })) as never,
+    });
+    render(
+      wrap(
+        <AddTransactionForm
+          client={client}
+          portfolioId="p1"
+          portfolios={[
+            { id: "p1", name: "Main", brokerage: null, accountHolder: null },
+            { id: "p2", name: "Kids depot", brokerage: null, accountHolder: "Sample Child" },
+          ]}
+          onPortfolioChange={() => {}}
+        />,
+      ),
+    );
+    fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "vwce" } });
+    const held = await screen.findByRole("group", { name: tb.inYourDepots });
+    // The form's own depot list names it; the net worth's name is the fallback.
+    expect(within(held).getByRole("button")).toHaveTextContent(
+      /VWCE.*Kids depot.*XETRA · IE00BK5BQT80.*EUR/u,
+    );
+    // Whose depot it is reaches a screen reader too.
+    expect(
+      within(held).getByRole("button", { name: /Kids depot Sample Child XETRA/u }),
+    ).toBeVisible();
+
+    // Picking clears the search; the next search asks no second time.
+    fireEvent.click(within(held).getByRole("button"));
+    fireEvent.click(screen.getByRole("button", { name: /Change instrument/u }));
+    fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "vw" } });
+    await screen.findByRole("group", { name: tb.inYourDepots });
+    expect(client.getNetWorth).toHaveBeenCalledTimes(1);
+  });
+
+  it("names the current depot first when it and another hold the match", async () => {
+    const client = makeClient({
+      searchInstruments: vi.fn(async () => [VWCE]),
+      getSummary: vi.fn(async () => ({
+        displayCurrency: "EUR",
+        holdings: [{ instrumentId: "i9", quantity: "1" }],
+      })) as never,
+      getNetWorth: vi.fn(async () => ({
+        byPortfolio: [
+          { portfolioId: "p2", name: "Kids", holdings: [{ instrumentId: "i9", quantity: "3" }] },
+          { portfolioId: "p1", name: "Main", holdings: [{ instrumentId: "i9", quantity: "1" }] },
+        ],
+      })) as never,
+    });
+    render(wrap(<AddTransactionForm client={client} portfolioId="p1" />));
+    fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "vwce" } });
+    const held = await screen.findByRole("group", { name: tb.inYourDepots });
+    await waitFor(() =>
+      expect(within(held).getByRole("button")).toHaveTextContent(/Main.*·.*Kids.*·.*XETRA/u),
+    );
+  });
+
+  it("falls back to the current depot when the net worth fails", async () => {
+    const client = makeClient({
+      getSummary: vi.fn(async () => ({
+        displayCurrency: "EUR",
+        holdings: [{ instrumentId: "i1", quantity: "2" }],
+      })) as never,
+      getNetWorth: vi.fn(async () => {
+        throw new Error("down");
+      }) as never,
+    });
+    render(wrap(<AddTransactionForm client={client} portfolioId="p1" />));
+    fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "bbca" } });
+    const held = await screen.findByRole("group", { name: tb.inYourDepots });
+    expect(within(held).getByRole("button")).toHaveTextContent(
+      new RegExp(`BBCA.*${tb.thisDepot}.*IDX`, "u"),
+    );
+  });
+});
+
 describe("the form's context", () => {
   it("says what the depot holds and the last price, and what it will hold after", async () => {
     const client = makeClient({

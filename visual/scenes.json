@@ -1511,6 +1511,27 @@
       "viewports": ["desktop", "wide", "w1024", "phone"]
     },
     {
+      "name": "add-manual-search",
+      "path": "/en/transactions?add=manual",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "role=dialog[name=\"Add by hand\"] >> role=group[name=\"Transaction type\"]"
+        },
+        {
+          "fill": "role=searchbox[name=\"Instrument\"]",
+          "value": "VWCE"
+        },
+        {
+          "waitFor": "role=group[name=\"From market data\"] >> role=button[name=/SWX/]"
+        },
+        {
+          "waitFor": "role=group[name=\"In your depots\"] >> role=button[name=/VWCE .*Trade Republic .*Trade Republic.*XETRA/]"
+        }
+      ],
+      "viewports": ["desktop", "phone"]
+    },
+    {
       "name": "add-manual-more",
       "path": "/en/transactions?add=manual",
       "tags": ["check", "audit"],

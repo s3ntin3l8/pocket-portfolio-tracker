@@ -4689,6 +4689,7 @@
     "searchPlaceholder": "Cari nama, simbol, atau ISIN",
     "inYourDepots": "Di depot Anda",
     "fromMarketData": "Dari data pasar",
+    "thisDepot": "Depot ini",
     "customLink": "Tidak ketemu? Tambahkan instrumen kustom",
     "holdContext": "Anda memegang {quantity} di depot ini",
     "holdNone": "Anda tidak memegangnya di depot ini",

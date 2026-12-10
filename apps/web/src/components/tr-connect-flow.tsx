@@ -346,7 +346,10 @@ export function TrConnectFlow({
           </div>
           <button
             type="button"
-            className={cn(TEXT_HIT_AREA, "text-body-sm text-muted-foreground underline")}
+            className={cn(
+              TEXT_HIT_AREA,
+              "text-body-sm text-muted-foreground underline pointer-coarse:inline-flex pointer-coarse:min-h-hit pointer-coarse:items-center",
+            )}
             onClick={() => setShowAdvanced((v) => !v)}
           >
             {t("advanced")}

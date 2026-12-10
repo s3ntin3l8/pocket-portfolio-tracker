@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Instrument } from "@portfolio/api-client";
 import type { AddTransactionClient } from "./use-transaction-form";
+import type { HeldIn, HoldingDepot } from "./search-results";
 
 export interface FormContext {
   /** The display currency (`/portfolios/:id/summary`); null until loaded or without a client. */
   displayCurrency: string | null;
-  /** The instruments the depot holds (the search's "In your depots" group). */
-  heldIds: ReadonlySet<string>;
+  /** The depots that hold each instrument (the search's "In your depots" group): every depot
+   *  once the net worth has answered, until then (or without it) only the current one. */
+  heldIn: HeldIn;
   /** What the depot holds of the picked instrument; null when unknown, "0" when none. */
   held: string | null;
   /** The picked instrument's last price; null when there is none. A held instrument's is the
@@ -33,6 +35,7 @@ export function useFormContext({
   currency,
   date,
   wantFx,
+  wantHeld = false,
 }: {
   client: AddTransactionClient;
   portfolioId: string;
@@ -41,6 +44,8 @@ export function useFormContext({
   date: string;
   /** Only look the rate up once there is an amount to convert. */
   wantFx: boolean;
+  /** Look up what every depot holds (one `/networth` call) once a search starts. */
+  wantHeld?: boolean;
 }): FormContext {
   const [summary, setSummary] = useState<{
     portfolioId: string;
@@ -53,6 +58,36 @@ export function useFormContext({
     value: FormContext["lastPrice"];
   } | null>(null);
   const [fx, setFx] = useState<{ key: string; rate: string | null } | null>(null);
+  const [allHeld, setAllHeld] = useState<Map<string, HoldingDepot[]> | null>(null);
+  const getNetWorth = client.getNetWorth;
+  // Asked once per form, on the first search: picking a result or adding another clears the
+  // query, and that must neither drop an answer in flight nor ask again.
+  const [askHeld, setAskHeld] = useState(false);
+  if (wantHeld && getNetWorth && !askHeld) setAskHeld(true);
+
+  // Every depot's holdings: the search lists a match held in any depot.
+  useEffect(() => {
+    if (!askHeld || !getNetWorth) return;
+    let live = true;
+    getNetWorth()
+      .then((nw) => {
+        if (!live) return;
+        const map = new Map<string, HoldingDepot[]>();
+        for (const p of nw.byPortfolio ?? [])
+          for (const h of p.holdings)
+            if (Number(h.quantity) !== 0) {
+              const depots = map.get(h.instrumentId) ?? [];
+              if (!depots.some((d) => d.id === p.portfolioId))
+                depots.push({ id: p.portfolioId, name: p.name });
+              map.set(h.instrumentId, depots);
+            }
+        setAllHeld(map);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [getNetWorth, askHeld]);
 
   useEffect(() => {
     if (!client.getSummary || !portfolioId) return;
@@ -116,6 +151,12 @@ export function useFormContext({
     };
   }, [client, quoteFor]);
 
+  const ownHeld = ownSummary?.held ?? null;
+  const heldIn = useMemo(
+    () => heldInFor(allHeld, ownHeld, portfolioId),
+    [allHeld, ownHeld, portfolioId],
+  );
+
   const displayCurrency = ownSummary?.displayCurrency ?? null;
   const fxKey =
     displayCurrency && currency && currency !== displayCurrency && date && wantFx
@@ -137,7 +178,7 @@ export function useFormContext({
 
   return {
     displayCurrency,
-    heldIds: ownSummary ? heldSet(ownSummary.held) : EMPTY,
+    heldIn,
     held: selected && ownSummary ? (ownSummary.held.get(selected.id) ?? "0") : null,
     lastPrice: valued
       ? { ...valued, asOf: null }
@@ -148,11 +189,27 @@ export function useFormContext({
   };
 }
 
-const EMPTY: ReadonlySet<string> = new Set();
-const heldSets = new WeakMap<Map<string, string>, ReadonlySet<string>>();
-/** One Set per loaded summary, so the search's grouping sees a stable value. */
-function heldSet(held: Map<string, string>): ReadonlySet<string> {
-  let set = heldSets.get(held);
-  if (!set) heldSets.set(held, (set = new Set(held.keys())));
-  return set;
+const EMPTY: HeldIn = new Map();
+
+/**
+ * The depots holding each instrument. The current depot's own summary decides for the current
+ * depot (it loads first and is the one being added to); the net worth adds every other depot.
+ * A depot's name comes from the net worth; the form names depots from its own list first.
+ */
+export function heldInFor(
+  all: ReadonlyMap<string, readonly HoldingDepot[]> | null,
+  own: ReadonlyMap<string, string> | null,
+  portfolioId: string,
+): HeldIn {
+  if (!all && !own) return EMPTY;
+  const map = new Map<string, HoldingDepot[]>();
+  let ownName = "";
+  for (const [id, depots] of all ?? []) {
+    for (const d of depots) if (d.id === portfolioId) ownName = d.name;
+    const others = own ? depots.filter((d) => d.id !== portfolioId) : depots;
+    if (others.length) map.set(id, [...others]);
+  }
+  for (const id of own?.keys() ?? [])
+    map.set(id, [{ id: portfolioId, name: ownName }, ...(map.get(id) ?? [])]);
+  return map;
 }

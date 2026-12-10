@@ -353,7 +353,10 @@ describe("44px hit areas (#1379)", () => {
         />
       </NextIntlClientProvider>,
     );
-    expectTextHit(screen.getByRole("button", { name: messages.TradeRepublic.advanced }));
+    const advanced = screen.getByRole("button", { name: messages.TradeRepublic.advanced });
+    expectTextHit(advanced);
+    // On a touch screen the button's own box is 44px tall, not only its hit area.
+    expect(advanced).toHaveClass("pointer-coarse:inline-flex", "pointer-coarse:min-h-hit");
     unmount();
 
     render(

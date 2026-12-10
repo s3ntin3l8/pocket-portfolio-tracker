@@ -14,6 +14,8 @@ import { FormField, useFieldError, useIsFocusTarget } from "@/components/ui/form
 import { CONTEXT_LINE, PICKER_ROW } from "./add-field";
 import { unitForClass } from "./constants";
 import { BondRateScheduleEditor } from "./bond-rate-schedule-editor";
+import { DepotMark, type DepotOption } from "./depot-field";
+import { groupSearchRows, type HeldIn, type HoldingDepot, type SearchRow } from "./search-results";
 import type { RateScheduleDraft } from "@/lib/bond-rate";
 
 const ASSET_CLASSES = ["equity", "gold", "bond", "mutual_fund", "etf", "crypto"] as const;
@@ -21,8 +23,12 @@ const UNITS = ["shares", "grams", "units"] as const;
 const COUPON_SCHEDULES = ["monthly", "quarterly", "semiannual", "annual"] as const;
 
 interface InstrumentFieldProps {
-  /** Saved instruments the current depot holds (the "In your depots" group). */
-  heldIds?: ReadonlySet<string>;
+  /** The depots that hold each saved instrument (the "In your depots" group). */
+  heldIn?: HeldIn;
+  /** The depot being added to: its holdings and its name come first. */
+  portfolioId?: string;
+  /** The user's depots, to name a holding depot with its code. */
+  depots?: readonly DepotOption[];
   /** The quiet line under the picked instrument ("You hold 46 in this depot · …"). */
   contextLine?: string | null;
   hasInstrument: boolean;
@@ -75,7 +81,9 @@ interface InstrumentFieldProps {
  *  custom panel: kind, gold source, symbol, name, unit, bond terms). Picked, it is one row
  *  with a change ×, and the context line under it. */
 export function InstrumentField({
-  heldIds,
+  heldIn,
+  portfolioId = "",
+  depots,
   contextLine,
   hasInstrument,
   selected,
@@ -127,11 +135,29 @@ export function InstrumentField({
   }, [invalid, isFocusTarget]);
   if (!hasInstrument) return null;
 
-  // "In your depots": saved instruments this depot holds; every other saved match and what
-  // market data found sit under "From market data".
-  const held = results.filter((i) => heldIds?.has(i.id));
-  const otherSaved = results.filter((i) => !heldIds?.has(i.id));
   const showResults = !selected && query.trim() !== "";
+  const { held, market } = showResults
+    ? groupSearchRows({ results, discovered, heldIn: heldIn ?? EMPTY_HELD, portfolioId })
+    : { held: [], market: [] };
+  const renderRow = (row: SearchRow) =>
+    row.kind === "discovered" ? (
+      <ResultRow
+        key={row.key}
+        item={row.match}
+        isin={row.match.isin}
+        onPick={() => prefillFrom(row.match)}
+      />
+    ) : (
+      <ResultRow
+        key={row.key}
+        item={row.instrument}
+        isin={row.instrument.isin}
+        depots={row.kind === "held" ? row.depots : undefined}
+        depotOptions={depots}
+        thisDepot={tx("thisDepot")}
+        onPick={() => onSelectSaved(row.instrument)}
+      />
+    );
 
   return (
     <div className="grid gap-1.5">
@@ -196,27 +222,11 @@ export function InstrumentField({
                 {message}
               </p>
             )}
-            {showResults && held.length > 0 && (
-              <ResultGroup label={tx("inYourDepots")}>
-                {held.map((i) => (
-                  <ResultRow key={i.id} item={i} onPick={() => onSelectSaved(i)} />
-                ))}
-              </ResultGroup>
+            {held.length > 0 && (
+              <ResultGroup label={tx("inYourDepots")}>{held.map(renderRow)}</ResultGroup>
             )}
-            {showResults && (otherSaved.length > 0 || discovered.length > 0) && (
-              <ResultGroup label={tx("fromMarketData")}>
-                {otherSaved.map((i) => (
-                  <ResultRow key={i.id} item={i} onPick={() => onSelectSaved(i)} />
-                ))}
-                {discovered.map((i) => (
-                  <ResultRow
-                    key={`${i.market}:${i.symbol}:${i.source}`}
-                    item={i}
-                    onPick={() => prefillFrom(i)}
-                    trailing={i.currency}
-                  />
-                ))}
-              </ResultGroup>
+            {market.length > 0 && (
+              <ResultGroup label={tx("fromMarketData")}>{market.map(renderRow)}</ResultGroup>
             )}
             <button
               type="button"
@@ -420,36 +430,73 @@ function ResultGroup({ label, children }: { label: string; children: React.React
   );
 }
 
+const EMPTY_HELD: HeldIn = new Map();
+
+/**
+ * One search result, two lines at the picked row's height (3.5rem). Line 1: symbol and name
+ * (the name truncates only once it has the full width). Line 2, quiet: for a held instrument the
+ * depots that hold it (code and name, the current depot first), then the market and the ISIN,
+ * and the currency at the right. The button's name is its text: symbol, name, depots (with
+ * their holder), market, ISIN and currency.
+ */
 function ResultRow({
   item,
+  isin,
+  depots,
+  depotOptions,
+  thisDepot,
   onPick,
-  trailing,
 }: {
-  item: Pick<Instrument, "symbol" | "name" | "market" | "assetClass">;
+  item: Pick<Instrument, "symbol" | "name" | "market" | "assetClass" | "currency">;
+  isin?: string | null;
+  depots?: readonly HoldingDepot[];
+  depotOptions?: readonly DepotOption[];
+  thisDepot?: string;
   onPick: () => void;
-  trailing?: string;
 }) {
+  const detail = [item.market, isin].filter(Boolean).join(" · ");
   return (
     <li>
       <button
         type="button"
         onClick={onPick}
-        className="flex min-h-hit w-full items-center gap-2.5 px-3.5 py-2 text-left text-body-sm hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        className="flex min-h-14 w-full items-center gap-2.5 px-3.5 py-1.5 text-left hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       >
         <InstrumentLogo
           label={item.symbol}
           symbol={item.symbol}
           market={item.market}
           assetClass={item.assetClass}
-          className="size-7 shrink-0 rounded-tile"
+          className="size-8 shrink-0 rounded-tile"
         />
-        <span className="min-w-0 flex-1 truncate">
-          <span className="font-medium">{item.symbol}</span>
-          <span className="ml-2 text-muted-foreground">{item.name}</span>
+        <span className="grid min-w-0 flex-1">
+          <span className="flex min-w-0 items-baseline gap-2 text-body">
+            <span className="shrink-0 font-medium">{item.symbol}</span>{" "}
+            <span className="min-w-0 truncate text-body-sm text-muted-foreground">{item.name}</span>
+          </span>{" "}
+          <span className="flex min-w-0 items-center gap-3 text-xs leading-5 text-muted-foreground">
+            <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+              {depots?.map((d) => {
+                const option = depotOptions?.find((o) => o.id === d.id);
+                return (
+                  <span key={d.id} className="flex min-w-0 shrink items-center gap-1.5">
+                    {option && <DepotMark depot={option} small />}
+                    <span className="truncate">{option?.name || d.name || thisDepot}</span>{" "}
+                    {/* Whose depot: the code strip shows it, a screen reader hears it. */}
+                    {option?.accountHolder && (
+                      <span className="sr-only">{option.accountHolder} </span>
+                    )}
+                    <span aria-hidden className="shrink-0">
+                      ·
+                    </span>
+                  </span>
+                );
+              })}{" "}
+              <span className="shrink-0">{detail}</span>
+            </span>{" "}
+            {item.currency && <span className="shrink-0">{item.currency}</span>}
+          </span>
         </span>
-        {trailing && (
-          <span className="shrink-0 text-xs leading-5 text-muted-foreground">{trailing}</span>
-        )}
       </button>
     </li>
   );

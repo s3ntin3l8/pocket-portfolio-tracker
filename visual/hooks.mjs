@@ -84,6 +84,27 @@ const PNG_1X1 = Buffer.from(
 const NEW_SETTINGS = new Set(["assistantAttachments"]);
 const FILE_CHOOSER_SCENES = new Set(["assistant-attachment"]);
 
+// The demo's instrument lookup (`GET /instruments/lookup`) asks the live market-data providers
+// (Yahoo, JustETF, … reach the network from the demo), so a scene that shows the open result list
+// answers it from a fixed list instead. As live, providers repeat the saved XETRA listing (the
+// list keeps the saved one) and one listing comes from two of them (the list shows it once).
+const VWCE_LISTING = {
+  symbol: "VWCE",
+  name: "Vanguard FTSE All-World UCITS ETF (USD) Accumulating",
+  assetClass: "etf",
+  isin: "IE00BK5BQT80",
+};
+const LOOKUP_STUBS = {
+  "add-manual-search": [
+    { ...VWCE_LISTING, market: "XETRA", currency: "EUR", source: "eodhd" },
+    { ...VWCE_LISTING, market: "XETRA", currency: "EUR", source: "yahoo" },
+    { ...VWCE_LISTING, market: "MIL", currency: "EUR", source: "yahoo" },
+    { ...VWCE_LISTING, market: "MIL", currency: "EUR", source: "justetf" },
+    { ...VWCE_LISTING, market: "AMS", currency: "EUR", source: "justetf" },
+    { ...VWCE_LISTING, market: "SWX", currency: "USD", source: "justetf" },
+  ],
+};
+
 // The import queue scenes hand "Choose files" two CSVs: one the generic parser reads into two drafts,
 // one it reads nothing from. Parsing them writes draft imports, which every scene discards again
 // before it renders (once per demo, as with the empty depot), so "Waiting for review" never shows them
@@ -107,8 +128,9 @@ const QUEUE_FILES = [
 const QUEUE_SCENES = new Set(["add-import-queue", "add-import-queue-phone"]);
 // Scenes whose steps pick from a list inside the add overlay: Playwright scrolls the pick into view
 // and the list then collapses, so the overlay's body lands a pixel or two apart between captures.
-// They settle with its scroll containers back at the top.
-const SCROLL_TOP_SCENES = new Set(["add-manual-filled"]);
+// They settle with its scroll containers back at the top. So does the open search list: filling the
+// field scrolls it into view while the results are still arriving.
+const SCROLL_TOP_SCENES = new Set(["add-manual-filled", "add-manual-search"]);
 const queueDraftsRemoved = new Map();
 
 function removeQueueDrafts(page, origin, key) {
@@ -220,6 +242,11 @@ export async function beforeScene({ context, page, scene, cfg, host }) {
   if (QUEUE_SCENES.has(scene.name)) {
     queueDraftsRemoved.delete(`${cookie.value}${origin}`);
     page.on("filechooser", (chooser) => chooser.setFiles(QUEUE_FILES));
+  }
+
+  if (LOOKUP_STUBS[scene.name]) {
+    const json = LOOKUP_STUBS[scene.name];
+    await page.route("**/api/backend/instruments/lookup?**", (route) => route.fulfill({ json }));
   }
 
   if (FILE_CHOOSER_SCENES.has(scene.name)) {

@@ -4689,6 +4689,7 @@
     "searchPlaceholder": "Search by name, symbol or ISIN",
     "inYourDepots": "In your depots",
     "fromMarketData": "From market data",
+    "thisDepot": "This depot",
     "customLink": "Can't find it? Add a custom instrument",
     "holdContext": "You hold {quantity} in this depot",
     "holdNone": "You hold none in this depot",
