@@ -3701,7 +3701,7 @@
     "historyOpenError": "Couldn't open that conversation.",
     "historyDeleteError": "Couldn't delete that conversation.",
     "historyNote": "Saved conversations keep only the text of your questions and the answers, for 90 days.",
-    "historyOpen": "Open: {title}",
+    "historyOpen": "Open",
     "historyDelete": "Delete: {title}",
     "historyOff": "Saving chats is off, so there is nothing to reopen yet. Turn it on to keep the text of your conversations for 90 days and reopen them here.",
     "historyEnable": "Turn on saving",

@@ -275,6 +275,12 @@ describe("TransactionDetailSheet", () => {
     expect(onEdit).toHaveBeenCalledWith(TX);
   });
 
+  it("focuses the dialog on open, so no button tooltip opens with the sheet", () => {
+    renderSheet();
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
   it("shows a Delete control", () => {
     renderSheet();
     // The DeleteTransactionButton renders a button with the delete label

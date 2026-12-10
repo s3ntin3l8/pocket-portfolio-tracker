@@ -512,8 +512,10 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
           <Plus />
         </Button>
         <PopoverContent
-          // The menu inside is the widget; Radix would announce a dialog around it.
-          role="presentation"
+          // The menu inside is the widget, so no dialog around it (Radix's default). The popover
+          // portals to <body>, so it is its own named landmark.
+          role="region"
+          aria-label={t("menu.label")}
           align="end"
           className="w-[23rem] max-w-[calc(100vw-1.5rem)] rounded-box p-1.5"
           // A click on the anchor toggles the menu itself; letting the outside-press close it

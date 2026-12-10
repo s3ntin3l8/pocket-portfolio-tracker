@@ -378,7 +378,7 @@ describe("draft cards on a reopened chat", () => {
     render(<Shell />);
     fireEvent.click(await openButton());
     fireEvent.click(await screen.findByRole("button", { name: A.history }));
-    fireEvent.click(await screen.findByRole("button", { name: "Open: A draft" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^A draft.*, Open$/ }));
     await screen.findByText("Saved them.");
     const cards = screen.getAllByRole("group", { name: A.draftCard.label });
     expect(cards.map((c) => c.textContent)).toEqual([

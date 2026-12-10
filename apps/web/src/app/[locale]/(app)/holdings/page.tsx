@@ -187,6 +187,7 @@ export default async function HoldingsPage({
       <div className="space-y-5">
         {Heading}
         <EmptyState
+          headingLevel={2}
           icon={Layers}
           title={result.status === "empty" ? te("noPortfolioTitle") : te("noHoldingsTitle")}
           description={result.status === "empty" ? te("noPortfolioBody") : te("noHoldingsBody")}

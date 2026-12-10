@@ -1071,7 +1071,7 @@
           "click": "role=button[name=\"History\"]"
         },
         {
-          "waitFor": "role=button[name=/^Open: /]"
+          "waitFor": "role=button[name=/^Open: |Open$/]"
         }
       ]
     },

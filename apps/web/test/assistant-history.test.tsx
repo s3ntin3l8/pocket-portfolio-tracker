@@ -8,6 +8,7 @@ import type {
   AssistantStatus,
 } from "@portfolio/api-client";
 import messages from "../messages/en.json";
+import idMessages from "../messages/id.json";
 import { AssistantButton } from "@/components/assistant/assistant-button";
 import { AssistantProvider } from "@/components/assistant/assistant-provider";
 import { AssistantHistoryToggle } from "@/components/settings-sections/assistant-history-toggle";
@@ -15,6 +16,8 @@ import { AssistantHistoryToggle } from "@/components/settings-sections/assistant
 const CONV_ID = "22222222-2222-2222-2222-222222222222";
 const A = messages.Assistant;
 const S = messages.Settings;
+/** A saved chat's row: its visible title and date, then the action. */
+const OPEN = /^How am I doing\?.*, Open$/;
 
 let status: AssistantStatus;
 let events: AssistantEvent[];
@@ -41,9 +44,9 @@ vi.mock("@/lib/api", () => ({ useApiClient: () => client }));
 const refresh = vi.fn();
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
-function Shell() {
+function Shell({ locale = "en" }: { locale?: "en" | "id" }) {
   return (
-    <NextIntlClientProvider locale="en" messages={messages}>
+    <NextIntlClientProvider locale={locale} messages={locale === "id" ? idMessages : messages}>
       <AssistantProvider serverScope="all">
         <AssistantButton />
       </AssistantProvider>
@@ -132,7 +135,7 @@ describe("assistant history in the panel", () => {
     ask("q");
     expect(await screen.findByText(A.historyFull)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: A.history }));
-    fireEvent.click(await screen.findByRole("button", { name: "Open: How am I doing?" }));
+    fireEvent.click(await screen.findByRole("button", { name: OPEN }));
     await screen.findByText("Doing well.");
     expect(screen.queryByText(A.historyFull)).toBeNull();
   });
@@ -156,9 +159,7 @@ describe("assistant history in the panel", () => {
     await waitFor(() =>
       expect(client.putPreferences).toHaveBeenCalledWith({ assistantSaveHistory: true }),
     );
-    expect(
-      await screen.findByRole("button", { name: "Open: How am I doing?" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: OPEN })).toBeInTheDocument();
   });
 
   it("says so when saving could not be turned on", async () => {
@@ -175,7 +176,7 @@ describe("assistant history in the panel", () => {
     render(<Shell />);
     await openPanel();
     fireEvent.click(screen.getByRole("button", { name: A.history }));
-    fireEvent.click(await screen.findByRole("button", { name: "Open: How am I doing?" }));
+    fireEvent.click(await screen.findByRole("button", { name: OPEN }));
     expect(await screen.findByText("Doing well.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: A.historyBack })).toBeNull(); // back in the chat
 
@@ -187,6 +188,22 @@ describe("assistant history in the panel", () => {
       { role: "assistant", content: "Doing well." },
       { role: "user", content: "Follow-up" },
     ]);
+  });
+
+  it.each([
+    ["en", messages.Assistant],
+    ["id", idMessages.Assistant],
+  ] as const)("names a saved chat by what it shows, then the action (%s)", async (locale, m) => {
+    render(<Shell locale={locale} />);
+    fireEvent.click(await screen.findByRole("button", { name: m.open }));
+    fireEvent.click(screen.getByRole("button", { name: m.history }));
+    const row = (await screen.findByText("How am I doing?")).closest("button")!;
+    // The visible text starts the name (voice control: "click <what I see>").
+    const visible = [...row.children]
+      .filter((el) => !el.classList.contains("sr-only"))
+      .map((el) => el.textContent)
+      .join("");
+    expect(row).toHaveAccessibleName(`${visible}, ${m.historyOpen}`);
   });
 
   it("deletes a saved conversation from the list", async () => {
@@ -205,14 +222,14 @@ describe("assistant history in the panel", () => {
     fireEvent.click(screen.getByRole("button", { name: A.history }));
     fireEvent.click(await screen.findByRole("button", { name: "Delete: How am I doing?" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(A.historyDeleteError);
-    expect(screen.getByRole("button", { name: "Open: How am I doing?" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: OPEN })).toBeInTheDocument();
   });
 
   it("does not refetch the list when the panel re-renders", async () => {
     render(<Shell />);
     await openPanel();
     fireEvent.click(screen.getByRole("button", { name: A.history }));
-    await screen.findByRole("button", { name: "Open: How am I doing?" });
+    await screen.findByRole("button", { name: OPEN });
     expect(client.listAssistantConversations).toHaveBeenCalledTimes(1);
     fireEvent.change(screen.getByLabelText(A.inputLabel), { target: { value: "typing…" } });
     expect(client.listAssistantConversations).toHaveBeenCalledTimes(1);
@@ -238,7 +255,7 @@ describe("assistant history in the panel", () => {
     render(<Shell />);
     await openPanel();
     fireEvent.click(screen.getByRole("button", { name: A.history }));
-    fireEvent.click(await screen.findByRole("button", { name: "Open: How am I doing?" }));
+    fireEvent.click(await screen.findByRole("button", { name: OPEN }));
     expect(await screen.findByRole("alert")).toHaveTextContent(A.historyOpenError);
   });
 

@@ -3701,7 +3701,7 @@
     "historyOpenError": "Tidak dapat membuka percakapan itu.",
     "historyDeleteError": "Tidak dapat menghapus percakapan itu.",
     "historyNote": "Percakapan tersimpan hanya menyimpan teks pertanyaan dan jawaban, selama 90 hari.",
-    "historyOpen": "Buka: {title}",
+    "historyOpen": "Buka",
     "historyDelete": "Hapus: {title}",
     "historyOff": "Penyimpanan chat nonaktif, jadi belum ada yang bisa dibuka kembali. Aktifkan untuk menyimpan teks percakapan selama 90 hari dan membukanya lagi di sini.",
     "historyEnable": "Aktifkan penyimpanan",

@@ -245,7 +245,6 @@ function HistoryPanel({
             <li key={c.id} className="flex items-center gap-1 pr-1">
               <button
                 type="button"
-                aria-label={t("historyOpen", { title: c.title })}
                 className="min-h-hit min-w-0 flex-1 px-3.5 py-2 text-left transition-colors hover:bg-background/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                 onClick={async () => {
                   setError(null);
@@ -257,6 +256,9 @@ function HistoryPanel({
                 <span className="block text-body-sm text-muted-foreground">
                   {formatDateTime(c.updatedAt, locale)}
                 </span>
+                {/* The name is the visible title and date, then the action: an aria-label that
+                    replaced them would break "click <what I see>" in voice control. */}
+                <span className="sr-only">, {t("historyOpen")}</span>
               </button>
               <Button
                 type="button"

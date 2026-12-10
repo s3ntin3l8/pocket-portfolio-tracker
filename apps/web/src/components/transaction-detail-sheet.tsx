@@ -430,7 +430,17 @@ export function TransactionDetailSheet({
   // `md`/768px breakpoint now applies here too, an 8px shift from that source.
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="sm" hideClose className="flex flex-col gap-0 overflow-hidden p-0">
+      <DialogContent
+        size="sm"
+        hideClose
+        className="flex flex-col gap-0 overflow-hidden p-0 focus:outline-none"
+        // Focus the dialog, not its first button: that is "Actions", whose focus tooltip
+        // would open with the sheet (and portals outside every landmark).
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          (event.currentTarget as HTMLElement).focus();
+        }}
+      >
         <div className="sticky top-0 z-[2] gap-0 bg-background px-5 pb-2.5 pt-4">
           <div className="flex items-center gap-3">
             <span

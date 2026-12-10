@@ -181,6 +181,8 @@ describe("the + menu (from tab:)", () => {
     );
     // Nothing opened yet, and no dialog.
     expect(screen.queryByRole("dialog")).toBeNull();
+    // The popover portals to <body>, so it is a named landmark of its own.
+    expect(screen.getByRole("region", { name: T.menu.label })).toContainElement(menu);
   });
 
   it("moves with the arrow keys and chooses with a letter", async () => {
