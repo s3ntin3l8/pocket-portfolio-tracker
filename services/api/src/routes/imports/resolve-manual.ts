@@ -16,6 +16,8 @@ class Conflict extends Error {}
  * is linked to it. Nothing is created from the draft. The link (`transactions.importId`) is what
  * keeps the import "live" (a re-proposal reports it as already confirmed instead of superseding
  * it), and it means undoing the import removes that transaction, as for any confirmed import.
+ * The transaction may be in any depot of the same user; the import takes that depot, so the
+ * draft card and the import history point at where the transaction is.
  *
  * Mutating POST without `scope: "read"`, so a read-only token is refused by the auth plugin.
  */
@@ -60,11 +62,8 @@ export function registerResolveManualRoute(app: FastifyInstance) {
         .where(and(eq(transactions.id, transactionId), eq(portfolios.userId, userId)))
         .limit(1);
       if (!row) return reply.code(404).send({ error: "transaction_not_found" });
-      // A draft that named a depot is closed only by a transaction in that depot.
-      if (imp.portfolioId && imp.portfolioId !== row.portfolioId) {
-        return reply.code(409).send({ error: "depot_mismatch" });
-      }
-      // Deliberately not compared with the draft: "Edit by hand" is for correcting its fields.
+      // Deliberately not compared with the draft: "Edit by hand" is for correcting its fields,
+      // the depot included. The import then moves to the transaction's depot (below).
       // Only a hand-entered, booked row that no import owns yet.
       if (row.importId || row.source !== "manual" || row.status !== "normal") {
         return reply.code(409).send({ error: "transaction_not_linkable" });
