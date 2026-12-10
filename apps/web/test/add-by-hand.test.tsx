@@ -1,0 +1,462 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import type { ImportDetail, Instrument } from "@portfolio/api-client";
+import messages from "../messages/en.json";
+import { AddShellProvider } from "../src/components/add-flow/slots";
+import {
+  AddTransactionForm,
+  type AddTransactionClient,
+} from "../src/components/add-transaction-form";
+import { fitCoreTypes } from "../src/components/add-transaction-form/type-row";
+import { loadDraftPrefill } from "../src/components/add-transaction-form/draft-prefill";
+
+const search = vi.hoisted(() => ({ value: new URLSearchParams() }));
+const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+const api = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
+
+vi.mock("next/navigation", () => ({ useSearchParams: () => search.value }));
+vi.mock("@/i18n/navigation", () => ({
+  useRouter: () => router,
+  Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+vi.mock("@/lib/api", () => ({ useApiClient: () => api.current }));
+
+import { AddTransaction } from "../src/components/add-transaction";
+
+const tb = messages.ByHand;
+const m = messages.Manage.tx;
+
+const BBCA: Instrument = {
+  id: "i1",
+  isin: "ID1000109507",
+  wkn: null,
+  symbol: "BBCA",
+  market: "IDX",
+  assetClass: "equity",
+  unit: "shares",
+  currency: "IDR",
+  name: "Bank Central Asia",
+};
+
+function makeClient(over: Partial<AddTransactionClient> = {}): AddTransactionClient {
+  return {
+    searchInstruments: vi.fn(async () => [BBCA]),
+    lookupInstruments: vi.fn(async () => []),
+    createInstrument: vi.fn(async () => BBCA),
+    createTransaction: vi.fn(async () => ({}) as never),
+    updateTransaction: vi.fn(async () => ({}) as never),
+    getGoldSources: vi.fn(async () => []),
+    listLoans: vi.fn(async () => []),
+    ...over,
+  };
+}
+
+const shell = {
+  flow: "manual" as const,
+  switchFlow: vi.fn(),
+  close: vi.fn(),
+  sideEl: null,
+  footerEl: null,
+  lineEl: null,
+  registerSide: () => () => {},
+};
+
+function wrap(ui: React.ReactNode, inShell = false) {
+  return (
+    <NextIntlClientProvider locale="en" messages={messages}>
+      {inShell ? <AddShellProvider value={shell}>{ui}</AddShellProvider> : ui}
+    </NextIntlClientProvider>
+  );
+}
+
+function draftImport(over: Partial<ImportDetail> = {}): ImportDetail {
+  return {
+    id: "imp-1",
+    portfolioId: "p2",
+    parser: "ai",
+    status: "draft",
+    drafts: [
+      {
+        action: "buy",
+        ticker: "BBCA",
+        isin: "ID1000109507",
+        name: "Bank Central Asia",
+        quantity: "10",
+        price: "9500",
+        fees: "0",
+        currency: "IDR",
+        executedAt: "2026-02-03T00:00:00.000Z",
+      },
+    ],
+    contracts: [],
+    errors: [],
+    ...over,
+  } as unknown as ImportDetail;
+}
+
+beforeEach(() => {
+  search.value = new URLSearchParams();
+  router.push.mockClear();
+  router.refresh.mockClear();
+  window.history.replaceState(null, "", "/en/transactions");
+});
+
+describe("fitCoreTypes", () => {
+  const widths = { buy: 50, sell: 50, savings_plan: 100, dividend: 80, interest: 70 };
+
+  it("keeps every pill that fits", () => {
+    expect([...fitCoreTypes(widths, 60, 1000, "buy")]).toHaveLength(5);
+  });
+
+  it("hides interest, then dividend, then savings plan, then sell", () => {
+    // 50+50+100+80+60 (More) + 5 gaps of 6 = 370: interest goes.
+    expect([...fitCoreTypes(widths, 60, 370, "buy")].sort()).toEqual(
+      ["buy", "dividend", "savings_plan", "sell"].sort(),
+    );
+    expect([...fitCoreTypes(widths, 60, 200, "buy")].sort()).toEqual(["buy", "sell"]);
+  });
+
+  it("never hides the selected type", () => {
+    expect(fitCoreTypes(widths, 60, 200, "interest").has("interest")).toBe(true);
+  });
+});
+
+describe("the type row", () => {
+  it("offers instrument events from the tray inside the add dialog only", () => {
+    const { unmount } = render(
+      wrap(<AddTransactionForm client={makeClient()} portfolioId="p1" />, true),
+    );
+    fireEvent.click(screen.getByRole("button", { name: tb.more }));
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(tb.eventLink) }));
+    expect(shell.switchFlow).toHaveBeenCalledWith("event");
+    unmount();
+
+    render(wrap(<AddTransactionForm client={makeClient()} portfolioId="p1" />));
+    fireEvent.click(screen.getByRole("button", { name: tb.more }));
+    expect(screen.queryByRole("button", { name: new RegExp(tb.eventLink) })).toBeNull();
+  });
+
+  it("puts a tray type in place of the word More", () => {
+    render(wrap(<AddTransactionForm client={makeClient()} portfolioId="p1" />));
+    fireEvent.click(screen.getByRole("button", { name: tb.more }));
+    const tray = screen.getByRole("group", { name: tb.group.cash });
+    fireEvent.click(within(tray).getByRole("button", { name: messages.TxType.deposit }));
+    const more = screen.getByRole("button", { name: messages.TxType.deposit });
+    expect(more).toHaveAttribute("aria-pressed", "true");
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    // A cash type has no instrument.
+    expect(screen.queryByLabelText(m.instrument)).toBeNull();
+  });
+});
+
+describe("quantity × price = total", () => {
+  it("works the price out from a typed total, and marks it", () => {
+    render(wrap(<AddTransactionForm client={makeClient()} portfolioId="p1" />));
+    fireEvent.change(screen.getByLabelText(m.quantity), { target: { value: "3" } });
+    fireEvent.change(screen.getByLabelText(tb.total), { target: { value: "100" } });
+    expect(screen.getByLabelText(m.price)).toHaveValue("33.33333333");
+    expect(screen.getByText(tb.workedOut)).toBeInTheDocument();
+  });
+
+  it("works the total out from quantity and price, and shows it on the receipt", () => {
+    render(wrap(<AddTransactionForm client={makeClient()} portfolioId="p1" />));
+    fireEvent.change(screen.getByLabelText(m.quantity), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText(m.price), { target: { value: "128.44" } });
+    fireEvent.change(screen.getByLabelText(m.fees), { target: { value: "1" } });
+    expect(screen.getByLabelText(tb.total)).toHaveValue("1,284.4");
+    const receipt = screen.getByRole("region", { name: tb.receipt.title });
+    expect(receipt).toHaveTextContent("IDR 1,285");
+  });
+});
+
+describe("the form's context", () => {
+  it("says what the depot holds and the last price, and what it will hold after", async () => {
+    const client = makeClient({
+      getSummary: vi.fn(async () => ({
+        displayCurrency: "EUR",
+        holdings: [{ instrumentId: "i1", quantity: "46" }],
+      })) as never,
+      getQuote: vi.fn(async () => ({
+        price: "9500",
+        asOf: "2026-02-02T00:00:00Z",
+        currency: "IDR",
+      })) as never,
+      getFxRate: vi.fn(async () => ({ rate: "0.0001" })) as never,
+    });
+    render(wrap(<AddTransactionForm client={client} portfolioId="p1" />));
+    fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "bbca" } });
+    const held = await screen.findByRole("group", { name: tb.inYourDepots });
+    fireEvent.click(within(held).getByRole("button", { name: /BBCA/u }));
+    expect(await screen.findByText(/You hold 46 in this depot · last price/u)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(m.quantity), { target: { value: "4" } });
+    fireEvent.change(screen.getByLabelText(m.price), { target: { value: "10000" } });
+    const receipt = screen.getByRole("region", { name: tb.receipt.title });
+    expect(receipt).toHaveTextContent("You will hold 50 in this depot");
+    // The total in the display currency, with the rate it used (never a 1:1 guess).
+    await waitFor(() => expect(receipt).toHaveTextContent("€4.00"));
+  });
+
+  it("takes a held instrument's price from the depot's own valuation, without a quote", async () => {
+    const getQuote = vi.fn();
+    const client = makeClient({
+      getSummary: vi.fn(async () => ({
+        displayCurrency: "IDR",
+        holdings: [{ instrumentId: "i1", quantity: "46", price: "10150", currency: "IDR" }],
+      })) as never,
+      getQuote: getQuote as never,
+    });
+    render(wrap(<AddTransactionForm client={client} portfolioId="p1" />));
+    fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "bbca" } });
+    const held = await screen.findByRole("group", { name: tb.inYourDepots });
+    fireEvent.click(within(held).getByRole("button", { name: /BBCA/u }));
+    expect(
+      await screen.findByText("You hold 46 in this depot · last price IDR 10,150"),
+    ).toBeInTheDocument();
+    expect(getQuote).not.toHaveBeenCalled();
+  });
+
+  it("shows no converted total when no rate is known", async () => {
+    const client = makeClient({
+      getSummary: vi.fn(async () => ({ displayCurrency: "EUR", holdings: [] })) as never,
+      getFxRate: vi.fn(async () => ({ rate: null })) as never,
+    });
+    render(wrap(<AddTransactionForm client={client} portfolioId="p1" />));
+    fireEvent.click(screen.getByRole("button", { name: tb.more }));
+    fireEvent.click(screen.getByRole("button", { name: messages.TxType.deposit }));
+    fireEvent.change(screen.getByLabelText(m.amount), { target: { value: "100" } });
+    await waitFor(() => expect(client.getFxRate).toHaveBeenCalled());
+    expect(screen.getByRole("region", { name: tb.receipt.title })).not.toHaveTextContent("≈");
+  });
+});
+
+describe("amounts keep their currency", () => {
+  it("does not relabel a typed price when an instrument in another currency is picked", async () => {
+    render(wrap(<AddTransactionForm client={makeClient()} portfolioId="p1" />));
+    const currency = document.querySelector<HTMLSelectElement>("#tx-currency")!;
+    fireEvent.change(currency, { target: { value: "EUR" } });
+    fireEvent.change(screen.getByLabelText(m.price), { target: { value: "100" } });
+    fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "bbca" } });
+    fireEvent.click(await screen.findByRole("button", { name: /BBCA/u }));
+    expect(currency.value).toBe("EUR");
+  });
+
+  it("follows the instrument while nothing is typed", async () => {
+    render(wrap(<AddTransactionForm client={makeClient()} portfolioId="p1" />));
+    const currency = document.querySelector<HTMLSelectElement>("#tx-currency")!;
+    fireEvent.change(currency, { target: { value: "EUR" } });
+    fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "bbca" } });
+    fireEvent.click(await screen.findByRole("button", { name: /BBCA/u }));
+    expect(currency.value).toBe("IDR");
+  });
+
+  it("adds net and tax for the gross hint without float error", () => {
+    render(wrap(<AddTransactionForm client={makeClient()} portfolioId="p1" />));
+    fireEvent.click(screen.getByRole("button", { name: tb.more }));
+    const income = screen.getByRole("group", { name: tb.group.income });
+    fireEvent.click(within(income).getByRole("button", { name: messages.TxType.dividend }));
+    fireEvent.change(screen.getByLabelText(m.tax), { target: { value: "0.07" } });
+    const net = document.querySelector<HTMLInputElement>("#tx-price")!;
+    fireEvent.change(net, { target: { value: "99999999.99" } });
+    expect(screen.getByText(/100,000,000\.06/u)).toBeInTheDocument();
+  });
+});
+
+describe("errors", () => {
+  it("counts the fields that need a look, in ink", async () => {
+    render(wrap(<AddTransactionForm client={makeClient()} portfolioId="p1" />));
+    fireEvent.click(screen.getByRole("button", { name: tb.submit }));
+    expect(await screen.findByText("3 fields need a look")).toBeInTheDocument();
+    expect(screen.getByText(tb.invalid.quantity)).toHaveClass("text-foreground");
+  });
+});
+
+describe("add and enter another", () => {
+  it("adds, then keeps depot, date and type and clears the rest", async () => {
+    const client = makeClient();
+    const onSuccess = vi.fn();
+    render(
+      wrap(<AddTransactionForm client={client} portfolioId="p1" onSuccess={onSuccess} />, true),
+    );
+    fireEvent.click(screen.getByRole("button", { name: messages.TxType.sell }));
+    fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "bbca" } });
+    fireEvent.click(await screen.findByRole("button", { name: /BBCA/u }));
+    fireEvent.change(screen.getByLabelText(m.quantity), { target: { value: "2" } });
+    fireEvent.change(screen.getByLabelText(m.price), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText(m.date, { selector: "input" }), {
+      target: { value: "2026-02-03" },
+    });
+    // Outside a real footer the buttons render in place.
+    fireEvent.click(screen.getByRole("button", { name: tb.another }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith({ another: true }));
+    expect(client.createTransaction).toHaveBeenCalledWith(
+      "p1",
+      expect.objectContaining({ type: "sell", quantity: "2", price: "10" }),
+    );
+    expect(await screen.findByText(/^Added\./u)).toBeInTheDocument();
+    expect(screen.getByLabelText(m.quantity)).toHaveValue("");
+    expect(screen.getByLabelText(m.instrument)).toHaveValue("");
+    expect(screen.getByRole("button", { name: messages.TxType.sell })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(screen.getByLabelText(m.date, { selector: "input" })).toHaveValue("2026-02-03");
+  });
+});
+
+describe("loadDraftPrefill", () => {
+  it("prefills one draft, matching the saved instrument by ISIN", async () => {
+    const client = {
+      getImport: vi.fn(async () => draftImport()),
+      searchInstruments: vi.fn(async () => [BBCA]),
+    };
+    const result = await loadDraftPrefill(client as never, "imp-1");
+    expect(result).toMatchObject({
+      kind: "prefill",
+      portfolioId: "p2",
+      query: null,
+      initial: { type: "buy", instrumentId: "i1", quantity: "10", price: "9500", fees: "" },
+    });
+  });
+
+  it("prefills only an assistant draft with nothing to review", async () => {
+    const client = { getImport: vi.fn(), searchInstruments: vi.fn(async () => [BBCA]) };
+    client.getImport
+      .mockResolvedValueOnce(draftImport({ parser: "pdf" }))
+      .mockResolvedValueOnce(draftImport({ errors: [{ message: "x" }] as never }));
+    for (let i = 0; i < 2; i++)
+      expect(await loadDraftPrefill(client as never, "imp-1")).toEqual({
+        kind: "review",
+        importId: "imp-1",
+        count: 1,
+        needsReview: true,
+      });
+  });
+
+  it("searches for an instrument it cannot match", async () => {
+    const client = {
+      getImport: vi.fn(async () => draftImport()),
+      searchInstruments: vi.fn(async () => []),
+    };
+    const result = await loadDraftPrefill(client as never, "imp-1");
+    expect(result).toMatchObject({ kind: "prefill", query: "ID1000109507" });
+  });
+
+  it("sends more than one draft to the review, and reads closed and missing imports", async () => {
+    const two = draftImport();
+    two.drafts = [...two.drafts, ...two.drafts];
+    const client = {
+      getImport: vi
+        .fn()
+        .mockResolvedValueOnce(two)
+        .mockResolvedValueOnce(draftImport({ status: "confirmed" }))
+        .mockRejectedValueOnce(new Error("404")),
+      searchInstruments: vi.fn(async () => []),
+    };
+    expect(await loadDraftPrefill(client as never, "imp-1")).toEqual({
+      kind: "review",
+      importId: "imp-1",
+      count: 2,
+    });
+    expect(await loadDraftPrefill(client as never, "imp-1")).toEqual({ kind: "closed" });
+    expect(await loadDraftPrefill(client as never, "imp-1")).toEqual({ kind: "gone" });
+  });
+});
+
+describe("AddTransaction with ?draft=", () => {
+  const portfolios = [
+    { id: "p1", name: "Main", brokerage: null, accountHolder: null },
+    { id: "p2", name: "Savings", brokerage: null, accountHolder: null },
+  ];
+
+  it("prefills from the draft, then discards it once the transaction is added", async () => {
+    search.value = new URLSearchParams("add=manual&draft=imp-1");
+    window.history.replaceState(null, "", "/en/transactions?add=manual&draft=imp-1");
+    const discardImport = vi.fn(async () => {});
+    api.current = {
+      ...makeClient(),
+      getImport: vi.fn(async () => draftImport()),
+      discardImport,
+    };
+    const onPortfolioChange = vi.fn();
+    render(
+      wrap(
+        <AddTransaction
+          portfolioId="p2"
+          portfolios={portfolios}
+          onPortfolioChange={onPortfolioChange}
+        />,
+        true,
+      ),
+    );
+    expect(await screen.findByText(tb.draftNote)).toBeInTheDocument();
+    expect(onPortfolioChange).toHaveBeenCalledWith("p2");
+    expect(screen.getByText(tb.fromDraft)).toBeInTheDocument();
+    expect(screen.getByLabelText(m.quantity)).toHaveValue("10");
+
+    fireEvent.click(screen.getByRole("button", { name: tb.submit }));
+    await waitFor(() => expect(discardImport).toHaveBeenCalledWith("imp-1"));
+    const created = (api.current.createTransaction as ReturnType<typeof vi.fn>).mock;
+    // Written first, discarded after: never the other way round.
+    expect(created.invocationCallOrder[0]).toBeLessThan(discardImport.mock.invocationCallOrder[0]);
+    expect(new URLSearchParams(window.location.search).has("draft")).toBe(false);
+    expect(router.push).toHaveBeenCalledWith("/transactions");
+    // Pushing a page does not close the overlay by itself.
+    expect(shell.close).toHaveBeenCalled();
+  });
+
+  it("sends a draft the review screen would flag there instead", async () => {
+    search.value = new URLSearchParams("add=manual&draft=imp-5");
+    const dup = draftImport({ id: "imp-5" });
+    (dup.drafts[0] as { likelyDuplicate?: unknown }).likelyDuplicate = {
+      kind: "duplicate",
+      transactionId: "t1",
+    };
+    api.current = { ...makeClient(), getImport: vi.fn(async () => dup) };
+    render(wrap(<AddTransaction portfolioId="p1" portfolios={portfolios} />, true));
+    expect(
+      await screen.findByText(new RegExp(tb.draftNeedsReview.slice(0, 30))),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: tb.draftReviewLink })).toHaveAttribute(
+      "href",
+      "/transactions/import/imp-5",
+    );
+    expect(screen.getByLabelText(m.quantity)).toHaveValue("");
+  });
+
+  it("points a draft of several transactions to the review page", async () => {
+    search.value = new URLSearchParams("add=manual&draft=imp-2");
+    const two = draftImport({ id: "imp-2" });
+    two.drafts = [...two.drafts, ...two.drafts];
+    api.current = { ...makeClient(), getImport: vi.fn(async () => two) };
+    render(wrap(<AddTransaction portfolioId="p1" portfolios={portfolios} />, true));
+    const link = await screen.findByRole("link", { name: tb.draftReviewLink });
+    expect(link).toHaveAttribute("href", "/transactions/import/imp-2");
+    // The form is the plain one.
+    expect(screen.getByLabelText(m.quantity)).toHaveValue("");
+  });
+
+  it("opens the plain form, with a note, for a draft already added or discarded", async () => {
+    search.value = new URLSearchParams("add=manual&draft=imp-3");
+    api.current = {
+      ...makeClient(),
+      getImport: vi.fn(async () => draftImport({ status: "discarded" })),
+    };
+    render(wrap(<AddTransaction portfolioId="p1" portfolios={portfolios} />, true));
+    expect(await screen.findByText(tb.draftClosed)).toBeInTheDocument();
+  });
+
+  it("ignores ?draft= outside the add dialog", () => {
+    search.value = new URLSearchParams("draft=imp-4");
+    const getImport = vi.fn();
+    api.current = { ...makeClient(), getImport };
+    render(wrap(<AddTransaction portfolioId="p1" portfolios={portfolios} />));
+    expect(getImport).not.toHaveBeenCalled();
+  });
+});

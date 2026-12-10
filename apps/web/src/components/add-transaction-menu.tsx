@@ -218,7 +218,8 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
   });
 
   const close = useCallback(() => {
-    syncUrlParams({ [ADD_PARAM]: null });
+    // `draft` (the assistant's draft in By hand) belongs to the open flow: it goes with it.
+    syncUrlParams({ [ADD_PARAM]: null, draft: null });
     setFromShare(false);
     setMenuOpen(false);
     setView(null);
@@ -226,6 +227,7 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
 
   /** Pills and `useAddShell().switchFlow`: another flow in the same overlay. */
   const switchFlow = useCallback((flow: AddFlow) => {
+    syncUrlParams({ draft: null });
     setInitialTransaction(undefined);
     setView(flow);
   }, []);
@@ -479,8 +481,6 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
         initialTransaction={shown === "manual" ? initialTransaction : undefined}
         stickyFooter
         isAdmin={isAdmin}
-        // The panel is 34–54rem wide at every window size: the form's one-column layout.
-        isDesktop={false}
         hideTabList
         visibleTabs={[shown === "manual" ? "transaction" : "corporate-action"]}
         onAssistantHandOff={shown === "manual" ? handOffToAssistant : undefined}

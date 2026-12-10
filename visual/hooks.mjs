@@ -105,6 +105,10 @@ const QUEUE_FILES = [
   },
 ];
 const QUEUE_SCENES = new Set(["add-import-queue", "add-import-queue-phone"]);
+// Scenes whose steps pick from a list inside the add overlay: Playwright scrolls the pick into view
+// and the list then collapses, so the overlay's body lands a pixel or two apart between captures.
+// They settle with its scroll containers back at the top.
+const SCROLL_TOP_SCENES = new Set(["add-manual-filled"]);
 const queueDraftsRemoved = new Map();
 
 function removeQueueDrafts(page, origin, key) {
@@ -323,6 +327,11 @@ export async function settle({ page, scene }) {
         .evaluate(`(${stuckState})()`)
         .catch((err) => `state unreadable: ${err.message.split("\n")[0]}`);
       throw new Error(`${scene.name}: not ready after 60s (${left.join(", ")}; ${state})`);
+    });
+  if (SCROLL_TOP_SCENES.has(scene.name))
+    await page.evaluate(() => {
+      for (const el of document.querySelectorAll("[role=dialog], [role=dialog] *"))
+        if (el.scrollTop > 0) el.scrollTop = 0;
     });
   // Values the demo makes up at every start differ between captures, so mask them: the pipeline's
   // own access-token prefix (Settings › Data & connections) and the scratch directory the demo

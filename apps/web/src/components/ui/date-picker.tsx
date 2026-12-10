@@ -13,6 +13,9 @@ type DatePickerProps = Omit<
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   /** Field label, announced as the button's accessible name prefix (e.g. "Ex-date, Feb 3, 2026"). */
   label?: string;
+  /** What the button shows instead of the formatted date (e.g. "Today · Dec 10, 2026"). The
+   *  accessible name follows it, so name and visible text always match. */
+  display?: string;
 };
 
 /**
@@ -29,6 +32,7 @@ export const DatePicker = React.forwardRef<HTMLInputElement, DatePickerProps>(fu
     id,
     disabled,
     label,
+    display,
     // The description belongs to the control the user actually reaches — the button. The
     // hidden input behind it is out of the tab order, so a message that points only
     // there is never announced. `aria-invalid` stays on the input: it is the real form
@@ -72,7 +76,8 @@ export const DatePicker = React.forwardRef<HTMLInputElement, DatePickerProps>(fu
   // field label (when provided) followed by the current value or placeholder,
   // so screen-reader users hear the field name — not just the date.
   // The visible text is always part of the name (WCAG 2.5.3): "Ex-date, Pick a date" when empty.
-  const shown = formatted ?? t("pickDate");
+  // `display` (e.g. "Today · Oct 15, 2026") replaces the formatted date, never the placeholder.
+  const shown = (formatted && display) || formatted || t("pickDate");
   const buttonAriaLabel = label ? `${label}, ${shown}` : shown;
 
   return (
@@ -92,7 +97,7 @@ export const DatePicker = React.forwardRef<HTMLInputElement, DatePickerProps>(fu
       >
         <span className="flex min-w-0 items-center gap-2 truncate">
           <Calendar className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-          <span className="truncate">{formatted ?? t("pickDate")}</span>
+          <span className="truncate">{shown}</span>
         </span>
         <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       </button>

@@ -31,6 +31,13 @@ describe("DatePicker", () => {
     expect(screen.getByText("Pick a date")).toBeInTheDocument();
   });
 
+  it("shows and names a custom display text for a set value", () => {
+    renderPicker(
+      <DatePicker value="2026-02-03" onChange={() => {}} label="Date" display="Today · Feb 3" />,
+    );
+    expect(screen.getByRole("button", { name: "Date, Today · Feb 3" })).toBeInTheDocument();
+  });
+
   it("renders the formatted value when set", () => {
     renderPicker(<DatePicker value="2026-02-03" onChange={() => {}} label="Date" />);
     // en-US medium → "Feb 3, 2026"

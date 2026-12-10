@@ -72,33 +72,64 @@ const EDIT_INITIAL = {
 };
 
 // ---------------------------------------------------------------------------
-// UX helpers for the v2 bucket-switcher form: pick a bucket (Trade/Income/
-// Transfer/Cash), then (if not the bucket's default) the sub-type chip; open
-// the "Can't find it? Add a custom instrument" / "Add fees / tax" / "Advanced"
-// collapsibles on demand.
+// UX helpers for the By hand form: pick a type from the type row (Buy, Sell, Savings plan
+// in jsdom, which cannot measure) or from the "More" tray; open the "Can't find it? Add a
+// custom instrument" / "Sub-type and exchange rate" collapsibles on demand.
 // ---------------------------------------------------------------------------
 
+const tb = messages.ByHand;
+const TYPE_LABEL: Record<string, string> = { ...messages.TxType, bonus_cash: tb.bonusCash };
+
+/** The "More" pill (its name is the chosen tray type once one is chosen). */
+function morePill(): HTMLElement {
+  const row = screen.getByRole("group", { name: tb.typeLabel });
+  return row.querySelector<HTMLElement>("button[aria-expanded]")!;
+}
+
+/** Choose a type the way a user does: its pill in the row, else from the tray. */
+function selectType(label: string) {
+  if (label === messages.TxType.bonus_cash) label = tb.bonusCash;
+  const row = screen.getByRole("group", { name: tb.typeLabel });
+  const pill = [...row.querySelectorAll<HTMLElement>("button[aria-pressed]")].find(
+    (b) => b.textContent === label && !b.hasAttribute("aria-expanded"),
+  );
+  if (pill) {
+    fireEvent.click(pill);
+    return;
+  }
+  if (morePill().getAttribute("aria-expanded") !== "true") fireEvent.click(morePill());
+  const tray = document.getElementById(morePill().getAttribute("aria-controls")!)!;
+  const option = [...tray.querySelectorAll<HTMLElement>("button[aria-pressed]")].find(
+    (b) => b.textContent === label,
+  );
+  if (!option) throw new Error(`type "${label}" is not offered`);
+  fireEvent.click(option);
+}
+
+/** The retired buckets, as the type each one opened on. */
 function selectBucket(label: string) {
-  fireEvent.click(screen.getByRole("radio", { name: label }));
+  const first: Record<string, string> = {
+    [m.bucketCash]: TYPE_LABEL.deposit,
+    [m.bucketIncome]: TYPE_LABEL.dividend,
+    [m.bucketTrade]: TYPE_LABEL.buy,
+    [m.bucketTransfer]: TYPE_LABEL.transfer_in,
+  };
+  selectType(first[label] ?? label);
 }
 
 function selectSubType(label: string) {
-  fireEvent.click(screen.getByRole("button", { name: label }));
+  selectType(label);
 }
 
 function openCustomInstrument() {
-  fireEvent.click(screen.getByRole("button", { name: m.customInstrumentToggle }));
+  fireEvent.click(screen.getByRole("button", { name: tb.customLink }));
 }
 
-function openExtras() {
-  const btn =
-    screen.queryByRole("button", { name: m.extrasFeesTax }) ??
-    screen.getByRole("button", { name: m.extrasFees });
-  fireEvent.click(btn);
-}
+/** Fees and tax sit inline now: nothing to open. */
+function openExtras() {}
 
 function openAdvanced() {
-  fireEvent.click(screen.getByRole("button", { name: m.advanced }));
+  fireEvent.click(screen.getByRole("button", { name: tb.advanced }));
 }
 
 describe("AddTransactionForm", () => {
@@ -242,7 +273,9 @@ describe("AddTransactionForm", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: m.submit }));
 
-    expect(await screen.findByText(m.symbolRequired)).toBeInTheDocument();
+    // Never opened the custom panel: the message asks for an instrument, on the search field.
+    expect(await screen.findByText(tb.invalid.instrument)).toBeInTheDocument();
+    expect(screen.getByLabelText(m.instrument)).toHaveAttribute("aria-invalid", "true");
     expect(client.createInstrument).not.toHaveBeenCalled();
     expect(client.createTransaction).not.toHaveBeenCalled();
   });
@@ -463,7 +496,7 @@ describe("AddTransactionForm", () => {
     });
     renderForm(client);
 
-    fireEvent.change(screen.getByLabelText(m.search), {
+    fireEvent.change(screen.getByLabelText(m.instrument), {
       target: { value: "bbca" },
     });
     await waitFor(() => expect(screen.getByRole("button", { name: /BBCA/ })).toBeInTheDocument());
@@ -504,7 +537,7 @@ describe("AddTransactionForm", () => {
     });
     renderForm(client);
 
-    fireEvent.change(screen.getByLabelText(m.search), {
+    fireEvent.change(screen.getByLabelText(m.instrument), {
       target: { value: "apple" },
     });
     // Debounced market-data lookup surfaces a discovered match.
@@ -752,7 +785,7 @@ describe("AddTransactionForm", () => {
     });
     openExtras();
     fireEvent.change(screen.getByLabelText(m.tax), { target: { value: "50" } });
-    fireEvent.change(screen.getByLabelText(m.notes), { target: { value: "rebalance run" } });
+    fireEvent.change(screen.getByLabelText(tb.note), { target: { value: "rebalance run" } });
     fireEvent.change(screen.getByLabelText(m.tags), { target: { value: "rebalance, idt" } });
     fireEvent.click(screen.getByRole("button", { name: m.submit }));
 
@@ -792,19 +825,17 @@ describe("AddTransactionForm", () => {
   // New type coverage (the expanded type list)
   // ---------------------------------------------------------------------------
 
-  it("savings_plan shows quantity and price, fees behind the collapsible, no tax (only sell/income withhold tax)", () => {
+  it("savings_plan shows quantity, price, total and fees, no tax (only sell/income withhold tax)", () => {
     const client = makeClient();
     renderForm(client);
 
     selectSubType(messages.TxType.savings_plan);
     expect(screen.getByLabelText(m.quantity)).toBeInTheDocument();
     expect(screen.getByLabelText(m.price)).toBeInTheDocument();
-    expect(screen.queryByLabelText(m.fees)).toBeNull();
-    // Buy/savings_plan never withholds tax — the collapsible's own label reflects that
-    // ("Add fees", not "Add fees / tax").
-    expect(screen.getByRole("button", { name: m.extrasFees })).toBeInTheDocument();
-    openExtras();
+    expect(screen.getByLabelText(tb.total)).toBeInTheDocument();
     expect(screen.getByLabelText(m.fees)).toBeInTheDocument();
+    // Buy/savings_plan never withholds tax — the fees field says so.
+    expect(screen.getByText(tb.buyNoTax)).toBeInTheDocument();
     expect(screen.queryByLabelText(m.tax)).toBeNull();
   });
 
@@ -822,21 +853,17 @@ describe("AddTransactionForm", () => {
       </NextIntlClientProvider>,
     );
 
-    // No bucket is active for a type the switcher no longer offers — but the amount
-    // fields (quantity/price, no fees/tax) still render correctly for editing.
-    for (const label of [
-      messages.Manage.tx.bucketTrade,
-      messages.Manage.tx.bucketIncome,
-      messages.Manage.tx.bucketTransfer,
-      messages.Manage.tx.bucketCash,
-    ]) {
-      expect(screen.getByRole("radio", { name: label })).toHaveAttribute("aria-checked", "false");
+    // A type the row no longer offers shows as the selected last pill (in place of "More"),
+    // no core pill is pressed, and the amount fields (quantity/price, no fees/tax) still
+    // render correctly for editing.
+    expect(morePill()).toHaveTextContent(messages.TxType.bonus);
+    expect(morePill()).toHaveAttribute("aria-pressed", "true");
+    for (const label of [messages.TxType.buy, messages.TxType.sell]) {
+      expect(screen.getByRole("button", { name: label })).toHaveAttribute("aria-pressed", "false");
     }
     expect(screen.getByLabelText(m.quantity)).toBeInTheDocument();
     expect(screen.getByLabelText(m.price)).toBeInTheDocument();
     expect(screen.queryByLabelText(m.fees)).toBeNull();
-    expect(screen.queryByRole("button", { name: m.extrasFees })).toBeNull();
-    expect(screen.queryByRole("button", { name: m.extrasFeesTax })).toBeNull();
   });
 
   it("dividend shows instrument and inline tax but no quantity or fees (income)", () => {
@@ -845,7 +872,7 @@ describe("AddTransactionForm", () => {
 
     selectBucket(messages.Manage.tx.bucketIncome);
     // Instrument section present (income, not cash).
-    expect(screen.getByLabelText(m.search)).toBeInTheDocument();
+    expect(screen.getByLabelText(m.instrument)).toBeInTheDocument();
     // No quantity or fees.
     expect(screen.queryByLabelText(m.quantity)).toBeNull();
     expect(screen.queryByLabelText(m.fees)).toBeNull();
@@ -860,7 +887,7 @@ describe("AddTransactionForm", () => {
     selectBucket(messages.Manage.tx.bucketCash);
     selectSubType(messages.TxType.interest);
     expect(screen.queryByLabelText(m.symbol)).toBeNull();
-    expect(screen.queryByLabelText(m.search)).toBeNull();
+    expect(screen.queryByLabelText(m.instrument)).toBeNull();
     expect(screen.queryByLabelText(m.quantity)).toBeNull();
   });
 
@@ -870,7 +897,7 @@ describe("AddTransactionForm", () => {
 
     selectBucket(messages.Manage.tx.bucketCash);
     selectSubType(messages.TxType.bonus_cash);
-    expect(screen.queryByLabelText(m.search)).toBeNull();
+    expect(screen.queryByLabelText(m.instrument)).toBeNull();
     expect(screen.queryByLabelText(m.quantity)).toBeNull();
   });
 
@@ -894,7 +921,7 @@ describe("AddTransactionForm", () => {
     );
 
     // Change only the notes field — provenance must survive.
-    fireEvent.change(screen.getByLabelText(m.notes), { target: { value: "corrected note" } });
+    fireEvent.change(screen.getByLabelText(tb.note), { target: { value: "corrected note" } });
     fireEvent.click(screen.getByRole("button", { name: m.save }));
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
@@ -958,7 +985,7 @@ describe("AddTransactionForm", () => {
     // A nonzero stored tax auto-opens the fees/tax collapsible in edit mode (so editing
     // never silently hides already-filled data behind a click).
     expect(screen.getByLabelText(m.tax)).toHaveValue("25");
-    expect(screen.getByLabelText(m.notes)).toHaveValue("import note");
+    expect(screen.getByLabelText(tb.note)).toHaveValue("import note");
     expect(screen.getByLabelText(m.tags)).toHaveValue("tax-loss, idx");
   });
 
@@ -1059,8 +1086,8 @@ describe("AddTransactionForm", () => {
           <AddTransactionForm client={none} portfolioId="p1" />
         </NextIntlClientProvider>,
       );
-      fireEvent.click(screen.getByRole("radio", { name: m.bucketCash }));
       await waitFor(() => expect(none.listLoans).toHaveBeenCalledWith("p1"));
+      fireEvent.click(morePill());
       expect(screen.queryByRole("button", { name: messages.TxType.loan_repayment })).toBeNull();
       unmount();
 
@@ -1070,7 +1097,7 @@ describe("AddTransactionForm", () => {
           <AddTransactionForm client={some} portfolioId="p1" />
         </NextIntlClientProvider>,
       );
-      fireEvent.click(screen.getByRole("radio", { name: m.bucketCash }));
+      fireEvent.click(morePill());
       expect(
         await screen.findByRole("button", { name: messages.TxType.loan_repayment }),
       ).toBeInTheDocument();
@@ -1084,7 +1111,7 @@ describe("AddTransactionForm", () => {
           <AddTransactionForm client={client} portfolioId="p1" onSuccess={onSuccess} />
         </NextIntlClientProvider>,
       );
-      fireEvent.click(screen.getByRole("radio", { name: m.bucketCash }));
+      fireEvent.click(morePill());
       fireEvent.click(await screen.findByRole("button", { name: messages.TxType.loan_repayment }));
       fireEvent.change(screen.getByLabelText(m.date, { selector: "input" }), {
         target: { value: "2026-02-10" },
@@ -1129,9 +1156,9 @@ describe("AddTransactionForm", () => {
           <AddTransactionForm client={client} portfolioId="p1" />
         </NextIntlClientProvider>,
       );
-      fireEvent.click(screen.getByRole("radio", { name: m.bucketCash }));
+      fireEvent.click(morePill());
       fireEvent.click(await screen.findByRole("button", { name: messages.TxType.loan_repayment }));
-      fireEvent.change(screen.getByLabelText(m.amount), { target: { value: "1000" } });
+      fireEvent.change(screen.getByLabelText(tb.principal), { target: { value: "1000" } });
       fireEvent.change(screen.getByLabelText(m.date, { selector: "input" }), {
         target: { value: "2026-02-10" },
       });
@@ -1147,9 +1174,9 @@ describe("AddTransactionForm", () => {
           <AddTransactionForm client={client} portfolioId="p1" />
         </NextIntlClientProvider>,
       );
-      fireEvent.click(screen.getByRole("radio", { name: m.bucketCash }));
+      fireEvent.click(morePill());
       fireEvent.click(await screen.findByRole("button", { name: messages.TxType.loan_repayment }));
-      fireEvent.change(screen.getByLabelText(m.amount), { target: { value: "1000" } });
+      fireEvent.change(screen.getByLabelText(tb.principal), { target: { value: "1000" } });
       fireEvent.change(screen.getByLabelText(m.date, { selector: "input" }), {
         target: { value: "2026-02-10" },
       });
@@ -1208,17 +1235,24 @@ describe("AddTransactionForm", () => {
     expect(screen.queryByLabelText(m.tax)).toBeNull();
   });
 
-  it("orders Instrument before Sub-type in Add mode (unchanged from before this PR)", () => {
+  it("lays the form out type, instrument, amounts, date, note (STRUCTURE-add §B)", () => {
     const client = makeClient();
     renderForm(client);
-    const instrumentLabel = screen.getByText(m.instrument);
-    const buyChip = screen.getByRole("button", { name: messages.TxType.buy });
-    expect(
-      instrumentLabel.compareDocumentPosition(buyChip) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    const order = [
+      screen.getByRole("group", { name: tb.typeLabel }),
+      screen.getByLabelText(m.instrument),
+      screen.getByLabelText(m.quantity),
+      screen.getByLabelText(m.date, { selector: "input" }),
+      screen.getByLabelText(tb.note),
+      screen.getByRole("button", { name: tb.advanced }),
+    ];
+    for (let i = 1; i < order.length; i++)
+      expect(
+        order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
   });
 
-  it("orders Sub-type before Instrument in Edit mode, and boxes the instrument field (v2 Edit-only deviations)", () => {
+  it("uses the same layout to edit, with the type row first", () => {
     const client = makeClient();
     render(
       <NextIntlClientProvider locale="en" messages={messages}>
@@ -1230,16 +1264,13 @@ describe("AddTransactionForm", () => {
         />
       </NextIntlClientProvider>,
     );
-    const instrumentLabel = screen.getByText(m.instrument);
-    const buyChip = screen.getByRole("button", { name: messages.TxType.buy });
-    // Sub-type chip now comes *before* the Instrument label in document order.
-    expect(
-      buyChip.compareDocumentPosition(instrumentLabel) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-
-    // The instrument field's content wraps in the card-2 inset box only in Edit mode.
-    const instrumentBox = instrumentLabel.parentElement!.querySelector(".bg-card-2");
-    expect(instrumentBox).not.toBeNull();
+    const row = screen.getByRole("group", { name: tb.typeLabel });
+    const change = screen.getByRole("button", { name: /^Change instrument/u });
+    expect(row.compareDocumentPosition(change) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("button", { name: messages.TxType.buy })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 });
 
@@ -1527,7 +1558,7 @@ describe("AddTransactionForm — floating-rate bond terms", () => {
 
     // …and then a saved instrument is picked. No instrument is created, so no schedule
     // is sent — the half-filled draft is irrelevant on this path.
-    fireEvent.change(screen.getByLabelText(m.search), { target: { value: "sbr" } });
+    fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "sbr" } });
     await waitFor(() =>
       expect(screen.getByRole("button", { name: /SBR015T2/ })).toBeInTheDocument(),
     );
@@ -1560,7 +1591,7 @@ describe("AddTransactionForm — the debounced instrument lookup", () => {
       const client = makeClient({ lookupInstruments });
       renderForm(client);
 
-      fireEvent.change(screen.getByLabelText(m.search), { target: { value: "sbr" } });
+      fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "sbr" } });
       cleanup(); // unmount the form with the lookup still pending
 
       await act(async () => {

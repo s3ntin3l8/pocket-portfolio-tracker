@@ -4666,6 +4666,95 @@
       "leftOut": "{name}: jumlah dalam {currencies} tidak dihitung (tidak ada kurs)"
     }
   },
+  "ByHand": {
+    "typeLabel": "Jenis transaksi",
+    "more": "Lainnya",
+    "bonusCash": "Bonus (tunai)",
+    "group": {
+      "trades": "Perdagangan",
+      "income": "Pendapatan",
+      "cash": "Kas",
+      "transfers": "Transfer",
+      "loans": "Pinjaman",
+      "other": "Lainnya"
+    },
+    "eventLinkQuestion": "Split, saham bonus, rights, atau merger?",
+    "eventLink": "Catat peristiwa instrumen",
+    "assistantQuestion": "Lebih suka menempelkan konfirmasi?",
+    "assistantLink": "Jelaskan ke asisten",
+    "depot": "Depot",
+    "fromScope": "Dari cakupan yang sedang Anda lihat",
+    "fromDraft": "Dari draf asisten",
+    "changeInstrument": "Ganti instrumen, {symbol}",
+    "searchPlaceholder": "Cari nama, simbol, atau ISIN",
+    "inYourDepots": "Di depot Anda",
+    "fromMarketData": "Dari data pasar",
+    "customLink": "Tidak ketemu? Tambahkan instrumen kustom",
+    "holdContext": "Anda memegang {quantity} di depot ini",
+    "holdNone": "Anda tidak memegangnya di depot ini",
+    "lastPrice": "harga terakhir {price} pada {date}",
+    "lastPriceUndated": "harga terakhir {price}",
+    "today": "Hari ini · {date}",
+    "optional": "opsional",
+    "workedOut": "dihitung",
+    "total": "Total",
+    "proceeds": "Hasil penjualan",
+    "costCarried": "Biaya yang dibawa",
+    "principal": "Pokok",
+    "buyNoTax": "Pembelian tidak pernah dipotong pajak.",
+    "netHint": "Yang masuk ke rekening, setelah pajak.",
+    "grossHint": "{amount} sebelum pajak",
+    "fromSchedule": "Dari jadwal",
+    "note": "Catatan",
+    "advanced": "Sub-jenis dan kurs",
+    "submit": "Tambah transaksi",
+    "another": "Tambah dan masukkan lagi",
+    "added": "{count, plural, other {# ditambahkan. Masukkan berikutnya: depot, tanggal, dan jenis tetap.}}",
+    "needsLook": "{count, plural, other {# kolom perlu dicek}}",
+    "draftLoading": "Memuat draf asisten…",
+    "draftNote": "Diisi dari draf asisten. Menambahkan ini membuang draf tersebut, jadi tidak ada yang terhitung dua kali.",
+    "draftReview": "{count, plural, =0 {Draf asisten tidak berisi apa pun untuk ditambahkan di sini.} one {Draf asisten berisi transaksi yang tidak bisa diterima formulir ini.} other {Draf asisten berisi # transaksi.}}",
+    "draftNeedsReview": "Draf asisten mungkin menggandakan transaksi yang sudah ada, atau perlu ditinjau dulu.",
+    "draftReviewLink": "Tinjau draf",
+    "draftClosed": "Draf itu sudah ditambahkan atau dibuang, jadi formulir mulai kosong.",
+    "draftGone": "Draf itu sudah tidak ada, jadi formulir mulai kosong.",
+    "invalid": {
+      "instrument": "Pilih instrumen, atau tambahkan instrumen kustom.",
+      "date": "Masukkan tanggal.",
+      "quantity": "Masukkan jumlah di atas 0.",
+      "price": "Masukkan harga.",
+      "amount": "Masukkan nominal."
+    },
+    "receipt": {
+      "title": "Ringkasan",
+      "fills": "Terisi saat Anda mengetik.",
+      "fillsShort": "terisi saat Anda mengetik",
+      "show": "Tampilkan ringkasan",
+      "hide": "Sembunyikan ringkasan",
+      "feesAmount": "biaya {amount}",
+      "incomeSummary": "{type} {gross} bruto − pajak {tax}",
+      "rate": "pada {rate} {to}/{from}",
+      "line": {
+        "quantityPrice": "Jumlah × harga",
+        "fees": "Biaya",
+        "tax": "Pajak dipotong",
+        "gross": "Bruto",
+        "principal": "Pokok",
+        "margin": "Margin",
+        "amount": "Nominal"
+      },
+      "total": {
+        "total": "Total",
+        "receive": "Anda terima",
+        "carried": "Biaya yang dibawa",
+        "received": "Diterima"
+      },
+      "after": {
+        "hold": "Anda akan memegang {quantity} di depot ini",
+        "leaves": "Tersisa {quantity} di depot ini"
+      }
+    }
+  },
   "AddFlow": {
     "pills": "Yang ditambahkan",
     "pill": {

@@ -92,22 +92,21 @@ describe("EditTransactionSheet", () => {
   // viewport, not conditionally mounted). AddTransactionForm's own isDesktop-driven
   // internal layout (Summary rail or not) is untouched and still reads the same media
   // query, since that's a different, in-scope-elsewhere concern from the overlay chrome.
-  it("renders full-screen on mobile — no Summary rail (AddTransactionForm's own isDesktop layout)", () => {
+  it("renders full-screen on mobile, with the receipt under the form", () => {
     mockMatchMedia(false);
     renderSheet();
     expect(screen.getAllByText(messages.Manage.tx.editTitle).length).toBeGreaterThan(0);
-    expect(screen.queryByText(messages.Manage.tx.summary)).toBeNull();
+    // Outside the add dialog the receipt is the two-line one, in place under the form.
+    expect(screen.getByRole("region", { name: messages.ByHand.receipt.title })).toBeInTheDocument();
   });
 
-  it("renders a centered lg (880px) card on desktop, with the Summary rail (v2 design)", () => {
-    const matchMedia = mockMatchMedia(true);
+  it("renders a centered lg (880px) card on desktop, with the same one-column form", () => {
+    mockMatchMedia(true);
     renderSheet();
     const content = screen.getByRole("dialog");
     expect(content.className).toContain("md:max-w-[880px]");
     expect(screen.getAllByText(messages.Manage.tx.editTitle).length).toBeGreaterThan(0);
-    // The desktop-only Summary rail (see add-transaction-form/summary-rail.tsx).
-    expect(screen.getByText(messages.Manage.tx.summary)).toBeInTheDocument();
-    expect(matchMedia).toHaveBeenCalledWith("(min-width: 860px)");
+    expect(screen.getByRole("region", { name: messages.ByHand.receipt.title })).toBeInTheDocument();
   });
 
   it("keeps the submit button in DialogContent's persistent footer", () => {
@@ -151,12 +150,7 @@ describe("EditTransactionSheet", () => {
     // "10") inside a new desktop Dialog instance.
     media.resize(true);
 
-    // The desktop-only Summary rail proves the resize actually took effect, not just a
-    // no-op mock call. The field's *value* is what has to survive — PricingFields'
-    // surrounding grid legitimately re-lays-out between mobile/desktop (isDesktop is a
-    // real prop change, not nothing), so the input DOM node itself isn't asserted
-    // identical, only the state it displays: still "777", not reset to "10".
-    expect(screen.getByText(messages.Manage.tx.summary)).toBeInTheDocument();
+    // The field's state survives: still "777", not reset to "10".
     expect(screen.getByLabelText(messages.Manage.tx.quantity)).toHaveValue("777");
   });
 });

@@ -4666,6 +4666,95 @@
       "leftOut": "{name}: left out amounts in {currencies} (no exchange rate)"
     }
   },
+  "ByHand": {
+    "typeLabel": "Transaction type",
+    "more": "More",
+    "bonusCash": "Bonus (cash)",
+    "group": {
+      "trades": "Trades",
+      "income": "Income",
+      "cash": "Cash",
+      "transfers": "Transfers",
+      "loans": "Loans",
+      "other": "Other"
+    },
+    "eventLinkQuestion": "Split, bonus shares, rights or merger?",
+    "eventLink": "Record an instrument event",
+    "assistantQuestion": "Rather paste a confirmation?",
+    "assistantLink": "Describe it to the assistant",
+    "depot": "Depot",
+    "fromScope": "From the scope you are looking at",
+    "fromDraft": "From the assistant's draft",
+    "changeInstrument": "Change instrument, {symbol}",
+    "searchPlaceholder": "Search by name, symbol or ISIN",
+    "inYourDepots": "In your depots",
+    "fromMarketData": "From market data",
+    "customLink": "Can't find it? Add a custom instrument",
+    "holdContext": "You hold {quantity} in this depot",
+    "holdNone": "You hold none in this depot",
+    "lastPrice": "last price {price} on {date}",
+    "lastPriceUndated": "last price {price}",
+    "today": "Today · {date}",
+    "optional": "optional",
+    "workedOut": "worked out",
+    "total": "Total",
+    "proceeds": "Proceeds",
+    "costCarried": "Cost carried over",
+    "principal": "Principal",
+    "buyNoTax": "A buy never withholds tax.",
+    "netHint": "What reached the account, after tax.",
+    "grossHint": "{amount} before tax",
+    "fromSchedule": "From the schedule",
+    "note": "Note",
+    "advanced": "Sub-type and exchange rate",
+    "submit": "Add transaction",
+    "another": "Add and enter another",
+    "added": "{count, plural, one {Added. Enter the next one: depot, date and type stay.} other {# added. Enter the next one: depot, date and type stay.}}",
+    "needsLook": "{count, plural, one {# field needs a look} other {# fields need a look}}",
+    "draftLoading": "Loading the assistant's draft…",
+    "draftNote": "Prefilled from the assistant's draft. Adding this discards that draft, so nothing is counted twice.",
+    "draftReview": "{count, plural, =0 {The assistant's draft holds nothing to add here.} one {The assistant's draft holds a transaction this form cannot take.} other {The assistant's draft holds # transactions.}}",
+    "draftNeedsReview": "The assistant's draft may duplicate a transaction you already have, or needs a look first.",
+    "draftReviewLink": "Review the draft",
+    "draftClosed": "That draft was already added or discarded, so the form starts empty.",
+    "draftGone": "That draft no longer exists, so the form starts empty.",
+    "invalid": {
+      "instrument": "Pick an instrument, or add a custom one.",
+      "date": "Enter a date.",
+      "quantity": "Enter a quantity above 0.",
+      "price": "Enter a price.",
+      "amount": "Enter an amount."
+    },
+    "receipt": {
+      "title": "Receipt",
+      "fills": "Fills in as you type.",
+      "fillsShort": "fills in as you type",
+      "show": "Show the receipt",
+      "hide": "Hide the receipt",
+      "feesAmount": "{amount} fees",
+      "incomeSummary": "{type} {gross} gross − {tax} tax",
+      "rate": "at {rate} {to}/{from}",
+      "line": {
+        "quantityPrice": "Quantity × price",
+        "fees": "Fees",
+        "tax": "Tax withheld",
+        "gross": "Gross",
+        "principal": "Principal",
+        "margin": "Margin",
+        "amount": "Amount"
+      },
+      "total": {
+        "total": "Total",
+        "receive": "You receive",
+        "carried": "Cost carried over",
+        "received": "Received"
+      },
+      "after": {
+        "hold": "You will hold {quantity} in this depot",
+        "leaves": "Leaves {quantity} in this depot"
+      }
+    }
+  },
   "AddFlow": {
     "pills": "What to add",
     "pill": {

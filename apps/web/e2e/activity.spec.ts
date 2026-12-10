@@ -138,12 +138,21 @@ for (const locale of LOCALES) {
       await menu.getByRole("menuitem", { name: new RegExp(MANUAL[locale]) }).click();
       await expect(page.locator("[role=dialog] form")).toBeVisible();
       const problems = await layoutProblems(page, "[role=dialog]");
-      // The type switch's segments must show their whole label (the longest is Indonesian).
-      const clipped = await page.evaluate(() =>
-        [...document.querySelectorAll("[role=dialog] [role=radio]")]
+      // The flow switch's segments and the type row's pills must show their whole label (the
+      // longest is Indonesian), and the type row fits its width: pills that do not fit move
+      // into "More" instead of running off the edge.
+      const clipped = await page.evaluate(() => {
+        const out = [...document.querySelectorAll("[role=dialog] [role=radio]")]
           .filter((el) => (el as HTMLElement).scrollWidth > (el as HTMLElement).clientWidth + 1)
-          .map((el) => el.textContent),
-      );
+          .map((el) => el.textContent);
+        const row = document.querySelector<HTMLElement>("[role=dialog] form [role=group]");
+        if (row) {
+          const edge = row.getBoundingClientRect().right + 1;
+          for (const pill of row.querySelectorAll("button"))
+            if (pill.getBoundingClientRect().right > edge) out.push(`type ${pill.textContent}`);
+        }
+        return out;
+      });
       expect([...problems, ...clipped.map((c) => `${c} clipped`)], `${locale} ${width}px`).toEqual(
         [],
       );

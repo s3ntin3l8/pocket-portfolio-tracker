@@ -171,4 +171,75 @@ test.describe("assistant panel", () => {
     await card.getByRole("button", { name: "Review draft" }).click();
     await expect(page).toHaveURL(/\/transactions\/import\/[0-9a-f-]{36}/);
   });
+
+  for (const width of [1440, 390]) {
+    test(`Edit by hand prefills By hand from the draft, and adding it discards the draft (${width}px)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: width < 760 ? 844 : 900 });
+      await page.goto(HOLDINGS);
+      const add = page.locator('button[aria-label="Add transaction"]:visible').first();
+      const row = page.getByRole("menuitem", { name: /Describe to the assistant/ });
+      await expect(async () => {
+        await add.click();
+        await expect(row).toBeVisible({ timeout: 1000 });
+      }).toPass({ timeout: 20_000 });
+      await row.click();
+      await page.getByRole("button", { name: "Bought 10 VWCE at €128.44 today" }).click();
+      await page.getByRole("button", { name: "Send" }).click();
+      const card = page.getByRole("group", { name: "Draft" });
+      await expect(card).toContainText("not added yet", { timeout: 20_000 });
+
+      await card.getByRole("button", { name: "Edit by hand" }).click();
+      const dialog = page.getByRole("dialog", { name: "Add by hand" });
+      await expect(dialog).toBeVisible();
+      await expect(page).toHaveURL(/[?&]add=manual/);
+      await expect(page).toHaveURL(/[?&]draft=[0-9a-f-]{36}/);
+      const importId = new URL(page.url()).searchParams.get("draft")!;
+      // Prefilled from the draft, with the note that adding it discards the draft.
+      await expect(dialog.getByText(/Prefilled from the assistant's draft/)).toBeVisible();
+      await expect(dialog.getByLabel("Quantity")).toHaveValue("10");
+      await expect(dialog.getByLabel("Price per unit")).toHaveValue("128.44");
+      await expect(dialog.getByRole("button", { name: "Change instrument" })).toBeVisible();
+
+      const created = page.waitForResponse(
+        (r) =>
+          r.request().method() === "POST" && /\/portfolios\/[^/]+\/transactions$/.test(r.url()),
+      );
+      await dialog.getByRole("button", { name: "Add transaction" }).click();
+      const response = await created;
+      expect(response.status()).toBe(201);
+      const { id, portfolioId } = (await response.json()) as { id: string; portfolioId: string };
+      try {
+        // The overlay closes and the page is Activity, without the draft in the URL.
+        await expect(dialog).toBeHidden({ timeout: 20_000 });
+        await expect(page).toHaveURL(/\/en\/transactions(?:\?|$)/);
+        await expect(page).not.toHaveURL(/[?&](draft|add)=/);
+        // Written first, then the draft is discarded, so nothing is counted twice.
+        await expect
+          .poll(async () => {
+            const res = await page.request.get(`/api/backend/imports/${importId}`);
+            return res.ok() ? (await res.json()).status : `http ${res.status()}`;
+          })
+          .toBe("discarded");
+      } finally {
+        // The demo is shared by every spec after this one: take the transaction out again.
+        await page.request.delete(`/api/backend/portfolios/${portfolioId}/transactions/${id}`);
+      }
+    });
+  }
+
+  test("hands over from the By hand form's link, for the depot it shows", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${HOLDINGS}?add=manual`);
+    const dialog = page.getByRole("dialog", { name: "Add by hand" });
+    await expect(dialog).toBeVisible();
+    const link = dialog.getByRole("button", { name: "Describe it to the assistant" });
+    await expect(async () => {
+      await link.click();
+      await expect(page.getByLabel("Message to the assistant")).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
+    await expect(page.getByLabel("Message to the assistant")).toHaveValue(/^Record this in .+: $/);
+    await expect(dialog).toBeHidden();
+  });
 });

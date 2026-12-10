@@ -1,7 +1,7 @@
 "use client";
 
 import { haptics } from "@/lib/haptics";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import type {
   ApiClient,
@@ -18,11 +18,6 @@ import {
   INCOME_TYPES,
   CASH_TYPES,
   ASSET_CLASSES,
-  BUCKET_DEFAULT_TYPE,
-  BUCKET_TYPES,
-  BUCKET_SUBTYPE_LABEL_KEY,
-  bucketForType,
-  type Bucket,
   type SelectableType,
   type TxType,
   marketForAssetClass,
@@ -36,6 +31,7 @@ import {
   checkRateScheduleDraft,
   type RateScheduleDraft,
 } from "@/lib/bond-rate";
+import { toDecimal, workedOutPrice, workedOutTotal } from "./totals";
 
 export type { SelectableType, TxType };
 
@@ -48,7 +44,20 @@ export type AddTransactionClient = Pick<
   | "updateTransaction"
   | "getGoldSources"
   | "listLoans"
->;
+> &
+  // The context around the form (what the depot holds, the last price, the rate into the
+  // display currency). Optional: without them the form still works, the context just stays
+  // quiet.
+  Partial<Pick<ApiClient, "getSummary" | "getQuote" | "getFxRate">>;
+
+/** Today in the browser's own calendar, `YYYY-MM-DD` (what the date field holds). */
+export function localToday(now = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** What a successful submit asked for: close, or keep the form open for the next one. */
+export type SubmitOutcome = { another: boolean };
 
 export interface AddTransactionInitial {
   type: string;
@@ -111,6 +120,7 @@ type FieldControls = {
 
 /** The controls the form shows right now — what a field's visibility depends on. */
 type ShownControls = {
+  instrument: boolean;
   quantity: boolean;
   fees: boolean;
   tax: boolean;
@@ -118,6 +128,11 @@ type ShownControls = {
 };
 
 const FIELD_CONTROLS: Record<string, FieldControls> = {
+  instrument: {
+    api: "instrumentId",
+    ids: ["tx-instrument"],
+    visible: (shown) => (shown.instrument ? "tx-instrument" : null),
+  },
   kind: { api: "kind", ids: ["tx-sub-type"], visible: () => "tx-sub-type" },
   currency: { api: "currency", ids: ["tx-currency"], visible: () => "tx-currency" },
   date: { api: "executedAt", ids: ["tx-date"], visible: () => "tx-date" },
@@ -130,11 +145,10 @@ const FIELD_CONTROLS: Record<string, FieldControls> = {
   fees: { api: "fees", ids: ["tx-fees"], visible: (shown) => (shown.fees ? "tx-fees" : null) },
   tax: {
     api: "tax",
-    ids: ["tx-tax", "tx-tax-extra"],
-    // The tax rate is rendered twice: inline for an income, in the extras panel for a
-    // sale. A type that withholds no tax (a deposit) has neither — and a message for a
-    // control that does not exist would reach nobody while the banner is suppressed.
-    visible: (shown) => (shown.inlineTax ? "tx-tax" : shown.tax ? "tx-tax-extra" : null),
+    ids: ["tx-tax"],
+    // A type that withholds no tax (a deposit) has no tax field — and a message for a control
+    // that does not exist would reach nobody while the banner is suppressed.
+    visible: (shown) => (shown.inlineTax || shown.tax ? "tx-tax" : null),
   },
   fxRate: { api: "fxRate", ids: ["tx-fx-rate"], visible: () => "tx-fx-rate" },
   shares: { api: "shares", ids: ["tx-shares"], visible: () => "tx-shares" },
@@ -164,14 +178,17 @@ export function useTransactionForm({
   client,
   portfolioId,
   initial,
+  initialQuery,
   transactionId,
   onSuccess,
 }: {
   client: AddTransactionClient;
   portfolioId: string;
   initial?: AddTransactionInitial;
+  /** Prefill the instrument search (a draft whose instrument is not a saved one yet). */
+  initialQuery?: string;
   transactionId?: string;
-  onSuccess?: () => void;
+  onSuccess?: (outcome: SubmitOutcome) => void | Promise<void>;
 }) {
   const t = useTranslations("Manage.tx");
   const tt = useTranslations("TxType");
@@ -179,29 +196,38 @@ export function useTransactionForm({
   // The floating-rate schedule strings live in their own namespace so the create form
   // and the admin instrument-edit dialog share one set of labels.
   const tb = useTranslations("BondTerms");
+  const tv = useTranslations("ByHand.invalid");
 
   const isEdit = Boolean(transactionId);
-  const [type, setType] = useState<TxType>(() => (initial?.type as TxType) ?? "buy");
-  // The bucket switcher's active pill. A legacy share-receipt type (bonus/split/rights —
-  // no longer creatable here, see `SHARE_RECEIPT_TYPES`) maps to no bucket; the switcher
-  // then shows none active, but the amount/details fields still render correctly for
-  // editing that existing transaction (`showQuantity` etc. don't depend on `bucket`).
-  const [bucket, setBucketState] = useState<Bucket | null>(() =>
-    // A fresh form defaults to Trade/Buy; an edit of an existing legacy share-receipt
-    // type (no longer creatable — see `SHARE_RECEIPT_TYPES`) maps to no bucket at all.
-    initial ? bucketForType(initial.type) : "trade",
-  );
+  // A legacy share-receipt type (bonus/split/rights, no longer creatable here, see
+  // `SHARE_RECEIPT_TYPES`) can still be edited: the type row then shows it as the selected
+  // "More" pill, and the amount fields render for it (`showQuantity` etc.).
+  const [type, setTypeState] = useState<TxType>(() => (initial?.type as TxType) ?? "buy");
   const [kind, setKind] = useState(() => initial?.kind ?? "");
-  // Linking a manual loan repayment to a cicilan loan (and optionally one installment).
-  const [loans, setLoans] = useState<LoanOption[] | null>(null);
+  // Linking a manual loan repayment to a cicilan loan (and optionally one installment). The
+  // list belongs to the depot it was loaded for: switching the depot in the form loads its own.
+  const [loanState, setLoanState] = useState<{ portfolioId: string; loans: LoanOption[] } | null>(
+    null,
+  );
+  const loans = loanState?.portfolioId === portfolioId ? loanState.loans : null;
   const [loanId, setLoanIdState] = useState(() => initial?.loanId ?? "");
   const [installmentN, setInstallmentN] = useState<number | null>(
     () => initial?.installmentN ?? null,
   );
   const [currency, setCurrency] = useState(() => initial?.currency ?? "IDR");
-  const [date, setDate] = useState(() => initial?.executedAt?.slice(0, 10) ?? "");
-  const [quantity, setQuantity] = useState(() => initial?.quantity ?? "");
-  const [price, setPrice] = useState(() => initial?.price ?? "");
+  // A new transaction starts on today; an edit or a prefill keeps its own date.
+  const [date, setDate] = useState(() => initial?.executedAt?.slice(0, 10) || localToday());
+  // Quantity × price = total: the one the user did not type is worked out. `total` only holds
+  // what was typed into the total field; while the price is the typed one (`source: "price"`),
+  // the total shown is quantity × price. One state, so each setter works from the latest
+  // values with a stable identity.
+  const [amounts, setAmounts] = useState(() => ({
+    quantity: initial?.quantity ?? "",
+    price: initial?.price ?? "",
+    total: "",
+    source: "price" as "price" | "total",
+  }));
+  const { quantity, price, total, source: priceSource } = amounts;
   const [fees, setFees] = useState(() => initial?.fees ?? "");
   const [tax, setTax] = useState(() => initial?.tax ?? "");
   const [fxRate, setFxRate] = useState(() => initial?.fxRate ?? "");
@@ -278,14 +304,9 @@ export function useTransactionForm({
   // "Can't find it? Add a custom instrument" collapsible (instrument-field.tsx) — closed
   // by default, per the v2 design; opened automatically when editing an existing
   // transaction whose instrument was never resolved to a saved/discovered match.
-  const [customOpen, setCustomOpen] = useState(() => Boolean(!initial?.instrumentId && initial));
-  // "Add fees / tax" collapsible (pricing-fields.tsx) — closed by default, opened
-  // automatically in edit mode when the transaction already carries a nonzero fee or tax
-  // so editing doesn't hide already-filled data behind a click.
-  const [extrasOpen, setExtrasOpen] = useState(
-    () =>
-      Boolean(initial?.fees && initial.fees !== "0") ||
-      Boolean(initial?.tax && initial.tax !== "0"),
+  // A draft whose instrument is unknown searches for it instead (`initialQuery`).
+  const [customOpen, setCustomOpen] = useState(() =>
+    Boolean(!initial?.instrumentId && initial && !initialQuery),
   );
   const [advancedOpen, setAdvancedOpen] = useState(
     () =>
@@ -321,8 +342,6 @@ export function useTransactionForm({
       setKind: wrap(FIELD_CONTROLS.kind.ids, setKind),
       setCurrency: wrap(FIELD_CONTROLS.currency.ids, setCurrency),
       setDate: wrap(FIELD_CONTROLS.date.ids, setDate),
-      setQuantity: wrap(FIELD_CONTROLS.quantity.ids, setQuantity),
-      setPrice: wrap(FIELD_CONTROLS.price.ids, setPrice),
       setFees: wrap(FIELD_CONTROLS.fees.ids, setFees),
       setTax: wrap(FIELD_CONTROLS.tax.ids, setTax),
       setFxRate: wrap(FIELD_CONTROLS.fxRate.ids, setFxRate),
@@ -337,8 +356,6 @@ export function useTransactionForm({
     setKind,
     setCurrency,
     setDate,
-    setQuantity,
-    setPrice,
     setFees,
     setTax,
     setFxRate,
@@ -372,43 +389,42 @@ export function useTransactionForm({
   const showTax = isEdit ? isTrade || isIncome : type === "sell" || isIncome;
   const isGold = hasInstrument && (selected ? selected.assetClass : assetClass) === "gold";
 
-  // Income tax sits inline in the Amount group; an acquisition's fees/tax sit behind the
-  // "Add fees / tax" collapsible (only relevant — i.e. rendered at all — for a trade).
+  // Income tax sits beside the net payment; a trade's fees (and a sale's tax) sit in their own
+  // row under quantity × price.
   const showInlineTax = isIncome;
-  const relevantExtras = isTrade || isLoanRepayment;
-  const showExtrasFields = relevantExtras && extrasOpen;
-  const showExtrasBtn = relevantExtras && !extrasOpen;
-  const extrasLabelKey = isLoanRepayment
-    ? "extrasMargin"
-    : showTax
-      ? "extrasFeesTax"
-      : "extrasFees";
   const feesLabelKey = isLoanRepayment ? "loanMargin" : "fees";
 
-  const subTypeLabelKey = bucket ? BUCKET_SUBTYPE_LABEL_KEY[bucket] : "bucketSubtypeAction";
   const openLoans = (loans ?? []).filter((l) => !l.closedAt);
-  // "Loan repayment" is a Cash chip only when there is a loan to link it to (or the row being
+  // "Loan repayment" is offered only when there is a loan to link it to (or the row being
   // edited already is one).
-  const subTypes: readonly string[] = !bucket
-    ? []
-    : bucket === "cash" && (openLoans.length > 0 || type === "loan_repayment")
-      ? [...BUCKET_TYPES.cash, "loan_repayment"]
-      : BUCKET_TYPES[bucket];
+  const loanRepaymentAvailable = openLoans.length > 0 || type === "loan_repayment";
   const isLoanRepaymentType = type === "loan_repayment";
   const linkLocked = isEdit && AUTO_BOOKED_LEG.test(initial?.externalId ?? "");
-  // The loans list is needed as soon as the Cash bucket is open (it decides the chip).
-  const needLoans = bucket === "cash";
+  // The loans list decides whether the type tray offers "Loan repayment", so it loads with the
+  // form, and again for every depot the form is switched to.
   useEffect(() => {
-    if (!needLoans || loans !== null) return;
+    if (loans !== null) return;
     let live = true;
-    client
-      .listLoans(portfolioId)
-      .then((l) => live && setLoans(l))
-      .catch(() => live && setLoans([]));
+    const pid = portfolioId;
+    // (A thrown call counts as "no loans", like a failed one: the type row just offers none.)
+    Promise.resolve()
+      .then(() => client.listLoans(pid))
+      .then((l) => live && setLoanState({ portfolioId: pid, loans: l }))
+      .catch(() => live && setLoanState({ portfolioId: pid, loans: [] }));
     return () => {
       live = false;
     };
-  }, [needLoans, loans, client, portfolioId]);
+  }, [loans, client, portfolioId]);
+  // A link to another depot's loan means nothing here: drop it when the depot changes.
+  // (Adjusted while rendering, React's pattern for state that follows a prop.)
+  const [linkedPortfolio, setLinkedPortfolio] = useState(portfolioId);
+  if (linkedPortfolio !== portfolioId) {
+    setLinkedPortfolio(portfolioId);
+    if (!isEdit) {
+      setLoanIdState("");
+      setInstallmentN(null);
+    }
+  }
   // A loan-linked row can only belong to one loan, which also fixes its currency.
   const selectedLoan = (loans ?? []).find((l) => l.loanId === loanId) ?? null;
   function setLoanId(id: string) {
@@ -425,15 +441,39 @@ export function useTransactionForm({
     const row = selectedLoan?.installments.find((i) => i.n === n);
     // Prefill what the schedule says is due, but never overwrite what the user typed.
     if (row) {
-      if (!price) setPrice(row.principal);
+      setAmounts((a) => (a.price ? a : { ...a, price: row.principal, source: "price" }));
       if (!fees) setFees(row.margin);
     }
   }
 
-  function setBucket(next: Bucket) {
-    setBucketState(next);
-    setType(BUCKET_DEFAULT_TYPE[next]);
+  function setType(next: TxType) {
+    setTypeState(next);
+    // The amount fields change with the type: a message for a field that left is stale.
+    clearFieldErrors();
   }
+
+  // Quantity × price = total. The field the user did not type is worked out (exact decimals,
+  // see `workedOutPrice`), and the price that is submitted is always the per-unit one.
+  const showTotalField = showQuantity;
+  const totalShown = priceSource === "total" ? total : workedOutTotal(quantity, price);
+  const priceWorkedOut = showTotalField && priceSource === "total" && price !== "";
+  const totalWorkedOut = showTotalField && priceSource === "price" && totalShown !== "";
+  const setQuantityField = useCallback((v: string) => {
+    clearFieldError("tx-qty");
+    setAmounts((a) => ({
+      ...a,
+      quantity: v,
+      price: a.source === "total" ? workedOutPrice(a.total, v) : a.price,
+    }));
+  }, []);
+  const setPriceField = useCallback((v: string) => {
+    clearFieldError("tx-price");
+    setAmounts((a) => ({ ...a, price: v, source: "price" }));
+  }, []);
+  const setTotalField = useCallback((v: string) => {
+    clearFieldError("tx-price");
+    setAmounts((a) => ({ ...a, total: v, source: "total", price: workedOutPrice(v, a.quantity) }));
+  }, []);
 
   const priceLabel = isTransfer
     ? "transferBasis"
@@ -450,6 +490,15 @@ export function useTransactionForm({
       ? "adjustmentHint"
       : null;
   const priceRequired = !isShareReceipt && !isTransfer;
+
+  // A draft whose instrument is not a saved one yet arrives with its symbol in the search.
+  const searchedInitial = useRef(false);
+  useEffect(() => {
+    if (searchedInitial.current || !initialQuery || selected) return;
+    searchedInitial.current = true;
+    runSearch(initialQuery);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -517,8 +566,15 @@ export function useTransactionForm({
 
   function handleSelectSaved(instrument: Instrument) {
     setSelected(instrument);
+    setQuery("");
     setResults([]);
     setDiscovered([]);
+    // The instrument trades in its own currency; the amount fields follow it, but only while
+    // no amount is typed. A typed price (or an edit's stored one) keeps its currency, so a
+    // pick never relabels 100 EUR as 100 USD.
+    if (instrument.currency && !isEdit && !amounts.price && !amounts.total)
+      setCurrency(instrument.currency);
+    clearFieldError("tx-instrument");
   }
 
   // A floating-rate schedule is only ever SENT when a NEW instrument is created from the
@@ -585,6 +641,7 @@ export function useTransactionForm({
     const field = CONTROL_BY_API_FIELD.get(apiField);
     if (!field) return null;
     return field.visible({
+      instrument: hasInstrument,
       quantity: showQuantity,
       fees: showFees,
       tax: showTax,
@@ -594,10 +651,6 @@ export function useTransactionForm({
 
   /** Open the disclosure that hides an offending field, so its message is visible. */
   function revealField(fieldId: string) {
-    if (fieldId === "tx-fees" || fieldId === "tx-tax-extra") {
-      setExtrasOpen(true);
-      return;
-    }
     if (
       fieldId === "tx-fx-rate" ||
       fieldId === "tx-sub-type" ||
@@ -610,15 +663,36 @@ export function useTransactionForm({
     }
   }
 
+  /**
+   * What the form can tell before asking the API: a message per field, in the order the fields
+   * are on screen (the first one takes the focus). Published through the same channel as the
+   * API's own field messages, so "N fields need a look" counts both.
+   */
+  function validate(): Record<string, string> {
+    const messages: Record<string, string> = {};
+    if (hasInstrument && !selected && assetClass !== "gold" && !symbol.trim())
+      messages["tx-instrument"] = customOpen ? t("symbolRequired") : tv("instrument");
+    if (isLoanRepaymentType && !isEdit && !loanId) messages["tx-loan"] = t("loanRequired");
+    if (!date) messages["tx-date"] = tv("date");
+    if (showQuantity) {
+      const q = toDecimal(quantity);
+      if (!q || q.lte(0)) messages["tx-qty"] = tv("quantity");
+    }
+    if (priceRequired && !toDecimal(price))
+      messages["tx-price"] = showQuantity ? tv("price") : tv("amount");
+    return messages;
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
-    if (hasInstrument && !selected && assetClass !== "gold" && !symbol.trim()) {
-      setError(t("symbolRequired"));
-      return;
-    }
-    if (isLoanRepaymentType && !isEdit && !loanId) {
-      setError(t("loanRequired"));
+    const submitter = (e.nativeEvent as SubmitEvent | undefined)?.submitter as
+      HTMLElement | null | undefined;
+    const another = submitter?.dataset.another === "true";
+    const invalid = validate();
+    if (Object.keys(invalid).length > 0) {
+      setError(null);
+      publishFieldErrors(invalid);
       return;
     }
     // A floating-rate bond whose schedule is not filled in yet must not be created:
@@ -687,7 +761,9 @@ export function useTransactionForm({
       }
       clearFieldErrors();
       haptics.success();
-      onSuccess?.();
+      await onSuccess?.({ another });
+      // "Add and enter another": the next one keeps the depot, date and type.
+      if (another) resetForNext();
     } catch (err) {
       // The API's loan-link rejections (a race with the installment job) get their own message.
       const code = apiErrorCode(err);
@@ -720,6 +796,40 @@ export function useTransactionForm({
     }
   }
 
+  /**
+   * "Add and enter another": the next transaction keeps the depot, the date, the type and the
+   * currency; everything that described the one just added goes.
+   */
+  function resetForNext() {
+    setSelected(null);
+    setQuery("");
+    setResults([]);
+    setDiscovered([]);
+    setSymbol("");
+    setName("");
+    setIsin(null);
+    setWkn(null);
+    setDiscoveredMarket(null);
+    setCustomOpen(false);
+    setAmounts({ quantity: "", price: "", total: "", source: "price" });
+    setFees("");
+    setTax("");
+    setFxRate("");
+    setKind("");
+    setShares("");
+    setPerShare("");
+    setNativeCurrency("");
+    setGrossNative("");
+    setDescription("");
+    setTags("");
+    setIdReinvested(false);
+    setLoanIdState("");
+    setInstallmentN(null);
+    setAdvancedOpen(false);
+    setError(null);
+    clearFieldErrors();
+  }
+
   return {
     t,
     tt,
@@ -728,10 +838,7 @@ export function useTransactionForm({
     isEdit,
     type,
     setType,
-    bucket,
-    setBucket,
-    subTypeLabelKey,
-    subTypes,
+    loanRepaymentAvailable,
     isLoanRepaymentType,
     linkLocked,
     loans: openLoans,
@@ -747,9 +854,14 @@ export function useTransactionForm({
     date,
     setDate: fieldSetters.setDate,
     quantity,
-    setQuantity: fieldSetters.setQuantity,
+    setQuantity: setQuantityField,
     price,
-    setPrice: fieldSetters.setPrice,
+    setPrice: setPriceField,
+    total: totalShown,
+    setTotal: setTotalField,
+    showTotalField,
+    priceWorkedOut,
+    totalWorkedOut,
     fees,
     setFees: fieldSetters.setFees,
     tax,
@@ -815,12 +927,7 @@ export function useTransactionForm({
     showTax,
     isGold,
     showInlineTax,
-    showExtrasFields,
-    showExtrasBtn,
-    extrasLabelKey,
     feesLabelKey,
-    extrasOpen,
-    setExtrasOpen,
     customOpen,
     setCustomOpen,
     advancedOpen,
@@ -832,5 +939,6 @@ export function useTransactionForm({
     prefillFrom,
     handleSelectSaved,
     submit,
+    resetForNext,
   };
 }

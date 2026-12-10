@@ -1354,7 +1354,7 @@
       "tags": ["check", "audit"],
       "steps": [
         {
-          "waitFor": "role=dialog[name=\"Add by hand\"] >> role=radio[name=\"Trade\"]"
+          "waitFor": "role=dialog[name=\"Add by hand\"] >> role=group[name=\"Transaction type\"]"
         }
       ]
     },
@@ -1469,7 +1469,105 @@
       "tags": ["check", "audit"],
       "steps": [
         {
-          "waitFor": "role=radio[name=\"Perdagangan\"]"
+          "waitFor": "role=group[name=\"Jenis transaksi\"]"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "add-manual-filled",
+      "path": "/en/transactions?add=manual",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "role=dialog[name=\"Add by hand\"] >> role=group[name=\"Transaction type\"]"
+        },
+        {
+          "fill": "role=searchbox[name=\"Instrument\"]",
+          "value": "BBCA"
+        },
+        {
+          "click": "role=group[name=\"In your depots\"] >> role=button >> nth=0"
+        },
+        {
+          "waitFor": "role=dialog >> text=/You hold .* last price/"
+        },
+        {
+          "fill": "role=textbox[name=\"Quantity\"]",
+          "value": "10"
+        },
+        {
+          "fill": "role=textbox[name=\"Price per unit\"]",
+          "value": "9500"
+        },
+        {
+          "fill": "role=textbox[name=\"Fees\"]",
+          "value": "1500"
+        },
+        {
+          "waitFor": "role=dialog >> text=96,500"
+        }
+      ],
+      "viewports": ["desktop", "wide", "w1024", "phone"]
+    },
+    {
+      "name": "add-manual-more",
+      "path": "/en/transactions?add=manual",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=group[name=\"Transaction type\"] >> role=button[expanded=false]"
+        },
+        {
+          "waitFor": "role=group[name=\"Cash\"]"
+        }
+      ],
+      "viewports": ["desktop", "phone"]
+    },
+    {
+      "name": "add-manual-invalid",
+      "path": "/en/transactions?add=manual",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=dialog >> role=button[name=\"Add transaction\"]"
+        },
+        {
+          "waitFor": "text=fields need a look"
+        }
+      ],
+      "viewports": ["desktop", "phone"]
+    },
+    {
+      "name": "edit-transaction",
+      "path": "/en/transactions",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=table >> role=button[name=\"View details\"] >> nth=1"
+        },
+        {
+          "click": "role=dialog >> role=button[name=\"Edit transaction\"]"
+        },
+        {
+          "waitFor": "role=dialog[name=\"Edit transaction\"] >> role=group[name=\"Transaction type\"]"
+        }
+      ],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "edit-transaction-phone",
+      "path": "/en/transactions",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "[data-testid=activity-row] >> visible=true >> nth=1"
+        },
+        {
+          "click": "role=dialog >> role=button[name=\"Edit transaction\"]"
+        },
+        {
+          "waitFor": "role=dialog[name=\"Edit transaction\"] >> role=group[name=\"Transaction type\"]"
         }
       ],
       "viewports": ["phone"]

@@ -1,47 +1,167 @@
 "use client";
 
-import { AddTransactionForm, type AddTransactionInitial } from "@/components/add-transaction-form";
-import type { PickablePortfolio } from "@/components/portfolio-picker";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import {
+  AddTransactionForm,
+  type AddTransactionInitial,
+  type DepotOption,
+  type SubmitOutcome,
+} from "@/components/add-transaction-form";
+import {
+  DRAFT_PARAM,
+  loadDraftPrefill,
+  type DraftPrefill,
+} from "@/components/add-transaction-form/draft-prefill";
+import { useAddShell } from "@/components/add-flow/slots";
+import { Spinner } from "@/components/ui/spinner";
 import { useApiClient } from "@/lib/api";
-import { useRouter } from "@/i18n/navigation";
+import { suppressNextHistoryBack } from "@/lib/back-to-close-stack";
+import { syncUrlParams } from "@/lib/url-state";
+import { Link, useRouter } from "@/i18n/navigation";
 
-/** Real-client wrapper: records the transaction, then returns to the list. */
+/**
+ * Real-client wrapper: records the transaction, then returns to the list ("Add and enter
+ * another" keeps the form open instead).
+ *
+ * Inside the add dialog it also reads `?draft=<importId>` (the assistant's hand-off, written by
+ * the shell's opener; read reactively, since it can arrive after the dialog opened): one
+ * draft prefills the form, and adding it discards that draft import so the transaction is not
+ * counted twice. See `loadDraftPrefill` for the other outcomes.
+ */
 export function AddTransaction({
   portfolioId,
-  portfolio,
-  portfolioPicker,
+  portfolios,
+  onPortfolioChange,
+  depotNote,
   initial,
   stickyFooter = false,
-  isDesktop = false,
+  onAssistantHandOff,
 }: {
   portfolioId: string;
-  /** The full selected-portfolio object (name/brokerage/holder) — only needed for the
-   *  desktop Summary rail's portfolio row; the form itself still submits by `portfolioId`. */
-  portfolio?: PickablePortfolio;
-  /** See `AddTransactionForm` — rendered between the bucket switcher and instrument field. */
-  portfolioPicker?: React.ReactNode;
+  /** The depots the form offers (see `AddTransactionForm`). */
+  portfolios?: DepotOption[];
+  onPortfolioChange?: (id: string) => void;
+  depotNote?: string | null;
   /** Prefill (e.g. a harvest-suggestion sell draft, #harvestInstrument). Not an edit —
    *  no `transactionId` is passed, so the form still creates a new transaction. */
   initial?: AddTransactionInitial;
   /** See `AddTransactionForm` — sheet contexts only. */
   stickyFooter?: boolean;
-  isDesktop?: boolean;
+  onAssistantHandOff?: (portfolio: { id: string; name: string }) => void;
 }) {
   const api = useApiClient();
   const router = useRouter();
+  const t = useTranslations("ByHand");
+  const shell = useAddShell();
+  const params = useSearchParams();
+  const draftId = shell ? (params?.get(DRAFT_PARAM) ?? null) : null;
+
+  // The draft this form has loaded (or is loading); `null` id: no draft asked for.
+  const [draft, setDraft] = useState<{ id: string; result: DraftPrefill | null } | null>(null);
+  // A new draft id starts loading (adjusted while rendering: the state follows the URL).
+  if (draftId && draft?.id !== draftId) setDraft({ id: draftId, result: null });
+  const loadingId = draft && !draft.result ? draft.id : null;
+  useEffect(() => {
+    if (!loadingId) return;
+    const draftId = loadingId;
+    let live = true;
+    void loadDraftPrefill(api, draftId).then((result) => {
+      if (!live) return;
+      setDraft({ id: draftId, result });
+      if (result.kind === "prefill" && result.portfolioId) onPortfolioChange?.(result.portfolioId);
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per draft id
+  }, [loadingId]);
+
+  const prefill = draft?.result?.kind === "prefill" ? draft.result : null;
+  // The draft still to discard: cleared once added, so "another" does not discard it twice.
+  const prefillId = prefill?.importId ?? null;
+  const [pendingDiscard, setPendingDiscard] = useState<string | null>(null);
+  const [trackedPrefill, setTrackedPrefill] = useState<string | null>(null);
+  if (trackedPrefill !== prefillId) {
+    setTrackedPrefill(prefillId);
+    setPendingDiscard(prefillId);
+  }
+
+  if (loadingId || (draftId && draft?.id !== draftId)) {
+    return (
+      <p role="status" className="flex items-center gap-2 py-6 text-body-sm text-muted-foreground">
+        <Spinner size="sm" />
+        {t("draftLoading")}
+      </p>
+    );
+  }
+
+  const result = draft?.result ?? null;
+  const notice =
+    result?.kind === "prefill" && pendingDiscard ? (
+      <p className="text-body-sm text-muted-foreground">{t("draftNote")}</p>
+    ) : result?.kind === "review" ? (
+      <p className="text-body-sm text-muted-foreground">
+        {result.needsReview ? t("draftNeedsReview") : t("draftReview", { count: result.count })}{" "}
+        <Link
+          href={`/transactions/import/${result.importId}`}
+          onClick={() => {
+            if (!shell) return;
+            suppressNextHistoryBack();
+            shell.close();
+          }}
+          className="text-foreground underline underline-offset-4"
+        >
+          {t("draftReviewLink")}
+        </Link>
+      </p>
+    ) : result?.kind === "closed" ? (
+      <p className="text-body-sm text-muted-foreground">{t("draftClosed")}</p>
+    ) : result?.kind === "gone" ? (
+      <p className="text-body-sm text-muted-foreground">{t("draftGone")}</p>
+    ) : null;
+
+  async function handleSuccess({ another }: SubmitOutcome) {
+    if (pendingDiscard) {
+      // The transaction is written; the draft it came from goes, so a later review of the
+      // import cannot add it a second time. A failed discard leaves a draft the user can
+      // still discard on the review page — never a reason to fail the add.
+      await api.discardImport(pendingDiscard).catch((err: unknown) => {
+        console.warn("[add-by-hand] could not discard the draft import", err);
+      });
+      setPendingDiscard(null);
+    }
+    if (draftId) syncUrlParams({ [DRAFT_PARAM]: null });
+    if (another) {
+      router.refresh();
+      return;
+    }
+    // Inside the "+" overlay, close it first, without its history Back (which would cancel
+    // the navigation): pushing a page does not close the overlay by itself.
+    if (shell) {
+      suppressNextHistoryBack();
+      shell.close();
+    }
+    router.push("/transactions");
+    router.refresh();
+  }
+
   return (
     <AddTransactionForm
+      // A loaded draft is a fresh form: its own initial values, its own search.
+      key={prefill?.importId ?? "plain"}
       client={api}
       portfolioId={portfolioId}
-      portfolio={portfolio}
-      portfolioPicker={portfolioPicker}
-      initial={initial}
+      portfolios={portfolios}
+      onPortfolioChange={onPortfolioChange}
+      depotNote={prefill?.portfolioId && pendingDiscard ? t("fromDraft") : depotNote}
+      notice={notice}
+      initial={prefill?.initial ?? initial}
+      initialQuery={prefill?.query ?? undefined}
       stickyFooter={stickyFooter}
-      isDesktop={isDesktop}
-      onSuccess={() => {
-        router.push("/transactions");
-        router.refresh();
-      }}
+      onAssistantHandOff={onAssistantHandOff}
+      onSuccess={handleSuccess}
     />
   );
 }

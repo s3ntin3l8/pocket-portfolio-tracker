@@ -318,7 +318,6 @@ describe("the overlay", () => {
       visibleTabs: ["transaction"],
       hideTabList: true,
       stickyFooter: true,
-      isDesktop: false,
       initialPortfolioId: "p1",
     });
     expect(screen.getByTestId("chrome-probe")).toHaveTextContent("styled");
@@ -350,6 +349,19 @@ describe("the overlay", () => {
     await screen.findByTestId("entry-tabs");
     fireEvent.click(screen.getByRole("button", { name: T.cancel }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("drops the assistant's ?draft= with the flow it belongs to (switch or close)", async () => {
+    await openManual();
+    window.history.replaceState(null, "", `${window.location.pathname}?add=manual&draft=imp-1`);
+    fireEvent.click(screen.getByRole("radio", { name: T.pill.event }));
+    expect(await screen.findByRole("dialog", { name: T.title.event })).toBeInTheDocument();
+    expect(search().has("draft")).toBe(false);
+
+    window.history.replaceState(null, "", `${window.location.pathname}?add=event&draft=imp-1`);
+    fireEvent.click(screen.getByRole("button", { name: messages.A11y.close }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(search().has("draft")).toBe(false);
   });
 
   it("Escape closes By hand but not an import in progress", async () => {

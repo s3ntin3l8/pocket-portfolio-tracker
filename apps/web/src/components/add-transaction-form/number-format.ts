@@ -5,7 +5,7 @@
  * unaffected) — these helpers only govern what's *displayed* in the input.
  *
  * A leading "-" is preserved (not part of the design, which has no negative fields) because
- * the existing `adjustment` cash type accepts a signed amount (see `pricing-fields.tsx`'s
+ * the existing `adjustment` cash type accepts a signed amount (see `amount-fields.tsx`'s
  * `adjustmentHint`) — stripping it here would regress that.
  */
 

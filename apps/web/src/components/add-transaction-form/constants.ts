@@ -27,50 +27,31 @@ export type SelectableType =
 
 export type TxType = SelectableType | "loan_drawdown" | "loan_repayment";
 
-/** The v2 design's 4-way "intent bucket" switcher — replaces the old flat type-chip
- *  picker. Selecting a bucket resets `type` to its default; the sub-type chip row below
- *  it offers the bucket's own types, labeled by `subTypeLabelKey`. */
-export const BUCKETS = ["trade", "income", "transfer", "cash"] as const;
-export type Bucket = (typeof BUCKETS)[number];
+/** The type row's pills, most frequent first (STRUCTURE-add §B1). The row shows as many as
+ *  fit, then "More"; what does not fit moves into the tray. */
+export const CORE_TYPES = ["buy", "sell", "savings_plan", "dividend", "interest"] as const;
 
-export const BUCKET_DEFAULT_TYPE: Record<Bucket, TxType> = {
-  trade: "buy",
-  income: "dividend",
-  transfer: "transfer_in",
-  cash: "deposit",
-};
+/** The order the row hides pills in while it overflows (never the selected one). */
+export const FIT_DROP_ORDER = ["interest", "dividend", "savings_plan", "sell"] as const;
 
-export const BUCKET_TYPES: Record<Bucket, readonly string[]> = {
-  trade: ACQUISITION_TYPES,
-  income: INCOME_TYPES,
-  transfer: TRANSFER_TYPES,
-  cash: CASH_TYPES,
-};
+/** First paint and jsdom (no layout to measure): Buy, Sell, Savings plan, then "More". */
+export const FALLBACK_VISIBLE = 3;
 
-/** i18n key (under `Manage.tx`) for the sub-type row's label — "Action" for trade,
- *  "Type" for income, "Direction" for transfer, "Category" for cash. */
-export const BUCKET_SUBTYPE_LABEL_KEY: Record<
-  Bucket,
-  "bucketSubtypeAction" | "bucketSubtypeType" | "bucketSubtypeDirection" | "bucketSubtypeCategory"
-> = {
-  trade: "bucketSubtypeAction",
-  income: "bucketSubtypeType",
-  transfer: "bucketSubtypeDirection",
-  cash: "bucketSubtypeCategory",
-};
+export type TypeGroupKey = "trades" | "income" | "cash" | "transfers" | "loans" | "other";
 
-/** Which bucket a type belongs to — `null` for legacy share-receipt types (no longer
- *  selectable via the bucket switcher, but still valid on an existing transaction being
- *  edited; see `SHARE_RECEIPT_TYPES`). */
-export function bucketForType(type: string): Bucket | null {
-  // Not a selectable Cash chip in `BUCKET_TYPES` (it's offered only when the portfolio has a
-  // loan), but it lives in the Cash bucket — so editing one shows that bucket active.
-  if (type === "loan_repayment") return "cash";
-  for (const b of BUCKETS) {
-    if ((BUCKET_TYPES[b] as readonly string[]).includes(type)) return b;
-  }
-  return null;
-}
+/** Every type the form creates, grouped as the "More" tray lists them. `loan_repayment` is
+ *  offered only when the depot has an open loan. */
+export const TYPE_GROUPS: readonly { key: TypeGroupKey; types: readonly TxType[] }[] = [
+  { key: "trades", types: ["buy", "sell", "savings_plan"] },
+  { key: "income", types: ["dividend", "interest", "coupon", "bonus_cash"] },
+  { key: "cash", types: ["deposit", "withdrawal", "fee", "tax"] },
+  { key: "transfers", types: ["transfer_in", "transfer_out"] },
+  { key: "loans", types: ["loan_repayment"] },
+  { key: "other", types: ["adjustment"] },
+];
+
+/** The types a draft or a deep link may prefill into the form (no share receipts). */
+export const CREATABLE_TYPES: readonly TxType[] = TYPE_GROUPS.flatMap((g) => g.types);
 
 export const ASSET_CLASSES = ["equity", "gold", "bond", "mutual_fund", "etf", "crypto"] as const;
 

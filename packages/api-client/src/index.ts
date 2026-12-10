@@ -3791,7 +3791,7 @@ export function createApiClient(config: ApiClientConfig) {
     listIncomeByYear: (portfolioId: string, year: number) =>
       request<IncomeYearRow[]>("GET", `/portfolios/${portfolioId}/income-year?year=${year}`),
     /** Look up a single FX rate for a given currency pair and date. Returns null when no
-     *  rate is available for that pair/date (caller falls back to 1:1). */
+     *  rate is available for that pair/date: the caller shows no converted figure, never a 1:1 guess. */
     getFxRate: (from: string, to: string, date: string) =>
       request<{ rate: string | null }>(
         "GET",

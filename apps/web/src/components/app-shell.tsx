@@ -89,9 +89,11 @@ export function AppShell({
   return (
     <FullScreenOverlayProvider>
       <NavProgressProvider>
-        <AssistantProvider serverScope={serverScope}>
-          <PageCommandsProvider>
-            <ShellAddProvider>
+        {/* Outside the assistant, so its host (rendered beside the page, not inside it) can open
+            the "+" overlay's flows: the draft card's "Edit by hand". */}
+        <ShellAddProvider>
+          <AssistantProvider serverScope={serverScope}>
+            <PageCommandsProvider>
               <LastVisitedTracker />
               {serverScope !== null && (
                 <Suspense fallback={null}>
@@ -193,9 +195,9 @@ export function AppShell({
 
                 <BottomNav anomalyCount={anomalyCount} isAdmin={isAdmin} />
               </div>
-            </ShellAddProvider>
-          </PageCommandsProvider>
-        </AssistantProvider>
+            </PageCommandsProvider>
+          </AssistantProvider>
+        </ShellAddProvider>
       </NavProgressProvider>
     </FullScreenOverlayProvider>
   );
