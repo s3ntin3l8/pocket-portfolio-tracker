@@ -293,7 +293,6 @@ vi.mock("@/components/reports/overview/hub-boxes", () => ({
 }));
 vi.mock("@/components/reports/overview/hub-ledger", () => ({
   HubLedger: () => null,
-  HubSubtitle: () => null,
   HubExport: () => null,
 }));
 

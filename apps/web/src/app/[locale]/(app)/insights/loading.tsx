@@ -20,7 +20,6 @@ export default function Loading() {
   const place = insightsPlacement(new Set(BOXES.map((b) => b.key)));
   return (
     <div className="space-y-3" aria-hidden>
-      <Skeleton className="h-7 w-40" />
       <div className={BENTO_CONTAINER}>
         <div className={INSIGHTS_GRID}>
           {BOXES.map((b) => (

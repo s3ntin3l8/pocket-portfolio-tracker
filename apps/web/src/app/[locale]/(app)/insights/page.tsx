@@ -72,7 +72,7 @@ export default async function InsightsPage({ params }: { params: Promise<{ local
   if (result.status !== "ok") {
     return (
       <div className="space-y-5">
-        <PageHeader title={t("title")} />
+        <PageHeader title={t("title")} titleHidden />
         <DataState
           status={result.status}
           retryAfter={retryAfterOf(result)}
@@ -163,7 +163,7 @@ export default async function InsightsPage({ params }: { params: Promise<{ local
 
   return (
     <div className="space-y-3">
-      <PageHeader title={t("title")} />
+      <PageHeader title={t("title")} titleHidden />
 
       <div className={BENTO_CONTAINER}>
         <div className={INSIGHTS_GRID}>

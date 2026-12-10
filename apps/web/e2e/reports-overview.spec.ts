@@ -10,8 +10,18 @@ import { expect, test } from "@playwright/test";
 test("open a year, close it with Back, follow a line into Costs", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/en/reports");
-  await expect(page.getByRole("heading", { name: "Reports", level: 1 })).toBeVisible();
+  // The top bar names the page; its <h1> is for screen readers only.
+  await expect(page.getByRole("heading", { name: "Reports", level: 1 })).toHaveClass("sr-only");
   const nav = page.getByRole("navigation", { name: "Reports" });
+  // Export sits at the right end of the pill row.
+  const exportButton = page.getByRole("button", { name: "Export CSV" });
+  await expect(exportButton).toHaveCount(1);
+  const navBox = (await nav.boundingBox())!;
+  const exportBox = (await exportButton.boundingBox())!;
+  expect(exportBox.x).toBeGreaterThanOrEqual(navBox.x + navBox.width);
+  expect(
+    Math.abs(exportBox.y + exportBox.height / 2 - (navBox.y + navBox.height / 2)),
+  ).toBeLessThanOrEqual(1);
   await expect(nav.getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("link", { name: "Open Costs" })).toBeVisible();
 
@@ -40,6 +50,15 @@ test("phones: the overview is the menu, a box is one link", async ({ page }) => 
   await expect(page.getByRole("navigation", { name: "Reports" })).toBeHidden();
   await expect(page.getByRole("link", { name: "Back to Reports" })).toHaveCount(0);
   await expect(page.locator("[data-slot=year-ledger]")).toBeVisible();
+  // No pill row to hold Export: it follows the report tiles, before the ledger, 44px tall.
+  const exportButton = page.getByRole("button", { name: "Export CSV" });
+  await expect(exportButton).toHaveCount(1);
+  const exportBox = (await exportButton.boundingBox())!;
+  const tiles = (await page.locator("[data-slot=hub-grid]").boundingBox())!;
+  const ledgerBox = (await page.locator("[data-slot=year-ledger]").boundingBox())!;
+  expect(exportBox.y).toBeGreaterThan(tiles.y + tiles.height);
+  expect(exportBox.y + exportBox.height).toBeLessThan(ledgerBox.y);
+  expect(exportBox.height).toBeGreaterThanOrEqual(44);
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );

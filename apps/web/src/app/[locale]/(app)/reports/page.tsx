@@ -12,7 +12,7 @@ import {
   TaxBox,
   TradesBox,
 } from "@/components/reports/overview/hub-boxes";
-import { HubExport, HubLedger, HubSubtitle } from "@/components/reports/overview/hub-ledger";
+import { HubExport, HubLedger } from "@/components/reports/overview/hub-ledger";
 import {
   HUB_LAST_BOX_CLASS,
   HubBoxSkeleton,
@@ -25,7 +25,8 @@ import {
  * real figure (Income, Realized P&L, Costs, Savings, Tax, Gold, Tax reports), then the year
  * ledger "Money by year" (`GET /networth/years`), whose rows open the year sheet (`?year=`).
  *
- * On phones this page is the Reports menu: no pill row, and each box is one link to its report.
+ * On phones this page is the Reports menu: no pill row, each box is one link to its report, and
+ * Export CSV follows the boxes.
  *
  * Every box and the ledger is its own async server component behind its own <Suspense>, so a
  * slow endpoint holds back only its own box. All loaders start up front (request-cached, see
@@ -47,11 +48,6 @@ export default async function ReportsPage({ params }: { params: Promise<{ locale
   return (
     <ReportFrame
       title={t("title")}
-      subtitle={
-        <Suspense fallback={null}>
-          <HubSubtitle />
-        </Suspense>
-      }
       actions={
         <Suspense fallback={null}>
           <HubExport />
@@ -73,6 +69,11 @@ export default async function ReportsPage({ params }: { params: Promise<{ locale
           <DocumentsBox {...props} />
         </Suspense>
       </HubGrid>
+
+      {/* Phones have no pill row to carry the frame's Export: it follows the report tiles. */}
+      <Suspense fallback={null}>
+        <HubExport className="w-full tab:hidden" />
+      </Suspense>
 
       <Suspense fallback={<LedgerSkeleton />}>
         <HubLedger currentYear={currentYear} />

@@ -89,8 +89,6 @@
   },
   "Reports": {
     "title": "Laporan",
-    "subtitle": "{from} sampai {to}, {currency}",
-    "subtitleOneYear": "{year}, {currency}",
     "open": "Buka {report}",
     "export": "Ekspor CSV",
     "income": {
@@ -2077,7 +2075,6 @@
   },
   "Holdings": {
     "title": "Kepemilikan",
-    "titleMobile": "Portofolio",
     "all": "Semua",
     "cash": "Kas",
     "exportCsv": "Ekspor CSV",

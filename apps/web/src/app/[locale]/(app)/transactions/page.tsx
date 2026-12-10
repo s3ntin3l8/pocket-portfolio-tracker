@@ -272,7 +272,7 @@ export default async function TransactionsPage({
     </>
   );
 
-  const heading = <PageHeader title={t("title")} />;
+  const heading = <PageHeader title={t("title")} titleHidden />;
 
   // No page-number navigation — replaced with a "Load more" button inside the table
   // component that fetches the next server page and appends progressively.

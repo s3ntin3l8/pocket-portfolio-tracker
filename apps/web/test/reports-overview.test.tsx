@@ -62,7 +62,7 @@ import {
   TaxBox,
   TradesBox,
 } from "../src/components/reports/overview/hub-boxes";
-import { HubExport, HubLedger, HubSubtitle } from "../src/components/reports/overview/hub-ledger";
+import { HubExport, HubLedger } from "../src/components/reports/overview/hub-ledger";
 import { YearLedgerSection } from "../src/components/reports/overview/year-ledger";
 import { sampleReport, totals } from "./costs-fixtures";
 
@@ -383,16 +383,13 @@ describe("Reports overview boxes", () => {
 });
 
 describe("Reports overview header", () => {
-  it("states the years and currency the ledger covers, and exports it", async () => {
-    wrap(<>{await HubSubtitle()}</>);
-    expect(screen.getByText("2024 to 2026, EUR")).toBeInTheDocument();
+  it("exports the ledger", async () => {
     wrap(await HubExport());
     expect(screen.getByRole("button", { name: /Export CSV/ })).toBeInTheDocument();
   });
 
   it("says nothing when the ledger did not load", async () => {
     data.yearsReport.mockResolvedValue({ status: "unavailable" });
-    expect(await HubSubtitle()).toBeNull();
     expect(await HubExport()).toBeNull();
     expect(await HubLedger({ currentYear: 2026 })).toBeNull();
   });

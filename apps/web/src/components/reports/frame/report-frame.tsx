@@ -27,6 +27,10 @@ import { cn } from "@/lib/utils";
  *   `subtitleOnPhones`, for a line that carries state, such as Tax's regime), then the `controls` slot (scope
  *   or period pickers, cost method) and the `actions` slot (Export, Upload) on the right; on
  *   phones they take their own row under the title.
+ * - **Hub** (`/reports`): the top bar already names it, so the title is for screen readers only
+ *   and there is no title row (a `subtitle` is not drawn): `controls`/`actions` sit at the right
+ *   end of the pill row. Phones have no pill row, so the hub page places its own phone copy
+ *   (after the report tiles).
  * - **Pills** (760px up): Overview, Income, Realized P&L, Costs, Savings, Tax, Gold, Documents,
  *   links to the sibling reports. The current one follows the URL (`reportKeyFor`): Tax stays
  *   marked on `/tax/return`, Overview only on `/reports` itself.
@@ -78,11 +82,7 @@ export function ReportFrame({
   const parent = current && pages.find((p) => p.key === current);
 
   const sub = Boolean(parent && isReportSubPage(pathname, pages));
-  const eyebrow = isHub
-    ? undefined
-    : sub && parent
-      ? t("eyebrowSub", { parent: labels[parent.key] })
-      : t("eyebrow");
+  const eyebrow = sub && parent ? t("eyebrowSub", { parent: labels[parent.key] }) : t("eyebrow");
   // A sub-page (`/tax/return`) goes back to its report, every other report to the menu.
   const back =
     sub && parent
@@ -96,6 +96,43 @@ export function ReportFrame({
         {actions}
       </div>
     ) : undefined;
+
+  const routePills = (
+    <RoutePills
+      label={t("navLabel")}
+      currentId={current}
+      className={isHub ? "flex-1" : undefined}
+      items={reportPills(pages).map((p) => ({
+        id: p.key,
+        href: p.href,
+        label: labels[p.key],
+      }))}
+      renderLink={({ children: label, className: linkClass, ...rest }) => (
+        <ScopeLink {...rest} className={cn(linkClass)}>
+          {label}
+        </ScopeLink>
+      )}
+    />
+  );
+
+  if (isHub) {
+    return (
+      <SettingsFrame
+        className={className}
+        header={<PageHeader title={title} titleHidden />}
+        pills={
+          // The actions sit beside the <nav>, not in it: they are not navigation, and the pills
+          // scroll sideways when they overflow.
+          <div className="hidden min-w-0 items-center gap-3 tab:flex">
+            {routePills}
+            {action && <div className="ml-auto shrink-0">{action}</div>}
+          </div>
+        }
+      >
+        {children}
+      </SettingsFrame>
+    );
+  }
 
   return (
     <SettingsFrame
@@ -111,7 +148,7 @@ export function ReportFrame({
             )
           }
           eyebrow={eyebrow}
-          backHref={isHub ? undefined : back.href}
+          backHref={back.href}
           backLabel={back.label}
           desktopBack={false}
           backFrom="tab"
@@ -119,22 +156,7 @@ export function ReportFrame({
           className="mb-0"
         />
       }
-      pills={
-        <RoutePills
-          label={t("navLabel")}
-          currentId={current}
-          items={reportPills(pages).map((p) => ({
-            id: p.key,
-            href: p.href,
-            label: labels[p.key],
-          }))}
-          renderLink={({ children: label, className: linkClass, ...rest }) => (
-            <ScopeLink {...rest} className={cn(linkClass)}>
-              {label}
-            </ScopeLink>
-          )}
-        />
-      }
+      pills={routePills}
     >
       {children}
     </SettingsFrame>

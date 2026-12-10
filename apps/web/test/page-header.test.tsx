@@ -42,6 +42,19 @@ describe("PageHeader", () => {
     expect(back.className).not.toContain("md:hidden");
   });
 
+  it("titleHidden renders only a screen-reader h1, with no row around it", () => {
+    const { container } = render(wrapIntl(<PageHeader title="Holdings" titleHidden />));
+    const h1 = screen.getByRole("heading", { level: 1, name: "Holdings" });
+    expect(h1).toHaveClass("sr-only");
+    expect(h1.parentElement).toBe(container);
+  });
+
+  it("titleHidden still draws the row when there is something else in it", () => {
+    render(wrapIntl(<PageHeader title="Reports" titleHidden action={<button>Export</button>} />));
+    expect(screen.getByRole("heading", { level: 1, name: "Reports" })).toHaveClass("sr-only");
+    expect(screen.getByRole("button", { name: "Export" })).toBeInTheDocument();
+  });
+
   it("renders no back link for a top-level page", () => {
     render(wrapIntl(<PageHeader title="Holdings" />));
     expect(screen.queryByLabelText("Back")).not.toBeInTheDocument();
@@ -63,11 +76,5 @@ describe("PageHeader", () => {
     rerender(wrapIntl(<PageHeader title="Income" />));
     expect(container.querySelector("div.mb-6")).toBeNull();
     expect(container.querySelector("div.mb-4")).not.toBeNull();
-  });
-
-  it("shows the short title on narrow screens and the full title from sm up", () => {
-    render(wrapIntl(<PageHeader title="Holdings overview" mobileTitle="Holdings" />));
-    expect(screen.getByText("Holdings")).toHaveClass("sm:hidden");
-    expect(screen.getByText("Holdings overview")).toHaveClass("hidden", "sm:inline");
   });
 });

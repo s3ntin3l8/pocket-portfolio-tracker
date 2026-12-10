@@ -169,7 +169,7 @@ export default async function HoldingsPage({
     (key) => key === "all" || (key === "cash" ? hasCash : (classCounts[key] ?? 0) > 0),
   );
 
-  const Heading = <PageHeader title={t("title")} mobileTitle={t("titleMobile")} />;
+  const Heading = <PageHeader title={t("title")} titleHidden />;
 
   if (result.status !== "ok" && result.status !== "empty") {
     return (

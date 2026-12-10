@@ -374,6 +374,9 @@ columns line up.
 - **Display** (300, 1.75rem, 2rem line): large figures below the hero, such as the value in a
   zoomed map cell or a section total.
 - **Heading** (500, 1.375rem, 1.75rem line): page titles.
+  The top-level pages (Holdings, Activity, Reports, Insights) draw none: the top bar and tab bar
+  already mark them, so their `<h1>` is for screen readers only (`PageHeader titleHidden`) and
+  content starts right under the top bar. Every page reached from another one keeps its title.
 - **Figure** (500, 1.25rem, 1.75rem line): the supporting figures of a report's headline strip.
 - **Body** (400, 0.9375rem, 1.375rem line): names, values, rows, the toast. Emphasis is weight
   500, not bold.
@@ -452,7 +455,9 @@ reports leave it in the flow.
 **Sections, pills and the phone menu.** A frame page is one scrolling page of sections, not
 tabs.
 
-- **760px and up:** a row of uppercase pills under the title. On Settings, Accounts and Admin
+- **760px and up:** a row of uppercase pills under the title (on the Reports overview, which has
+  no title row, it comes first and carries the page's Export at its right end). On Settings,
+  Accounts and Admin
   they are jump links (`JumpPills`): pinned under the top bar on the ground colour, a click marks
   its pill and holds it until the user scrolls by hand, otherwise the section whose top passed
   24px under the row is marked (the last one at the page end), the hash is written with
@@ -557,7 +562,9 @@ colours its own values.
 
 1. **Header:** title, an optional subtitle (a tagline is hidden on phones unless it states
    something), view-state controls (scope, period, cost method, holder: they never save) and
-   actions (Export, Upload). Then the report pills from 760px.
+   actions (Export, Upload). Then the report pills from 760px. The overview is the exception:
+   no title or subtitle row, its actions sit at the right end of the pill row, and on phones
+   Export follows the report tiles.
 2. **Headline strip** (full width): one lead figure in hero size and one to five supporting
    figures. Desktop: one row with a hairline before each figure; 760 to 1199px: the lead on its
    own row; phones: the lead first, the rest two across.

@@ -104,6 +104,27 @@ describe("ReportFrame", () => {
     expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
   });
 
+  it("on the hub, hides the title and puts the actions beside the pills, not among them", () => {
+    renderFrame("/reports", {
+      title: "Reports",
+      subtitle: "A tagline",
+      actions: <button type="button">Export</button>,
+    });
+    expect(screen.getByRole("heading", { level: 1, name: "Reports" })).toHaveClass("sr-only");
+    expect(screen.queryByText("A tagline")).toBeNull();
+    const nav = screen.getByRole("navigation", { name: "Reports" });
+    const button = screen.getByRole("button", { name: "Export" });
+    expect(nav.contains(button)).toBe(false);
+    expect(nav.parentElement!.contains(button)).toBe(true);
+    // The row is the pill row's: phones draw neither (the page places its own copy there).
+    expect(nav.parentElement).toHaveClass("hidden", "tab:flex");
+  });
+
+  it("keeps a visible title on every other report", () => {
+    renderFrame("/income");
+    expect(screen.getByRole("heading", { level: 1, name: "Income" })).not.toHaveClass("sr-only");
+  });
+
   it("is translated in Indonesian", () => {
     renderFrame("/tax/return", {}, "id");
     expect(screen.getByRole("navigation", { name: "Laporan" })).toBeTruthy();

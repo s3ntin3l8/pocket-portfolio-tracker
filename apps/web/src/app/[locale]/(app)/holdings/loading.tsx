@@ -39,7 +39,6 @@ export default async function Loading() {
   );
   return (
     <div className="space-y-3" aria-busy="true">
-      <Skeleton className="h-7 w-1/3" />
       <div className={BENTO_CONTAINER}>
         <div className={BENTO_GRID}>
           <div className={cn(box, place.total)}>

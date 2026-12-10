@@ -89,8 +89,6 @@
   },
   "Reports": {
     "title": "Reports",
-    "subtitle": "{from} to {to}, {currency}",
-    "subtitleOneYear": "{year}, {currency}",
     "open": "Open {report}",
     "export": "Export CSV",
     "income": {
@@ -2077,7 +2075,6 @@
   },
   "Holdings": {
     "title": "Holdings",
-    "titleMobile": "Portfolio",
     "all": "All",
     "cash": "Cash",
     "exportCsv": "Export CSV",
