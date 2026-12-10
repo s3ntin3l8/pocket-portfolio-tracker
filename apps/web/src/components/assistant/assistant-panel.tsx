@@ -23,8 +23,12 @@ import type {
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { AssistantMarkdown } from "@/components/assistant/assistant-markdown";
+import { suppressNextHistoryBack } from "@/lib/back-to-close-stack";
+import { AssistantAddIntro } from "@/components/assistant/assistant-add-intro";
+import { DraftCard } from "@/components/assistant/assistant-draft-card";
 import { MAX_MESSAGE_CHARS, displayText, type ChatTurn, type ToolStep } from "@/lib/assistant-chat";
 import type { ComposerAttachments } from "@/lib/use-composer-attachments";
+import type { DepotLabel } from "@/components/assistant/use-depot-directory";
 import { Link } from "@/i18n/navigation";
 import { cn, formatBytes, formatDateTime } from "@/lib/utils";
 
@@ -69,7 +73,14 @@ function StepChip({ step }: { step: ToolStep }) {
   );
 }
 
-function Turn({ turn }: { turn: ChatTurn }) {
+/** What a draft card needs from the panel. */
+interface CardContext {
+  depots?: Map<string, DepotLabel> | null;
+  docked?: boolean;
+  close?: () => void;
+}
+
+function Turn({ turn, cards }: { turn: ChatTurn; cards: CardContext }) {
   const t = useTranslations("Assistant");
   if (turn.role === "user") {
     return (
@@ -117,6 +128,15 @@ function Turn({ turn }: { turn: ChatTurn }) {
         )}
         {stoppedEmpty && <p className="text-body-sm text-muted-foreground">{t("stopped")}</p>}
         {text && <AssistantMarkdown text={text} />}
+        {turn.drafts?.map((d) => (
+          <DraftCard
+            key={d.importId}
+            draft={d}
+            depots={cards.depots}
+            docked={cards.docked}
+            onLeave={cards.close}
+          />
+        ))}
         {turn.pending && turn.progress && !turn.streaming && (
           // Model output: plain text only, never Markdown.
           <p className="flex items-start gap-2 text-muted-foreground">
@@ -277,6 +297,16 @@ export interface AssistantPanelState {
   inputRef: RefObject<HTMLTextAreaElement | null>;
   /** Files waiting in the composer. Absent = the panel has no attachment control. */
   attachments?: ComposerAttachments;
+  /** Opened to record a transaction: an empty chat shows "Describe a transaction". `starter`
+   *  is the composer's starter text the example chips build on; `portfolioId` the depot it is
+   *  about. */
+  intro?: { starter: string; portfolioId: string | null } | null;
+  /** The caller's depots by id (names and codes), once loaded. */
+  depots?: Map<string, DepotLabel> | null;
+  /** The panel is the desktop dock (the page stays usable beside it), not the phone page. */
+  docked?: boolean;
+  /** Close the panel (the conversation is kept). */
+  close?: () => void;
 }
 
 /**
@@ -397,6 +427,21 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
   const offerAttachments =
     capability !== undefined && !capability.optedIn && capability.images !== "no";
 
+  const attachHint = offerAttachments ? (
+    <p className="text-body-sm text-muted-foreground">
+      {t.rich("attachHint", {
+        link: (chunks) => (
+          <Link
+            href="/settings/assistant"
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            {chunks}
+          </Link>
+        ),
+      })}
+    </p>
+  ) : null;
+
   // A missing suggestion key must never render the key path: fall back to the id.
   const suggestionLabel = (key: string) =>
     t.has(`suggestions.${key}`) ? t(`suggestions.${key}`) : key;
@@ -417,24 +462,31 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
               onEnable={enableHistory}
               onOpened={() => setShowHistory(false)}
             />
+          ) : chat.turns.length === 0 && state.intro ? (
+            <AssistantAddIntro
+              depot={
+                state.intro.portfolioId ? state.depots?.get(state.intro.portfolioId) : undefined
+              }
+              disclosure={disclosure}
+              attachHint={attachHint}
+              onLeave={
+                state.docked
+                  ? undefined
+                  : () => {
+                      suppressNextHistoryBack();
+                      state.close?.();
+                    }
+              }
+              onExample={(example) => {
+                setDraft(`${state.intro?.starter ?? ""}${example}`);
+                inputRef.current?.focus();
+              }}
+            />
           ) : chat.turns.length === 0 ? (
             <div className="space-y-3">
               <p className="text-body-sm text-muted-foreground">{disclosure}</p>
               <p className="text-body text-muted-foreground">{t("emptyHint")}</p>
-              {offerAttachments && (
-                <p className="text-body-sm text-muted-foreground">
-                  {t.rich("attachHint", {
-                    link: (chunks) => (
-                      <Link
-                        href="/settings/assistant"
-                        className="font-medium text-foreground underline underline-offset-4"
-                      >
-                        {chunks}
-                      </Link>
-                    ),
-                  })}
-                </p>
-              )}
+              {attachHint}
               <div className="grid justify-items-start gap-2">
                 {SUGGESTIONS.map((key) => (
                   <Button
@@ -452,7 +504,13 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
               </div>
             </div>
           ) : (
-            chat.turns.map((turn) => <Turn key={turn.id} turn={turn} />)
+            chat.turns.map((turn) => (
+              <Turn
+                key={turn.id}
+                turn={turn}
+                cards={{ depots: state.depots, docked: state.docked, close: state.close }}
+              />
+            ))
           )}
           <div ref={endRef} />
         </div>

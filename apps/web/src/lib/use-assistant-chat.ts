@@ -7,6 +7,7 @@ import {
   errorKeyFor,
   settleTurn,
   splitAttachmentMarkers,
+  storedDrafts,
   MAX_MESSAGE_CHARS,
   toRequestMessages,
   type ChatTurn,
@@ -211,7 +212,7 @@ export function useAssistantChat(
                     steps: [],
                     ...(m.role === "user"
                       ? splitAttachmentMarkers(m.content)
-                      : { content: m.content }),
+                      : { content: m.content, drafts: storedDrafts(m.drafts) }),
                   })),
                 );
                 setConversation(conv.id);

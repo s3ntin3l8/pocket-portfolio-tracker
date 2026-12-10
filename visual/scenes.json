@@ -1114,6 +1114,47 @@
       ]
     },
     {
+      "name": "assistant-add-intro",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"Add transaction\"] >> visible=true >> nth=0"
+        },
+        {
+          "click": "role=menuitem[name=/Describe to the assistant/]"
+        },
+        {
+          "waitFor": "role=heading[name=\"Describe a transaction\"]"
+        }
+      ],
+      "viewports": ["desktop", "phone"]
+    },
+    {
+      "name": "assistant-draft-card",
+      "serial": true,
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"Add transaction\"] >> visible=true >> nth=0"
+        },
+        {
+          "click": "role=menuitem[name=/Describe to the assistant/]"
+        },
+        {
+          "click": "role=button[name=\"Bought 10 VWCE at €128.44 today\"]"
+        },
+        {
+          "click": "role=button[name=\"Send\"]"
+        },
+        {
+          "waitFor": "role=group[name=\"Draft\"] >> role=button[name=\"Review draft\"]"
+        }
+      ],
+      "viewports": ["desktop", "phone"]
+    },
+    {
       "name": "settings-kit",
       "path": "/en/dev/settings-kit",
       "tags": ["check", "audit"],
@@ -1366,6 +1407,49 @@
         }
       ],
       "viewports": ["desktop"]
+    },
+    {
+      "name": "add-event-split",
+      "path": "/en/holdings?add=event",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "fill": "role=dialog >> role=textbox[name=\"Search by symbol or name\"]",
+          "value": "MSFT"
+        },
+        {
+          "click": "role=dialog >> role=button[name=/MSFT/] >> nth=0"
+        },
+        {
+          "fill": "role=dialog >> role=textbox[name=\"Ratio\"]",
+          "value": "2"
+        },
+        {
+          "waitFor": "role=region[name=\"What changes\"] >> text=→"
+        }
+      ],
+      "viewports": ["wide", "phone"]
+    },
+    {
+      "name": "add-event-merger",
+      "path": "/en/holdings?add=event",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=dialog >> role=button[name=\"Merger\"]"
+        },
+        {
+          "fill": "role=dialog >> role=textbox[name=\"From instrument (old)\"]",
+          "value": "MSFT"
+        },
+        {
+          "click": "role=dialog >> role=button[name=/MSFT/] >> nth=0"
+        },
+        {
+          "waitFor": "role=dialog >> text=/Another depot holding MSFT needs its own/"
+        }
+      ],
+      "viewports": ["desktop", "phone"]
     },
     {
       "name": "add-manual-id",

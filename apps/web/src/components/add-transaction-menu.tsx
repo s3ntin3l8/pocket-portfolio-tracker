@@ -22,7 +22,7 @@ import { useApiClient } from "@/lib/api";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { syncUrlParams } from "@/lib/url-state";
 import { suppressNextHistoryBack } from "@/lib/back-to-close-stack";
-import { useOpenShellAdd, useRegisterShellAdd } from "@/components/shell-add";
+import { useOpenShellAdd, useRegisterShellAdd, useRegisterShellFlow } from "@/components/shell-add";
 import {
   pickDefaultPortfolioId,
   effectiveScopeValue,
@@ -32,6 +32,7 @@ import type { ImportTargetPortfolio } from "@/components/import-flow/types";
 import {
   LazyImportFlowClient as ImportFlowClient,
   LazyNewEntryTabs as NewEntryTabs,
+  LazyEventFlow as EventFlow,
   preloadAddMenuBodies,
 } from "@/components/add-transaction-menu/lazy-bodies";
 import { loadHarvestPrefill } from "@/components/add-transaction-menu/helpers";
@@ -208,6 +209,13 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
 
   // The bottom bar's "+" and the pages' Add buttons reach this instance.
   useRegisterShellAdd(openMenu, true);
+  // The assistant's draft card ("Edit by hand") opens a flow from outside the overlay. The
+  // draft id is written a frame later, after the dialog's history marker, like `?add=`.
+  useRegisterShellFlow((flow, options) => {
+    openFlow(flow);
+    const draft = options?.draft;
+    if (draft) requestAnimationFrame(() => syncUrlParams({ draft }));
+  });
 
   const close = useCallback(() => {
     syncUrlParams({ [ADD_PARAM]: null });
@@ -314,6 +322,8 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
           { portfolio: portfolio.name },
         ),
         scope: `p:${portfolio.id}`,
+        // The dock opens on "Describe a transaction" rather than the general suggestions.
+        intent: "add",
       }),
     );
   }
@@ -451,6 +461,12 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
         onClose={close}
         shared={fromShare}
         onBusyChange={setImportBusy}
+      />
+    ) : shown === "event" ? (
+      <EventFlow
+        portfolios={portfolios}
+        defaultPortfolioId={defaultPortfolioId}
+        isAdmin={isAdmin}
       />
     ) : (
       <NewEntryTabs

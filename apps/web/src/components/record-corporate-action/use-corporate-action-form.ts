@@ -9,7 +9,9 @@ import { normalizeDecimal } from "@/components/record-corporate-action/normalize
 export type RecordCorpActionClient = Pick<
   ApiClient,
   "searchInstruments" | "lookupInstruments" | "createCorporateAction" | "createMerger"
->;
+> &
+  /** Reads each depot's holdings for "What changes"; without it that panel stays a hint. */
+  Partial<Pick<ApiClient, "getHoldings">>;
 
 export const CA_TYPES = ["split", "bonus", "rights", "merger"] as const;
 export type CaType = (typeof CA_TYPES)[number];

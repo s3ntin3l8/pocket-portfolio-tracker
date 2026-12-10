@@ -105,7 +105,7 @@ describe("RecordCorporateActionForm", () => {
     fireEvent.change(screen.getByLabelText(m.exDate, { selector: "input" }), {
       target: { value: "2026-02-01" },
     });
-    fireEvent.click(screen.getByRole("button", { name: m.submit }));
+    fireEvent.click(screen.getByRole("button", { name: m.submitSplit }));
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(client.createCorporateAction).toHaveBeenCalledWith(
@@ -121,7 +121,7 @@ describe("RecordCorporateActionForm", () => {
     fireEvent.change(screen.getByLabelText(m.exDate, { selector: "input" }), {
       target: { value: "2026-02-01" },
     });
-    fireEvent.click(screen.getByRole("button", { name: m.submit }));
+    fireEvent.click(screen.getByRole("button", { name: m.submitSplit }));
 
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(m.needInstrument));
     expect(client.createCorporateAction).not.toHaveBeenCalled();
@@ -132,7 +132,7 @@ describe("RecordCorporateActionForm", () => {
     const onSuccess = renderForm(client, vi.fn(), true, "p1");
 
     // Switch to merger type
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "merger" } });
+    fireEvent.click(screen.getByRole("button", { name: m.pill.merger }));
 
     // Pick from instrument
     fireEvent.change(screen.getByLabelText(m.mergerFrom), { target: { value: "old" } });
@@ -170,7 +170,7 @@ describe("RecordCorporateActionForm", () => {
     renderForm(client, vi.fn(), true, "p1");
 
     // Switch to merger type
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "merger" } });
+    fireEvent.click(screen.getByRole("button", { name: m.pill.merger }));
 
     fireEvent.change(screen.getByLabelText(m.mergerOutQty), { target: { value: "10" } });
     fireEvent.change(screen.getByLabelText(m.mergerInQty), { target: { value: "5" } });
@@ -190,7 +190,7 @@ describe("RecordCorporateActionForm", () => {
     const onSuccess = renderForm(client, vi.fn(), true, "p1");
 
     // Switch to merger type
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "merger" } });
+    fireEvent.click(screen.getByRole("button", { name: m.pill.merger }));
 
     // Pick from instrument
     fireEvent.change(screen.getByLabelText(m.mergerFrom), { target: { value: "old" } });
@@ -265,7 +265,7 @@ describe("RecordCorporateActionForm", () => {
         />
       </NextIntlClientProvider>,
     );
-    expect(screen.getByRole("button", { name: m.submit }).closest(".sticky")).not.toBeNull();
+    expect(screen.getByRole("button", { name: m.submitSplit }).closest(".sticky")).not.toBeNull();
   });
 
   it("renders the portfolio picker for mergers when multiple portfolios are available", () => {
@@ -289,7 +289,7 @@ describe("RecordCorporateActionForm", () => {
     expect(screen.queryByLabelText(m.portfolio)).not.toBeInTheDocument();
 
     // Switch to merger — picker appears
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "merger" } });
+    fireEvent.click(screen.getByRole("button", { name: m.pill.merger }));
     expect(screen.getByLabelText(m.portfolio)).toBeInTheDocument();
     expect(screen.getByText("Portfolio 1")).toBeInTheDocument();
   });
@@ -310,7 +310,7 @@ describe("RecordCorporateActionForm", () => {
         />
       </NextIntlClientProvider>,
     );
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "merger" } });
+    fireEvent.click(screen.getByRole("button", { name: m.pill.merger }));
     expect(screen.queryByLabelText(m.portfolio)).not.toBeInTheDocument();
   });
 
@@ -353,7 +353,7 @@ describe("RecordCorporateActionForm", () => {
         />
       </NextIntlClientProvider>,
     );
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "merger" } });
+    fireEvent.click(screen.getByRole("button", { name: m.pill.merger }));
     // Open the dropdown (Radix trigger needs keyDown, not click) and select the second portfolio
     fireEvent.keyDown(screen.getByLabelText(m.portfolio), { key: "Enter" });
     fireEvent.click(screen.getByRole("menuitem", { name: /Portfolio 2/ }));

@@ -138,7 +138,37 @@ test.describe("assistant panel", () => {
     await expect(input).toBeVisible();
     await expect(input).toHaveValue(/^Record this in .+: $/);
     await expect(input).toBeFocused();
-    // Nothing was sent: the empty state is still showing.
-    await expect(page.getByText("Ask a question about your portfolio")).toBeVisible();
+    // Nothing was sent: the add intro is showing, not the question suggestions.
+    await expect(page.getByRole("heading", { name: "Describe a transaction" })).toBeVisible();
+    await expect(page.getByText("Ask a question about your portfolio")).toHaveCount(0);
+  });
+
+  test("turns an example into a draft and shows the draft card", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(HOLDINGS);
+    const add = page.getByRole("button", { name: "Add transaction" }).first();
+    const row = page.getByRole("menuitem", { name: /Describe to the assistant/ });
+    await expect(async () => {
+      await add.click();
+      await expect(row).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 20_000 });
+    await row.click();
+
+    // The chip only fills the composer; Send is the user's.
+    await page.getByRole("button", { name: "Bought 10 VWCE at €128.44 today" }).click();
+    const input = page.getByLabel("Message to the assistant");
+    await expect(input).toHaveValue(/^Record this in .+: Bought 10 VWCE at €128\.44 today$/);
+    await page.getByRole("button", { name: "Send" }).click();
+
+    const card = page.getByRole("group", { name: "Draft" });
+    await expect(card).toBeVisible({ timeout: 20_000 });
+    await expect(card).toContainText("Draft · 1 transaction");
+    await expect(card).toContainText("not added yet");
+    await expect(card).toContainText("Buy · VWCE");
+    await expect(card).toContainText("10 × €128.44 + €1.00 fees");
+    await expect(card.getByRole("button", { name: "Edit by hand" })).toBeVisible();
+
+    await card.getByRole("button", { name: "Review draft" }).click();
+    await expect(page).toHaveURL(/\/transactions\/import\/[0-9a-f-]{36}/);
   });
 });

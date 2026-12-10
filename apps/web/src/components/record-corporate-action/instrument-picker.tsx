@@ -1,11 +1,48 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import type { Instrument } from "@portfolio/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+
+/**
+ * A picked instrument as a field row (STRUCTURE-add §B4): 3.5rem, symbol · name on the first
+ * line, ISIN and currency under it, a clear button on the right, and an optional quiet context
+ * line under the row ("You hold 4,700 in this depot").
+ */
+export function PickedInstrument({
+  instrument,
+  clearLabel,
+  onClear,
+  context,
+}: {
+  instrument: Instrument;
+  clearLabel: string;
+  onClear: () => void;
+  context?: ReactNode;
+}) {
+  const detail = [instrument.market, instrument.isin, instrument.currency]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <div className="space-y-1.5">
+      <div className="flex min-h-14 items-center gap-3 rounded-strip bg-muted py-1.5 pl-3.5 pr-1.5 shadow-[inset_0_0_0_1px_var(--line)]">
+        <span className="grid min-w-0 flex-1">
+          <span className="truncate text-body font-medium">
+            {instrument.symbol} · {instrument.displayName ?? instrument.name}
+          </span>
+          {detail && <span className="truncate text-body-sm text-muted-foreground">{detail}</span>}
+        </span>
+        <Button type="button" variant="ghost" size="icon" aria-label={clearLabel} onClick={onClear}>
+          <X className="size-4" />
+        </Button>
+      </div>
+      {context && <p className="px-0.5 text-body-sm text-muted-foreground">{context}</p>}
+    </div>
+  );
+}
 
 /** A reusable search-and-select picker for one instrument. */
 export function InstrumentPicker({
@@ -14,12 +51,18 @@ export function InstrumentPicker({
   selected,
   onSelect,
   search,
+  clearLabel,
+  context,
 }: {
   label: string;
   placeholder: string;
   selected: Instrument | null;
   onSelect: (i: Instrument | null) => void;
   search: (q: string) => Promise<Instrument[]>;
+  /** The clear button's name; defaults to the placeholder. */
+  clearLabel?: string;
+  /** A quiet line under the picked row. */
+  context?: ReactNode;
 }) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Instrument[]>([]);
@@ -42,21 +85,12 @@ export function InstrumentPicker({
     <div className="space-y-1.5">
       <Label>{label}</Label>
       {selected ? (
-        <div className="flex items-center justify-between rounded-tile bg-muted px-3 py-2 text-body-sm">
-          <span>
-            <span className="font-medium">{selected.symbol}</span>
-            <span className="ml-2 text-muted-foreground">{selected.name}</span>
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={placeholder}
-            onClick={() => onSelect(null)}
-          >
-            <X className="size-4" />
-          </Button>
-        </div>
+        <PickedInstrument
+          instrument={selected}
+          clearLabel={clearLabel ?? placeholder}
+          onClear={() => onSelect(null)}
+          context={context}
+        />
       ) : (
         <>
           <Input
@@ -75,10 +109,10 @@ export function InstrumentPicker({
                       onSelect(i);
                       setResults([]);
                     }}
-                    className="flex min-h-hit w-full items-center justify-between px-3 py-2 text-left text-body-sm hover:bg-accent"
+                    className="flex min-h-hit w-full items-center justify-between gap-3 px-3 py-2 text-left text-body-sm hover:bg-accent"
                   >
                     <span className="font-medium">{i.symbol}</span>
-                    <span className="text-muted-foreground">{i.name}</span>
+                    <span className="truncate text-muted-foreground">{i.name}</span>
                   </button>
                 </li>
               ))}

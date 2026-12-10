@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor, act } from "@testing-library/react"
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import { useSheetFooterChrome } from "@/components/ui/sheet";
-import { ShellAddProvider, useOpenShellAdd } from "@/components/shell-add";
+import { ShellAddProvider, useOpenShellAdd, useOpenShellFlow } from "@/components/shell-add";
 
 const T = messages.AddFlow;
 
@@ -77,6 +77,14 @@ vi.mock("@/components/new-entry-tabs", () => ({
         <ChromeProbe />
       </div>
     );
+  },
+}));
+
+const lastEventProps = { current: null as Record<string, unknown> | null };
+vi.mock("@/components/record-corporate-action/event-flow", () => ({
+  EventFlow: (props: Record<string, unknown>) => {
+    lastEventProps.current = props;
+    return <div data-testid="event-flow" />;
   },
 }));
 
@@ -322,10 +330,8 @@ describe("the overlay", () => {
     expect(search().get("add")).toBe("manual");
     fireEvent.click(screen.getByRole("radio", { name: T.pill.event }));
     expect(await screen.findByRole("dialog", { name: T.title.event })).toBeInTheDocument();
-    expect(lastEntryTabsProps.current).toMatchObject({
-      value: "corporate-action",
-      visibleTabs: ["corporate-action"],
-    });
+    expect(await screen.findByTestId("event-flow")).toBeInTheDocument();
+    expect(lastEventProps.current).toMatchObject({ defaultPortfolioId: "p1", isAdmin: false });
     expect(search().get("add")).toBe("event");
     fireEvent.click(screen.getByRole("radio", { name: T.pill.import }));
     expect(await screen.findByTestId("import-flow")).toBeInTheDocument();
@@ -549,6 +555,7 @@ describe("Describe to the assistant", () => {
     expect(assistantMock.open).toHaveBeenCalledWith({
       prefill: "Record this in Main depot: ",
       scope: "p:p1",
+      intent: "add",
     });
     expect(screen.queryByRole("menu")).toBeNull();
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -563,6 +570,7 @@ describe("Describe to the assistant", () => {
       expect(assistantMock.open).toHaveBeenCalledWith({
         prefill: "Record this in Main depot — paste the text or attach a statement: ",
         scope: "p:p1",
+        intent: "add",
       }),
     );
   });
@@ -580,5 +588,54 @@ describe("Describe to the assistant", () => {
     await waitFor(() => expect(assistantMock.open).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(search().has("add")).toBe(false);
+  });
+});
+
+describe("opening a flow from outside the overlay (the assistant's draft card)", () => {
+  function EditByHand({ draft }: { draft?: string }) {
+    const openFlow = useOpenShellFlow();
+    return (
+      <button type="button" onClick={() => openFlow("manual", draft ? { draft } : undefined)}>
+        edit by hand
+      </button>
+    );
+  }
+
+  it("opens By hand and writes ?draft= after ?add=", async () => {
+    window.history.replaceState(null, "", "/en/holdings");
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ShellAddProvider>
+          <AddTransactionMenu autoOpenFromParams />
+          <EditByHand draft="imp-1" />
+        </ShellAddProvider>
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "edit by hand" }));
+    expect(
+      await screen.findByRole("dialog", { name: messages.AddFlow.title.manual }),
+    ).toBeVisible();
+    await waitFor(() => expect(search().get("draft")).toBe("imp-1"));
+    expect(search().get("add")).toBe("manual");
+  });
+
+  it("opens By hand without a draft for the intro's form link", async () => {
+    window.history.replaceState(null, "", "/en/holdings");
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ShellAddProvider>
+          <AddTransactionMenu autoOpenFromParams />
+          <EditByHand />
+        </ShellAddProvider>
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "edit by hand" }));
+    expect(
+      await screen.findByRole("dialog", { name: messages.AddFlow.title.manual }),
+    ).toBeVisible();
+    await act(async () => {
+      await new Promise((r) => requestAnimationFrame(() => r(null)));
+    });
+    expect(search().has("draft")).toBe(false);
   });
 });

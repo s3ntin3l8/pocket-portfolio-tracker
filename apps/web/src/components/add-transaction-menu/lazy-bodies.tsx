@@ -21,9 +21,12 @@ const loading = () => (
 const loadImportFlow = () =>
   import("@/components/import-flow-client").then((m) => m.ImportFlowClient);
 const loadNewEntryTabs = () => import("@/components/new-entry-tabs").then((m) => m.NewEntryTabs);
+const loadEventFlow = () =>
+  import("@/components/record-corporate-action/event-flow").then((m) => m.EventFlow);
 
 export const LazyImportFlowClient = dynamic(loadImportFlow, { ssr: false, loading });
 export const LazyNewEntryTabs = dynamic(loadNewEntryTabs, { ssr: false, loading });
+export const LazyEventFlow = dynamic(loadEventFlow, { ssr: false, loading });
 
 /** Warm the two heavy bodies the common paths open into (manual entry, import) so the
  *  first open doesn't wait on the network. Safe to call repeatedly (module cache). */

@@ -23,6 +23,9 @@ export interface AssistantOpenOptions {
   prefill?: string;
   /** Scope for this conversation (`p:<portfolio id>`), instead of what the URL shows. */
   scope?: string;
+  /** `add`: opened to record a transaction ("+" or By hand's link), so an empty chat shows the
+   *  "Describe a transaction" intro instead of the general suggestions. */
+  intent?: "add";
 }
 
 interface AssistantContextValue {
@@ -84,6 +87,7 @@ export function AssistantProvider({
     text?: string;
     prefill?: string;
     scope?: string;
+    intent?: "add";
   } | null>(null);
 
   useEffect(() => {
@@ -102,12 +106,13 @@ export function AssistantProvider({
     setLoaded(true);
     setOpen(true);
     const options = typeof arg === "string" ? { question: arg } : (arg ?? {});
-    if (options.question || options.prefill || options.scope) {
+    if (options.question || options.prefill || options.scope || options.intent) {
       setSeed((s) => ({
         id: (s?.id ?? 0) + 1,
         text: options.question,
         prefill: options.prefill,
         scope: options.scope,
+        intent: options.intent,
       }));
     }
   }, []);

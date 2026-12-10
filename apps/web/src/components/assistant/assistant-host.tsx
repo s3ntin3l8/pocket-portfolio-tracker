@@ -11,6 +11,7 @@ import { currentScope } from "@/lib/assistant-chat";
 import { useAssistantChat } from "@/lib/use-assistant-chat";
 import { useComposerAttachments } from "@/lib/use-composer-attachments";
 import { useMediaQuery } from "@/lib/use-media-query";
+import { useDepotDirectory } from "@/components/assistant/use-depot-directory";
 
 export interface AssistantSeed {
   id: number;
@@ -20,6 +21,8 @@ export interface AssistantSeed {
   prefill?: string;
   /** Scope for this conversation, overriding the URL's. */
   scope?: string;
+  /** Opened to record a transaction: the empty chat shows the add intro. */
+  intent?: "add";
 }
 
 const WIDE_KEY = "pocket.assistant.wide";
@@ -95,9 +98,18 @@ export default function AssistantHost({
     if (send(seed.text)) handledSeed.current = seed.id;
   }, [seed, send, streaming]);
 
+  // The add intro ("Describe a transaction") belongs to the opening that asked for it: the text
+  // its example chips build on, or null for every other opening.
+  const [intro, setIntro] = useState<{ starter: string; portfolioId: string | null } | null>(null);
+
   // The pin lasts as long as the panel is open, however it was closed (×, Esc, the top-bar button).
+  // So does the add intro: the next plain open shows the general suggestions again.
   useEffect(() => {
-    if (!open) scopeOverride.current = null;
+    if (!open) {
+      scopeOverride.current = null;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- reset with the panel's close
+      setIntro(null);
+    }
   }, [open]);
 
   // Prefill goes into the composer, never sent: the user completes it.
@@ -108,6 +120,14 @@ export default function AssistantHost({
     scopeOverride.current = seed.scope ?? null;
     // An unsent draft is kept: the starter goes in front of it rather than replacing it.
     const prefill = seed.prefill;
+    setIntro(
+      seed.intent === "add"
+        ? {
+            starter: prefill,
+            portfolioId: seed.scope?.startsWith("p:") ? seed.scope.slice(2) : null,
+          }
+        : null,
+    );
     setDraft((current) => (current.trim() ? `${prefill}${current}` : prefill));
     setShowHistory(false);
     inputRef.current?.focus();
@@ -144,7 +164,10 @@ export default function AssistantHost({
             ...sourceHistory,
             open: async (id: string) => {
               const ok = await sourceHistory.open(id);
-              if (ok) scopeOverride.current = null;
+              if (ok) {
+                scopeOverride.current = null;
+                setIntro(null);
+              }
               return ok;
             },
           }
@@ -152,11 +175,18 @@ export default function AssistantHost({
     [sourceHistory],
   );
 
+  // Depot names for the intro's "About" line and the draft cards, read once when first needed.
+  const depots = useDepotDirectory(
+    client,
+    intro !== null || chat.turns.some((t) => t.drafts?.length),
+  );
+
   const state: AssistantPanelState = {
     chat: {
       ...chat,
       reset: () => {
         scopeOverride.current = null;
+        setIntro(null);
         clearAttachments();
         chat.reset();
       },
@@ -171,6 +201,10 @@ export default function AssistantHost({
     setShowHistory,
     inputRef,
     attachments,
+    intro,
+    depots,
+    docked,
+    close: () => close(false),
   };
 
   if (docked) {

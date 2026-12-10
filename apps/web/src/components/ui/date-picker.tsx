@@ -71,8 +71,9 @@ export const DatePicker = React.forwardRef<HTMLInputElement, DatePickerProps>(fu
   // The button is the sole tabbable element; its accessible name carries the
   // field label (when provided) followed by the current value or placeholder,
   // so screen-reader users hear the field name — not just the date.
-  const buttonAriaLabel =
-    label && formatted ? `${label}, ${formatted}` : label ? label : (formatted ?? t("pickDate"));
+  // The visible text is always part of the name (WCAG 2.5.3): "Ex-date, Pick a date" when empty.
+  const shown = formatted ?? t("pickDate");
+  const buttonAriaLabel = label ? `${label}, ${shown}` : shown;
 
   return (
     <div className="relative">
