@@ -397,6 +397,65 @@ describe("replaying a stored conversation", () => {
     expect(gone.messages[1].drafts).toEqual([{ importId: live.importId, status: "deleted" }]);
   });
 
+  it("reports a draft added by hand as confirmed, on replay and on a live re-proposal", async () => {
+    await prefs(alice, { assistantSaveHistory: true });
+    const one = proposal({
+      transactions: [
+        {
+          action: "buy",
+          isin: "DE000CARD0001",
+          quantity: "3",
+          price: "101.25",
+          currency: "EUR",
+          executedAt: "2026-03-04",
+        },
+      ],
+    });
+    turns = [toolTurn("propose_transactions", one), endTurn("Draft waiting for review.")];
+    const events = parseSse((await chat(alice, ask("Record this trade"))).body);
+    const live = toolResults(events)[0]!.data.draft;
+    const conversationId = events.find((e) => e.event === "conversation")!.data.id as string;
+
+    // What "Edit by hand" does: the form writes the transaction, then closes the draft.
+    const added = await app.inject({
+      method: "POST",
+      url: `/portfolios/${alicePortfolio}/transactions`,
+      headers: auth(alice),
+      payload: {
+        type: "buy",
+        instrumentId: knownInstrumentId,
+        quantity: "3",
+        price: "101.25",
+        currency: "EUR",
+        executedAt: "2026-03-04T00:00:00.000Z",
+      },
+    });
+    expect(added.statusCode).toBe(201);
+    const resolved = await app.inject({
+      method: "POST",
+      url: `/imports/${live.importId}/resolve-manual`,
+      headers: auth(alice),
+      payload: { transactionId: added.json().id },
+    });
+    expect(resolved.statusCode).toBe(200);
+
+    const replayed = (await replay(alice, conversationId)).json();
+    assistantConversationResponseSchema.parse(replayed);
+    expect(replayed.messages[1].drafts).toEqual([{ ...live, status: "confirmed" }]);
+    // "See it in Activity": the transaction is in the depot the card names.
+    const list = await app.inject({
+      method: "GET",
+      url: `/portfolios/${live.portfolioId}/transactions`,
+      headers: auth(alice),
+    });
+    expect(list.body).toContain(added.json().id);
+
+    turns = [toolTurn("propose_transactions", one), endTurn("Already added.")];
+    const [again] = toolResults(parseSse((await chat(alice, ask("Record it again"))).body));
+    expect(assistantToolResultEventSchema.parse(again!.data)).toBeTruthy();
+    expect(again!.data.draft).toEqual({ ...live, status: "confirmed" });
+  });
+
   it("keeps messages without drafts as plain text and leaks nothing to another user", async () => {
     await prefs(alice, { assistantSaveHistory: true });
     turns = [toolTurn("propose_transactions", proposal()), endTurn("Drafted.")];
