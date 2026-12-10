@@ -42,7 +42,8 @@ export function registerResolveManualRoute(app: FastifyInstance) {
           .send({ error: imp.status === "confirmed" ? "already_confirmed" : "not_draft" });
       }
       const parsed = (imp.parsedJson ?? {}) as { drafts?: unknown[] };
-      if (imp.parser !== AI_PARSER || parsed.drafts?.length !== 1) {
+      const oneDraft = Array.isArray(parsed.drafts) && parsed.drafts.length === 1;
+      if (imp.parser !== AI_PARSER || !oneDraft) {
         return reply.code(409).send({ error: "not_resolvable_by_hand" });
       }
 
@@ -63,6 +64,7 @@ export function registerResolveManualRoute(app: FastifyInstance) {
       if (imp.portfolioId && imp.portfolioId !== row.portfolioId) {
         return reply.code(409).send({ error: "depot_mismatch" });
       }
+      // Deliberately not compared with the draft: "Edit by hand" is for correcting its fields.
       // Only a hand-entered, booked row that no import owns yet.
       if (row.importId || row.source !== "manual" || row.status !== "normal") {
         return reply.code(409).send({ error: "transaction_not_linkable" });
