@@ -72,7 +72,7 @@ proposal as a card next to the answer (typed as `AssistantDraftSummary` in `@por
   "draft": {
     "importId": "<uuid>",
     "status": "draft",               // draft | confirmed | discarded — where the import stands now
-    "portfolioId": "<uuid>" | null,  // the import's depot, else your only depot; null = picked in review
+    "portfolioId": "<uuid>" | null,  // the import's depot now, else your only depot; null = picked in review
     "draftCount": 2,                 // all drafts in the import
     "likelyDuplicates": 0,           // drafts flagged as a likely duplicate of a recorded transaction
     "reviewPath": "/transactions/import/<uuid>",
@@ -117,6 +117,10 @@ replay), `confirm`, `materialize` and `discard` refuse it with `409 already_conf
 same content returns the same import as `alreadyConfirmed`. Because of the link, the import behaves like any
 confirmed one: undoing it (`DELETE /imports/:importId`) removes that transaction.
 
+The transaction may be in any of your depots, also when the draft named another one (the depot is one of the
+things "Edit by hand" corrects). The import moves to the transaction's depot, so the response's `portfolioId`,
+the card and the import history all report where the transaction is. The stored drafts are left as proposed.
+
 It needs write scope, and is refused with:
 
 | Status and error               | When                                                                                    |
@@ -126,7 +130,6 @@ It needs write scope, and is refused with:
 | `409 already_confirmed`        | the import is already confirmed (also a second call)                                    |
 | `409 not_draft`                | the import was discarded                                                                |
 | `409 not_resolvable_by_hand`   | not an assistant (`ai`) import with exactly one draft                                   |
-| `409 depot_mismatch`           | the draft named a depot and the transaction is in another one                           |
 | `409 transaction_not_linkable` | the transaction was not entered by hand, is not booked, or belongs to an import already |
 
 A client whose call fails should discard the draft (`POST /imports/:importId/discard`), so it cannot be

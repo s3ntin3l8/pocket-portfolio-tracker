@@ -278,14 +278,65 @@ describe("POST /imports/:importId/resolve-manual", () => {
     await expectRefused(await resolve(importId, foreignTx, bob), 404, "import_not_found", importId);
   });
 
-  it("refuses a transaction in another depot than the draft names", async () => {
+  it("moves the import to the depot of a transaction added to another depot", async () => {
+    const importId = await propose({ portfolioId: depot });
+    const get = (url: string) => app.inject({ method: "GET", url, headers: auth(alice) });
+    // Prime the cached list and detail, so the old depot would show if they stayed stale.
+    expect((await get("/imports")).json()[0].portfolioId).toBe(depot);
+    expect((await get(`/imports/${importId}`)).json().portfolioId).toBe(depot);
+    const transactionId = await addByHand(otherDepot);
+    const res = await resolve(importId, transactionId);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      importId,
+      status: "confirmed",
+      transactionId,
+      portfolioId: otherDepot,
+    });
+    expect(await importRow(importId)).toMatchObject({
+      status: "confirmed",
+      portfolioId: otherDepot,
+    });
+    expect((await txRows())[0]).toMatchObject({ importId, portfolioId: otherDepot });
+    expect((await get("/imports")).json()).toMatchObject([
+      { id: importId, status: "confirmed", portfolioId: otherDepot },
+    ]);
+    expect((await get(`/imports/${importId}`)).json()).toMatchObject({
+      status: "confirmed",
+      portfolioId: otherDepot,
+    });
+    // The same content, still naming the first depot, is the same import: not a new draft.
+    const again = await app.inject({
+      method: "POST",
+      url: "/imports/propose",
+      headers: auth(alice),
+      payload: { transactions: [draft()], portfolioId: depot },
+    });
+    expect(again.json()).toMatchObject({
+      importId,
+      alreadyConfirmed: true,
+      portfolioId: otherDepot,
+    });
+    // Undo removes the transaction from the depot it was added to.
+    const undo = await app.inject({
+      method: "DELETE",
+      url: `/imports/${importId}`,
+      headers: auth(alice),
+    });
+    expect(undo.json()).toEqual({ removed: 1 });
+    expect(await txRows()).toHaveLength(0);
+  });
+
+  it("answers 404 for another user's depot when the draft names one", async () => {
     const importId = await propose({ portfolioId: depot });
     await expectRefused(
-      await resolve(importId, await addByHand(otherDepot)),
-      409,
-      "depot_mismatch",
+      await resolve(importId, await addByHand(bobDepot, bob)),
+      404,
+      "transaction_not_found",
       importId,
     );
+    expect((await importRow(importId)).portfolioId).toBe(depot);
   });
 
   it("refuses a transaction that another import owns, or that was not entered by hand", async () => {
