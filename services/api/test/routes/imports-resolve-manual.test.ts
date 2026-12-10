@@ -328,6 +328,29 @@ describe("POST /imports/:importId/resolve-manual", () => {
     expect(await txRows()).toHaveLength(0);
   });
 
+  it("treats the same content proposed for the new depot as a new draft", async () => {
+    const importId = await propose({ portfolioId: depot });
+    expect((await resolve(importId, await addByHand(otherDepot))).statusCode).toBe(200);
+    // The content hash covers the depot the proposal names, so this is not the moved import.
+    const again = await app.inject({
+      method: "POST",
+      url: "/imports/propose",
+      headers: auth(alice),
+      payload: { transactions: [draft()], portfolioId: otherDepot },
+    });
+    expect(again.statusCode).toBe(201);
+    expect(again.json().importId).not.toBe(importId);
+    expect(again.json().alreadyConfirmed).toBeFalsy();
+    expect(await importRow(again.json().importId)).toMatchObject({
+      status: "draft",
+      portfolioId: otherDepot,
+    });
+    expect(await importRow(importId)).toMatchObject({
+      status: "confirmed",
+      portfolioId: otherDepot,
+    });
+  });
+
   it("answers 404 for another user's depot when the draft names one", async () => {
     const importId = await propose({ portfolioId: depot });
     await expectRefused(
