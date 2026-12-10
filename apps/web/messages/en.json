@@ -2156,28 +2156,7 @@
   "Manage": {
     "addTransaction": "Add transaction",
     "addMenu": {
-      "add": "Add",
-      "title": "Add to portfolio",
-      "subtitle": "Transactions are the source of truth — pick how to add them.",
-      "recommended": "Recommended",
-      "screenshot": "Snap a screenshot",
-      "screenshotDesc": "AI reads your broker app — IDX, Trade Republic, anything",
-      "csv": "Import a CSV",
-      "csvDesc": "From any broker export — columns mapped automatically",
-      "manual": "Add manually",
-      "manualDesc": "Enter a single transaction yourself",
-      "createPortfolio": "Add portfolio",
-      "createPortfolioDesc": "Create a new portfolio to track investments",
-      "createAccountHolder": "Add account holder",
-      "createAccountHolderDesc": "Set up a person (yourself, child, or other) who owns investments",
-      "desktopHeading": "Add to Pocket",
-      "railImport": "Import",
-      "railAddTransaction": "Add transaction",
-      "railInstrumentEvent": "Instrument event",
-      "instrumentEventDesc": "Record a split, bonus shares, a rights issue or a merger",
-      "railCreatePortfolio": "Create portfolio",
-      "railAccountHolder": "Account holder",
-      "cancel": "Cancel"
+      "add": "Add"
     },
     "createPortfolio": "Create portfolio",
     "back": "Back",
@@ -4534,6 +4513,40 @@
       "coverage": "{name} {year}: {itemised} of {total} transactions have a tax breakdown",
       "vorab": "{name}: Vorabpauschale {amount} estimated from year-start and year-end prices",
       "leftOut": "{name}: left out amounts in {currencies} (no exchange rate)"
+    }
+  },
+  "AddFlow": {
+    "pills": "What to add",
+    "pill": {
+      "import": "Import",
+      "manual": "By hand",
+      "event": "Event"
+    },
+    "title": {
+      "import": "Import files",
+      "manual": "Add by hand",
+      "event": "Instrument event"
+    },
+    "line": {
+      "import": "Screenshots, PDFs and CSV, several at once",
+      "manual": "One transaction, total worked out as you type",
+      "event": "Recorded once for the instrument"
+    },
+    "cancel": "Cancel",
+    "menu": {
+      "label": "Add",
+      "import": "Import files",
+      "importHint": "Screenshots, PDFs, CSV",
+      "manual": "Add by hand",
+      "manualHint": "One transaction, total worked out as you type",
+      "assistant": "Describe to the assistant",
+      "assistantHint": "Paste a confirmation; you review the draft",
+      "event": "Instrument event",
+      "eventHint": "Split, bonus shares, rights, merger",
+      "accounts": "New depot or person",
+      "accountsHint": "In Accounts",
+      "noDepot": "You need a depot first",
+      "newDepot": "New depot"
     }
   }
 }

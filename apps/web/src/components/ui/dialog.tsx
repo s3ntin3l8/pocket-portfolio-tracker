@@ -39,15 +39,24 @@ const DialogClose = DialogPrimitive.Close;
 function DialogOverlay({
   className,
   fullScreenOnMobile,
+  fullScreenBelow = "md",
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Overlay> & { fullScreenOnMobile: boolean }) {
+}: React.ComponentProps<typeof DialogPrimitive.Overlay> & {
+  fullScreenOnMobile: boolean;
+  /** The breakpoint below which the content is full screen (`panel` switches at `tab:`). */
+  fullScreenBelow?: "md" | "tab";
+}) {
   return (
     <DialogPrimitive.Overlay
       className={cn(
         "fixed inset-0 z-50",
         // A full-screen mobile overlay isn't a modal over other content — no scrim.
         // Non-full-screen (confirms/pickers) always gets the scrim.
-        fullScreenOnMobile ? "bg-transparent md:bg-scrim" : "bg-scrim",
+        fullScreenOnMobile
+          ? fullScreenBelow === "tab"
+            ? "bg-transparent tab:bg-scrim"
+            : "bg-transparent md:bg-scrim"
+          : "bg-scrim",
         "data-[state=open]:animate-overlay-in data-[state=closed]:animate-overlay-out",
         className,
       )}
@@ -106,8 +115,12 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   /** `side`: a right-hand panel over the page at `md:`+ (full height, 34rem wide, `size`
    *  ignored) and a full-height page below `md`: the report details overlay. Always full
-   *  screen on mobile (`fullScreenOnMobile` is ignored). */
-  placement?: "center" | "side";
+   *  screen on mobile (`fullScreenOnMobile` is ignored).
+   *  `panel`: the add overlay's right-hand panel (STRUCTURE-add §A): full screen below `tab:`
+   *  (760px), `clamp(34rem, 40vw, 40rem)` from `tab:`, `min(50vw, 54rem)` from 1400px.
+   *  `sheet`: a bottom sheet that rises from the bottom edge over a scrim (the phone "+" menu);
+   *  never full screen, so the bottom bar stays mounted under the scrim. */
+  placement?: "center" | "side" | "panel" | "sheet";
   /** Replaces the default scrolling body wrapper's classes (`min-h-0 flex-1 overflow-y-auto`)
    *  when the content owns its own scroll region, e.g. a chat panel with a pinned composer. */
   bodyClassName?: string;
@@ -142,7 +155,9 @@ function DialogContent({
 }) {
   const tA = useTranslations("A11y");
   const side = placement === "side";
-  const fullScreenOnMobile = side || fullScreenProp;
+  const panel = placement === "panel";
+  const sheet = placement === "sheet";
+  const fullScreenOnMobile = side || panel || (!sheet && fullScreenProp);
   const restoreFocus = React.useContext(RestoreFocusContext);
   // `!= null` also catches `null` (not just `undefined`) — a caller passing
   // `condition && <content/>` (a common React idiom) gets `null`, not `false`, when
@@ -167,38 +182,58 @@ function DialogContent({
 
   return (
     <DialogPrimitive.Portal>
-      <DialogOverlay fullScreenOnMobile={fullScreenOnMobile} />
+      <DialogOverlay
+        fullScreenOnMobile={fullScreenOnMobile}
+        fullScreenBelow={panel ? "tab" : "md"}
+      />
       <DialogPrimitive.Content
         className={cn(
           "fixed z-50 border-border bg-card text-card-foreground shadow-lg",
-          side
-            ? "data-[state=open]:max-md:animate-page-in data-[state=closed]:max-md:animate-page-out data-[state=open]:md:animate-drawer-in data-[state=closed]:md:animate-drawer-out"
-            : fullScreenOnMobile
-              ? "data-[state=open]:max-md:animate-page-in data-[state=closed]:max-md:animate-page-out data-[state=open]:md:animate-pop-in data-[state=closed]:md:animate-pop-out"
-              : "data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out",
+          panel
+            ? "data-[state=open]:max-tab:animate-page-in data-[state=closed]:max-tab:animate-page-out data-[state=open]:tab:animate-drawer-in data-[state=closed]:tab:animate-drawer-out"
+            : sheet
+              ? "data-[state=open]:animate-sheet-in data-[state=closed]:animate-sheet-out"
+              : side
+                ? "data-[state=open]:max-md:animate-page-in data-[state=closed]:max-md:animate-page-out data-[state=open]:md:animate-drawer-in data-[state=closed]:md:animate-drawer-out"
+                : fullScreenOnMobile
+                  ? "data-[state=open]:max-md:animate-page-in data-[state=closed]:max-md:animate-page-out data-[state=open]:md:animate-pop-in data-[state=closed]:md:animate-pop-out"
+                  : "data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out",
           structured ? "flex flex-col" : "grid gap-4 overflow-y-auto",
-          side
+          panel
             ? cn(
-                // Mobile: a full-height page. Desktop: a panel along the right edge.
+                // Phone: a full-height page. From `tab:`: a panel along the right edge.
                 "inset-0 h-full max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 shadow-none",
-                "md:left-auto md:w-[min(34rem,100%)] md:border-l md:shadow-lg",
+                "tab:left-auto tab:w-[clamp(34rem,40vw,40rem)] tab:border-l tab:shadow-modal min-[1400px]:w-[min(50vw,54rem)]!",
                 !structured && "p-6",
               )
-            : fullScreenOnMobile
+            : sheet
               ? cn(
-                  // Mobile: full screen, no card chrome — a page, not a modal.
-                  "inset-0 h-full max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 shadow-none",
-                  // Desktop: centered card at the size tier's width.
-                  "md:inset-auto md:left-1/2 md:top-1/2 md:h-auto md:w-[calc(100%-2rem)] md:max-h-[88vh] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:border md:shadow-lg",
-                  !structured && "p-6",
-                  SIZE_CLASS[size],
+                  // Edge to edge along the bottom, over the bottom bar.
+                  "inset-x-0 bottom-0 top-auto h-auto max-h-[90dvh] w-full max-w-none translate-x-0 translate-y-0 rounded-t-[1.4rem] rounded-b-none border-0 shadow-sheet-up",
+                  !structured && "p-2",
                 )
-              : cn(
-                  // Always centered, never full-screen — blocking confirms/small pickers.
-                  "left-1/2 top-1/2 h-auto w-[calc(100%-2rem)] max-h-[88vh] -translate-x-1/2 -translate-y-1/2 rounded-xl border",
-                  !structured && "p-6",
-                  SIZE_CLASS_STATIC[size],
-                ),
+              : side
+                ? cn(
+                    // Mobile: a full-height page. Desktop: a panel along the right edge.
+                    "inset-0 h-full max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 shadow-none",
+                    "md:left-auto md:w-[min(34rem,100%)] md:border-l md:shadow-lg",
+                    !structured && "p-6",
+                  )
+                : fullScreenOnMobile
+                  ? cn(
+                      // Mobile: full screen, no card chrome — a page, not a modal.
+                      "inset-0 h-full max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 shadow-none",
+                      // Desktop: centered card at the size tier's width.
+                      "md:inset-auto md:left-1/2 md:top-1/2 md:h-auto md:w-[calc(100%-2rem)] md:max-h-[88vh] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:border md:shadow-lg",
+                      !structured && "p-6",
+                      SIZE_CLASS[size],
+                    )
+                  : cn(
+                      // Always centered, never full-screen — blocking confirms/small pickers.
+                      "left-1/2 top-1/2 h-auto w-[calc(100%-2rem)] max-h-[88vh] -translate-x-1/2 -translate-y-1/2 rounded-xl border",
+                      !structured && "p-6",
+                      SIZE_CLASS_STATIC[size],
+                    ),
           className,
         )}
         {...props}

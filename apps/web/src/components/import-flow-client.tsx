@@ -6,7 +6,7 @@ import { ImportFlow } from "@/components/import-flow";
 import type { ImportTargetPortfolio } from "@/components/import-flow/types";
 import { useImportClient } from "@/lib/use-import-client";
 import { useImportTasks } from "@/components/import-tasks-provider";
-import { useRouter, usePathname } from "@/i18n/navigation";
+import { syncUrlParams } from "@/lib/url-state";
 
 // Must match SHARE_CACHE / SHARE_KEY in src/app/sw.ts — where the share-target handler
 // stashes the shared screenshot.
@@ -36,28 +36,32 @@ export function ImportFlowClient({
   defaultPortfolioId,
   onClose,
   entryMode,
+  shared,
 }: {
   portfolios: ImportTargetPortfolio[];
   defaultPortfolioId: string;
   onClose?: () => void;
+  /** Opened from the share target. Defaults to the URL's `?shared=1` (onboarding); the "+"
+   *  overlay passes it, having already dropped the flag from the URL. */
+  shared?: boolean;
   /** See `UseImportFlowProps.entryMode` — selects the dropzone's title/hint copy. */
   entryMode?: "screenshot" | "csv" | "file";
 }) {
   const client = useImportClient();
   const { run } = useImportTasks();
-  const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
   const [sharedFile, setSharedFile] = useState<File | null>(null);
 
   // A screenshot shared into the app lands here as `?shared=1` (see sw.ts). Pull it from
   // the cache, feed it to the flow, and drop the query param so a refresh doesn't replay.
   useEffect(() => {
-    if (searchParams.get("shared") !== "1") return;
+    if (!(shared ?? searchParams.get("shared") === "1")) return;
     let active = true;
     void takeSharedImage().then((file) => {
       if (active && file) setSharedFile(file);
-      router.replace(pathname);
+      // Only this param: the rest of the URL is view state (`?add=import` among it), and a
+      // shallow write keeps the open overlay's back-to-close history entry.
+      syncUrlParams({ shared: null });
     });
     return () => {
       active = false;

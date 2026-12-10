@@ -397,6 +397,16 @@
     translate: 0 8px;
   }
 }
+@keyframes sheet-in {
+  from {
+    translate: 0 100%;
+  }
+}
+@keyframes sheet-out {
+  to {
+    translate: 0 100%;
+  }
+}
 
 @theme {
   /* Overlay enter/exit (dialog, popover, dropdown, tooltip). Opacity + the individual
@@ -416,6 +426,10 @@
      right edge. `translate` only, as above. */
   --animate-drawer-in: drawer-in 220ms var(--ease-out-quint);
   --animate-drawer-out: drawer-out 160ms ease-in forwards;
+  /* A bottom sheet (`DialogContent placement="sheet"`, the phone "+" menu) rises from the
+     bottom bar. `translate` only, as above. */
+  --animate-sheet-in: sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-sheet-out: sheet-out 160ms ease-in forwards;
   /* Skeleton shimmer sweep (`animate-shimmer`: `ui/skeleton.tsx`, pull-to-refresh) and a
      content fade-in (`animate-fade-in`, no user today). Here, not in the type-scale
      `@theme inline` block, for the same reason as above: the reduced-motion override has to
@@ -480,6 +494,8 @@
     --animate-page-out: none;
     --animate-drawer-in: none;
     --animate-drawer-out: none;
+    --animate-sheet-in: none;
+    --animate-sheet-out: none;
   }
 }
 

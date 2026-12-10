@@ -56,12 +56,20 @@ export function AccountsPageView({
   const locale = useLocale();
   const params = useSearchParams();
   // The open dialog is this component's state, mirrored into the URL (so a link or a reload
-  // draws it); the URL is read once, on arrival.
-  const [open, setOpen] = useState(() => ({
+  // draws it). The URL is read on arrival and again whenever another writer changes it while
+  // the page is open (the "+" menu's New depot on this page); our own writes match the state.
+  const fromUrl = {
     sheet: params.get("sheet"),
     person: params.get("person"),
     depot: params.get("depot"),
-  }));
+  };
+  const urlKey = `${fromUrl.sheet}|${fromUrl.person}|${fromUrl.depot}`;
+  const [open, setOpen] = useState(() => fromUrl);
+  const [seenUrl, setSeenUrl] = useState(urlKey);
+  if (urlKey !== seenUrl) {
+    setSeenUrl(urlKey);
+    if (fromUrl.sheet) setOpen(fromUrl);
+  }
   const { sheet, person: personParam, depot: depotParam } = open;
 
   const openSheet = useCallback<OpenSheet>((next, extra) => {

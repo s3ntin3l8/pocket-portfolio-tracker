@@ -127,13 +127,12 @@ test.describe("assistant panel", () => {
     await page.goto(HOLDINGS);
     const add = page.getByRole("button", { name: "Add transaction" }).first();
     await expect(add).toBeVisible();
+    const row = page.getByRole("menuitem", { name: /Describe to the assistant/ });
     await expect(async () => {
       await add.click();
-      await expect(page.getByRole("button", { name: "Describe it to the assistant" })).toBeVisible({
-        timeout: 1000,
-      });
+      await expect(row).toBeVisible({ timeout: 1000 });
     }).toPass({ timeout: 20_000 });
-    await page.getByRole("button", { name: "Describe it to the assistant" }).click();
+    await row.click();
 
     const input = page.getByLabel("Message to the assistant");
     await expect(input).toBeVisible();

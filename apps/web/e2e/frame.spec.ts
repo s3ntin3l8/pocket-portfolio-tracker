@@ -152,13 +152,25 @@ test("sign-out and Settings are under More in the phone bottom bar", async ({ pa
   await expect(page.getByRole("menuitem", { name: "Settings" })).toBeVisible();
 });
 
-test("the phone add button opens the add dialog", async ({ page }) => {
+test("the phone add button raises the add sheet over the tab bar", async ({ page }) => {
   await gotoHoldings(page, "en", 390);
   const add = page.locator("nav.fixed").getByRole("button", { name: "Add transaction" });
+  const sheet = page.getByRole("dialog", { name: "Add" });
   await expect(async () => {
     await add.click();
-    await expect(page.getByRole("dialog")).toBeVisible({ timeout: 2000 });
+    await expect(sheet).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 20_000 });
+  await expect(sheet.getByRole("menu")).toBeVisible();
+  // The sheet sits on the bottom edge, over the tab bar.
+  await expect
+    .poll(async () => {
+      const box = await sheet.boundingBox();
+      return Math.round(box!.y + box!.height);
+    })
+    .toBe(900);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(add).toBeFocused();
 });
 
 test("a destination link keeps the scope in the URL", async ({ page }) => {

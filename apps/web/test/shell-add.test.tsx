@@ -6,7 +6,13 @@ import {
   useRegisterShellAdd,
 } from "../src/components/shell-add";
 
-function Owner({ open, enabled = true }: { open: (() => void) | null; enabled?: boolean }) {
+function Owner({
+  open,
+  enabled = true,
+}: {
+  open: ((trigger?: HTMLElement | null) => void) | null;
+  enabled?: boolean;
+}) {
   useRegisterShellAdd(open, enabled);
   return null;
 }
@@ -14,7 +20,7 @@ function Owner({ open, enabled = true }: { open: (() => void) | null; enabled?: 
 function BottomAdd() {
   const open = useOpenShellAdd();
   return (
-    <button type="button" onClick={open}>
+    <button type="button" onClick={(e) => open(e.currentTarget)}>
       add
     </button>
   );
@@ -41,6 +47,8 @@ describe("shell add registration", () => {
     );
     click();
     expect(open).toHaveBeenCalledTimes(1);
+    // The trigger travels along, so the menu can anchor to it and return focus there.
+    expect(open).toHaveBeenCalledWith(screen.getByRole("button", { name: "add" }));
   });
 
   it("always calls the latest opener", () => {

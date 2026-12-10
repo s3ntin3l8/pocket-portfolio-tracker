@@ -1153,15 +1153,15 @@
       "tags": ["check", "audit"]
     },
     {
-      "name": "add-hand-off",
-      "path": "/en/holdings",
+      "name": "add-menu",
+      "path": "/en/transactions",
       "tags": ["check", "audit"],
       "steps": [
         {
-          "click": "role=button[name=\"Add transaction\"] >> nth=0"
+          "click": "header >> role=button[name=\"Add transaction\"]"
         },
         {
-          "waitFor": "role=button[name=\"Describe it to the assistant\"]"
+          "waitFor": "role=menu[name=\"Add\"]"
         }
       ],
       "viewports": ["desktop"]
@@ -1267,7 +1267,7 @@
       "target": "role=region[name=\"Income from this position\"]"
     },
     {
-      "name": "add-chooser",
+      "name": "add-sheet",
       "path": "/en/transactions",
       "tags": ["check", "audit"],
       "steps": [
@@ -1275,22 +1275,48 @@
           "click": "nav.fixed >> role=button[name=\"Add transaction\"]"
         },
         {
-          "waitFor": "role=button[name=/Add manually/]"
+          "waitFor": "role=menu[name=\"Add\"]"
         }
       ],
       "viewports": ["phone"]
     },
     {
-      "name": "add-form-phone",
-      "path": "/id/transactions",
+      "name": "add-manual",
+      "path": "/en/transactions?add=manual",
       "tags": ["check", "audit"],
       "steps": [
         {
-          "click": "nav.fixed >> role=button[name=\"Tambah transaksi\"]"
-        },
+          "waitFor": "role=dialog[name=\"Add by hand\"] >> role=radio[name=\"Trade\"]"
+        }
+      ]
+    },
+    {
+      "name": "add-import",
+      "path": "/en/transactions?add=import",
+      "tags": ["check", "audit"],
+      "steps": [
         {
-          "click": "role=button[name=/Tambah manual/]"
-        },
+          "waitFor": "role=dialog[name=\"Import files\"] >> role=radio[name=\"Import\"]"
+        }
+      ],
+      "viewports": ["desktop", "w768"]
+    },
+    {
+      "name": "add-event",
+      "path": "/en/holdings?add=event",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "role=dialog[name=\"Instrument event\"] >> form"
+        }
+      ],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "add-manual-id",
+      "path": "/id/transactions?add=manual",
+      "tags": ["check", "audit"],
+      "steps": [
         {
           "waitFor": "role=radio[name=\"Perdagangan\"]"
         }

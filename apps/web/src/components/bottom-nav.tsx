@@ -103,7 +103,8 @@ export function BottomNav({
           <button
             type="button"
             aria-label={tm("addTransaction")}
-            onClick={openAdd}
+            aria-haspopup="menu"
+            onClick={(e) => openAdd(e.currentTarget)}
             onTouchStart={preloadAddMenuBodies}
             className={cn(CELL, "w-14 flex-none text-foreground")}
           >

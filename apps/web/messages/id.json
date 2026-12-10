@@ -2156,28 +2156,7 @@
   "Manage": {
     "addTransaction": "Tambah transaksi",
     "addMenu": {
-      "add": "Tambah",
-      "title": "Tambah ke portofolio",
-      "subtitle": "Transaksi adalah sumber kebenaran — pilih cara menambahkannya.",
-      "recommended": "Direkomendasikan",
-      "screenshot": "Foto layar broker",
-      "screenshotDesc": "AI membaca aplikasi broker Anda — IDX, Trade Republic, apa pun",
-      "csv": "Impor CSV",
-      "csvDesc": "Dari ekspor broker mana pun — kolom dipetakan otomatis",
-      "manual": "Tambah manual",
-      "manualDesc": "Masukkan satu transaksi sendiri",
-      "createPortfolio": "Tambah portofolio",
-      "createPortfolioDesc": "Buat portofolio baru untuk melacak investasi",
-      "createAccountHolder": "Tambah pemilik akun",
-      "createAccountHolderDesc": "Atur orang (diri sendiri, anak, atau lainnya) yang memiliki investasi",
-      "desktopHeading": "Tambah ke Pocket",
-      "railImport": "Impor",
-      "railAddTransaction": "Tambah transaksi",
-      "railInstrumentEvent": "Peristiwa instrumen",
-      "instrumentEventDesc": "Catat pemecahan saham, saham bonus, rights issue, atau merger",
-      "railCreatePortfolio": "Buat portofolio",
-      "railAccountHolder": "Pemilik akun",
-      "cancel": "Batal"
+      "add": "Tambah"
     },
     "createPortfolio": "Buat portofolio",
     "back": "Kembali",
@@ -4534,6 +4513,40 @@
       "coverage": "{name} {year}: {itemised} dari {total} transaksi punya rincian pajak",
       "vorab": "{name}: Vorabpauschale {amount} diperkirakan dari harga awal dan akhir tahun",
       "leftOut": "{name}: jumlah dalam {currencies} tidak dihitung (tidak ada kurs)"
+    }
+  },
+  "AddFlow": {
+    "pills": "Yang ditambahkan",
+    "pill": {
+      "import": "Impor",
+      "manual": "Manual",
+      "event": "Peristiwa"
+    },
+    "title": {
+      "import": "Impor file",
+      "manual": "Tambah manual",
+      "event": "Peristiwa instrumen"
+    },
+    "line": {
+      "import": "Tangkapan layar, PDF, dan CSV, beberapa sekaligus",
+      "manual": "Satu transaksi, total dihitung saat mengetik",
+      "event": "Dicatat sekali untuk instrumennya"
+    },
+    "cancel": "Batal",
+    "menu": {
+      "label": "Tambah",
+      "import": "Impor file",
+      "importHint": "Tangkapan layar, PDF, CSV",
+      "manual": "Tambah manual",
+      "manualHint": "Satu transaksi, total dihitung saat mengetik",
+      "assistant": "Jelaskan ke asisten",
+      "assistantHint": "Tempel konfirmasi; Anda meninjau drafnya",
+      "event": "Peristiwa instrumen",
+      "eventHint": "Pemecahan, saham bonus, rights, merger",
+      "accounts": "Depot atau orang baru",
+      "accountsHint": "Di Akun",
+      "noDepot": "Anda perlu depot dulu",
+      "newDepot": "Depot baru"
     }
   }
 }

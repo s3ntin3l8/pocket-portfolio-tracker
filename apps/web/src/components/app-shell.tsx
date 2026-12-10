@@ -160,7 +160,11 @@ export function AppShell({
                             AddTransactionMenu reads useSearchParams and this shell renders on
                             every route (avoids a CSR-bailout de-opt). */}
                         <Suspense fallback={null}>
-                          <AddTransactionMenu autoOpenFromParams isAdmin={isAdmin} />
+                          <AddTransactionMenu
+                            autoOpenFromParams
+                            isAdmin={isAdmin}
+                            hasPortfolios={portfolios.length > 0}
+                          />
                         </Suspense>
                         <ThemeToggle />
                       </div>

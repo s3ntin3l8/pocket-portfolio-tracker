@@ -4,14 +4,14 @@ import { expect, test, type Page } from "@playwright/test";
  * Activity and Add transaction in the redesign (#1323), in a real browser: nothing wraps or
  * clips and every control is 44px tall at 360, 390, 768, 1200, 1440 and 1920px in English and
  * Indonesian; the ledger table fits its box from 1200px (also in selection mode); a 390 × 844
- * phone shows at least two transactions on its first screen; the add dialog's chooser and form
- * fit a phone. jsdom cannot measure any of this.
+ * phone shows at least two transactions on its first screen; the add menu (a sheet on phones)
+ * and the By hand overlay fit every width. jsdom cannot measure any of this.
  */
 
 const WIDTHS = [360, 390, 768, 1200, 1440, 1920];
 const LOCALES = ["en", "id"] as const;
 const ADD = { en: "Add transaction", id: "Tambah transaksi" };
-const MANUAL = { en: "Add manually", id: "Tambah manual" };
+const MANUAL = { en: "Add by hand", id: "Tambah manual" };
 const SELECT_ROWS = { en: "Select rows", id: "Pilih baris" };
 
 async function gotoActivity(page: Page, locale: string, width: number, height = 900) {
@@ -128,18 +128,14 @@ for (const locale of LOCALES) {
     for (const width of WIDTHS) {
       await gotoActivity(page, locale, width);
       const add = page.locator(`button[aria-label="${ADD[locale]}"]:visible`).first();
+      const menu = page.getByRole("menu");
       await expect(async () => {
         await add.click();
-        await expect(page.getByRole("dialog")).toBeVisible({ timeout: 2000 });
+        await expect(menu).toBeVisible({ timeout: 2000 });
       }).toPass({ timeout: 20_000 });
-      if (width < 768) {
-        // The phone chooser, then the form.
-        await expect(page.getByText(MANUAL[locale])).toBeVisible();
-        expect(await layoutProblems(page, "[role=dialog]"), `${locale} ${width}px chooser`).toEqual(
-          [],
-        );
-        await page.getByText(MANUAL[locale]).click();
-      }
+      // The menu (anchored from 760px, a sheet below), then the By hand overlay.
+      expect(await layoutProblems(page, "[role=menu]"), `${locale} ${width}px menu`).toEqual([]);
+      await menu.getByRole("menuitem", { name: new RegExp(MANUAL[locale]) }).click();
       await expect(page.locator("[role=dialog] form")).toBeVisible();
       const problems = await layoutProblems(page, "[role=dialog]");
       // The type switch's segments must show their whole label (the longest is Indonesian).

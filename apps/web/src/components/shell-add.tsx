@@ -2,14 +2,17 @@
 
 import { createContext, useContext, useEffect, useRef, type RefObject } from "react";
 
-type Opener = () => void;
+/** Opens the shell's "+" menu. `trigger` is the button that asked (the bottom bar's "+", a
+ *  page's own Add button): the menu anchors to it, and focus returns to it on close. */
+type Opener = (trigger?: HTMLElement | null) => void;
 
 const ShellAddContext = createContext<RefObject<Opener | null> | null>(null);
 
 /**
- * Lets the phone bottom bar's centre add button open the one shell `AddTransactionMenu`
- * (the `autoOpenFromParams` instance in the top bar), so there is still a single add dialog
- * and a single owner of the share-target / shortcut auto-open. A ref, not state: registering
+ * Lets the phone bottom bar's centre add button, and a page's own Add button, open the one
+ * shell `AddTransactionMenu` (the `autoOpenFromParams` instance in the top bar), so there is a
+ * single "+" menu and overlay, and a single owner of `?add=` and the share-target / shortcut
+ * auto-open. A ref, not state: registering
  * the opener never re-renders the shell.
  */
 export function ShellAddProvider({ children }: { children: React.ReactNode }) {
@@ -32,15 +35,15 @@ export function useRegisterShellAdd(open: Opener | null, enabled = true): void {
   // still reaches the bottom bar, since the call reads `latest` at click time.
   useEffect(() => {
     if (!ref || !enabled) return;
-    ref.current = () => latest.current?.();
+    ref.current = (trigger) => latest.current?.(trigger);
     return () => {
       ref.current = null;
     };
   }, [ref, enabled]);
 }
 
-/** Opens the shell's add dialog; a no-op until the shell instance has mounted. */
-export function useOpenShellAdd(): () => void {
+/** Opens the shell's "+" menu; a no-op until the shell instance has mounted. */
+export function useOpenShellAdd(): (trigger?: HTMLElement | null) => void {
   const ref = useContext(ShellAddContext);
-  return () => ref?.current?.();
+  return (trigger) => ref?.current?.(trigger);
 }

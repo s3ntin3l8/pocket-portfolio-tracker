@@ -9,7 +9,13 @@ vi.mock("next-intl", () => ({
 
 vi.mock("@/components/theme-toggle", () => ({ ThemeToggle: () => null }));
 vi.mock("@/components/portfolio-switcher", () => ({ PortfolioSwitcher: () => null }));
-vi.mock("@/components/add-transaction-menu", () => ({ AddTransactionMenu: () => null }));
+const addMenuProps = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }));
+vi.mock("@/components/add-transaction-menu", () => ({
+  AddTransactionMenu: (props: Record<string, unknown>) => {
+    addMenuProps.current = props;
+    return null;
+  },
+}));
 vi.mock("@/components/global-search", () => ({ GlobalSearch: () => null }));
 vi.mock("@/components/install-prompt", () => ({ InstallPrompt: () => null }));
 vi.mock("@/components/bottom-nav", () => ({ BottomNav: () => null }));
@@ -35,6 +41,25 @@ vi.mock("@/components/pull-to-refresh", () => ({
 }));
 
 describe("AppShell frame", () => {
+  it("mounts the one URL-owning add menu, told whether a depot exists", () => {
+    const { rerender } = render(
+      <AppShell isAdmin portfolios={[]}>
+        <div />
+      </AppShell>,
+    );
+    expect(addMenuProps.current).toMatchObject({
+      autoOpenFromParams: true,
+      isAdmin: true,
+      hasPortfolios: false,
+    });
+    rerender(
+      <AppShell portfolios={[{ id: "p1", name: "Main" } as never]}>
+        <div />
+      </AppShell>,
+    );
+    expect(addMenuProps.current).toMatchObject({ hasPortfolios: true });
+  });
+
   it("has no sidebar and no page title in the top bar", () => {
     const { container } = render(
       <AppShell>
