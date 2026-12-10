@@ -134,6 +134,9 @@ const QUEUE_SCENES = new Set(["add-import-queue", "add-import-queue-phone"]);
 // field scrolls it into view while the results are still arriving.
 const SCROLL_TOP_SCENES = new Set(["add-event-search", "add-manual-filled", "add-manual-search"]);
 const queueDraftsRemoved = new Map();
+// Scenes shot signed out: the landing / sign-in page (`/en`) sends a signed-in visitor on to
+// Holdings, so it gets no session cookie and no per-user setup, only the route warm-up.
+const SIGNED_OUT_SCENES = new Set(["home"]);
 
 function removeQueueDrafts(page, origin, key) {
   if (!queueDraftsRemoved.has(key)) {
@@ -201,9 +204,21 @@ function demoOrigin(cfg) {
 const warmed = new Map();
 
 export async function beforeScene({ context, page, scene, cfg, host }) {
+  const origin = demoOrigin(cfg);
+  if (SIGNED_OUT_SCENES.has(scene.name)) {
+    await context.clearCookies();
+    const key = `signed-out${origin}${scene.path}`;
+    const running = warmed.get(key);
+    if (running) return running.catch(() => {});
+    const warming = warmUp(context, new URL(scene.path, origin).toString());
+    warmed.set(key, warming);
+    return warming.catch((err) => {
+      warmed.delete(key);
+      throw err;
+    });
+  }
   // Not cached: the base and the head demo of a check have different secrets.
   const cookie = JSON.parse(await host("session"));
-  const origin = demoOrigin(cfg);
   await context.addCookies([{ ...cookie, url: origin, httpOnly: true, sameSite: "Lax" }]);
 
   const settings = { ...SETTINGS, ...SCENE_SETTINGS[scene.name] };
