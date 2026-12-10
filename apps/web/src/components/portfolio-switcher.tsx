@@ -275,7 +275,7 @@ export function PortfolioSwitcher({
             </DialogPrimitive.Close>
           </div>
           <nav aria-label={t("show")} className="min-h-0 flex-1 overflow-y-auto p-2">
-            <ul className="grid gap-0.5">
+            <ul className="grid grid-cols-1 gap-0.5">
               <li>
                 <button
                   type="button"
@@ -307,7 +307,9 @@ export function PortfolioSwitcher({
                       <span className="min-w-0 truncate">{holder.name}</span>
                     </p>
                   )}
-                  <ul className="grid gap-0.5">{depots.map((p) => depotButton(p, true))}</ul>
+                  <ul className="grid grid-cols-1 gap-0.5">
+                    {depots.map((p) => depotButton(p, true))}
+                  </ul>
                 </li>
               ))}
               {loose.length > 0 && (
@@ -317,7 +319,7 @@ export function PortfolioSwitcher({
                       {t("noOwner")}
                     </p>
                   )}
-                  <ul className="grid gap-0.5">
+                  <ul className="grid grid-cols-1 gap-0.5">
                     {loose.map((p) => depotButton(p, groups.length > 0))}
                   </ul>
                 </li>

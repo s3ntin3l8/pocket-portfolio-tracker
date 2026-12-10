@@ -153,6 +153,26 @@ test("the phone Settings tab opens Settings, which ends with sign-out", async ({
   await expect(page.getByRole("button", { name: SIGN_OUT.en })).toBeVisible();
 });
 
+test("a long depot name truncates in the phone picker sheet at 360px", async ({ page }) => {
+  await gotoHoldings(page, "en", 360);
+  const sheet = page.getByRole("dialog", { name: "Show" });
+  await expect(async () => {
+    await page.getByRole("button", { name: /^Portfolio:/ }).click();
+    await expect(sheet).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 20_000 });
+  const measured = await sheet.evaluate((el) => {
+    const name = el.querySelector<HTMLElement>("ul ul button span.truncate")!;
+    name.textContent = "A very long synthetic depot name that cannot possibly fit in one row";
+    const list = el.querySelector("nav")!;
+    return {
+      truncated: name.scrollWidth > name.clientWidth,
+      overflow: list.scrollWidth - list.clientWidth,
+      fontSize: getComputedStyle(name).fontSize,
+    };
+  });
+  expect(measured).toEqual({ truncated: true, overflow: 0, fontSize: "15px" });
+});
+
 test("the phone add button raises the add sheet over the tab bar", async ({ page }) => {
   await gotoHoldings(page, "en", 390);
   const add = page.locator("nav.fixed").getByRole("button", { name: "Add transaction" });
