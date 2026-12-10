@@ -587,6 +587,24 @@ describe("AddTransaction with ?draft=", () => {
     expect(discardImport).not.toHaveBeenCalled();
   });
 
+  it("claims no depot from a draft that named none", async () => {
+    openDraft({ getImport: vi.fn(async () => draftImport({ portfolioId: null })) });
+    render(
+      wrap(
+        <AddTransaction
+          portfolioId="p2"
+          portfolios={portfolios}
+          onPortfolioChange={vi.fn()}
+          depotNote="Scope note"
+        />,
+        true,
+      ),
+    );
+    expect(await screen.findByText(tb.draftNote)).toBeInTheDocument();
+    expect(screen.queryByText(tb.fromDraft)).toBeNull();
+    expect(screen.getByText("Scope note")).toBeInTheDocument();
+  });
+
   it("discards the draft when marking it added is refused", async () => {
     const { resolveImportManually, discardImport } = openDraft({
       resolveImportManually: vi.fn(async () => {

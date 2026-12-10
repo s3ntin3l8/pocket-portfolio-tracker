@@ -173,7 +173,9 @@ export function AddTransaction({
       onPortfolioChange={onPortfolioChange}
       depotNote={
         // Only while the field still shows the draft's depot: the user may pick another.
-        pendingDraft && prefill?.portfolioId === portfolioId ? t("fromDraft") : depotNote
+        pendingDraft && prefill?.portfolioId && prefill.portfolioId === portfolioId
+          ? t("fromDraft")
+          : depotNote
       }
       notice={notice}
       initial={prefill?.initial ?? initial}
