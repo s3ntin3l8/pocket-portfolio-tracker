@@ -2,10 +2,14 @@
 
 import { useState, type ReactNode } from "react";
 import { X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { Instrument } from "@portfolio/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ResultList, ResultRow } from "@/components/add-transaction-form/result-row";
+import { groupSearchRows } from "@/components/add-transaction-form/search-results";
+import { marketLabel } from "@/lib/market-label";
 
 /**
  * A picked instrument as a field row (STRUCTURE-add §B4): 3.5rem, symbol · name on the first
@@ -23,7 +27,8 @@ export function PickedInstrument({
   onClear: () => void;
   context?: ReactNode;
 }) {
-  const detail = [instrument.market, instrument.isin, instrument.currency]
+  const tMarket = useTranslations("Market");
+  const detail = [marketLabel(tMarket, instrument.market), instrument.isin, instrument.currency]
     .filter(Boolean)
     .join(" · ");
   return (
@@ -67,6 +72,13 @@ export function InstrumentPicker({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Instrument[]>([]);
 
+  const rows = groupSearchRows({
+    results,
+    discovered: [],
+    heldIn: new Map(),
+    portfolioId: "",
+  }).market.flatMap((r) => (r.kind === "saved" ? [r] : []));
+
   async function runSearch(q: string) {
     setQuery(q);
     onSelect(null);
@@ -99,24 +111,20 @@ export function InstrumentPicker({
             placeholder={placeholder}
             aria-label={label}
           />
-          {results.length > 0 && (
-            <ul className="divide-y divide-line rounded-tile shadow-[inset_0_0_0_1px_var(--line-strong)]">
-              {results.map((i) => (
-                <li key={i.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSelect(i);
-                      setResults([]);
-                    }}
-                    className="flex min-h-hit w-full items-center justify-between gap-3 px-3 py-2 text-left text-body-sm hover:bg-accent"
-                  >
-                    <span className="font-medium">{i.symbol}</span>
-                    <span className="truncate text-muted-foreground">{i.name}</span>
-                  </button>
-                </li>
+          {rows.length > 0 && (
+            <ResultList>
+              {rows.map((r) => (
+                <ResultRow
+                  key={r.key}
+                  item={r.instrument}
+                  isin={r.instrument.isin}
+                  onPick={() => {
+                    onSelect(r.instrument);
+                    setResults([]);
+                  }}
+                />
               ))}
-            </ul>
+            </ResultList>
           )}
         </>
       )}

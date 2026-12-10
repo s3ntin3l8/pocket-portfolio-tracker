@@ -94,15 +94,17 @@ const VWCE_LISTING = {
   assetClass: "etf",
   isin: "IE00BK5BQT80",
 };
+const VWCE_LISTINGS = [
+  { ...VWCE_LISTING, market: "XETRA", currency: "EUR", source: "eodhd" },
+  { ...VWCE_LISTING, market: "XETRA", currency: "EUR", source: "yahoo" },
+  { ...VWCE_LISTING, market: "MIL", currency: "EUR", source: "yahoo" },
+  { ...VWCE_LISTING, market: "MIL", currency: "EUR", source: "justetf" },
+  { ...VWCE_LISTING, market: "AMS", currency: "EUR", source: "justetf" },
+  { ...VWCE_LISTING, market: "SWX", currency: "USD", source: "justetf" },
+];
 const LOOKUP_STUBS = {
-  "add-manual-search": [
-    { ...VWCE_LISTING, market: "XETRA", currency: "EUR", source: "eodhd" },
-    { ...VWCE_LISTING, market: "XETRA", currency: "EUR", source: "yahoo" },
-    { ...VWCE_LISTING, market: "MIL", currency: "EUR", source: "yahoo" },
-    { ...VWCE_LISTING, market: "MIL", currency: "EUR", source: "justetf" },
-    { ...VWCE_LISTING, market: "AMS", currency: "EUR", source: "justetf" },
-    { ...VWCE_LISTING, market: "SWX", currency: "USD", source: "justetf" },
-  ],
+  "add-manual-search": VWCE_LISTINGS,
+  "add-event-search": VWCE_LISTINGS,
 };
 
 // The import queue scenes hand "Choose files" two CSVs: one the generic parser reads into two drafts,
@@ -130,7 +132,7 @@ const QUEUE_SCENES = new Set(["add-import-queue", "add-import-queue-phone"]);
 // and the list then collapses, so the overlay's body lands a pixel or two apart between captures.
 // They settle with its scroll containers back at the top. So does the open search list: filling the
 // field scrolls it into view while the results are still arriving.
-const SCROLL_TOP_SCENES = new Set(["add-manual-filled", "add-manual-search"]);
+const SCROLL_TOP_SCENES = new Set(["add-event-search", "add-manual-filled", "add-manual-search"]);
 const queueDraftsRemoved = new Map();
 
 function removeQueueDrafts(page, origin, key) {

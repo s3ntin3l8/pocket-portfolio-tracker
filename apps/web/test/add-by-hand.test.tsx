@@ -211,12 +211,12 @@ describe("instrument search results", () => {
     const group = await screen.findByRole("group", { name: tb.fromMarketData });
     const rows = within(group).getAllByRole("button");
     expect(rows.map((r) => r.textContent)).toEqual([
-      expect.stringMatching(/VWCE Vanguard.*XETRA · IE00BK5BQT80.*EUR$/u),
-      expect.stringMatching(/MIL · IE00BK5BQT80.*EUR$/u),
-      expect.stringMatching(/AMS · IE00BK5BQT80.*USD$/u),
+      expect.stringMatching(/VWCE Vanguard.*Xetra · IE00BK5BQT80.*EUR$/u),
+      expect.stringMatching(/Milan · IE00BK5BQT80.*EUR$/u),
+      expect.stringMatching(/Amsterdam · IE00BK5BQT80.*USD$/u),
     ]);
     // The accessible name carries symbol, name and market.
-    expect(within(group).getByRole("button", { name: /VWCE .*Vanguard.*MIL/u })).toBeVisible();
+    expect(within(group).getByRole("button", { name: /VWCE .*Vanguard.*Milan/u })).toBeVisible();
   });
 
   it("lists a match held in another depot under In your depots, naming the depot", async () => {
@@ -251,11 +251,11 @@ describe("instrument search results", () => {
     const held = await screen.findByRole("group", { name: tb.inYourDepots });
     // The form's own depot list names it; the net worth's name is the fallback.
     expect(within(held).getByRole("button")).toHaveTextContent(
-      /VWCE.*Kids depot.*XETRA · IE00BK5BQT80.*EUR/u,
+      /VWCE.*Kids depot.*Xetra · IE00BK5BQT80.*EUR/u,
     );
     // Whose depot it is reaches a screen reader too.
     expect(
-      within(held).getByRole("button", { name: /Kids depot Sample Child XETRA/u }),
+      within(held).getByRole("button", { name: /Kids depot Sample Child Xetra/u }),
     ).toBeVisible();
 
     // Picking clears the search; the next search asks no second time.
@@ -284,7 +284,7 @@ describe("instrument search results", () => {
     fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "vwce" } });
     const held = await screen.findByRole("group", { name: tb.inYourDepots });
     await waitFor(() =>
-      expect(within(held).getByRole("button")).toHaveTextContent(/Main.*·.*Kids.*·.*XETRA/u),
+      expect(within(held).getByRole("button")).toHaveTextContent(/Main.*Kids.*\+1.*·.*Xetra/u),
     );
   });
 
@@ -302,7 +302,7 @@ describe("instrument search results", () => {
     fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "bbca" } });
     const held = await screen.findByRole("group", { name: tb.inYourDepots });
     expect(within(held).getByRole("button")).toHaveTextContent(
-      new RegExp(`BBCA.*${tb.thisDepot}.*IDX`, "u"),
+      new RegExp(`BBCA.*${tb.thisDepot}.*Jakarta`, "u"),
     );
   });
 });

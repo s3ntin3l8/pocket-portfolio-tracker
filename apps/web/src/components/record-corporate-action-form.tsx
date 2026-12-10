@@ -4,7 +4,6 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { useId, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useLocale, useTranslations } from "next-intl";
-import { Sparkles } from "lucide-react";
 import { applyShareCorporateAction, D } from "@portfolio/core";
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
@@ -15,6 +14,8 @@ import { Switch } from "@/components/ui/switch";
 import { PortfolioPicker, type PickablePortfolio } from "@/components/portfolio-picker";
 import { DepotName } from "@/components/transactions-table/row-parts";
 import { AddHeaderLine, AddSideColumn } from "@/components/add-flow/slots";
+import { ResultGroup, ResultRow } from "@/components/add-transaction-form/result-row";
+import { groupSearchRows } from "@/components/add-transaction-form/search-results";
 import type { DepotCode as DepotCodeValue } from "@/lib/holdings-map/depot-code";
 import { cn, formatQuantity } from "@/lib/utils";
 import { useFocusScroll } from "@/lib/use-focus-scroll";
@@ -52,6 +53,9 @@ const SUBMIT = {
 } as const;
 
 const qty = (s: string, locale: string) => formatQuantity(Number(s), null, locale);
+
+// An event is recorded for the instrument, so its search names no depots.
+const NO_DEPOTS = new Map<string, never>();
 
 /**
  * The instrument event form (STRUCTURE-add §D): type pills, then per type either the
@@ -161,6 +165,9 @@ export function RecordCorporateActionForm({
   }
 
   const submitLabel = busy ? t("submitting") : t(SUBMIT[type]);
+  const rows = groupSearchRows({ results, discovered, heldIn: NO_DEPOTS, portfolioId: "" }).market;
+  const savedRows = rows.flatMap((r) => (r.kind === "saved" ? [r] : []));
+  const foundRows = rows.flatMap((r) => (r.kind === "discovered" ? [r] : []));
   const heldHere =
     isMerger && from && portfolioId ? (byDepot || undefined)?.get(portfolioId)?.get(from.id) : null;
 
@@ -321,51 +328,29 @@ export function RecordCorporateActionForm({
                     placeholder={t("search")}
                     aria-label={t("search")}
                   />
-                  {results.length > 0 && (
-                    <div className="space-y-1">
-                      <p className="text-body-sm font-medium text-muted-foreground">
-                        {t("savedResults")}
-                      </p>
-                      <ul className="divide-y divide-line rounded-tile shadow-[inset_0_0_0_1px_var(--line-strong)]">
-                        {results.map((i) => (
-                          <li key={i.id}>
-                            <button
-                              type="button"
-                              onClick={() => selectResult(i)}
-                              className="flex min-h-hit w-full items-center justify-between gap-3 px-3 py-2 text-left text-body-sm hover:bg-accent"
-                            >
-                              <span className="font-medium">{i.symbol}</span>
-                              <span className="truncate text-muted-foreground">{i.name}</span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+                  {savedRows.length > 0 && (
+                    <ResultGroup label={t("savedResults")}>
+                      {savedRows.map((r) => (
+                        <ResultRow
+                          key={r.key}
+                          item={r.instrument}
+                          isin={r.instrument.isin}
+                          onPick={() => selectResult(r.instrument)}
+                        />
+                      ))}
+                    </ResultGroup>
                   )}
-                  {discovered.length > 0 && (
-                    <div className="space-y-1">
-                      <p className="flex items-center gap-1 text-body-sm font-medium text-muted-foreground">
-                        <Sparkles className="size-3" />
-                        {t("discoveredResults")}
-                      </p>
-                      <ul className="divide-y divide-line rounded-tile shadow-[inset_0_0_0_1px_var(--line-strong)]">
-                        {discovered.map((i) => (
-                          <li key={`${i.market}:${i.symbol}:${i.source}`}>
-                            <button
-                              type="button"
-                              onClick={() => void selectDiscovered(i)}
-                              className="flex min-h-hit w-full items-center justify-between gap-2 px-3 py-2 text-left text-body-sm hover:bg-accent"
-                            >
-                              <span className="font-medium">{i.symbol}</span>
-                              <span className="truncate text-muted-foreground">{i.name}</span>
-                              <span className="shrink-0 text-body-sm text-muted-foreground">
-                                {i.currency}
-                              </span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+                  {foundRows.length > 0 && (
+                    <ResultGroup label={t("discoveredResults")}>
+                      {foundRows.map((r) => (
+                        <ResultRow
+                          key={r.key}
+                          item={r.match}
+                          isin={r.match.isin}
+                          onPick={() => void selectDiscovered(r.match)}
+                        />
+                      ))}
+                    </ResultGroup>
                   )}
                 </>
               )}

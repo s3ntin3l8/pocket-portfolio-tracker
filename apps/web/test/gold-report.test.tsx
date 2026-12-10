@@ -163,8 +163,8 @@ describe("GoldHoldingsTable", () => {
         locale="en"
       />,
     );
-    expect(screen.getByText("GALERI24 · 3 installments left")).toBeInTheDocument();
-    expect(screen.getByText(/GALERI24 · plan paid off Feb 2026/)).toBeInTheDocument();
+    expect(screen.getByText("Galeri 24 · 3 installments left")).toBeInTheDocument();
+    expect(screen.getByText(/Galeri 24 · plan paid off Feb 2026/)).toBeInTheDocument();
     const total = screen.getByRole("row", { name: /Total/ });
     expect(within(total).getByText("10 g")).toBeInTheDocument();
     // The gain shows once per layout: under the value on phones, in its own column from sm.

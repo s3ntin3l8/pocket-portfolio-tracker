@@ -5,6 +5,7 @@ import type { Instrument } from "@portfolio/api-client";
 import { Button } from "@/components/ui/button";
 import { PositionLogo } from "@/components/position-logo";
 import { instrumentLogoTransitionName } from "@/lib/instrument-logo-transition";
+import { marketLabel } from "@/lib/market-label";
 import { InstrumentEditDialog } from "@/components/instrument-edit-dialog";
 
 export async function InstrumentBackButton({
@@ -50,7 +51,11 @@ export async function InstrumentHeader({
   /** The back target; see {@link InstrumentBackButton}. */
   backHref?: string;
 }) {
-  const [t, tc] = await Promise.all([getTranslations("Instrument"), getTranslations("AssetClass")]);
+  const [t, tc, tMarket] = await Promise.all([
+    getTranslations("Instrument"),
+    getTranslations("AssetClass"),
+    getTranslations("Market"),
+  ]);
   return (
     <div className="grid grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5">
       <InstrumentBackButton backHref={backHref} className="row-span-2" />
@@ -73,7 +78,12 @@ export async function InstrumentHeader({
         )}
       </div>
       <p className="col-start-3 min-w-0 truncate text-body-sm text-muted-foreground">
-        {[instrument.symbol, tc(instrument.assetClass), instrument.market, instrument.currency]
+        {[
+          instrument.symbol,
+          tc(instrument.assetClass),
+          marketLabel(tMarket, instrument.market),
+          instrument.currency,
+        ]
           .filter(Boolean)
           .join(" · ")}
       </p>

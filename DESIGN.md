@@ -337,7 +337,9 @@ wherever a depot is listed. Depot colours only identify a depot; they are never 
 for something else. Measured against all three backgrounds (ground, surface, raised surface):
 in the dark theme every block is at least 4.2:1; in the light theme every block except yellow
 is at least 3.2:1, and yellow is about 1.6:1 to 1.9:1. Yellow is the one accepted exception,
-because the code is redundant to printed text. Any change to these colours keeps the other
+because the code is redundant to printed text. One compact exception: an instrument search
+result names only the first depot that holds the match and shows further ones as their blocks;
+their names and holders stay in the row's accessible name. Any change to these colours keeps the other
 blocks at 3.2:1 or more on the raised surface, the weakest case.
 
 **The No Tell Rule.** No cyan, magenta or violet anywhere, flat or in a gradient. They read as a

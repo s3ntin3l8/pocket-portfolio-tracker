@@ -14,8 +14,9 @@ import { FormField, useFieldError, useIsFocusTarget } from "@/components/ui/form
 import { CONTEXT_LINE, PICKER_ROW } from "./add-field";
 import { unitForClass } from "./constants";
 import { BondRateScheduleEditor } from "./bond-rate-schedule-editor";
-import { DepotMark, type DepotOption } from "./depot-field";
-import { groupSearchRows, type HeldIn, type HoldingDepot, type SearchRow } from "./search-results";
+import type { DepotOption } from "./depot-field";
+import { ResultGroup, ResultRow } from "./result-row";
+import { groupSearchRows, type HeldIn, type SearchRow } from "./search-results";
 import type { RateScheduleDraft } from "@/lib/bond-rate";
 
 const ASSET_CLASSES = ["equity", "gold", "bond", "mutual_fund", "etf", "crypto"] as const;
@@ -417,87 +418,4 @@ export function InstrumentField({
   );
 }
 
-function ResultGroup({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div role="group" aria-label={label} className="grid gap-1">
-      <span className="px-0.5 text-xs font-semibold uppercase tracking-label text-muted-foreground">
-        {label}
-      </span>
-      <ul className="divide-y divide-line overflow-hidden rounded-strip shadow-[inset_0_0_0_1px_var(--line)]">
-        {children}
-      </ul>
-    </div>
-  );
-}
-
 const EMPTY_HELD: HeldIn = new Map();
-
-/**
- * One search result, two lines at the picked row's height (3.5rem). Line 1: symbol and name
- * (the name truncates only once it has the full width). Line 2, quiet: for a held instrument the
- * depots that hold it (code and name, the current depot first), then the market and the ISIN,
- * and the currency at the right. The button's name is its text: symbol, name, depots (with
- * their holder), market, ISIN and currency.
- */
-function ResultRow({
-  item,
-  isin,
-  depots,
-  depotOptions,
-  thisDepot,
-  onPick,
-}: {
-  item: Pick<Instrument, "symbol" | "name" | "market" | "assetClass" | "currency">;
-  isin?: string | null;
-  depots?: readonly HoldingDepot[];
-  depotOptions?: readonly DepotOption[];
-  thisDepot?: string;
-  onPick: () => void;
-}) {
-  const detail = [item.market, isin].filter(Boolean).join(" · ");
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={onPick}
-        className="flex min-h-14 w-full items-center gap-2.5 px-3.5 py-1.5 text-left hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
-      >
-        <InstrumentLogo
-          label={item.symbol}
-          symbol={item.symbol}
-          market={item.market}
-          assetClass={item.assetClass}
-          className="size-8 shrink-0 rounded-tile"
-        />
-        <span className="grid min-w-0 flex-1">
-          <span className="flex min-w-0 items-baseline gap-2 text-body">
-            <span className="shrink-0 font-medium">{item.symbol}</span>{" "}
-            <span className="min-w-0 truncate text-body-sm text-muted-foreground">{item.name}</span>
-          </span>{" "}
-          <span className="flex min-w-0 items-center gap-3 text-xs leading-5 text-muted-foreground">
-            <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
-              {depots?.map((d) => {
-                const option = depotOptions?.find((o) => o.id === d.id);
-                return (
-                  <span key={d.id} className="flex min-w-0 shrink items-center gap-1.5">
-                    {option && <DepotMark depot={option} small />}
-                    <span className="truncate">{option?.name || d.name || thisDepot}</span>{" "}
-                    {/* Whose depot: the code strip shows it, a screen reader hears it. */}
-                    {option?.accountHolder && (
-                      <span className="sr-only">{option.accountHolder} </span>
-                    )}
-                    <span aria-hidden className="shrink-0">
-                      ·
-                    </span>
-                  </span>
-                );
-              })}{" "}
-              <span className="shrink-0">{detail}</span>
-            </span>{" "}
-            {item.currency && <span className="shrink-0">{item.currency}</span>}
-          </span>
-        </span>
-      </button>
-    </li>
-  );
-}

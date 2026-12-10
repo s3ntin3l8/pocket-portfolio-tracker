@@ -1421,6 +1421,21 @@
       "viewports": ["desktop"]
     },
     {
+      "name": "add-event-search",
+      "path": "/en/holdings?add=event",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "fill": "role=dialog >> role=textbox[name=\"Search by symbol or name\"]",
+          "value": "VWCE"
+        },
+        {
+          "waitFor": "role=dialog >> text=Market discovery"
+        }
+      ],
+      "viewports": ["desktop", "phone"]
+    },
+    {
       "name": "add-event-split",
       "path": "/en/holdings?add=event",
       "tags": ["check", "audit"],
@@ -1523,10 +1538,10 @@
           "value": "VWCE"
         },
         {
-          "waitFor": "role=group[name=\"From market data\"] >> role=button[name=/SWX/]"
+          "waitFor": "role=group[name=\"From market data\"] >> role=button[name=/SWX|SIX Swiss/]"
         },
         {
-          "waitFor": "role=group[name=\"In your depots\"] >> role=button[name=/VWCE .*Trade Republic .*Trade Republic.*XETRA/]"
+          "waitFor": "role=group[name=\"In your depots\"] >> role=button[name=/VWCE .*Trade Republic .*Trade Republic.*(XETRA|Xetra)/]"
         }
       ],
       "viewports": ["desktop", "phone"]

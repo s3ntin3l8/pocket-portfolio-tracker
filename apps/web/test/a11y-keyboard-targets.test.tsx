@@ -431,13 +431,15 @@ describe("44px hit areas (#1379)", () => {
 
   it("gives the instrument picker's result rows a 44px hit area", async () => {
     render(
-      <InstrumentPicker
-        label="From"
-        placeholder="Search"
-        selected={null}
-        onSelect={() => {}}
-        search={async () => [SEARCH_HIT]}
-      />,
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <InstrumentPicker
+          label="From"
+          placeholder="Search"
+          selected={null}
+          onSelect={() => {}}
+          search={async () => [SEARCH_HIT]}
+        />
+      </NextIntlClientProvider>,
     );
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "acme" } });
     const list = await screen.findByRole("list");

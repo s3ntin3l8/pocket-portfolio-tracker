@@ -2462,6 +2462,26 @@
     "reinvestment": "Reinvestasi",
     "merger": "Merger"
   },
+  "Market": {
+    "IDX": "Jakarta",
+    "US": "AS",
+    "XETRA": "Xetra",
+    "AMS": "Amsterdam",
+    "PAR": "Paris",
+    "MIL": "Milan",
+    "MTA": "Milan MTA",
+    "MCE": "Madrid",
+    "STU": "Stuttgart",
+    "FSX": "Frankfurt",
+    "SWX": "SIX Swiss",
+    "SGX": "Singapura",
+    "TSX": "Toronto",
+    "XAU": "Emas spot",
+    "ANTAM": "Antam",
+    "GALERI24": "Galeri 24",
+    "UBS": "UBS",
+    "CRYPTO": "Kripto"
+  },
   "AssetClass": {
     "equity": "Saham",
     "gold": "Emas",

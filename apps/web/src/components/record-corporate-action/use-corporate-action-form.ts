@@ -120,7 +120,8 @@ export function useCorporateActionForm({
     try {
       const matches = await client.searchInstruments(key);
       if (matches.length > 0) {
-        setSelected(matches[0]);
+        // The row named a market: take that listing if it is saved.
+        setSelected(matches.find((m) => m.market === found.market) ?? matches[0]);
         setResults([]);
         setDiscovered([]);
         setQuery("");

@@ -1,4 +1,5 @@
 import { useTranslations } from "next-intl";
+import { marketLabel } from "@/lib/market-label";
 import type { GoldHoldingRow, GoldPlan, GoldReport } from "@portfolio/api-client";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -53,6 +54,7 @@ export function GoldHoldingsTable({
   locale: string;
 }) {
   const t = useTranslations("GoldReport");
+  const tMarket = useTranslations("Market");
   const planNote = (h: GoldHoldingRow) => {
     const plan = planForHolding(h, plans);
     if (!plan) return null;
@@ -90,7 +92,7 @@ export function GoldHoldingsTable({
                   <div className={TABLE_LABEL}>{h.name}</div>
                   <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                     <span className={TABLE_SUBLABEL}>
-                      {[h.market, note].filter(Boolean).join(" · ")}
+                      {[marketLabel(tMarket, h.market), note].filter(Boolean).join(" · ")}
                     </span>
                     {h.valuedAtCost && <Badge variant="warning">{t("atCost")}</Badge>}
                     {h.fxMissing && <Badge variant="warning">{t("noFx")}</Badge>}
