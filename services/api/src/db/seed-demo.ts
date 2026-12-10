@@ -16,6 +16,7 @@ import {
   corporateActions,
   benchmarkPrices,
   trConnections,
+  ibkrConnections,
   screenshotImports,
   documents,
   loans,
@@ -642,6 +643,19 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     pinEnc: "demo-placeholder",
     status: "expired",
     lastSyncAt: daysAgo(2),
+  });
+
+  // A working Interactive Brokers connection on the IBKR depot, so a connected broker card (its
+  // ⋯ menu and the disconnect confirm, scene `accounts-depot-ibkr-disconnect`) has something to
+  // show. Placeholder token and query id, no account id; the demo runs on PGlite, where the
+  // scheduler (and so the daily Flex sync) is off, and Sync is never pressed.
+  await db.insert(ibkrConnections).values({
+    userId: user.id,
+    portfolioId: ibkrPortfolio.id,
+    tokenEnc: "demo-placeholder",
+    queryId: "demo-placeholder",
+    status: "connected",
+    lastSyncAt: daysAgo(1),
   });
 
   // Annual tax reports in the inbox (Reports › Documents, the coverage grid): rows only, no

@@ -13,6 +13,7 @@ import type { ApiClient, TrConnection } from "@portfolio/api-client";
 import { Button } from "@/components/ui/button";
 import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
 import { ConnectedCompactRow } from "@/components/broker/connected-compact-row";
+import { BrokerDisconnectDialog } from "@/components/broker/disconnect-dialog";
 import { ReconcileSummary } from "@/components/broker/reconcile-summary";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -76,7 +77,6 @@ export function TrConnectFlow({
   compact?: boolean;
 }) {
   const t = useTranslations("TradeRepublic");
-  const tB = useTranslations("BrokerConnection");
   const [phase, setPhase] = useState<Phase>(phaseFor(initial.status, initial.pairingMethod));
   const [authenticator, setAuthenticator] = useState(initial.pairingMethod === "authenticator");
   const [code, setCode] = useState("");
@@ -460,15 +460,6 @@ export function TrConnectFlow({
             }
           />
           <ConfirmActionDialog
-            open={confirmingDisconnect}
-            onOpenChange={setConfirmingDisconnect}
-            title={tB("disconnectTitle", { broker: "Trade Republic" })}
-            description={tB("disconnectBody")}
-            confirmLabel={t("disconnect")}
-            busy={busy}
-            onConfirm={disconnect}
-          />
-          <ConfirmActionDialog
             open={confirmingReimport}
             onOpenChange={setConfirmingReimport}
             title={t("reimport.action")}
@@ -478,6 +469,18 @@ export function TrConnectFlow({
             onConfirm={reimport}
           />
         </>
+      )}
+
+      {/* One confirm for both connected layouts: the ⋯ menu row and the full body's button. */}
+      {phase === "connected" && (
+        <BrokerDisconnectDialog
+          broker="Trade Republic"
+          confirmLabel={t("disconnect")}
+          open={confirmingDisconnect}
+          onOpenChange={setConfirmingDisconnect}
+          busy={busy}
+          onConfirm={disconnect}
+        />
       )}
 
       {phase === "connected" && !(compact && initial.status === "connected") && (
@@ -498,7 +501,7 @@ export function TrConnectFlow({
               {busy ? <Spinner size="sm" /> : <RefreshCw className="size-4" />}
               {t("syncNow")}
             </Button>
-            <Button variant="outline" onClick={disconnect} disabled={busy}>
+            <Button variant="outline" onClick={() => setConfirmingDisconnect(true)} disabled={busy}>
               <Unplug className="size-4" />
               {t("disconnect")}
             </Button>

@@ -685,6 +685,33 @@
       "tags": ["check", "audit"]
     },
     {
+      "name": "accounts-depot-ibkr",
+      "path": "/en/accounts/depot/3e5d0181-bfb2-4706-bba8-611354027fdb",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "accounts-depot-ibkr-id",
+      "path": "/id/accounts/depot/3e5d0181-bfb2-4706-bba8-611354027fdb",
+      "tags": ["check", "audit"],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "accounts-depot-ibkr-disconnect",
+      "path": "/en/accounts/depot/3e5d0181-bfb2-4706-bba8-611354027fdb",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"More options\"]"
+        },
+        {
+          "click": "role=menuitem[name=\"Disconnect\"]"
+        },
+        {
+          "waitFor": "role=dialog[name=\"Disconnect Interactive Brokers?\"]"
+        }
+      ]
+    },
+    {
       "name": "accounts-depot-manual",
       "path": "/en/accounts/depot/b1022d1f-b9c9-400d-a01e-a5eea0bc313b",
       "tags": ["check", "audit"]

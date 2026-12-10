@@ -52,6 +52,9 @@ function ConnectionCard({
   return (
     <BentoBox
       title={title}
+      // A truncated title is nowrap, so its full width set the card's minimum: on a phone the
+      // card grew past the screen and the status pill was cut off. Wrapping keeps it in view.
+      wrapTitle
       aside={
         pill && (
           <span

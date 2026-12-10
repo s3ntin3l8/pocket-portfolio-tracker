@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { IbkrConnection, TrConnection } from "@portfolio/api-client";
 import { ApiError } from "@portfolio/api-client";
@@ -201,6 +201,10 @@ describe("IbkrConnectFlow", () => {
     expect(screen.getByText(messages.InteractiveBrokers.connectedHint)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "More options" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    expect(client.disconnectIbkr).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Disconnect" }),
+    );
     await waitFor(() => expect(client.disconnectIbkr).toHaveBeenCalled());
   });
 
