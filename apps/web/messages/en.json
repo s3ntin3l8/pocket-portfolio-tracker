@@ -4733,7 +4733,7 @@
     "added": "{count, plural, one {Added. Enter the next one: depot, date and type stay.} other {# added. Enter the next one: depot, date and type stay.}}",
     "needsLook": "{count, plural, one {# field needs a look} other {# fields need a look}}",
     "draftLoading": "Loading the assistant's draft…",
-    "draftNote": "Prefilled from the assistant's draft. Adding this discards that draft, so nothing is counted twice.",
+    "draftNote": "Prefilled from the assistant's draft. Adding this marks that draft as added, so nothing is counted twice.",
     "draftReview": "{count, plural, =0 {The assistant's draft holds nothing to add here.} one {The assistant's draft holds a transaction this form cannot take.} other {The assistant's draft holds # transactions.}}",
     "draftNeedsReview": "The assistant's draft may duplicate a transaction you already have, or needs a look first.",
     "draftReviewLink": "Review the draft",

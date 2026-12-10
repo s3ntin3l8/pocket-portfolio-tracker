@@ -4733,7 +4733,7 @@
     "added": "{count, plural, other {# ditambahkan. Masukkan berikutnya: depot, tanggal, dan jenis tetap.}}",
     "needsLook": "{count, plural, other {# kolom perlu dicek}}",
     "draftLoading": "Memuat draf asisten…",
-    "draftNote": "Diisi dari draf asisten. Menambahkan ini membuang draf tersebut, jadi tidak ada yang terhitung dua kali.",
+    "draftNote": "Diisi dari draf asisten. Menambahkan ini menandai draf tersebut sudah ditambahkan, jadi tidak ada yang terhitung dua kali.",
     "draftReview": "{count, plural, =0 {Draf asisten tidak berisi apa pun untuk ditambahkan di sini.} one {Draf asisten berisi transaksi yang tidak bisa diterima formulir ini.} other {Draf asisten berisi # transaksi.}}",
     "draftNeedsReview": "Draf asisten mungkin menggandakan transaksi yang sudah ada, atau perlu ditinjau dulu.",
     "draftReviewLink": "Tinjau draf",

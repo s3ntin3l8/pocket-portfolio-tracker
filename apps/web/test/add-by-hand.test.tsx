@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import type { ImportDetail, Instrument } from "@portfolio/api-client";
+import { ApiError, type ImportDetail, type Instrument } from "@portfolio/api-client";
+import { onImportChanged } from "../src/lib/import-events";
 import messages from "../messages/en.json";
 import { AddShellProvider } from "../src/components/add-flow/slots";
 import {
@@ -508,15 +509,30 @@ describe("AddTransaction with ?draft=", () => {
     { id: "p2", name: "Savings", brokerage: null, accountHolder: null },
   ];
 
-  it("prefills from the draft, then discards it once the transaction is added", async () => {
+  /** By hand opened on a draft, with the client's two ways of closing it. */
+  function openDraft(over: Record<string, unknown> = {}) {
     search.value = new URLSearchParams("add=manual&draft=imp-1");
     window.history.replaceState(null, "", "/en/transactions?add=manual&draft=imp-1");
-    const discardImport = vi.fn(async () => {});
-    api.current = {
-      ...makeClient(),
-      getImport: vi.fn(async () => draftImport()),
-      discardImport,
+    const calls = {
+      createTransaction: vi.fn(async () => ({ id: "tx-1" }) as never),
+      resolveImportManually: vi.fn(async () => ({}) as never),
+      discardImport: vi.fn(async () => {}),
+      ...over,
     };
+    api.current = { ...makeClient(), getImport: vi.fn(async () => draftImport()), ...calls };
+    return calls;
+  }
+
+  async function addIt() {
+    expect(await screen.findByText(tb.draftNote)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: tb.submit }));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/transactions"));
+  }
+
+  it("prefills from the draft, then marks it added once the transaction is written", async () => {
+    const { createTransaction, resolveImportManually, discardImport } = openDraft();
+    const announced = vi.fn();
+    const stop = onImportChanged(announced);
     const onPortfolioChange = vi.fn();
     render(
       wrap(
@@ -534,14 +550,66 @@ describe("AddTransaction with ?draft=", () => {
     expect(screen.getByLabelText(m.quantity)).toHaveValue("10");
 
     fireEvent.click(screen.getByRole("button", { name: tb.submit }));
-    await waitFor(() => expect(discardImport).toHaveBeenCalledWith("imp-1"));
-    const created = (api.current.createTransaction as ReturnType<typeof vi.fn>).mock;
-    // Written first, discarded after: never the other way round.
-    expect(created.invocationCallOrder[0]).toBeLessThan(discardImport.mock.invocationCallOrder[0]);
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/transactions"));
+    expect(resolveImportManually).toHaveBeenCalledExactlyOnceWith("imp-1", "tx-1");
+    expect(discardImport).not.toHaveBeenCalled();
+    // Written first, closed after: never the other way round.
+    expect(createTransaction.mock.invocationCallOrder[0]).toBeLessThan(
+      resolveImportManually.mock.invocationCallOrder[0],
+    );
+    expect(announced).toHaveBeenCalledExactlyOnceWith("imp-1");
     expect(new URLSearchParams(window.location.search).has("draft")).toBe(false);
-    expect(router.push).toHaveBeenCalledWith("/transactions");
     // Pushing a page does not close the overlay by itself.
     expect(shell.close).toHaveBeenCalled();
+    stop();
+  });
+
+  it("discards the draft when marking it added is refused", async () => {
+    const { resolveImportManually, discardImport } = openDraft({
+      resolveImportManually: vi.fn(async () => {
+        throw new ApiError(409, "depot_mismatch");
+      }),
+    });
+    const announced = vi.fn();
+    const stop = onImportChanged(announced);
+    render(wrap(<AddTransaction portfolioId="p2" portfolios={portfolios} />, true));
+    await addIt();
+    expect(discardImport).toHaveBeenCalledExactlyOnceWith("imp-1");
+    expect(resolveImportManually.mock.invocationCallOrder[0]).toBeLessThan(
+      discardImport.mock.invocationCallOrder[0],
+    );
+    expect(announced).toHaveBeenCalledExactlyOnceWith("imp-1");
+    stop();
+  });
+
+  it("still finishes the add when the discard is refused too", async () => {
+    const refused = vi.fn(async () => {
+      throw new ApiError(409, "already_confirmed");
+    });
+    openDraft({ resolveImportManually: refused, discardImport: refused });
+    render(wrap(<AddTransaction portfolioId="p2" portfolios={portfolios} />, true));
+    await addIt();
+    expect(refused).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("closes the draft on the first of several adds only", async () => {
+    const { createTransaction, resolveImportManually, discardImport } = openDraft();
+    render(wrap(<AddTransaction portfolioId="p2" portfolios={portfolios} />, true));
+    expect(await screen.findByText(tb.draftNote)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: tb.another }));
+    await waitFor(() => expect(screen.queryByText(tb.draftNote)).toBeNull());
+    expect(resolveImportManually).toHaveBeenCalledExactlyOnceWith("imp-1", "tx-1");
+
+    fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "bbca" } });
+    fireEvent.click(await screen.findByRole("button", { name: /BBCA/u }));
+    fireEvent.change(screen.getByLabelText(m.quantity), { target: { value: "1" } });
+    fireEvent.change(screen.getByLabelText(m.price), { target: { value: "10" } });
+    fireEvent.click(screen.getByRole("button", { name: tb.submit }));
+    await waitFor(() => expect(createTransaction).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/transactions"));
+    expect(resolveImportManually).toHaveBeenCalledTimes(1);
+    expect(discardImport).not.toHaveBeenCalled();
   });
 
   it("sends a draft the review screen would flag there instead", async () => {

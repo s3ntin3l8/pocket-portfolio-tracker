@@ -8,7 +8,9 @@ import type {
   AssistantStatus,
   AssistantStoredDraft,
 } from "@portfolio/api-client";
+import { ApiError } from "@portfolio/api-client";
 import messages from "../messages/en.json";
+import { announceImportChanged } from "@/lib/import-events";
 import { AssistantButton } from "@/components/assistant/assistant-button";
 import {
   AssistantProvider,
@@ -80,6 +82,7 @@ const client = {
     messages: stored,
   })),
   deleteAssistantConversation: vi.fn(async () => undefined),
+  getImport: vi.fn(async (_id: string) => ({ status: "confirmed" })),
 };
 vi.mock("@/lib/api", () => ({ useApiClient: () => client }));
 
@@ -390,5 +393,60 @@ describe("draft cards on a reopened chat", () => {
     expect(within(cards[1]!).queryAllByRole("button")).toHaveLength(0);
     expect(within(cards[2]!).queryAllByRole("button")).toHaveLength(0);
     expect(within(cards[3]!).getByRole("button", { name: A.draftCard.review })).toBeInTheDocument();
+  });
+});
+
+describe("a draft card whose import is closed elsewhere", () => {
+  const proposal: AssistantEvent[] = [
+    { type: "tool_result", id: "t1", name: "propose_transactions", ok: true, draft: DRAFT },
+    { type: "message", text: "Saved as a draft." },
+    { type: "done", rounds: 2 },
+  ];
+  async function liveCard() {
+    script = proposal;
+    client.getImport.mockClear();
+    return sendDraftQuestion();
+  }
+
+  it("reads the import again and says Added, with the way to Activity", async () => {
+    const card = await liveCard();
+    act(() => announceImportChanged("imp-1"));
+    await waitFor(() => expect(card).toHaveTextContent(A.draftCard.added));
+    expect(client.getImport).toHaveBeenCalledWith("imp-1");
+    expect(within(card).queryByRole("button", { name: A.draftCard.review })).toBeNull();
+    expect(within(card).getByRole("button", { name: A.draftCard.seeActivity })).toBeInTheDocument();
+  });
+
+  it("says Discarded when that is what the import says, and gone when it was cleared", async () => {
+    const card = await liveCard();
+    client.getImport.mockResolvedValueOnce({ status: "discarded" });
+    act(() => announceImportChanged("imp-1"));
+    await waitFor(() => expect(card).toHaveTextContent(A.draftCard.discarded));
+
+    client.getImport.mockRejectedValueOnce(new ApiError(404, "import_not_found"));
+    act(() => announceImportChanged("imp-1"));
+    await waitFor(() => expect(card).toHaveTextContent(A.draftCard.gone));
+  });
+
+  it("keeps what it showed when the import cannot be read, and ignores other imports", async () => {
+    const card = await liveCard();
+    act(() => announceImportChanged("another-import"));
+    expect(client.getImport).not.toHaveBeenCalled();
+
+    client.getImport.mockRejectedValueOnce(new ApiError(500, "boom"));
+    await act(async () => announceImportChanged("imp-1"));
+    expect(client.getImport).toHaveBeenCalledTimes(1);
+    expect(card).toHaveTextContent(A.draftCard.notAdded);
+  });
+
+  it("hears it while the phone page is closed", async () => {
+    setWide(false);
+    await liveCard();
+    act(() => captured.current!.close());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await act(async () => announceImportChanged("imp-1"));
+    act(() => captured.current!.open());
+    const card = await screen.findByRole("group", { name: A.draftCard.label });
+    expect(card).toHaveTextContent(A.draftCard.added);
   });
 });

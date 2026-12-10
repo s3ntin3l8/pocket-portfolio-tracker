@@ -173,7 +173,7 @@ test.describe("assistant panel", () => {
   });
 
   for (const width of [1440, 390]) {
-    test(`Edit by hand prefills By hand from the draft, and adding it discards the draft (${width}px)`, async ({
+    test(`Edit by hand prefills By hand from the draft, and adding it marks the draft added (${width}px)`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: width < 760 ? 844 : 900 });
@@ -196,7 +196,7 @@ test.describe("assistant panel", () => {
       await expect(page).toHaveURL(/[?&]add=manual/);
       await expect(page).toHaveURL(/[?&]draft=[0-9a-f-]{36}/);
       const importId = new URL(page.url()).searchParams.get("draft")!;
-      // Prefilled from the draft, with the note that adding it discards the draft.
+      // Prefilled from the draft, with the note that adding it marks the draft added.
       await expect(dialog.getByText(/Prefilled from the assistant's draft/)).toBeVisible();
       await expect(dialog.getByLabel("Quantity")).toHaveValue("10");
       await expect(dialog.getByLabel("Price per unit")).toHaveValue("128.44");
@@ -215,16 +215,29 @@ test.describe("assistant panel", () => {
         await expect(dialog).toBeHidden({ timeout: 20_000 });
         await expect(page).toHaveURL(/\/en\/transactions(?:\?|$)/);
         await expect(page).not.toHaveURL(/[?&](draft|add)=/);
-        // Written first, then the draft is discarded, so nothing is counted twice.
+        // Written first, then the draft is closed as added, so nothing is counted twice.
         await expect
           .poll(async () => {
             const res = await page.request.get(`/api/backend/imports/${importId}`);
             return res.ok() ? (await res.json()).status : `http ${res.status()}`;
           })
-          .toBe("discarded");
+          .toBe("confirmed");
+        // Leave Activity first (a client-side move, which keeps the conversation), so that the
+        // card's link has somewhere to go.
+        await page.getByRole("link", { name: "Pocket", exact: true }).click();
+        await expect(page).toHaveURL(/\/en\/holdings/);
+        // The card says so. The phone page was left for the form: open it again.
+        if (width < 760) await page.getByRole("button", { name: "Open the assistant" }).click();
+        await expect(card).toContainText("Added");
+        await expect(card).not.toContainText("not added yet");
+        await expect(card.getByRole("button", { name: "Review draft" })).toHaveCount(0);
+        await card.getByRole("button", { name: "See it in Activity" }).click();
+        await expect(page).toHaveURL(/\/en\/transactions(?:\?|$)/);
       } finally {
-        // The demo is shared by every spec after this one: take the transaction out again.
+        // The demo is shared by every spec after this one: take the transaction out again, and
+        // undo the import, so the same words make a fresh draft at the next width.
         await page.request.delete(`/api/backend/portfolios/${portfolioId}/transactions/${id}`);
+        await page.request.delete(`/api/backend/imports/${importId}`);
       }
     });
   }

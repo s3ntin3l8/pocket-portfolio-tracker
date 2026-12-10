@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ApiClient, AssistantAttachment } from "@portfolio/api-client";
+import { ApiError, type ApiClient, type AssistantAttachment } from "@portfolio/api-client";
+import { onImportChanged } from "@/lib/import-events";
 import {
   applyEvent,
+  withImportStatus,
   errorKeyFor,
   settleTurn,
   splitAttachmentMarkers,
@@ -17,7 +19,10 @@ type ChatClient = Pick<ApiClient, "streamAssistantChat"> &
   Partial<
     Pick<
       ApiClient,
-      "listAssistantConversations" | "getAssistantConversation" | "deleteAssistantConversation"
+      | "listAssistantConversations"
+      | "getAssistantConversation"
+      | "deleteAssistantConversation"
+      | "getImport"
     >
   >;
 
@@ -83,6 +88,26 @@ export function useAssistantChat(
       commit([...list.slice(0, -1), fn(list[list.length - 1]!)]);
     },
     [commit],
+  );
+
+  // A draft card shows what the stored import said when it was proposed. When something else
+  // closes that import (By hand, "Edit by hand"), read it again rather than guess how it ended.
+  useEffect(
+    () =>
+      onImportChanged((importId) => {
+        const holds = (t: ChatTurn) => t.drafts?.some((d) => d.importId === importId);
+        if (!client.getImport || !turnsRef.current.some(holds)) return;
+        void client.getImport(importId).then(
+          ({ status }) => commit(withImportStatus(turnsRef.current, importId, status)),
+          (err: unknown) => {
+            // Cleared since: the card says so. Any other failure keeps what it showed.
+            if (err instanceof ApiError && err.status === 404) {
+              commit(withImportStatus(turnsRef.current, importId, "deleted"));
+            }
+          },
+        );
+      }),
+    [client, commit],
   );
 
   /** Starts an answer; returns false (and does nothing) when one is already streaming. */

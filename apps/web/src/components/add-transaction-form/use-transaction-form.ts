@@ -57,7 +57,8 @@ export function localToday(now = new Date()): string {
 }
 
 /** What a successful submit asked for: close, or keep the form open for the next one. */
-export type SubmitOutcome = { another: boolean };
+/** `transactionId`: the transaction just written (or, when editing, the one updated). */
+export type SubmitOutcome = { another: boolean; transactionId?: string };
 
 export interface AddTransactionInitial {
   type: string;
@@ -754,14 +755,15 @@ export function useTransactionForm({
         // including a dividend edited into a coupon.
         idReinvested: type === "dividend" && idReinvested,
       };
+      let writtenId = transactionId;
       if (transactionId) {
         await client.updateTransaction(portfolioId, transactionId, payload);
       } else {
-        await client.createTransaction(portfolioId, payload);
+        writtenId = (await client.createTransaction(portfolioId, payload))?.id;
       }
       clearFieldErrors();
       haptics.success();
-      await onSuccess?.({ another });
+      await onSuccess?.({ another, transactionId: writtenId });
       // "Add and enter another": the next one keeps the depot, date and type.
       if (another) resetForNext();
     } catch (err) {

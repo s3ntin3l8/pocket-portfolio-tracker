@@ -18,6 +18,7 @@ import { useAddShell } from "@/components/add-flow/slots";
 import { Spinner } from "@/components/ui/spinner";
 import { useApiClient } from "@/lib/api";
 import { suppressNextHistoryBack } from "@/lib/back-to-close-stack";
+import { announceImportChanged } from "@/lib/import-events";
 import { syncUrlParams } from "@/lib/url-state";
 import { Link, useRouter } from "@/i18n/navigation";
 
@@ -27,8 +28,8 @@ import { Link, useRouter } from "@/i18n/navigation";
  *
  * Inside the add dialog it also reads `?draft=<importId>` (the assistant's hand-off, written by
  * the shell's opener; read reactively, since it can arrive after the dialog opened): one
- * draft prefills the form, and adding it discards that draft import so the transaction is not
- * counted twice. See `loadDraftPrefill` for the other outcomes.
+ * draft prefills the form, and adding it closes that draft import as added (`closeDraft`) so the
+ * transaction is not counted twice. See `loadDraftPrefill` for the other outcomes.
  */
 export function AddTransaction({
   portfolioId,
@@ -79,13 +80,13 @@ export function AddTransaction({
   }, [loadingId]);
 
   const prefill = draft?.result?.kind === "prefill" ? draft.result : null;
-  // The draft still to discard: cleared once added, so "another" does not discard it twice.
+  // The draft still to close: cleared once added, so "another" does not close it twice.
   const prefillId = prefill?.importId ?? null;
-  const [pendingDiscard, setPendingDiscard] = useState<string | null>(null);
+  const [pendingDraft, setPendingDraft] = useState<string | null>(null);
   const [trackedPrefill, setTrackedPrefill] = useState<string | null>(null);
   if (trackedPrefill !== prefillId) {
     setTrackedPrefill(prefillId);
-    setPendingDiscard(prefillId);
+    setPendingDraft(prefillId);
   }
 
   if (loadingId || (draftId && draft?.id !== draftId)) {
@@ -99,7 +100,7 @@ export function AddTransaction({
 
   const result = draft?.result ?? null;
   const notice =
-    result?.kind === "prefill" && pendingDiscard ? (
+    result?.kind === "prefill" && pendingDraft ? (
       <p className="text-body-sm text-muted-foreground">{t("draftNote")}</p>
     ) : result?.kind === "review" ? (
       <p className="text-body-sm text-muted-foreground">
@@ -122,15 +123,30 @@ export function AddTransaction({
       <p className="text-body-sm text-muted-foreground">{t("draftGone")}</p>
     ) : null;
 
-  async function handleSuccess({ another }: SubmitOutcome) {
-    if (pendingDiscard) {
-      // The transaction is written; the draft it came from goes, so a later review of the
-      // import cannot add it a second time. A failed discard leaves a draft the user can
-      // still discard on the review page — never a reason to fail the add.
-      await api.discardImport(pendingDiscard).catch((err: unknown) => {
-        console.warn("[add-by-hand] could not discard the draft import", err);
+  /**
+   * The transaction is written; the draft it came from is closed, so a later review of the import
+   * cannot add it a second time: marked as added and linked to the transaction, or, if that is
+   * refused, discarded. A failure of both leaves a draft the user can still discard on the review
+   * page, never a reason to fail the add.
+   */
+  async function closeDraft(importId: string, transactionId: string | undefined) {
+    try {
+      if (!transactionId) throw new Error("the new transaction has no id");
+      await api.resolveImportManually(importId, transactionId);
+    } catch (err) {
+      console.warn("[add-by-hand] could not mark the draft import as added", err);
+      // Refused with 409 if the resolve did go through: then the draft is closed already.
+      await api.discardImport(importId).catch((discardErr: unknown) => {
+        console.warn("[add-by-hand] could not discard the draft import", discardErr);
       });
-      setPendingDiscard(null);
+    }
+    announceImportChanged(importId);
+  }
+
+  async function handleSuccess({ another, transactionId }: SubmitOutcome) {
+    if (pendingDraft) {
+      await closeDraft(pendingDraft, transactionId);
+      setPendingDraft(null);
     }
     if (draftId) syncUrlParams({ [DRAFT_PARAM]: null });
     if (another) {
@@ -155,7 +171,7 @@ export function AddTransaction({
       portfolioId={portfolioId}
       portfolios={portfolios}
       onPortfolioChange={onPortfolioChange}
-      depotNote={prefill?.portfolioId && pendingDiscard ? t("fromDraft") : depotNote}
+      depotNote={prefill?.portfolioId && pendingDraft ? t("fromDraft") : depotNote}
       notice={notice}
       initial={prefill?.initial ?? initial}
       initialQuery={prefill?.query ?? undefined}

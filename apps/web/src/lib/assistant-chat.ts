@@ -61,6 +61,21 @@ export function withDraft(
   return list.map((d, i) => (i === at ? draft : d));
 }
 
+/** Every card of one import, moved to where the stored import now stands. */
+export function withImportStatus(
+  turns: ChatTurn[],
+  importId: string,
+  status: "draft" | "confirmed" | "discarded" | "deleted",
+): ChatTurn[] {
+  const move = (d: AssistantStoredDraft): AssistantStoredDraft => {
+    if (d.importId !== importId) return d;
+    if (status === "deleted") return { importId, status };
+    // A card already without its summary (the import was gone) stays that way.
+    return d.status === "deleted" ? d : { ...d, status };
+  };
+  return turns.map((t) => (t.drafts ? { ...t, drafts: t.drafts.map(move) } : t));
+}
+
 /** A stored message's drafts, one per import (the first wins its position, the last its data). */
 export function storedDrafts(
   drafts: AssistantStoredDraft[] | undefined,

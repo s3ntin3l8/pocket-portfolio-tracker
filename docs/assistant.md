@@ -130,7 +130,10 @@ It needs write scope, and is refused with:
 | `409 transaction_not_linkable` | the transaction was not entered by hand, is not booked, or belongs to an import already |
 
 A client whose call fails should discard the draft (`POST /imports/:importId/discard`), so it cannot be
-confirmed a second time.
+confirmed a second time. The web does this (`add-transaction.tsx`, `closeDraft`) and swallows the discard's own
+`409`, which means the resolve had gone through. With "Add and enter another" only the first add closes the draft.
+So a prefill that the user moves to another depot before adding ends as a discarded draft (`depot_mismatch`): the card
+says "Discarded" although the transaction was added.
 
 ## Caps
 
@@ -324,6 +327,11 @@ updates its card):
   review" when `portfolioId` is null) and the duplicate check; **Review draft** opens `reviewPath`, and **Edit by
   hand** (one draft only) opens the "+" overlay's By hand flow with `?add=manual&draft=<importId>`;
 - once added, discarded or gone it has no buttons (an added one links to Activity).
+
+A card holds what the import said when it was proposed. When By hand closes the import, it announces the id
+(`lib/import-events.ts`) and the chat reads `GET /imports/:importId` again, so the card shows the stored status
+(`404`: no longer available). Confirming or discarding on the review page does not update a card already on screen;
+a reopened saved conversation does.
 
 Amounts are the stored decimal strings, formatted and never recomputed (a missing total or tax is left out). `symbol`
 and `name` come from the model's proposal and render as plain text only. On the phone page, navigating from a card

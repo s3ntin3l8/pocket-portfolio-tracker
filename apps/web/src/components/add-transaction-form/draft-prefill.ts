@@ -76,8 +76,8 @@ export async function loadDraftPrefill(
     !(CREATABLE_TYPES as readonly string[]).includes(draft.action)
   )
     return { kind: "review", importId, count: drafts.length };
-  // The plain add route has no duplicate check and the discard after it drops the import's
-  // documents, so anything the review screen would flag stays there.
+  // The plain add route has no duplicate check, and closing the draft after it can fall back to a
+  // discard, which drops the import's documents: anything the review screen would flag stays there.
   if (
     detail.parser !== "ai" ||
     draft.likelyDuplicate ||
