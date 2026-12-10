@@ -2686,6 +2686,15 @@ export interface UnmappedEventType {
   } | null;
 }
 
+/** `POST /imports/:importId/resolve-manual`: the draft is closed as added. */
+export interface ResolveImportManuallyResult {
+  importId: string;
+  status: "confirmed";
+  transactionId: string;
+  /** The depot of the linked transaction (now also the import's). */
+  portfolioId: string;
+}
+
 /** A single import with its parsed drafts — used to review a staged draft. */
 export interface ImportDetail {
   id: string;
@@ -4218,6 +4227,12 @@ export function createApiClient(config: ApiClientConfig) {
     getImport: (importId: string) => request<ImportDetail>("GET", `/imports/${importId}`),
     /** Discard a draft import (draft → discarded). */
     discardImport: (importId: string) => request<void>("POST", `/imports/${importId}/discard`),
+    /** Close an assistant draft whose one transaction was added by hand: the draft becomes
+     *  `confirmed` and linked to that transaction (nothing is written from the draft). */
+    resolveImportManually: (importId: string, transactionId: string) =>
+      request<ResolveImportManuallyResult>("POST", `/imports/${importId}/resolve-manual`, {
+        transactionId,
+      }),
     /** Undo an import: remove any transactions it wrote, then mark it discarded. */
     deleteImport: (importId: string) =>
       request<{ removed: number }>("DELETE", `/imports/${importId}`),
