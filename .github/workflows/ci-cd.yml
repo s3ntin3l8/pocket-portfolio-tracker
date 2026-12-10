@@ -69,9 +69,12 @@ jobs:
     # reusable workflow is pinned by SHA in another repo and exposes no e2e input.
     permissions:
       contents: read
-    # Pinned: `playwright install-deps` names OS packages per Ubuntu release, and the
-    # pinned Playwright does not know 26.04 yet (its font packages have no candidate
-    # there). Move this together with a Playwright version that supports the newer image.
+    # Pinned because of a runner image regression, not a Playwright gap: on
+    # `ubuntu-latest` the 26.04 image 20261129 ran `playwright install-deps` fine, but
+    # image 20261207.23.1 fetched no Ubuntu archive lists in its `apt-get update` (only
+    # packages.microsoft.com), so the font packages had "no installation candidate" and
+    # the job failed before any spec ran. Go back to `ubuntu-latest` after a few 26.04
+    # image rolls, once the apt output of a trial run lists the Ubuntu archive again.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
