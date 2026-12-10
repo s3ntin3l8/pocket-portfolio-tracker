@@ -134,7 +134,10 @@ export function Landing({
           <BrandLogo />
         </div>
 
-        <div className="relative mt-10 space-y-3">
+        {/* `md:mt-auto` keeps headline and card at the bottom when the map is left out; with the
+            map shown (same condition as below), its `flex-1` takes the free space first and the
+            margin is 0, so the gap under the logo is padding there. */}
+        <div className="relative mt-10 space-y-3 md:mt-auto md:[@media(min-height:48rem)]:pt-10">
           <h1 className="whitespace-pre-line text-[clamp(2rem,3.4vw,3.1rem)] font-light leading-[1.1] tracking-tight">
             {t("heroHeadline")}
           </h1>
@@ -142,12 +145,19 @@ export function Landing({
         </div>
 
         {/* The product as the visual (DESIGN.md "The landing's brand panel"): a static holdings
-            map in the space between the headline and the card, from the tablet layout up. */}
+            map in the space between the headline and the card, from the tablet layout up and only
+            on a window at least 48rem tall: on a shorter one (a phone held sideways, a small
+            laptop) its minimum height would push the sign-in form further down. */}
         {brandVisual && (
-          <div className="relative mt-8 hidden min-h-40 flex-1 md:block">{brandVisual}</div>
+          <div
+            data-brand-visual
+            className="relative mt-8 hidden min-h-40 flex-1 md:[@media(min-height:48rem)]:block"
+          >
+            {brandVisual}
+          </div>
         )}
 
-        <div className="relative mt-6 md:mt-8">
+        <div className="relative mt-6">
           {/* portfolio glance card */}
           <div className="max-w-md rounded-box bg-brand-card p-[1.125rem]">
             <div className="text-body-sm font-semibold uppercase tracking-label text-white/60">
@@ -184,7 +194,7 @@ export function Landing({
       </section>
 
       {/* Auth panel */}
-      <section className="flex flex-1 items-center justify-center bg-background p-6 md:p-12 dark:bg-card">
+      <section className="flex flex-1 items-center justify-center bg-background p-6 md:p-12 dark:bg-muted">
         <div className="w-full max-w-sm space-y-6">
           <div className="space-y-2">
             <div className="text-body-sm font-semibold uppercase tracking-label text-muted-foreground">

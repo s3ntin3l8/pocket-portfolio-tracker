@@ -173,14 +173,23 @@ describe("Landing (Pocket split-hero sign-in)", () => {
       },
     );
 
-    it("is left out on phones (shown from the tablet layout up)", () => {
+    it("is left out on phones and short windows (tablet layout up, at least 48rem tall)", () => {
       renderLanding({ brandVisual: <div data-testid="brand-visual" /> });
-      expect(screen.getByTestId("brand-visual").parentElement).toHaveClass("hidden", "md:block");
+      expect(screen.getByTestId("brand-visual").parentElement).toHaveClass(
+        "hidden",
+        "md:[@media(min-height:48rem)]:block",
+      );
     });
 
     it("renders no wrapper when the page passes no visual", () => {
       const { container } = renderLanding();
-      expect(container.querySelector(".md\\:block")).toBeNull();
+      expect(container.querySelector("[data-brand-visual]")).toBeNull();
+    });
+
+    it("puts the sign-in half on the raised surface in dark, apart from the always-dark panel", () => {
+      renderLanding();
+      const auth = screen.getByRole("heading", { level: 2 }).closest("section")!;
+      expect(auth).toHaveClass("bg-background", "dark:bg-muted");
     });
   });
 

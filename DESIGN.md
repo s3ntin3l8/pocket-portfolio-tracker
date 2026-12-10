@@ -673,10 +673,12 @@ then a static holdings map (`LandingMap`), then the "Total portfolio value" card
   container that shows its ticker (and below it, its share) only when the cell as drawn has room.
 - **Colour:** cells are greyscale steps of the panel (white at 6 to 18%), never a gain or loss
   shade. The card's signed gain stays the panel's one coloured figure.
-- **Sizes:** the map shows from the tablet layout (`md`) up. On phones the panel stays the
-  compact band above the form, so the form is never pushed below the fold.
-- **Dark theme:** the sign-in half sits on the surface (`card`), not the ground, so the two
-  halves stay apart when the panel and the page are both dark.
+- **Sizes:** the map shows from the tablet layout (`md`) up, on a window at least 48rem tall.
+  On phones the panel stays the compact band above the form, and on a short window (a phone
+  held sideways, a small laptop) the map is left out, so it never pushes the form down.
+- **Dark theme:** the sign-in half sits on the raised surface (`muted`), not the ground, so the
+  two halves stay clearly apart when the panel and the page are both dark. Its fields keep the
+  surface fill and their `line-strong` ring.
 
 ### Depot code
 
