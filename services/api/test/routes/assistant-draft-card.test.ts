@@ -245,6 +245,50 @@ describe("tool_result draft card (live stream)", () => {
     expect(await getDb().select().from(screenshotImports)).toHaveLength(0);
   });
 
+  it("pairs each card with its own call when a round runs several tools", async () => {
+    await prefs(alice, { assistantSaveHistory: true });
+    const second = proposal({
+      transactions: [
+        {
+          action: "buy",
+          ticker: "SECOND",
+          quantity: "7",
+          price: "12.5",
+          currency: "EUR",
+          executedAt: "2026-03-06",
+        },
+      ],
+    });
+    turns = [
+      {
+        text: "",
+        toolCalls: [
+          { id: "t1", name: "propose_transactions", args: proposal() },
+          { id: "t2", name: "list_portfolios", args: {} },
+          { id: "t3", name: "propose_transactions", args: second },
+        ],
+        stop: "tool_use",
+      },
+      endTurn("Two drafts are waiting."),
+    ];
+    const results = toolResults(parseSse((await chat(alice, ask("Record both"))).body));
+    expect(results.map((r) => [r.data.id, r.data.draft?.draftCount ?? null])).toEqual([
+      ["t1", 2],
+      ["t2", null],
+      ["t3", 1],
+    ]);
+    expect(results[1]!.data).toEqual({ id: "t2", name: "list_portfolios", ok: true });
+    expect(results[2]!.data.draft.items[0].symbol).toBe("SECOND");
+    // Stored in call order.
+    const [stored] = (await getDb().select().from(assistantMessages)).filter(
+      (m) => m.role === "assistant",
+    );
+    expect(stored!.draftImportIds).toEqual([
+      results[0]!.data.draft.importId,
+      results[2]!.data.draft.importId,
+    ]);
+  });
+
   it(`summarises at most ${ASSISTANT_DRAFT_MAX_ITEMS} items while draftCount stays the full count`, async () => {
     const many = Array.from({ length: ASSISTANT_DRAFT_MAX_ITEMS + 2 }, (_, i) => ({
       action: "buy",

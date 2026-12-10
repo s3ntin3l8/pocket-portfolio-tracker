@@ -3,8 +3,8 @@ import { instruments, portfolios, screenshotImports } from "@portfolio/db";
 import { scrubText } from "@portfolio/ai-tools";
 import {
   ASSISTANT_DRAFT_MAX_ITEMS,
+  assistantDraftStatusSchema,
   type AssistantDraftItem,
-  type AssistantDraftStatus,
   type AssistantDraftSummary,
 } from "@portfolio/schema";
 import type { DB } from "../../db/client.js";
@@ -140,10 +140,14 @@ export async function loadDraftSummaries(
   const soleDepot = own.length === 1 ? own[0]!.id : null;
 
   for (const r of rows) {
+    // Checked against the wire contract, not cast: a status the contract doesn't know yet gets
+    // no card rather than one that fails the client's validation.
+    const status = assistantDraftStatusSchema.safeParse(r.status);
+    if (!status.success) continue;
     const drafts = draftsOf(r.parsedJson);
     out.set(r.id, {
       importId: r.id,
-      status: r.status as AssistantDraftStatus,
+      status: status.data,
       portfolioId: r.portfolioId ?? soleDepot,
       draftCount: drafts.length,
       likelyDuplicates: drafts.filter((d) => Boolean(d.likelyDuplicate)).length,

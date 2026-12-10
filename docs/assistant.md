@@ -99,7 +99,8 @@ proposal as a card next to the answer (typed as `AssistantDraftSummary` in `@por
   nothing of an attachment (its name or bytes) is in it.
 - **Read-only lookup:** instruments are only matched; nothing is created, healed or fetched (that happens on confirm).
 - **Nothing new for a read-scoped credential:** `propose_transactions` is offered to write-scoped credentials only, so
-  a read-only token never gets a card; and every field is one `GET /imports/:importId` already returns to its owner.
+  a read-only token never gets a card; and the card is built only from data its owner can already read (the import
+  via `GET /imports/:importId`, instruments, their own depots).
 - A failed call (`ok: false`), any other tool, and a summary that can't be read leave the event as `{ id, name, ok }`.
   What the model receives is unchanged.
 
