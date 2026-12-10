@@ -171,7 +171,10 @@ export function AddTransaction({
       portfolioId={portfolioId}
       portfolios={portfolios}
       onPortfolioChange={onPortfolioChange}
-      depotNote={prefill?.portfolioId && pendingDraft ? t("fromDraft") : depotNote}
+      depotNote={
+        // Only while the field still shows the draft's depot: the user may pick another.
+        pendingDraft && prefill?.portfolioId === portfolioId ? t("fromDraft") : depotNote
+      }
       notice={notice}
       initial={prefill?.initial ?? initial}
       initialQuery={prefill?.query ?? undefined}

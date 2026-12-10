@@ -172,8 +172,13 @@ test.describe("assistant panel", () => {
     await expect(page).toHaveURL(/\/transactions\/import\/[0-9a-f-]{36}/);
   });
 
-  for (const width of [1440, 390]) {
-    test(`Edit by hand prefills By hand from the draft, and adding it marks the draft added (${width}px)`, async ({
+  for (const { width, otherDepot } of [
+    { width: 1440, otherDepot: false },
+    { width: 390, otherDepot: false },
+    { width: 1440, otherDepot: true },
+  ]) {
+    const how = otherDepot ? ", in another depot" : "";
+    test(`Edit by hand prefills By hand from the draft, and adding it marks the draft added${how} (${width}px)`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: width < 760 ? 844 : 900 });
@@ -201,6 +206,25 @@ test.describe("assistant panel", () => {
       await expect(dialog.getByLabel("Quantity")).toHaveValue("10");
       await expect(dialog.getByLabel("Price per unit")).toHaveValue("128.44");
       await expect(dialog.getByRole("button", { name: "Change instrument" })).toBeVisible();
+      const proposed = (await (await page.request.get(`/api/backend/imports/${importId}`)).json())
+        .portfolioId as string;
+      expect(proposed).toBeTruthy();
+
+      if (otherDepot) {
+        await expect(dialog.getByText("From the assistant's draft", { exact: true })).toBeVisible();
+        await dialog.getByRole("button", { name: /^Depot / }).click();
+        await page.getByRole("menuitem", { name: /Interactive Brokers/ }).click();
+        await expect(
+          dialog.getByRole("button", { name: /^Depot Interactive Brokers/ }),
+        ).toBeVisible();
+        await expect(dialog.getByText("From the assistant's draft", { exact: true })).toHaveCount(
+          0,
+        );
+        // Still the draft's entry, only elsewhere.
+        await expect(dialog.getByText(/Prefilled from the assistant's draft/)).toBeVisible();
+        await expect(dialog.getByLabel("Quantity")).toHaveValue("10");
+        await expect(dialog.getByLabel("Price per unit")).toHaveValue("128.44");
+      }
 
       const created = page.waitForResponse(
         (r) =>
@@ -215,13 +239,18 @@ test.describe("assistant panel", () => {
         await expect(dialog).toBeHidden({ timeout: 20_000 });
         await expect(page).toHaveURL(/\/en\/transactions(?:\?|$)/);
         await expect(page).not.toHaveURL(/[?&](draft|add)=/);
-        // Written first, then the draft is closed as added, so nothing is counted twice.
+        // Written first, then the draft is closed as added, so nothing is counted twice. The
+        // import follows the transaction to its depot.
+        if (otherDepot) expect(portfolioId).not.toBe(proposed);
+        else expect(portfolioId).toBe(proposed);
         await expect
           .poll(async () => {
             const res = await page.request.get(`/api/backend/imports/${importId}`);
-            return res.ok() ? (await res.json()).status : `http ${res.status()}`;
+            if (!res.ok()) return `http ${res.status()}`;
+            const stored = await res.json();
+            return `${stored.status} ${stored.portfolioId}`;
           })
-          .toBe("confirmed");
+          .toBe(`confirmed ${portfolioId}`);
         // Leave Activity first (a client-side move, which keeps the conversation), so that the
         // card's link has somewhere to go.
         await page.getByRole("link", { name: "Pocket", exact: true }).click();
@@ -230,6 +259,7 @@ test.describe("assistant panel", () => {
         if (width < 760) await page.getByRole("button", { name: "Open the assistant" }).click();
         await expect(card).toContainText("Added");
         await expect(card).not.toContainText("not added yet");
+        await expect(card).not.toContainText("Discarded");
         await expect(card.getByRole("button", { name: "Review draft" })).toHaveCount(0);
         await card.getByRole("button", { name: "See it in Activity" }).click();
         await expect(page).toHaveURL(/\/en\/transactions(?:\?|$)/);

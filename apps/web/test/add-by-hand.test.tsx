@@ -564,10 +564,33 @@ describe("AddTransaction with ?draft=", () => {
     stop();
   });
 
+  it("marks the draft added when the user picked another depot", async () => {
+    const { createTransaction, resolveImportManually, discardImport } = openDraft();
+    const form = (portfolioId: string) =>
+      wrap(
+        <AddTransaction
+          portfolioId={portfolioId}
+          portfolios={portfolios}
+          onPortfolioChange={vi.fn()}
+        />,
+        true,
+      );
+    const { rerender } = render(form("p2"));
+    expect(await screen.findByText(tb.fromDraft)).toBeInTheDocument();
+
+    rerender(form("p1"));
+    // The depot is no longer the draft's, so the field stops saying it is.
+    expect(screen.queryByText(tb.fromDraft)).toBeNull();
+    await addIt();
+    expect(createTransaction).toHaveBeenCalledExactlyOnceWith("p1", expect.anything());
+    expect(resolveImportManually).toHaveBeenCalledExactlyOnceWith("imp-1", "tx-1");
+    expect(discardImport).not.toHaveBeenCalled();
+  });
+
   it("discards the draft when marking it added is refused", async () => {
     const { resolveImportManually, discardImport } = openDraft({
       resolveImportManually: vi.fn(async () => {
-        throw new ApiError(409, "depot_mismatch");
+        throw new ApiError(409, "transaction_not_linkable");
       }),
     });
     const announced = vi.fn();

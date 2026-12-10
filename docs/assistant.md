@@ -135,8 +135,6 @@ It needs write scope, and is refused with:
 A client whose call fails should discard the draft (`POST /imports/:importId/discard`), so it cannot be
 confirmed a second time. The web does this (`add-transaction.tsx`, `closeDraft`) and swallows the discard's own
 `409`, which means the resolve had gone through. With "Add and enter another" only the first add closes the draft.
-So a prefill that the user moves to another depot before adding ends as a discarded draft (`depot_mismatch`): the card
-says "Discarded" although the transaction was added.
 
 ## Caps
 

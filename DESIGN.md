@@ -339,7 +339,11 @@ in the dark theme every block is at least 4.2:1; in the light theme every block 
 is at least 3.2:1, and yellow is about 1.6:1 to 1.9:1. Yellow is the one accepted exception,
 because the code is redundant to printed text. One compact exception: an instrument search
 result names only the first depot that holds the match and shows further ones as their blocks;
-their names and holders stay in the row's accessible name. Any change to these colours keeps the other
+their names and holders stay in the row's accessible name. Bare blocks are allowed there only as
+a secondary hint, because the first depot is named in the same row and the next step (the form's
+depot picker) names the depot in full. In this one place a yellow block has no printed fallback,
+so redundant text does not cover the low-contrast exception for yellow there. This is not a
+precedent for other compact lists. Any change to these colours keeps the other
 blocks at 3.2:1 or more on the raised surface, the weakest case.
 
 **The No Tell Rule.** No cyan, magenta or violet anywhere, flat or in a gradient. They read as a
