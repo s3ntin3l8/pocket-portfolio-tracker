@@ -1398,6 +1398,18 @@
       "viewports": ["phone"]
     },
     {
+      "name": "add-import-sync",
+      "path": "/en/transactions?add=import",
+      "tags": ["check", "audit"],
+      "steps": [
+        { "waitFor": "role=dialog >> role=heading[name=\"Broker sync\"]" },
+        { "waitFor": "[data-import-sync] >> role=link[name=\"Renew login\"]" },
+        { "waitFor": "[data-import-sync] >> role=button[name=\"Sync now\"]" },
+        { "hover": "[data-import-sync] >> role=heading[name=\"Broker sync\"]" }
+      ],
+      "viewports": ["desktop", "w1024"]
+    },
+    {
       "name": "add-event",
       "path": "/en/holdings?add=event",
       "tags": ["check", "audit"],

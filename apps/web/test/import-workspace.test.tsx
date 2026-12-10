@@ -36,7 +36,7 @@ vi.mock("@/components/import-flow/flow-review", () => ({
 import { Dialog } from "../src/components/ui/dialog";
 import { AddOverlay } from "../src/components/add-flow/add-overlay";
 import { ImportWorkspace } from "../src/components/import-flow/import-workspace";
-import { waitingImports } from "../src/components/import-flow/import-side";
+import { syncStatusLine, waitingImports } from "../src/components/import-flow/import-side";
 
 const T = messages.Import.workspace;
 
@@ -349,6 +349,8 @@ describe("ImportWorkspace, the side column", () => {
     expect(await screen.findByRole("heading", { name: T.waiting.title })).toBeInTheDocument();
     expect(screen.getByText("4 drafts from 1 earlier import")).toBeInTheDocument();
     const link = screen.getByRole("link", { name: /statement\.pdf/ });
+    // Depot and date both shown in full: the line wraps instead of cutting the depot.
+    expect(link).toHaveTextContent(/Main depot · Oct 1/);
     expect(link).toHaveAttribute("href", "/transactions/import/w1");
     fireEvent.click(link);
     expect(close).toHaveBeenCalled();
@@ -410,5 +412,26 @@ describe("waitingImports", () => {
       { ...base, id: "d", parser: "csv", status: "draft" as const, count: 1 },
     ];
     expect(waitingImports(rows, new Set(["d"])).map((r) => r.id)).toEqual(["a"]);
+  });
+});
+
+describe("syncStatusLine", () => {
+  it("names the broker before the state when the depot has its own name", () => {
+    expect(syncStatusLine("Trade Republic", "Main depot", "Synced Oct 1")).toBe(
+      "Trade Republic · Synced Oct 1",
+    );
+  });
+
+  it("leaves the broker out when the depot is named after it", () => {
+    expect(syncStatusLine("Trade Republic", "Trade Republic", "Login expired")).toBe(
+      "Login expired",
+    );
+    expect(syncStatusLine("Interactive Brokers", " interactive brokers ", "Syncing…")).toBe(
+      "Syncing…",
+    );
+  });
+
+  it("is the state alone when there is no depot (the broker is the row's title)", () => {
+    expect(syncStatusLine("Trade Republic", undefined, "Not synced yet")).toBe("Not synced yet");
   });
 });

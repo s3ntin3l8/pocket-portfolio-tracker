@@ -33,6 +33,33 @@ const MAX_WAITING_ROWS = 5;
 const ROW =
   "flex min-h-hit items-center gap-3 border-t border-border py-2 first-of-type:border-t-0 tab:min-h-[3.4rem]";
 
+/** Each side block is its own size container (`@container/side`): the rows read the block's
+ *  width, not the window's, so the 18rem column, the in-flow block below 1400px and a phone
+ *  each get the layout that fits. From `SIDE_WIDE` a sync row is one line (name and status on
+ *  the left, the button on the right); narrower it stacks: name, status, then the button. */
+const SIDE = "@container/side grid gap-0.5";
+const SYNC_ROW =
+  "flex flex-col items-start gap-1.5 border-t border-border py-3 first-of-type:border-t-0 @min-[28rem]/side:min-h-hit @min-[28rem]/side:flex-row @min-[28rem]/side:items-center @min-[28rem]/side:gap-3 @min-[28rem]/side:py-2 tab:@min-[28rem]/side:min-h-[3.4rem]";
+
+/** "Trade Republic" and "trade republic " name the same thing. */
+function sameName(a: string, b: string): boolean {
+  return a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+}
+
+/**
+ * The quiet line under a connection's depot name: the broker, then the state. The broker is
+ * left out when the depot already carries its name (a depot called "Trade Republic") or when
+ * there is no depot, in which case the broker is the row's title.
+ */
+export function syncStatusLine(
+  broker: string,
+  depotName: string | undefined,
+  state: string,
+): string {
+  if (!depotName || sameName(depotName, broker)) return state;
+  return `${broker} · ${state}`;
+}
+
 /** The file's kind from its name, else from the parser tag (`tr-csv`, `dkb-pdf`, …): an import
  *  made before filenames were stored has none. */
 function KindIcon({ name, parser }: { name: string | null; parser: string | null }) {
@@ -82,7 +109,7 @@ export function WaitingForReview({
   const byId = new Map(portfolios.map((p) => [p.id, p]));
 
   return (
-    <section aria-labelledby="import-waiting" className="grid gap-0.5">
+    <section aria-labelledby="import-waiting" className={SIDE}>
       <h2 id="import-waiting" className="text-body font-medium">
         {t("waiting.title")}
       </h2>
@@ -97,6 +124,7 @@ export function WaitingForReview({
             r.originalFilename ??
             (ts.has(`sources.${source}`) ? ts(`sources.${source}`) : ts("sourcesOther"));
           const href = `/transactions/import/${r.id}`;
+          const date = formatSyncDate(r.createdAt, locale);
           return (
             <li key={r.id} className={ROW}>
               <Link
@@ -111,8 +139,11 @@ export function WaitingForReview({
                 <KindIcon name={r.originalFilename} parser={r.parser} />
                 <span className="grid min-w-0 flex-1">
                   <span className="truncate text-body">{name}</span>
-                  <span className="truncate text-body-sm text-muted-foreground">
-                    {[depot?.name, formatSyncDate(r.createdAt, locale)].filter(Boolean).join(" · ")}
+                  {/* Wraps rather than cutting the depot: the date stays whole on its line. */}
+                  <span className="break-words text-body-sm text-muted-foreground">
+                    {depot?.name}
+                    {depot?.name && date && " · "}
+                    {date && <span className="whitespace-nowrap">{date}</span>}
                   </span>
                 </span>
                 <span className="shrink-0 whitespace-nowrap text-body font-medium">
@@ -198,8 +229,9 @@ export function BrokerSync({
   const settingsHref = "/settings/maintenance";
 
   return (
-    // `data-import-sync`: the visual scenes mask it (the demo's connections differ between runs).
-    <section aria-labelledby="import-sync" data-import-sync className="grid gap-0.5">
+    // `data-import-sync`: the queue scenes mask it; `add-import-sync` shows it (the demo seeds an
+    // expired Trade Republic and a connected Interactive Brokers connection).
+    <section aria-labelledby="import-sync" data-import-sync className={SIDE}>
       <h2 id="import-sync" className="pb-1 text-body font-medium">
         {t("sync.title")}
       </h2>
@@ -229,16 +261,20 @@ export function BrokerSync({
             // The depot's code goes with the depot's own name; the broker names the connection.
             const depot = byId.get(connection.portfolioId!);
             return (
-              <li key={key} className={ROW}>
-                <span className="grid min-w-0 flex-1">
-                  <span className="flex min-w-0 items-center gap-2 text-body">
+              <li key={key} className={SYNC_ROW}>
+                <span className="grid w-full min-w-0 gap-0.5 @min-[28rem]/side:w-auto @min-[28rem]/side:flex-1">
+                  <span className="flex min-w-0 items-baseline gap-2 text-body">
                     {depot?.depotCode && (
                       <DepotCode code={depot.depotCode} size="sm" className="shrink-0" />
                     )}
-                    <span className="truncate">{depot?.name ?? name}</span>
+                    {/* The whole name, wrapping; only a name longer than two lines is cut. */}
+                    <span className="line-clamp-2 min-w-0 break-words">{depot?.name ?? name}</span>
                   </span>
-                  <span className="text-body-sm text-muted-foreground" data-sync-state>
-                    {depot ? `${name} · ${state}` : state}
+                  <span
+                    className="line-clamp-2 break-words text-body-sm text-muted-foreground"
+                    data-sync-state
+                  >
+                    {syncStatusLine(name, depot?.name, state)}
                   </span>
                 </span>
                 {expired || failed || awaiting ? (
@@ -281,7 +317,8 @@ export function BrokerSync({
             e.preventDefault();
             onOpen(settingsHref);
           }}
-          className="font-medium text-foreground underline underline-offset-2"
+          // A full 44px target on a touch screen; inline text with a mouse.
+          className="font-medium text-foreground underline underline-offset-2 pointer-coarse:inline-flex pointer-coarse:min-h-hit pointer-coarse:items-center"
         >
           {t("sync.connect")}
         </Link>
