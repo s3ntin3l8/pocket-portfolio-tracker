@@ -1,6 +1,8 @@
 import { and, asc, count, desc, eq, lt, sql } from "drizzle-orm";
 import { assistantConversations, assistantMessages, userPreferences } from "@portfolio/db";
+import type { AssistantStoredDraft } from "@portfolio/schema";
 import type { DB } from "../db/client.js";
+import { loadDraftSummaries } from "./chat/draft-summary.js";
 
 /** Bounds on what an opted-in user keeps. */
 export const MAX_CONVERSATIONS = 50;
@@ -47,7 +49,14 @@ export interface SavedTurn {
 export async function saveTurn(
   db: DB,
   userId: string,
-  turn: { conversationId?: string; scope?: string; user: string; assistant: string },
+  turn: {
+    conversationId?: string;
+    scope?: string;
+    user: string;
+    assistant: string;
+    /** Draft imports this turn proposed: ids only, never their contents. */
+    draftImportIds?: string[];
+  },
 ): Promise<SavedTurn | null> {
   return db.transaction(async (tx) => {
     // Re-checked here, not just when the stream started: a turn can run for a long time, and a
@@ -105,7 +114,13 @@ export async function saveTurn(
 
     await tx.insert(assistantMessages).values([
       { conversationId: id, seq: n, role: "user", content: turn.user },
-      { conversationId: id, seq: n + 1, role: "assistant", content: turn.assistant },
+      {
+        conversationId: id,
+        seq: n + 1,
+        role: "assistant",
+        content: turn.assistant,
+        draftImportIds: turn.draftImportIds?.length ? turn.draftImportIds : null,
+      },
     ]);
     await tx
       .update(assistantConversations)
@@ -144,11 +159,31 @@ export async function getConversation(db: DB, userId: string, id: string) {
     .where(and(eq(assistantConversations.id, id), eq(assistantConversations.userId, userId)))
     .limit(1);
   if (!conv) return null;
-  const messages = await db
-    .select({ role: assistantMessages.role, content: assistantMessages.content })
+  const rows = await db
+    .select({
+      role: assistantMessages.role,
+      content: assistantMessages.content,
+      draftImportIds: assistantMessages.draftImportIds,
+    })
     .from(assistantMessages)
     .where(eq(assistantMessages.conversationId, id))
     .orderBy(asc(assistantMessages.seq));
+  // Draft cards are rebuilt from the imports as they are now (one query for the conversation):
+  // `status` says confirmed/discarded, `deleted` that the import is gone.
+  const ids = rows.flatMap((r) => r.draftImportIds ?? []);
+  const found = await loadDraftSummaries(db, userId, ids);
+  const messages = rows.map(({ role, content, draftImportIds }) =>
+    draftImportIds?.length
+      ? {
+          role,
+          content,
+          drafts: draftImportIds.map(
+            (importId): AssistantStoredDraft =>
+              found.get(importId) ?? { importId, status: "deleted" },
+          ),
+        }
+      : { role, content },
+  );
   return { ...conv, messages };
 }
 

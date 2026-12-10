@@ -375,3 +375,47 @@ describe("runChat", () => {
     expect(ran).toBe(0);
   });
 });
+
+describe("resultDetail (client-only detail on tool_result)", () => {
+  const draft = {
+    importId: "00000000-0000-4000-8000-000000000001",
+    status: "draft" as const,
+    portfolioId: null,
+    draftCount: 1,
+    likelyDuplicates: 0,
+    reviewPath: "/transactions/import/00000000-0000-4000-8000-000000000001",
+    items: [],
+  };
+
+  it("attaches each call's own detail, and a throwing detail degrades to { id, name, ok }", async () => {
+    const { provider, requests } = scripted([
+      toolTurn(
+        call("a", "echo", { n: 1 }),
+        call("b", "echo", { n: 2 }),
+        call("c", "echo", { n: 3 }),
+      ),
+      endTurn(),
+    ]);
+    const events: ChatEvent[] = [];
+    await runChat({
+      provider,
+      system: "s",
+      history: [{ role: "user", content: "hi" }],
+      tools: [echo],
+      emit: (e) => events.push(e),
+      resultDetail: async (_name, out) => {
+        const n = (out as { n: number }).n;
+        if (n === 2) throw new Error("summary unreadable");
+        return n === 3 ? { draft } : null;
+      },
+    });
+    expect(events.filter((e) => e.type === "tool_result")).toEqual([
+      { type: "tool_result", id: "a", name: "echo", ok: true },
+      { type: "tool_result", id: "b", name: "echo", ok: true },
+      { type: "tool_result", id: "c", name: "echo", ok: true, draft },
+    ]);
+    // The model's tool results are unchanged by the detail.
+    const toolMsg = requests[1]!.messages.find((m) => m.role === "tool");
+    expect(JSON.stringify(toolMsg)).not.toContain("reviewPath");
+  });
+});
