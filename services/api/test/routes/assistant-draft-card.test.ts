@@ -456,6 +456,70 @@ describe("replaying a stored conversation", () => {
     expect(again!.data.draft).toEqual({ ...live, status: "confirmed" });
   });
 
+  it("reports the transaction's depot when it was added by hand to another one", async () => {
+    // Its own user: a second depot would change the sole-depot fallback the others rely on.
+    const carol = await jwt("card-carol");
+    const mk = async (name: string) => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers: auth(carol),
+        payload: { name, baseCurrency: "eur" },
+      });
+      expect(res.statusCode).toBe(201);
+      return res.json().id as string;
+    };
+    const named = await mk("Named Depot");
+    const chosen = await mk("Chosen Depot");
+    await prefs(carol, { assistantSaveHistory: true });
+    const one = proposal({
+      portfolioId: named,
+      transactions: [
+        {
+          action: "buy",
+          isin: "DE000CARD0001",
+          quantity: "3",
+          price: "101.25",
+          currency: "EUR",
+          executedAt: "2026-03-04",
+        },
+      ],
+    });
+    turns = [toolTurn("propose_transactions", one), endTurn("Draft waiting for review.")];
+    const events = parseSse((await chat(carol, ask("Record this trade"))).body);
+    const live = toolResults(events)[0]!.data.draft;
+    expect(live.portfolioId).toBe(named);
+    const conversationId = events.find((e) => e.event === "conversation")!.data.id as string;
+
+    const added = await app.inject({
+      method: "POST",
+      url: `/portfolios/${chosen}/transactions`,
+      headers: auth(carol),
+      payload: {
+        type: "buy",
+        instrumentId: knownInstrumentId,
+        quantity: "3",
+        price: "101.25",
+        currency: "EUR",
+        executedAt: "2026-03-04T00:00:00.000Z",
+      },
+    });
+    expect(added.statusCode).toBe(201);
+    const resolved = await app.inject({
+      method: "POST",
+      url: `/imports/${live.importId}/resolve-manual`,
+      headers: auth(carol),
+      payload: { transactionId: added.json().id },
+    });
+    expect(resolved.statusCode).toBe(200);
+
+    const replayed = (await replay(carol, conversationId)).json();
+    assistantConversationResponseSchema.parse(replayed);
+    expect(replayed.messages[1].drafts).toEqual([
+      { ...live, status: "confirmed", portfolioId: chosen },
+    ]);
+  });
+
   it("keeps messages without drafts as plain text and leaks nothing to another user", async () => {
     await prefs(alice, { assistantSaveHistory: true });
     turns = [toolTurn("propose_transactions", proposal()), endTurn("Drafted.")];
