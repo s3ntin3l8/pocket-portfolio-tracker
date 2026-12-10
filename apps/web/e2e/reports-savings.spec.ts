@@ -57,7 +57,10 @@ test("a plan opens in the overlay and Back closes it", async ({ page }) => {
   // the router's own first history write, which drops the overlay param.
   await expect(chart(page)).toHaveAttribute("data-projection", "off");
   const ledger = page.locator("#savings-plans");
-  await ledger.locator('a[href*="plan="]').first().click();
+  // Stopped plans fold into a closed <details>, and which plans count as stopped moves with the
+  // run date (the demo's dates are relative to it): some days every plan of the first depot is
+  // stopped, so the first link in DOM order is hidden. Take the first visible one.
+  await ledger.locator('a[href*="plan="]').filter({ visible: true }).first().click();
   await expect(page).toHaveURL(/[?&]plan=/);
   await expect(page.getByTestId("savings-plan-detail")).toBeVisible();
   await page.goBack();
