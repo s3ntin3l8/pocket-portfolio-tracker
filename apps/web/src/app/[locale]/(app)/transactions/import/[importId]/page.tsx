@@ -8,10 +8,15 @@ import { loadImport, loadPortfolioList } from "@/lib/server-api";
 
 export default async function ImportReviewPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ locale: string; importId: string }>;
+  /** `?portfolio=<id>`: the depot the "+" overlay's import queue chose ("Import into"), used
+   *  when the import itself names none (no account match). */
+  searchParams: Promise<{ portfolio?: string | string[] }>;
 }) {
   const { locale, importId } = await params;
+  const { portfolio: chosen } = await searchParams;
   setRequestLocale(locale);
   const t = await getTranslations("ImportHistory");
 
@@ -44,7 +49,10 @@ export default async function ImportReviewPage({
 
       <DraftReviewClient
         importId={importId}
-        initialPortfolioId={detail.portfolioId}
+        initialPortfolioId={
+          detail.portfolioId ??
+          (typeof chosen === "string" && portfolios.some((p) => p.id === chosen) ? chosen : null)
+        }
         drafts={detail.drafts as unknown as ImportDraft[]}
         issues={detail.errors}
         portfolios={portfolios}

@@ -1167,6 +1167,93 @@
     "done": "Selesai"
   },
   "Import": {
+    "workspace": {
+      "dropTitle": "Letakkan file di mana saja di sini",
+      "dropRelease": "Lepas untuk menambah {count} file",
+      "pasteHint": "atau tempel tangkapan layar dengan Ctrl+V",
+      "choose": "Pilih file",
+      "addMore": "Tambah file lagi",
+      "addMoreHint": "Letakkan di mana saja di sini, atau tempel",
+      "sourcesHeading": "Tambah file dari",
+      "takePhoto": "Ambil foto",
+      "takePhotoLabel": "Ambil foto",
+      "photos": "Foto",
+      "photosLabel": "Galeri foto",
+      "files": "File",
+      "filesLabel": "File: PDF atau CSV",
+      "acceptedLabel": "Yang bisa ditambahkan",
+      "accepted": {
+        "screenshots": {
+          "title": "Tangkapan layar",
+          "what": "dari aplikasi broker mana pun",
+          "example": "mis. daftar order Stockbit · dibaca model AI"
+        },
+        "pdfs": {
+          "title": "PDF",
+          "what": "laporan dan konfirmasi",
+          "example": "mis. laporan Trade Republic, nota DKB · bukti potong pajak masuk ke Dokumen"
+        },
+        "csv": {
+          "title": "CSV",
+          "what": "ekspor broker",
+          "example": "mis. file Flex trades Interactive Brokers"
+        }
+      },
+      "parsers": "Dibaca parser khusus: Trade Republic (CSV, PDF) · DKB (CSV, PDF) · Interactive Brokers (CSV) · Coinbase (CSV) · kontrak cicilan emas (Pegadaian, Galeri 24). Lainnya dibaca model AI atau sebagai kolom CSV umum. Maks. 25 MB per file.",
+      "listLabel": "File",
+      "kind": {
+        "image": "Tangkapan layar · dibaca model AI",
+        "pdf": "PDF",
+        "csv": "CSV"
+      },
+      "kindBroker": "{kind} · {broker}",
+      "remove": "Hapus {file}",
+      "importInto": "Impor ke",
+      "detected": "terdeteksi",
+      "notDetected": "tidak terdeteksi",
+      "status": {
+        "same": "Berkas yang sama seperti di atas, ditinjau di sana",
+        "reading": "Membaca…",
+        "found": "{count} transaksi ditemukan",
+        "foundAttention": "{count} ditemukan · {attention} perlu dicek",
+        "costBasis": "{count} transfer masuk perlu harga perolehan",
+        "contracts": "{count} kontrak cicilan ditemukan",
+        "added": "{count} transaksi ditambahkan untuk ditinjau di Aktivitas",
+        "report": "Disimpan ke Dokumen · {title}",
+        "duplicate": "Sudah diimpor · tidak ada yang baru",
+        "empty": "Tidak ada transaksi ditemukan",
+        "failed": "Tidak bisa dibaca"
+      },
+      "importAnyway": "Impor saja",
+      "line": {
+        "files": "{count} file",
+        "drafts": "{count} draf ditemukan",
+        "reading": "{count} masih dibaca",
+        "duplicates": "{count} sudah diimpor"
+      },
+      "note": "Impor tidak pernah langsung tersimpan: tidak ada yang ditambahkan sebelum Anda mengonfirmasi drafnya.",
+      "review": "Tinjau {count} draf",
+      "waiting": {
+        "title": "Menunggu ditinjau",
+        "summary": "{drafts} draf dari {imports} impor sebelumnya",
+        "drafts": "{count} draf"
+      },
+      "sync": {
+        "title": "Sinkronisasi broker",
+        "synced": "Sinkron {date}",
+        "neverSynced": "Belum pernah sinkron",
+        "expired": "Login kedaluwarsa · terakhir sinkron {date}",
+        "expiredNever": "Login kedaluwarsa",
+        "error": "Sinkronisasi terakhir gagal",
+        "syncing": "Menyinkronkan…",
+        "awaiting": "Menunggu persetujuan di aplikasi",
+        "now": "Sinkronkan",
+        "renew": "Perbarui login",
+        "open": "Buka",
+        "others": "Depot lain diisi lewat impor.",
+        "connect": "Hubungkan broker di Pengaturan"
+      }
+    },
     "title": "Impor transaksi",
     "subtitle": "Unggah tangkapan layar atau CSV — periksa drafnya, lalu konfirmasi.",
     "reImportAnyway": "Tetap impor ulang",

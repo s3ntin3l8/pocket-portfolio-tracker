@@ -14,7 +14,16 @@ vi.mock("@/components/import-flow", () => ({
   },
 }));
 
+const workspaceProps = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }));
+vi.mock("@/components/import-flow/import-workspace", () => ({
+  ImportWorkspace: (props: Record<string, unknown>) => {
+    workspaceProps.current = props;
+    return null;
+  },
+}));
+
 import { ImportFlowClient } from "@/components/import-flow-client";
+import { AddShellProvider } from "@/components/add-flow/slots";
 
 afterEach(() => {
   // @ts-expect-error -- jsdom has no Cache Storage; the tests install one.
@@ -61,5 +70,40 @@ describe("ImportFlowClient's shared prop", () => {
     render(<ImportFlowClient portfolios={[]} defaultPortfolioId="p1" shared />);
     await waitFor(() => expect(flowProps.current?.initialFile).toBeInstanceOf(File));
     expect((flowProps.current!.initialFile as File).name).toBe("shared.jpeg");
+  });
+});
+
+describe("ImportFlowClient inside the + overlay", () => {
+  it("is the import workspace, with the share and the busy callback", async () => {
+    const blob = new Blob(["png"], { type: "image/png" });
+    globalThis.caches = {
+      open: async () => ({ match: async () => ({ blob: async () => blob }), delete: vi.fn() }),
+    } as unknown as CacheStorage;
+    window.history.replaceState(null, "", "/en/transactions?add=import");
+    flowProps.current = null;
+    const onBusyChange = vi.fn();
+    render(
+      <AddShellProvider
+        value={{
+          flow: "import",
+          switchFlow: vi.fn(),
+          close: vi.fn(),
+          sideEl: null,
+          footerEl: null,
+          lineEl: null,
+          registerSide: () => () => undefined,
+        }}
+      >
+        <ImportFlowClient
+          portfolios={[]}
+          defaultPortfolioId="p1"
+          shared
+          onBusyChange={onBusyChange}
+        />
+      </AddShellProvider>,
+    );
+    await waitFor(() => expect(workspaceProps.current?.initialFile).toBeInstanceOf(File));
+    expect(workspaceProps.current).toMatchObject({ defaultPortfolioId: "p1", onBusyChange });
+    expect(flowProps.current).toBeNull();
   });
 });

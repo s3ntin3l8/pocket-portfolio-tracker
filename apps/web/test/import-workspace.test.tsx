@@ -1,0 +1,414 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import type { AnchorHTMLAttributes } from "react";
+import messages from "../messages/en.json";
+import type { ImportClient, ImportDraft, ImportResult } from "../src/components/import-flow/types";
+
+const push = vi.fn();
+const refresh = vi.fn();
+vi.mock("@/i18n/navigation", () => ({
+  useRouter: () => ({ push, refresh }),
+  Link: ({ href, ...props }: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string }) => (
+    <a href={href} {...props} />
+  ),
+}));
+
+const api = {
+  listImports: vi.fn(),
+  getTrConnection: vi.fn(),
+  getIbkrConnection: vi.fn(),
+  syncTr: vi.fn(async () => ({ queued: true })),
+  syncIbkr: vi.fn(async () => ({ queued: true })),
+  discardImport: vi.fn(async () => undefined),
+};
+vi.mock("@/lib/api", () => ({ useApiClient: () => api }));
+
+// The inline review is the existing `ReviewStep`, tested on its own.
+vi.mock("@/components/import-flow/flow-review", () => ({
+  FlowReview: ({ flow }: { flow: { drafts: unknown[]; groups: Map<string, string> } }) => (
+    <div data-testid="flow-review">
+      {flow.drafts.length} drafts from {flow.groups.size} files
+    </div>
+  ),
+}));
+
+import { Dialog } from "../src/components/ui/dialog";
+import { AddOverlay } from "../src/components/add-flow/add-overlay";
+import { ImportWorkspace } from "../src/components/import-flow/import-workspace";
+import { waitingImports } from "../src/components/import-flow/import-side";
+
+const T = messages.Import.workspace;
+
+const DRAFT: ImportDraft = {
+  assetClass: "equity",
+  action: "buy",
+  name: "Sample Equity",
+  quantity: "1",
+  unit: "shares",
+  price: "10",
+  currency: "EUR",
+  executedAt: "2026-03-01",
+  confidence: 1,
+};
+
+const PORTFOLIOS = [
+  { id: "p1", name: "Main depot", brokerage: "Sample Broker", accountHolder: null },
+  { id: "p2", name: "Second depot", brokerage: "Other Broker", accountHolder: null },
+];
+
+const result = (importId: string, extra: Partial<ImportResult> = {}): ImportResult => ({
+  importId,
+  drafts: [DRAFT],
+  contracts: [],
+  errors: [],
+  ...extra,
+});
+
+function makeClient(byName: Record<string, ImportResult | Error>): ImportClient {
+  const answer = async (name: string) => {
+    const r = byName[name];
+    if (r instanceof Error) throw r;
+    return r ?? result("x");
+  };
+  return {
+    importScreenshot: vi.fn((file: File | Blob) => answer((file as File).name)),
+    importCsv: vi.fn((_c: string, filename?: string) => answer(filename ?? "")),
+    confirmImport: vi.fn(),
+    materializeImport: vi.fn(),
+    checkAccounts: vi.fn(async () => ({ mismatches: [] })),
+    uploadDocument: vi.fn(async () => ({ id: "d", duplicate: false })),
+  } as unknown as ImportClient;
+}
+
+function renderWorkspace(
+  client: ImportClient,
+  extra: { onBusyChange?: (b: boolean) => void; initialFile?: File } = {},
+) {
+  const close = vi.fn();
+  const utils = render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <Dialog open>
+        <AddOverlay flow="import" onFlowChange={vi.fn()} onClose={close}>
+          <ImportWorkspace
+            client={client}
+            portfolios={PORTFOLIOS}
+            defaultPortfolioId="p1"
+            onBusyChange={extra.onBusyChange}
+            initialFile={extra.initialFile}
+          />
+        </AddOverlay>
+      </Dialog>
+    </NextIntlClientProvider>,
+  );
+  return { ...utils, close };
+}
+
+const png = (name: string) => new File(["x"], name, { type: "image/png" });
+
+function pick(files: File[]) {
+  const input = document.querySelector<HTMLInputElement>(
+    'input[type="file"][accept=".csv,text/csv,image/*,application/pdf"]',
+  )!;
+  fireEvent.change(input, { target: { files } });
+}
+
+/** The overlay's header line as a body wrote it (jsdom does not apply the CSS that hides the
+ *  shell's default line next to it). */
+const headerLine = () => document.querySelector("[data-add-line]")?.textContent;
+const dialog = () => screen.getByRole("dialog", { name: messages.AddFlow.title.import });
+
+beforeEach(() => {
+  push.mockReset();
+  refresh.mockReset();
+  api.listImports.mockReset().mockResolvedValue([]);
+  api.getTrConnection.mockReset().mockResolvedValue({ status: "disconnected", portfolioId: null });
+  api.getIbkrConnection
+    .mockReset()
+    .mockResolvedValue({ status: "disconnected", portfolioId: null });
+  api.syncTr.mockClear();
+  api.discardImport.mockClear();
+});
+
+describe("ImportWorkspace, empty", () => {
+  it("is one drop target with the accepted kinds, the parsers and the phone pickers", async () => {
+    renderWorkspace(makeClient({}));
+    expect(screen.getByText(T.dropTitle)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: T.choose })).toBeInTheDocument();
+    const accepted = screen.getByRole("list", { name: T.acceptedLabel });
+    expect(within(accepted).getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.getByText(T.parsers)).toBeInTheDocument();
+    // Three native pickers, each its own input (camera, photos, files).
+    expect(screen.getByLabelText(T.takePhotoLabel)).toHaveAttribute("capture", "environment");
+    expect(screen.getByLabelText(T.photosLabel)).toHaveAttribute("accept", "image/*");
+    expect(screen.getByLabelText(T.filesLabel)).toHaveAttribute(
+      "accept",
+      ".csv,text/csv,application/pdf",
+    );
+    // The shell's default line, the note in the footer, no Review yet.
+    expect(dialog()).toHaveAccessibleDescription(messages.AddFlow.line.import);
+    expect(headerLine()).toBe("");
+    expect(screen.getByText(T.note)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Review/ })).toBeNull();
+    // Broker sync with nothing connected: only the way to Settings.
+    expect(await screen.findByRole("link", { name: T.sync.connect })).toHaveAttribute(
+      "href",
+      "/settings/maintenance",
+    );
+    expect(screen.queryByText(T.sync.others)).toBeNull();
+  });
+});
+
+describe("ImportWorkspace, the queue", () => {
+  it("lists each file with what happened and hands one file to its review page", async () => {
+    const onBusyChange = vi.fn();
+    const { close } = renderWorkspace(makeClient({ "a.png": result("imp-a") }), { onBusyChange });
+    pick([png("a.png")]);
+    const list = screen.getByRole("list", { name: T.listLabel });
+    expect(within(list).getByText("a.png")).toBeInTheDocument();
+    expect(within(list).getByText(T.status.reading)).toBeInTheDocument();
+    await waitFor(() => expect(onBusyChange).toHaveBeenLastCalledWith(true));
+
+    expect(await within(list).findByText("1 transaction found")).toBeInTheDocument();
+    expect(onBusyChange).toHaveBeenLastCalledWith(false);
+    expect(within(list).getByText(T.kind.image)).toBeInTheDocument();
+    expect(within(list).getByText(T.notDetected)).toBeInTheDocument();
+    expect(within(list).getByRole("button", { name: /Import into/ })).toBeInTheDocument();
+    expect(headerLine()).toBe("1 file · 1 draft found");
+
+    fireEvent.click(screen.getByRole("button", { name: "Review 1 draft" }));
+    expect(close).toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith("/transactions/import/imp-a?portfolio=p1");
+  });
+
+  it("shows a detected depot and hands it to the review page", async () => {
+    renderWorkspace(makeClient({ "b.pdf": result("imp-b", { matchedPortfolioId: "p2" }) }));
+    pick([new File(["%PDF"], "b.pdf", { type: "application/pdf" })]);
+    const list = screen.getByRole("list", { name: T.listLabel });
+    expect(await within(list).findByText(T.detected)).toBeInTheDocument();
+    expect(within(list).getByText("Second depot")).toBeInTheDocument();
+    expect(within(list).getByText("PDF · Other Broker")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Review 1 draft" }));
+    expect(push).toHaveBeenCalledWith("/transactions/import/imp-b?portfolio=p2");
+  });
+
+  it("reviews a batch of several files in the overlay's inline review", async () => {
+    const onBusyChange = vi.fn();
+    renderWorkspace(
+      makeClient({
+        "a.png": result("imp-a"),
+        "b.png": result("imp-b", { drafts: [DRAFT, DRAFT] }),
+      }),
+      { onBusyChange },
+    );
+    pick([png("a.png"), png("b.png")]);
+    const review = await screen.findByRole("button", { name: "Review 3 drafts" });
+    expect(headerLine()).toBe("2 files · 3 drafts found");
+    fireEvent.click(review);
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByTestId("flow-review")).toHaveTextContent("3 drafts from 2 files");
+    // Reviewing keeps Escape from closing the overlay.
+    expect(onBusyChange).toHaveBeenLastCalledWith(true);
+  });
+
+  it("says what went wrong, and parses a file imported before again on Import anyway", async () => {
+    const client = makeClient({
+      "dup.png": result("imp-dup", { alreadyConfirmed: true }),
+      "empty.png": result("imp-e", { drafts: [] }),
+      "bad.png": Object.assign(new Error("x"), { status: 413 }),
+    });
+    renderWorkspace(client);
+    pick([png("dup.png"), png("empty.png"), png("bad.png")]);
+    const list = screen.getByRole("list", { name: T.listLabel });
+    expect(await within(list).findByText(T.status.duplicate)).toBeInTheDocument();
+    expect(await within(list).findByText(T.status.empty)).toBeInTheDocument();
+    expect(await within(list).findByText(T.status.failed)).toBeInTheDocument();
+    expect(within(list).getByText(messages.Import.errors.tooLarge)).toBeInTheDocument();
+    expect(headerLine()).toBe("3 files · 0 drafts found · 1 already imported");
+    expect(screen.queryByRole("button", { name: /^Review/ })).toBeNull();
+
+    (client.importScreenshot as ReturnType<typeof vi.fn>).mockResolvedValueOnce(result("imp-new"));
+    fireEvent.click(within(list).getByRole("button", { name: T.importAnyway }));
+    expect(await within(list).findByText("1 transaction found")).toBeInTheDocument();
+    expect(client.importScreenshot).toHaveBeenLastCalledWith(
+      expect.any(File),
+      true,
+      expect.anything(),
+    );
+  });
+
+  it("reviews a file added twice once, and shows where a report was saved", async () => {
+    renderWorkspace(
+      makeClient({
+        "a.png": result("imp-a"),
+        "cert.pdf": result("", { isReport: true, reportTitle: "Tax certificate" }),
+      }),
+    );
+    pick([png("a.png"), png("a.png"), new File(["%PDF"], "cert.pdf", { type: "application/pdf" })]);
+    const list = screen.getByRole("list", { name: T.listLabel });
+    expect(await within(list).findByText(T.status.same)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Review 1 draft" })).toBeInTheDocument();
+    const report = (await within(list).findByText(/Tax certificate/)).closest("li")!;
+    // Saved into the batch's depot then: a fixed chip, not the picker.
+    expect(within(report).getByText("Main depot")).toBeInTheDocument();
+    expect(within(report).queryByRole("button", { name: /Import into/ })).toBeNull();
+  });
+
+  it("removes a file and discards the draft it made", async () => {
+    renderWorkspace(makeClient({ "a.png": result("imp-a") }));
+    pick([png("a.png")]);
+    const list = screen.getByRole("list", { name: T.listLabel });
+    await within(list).findByText("1 transaction found");
+    fireEvent.click(within(list).getByRole("button", { name: "Remove a.png" }));
+    expect(api.discardImport).toHaveBeenCalledWith("imp-a");
+    expect(screen.queryByRole("list", { name: T.listLabel })).toBeNull();
+    expect(screen.getByText(T.dropTitle)).toBeInTheDocument();
+  });
+
+  it("takes a pasted screenshot and a shared one", async () => {
+    renderWorkspace(makeClient({}), { initialFile: png("shared.png") });
+    const list = await screen.findByRole("list", { name: T.listLabel });
+    expect(within(list).getByText("shared.png")).toBeInTheDocument();
+
+    const paste = new Event("paste", { bubbles: true }) as Event & {
+      clipboardData: { files: File[] };
+    };
+    paste.clipboardData = { files: [png("pasted.png")] };
+    act(() => {
+      document.dispatchEvent(paste);
+    });
+    expect(within(list).getByText("pasted.png")).toBeInTheDocument();
+  });
+
+  it("is a drop target across the whole body", async () => {
+    renderWorkspace(makeClient({}));
+    const body = document.querySelector<HTMLElement>("[data-add-body]")!;
+    const drag = (type: string, files: File[]) => {
+      const e = new Event(type, { bubbles: true, cancelable: true }) as Event & {
+        dataTransfer: unknown;
+      };
+      e.dataTransfer = {
+        types: ["Files"],
+        items: files.map(() => ({ kind: "file" })),
+        files,
+        dropEffect: "none",
+      };
+      act(() => {
+        body.dispatchEvent(e);
+      });
+      return e;
+    };
+    const over = drag("dragover", [png("1.png"), png("2.png")]);
+    expect(over.defaultPrevented).toBe(true);
+    expect(screen.getByText("Release to add 2 files")).toBeInTheDocument();
+    drag("drop", [png("1.png"), png("2.png")]);
+    const list = screen.getByRole("list", { name: T.listLabel });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(screen.queryByText("Release to add 2 files")).toBeNull();
+  });
+});
+
+describe("ImportWorkspace, the side column", () => {
+  it("lists earlier drafts waiting for review and opens one", async () => {
+    api.listImports.mockResolvedValue([
+      {
+        id: "w1",
+        portfolioId: "p1",
+        parser: "dkb",
+        status: "draft",
+        count: 4,
+        batchId: null,
+        createdAt: "2026-10-01T10:00:00Z",
+        document: null,
+        originalFilename: "statement.pdf",
+      },
+      {
+        id: "w2",
+        portfolioId: "p1",
+        parser: "pytr",
+        status: "draft",
+        count: 2,
+        batchId: null,
+        createdAt: "2026-10-01T10:00:00Z",
+        document: null,
+        originalFilename: null,
+      },
+      {
+        id: "w3",
+        portfolioId: "p1",
+        parser: "csv",
+        status: "confirmed",
+        count: 2,
+        batchId: null,
+        createdAt: "2026-10-01T10:00:00Z",
+        document: null,
+        originalFilename: "old.csv",
+      },
+    ]);
+    const { close } = renderWorkspace(makeClient({}));
+    expect(await screen.findByRole("heading", { name: T.waiting.title })).toBeInTheDocument();
+    expect(screen.getByText("4 drafts from 1 earlier import")).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: /statement\.pdf/ });
+    expect(link).toHaveAttribute("href", "/transactions/import/w1");
+    fireEvent.click(link);
+    expect(close).toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith("/transactions/import/w1");
+  });
+
+  it("offers Sync now on a working connection and Renew login on an expired one", async () => {
+    api.getTrConnection.mockResolvedValue({
+      status: "expired",
+      portfolioId: "p1",
+      lastSyncAt: "2026-10-01T10:00:00Z",
+      lastError: null,
+      lastReconciliation: null,
+      syncing: false,
+      pairingMethod: null,
+    });
+    api.getIbkrConnection.mockResolvedValue({
+      status: "connected",
+      portfolioId: "p2",
+      flexAccountId: null,
+      lastSyncAt: null,
+      lastError: null,
+      lastReconciliation: null,
+      syncing: false,
+    });
+    renderWorkspace(makeClient({}));
+    const renew = await screen.findByRole("link", { name: T.sync.renew });
+    expect(renew).toHaveAttribute("href", "/accounts/depot/p1#connection");
+    expect(screen.getByText(/^Trade Republic · Login expired · last synced/)).toBeInTheDocument();
+    // Each connection is named by its depot, the broker on the line below.
+    expect(screen.getByText("Main depot")).toBeInTheDocument();
+    expect(screen.getByText(`Interactive Brokers · ${T.sync.neverSynced}`)).toBeInTheDocument();
+    expect(screen.getByText(T.sync.others)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: T.sync.now }));
+    expect(api.syncIbkr).toHaveBeenCalled();
+    expect(screen.getByText(`Interactive Brokers · ${T.sync.syncing}`)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: T.sync.now })).toBeDisabled();
+
+    fireEvent.click(renew);
+    expect(push).toHaveBeenCalledWith("/accounts/depot/p1#connection");
+  });
+});
+
+describe("waitingImports", () => {
+  it("keeps drafts with rows, not sync imports or this queue's own", () => {
+    const base = {
+      portfolioId: null,
+      confidence: null,
+      batchId: null,
+      createdAt: "",
+      document: null,
+      originalFilename: null,
+    };
+    const rows = [
+      { ...base, id: "a", parser: "csv", status: "draft" as const, count: 2 },
+      { ...base, id: "b", parser: "csv", status: "draft" as const, count: 0 },
+      { ...base, id: "c", parser: "ibkr", status: "draft" as const, count: 3 },
+      { ...base, id: "d", parser: "csv", status: "draft" as const, count: 1 },
+    ];
+    expect(waitingImports(rows, new Set(["d"])).map((r) => r.id)).toEqual(["a"]);
+  });
+});

@@ -3,6 +3,9 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ImportFlow } from "@/components/import-flow";
+import { ImportWorkspace } from "@/components/import-flow/import-workspace";
+import type { SidePortfolio } from "@/components/import-flow/import-side";
+import { useAddShell } from "@/components/add-flow/slots";
 import type { ImportTargetPortfolio } from "@/components/import-flow/types";
 import { useImportClient } from "@/lib/use-import-client";
 import { useImportTasks } from "@/components/import-tasks-provider";
@@ -30,6 +33,9 @@ async function takeSharedImage(): Promise<File | null> {
  * Wires the import flow to the real API. Parsing stays inline (the user reviews drafts and
  * picks a portfolio); the final write is handed to the shell-level `ImportTasksProvider`
  * via `onSubmit`, which closes the modal (`onClose`) and tracks status in a toast.
+ *
+ * Inside the "+" overlay it is the import workspace (a file queue that hands off to the review,
+ * STRUCTURE-add §C); anywhere else (onboarding's import dialog) the step-by-step flow.
  */
 export function ImportFlowClient({
   portfolios,
@@ -37,8 +43,10 @@ export function ImportFlowClient({
   onClose,
   entryMode,
   shared,
+  onBusyChange,
 }: {
-  portfolios: ImportTargetPortfolio[];
+  /** In the overlay the depot codes ride along (`depotCode`), so the chips can show them. */
+  portfolios: (ImportTargetPortfolio & Pick<SidePortfolio, "depotCode">)[];
   defaultPortfolioId: string;
   onClose?: () => void;
   /** Opened from the share target. Defaults to the URL's `?shared=1` (onboarding); the "+"
@@ -46,7 +54,10 @@ export function ImportFlowClient({
   shared?: boolean;
   /** See `UseImportFlowProps.entryMode` — selects the dropzone's title/hint copy. */
   entryMode?: "screenshot" | "csv" | "file";
+  /** The overlay's workspace: true while a file is read or drafts are reviewed. */
+  onBusyChange?: (busy: boolean) => void;
 }) {
+  const shell = useAddShell();
   const client = useImportClient();
   const { run } = useImportTasks();
   const searchParams = useSearchParams();
@@ -68,6 +79,20 @@ export function ImportFlowClient({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  if (shell) {
+    return (
+      <ImportWorkspace
+        client={client}
+        portfolios={portfolios}
+        defaultPortfolioId={defaultPortfolioId}
+        initialFile={sharedFile}
+        onSubmit={run}
+        onClose={onClose}
+        onBusyChange={onBusyChange}
+      />
+    );
+  }
 
   return (
     <ImportFlow

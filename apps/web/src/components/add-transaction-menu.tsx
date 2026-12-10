@@ -107,6 +107,8 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
   const [initialTransaction, setInitialTransaction] = useState<AddTransactionInitial>();
   // Arrived through the share target (`?shared=1`): Import picks the shared screenshot up.
   const [fromShare, setFromShare] = useState(false);
+  // Import is reading files or reviewing drafts: Escape and an outside click do not close it.
+  const [importBusy, setImportBusy] = useState(false);
   // Raw rows from the last fetch, so the default can follow the scope on every open.
   const fetchedRef = useRef<{ id: string; accountHolderId?: string | null }[]>([]);
   const plusRef = useRef<HTMLButtonElement>(null);
@@ -448,6 +450,7 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
         defaultPortfolioId={defaultPortfolioId}
         onClose={close}
         shared={fromShare}
+        onBusyChange={setImportBusy}
       />
     ) : (
       <NewEntryTabs
@@ -539,8 +542,9 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
             flow={shown}
             onFlowChange={switchFlow}
             onClose={close}
-            // An import in progress survives a stray Escape or outside click, as before.
-            dismissible={shown !== "import"}
+            // An import in progress (files being read, drafts in review) survives a stray
+            // Escape or outside click; an empty or finished queue closes like the others.
+            dismissible={shown !== "import" || !importBusy}
             onCloseAutoFocus={onCloseAutoFocus}
           >
             {body}

@@ -53,8 +53,19 @@ vi.mock("@/lib/api", () => ({
 
 // Stub the heavy flows: the tests assert which body the overlay mounts and with what.
 vi.mock("@/components/import-flow-client", () => ({
-  ImportFlowClient: ({ shared }: { shared?: boolean }) => (
-    <div data-testid="import-flow" data-shared={String(!!shared)} />
+  ImportFlowClient: ({
+    shared,
+    onBusyChange,
+  }: {
+    shared?: boolean;
+    onBusyChange?: (busy: boolean) => void;
+  }) => (
+    <div data-testid="import-flow" data-shared={String(!!shared)}>
+      {/* Stands in for a file being read. */}
+      <button type="button" onClick={() => onBusyChange?.(true)}>
+        start-reading
+      </button>
+    </div>
   ),
 }));
 const lastEntryTabsProps = { current: null as Record<string, unknown> | null };
@@ -343,8 +354,19 @@ describe("the overlay", () => {
     fireEvent.click(plus());
     fireEvent.keyDown(screen.getByRole("menu"), { key: "i" });
     await screen.findByTestId("import-flow");
+    fireEvent.click(screen.getByRole("button", { name: "start-reading" }));
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(screen.getByRole("dialog", { name: T.title.import })).toBeInTheDocument();
+  });
+
+  it("Escape closes Import while nothing is being read", async () => {
+    renderShell();
+    fireEvent.click(plus());
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "i" });
+    await screen.findByTestId("import-flow");
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(search().has("add")).toBe(false);
   });
 });
 

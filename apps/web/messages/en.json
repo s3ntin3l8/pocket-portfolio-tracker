@@ -1167,6 +1167,93 @@
     "done": "Done"
   },
   "Import": {
+    "workspace": {
+      "dropTitle": "Drop files anywhere here",
+      "dropRelease": "Release to add {count, plural, one {# file} other {# files}}",
+      "pasteHint": "or paste a screenshot with Ctrl+V",
+      "choose": "Choose files",
+      "addMore": "Add more files",
+      "addMoreHint": "Drop them anywhere here, or paste",
+      "sourcesHeading": "Add files from",
+      "takePhoto": "Take photo",
+      "takePhotoLabel": "Take a photo",
+      "photos": "Photos",
+      "photosLabel": "Photo library",
+      "files": "Files",
+      "filesLabel": "Files: PDF or CSV",
+      "acceptedLabel": "What you can add",
+      "accepted": {
+        "screenshots": {
+          "title": "Screenshots",
+          "what": "from any broker app",
+          "example": "e.g. a Stockbit order list · read by the AI model"
+        },
+        "pdfs": {
+          "title": "PDFs",
+          "what": "statements and confirmations",
+          "example": "e.g. a Trade Republic statement, a DKB settlement · a tax certificate goes to Documents"
+        },
+        "csv": {
+          "title": "CSV",
+          "what": "broker exports",
+          "example": "e.g. an Interactive Brokers Flex trades file"
+        }
+      },
+      "parsers": "Read by their own parser: Trade Republic (CSV, PDF) · DKB (CSV, PDF) · Interactive Brokers (CSV) · Coinbase (CSV) · gold installment contracts (Pegadaian, Galeri 24). Anything else is read by the AI model or as generic CSV columns. Up to 25 MB a file.",
+      "listLabel": "Files",
+      "kind": {
+        "image": "Screenshot · read by the AI model",
+        "pdf": "PDF",
+        "csv": "CSV"
+      },
+      "kindBroker": "{kind} · {broker}",
+      "remove": "Remove {file}",
+      "importInto": "Import into",
+      "detected": "detected",
+      "notDetected": "not detected",
+      "status": {
+        "same": "Same file as above, reviewed there",
+        "reading": "Reading…",
+        "found": "{count, plural, one {# transaction found} other {# transactions found}}",
+        "foundAttention": "{count} found · {attention, plural, one {# needs attention} other {# need attention}}",
+        "costBasis": "{count, plural, one {# transfer in needs its cost basis} other {# transfers in need their cost basis}}",
+        "contracts": "{count, plural, one {# installment contract found} other {# installment contracts found}}",
+        "added": "{count, plural, one {# transaction added for review in Activity} other {# transactions added for review in Activity}}",
+        "report": "Saved to Documents · {title}",
+        "duplicate": "Already imported · nothing new",
+        "empty": "No transactions found",
+        "failed": "Couldn't be read"
+      },
+      "importAnyway": "Import anyway",
+      "line": {
+        "files": "{count, plural, one {# file} other {# files}}",
+        "drafts": "{count, plural, one {# draft found} other {# drafts found}}",
+        "reading": "{count} still reading",
+        "duplicates": "{count} already imported"
+      },
+      "note": "Imports never auto-commit: nothing is added until you confirm the drafts.",
+      "review": "Review {count, plural, one {# draft} other {# drafts}}",
+      "waiting": {
+        "title": "Waiting for review",
+        "summary": "{drafts, plural, one {# draft} other {# drafts}} from {imports, plural, one {# earlier import} other {# earlier imports}}",
+        "drafts": "{count, plural, one {# draft} other {# drafts}}"
+      },
+      "sync": {
+        "title": "Broker sync",
+        "synced": "Synced {date}",
+        "neverSynced": "Not synced yet",
+        "expired": "Login expired · last synced {date}",
+        "expiredNever": "Login expired",
+        "error": "The last sync failed",
+        "syncing": "Syncing…",
+        "awaiting": "Waiting for approval in the app",
+        "now": "Sync now",
+        "renew": "Renew login",
+        "open": "Open",
+        "others": "The other depots are filled by import.",
+        "connect": "Connect a broker in Settings"
+      }
+    },
     "title": "Import transactions",
     "subtitle": "Upload a screenshot or CSV — review the draft, then confirm.",
     "reImportAnyway": "Re-import anyway",

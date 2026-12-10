@@ -84,6 +84,49 @@ const PNG_1X1 = Buffer.from(
 const NEW_SETTINGS = new Set(["assistantAttachments"]);
 const FILE_CHOOSER_SCENES = new Set(["assistant-attachment"]);
 
+// The import queue scenes hand "Choose files" two CSVs: one the generic parser reads into two drafts,
+// one it reads nothing from. Parsing them writes draft imports, which every scene discards again
+// before it renders (once per demo, as with the empty depot), so "Waiting for review" never shows them
+// and a second upload is never answered as "already uploaded".
+const QUEUE_FILES = [
+  {
+    name: "orders.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "date,action,assetClass,ticker,name,quantity,unit,price,fees,currency\n" +
+        "2026-10-01,buy,equity,BBCA,Bank Central Asia,100,shares,9500,0,IDR\n" +
+        "2026-10-08,buy,equity,TLKM,Telkom Indonesia,200,shares,2800,0,IDR\n",
+    ),
+  },
+  {
+    name: "notes.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("date,action,assetClass,ticker,name,quantity,unit,price,fees,currency\n"),
+  },
+];
+const QUEUE_SCENES = new Set(["add-import-queue", "add-import-queue-phone"]);
+const queueDraftsRemoved = new Map();
+
+function removeQueueDrafts(page, origin, key) {
+  if (!queueDraftsRemoved.has(key)) {
+    const removal = (async () => {
+      const res = await page.request.fetch(`${origin}/api/backend/imports`);
+      if (!res.ok()) throw new Error(`GET /imports failed with HTTP ${res.status()}`);
+      const names = new Set(QUEUE_FILES.map((f) => f.name));
+      for (const imp of await res.json()) {
+        if (imp.status !== "draft" || !names.has(imp.originalFilename)) continue;
+        const del = await page.request.fetch(`${origin}/api/backend/imports/${imp.id}/discard`, {
+          method: "POST",
+        });
+        if (!del.ok()) throw new Error(`discarding an import failed with HTTP ${del.status()}`);
+      }
+    })();
+    removal.catch(() => queueDraftsRemoved.delete(key));
+    queueDraftsRemoved.set(key, removal);
+  }
+  return queueDraftsRemoved.get(key);
+}
+
 // The one question of the saved-chats scene, answered by the demo's scripted chat provider
 // (services/api/src/services/chat/demo-stub.ts). Stored under the frozen DEMO_NOW clock.
 const SAVED_CHAT_QUESTION = "How is my portfolio doing?";
@@ -166,6 +209,13 @@ export async function beforeScene({ context, page, scene, cfg, host }) {
     await context.addCookies([{ name: "pf", value: empty.id, url: origin, sameSite: "Lax" }]);
   } else {
     await removeEmptyDepot(page, origin, `${cookie.value}${origin}`);
+  }
+
+  // Before every scene, the queue scenes' own included: each starts from no queue drafts.
+  await removeQueueDrafts(page, origin, `${cookie.value}${origin}`);
+  if (QUEUE_SCENES.has(scene.name)) {
+    queueDraftsRemoved.delete(`${cookie.value}${origin}`);
+    page.on("filechooser", (chooser) => chooser.setFiles(QUEUE_FILES));
   }
 
   if (FILE_CHOOSER_SCENES.has(scene.name)) {

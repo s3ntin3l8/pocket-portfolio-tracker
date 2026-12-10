@@ -15,6 +15,7 @@ import {
   type MaterializeUnit,
   type ImportTask,
   type ImportTargetPortfolio,
+  type ImportResult,
   type Step,
   type PortfolioByImportMap,
   type SkippedFile,
@@ -75,6 +76,10 @@ export interface UseImportFlowReturn {
   isMultiGroup: boolean;
   reviewGroups: ReviewGroup[] | undefined;
   handleFiles: (files: File[], force?: boolean) => Promise<void>;
+  loadOutcomes: (
+    outcomes: Extract<ParseOutcome, { status: "ok" }>[],
+    portfolioFor: (result: ImportResult) => string,
+  ) => void;
   onPick: (e: React.ChangeEvent<HTMLInputElement>) => void;
   handleSaveReport: () => Promise<void>;
   updateContract: (index: number, patch: Partial<ImportContract>) => void;
@@ -296,52 +301,23 @@ export function useImportFlow({
 
     const outcomes = await mapPool(files, IMPORT_CONCURRENCY, parseOne);
 
-    const mergedDrafts: ReviewDraft[] = [];
-    const newGroups: GroupMap = new Map();
-    const newIssueMap: IssueMap = new Map();
-    const newSkipped: SkippedFile[] = [];
-    const newSavedReports: { file: string; title: string }[] = [];
-    const newPortfolioByImport: PortfolioByImportMap = new Map();
-    const newMatchedImports = new Set<string>();
-    let materializedTotal = 0;
-    let pickedContractImportId = "";
-    let pickedContracts: ImportContract[] = [];
-
-    for (const o of outcomes) {
-      if (o.status === "materialized") {
-        materializedTotal += o.count;
-        continue;
-      }
-      if (o.status === "report") {
-        newSavedReports.push({ file: o.file, title: o.title });
-        continue;
-      }
-      if (o.status === "skipped") {
-        newSkipped.push(o.skip);
-        continue;
-      }
-      const { importId: iid, filename, result } = o;
-      newGroups.set(iid, filename);
-      newIssueMap.set(iid, result.errors);
-      newPortfolioByImport.set(iid, result.suggestedPortfolioId ?? defaultPid);
-      if (result.matchedPortfolioId) newMatchedImports.add(iid);
-      for (let j = 0; j < result.drafts.length; j++) {
-        mergedDrafts.push(withUid(result.drafts[j]!, iid, j));
-      }
-      if ((result.contracts ?? []).length > 0 && !pickedContractImportId) {
-        pickedContractImportId = iid;
-        pickedContracts = result.contracts ?? [];
-      }
-    }
+    const materializedTotal = outcomes.reduce(
+      (n, o) => (o.status === "materialized" ? n + o.count : n),
+      0,
+    );
+    const newSkipped = outcomes.flatMap((o) => (o.status === "skipped" ? [o.skip] : []));
+    const newSavedReports = outcomes.flatMap((o) =>
+      o.status === "report" ? [{ file: o.file, title: o.title }] : [],
+    );
+    const ok = outcomes.filter((o) => o.status === "ok");
+    const hasReviewable = ok.some(
+      (o) => o.result.drafts.length > 0 || (o.result.contracts ?? []).length > 0,
+    );
 
     setSkipped(newSkipped);
     setSavedReports(newSavedReports);
 
-    if (
-      mergedDrafts.length === 0 &&
-      pickedContracts.length === 0 &&
-      (materializedTotal > 0 || newSavedReports.length > 0)
-    ) {
+    if (!hasReviewable && (materializedTotal > 0 || newSavedReports.length > 0)) {
       if (materializedTotal > 0) notifyMaterializedFn(materializedTotal);
       if (newSavedReports.length > 0) {
         router.refresh();
@@ -351,7 +327,7 @@ export function useImportFlow({
       return;
     }
 
-    if (mergedDrafts.length === 0 && pickedContracts.length === 0) {
+    if (!hasReviewable) {
       if (newSkipped.length === 1) {
         const s = newSkipped[0]!;
         setError(
@@ -366,14 +342,49 @@ export function useImportFlow({
       return;
     }
 
-    if (pickedContracts.length > 0) {
-      setContracts(pickedContracts);
+    loadOutcomes(ok, (r) => r.suggestedPortfolioId ?? defaultPid);
+  }
+
+  /**
+   * Show the review for parsed files: each `ok` outcome is one import (a file), merged into
+   * one review. `portfolioFor` picks each import's target depot. The import workspace in the
+   * "+" overlay parses files itself and hands its batch over through this.
+   */
+  function loadOutcomes(
+    outcomes: Extract<ParseOutcome, { status: "ok" }>[],
+    portfolioFor: (result: ImportResult) => string,
+  ) {
+    const mergedDrafts: ReviewDraft[] = [];
+    const newGroups: GroupMap = new Map();
+    const newIssueMap: IssueMap = new Map();
+    const newPortfolioByImport: PortfolioByImportMap = new Map();
+    const newMatchedImports = new Set<string>();
+    let pickedContracts: ImportContract[] = [];
+
+    for (const { importId: iid, filename, result } of outcomes) {
+      newGroups.set(iid, filename);
+      newIssueMap.set(iid, result.errors);
+      newPortfolioByImport.set(iid, portfolioFor(result));
+      if (result.matchedPortfolioId) newMatchedImports.add(iid);
+      for (let j = 0; j < result.drafts.length; j++) {
+        mergedDrafts.push(withUid(result.drafts[j]!, iid, j));
+      }
+      if ((result.contracts ?? []).length > 0 && pickedContracts.length === 0) {
+        pickedContracts = result.contracts ?? [];
+      }
     }
+
+    setError(null);
+    setContracts(pickedContracts);
     setDrafts(mergedDrafts);
     setGroups(newGroups);
     setIssueMap(newIssueMap);
     setPortfolioByImport(newPortfolioByImport);
     setMatchedImports(newMatchedImports);
+    // One file keeps its own account-mismatch warning, as the single-file path does.
+    setAccountMismatch(
+      outcomes.length === 1 ? (outcomes[0]!.result.accountMismatch ?? null) : null,
+    );
     const firstId = newGroups.keys().next().value ?? "";
     setImportId(firstId);
     setStep("review");
@@ -521,6 +532,7 @@ export function useImportFlow({
     isMultiGroup,
     reviewGroups,
     handleFiles,
+    loadOutcomes,
     onPick,
     handleSaveReport,
     updateContract,
