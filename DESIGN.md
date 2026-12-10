@@ -525,7 +525,9 @@ An alert on a pill is an icon plus words in its accessible name.
   show their own picker.
 - **On/off switch:** a small track (ink when on) that is always named by its label. The drawn
   track stays 20×36px; the `Switch` primitive itself carries a 44×44px target (`touch-target`),
-  and `ToggleRow` is at least 44px tall so that target stays inside its row.
+  and `ToggleRow` is at least 44px tall so that target stays inside its row. On touch screens the
+  button is itself 44×44px, with negative margins so it still takes up 36×20px. In forced colors
+  the track keeps an outline and the thumb takes system colours.
 - **Field:** a pill on the surface with an inset `line-strong` outline, 16px text on phones (no
   zoom on focus); invalid is a 2px loss-red inset outline with the error text under the field.
 - All switches, pickers, search fields and buttons share the 44px control height: their pointer

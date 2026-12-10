@@ -24,10 +24,9 @@ export function ToggleRow({
         {hint && <p className="text-body-sm text-muted-foreground">{hint}</p>}
       </div>
       {/* Named by its label through `htmlFor`; `aria-labelledby` makes that explicit for tools
-          that only read ARIA. A 44px box on touch screens; it draws the same 20px track. */}
+          that only read ARIA. */}
       <Switch
         id={id}
-        className="pointer-coarse:h-hit"
         aria-labelledby={id ? `${id}-label` : undefined}
         checked={checked}
         onCheckedChange={onCheckedChange}

@@ -283,7 +283,8 @@ export function SavingsReport({
                       onCheckedChange={setOn}
                       data-testid="projection-switch"
                       aria-label={t("showProjection")}
-                      className="focus-visible:outline-none"
+                      // The pill draws the focus ring, so neither the button nor its track does.
+                      className="focus-visible:outline-none [&_[data-slot=switch-track]]:outline-none!"
                     />
                     {t("showProjection")}
                   </label>

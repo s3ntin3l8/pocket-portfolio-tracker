@@ -51,13 +51,33 @@ describe("Switch", () => {
     expect(sw).toHaveClass("touch-target", "relative", "h-5", "w-9");
   });
 
-  it("draws its track as a centred 20px layer, so the box may grow on touch screens", () => {
-    render(<Switch aria-label="On" className="pointer-coarse:h-hit" />);
+  // The size itself is measured in e2e/switches.spec.ts (jsdom has no layout) (#1503).
+  it("is a 44px box on touch screens that keeps its 36x20 footprint and drawing", () => {
+    render(<Switch aria-label="On" />);
     const sw = screen.getByRole("switch", { name: "On" });
-    expect(sw).toHaveClass("pointer-coarse:h-hit", "h-5");
+    expect(sw).toHaveClass(
+      "pointer-coarse:size-hit",
+      "pointer-coarse:-mx-1",
+      "pointer-coarse:-my-3",
+      "pointer-coarse:px-1.5",
+    );
     const track = sw.querySelector('[data-slot="switch-track"]');
-    expect(track).toHaveClass("h-5", "top-1/2", "-translate-y-1/2");
+    expect(track).toHaveClass("h-5", "top-1/2", "-translate-y-1/2", "pointer-coarse:inset-x-1");
     expect(track).toHaveAttribute("aria-hidden");
+  });
+
+  it("outlines its track and thumb in forced colours", () => {
+    render(<Switch aria-label="On" />);
+    const sw = screen.getByRole("switch", { name: "On" });
+    expect(sw.querySelector('[data-slot="switch-track"]')).toHaveClass(
+      "border",
+      "border-transparent",
+      "forced-colors:group-data-[state=checked]/switch:bg-[Highlight]",
+    );
+    expect(sw.querySelector('[data-slot="switch-thumb"]')).toHaveClass(
+      "forced-colors:bg-[CanvasText]",
+      "forced-colors:data-[state=checked]:bg-[HighlightText]",
+    );
   });
 
   it("keeps the hit area when a call site passes its own classes", () => {
@@ -67,9 +87,11 @@ describe("Switch", () => {
 });
 
 describe("ToggleRow", () => {
-  it("gives its switch a 44px box on touch screens", () => {
+  it("names its switch by the row's label", () => {
     wrap(<ToggleRow id="t" label="Count cash" checked={false} onCheckedChange={() => {}} />);
-    expect(screen.getByRole("switch", { name: "Count cash" })).toHaveClass("pointer-coarse:h-hit");
+    expect(screen.getByRole("switch", { name: "Count cash" })).toHaveClass(
+      "pointer-coarse:size-hit",
+    );
   });
 
   it("is at least 44px tall, so the switch's hit area stays inside its row", () => {
