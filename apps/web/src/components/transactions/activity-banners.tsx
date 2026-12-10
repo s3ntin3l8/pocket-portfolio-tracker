@@ -1,4 +1,5 @@
 import { InfoTip } from "@/components/ui/tooltip";
+import { Button } from "@/components/ui/button";
 import { AlertTriangle, X } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 
@@ -30,15 +31,35 @@ export function ReconciliationBanner({
   onDismiss?: () => void;
 }) {
   return (
-    <div className="flex items-center gap-3 rounded-lg border border-warning/40 bg-card px-4 py-3.5 shadow-hairline">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-warning/15 text-warn-strong">
-        <AlertTriangle className="size-4.5" />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-bold">{title}</p>
+    <div className="rounded-box bg-card py-2 pl-4 pr-2 shadow-[inset_0_0_0_1px_var(--line-strong)]">
+      <div className="flex min-h-hit items-center gap-3">
+        <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+          <p className="text-body-sm font-medium">{title}</p>
+          <span className="shrink-0 rounded-pill px-2 text-micro font-semibold uppercase tracking-label text-muted-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]">
+            {tag}
+          </span>
+        </div>
+        {onDismiss && (
+          <InfoTip label={dismissLabel ?? title}>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              onClick={onDismiss}
+              aria-label={dismissLabel ?? title}
+              className="shrink-0 text-muted-foreground hover:text-foreground"
+            >
+              <X className="size-4" />
+            </Button>
+          </InfoTip>
+        )}
+      </div>
+      {/* Indented under the title: the icon's 16px plus the 12px gap. */}
+      <div className="pb-1.5 pl-7 pr-2">
         {[{ key: "main", detail, action }, ...(rows ?? [])].map((r, i) => (
           <div key={r.key} className={i === 0 ? undefined : "mt-2"}>
-            <p className="text-xs text-muted-foreground">{r.detail}</p>
+            <p className="text-body-sm text-muted-foreground">{r.detail}</p>
             {r.action && (
               <Link
                 href={r.action.href}
@@ -50,21 +71,6 @@ export function ReconciliationBanner({
           </div>
         ))}
       </div>
-      <span className="shrink-0 rounded-md bg-warning/15 px-2 py-1 text-micro font-bold uppercase tracking-wide text-warn-strong">
-        {tag}
-      </span>
-      {onDismiss && (
-        <InfoTip label={dismissLabel ?? title}>
-          <button
-            type="button"
-            onClick={onDismiss}
-            aria-label={dismissLabel ?? title}
-            className="flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground/50 hover:text-muted-foreground"
-          >
-            <X className="size-4" />
-          </button>
-        </InfoTip>
-      )}
     </div>
   );
 }
