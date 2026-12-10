@@ -736,6 +736,13 @@
       "when": 1795017965416,
       "tag": "0104_sticky_namora",
       "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1796887913214,
+      "tag": "0105_aromatic_skin",
+      "breakpoints": true
     }
   ]
 }

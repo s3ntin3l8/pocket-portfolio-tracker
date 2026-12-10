@@ -37,7 +37,7 @@ date (UTC), the tax regime and cost-basis convention, and the portfolios (name, 
 | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `status`       | `{ provider, local }`                                                                                                                                                               |
 | `tool_call`    | `{ id, name, input }`                                                                                                                                                               |
-| `tool_result`  | `{ id, name, ok }`                                                                                                                                                                  |
+| `tool_result`  | `{ id, name, ok, draft? }` — `draft` only after a successful `propose_transactions`, see [Draft card](#draft-card)                                                                  |
 | `thinking`     | `{ text }` — a short progress note the model wrote about what it is doing (Claude only, see below); shown while waiting, never part of the answer                                   |
 | `delta`        | `{ text }` — a text fragment of the turn being generated                                                                                                                            |
 | `message`      | `{ text }` — the turn's complete text; ends the turn                                                                                                                                |
@@ -59,6 +59,49 @@ treated as failed (`provider_unreachable`).
 
 Within a turn, all `tool_call` events come first (in call order), then the `tool_result` events in the same order;
 pair them by `id`. A tool that throws gets a failed `tool_result` (`tool_failed`), never a missing one.
+
+### Draft card
+
+After a successful `propose_transactions` call its `tool_result` also carries `draft`, so the client can show the
+proposal as a card next to the answer (typed as `AssistantDraftSummary` in `@portfolio/schema`, zod
+`assistantToolResultEventSchema`):
+
+```jsonc
+{
+  "id": "t1", "name": "propose_transactions", "ok": true,
+  "draft": {
+    "importId": "<uuid>",
+    "status": "draft",               // draft | confirmed | discarded — where the import stands now
+    "portfolioId": "<uuid>" | null,  // the import's depot, else your only depot; null = picked in review
+    "draftCount": 2,                 // all drafts in the import
+    "likelyDuplicates": 0,           // drafts flagged as a likely duplicate of a recorded transaction
+    "reviewPath": "/transactions/import/<uuid>",
+    "items": [                       // the first 10 drafts, in import order
+      {
+        "type": "buy",
+        "instrumentId": "<uuid>" | null, // an existing instrument matched by ISIN, then WKN
+        "symbol": "ABC" | null,          // the match's symbol, else the ticker the draft names
+        "name": "…" | null,              // the match's name, else the draft's own (scrubbed, ≤ 120 chars)
+        "isin": "…" | null,
+        "quantity": "3", "price": "101.25", "fees": "1.5",
+        "tax": null, "total": "305.25",  // null when the draft states none, never "0"
+        "currency": "EUR",               // every amount of the item is in this currency
+        "date": "2026-03-04",
+        "likelyDuplicate": false
+      }
+    ]
+  }
+}
+```
+
+- **Built from the stored import**, owner-scoped, not from the model's words, so it shows exactly what the review screen
+  will. Money is the stored decimal strings, never recomputed. The draft's free-text `description` is left out, and
+  nothing of an attachment (its name or bytes) is in it.
+- **Read-only lookup:** instruments are only matched; nothing is created, healed or fetched (that happens on confirm).
+- **Nothing new for a read-scoped credential:** `propose_transactions` is offered to write-scoped credentials only, so
+  a read-only token never gets a card; and every field is one `GET /imports/:importId` already returns to its owner.
+- A failed call (`ok: false`), any other tool, and a summary that can't be read leave the event as `{ id, name, ok }`.
+  What the model receives is unchanged.
 
 Error codes: `provider_error` (+ `status`), `provider_unreachable`, `provider_bad_response`, `provider_not_configured`, `refused`, `truncated`,
 `too_many_tool_rounds`, `chat_failed`. Before the stream starts: `400 invalid_request`, `401`, `429`,
@@ -131,7 +174,8 @@ turn is appended to a stored conversation so it can be reopened on any device (*
 
 - **What is stored: text only** — the user's message and the assistant's final answer. Tool calls, tool results and
   provider state are never stored (they can hold derived portfolio figures), and nothing is stored for a turn that
-  failed, was stopped or produced no text. Message text is never written to the logs.
+  failed, was stopped or produced no text. Message text is never written to the logs. The one addition is a pointer:
+  the ids of the draft imports the turn proposed (`assistant_messages.draft_import_ids`), never their contents.
 - **Who:** per user, scoped to the owner; a **read-only token never stores** (storing is a write), even if you opted
   in. The prompt is still built from the history the client sends — the server never replays stored text on its own,
   so the redaction rules are unchanged.
@@ -143,6 +187,12 @@ turn is appended to a stored conversation so it can be reopened on any device (*
 - `GET /assistant/conversations` lists `{ id, title, scope, updatedAt, messageCount }`;
   `GET /assistant/conversations/:id` returns the messages. An unknown or foreign `conversationId` on a chat request
   just starts a new conversation (the `conversation` event carries the id to use next).
+- **Draft cards on replay:** an assistant message whose turn proposed drafts carries `drafts: [...]`, one per
+  proposal in call order, each rebuilt from the import as it is _now_ by the same code as the live
+  [draft card](#draft-card): `status` says whether it is still a `draft` or was `confirmed` / `discarded` since, and
+  an import that no longer exists (a discarded import that was cleared) comes back as `{ importId, status: "deleted" }`.
+  Messages without drafts are just `{ role, content }`. The client needs no extra request; `GET /imports/:importId`
+  (404 `import_not_found` once cleared) gives the full drafts if it wants more than the summary.
 
 ## Attachments (opt-in)
 
