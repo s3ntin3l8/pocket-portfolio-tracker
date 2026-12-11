@@ -134,13 +134,26 @@ for (const locale of LOCALES) {
   });
 }
 
+/**
+ * Open the top bar's More menu. Its trigger toggles, so it is clicked only while the menu is not
+ * open, and only an open menu counts (`closed` while it plays its exit): see `e2e/add-menu.ts`.
+ */
+async function openMore(page: Page) {
+  const more = page.getByRole("navigation", { name: NAV_NAME.en }).getByRole("button", {
+    name: MORE.en,
+  });
+  const signOut = page
+    .locator('[role="menu"][data-state="open"]')
+    .getByRole("menuitem", { name: SIGN_OUT.en });
+  await expect(async () => {
+    if (!(await signOut.isVisible())) await more.click({ timeout: 2_000 });
+    await expect(signOut).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+}
+
 test("sign-out is reachable from the top bar's More menu", async ({ page }) => {
   await gotoHoldings(page, "en", 1440);
-  const nav = page.getByRole("navigation", { name: NAV_NAME.en });
-  await expect(async () => {
-    await nav.getByRole("button", { name: MORE.en }).click();
-    await expect(page.getByRole("menuitem", { name: SIGN_OUT.en })).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  await openMore(page);
 });
 
 test("the phone Settings tab opens Settings, which ends with sign-out", async ({ page }) => {
@@ -221,11 +234,7 @@ test("top bar stays one row with the assistant docked beside the page", async ({
 
 /** The destination names "More" lists right now (opens it, reads it, closes it). */
 async function moreDestinations(page: Page): Promise<string[]> {
-  const nav = page.getByRole("navigation", { name: NAV_NAME.en });
-  await expect(async () => {
-    await nav.getByRole("button", { name: MORE.en }).click();
-    await expect(page.getByRole("menuitem", { name: SIGN_OUT.en })).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 20_000 });
+  await openMore(page);
   const names = await page
     .getByRole("menu")
     .locator('a[role="menuitem"]:not([target])')

@@ -51,7 +51,8 @@ test("a received payment opens from the timeline with its breakdown; × leaves a
   // Retried until hydration has attached the row's handler (a click before it is swallowed on a
   // slow dev server), clicking only while the payment is not open: its overlay covers the row.
   await expect(async () => {
-    if (!/[?&]pay=/.test(page.url())) await received.first().click({ timeout: 2_000 });
+    if (!(await page.getByRole("dialog").isVisible()))
+      await received.first().click({ timeout: 2_000 });
     await expect(page).toHaveURL(/[?&]pay=(?!c-)/, { timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
   const dialog = page.getByRole("dialog");
