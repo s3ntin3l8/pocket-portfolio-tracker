@@ -43,4 +43,6 @@ jobs:
       base-cache: true
       pages: true
       node-version: "26"
-      timeout-minutes: 45
+      # One side takes about 40 minutes since the redesign (604 shots), and a run without a cached base renders
+      # two (about 80). A lower limit cancels every main run before it files the base cache, so no run ever gets one (#1539).
+      timeout-minutes: 100
