@@ -68,7 +68,7 @@ export default function AssistantHost({
   // The composer's files are cleared on send; a refused turn gives them (and the text) back.
   const refused = useRef<(files: AssistantAttachment[], text: string) => void>(undefined);
   const chat = useAssistantChat(client, getScope, (files, text) => refused.current?.(files, text));
-  // Files the next request still carries count against the API's cap of 3 per conversation.
+  // Files the next request still carries (a failed turn's) count against the API's cap per request.
   const attachments = useComposerAttachments(status?.attachments, chat.sentFiles);
   const restoreFiles = attachments.restore;
   const clearAttachments = attachments.clear;

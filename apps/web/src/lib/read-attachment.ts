@@ -5,6 +5,8 @@ import {
   type AssistantAttachmentCapability,
 } from "@portfolio/api-client";
 
+import { downscaleImage } from "@/lib/downscale-image";
+
 /** A file picked for the composer: the payload to send plus its size for the chip. */
 export interface PendingAttachment extends AssistantAttachment {
   /** Bytes, for display. */
@@ -26,14 +28,19 @@ export function acceptedAttachmentTypes(
   return [...(images ? IMAGE_TYPES : []), "application/pdf"];
 }
 
-/** Read a picked file as base64, refusing a type or size the API would refuse anyway. */
+/**
+ * Read a picked file as base64, refusing a type or size the API would refuse anyway. A picture
+ * larger than the model reads is scaled down first, so the size limit applies to what is sent.
+ */
 export async function readAttachment(
-  file: File,
+  picked: File,
   accepted: readonly string[] = ASSISTANT_ATTACHMENT_TYPES,
+  downscale: (file: File) => Promise<File> = downscaleImage,
 ): Promise<
   { ok: true; attachment: PendingAttachment } | { ok: false; problem: AttachmentProblem }
 > {
-  if (!accepted.includes(file.type)) return { ok: false, problem: "type" };
+  if (!accepted.includes(picked.type)) return { ok: false, problem: "type" };
+  const file = await downscale(picked);
   if (file.size > ASSISTANT_MAX_ATTACHMENT_BYTES) return { ok: false, problem: "size" };
   try {
     const dataUrl = await new Promise<string>((resolve, reject) => {

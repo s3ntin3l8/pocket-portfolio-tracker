@@ -3716,7 +3716,8 @@
       "type": "Hanya berkas PNG, JPEG, WebP, atau PDF yang bisa dilampirkan.",
       "size": "Berkas itu lebih dari 5 MB.",
       "read": "Berkas itu tidak dapat dibaca.",
-      "count": "Maksimal 3 berkas per percakapan."
+      "count": "Maksimal 10 berkas per pesan.",
+      "total": "Ukuran semua berkas melebihi 18 MB."
     },
     "expand": "Perlebar asisten",
     "collapse": "Persempit asisten",

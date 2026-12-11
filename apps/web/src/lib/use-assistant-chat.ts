@@ -36,9 +36,10 @@ const newId = () => `t${++nextId}`;
  * proxy to the API, which stops the model call. Turns are kept in a ref so a send always sees
  * the latest history regardless of render timing.
  *
- * Attached documents (opt-in) are held in memory per user turn and resent with later turns, so a
- * follow-up still sees the document. They are dropped by `reset` and a reload, and are never put
- * in the turn list, the URL or any storage; a reopened conversation only knows the file names.
+ * Attached documents (opt-in) are sent once, with the turn they were attached to: they are held
+ * in memory until that turn is answered, and later turns carry the file names instead. They are
+ * dropped by `reset` and a reload, and are never put in the turn list, the URL or any storage; a
+ * reopened conversation only knows the file names.
  */
 export function useAssistantChat(
   client: ChatClient,
@@ -51,7 +52,10 @@ export function useAssistantChat(
     refusedRef.current = onRefused;
   }, [onRefused]);
   const turnsRef = useRef<ChatTurn[]>([]);
-  /** The bytes of attached documents by user turn id. Memory only: never persisted. */
+  /**
+   * The bytes of attached documents by user turn id, until that turn has been answered: a file
+   * is sent once. Memory only: never persisted.
+   */
   const filesRef = useRef<Map<string, AssistantAttachment[]>>(new Map());
   const abortRef = useRef<AbortController | null>(null);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
@@ -67,7 +71,7 @@ export function useAssistantChat(
     setConversationFull(full);
   }, []);
 
-  /** Files the next request still carries (turns outside its 20-message window are not resent). */
+  /** Files the next request still carries: those of a turn that was sent but not answered. */
   const [sentFiles, setSentFiles] = useState(0);
 
   const commit = useCallback((next: ChatTurn[]) => {
@@ -156,6 +160,11 @@ export function useAssistantChat(
           // A stream that ends without `done` or an error was cut off; one that ends with
           // nothing to show would otherwise leave an empty bubble.
           if (current() && !ac.signal.aborted) {
+            // Answered: the model has read every file this request carried (this turn's, and
+            // those of an earlier turn that failed), so later turns name them instead of
+            // resending them. A turn that fails keeps its files for the retry.
+            const last = turnsRef.current.at(-1);
+            if (sawDone && last && !last.error && last.content) filesRef.current.clear();
             patchLast((t) =>
               t.error
                 ? t

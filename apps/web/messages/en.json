@@ -3716,7 +3716,8 @@
       "type": "Only PNG, JPEG, WebP or PDF files can be attached.",
       "size": "That file is larger than 5 MB.",
       "read": "That file couldn't be read.",
-      "count": "At most 3 files per conversation."
+      "count": "At most 10 files per message.",
+      "total": "Together the files are larger than 18 MB."
     },
     "expand": "Widen the assistant",
     "collapse": "Narrow the assistant",

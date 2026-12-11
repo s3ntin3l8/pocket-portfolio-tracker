@@ -230,11 +230,24 @@ describe("opted in and write-scoped", () => {
     expect(requests).toHaveLength(0);
   });
 
-  it("enforces the limits: at most 3 files, and a file over the size cap", async () => {
-    const four = await chat(owner, ask([file(), file(), file(), file()]));
-    expect(four.statusCode).toBe(400);
-    expect(four.json().error).toBe("invalid_request");
-    expect((await chat(owner, ask([file(), file(), file()]))).statusCode).toBe(200);
+  it("enforces the limits: at most 10 files, a file over the size cap, and the combined cap", async () => {
+    const files = (n: number) => Array.from({ length: n }, () => file());
+    const eleven = await chat(owner, ask(files(11)));
+    expect(eleven.statusCode).toBe(400);
+    expect(eleven.json().error).toBe("invalid_request");
+    expect((await chat(owner, ask(files(10)))).statusCode).toBe(200);
+
+    // Each file is under its own cap, but five pass the combined one (18 MB) while still
+    // fitting the route's body limit, so the refusal is the schema's and not a 413.
+    const large = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.alloc(Math.floor(3.7 * 1024 * 1024)),
+    ]).toString("base64");
+    const heavy = (n: number) => Array.from({ length: n }, () => file({ data: large }));
+    const together = await chat(owner, ask(heavy(5)));
+    expect(together.statusCode).toBe(400);
+    expect(together.json().error).toBe("invalid_request");
+    expect((await chat(owner, ask(heavy(4)))).statusCode).toBe(200);
 
     const huge = Buffer.concat([
       Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),

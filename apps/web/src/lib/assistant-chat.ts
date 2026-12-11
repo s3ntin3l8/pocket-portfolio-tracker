@@ -103,11 +103,23 @@ export function splitAttachmentMarkers(content: string): {
   };
 }
 
+/** A user turn's text followed by a `📎 name` line per file, cut so the whole fits a message. */
+function withAttachmentMarkers(content: string, names: string[]): string {
+  const markers = names
+    .map((name) => `\n📎 ${name}`)
+    .join("")
+    .slice(0, MAX_MESSAGE_CHARS / 2);
+  return content.slice(0, MAX_MESSAGE_CHARS - markers.length) + markers;
+}
+
 /**
- * The conversation as the API wants it: text, plus the files still held in memory for a turn
- * (resent so a follow-up still sees the document), the last {@link MAX_HISTORY_MESSAGES},
- * starting with a user message. Tool context is not replayed. Turns that produced no text
- * (a failed or stopped answer) are left out so they don't poison the next request.
+ * The conversation as the API wants it: text, the last {@link MAX_HISTORY_MESSAGES}, starting
+ * with a user message. A file goes out once, with the turn it was attached to: `files` holds
+ * the bytes of turns that have not been answered yet (the one being sent, or one that failed).
+ * A turn whose files were already read carries their names as `📎` lines instead, so the model
+ * knows a document was there without being sent (and billed for) it again. Tool context is not
+ * replayed. Turns that produced no text (a failed or stopped answer) are left out so they don't
+ * poison the next request.
  */
 export function toRequestMessages(
   turns: ChatTurn[],
@@ -117,9 +129,12 @@ export function toRequestMessages(
     .filter((t) => !t.pending && t.content.trim().length > 0)
     .map((t) => {
       const attached = t.role === "user" ? files.get(t.id) : undefined;
+      const names = t.role === "user" && !attached?.length ? t.attachments?.map((a) => a.name) : [];
       return {
         role: t.role,
-        content: t.content.slice(0, MAX_MESSAGE_CHARS),
+        content: names?.length
+          ? withAttachmentMarkers(t.content, names)
+          : t.content.slice(0, MAX_MESSAGE_CHARS),
         ...(attached?.length ? { attachments: attached } : {}),
       };
     });

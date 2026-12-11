@@ -41,8 +41,11 @@ export const ASSISTANT_ATTACHMENT_TYPES = [
   "image/webp",
   "application/pdf",
 ] as const;
-export const ASSISTANT_MAX_ATTACHMENTS = 3;
+/** Per message: a file is sent once, with the message it was attached to. */
+export const ASSISTANT_MAX_ATTACHMENTS = 10;
 export const ASSISTANT_MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+/** All files of one message together. */
+export const ASSISTANT_MAX_ATTACHMENTS_TOTAL_BYTES = 18 * 1024 * 1024;
 
 /** A document on a user turn. `data` is base64. Sent with the request, never stored server-side. */
 export interface AssistantAttachment {

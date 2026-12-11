@@ -25,6 +25,7 @@ import {
 } from "@/components/settings-sections/assistant-attachments-toggle";
 import { useAssistantChat } from "@/lib/use-assistant-chat";
 import { acceptedAttachmentTypes, readAttachment } from "@/lib/read-attachment";
+import { downscaleImage, fitWithin } from "@/lib/downscale-image";
 
 const A = messages.Assistant;
 const S = messages.Settings;
@@ -226,7 +227,7 @@ describe("attaching and sending", () => {
     await screen.findByText("Drafted.");
   });
 
-  it("resends the document with a follow-up, and drops it on New chat", async () => {
+  it("sends the document once: a follow-up names it instead, and New chat drops it", async () => {
     render(<Shell />);
     await openPanel();
     pick(png());
@@ -236,7 +237,8 @@ describe("attaching and sending", () => {
 
     ask("What was the price?");
     await waitFor(() => expect(sent).toHaveLength(2));
-    expect(sent[1]!.messages[0]!.attachments).toHaveLength(1);
+    // The answered turn's file is not sent (or billed) again: its name stands in for it.
+    expect(sent[1]!.messages[0]).toEqual({ role: "user", content: "Record this\n📎 stmt.png" });
     expect(sent[1]!.messages.at(-1)!.attachments).toBeUndefined();
 
     fireEvent.click(screen.getByRole("button", { name: A.newChat }));
@@ -269,7 +271,7 @@ describe("attaching and sending", () => {
     expect(sent[1]!.messages.at(-1)!.attachments).toHaveLength(1);
   });
 
-  it("refuses a wrong type, an oversize file, and more than 3 files", async () => {
+  it("refuses a wrong type, an oversize file, and more than 10 files", async () => {
     render(<Shell />);
     await openPanel();
 
@@ -281,10 +283,26 @@ describe("attaching and sending", () => {
     pick(big);
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(A.attachErrors.size));
 
-    pick(png("1.png"), png("2.png"), png("3.png"), png("4.png"));
+    pick(...Array.from({ length: 11 }, (_, i) => png(`${i + 1}.png`)));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(A.attachErrors.count));
-    expect(screen.getAllByRole("button", { name: /^Remove / })).toHaveLength(3);
+    expect(screen.getAllByRole("button", { name: /^Remove / })).toHaveLength(10);
     expect(screen.getByRole("button", { name: A.attach })).toBeDisabled();
+  });
+
+  it("refuses a file that takes the message past the combined size", async () => {
+    render(<Shell />);
+    await openPanel();
+    const sized = (name: string, mb: number) => {
+      const f = png(name);
+      Object.defineProperty(f, "size", { value: mb * 1024 * 1024 });
+      return f;
+    };
+    pick(sized("a.png", 4), sized("b.png", 4), sized("c.png", 4), sized("d.png", 4));
+    await screen.findByText("d.png");
+    expect(screen.queryByRole("alert")).toBeNull();
+    pick(sized("e.png", 4));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(A.attachErrors.total));
+    expect(screen.getAllByRole("button", { name: /^Remove / })).toHaveLength(4);
   });
 });
 
@@ -325,20 +343,34 @@ describe("a conversation reopened from History", () => {
   });
 });
 
-describe("the per-conversation file count", () => {
-  it("counts only files the next request still carries (older turns fall out of the window)", async () => {
-    const { result } = renderHook(() =>
+describe("the files the next request still carries", () => {
+  const file = { name: "s.png", mediaType: "image/png" as const, data: "AQID" };
+  const hook = () =>
+    renderHook(() =>
       useAssistantChat({ streamAssistantChat: client.streamAssistantChat as never }, () => "all"),
     );
-    const file = { name: "s.png", mediaType: "image/png" as const, data: "AQID" };
-    const turn = async (text: string, files?: (typeof file)[]) => {
-      act(() => void result.current.send(text, files));
-      await waitFor(() => expect(result.current.streaming).toBe(false));
-    };
-    await turn("first", [file]);
+
+  it("is none once the turn was answered", async () => {
+    const { result } = hook();
+    act(() => void result.current.send("first", [file]));
+    await waitFor(() => expect(result.current.streaming).toBe(false));
+    expect(result.current.sentFiles).toBe(0);
+  });
+
+  it("keeps the files of a turn that failed, and sends them again with the next message", async () => {
+    client.streamAssistantChat.mockImplementationOnce(async function* (body: Sent) {
+      sent.push(structuredClone(body));
+      yield { type: "error", error: "provider_unreachable" };
+    });
+    const { result } = hook();
+    act(() => void result.current.send("first", [file]));
+    await waitFor(() => expect(result.current.streaming).toBe(false));
     expect(result.current.sentFiles).toBe(1);
-    // 20 messages are sent: 10 more exchanges push the first turn out of the window.
-    for (let i = 0; i < 10; i++) await turn(`q${i}`);
+
+    act(() => void result.current.send("again"));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]!.messages[0]!.attachments).toHaveLength(1);
+    await waitFor(() => expect(result.current.streaming).toBe(false));
     expect(result.current.sentFiles).toBe(0);
   });
 });
@@ -355,6 +387,76 @@ describe("readAttachment", () => {
     });
     const empty = new File([], "e.png", { type: "image/png" });
     expect(await readAttachment(empty)).toEqual({ ok: false, problem: "read" });
+  });
+
+  it("applies the size limit to the downscaled picture, and sends its type", async () => {
+    const photo = new File([new Uint8Array(6 * 1024 * 1024)], "photo.webp", {
+      type: "image/webp",
+    });
+    // As picked it is over the cap.
+    expect(await readAttachment(photo, undefined, async (f) => f)).toEqual({
+      ok: false,
+      problem: "size",
+    });
+    const small = async () =>
+      new File([new Uint8Array([1, 2, 3])], "photo.webp", { type: "image/jpeg" });
+    expect(await readAttachment(photo, undefined, small)).toMatchObject({
+      ok: true,
+      attachment: { name: "photo.webp", mediaType: "image/jpeg", data: "AQID", size: 3 },
+    });
+  });
+});
+
+describe("fitWithin", () => {
+  it("leaves a picture that fits alone and scales a larger one by its longer edge", () => {
+    expect(fitWithin(1290, 2400)).toBeNull();
+    expect(fitWithin(2576, 2576)).toBeNull();
+    expect(fitWithin(4032, 3024)).toEqual({ width: 2576, height: 1932 });
+    expect(fitWithin(3024, 4032)).toEqual({ width: 1932, height: 2576 });
+    expect(fitWithin(0, 5000)).toBeNull();
+  });
+});
+
+describe("downscaleImage", () => {
+  it("returns the file untouched when the browser cannot decode images, and for a PDF", async () => {
+    const pdf = new File([new Uint8Array([1])], "a.pdf", { type: "application/pdf" });
+    expect(await downscaleImage(pdf)).toBe(pdf);
+    const pic = png();
+    expect(await downscaleImage(pic)).toBe(pic);
+  });
+
+  it("scales a large picture down and keeps the original when that is not smaller", async () => {
+    const close = vi.fn();
+    vi.stubGlobal("createImageBitmap", async () => ({ width: 4032, height: 3024, close }));
+    const drawn: number[][] = [];
+    let out: Blob | null = new Blob([new Uint8Array(10)], { type: "image/png" });
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: () => ({ drawImage: (...a: unknown[]) => drawn.push(a.slice(1) as number[]) }),
+      toBlob: (cb: (b: Blob | null) => void) => cb(out),
+    };
+    const create = vi
+      .spyOn(document, "createElement")
+      .mockReturnValue(canvas as unknown as HTMLElement);
+    try {
+      const big = new File([new Uint8Array(100)], "shot.png", { type: "image/png" });
+      const scaled = await downscaleImage(big);
+      expect(scaled).not.toBe(big);
+      expect(scaled.size).toBe(10);
+      expect(scaled.name).toBe("shot.png");
+      expect([canvas.width, canvas.height]).toEqual([2576, 1932]);
+      expect(drawn[0]).toEqual([0, 0, 2576, 1932]);
+      expect(close).toHaveBeenCalled();
+
+      out = new Blob([new Uint8Array(500)], { type: "image/png" });
+      expect(await downscaleImage(big)).toBe(big);
+      out = null;
+      expect(await downscaleImage(big)).toBe(big);
+    } finally {
+      create.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 });
 

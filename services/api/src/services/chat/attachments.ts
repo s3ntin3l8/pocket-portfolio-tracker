@@ -8,14 +8,22 @@ export const ATTACHMENT_MEDIA_TYPES = [
   "image/webp",
   "application/pdf",
 ] as const;
-/** Per request (the web resends earlier files with later turns, so this is per conversation). */
-export const MAX_ATTACHMENTS = 3;
+/**
+ * Per request. The web sends a file once, with the message it was attached to, so this is per
+ * message (plus the files of a turn that failed and is being retried).
+ */
+export const MAX_ATTACHMENTS = 10;
 export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+/** All files of one request together: as base64 they still fit the route's 25 MB body limit. */
+export const MAX_ATTACHMENTS_TOTAL_BYTES = 18 * 1024 * 1024;
 /** A PDF read as text is cut here: it is context for one question, not an archive. */
 export const MAX_PDF_TEXT_CHARS = 20_000;
 export const MAX_ATTACHMENT_NAME_CHARS = 200;
 /** Base64 expands 3 bytes to 4 chars; the encoded cap for one file. */
 export const MAX_ATTACHMENT_BASE64_CHARS = Math.ceil((MAX_ATTACHMENT_BYTES * 4) / 3) + 4;
+/** The combined cap, in base64 characters (4 padding characters allowed per file). */
+export const MAX_ATTACHMENTS_TOTAL_BASE64_CHARS =
+  Math.ceil((MAX_ATTACHMENTS_TOTAL_BYTES * 4) / 3) + 4 * MAX_ATTACHMENTS;
 
 export type AttachmentErrorCode = "attachments_disabled" | "attachment_unsupported";
 
