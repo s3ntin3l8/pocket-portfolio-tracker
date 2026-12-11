@@ -6,39 +6,49 @@ const src = path.resolve(__dirname, "../src");
 const css = readFileSync(path.join(src, "app/globals.css"), "utf8");
 const layout = readFileSync(path.join(src, "app/[locale]/layout.tsx"), "utf8");
 
-/** Every `html { … }` rule body in the stylesheet, with whether a standalone block holds it. */
-function htmlRules(): { body: string; standalone: boolean }[] {
-  const rules: { body: string; standalone: boolean }[] = [];
-  const re = /(^|[\s,}])html\s*\{([^}]*)\}/g;
+/** Every rule that sets `touch-action` on the root (`html`, `:root`, `body`, with or without a
+ *  class or attribute), with whether the innermost `@media` around it is the standalone one. */
+function rootTouchRules(): { selector: string; body: string; standalone: boolean }[] {
+  const rules: { selector: string; body: string; standalone: boolean }[] = [];
+  const re = /([^{}]+)\{([^{}]*touch-action:[^{}]*)\}/g;
   for (let m = re.exec(css); m; m = re.exec(css)) {
+    const selector = m[1].replace(/\/\*[\s\S]*?\*\//g, "").trim();
+    if (!/(^|[\s,>+~])(html|:root|body)(?![\w-])/.test(selector)) continue;
+    // Walk back through the open blocks to the innermost `@media` that still contains the rule.
     const before = css.slice(0, m.index);
-    // The innermost `@media` still open at this point.
-    const opens = [...before.matchAll(/@media[^{]*\{/g)];
-    const last = opens.at(-1);
-    let standalone = false;
-    if (last) {
-      const inner = before.slice(last.index! + last[0].length);
-      const depth = (inner.match(/\{/g)?.length ?? 0) - (inner.match(/\}/g)?.length ?? 0);
-      standalone = depth >= 0 && /display-mode:\s*standalone/.test(last[0]);
+    let depth = 0;
+    let media = "";
+    for (let i = before.length - 1; i >= 0; i--) {
+      if (before[i] === "}") depth++;
+      else if (before[i] === "{") {
+        if (depth > 0) depth--;
+        else {
+          const head = before.slice(Math.max(0, before.lastIndexOf("}", i) + 1), i);
+          const at = head.slice(head.lastIndexOf("@"));
+          if (at.startsWith("@media")) {
+            media = at;
+            break;
+          }
+        }
+      }
     }
-    rules.push({ body: m[2], standalone });
+    rules.push({ selector, body: m[2], standalone: /display-mode:\s*standalone/.test(media) });
   }
   return rules;
 }
 
 describe("pinch zoom", () => {
   it("is off in the installed app", () => {
-    const rule = htmlRules().find((r) => /touch-action:/.test(r.body));
-    expect(rule).toBeDefined();
-    expect(rule!.standalone).toBe(true);
-    expect(rule!.body).toMatch(/touch-action:\s*pan-x pan-y/);
+    const rules = rootTouchRules();
+    expect(rules).toHaveLength(1);
+    expect(rules[0].selector).toBe("html");
+    expect(rules[0].standalone).toBe(true);
+    expect(rules[0].body).toMatch(/touch-action:\s*pan-x pan-y/);
   });
 
   it("stays on in a browser tab", () => {
-    for (const r of htmlRules().filter((x) => !x.standalone)) {
-      expect(r.body).not.toMatch(/touch-action:/);
-    }
-    expect(css).not.toMatch(/body\s*\{[^}]*touch-action:/);
+    // No root rule outside the standalone block: `:root`, `html.dark`, `body` included.
+    expect(rootTouchRules().filter((r) => !r.standalone)).toEqual([]);
     // The viewport meta must not lock the scale either: that would apply everywhere.
     expect(layout).not.toMatch(/userScalable|maximumScale/);
   });
