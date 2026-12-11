@@ -48,8 +48,13 @@ test("a received payment opens from the timeline with its breakdown; × leaves a
     .filter({ visible: true })
     .filter({ hasNotText: /est\./i });
   test.skip((await received.count()) === 0, "demo dataset has no received payments in view");
-  await received.first().click();
-  await expect(page).toHaveURL(/[?&]pay=(?!c-)/);
+  // Retried until hydration has attached the row's handler (a click before it is swallowed on a
+  // slow dev server), clicking only while the payment is not open: its overlay covers the row.
+  await expect(async () => {
+    if (!(await page.getByRole("dialog").isVisible()))
+      await received.first().click({ timeout: 2_000 });
+    await expect(page).toHaveURL(/[?&]pay=(?!c-)/, { timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Net received")).toBeVisible();
   await expect(dialog.getByText("Breakdown")).toBeVisible();
