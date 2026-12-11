@@ -442,8 +442,9 @@ export function TransactionDetailSheet({
         }}
       >
         {/* The dialog pads its top by the safe-area inset in card colour; this header is page
-            colour, so on phones it reaches up over that strip instead of leaving two tones. */}
-        <div className="sticky top-0 z-[2] gap-0 bg-background px-5 pb-2.5 pt-4 max-md:-mt-[env(safe-area-inset-top)] max-md:pt-[calc(1rem+env(safe-area-inset-top))]">
+            colour, so on phones it reaches up over that strip instead of leaving two tones. Not
+            sticky: the body below scrolls on its own, and a sticky box ignores the negative margin. */}
+        <div className="relative z-[2] gap-0 bg-background px-5 pb-2.5 pt-4 max-md:-mt-[env(safe-area-inset-top)] max-md:pt-[calc(1rem+env(safe-area-inset-top))]">
           <div className="flex items-center gap-3">
             <span
               className="flex size-11 shrink-0 items-center justify-center rounded-md"
