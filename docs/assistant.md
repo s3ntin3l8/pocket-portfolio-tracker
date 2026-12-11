@@ -37,10 +37,14 @@ are the same for every request of a credential (`ChatRequest.system`), and every
 user (`ChatRequest.context`: the attachment rule, the scope on screen and the "about this user" block). The Anthropic
 adapter marks the first part cacheable for an hour (tools render before it, so they are cached with it) and, on the
 first-party API, adds the request-level marker that follows the growing conversation, so each tool round reads what
-the one before wrote. A cached token is billed at a fraction of the input price. Put nothing volatile in `system`:
-one changed byte there invalidates the cache for every user of that credential. The other providers get the two
-parts joined. Check it in the logs: `chat turn complete` carries the provider's `usage`, where
-`cache_read_input_tokens` should be above zero from the second call of a turn on.
+the one before wrote. A cached token is read at a fraction of the input price; writing it costs more than a plain
+input token (twice for the one-hour entry, a quarter more for the five-minute one), so the hour pays off because
+the same block is read by every later call within it. A chat is answered minutes apart, which is why the stable
+block does not use the five-minute entry (cheaper to write, and enough when reads come more often than that). Put
+nothing volatile in `system`: one changed byte there invalidates the cache for every request of that credential.
+The other providers get the two parts joined. Check it in the logs: `chat turn complete` carries the provider's
+`usage`; for Anthropic, `cache_read_input_tokens` should be above zero from the second call of a turn on (the other
+providers report their own caching under their own field names).
 
 ### Events
 

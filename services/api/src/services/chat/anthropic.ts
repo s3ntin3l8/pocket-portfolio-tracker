@@ -86,16 +86,14 @@ export class AnthropicChatProvider implements ChatProvider {
   ): Promise<Response> {
     if (!this.isConfigured()) throw new ChatProviderError("provider_not_configured");
     // Server-side refusal fallback is a first-party-API feature: only request it there.
-    const fallbacks = this.baseUrl === DEFAULT_BASE_URL;
+    const firstParty = this.baseUrl === DEFAULT_BASE_URL;
     // Same first-party-only rule for the progress-note beta. Only a streamed turn can show the
     // notes (`complete()` has no sink for them), so only a streamed request pays for them.
-    const updates = stream && fallbacks && supportsProgressUpdates(this.model);
-    // The request-level marker is a first-party-API feature too; the block-level one on
-    // `system` is understood wherever the Messages API is served.
-    const autoCache = fallbacks;
-    const betas = [fallbacks ? FALLBACK_BETA : null, updates ? THINKING_UPDATES_BETA : null].filter(
-      Boolean,
-    );
+    const updates = stream && firstParty && supportsProgressUpdates(this.model);
+    const betas = [
+      firstParty ? FALLBACK_BETA : null,
+      updates ? THINKING_UPDATES_BETA : null,
+    ].filter(Boolean);
 
     let res: Response;
     try {
@@ -120,8 +118,9 @@ export class AnthropicChatProvider implements ChatProvider {
             ...(req.context ? [{ type: "text", text: req.context }] : []),
           ],
           // The growing conversation: every tool round resends all of it, and a marker that
-          // moves to the last block lets each round read what the one before wrote.
-          ...(autoCache ? { cache_control: { type: "ephemeral" } } : {}),
+          // moves to the last block lets each round read what the one before wrote. The
+          // request-level field is first-party only; the block-level one above is not.
+          ...(firstParty ? { cache_control: { type: "ephemeral" } } : {}),
           ...(req.tools.length > 0
             ? {
                 tools: req.tools.map((t) => ({
@@ -134,7 +133,7 @@ export class AnthropicChatProvider implements ChatProvider {
           messages: req.messages.map(toAnthropicMessage),
           ...(updates ? { thinking: { type: "adaptive", display: "updates" } } : {}),
           ...(this.effort ? { output_config: { effort: this.effort } } : {}),
-          ...(fallbacks ? { fallbacks: "default" } : {}),
+          ...(firstParty ? { fallbacks: "default" } : {}),
         }),
       });
     } catch (err) {

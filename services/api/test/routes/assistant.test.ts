@@ -240,6 +240,19 @@ describe("POST /assistant/chat — the loop over SSE", () => {
     expect(system).not.toContain("Other Depot");
   });
 
+  it("keeps the cached start of the prompt byte-identical across scopes and users", async () => {
+    use([endTurn("a"), endTurn("b"), endTurn("c")]);
+    await chat(owner, { ...ask(), scope: "all" });
+    await chat(owner, { ...ask(), scope: `p:${ownerPortfolioId}` });
+    await chat(other, { ...ask(), scope: "all" });
+    const [all, scoped, someoneElse] = provider.requests;
+    expect(scoped!.system).toBe(all!.system);
+    expect(someoneElse!.system).toBe(all!.system);
+    // What differs lives in the per-request part.
+    expect(scoped!.context).not.toBe(all!.context);
+    expect(someoneElse!.context).not.toBe(all!.context);
+  });
+
   it("streams status, tool_call, tool_result, message, done and answers from the caller's data only", async () => {
     use([toolTurn("list_portfolios"), endTurn("You have one depot.")]);
     const res = await chat(owner, { ...ask(), scope: `p:${ownerPortfolioId}` });
