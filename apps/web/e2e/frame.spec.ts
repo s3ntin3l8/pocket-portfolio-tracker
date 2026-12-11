@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openAddMenu } from "./add-menu";
 
 /**
  * The app frame (#1319) in a real browser: the top bar is one row that never wraps or clips
@@ -177,10 +178,7 @@ test("the phone add button raises the add sheet over the tab bar", async ({ page
   await gotoHoldings(page, "en", 390);
   const add = page.locator("nav.fixed").getByRole("button", { name: "Add transaction" });
   const sheet = page.getByRole("dialog", { name: "Add" });
-  await expect(async () => {
-    await add.click();
-    await expect(sheet).toBeVisible({ timeout: 2000 });
-  }).toPass({ timeout: 20_000 });
+  await openAddMenu(page, add);
   await expect(sheet.getByRole("menu")).toBeVisible();
   // The sheet sits on the bottom edge, over the tab bar.
   await expect

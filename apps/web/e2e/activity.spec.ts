@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openAddMenu } from "./add-menu";
 
 /**
  * Activity and Add transaction in the redesign (#1323), in a real browser: nothing wraps or
@@ -128,11 +129,7 @@ for (const locale of LOCALES) {
     for (const width of WIDTHS) {
       await gotoActivity(page, locale, width);
       const add = page.locator(`button[aria-label="${ADD[locale]}"]:visible`).first();
-      const menu = page.getByRole("menu");
-      await expect(async () => {
-        await add.click();
-        await expect(menu).toBeVisible({ timeout: 2000 });
-      }).toPass({ timeout: 20_000 });
+      const menu = await openAddMenu(page, add);
       // The menu (anchored from 760px, a sheet below), then the By hand overlay.
       expect(await layoutProblems(page, "[role=menu]"), `${locale} ${width}px menu`).toEqual([]);
       await menu.getByRole("menuitem", { name: new RegExp(MANUAL[locale]) }).click();

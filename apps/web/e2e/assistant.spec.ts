@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { chooseFromAddMenu } from "./add-menu";
 
 /**
  * The assistant panel's layout in a real browser: the dock beside the page on desktop, the
@@ -127,12 +128,7 @@ test.describe("assistant panel", () => {
     await page.goto(HOLDINGS);
     const add = page.getByRole("button", { name: "Add transaction" }).first();
     await expect(add).toBeVisible();
-    const row = page.getByRole("menuitem", { name: /Describe to the assistant/ });
-    await expect(async () => {
-      await add.click();
-      await expect(row).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 20_000 });
-    await row.click();
+    await chooseFromAddMenu(page, add, /Describe to the assistant/);
 
     const input = page.getByLabel("Message to the assistant");
     await expect(input).toBeVisible();
@@ -147,12 +143,7 @@ test.describe("assistant panel", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(HOLDINGS);
     const add = page.getByRole("button", { name: "Add transaction" }).first();
-    const row = page.getByRole("menuitem", { name: /Describe to the assistant/ });
-    await expect(async () => {
-      await add.click();
-      await expect(row).toBeVisible({ timeout: 1000 });
-    }).toPass({ timeout: 20_000 });
-    await row.click();
+    await chooseFromAddMenu(page, add, /Describe to the assistant/);
 
     // The chip only fills the composer; Send is the user's.
     await page.getByRole("button", { name: "Bought 10 VWCE at €128.44 today" }).click();
@@ -184,12 +175,7 @@ test.describe("assistant panel", () => {
       await page.setViewportSize({ width, height: width < 760 ? 844 : 900 });
       await page.goto(HOLDINGS);
       const add = page.locator('button[aria-label="Add transaction"]:visible').first();
-      const row = page.getByRole("menuitem", { name: /Describe to the assistant/ });
-      await expect(async () => {
-        await add.click();
-        await expect(row).toBeVisible({ timeout: 1000 });
-      }).toPass({ timeout: 20_000 });
-      await row.click();
+      await chooseFromAddMenu(page, add, /Describe to the assistant/);
       await page.getByRole("button", { name: "Bought 10 VWCE at €128.44 today" }).click();
       await page.getByRole("button", { name: "Send" }).click();
       const card = page.getByRole("group", { name: "Draft" });
