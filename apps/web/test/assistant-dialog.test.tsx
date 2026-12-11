@@ -156,6 +156,9 @@ describe("the chat panel", () => {
     // The step is done but the answer has not started: the turn must not look finished.
     expect(await screen.findByText("Thinking…")).toBeInTheDocument();
     s.push({ type: "message", text: "Your net worth is **€1,000**." });
+    // The answer is in and the stream has not ended yet: nothing is awaited, so no indicator.
+    expect(await screen.findByText("€1,000")).toBeInTheDocument();
+    expect(screen.queryByText("Thinking…")).toBeNull();
     s.push({ type: "done", rounds: 2 });
     s.push("end");
 
@@ -195,6 +198,10 @@ describe("the chat panel", () => {
     s.push({ type: "thinking", text: "Now comparing the two years." });
     expect(await screen.findByText("First I'll check.")).toBeInTheDocument();
     expect(await screen.findByText("Now comparing the two years.")).toBeInTheDocument();
+    // The note stays while a step runs (the chip only names the tool).
+    s.push({ type: "tool_call", id: "t1", name: "get_net_worth", input: {} });
+    expect(await screen.findByText("Net worth")).toBeInTheDocument();
+    expect(screen.getByText("Now comparing the two years.")).toBeInTheDocument();
     s.push("end");
   });
 

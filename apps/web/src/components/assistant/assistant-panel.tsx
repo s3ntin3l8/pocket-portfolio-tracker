@@ -115,8 +115,11 @@ function Turn({ turn, cards }: { turn: ChatTurn; cards: CardContext }) {
   // Still working and nothing on screen says so: no answer text arriving and no step running.
   // That covers the start of a turn and the gap after a step (a finished draft card looks like
   // the end of the turn while the model is still writing its answer).
+  // A running step has its own spinner, so then only a progress note is worth a line; and
+  // right after a whole message nothing is awaited (see `ChatTurn.settled`).
+  const stepRunning = turn.steps.some((s) => s.status === "running");
   const working =
-    turn.pending && !turn.streaming && !turn.steps.some((s) => s.status === "running");
+    turn.pending && !turn.streaming && !turn.settled && (!stepRunning || Boolean(turn.progress));
   const stoppedEmpty = turn.stopped && !text && !turn.error;
   return (
     <div className="flex justify-start">
@@ -142,7 +145,7 @@ function Turn({ turn, cards }: { turn: ChatTurn; cards: CardContext }) {
         {working && (
           // The progress note is model output: plain text only, never Markdown.
           <p role="status" className="flex items-start gap-2 text-muted-foreground">
-            <Spinner className="mt-1 size-3.5 shrink-0" />
+            {!stepRunning && <Spinner aria-hidden className="mt-1 size-3.5 shrink-0" />}
             <span className="line-clamp-3 break-words">{turn.progress || t("thinking")}</span>
           </p>
         )}
