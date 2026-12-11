@@ -21,7 +21,7 @@ export const MAX_PDF_TEXT_CHARS = 20_000;
 /**
  * All PDFs of one request read as text, together. The file count allows ten, but ten full
  * extracts in one message would overflow a small model's context, and the failed turn would be
- * retried with the same files. A PDF that finds the budget spent is refused, never cut to nothing.
+ * retried with the same files. A PDF that does not fit what is left is refused whole, never cut by it.
  */
 export const MAX_PDF_TEXT_TOTAL_CHARS = 60_000;
 export const MAX_ATTACHMENT_NAME_CHARS = 200;
@@ -118,8 +118,10 @@ export async function prepareAttachments(
         const text = await extract(Buffer.from(a.data, "base64"))
           .then((t) => t.trim())
           .catch(() => "");
-        if (!text || textBudget <= 0) return { ok: false, error: "attachment_unsupported" };
-        const cut = text.slice(0, Math.min(MAX_PDF_TEXT_CHARS, textBudget));
+        // The shared budget never shortens a document: one that does not fit what is left is
+        // refused whole, so the model is not handed the first lines of a statement as if complete.
+        const cut = text.slice(0, MAX_PDF_TEXT_CHARS);
+        if (!text || cut.length > textBudget) return { ok: false, error: "attachment_unsupported" };
         textBudget -= cut.length;
         // The document is data: keep it from closing its own wrapper.
         const body = cut.replace(/<\/document/gi, "<\\/document");

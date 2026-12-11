@@ -168,6 +168,11 @@ describe("prepareAttachments", () => {
         error: "attachment_unsupported",
       },
     );
+    // One that only partly fits is refused too, not sent as a few leading characters.
+    const nearly = async () => "x".repeat(MAX_PDF_TEXT_CHARS - 1);
+    expect(
+      await prepareAttachments([userWith([pdf(), pdf(), pdf(), pdf()])], noPdf, nearly),
+    ).toEqual({ ok: false, error: "attachment_unsupported" });
     // The budget is per request, across messages.
     expect(
       await prepareAttachments([userWith([pdf(), pdf()]), userWith([pdf(), pdf()])], noPdf, full),
