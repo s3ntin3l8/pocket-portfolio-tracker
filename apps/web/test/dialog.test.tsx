@@ -43,6 +43,79 @@ describe("DialogContent", () => {
     expect(el.className).toContain("md:max-w-[480px]");
   });
 
+  // The installed app draws under the status bar, so a full-screen dialog pads its own top.
+  describe("top safe area", () => {
+    const INSET = "max-md:pt-[env(safe-area-inset-top)]";
+    const INSET_PADDED = "max-md:pt-[calc(1.5rem+env(safe-area-inset-top))]";
+
+    it("adds the inset to an unstructured full-screen dialog's own padding", () => {
+      render(
+        <Dialog open>
+          <DialogContent data-testid="content">
+            <DialogTitle>Title</DialogTitle>
+          </DialogContent>
+        </Dialog>,
+      );
+      const classes = screen.getByTestId("content").className.split(" ");
+      expect(classes).toContain(INSET_PADDED);
+      expect(classes).not.toContain(INSET);
+      expect(screen.getByRole("button", { name: "Close" }).className).toContain(
+        "max-md:top-[calc(1rem+env(safe-area-inset-top))]",
+      );
+    });
+
+    it("pads a structured dialog above its mobile header", () => {
+      render(
+        <Dialog open>
+          <DialogContent data-testid="content" mobileHeader={{ title: "Edit" }}>
+            <DialogTitle className="sr-only">Edit</DialogTitle>
+          </DialogContent>
+        </Dialog>,
+      );
+      expect(screen.getByTestId("content").className.split(" ")).toContain(INSET);
+    });
+
+    it("survives a caller that zeroes the padding for its own header", () => {
+      render(
+        <Dialog open>
+          <DialogContent data-testid="content" hideClose className="p-0">
+            <DialogTitle>Title</DialogTitle>
+          </DialogContent>
+        </Dialog>,
+      );
+      const classes = screen.getByTestId("content").className.split(" ");
+      expect(classes).toContain("p-0");
+      expect(classes).toContain(INSET_PADDED);
+    });
+
+    it("follows the panel's own breakpoint", () => {
+      render(
+        <Dialog open>
+          <DialogContent data-testid="content" placement="panel" mobileHeader={{ title: "Add" }}>
+            <DialogTitle className="sr-only">Add</DialogTitle>
+          </DialogContent>
+        </Dialog>,
+      );
+      expect(screen.getByTestId("content").className.split(" ")).toContain(
+        "max-tab:pt-[env(safe-area-inset-top)]",
+      );
+    });
+
+    it.each([
+      ["a centered confirm", { fullScreenOnMobile: false }],
+      ["a bottom sheet", { placement: "sheet" as const }],
+    ])("leaves %s alone", (_name, props) => {
+      render(
+        <Dialog open>
+          <DialogContent data-testid="content" {...props}>
+            <DialogTitle>Title</DialogTitle>
+          </DialogContent>
+        </Dialog>,
+      );
+      expect(screen.getByTestId("content").className).not.toContain("safe-area-inset-top");
+    });
+  });
+
   it.each([
     ["sm", "md:max-w-[480px]"],
     ["md", "md:max-w-[600px]"],

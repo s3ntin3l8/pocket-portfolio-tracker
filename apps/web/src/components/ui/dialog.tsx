@@ -85,6 +85,29 @@ const SIZE_CLASS_STATIC: Record<DialogSize, string> = {
   xl: "max-w-[1080px]",
 };
 
+/**
+ * A full-screen dialog on a phone starts at the top edge of the screen, and the installed app
+ * draws under the status bar (`viewportFit: "cover"`, `black-translucent`). So the full-screen
+ * state pads its top by the safe-area inset, as the shell's top bar does; without it the header
+ * row (back, title, close) sits under the clock and cannot be tapped. Keyed by the breakpoint
+ * below which the dialog is full screen (`panel` switches at `tab:`). Literal classes, so the
+ * Tailwind scanner finds them.
+ */
+const SAFE_TOP = {
+  md: "max-md:pt-[env(safe-area-inset-top)]",
+  tab: "max-tab:pt-[env(safe-area-inset-top)]",
+} as const;
+/** The same, for an unstructured dialog that pads itself with `p-6`. */
+const SAFE_TOP_PADDED = {
+  md: "max-md:pt-[calc(1.5rem+env(safe-area-inset-top))]",
+  tab: "max-tab:pt-[calc(1.5rem+env(safe-area-inset-top))]",
+} as const;
+/** The floating close button's `top-4`, moved down by the inset. */
+const SAFE_TOP_CLOSE = {
+  md: "max-md:top-[calc(1rem+env(safe-area-inset-top))]",
+  tab: "max-tab:top-[calc(1rem+env(safe-area-inset-top))]",
+} as const;
+
 /** Registers this dialog as an open full-screen overlay (BottomNav hides itself while
  *  any is registered — see the hook's doc comment for why). Deliberately rendered INSIDE
  *  `DialogPrimitive.Content`, not from `DialogContent`'s own body: `Dialog.Root` renders
@@ -204,7 +227,8 @@ function DialogContent({
                 // Phone: a full-height page. From `tab:`: a panel along the right edge.
                 "inset-0 h-full max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 shadow-none",
                 "tab:left-auto tab:w-[clamp(34rem,40vw,40rem)] tab:border-l tab:shadow-modal min-[1400px]:w-[min(50vw,54rem)]!",
-                !structured && "p-6",
+                SAFE_TOP.tab,
+                !structured && cn("p-6", SAFE_TOP_PADDED.tab),
               )
             : sheet
               ? cn(
@@ -217,7 +241,8 @@ function DialogContent({
                     // Mobile: a full-height page. Desktop: a panel along the right edge.
                     "inset-0 h-full max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 shadow-none",
                     "md:left-auto md:w-[min(34rem,100%)] md:border-l md:shadow-lg",
-                    !structured && "p-6",
+                    SAFE_TOP.md,
+                    !structured && cn("p-6", SAFE_TOP_PADDED.md),
                   )
                 : fullScreenOnMobile
                   ? cn(
@@ -225,7 +250,8 @@ function DialogContent({
                       "inset-0 h-full max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 shadow-none",
                       // Desktop: centered card at the size tier's width.
                       "md:inset-auto md:left-1/2 md:top-1/2 md:h-auto md:w-[calc(100%-2rem)] md:max-h-[88vh] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:border md:shadow-lg",
-                      !structured && "p-6",
+                      SAFE_TOP.md,
+                      !structured && cn("p-6", SAFE_TOP_PADDED.md),
                       SIZE_CLASS[size],
                     )
                   : cn(
@@ -287,6 +313,8 @@ function DialogContent({
               "touch-target absolute right-4 top-4 rounded-md opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none",
               // The mobile header's own back-chevron already closes — don't show both.
               fullScreenOnMobile && mobileHeader && "max-md:hidden",
+              // Absolute, so the container's safe-area padding does not move it.
+              fullScreenOnMobile && SAFE_TOP_CLOSE[panel ? "tab" : "md"],
             )}
           >
             <X className="size-4" />
