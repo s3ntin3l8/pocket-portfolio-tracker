@@ -599,7 +599,7 @@ describe("ImportFlow", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it("auto-parses a screenshot handed in via initialFile (share target)", async () => {
+  it("auto-parses a file handed in via initialFiles (share target)", async () => {
     const client = makeClient({
       importScreenshot: vi.fn(async () => ({
         importId: "imp5",
@@ -613,7 +613,7 @@ describe("ImportFlow", () => {
           client={client}
           portfolios={[{ id: "p1", name: "Main", brokerage: null, accountHolder: null }]}
           defaultPortfolioId="p1"
-          initialFile={pngFile()}
+          initialFiles={[pngFile()]}
         />
       </NextIntlClientProvider>,
     );

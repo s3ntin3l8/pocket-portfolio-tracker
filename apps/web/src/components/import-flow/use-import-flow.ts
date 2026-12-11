@@ -37,7 +37,7 @@ export interface UseImportFlowProps {
   client?: ImportClient;
   portfolios?: ImportTargetPortfolio[];
   defaultPortfolioId?: string;
-  initialFile?: File | null;
+  initialFiles?: File[];
   onSubmit?: (task: ImportTask) => void;
   onClose?: () => void;
   /** Selects the upload dropzone's title/hint copy (`UploadStep`) — purely presentational,
@@ -104,7 +104,7 @@ export function useImportFlow({
   client = demoClient,
   portfolios = [{ id: "demo", name: "Demo", brokerage: null, accountHolder: null }],
   defaultPortfolioId,
-  initialFile,
+  initialFiles,
   onSubmit,
   onClose,
 }: UseImportFlowProps = {}): UseImportFlowReturn {
@@ -398,12 +398,12 @@ export function useImportFlow({
 
   const sharedHandled = useRef(false);
   useEffect(() => {
-    if (initialFile && !sharedHandled.current) {
+    if (initialFiles && initialFiles.length > 0 && !sharedHandled.current) {
       sharedHandled.current = true;
-      void handleFiles([initialFile]);
+      void handleFiles(initialFiles);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialFile]);
+  }, [initialFiles]);
 
   function updateContract(index: number, patch: Partial<ImportContract>) {
     setContracts((cs) => cs.map((c, i) => (i === index ? { ...c, ...patch } : c)));

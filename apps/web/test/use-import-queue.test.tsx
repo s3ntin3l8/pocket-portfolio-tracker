@@ -95,6 +95,16 @@ describe("fileKind", () => {
     expect(fileKind(pdf("a.pdf"))).toBe("pdf");
     expect(fileKind(new File(["x"], "A.PDF"))).toBe("pdf");
     expect(fileKind(csv("a.csv"))).toBe("csv");
+    expect(
+      fileKind(new File(["x"], "Transactions.csv", { type: "text/comma-separated-values" })),
+    ).toBe("csv");
+    expect(
+      fileKind(
+        new File(["x"], "shared.comma-separated-values", {
+          type: "text/comma-separated-values",
+        }),
+      ),
+    ).toBe("csv");
   });
 });
 

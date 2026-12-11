@@ -106,7 +106,7 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
   const [portfolios, setPortfolios] = useState<ImportTargetPortfolio[] | null>(null);
   const [defaultPortfolioId, setDefaultPortfolioId] = useState("");
   const [initialTransaction, setInitialTransaction] = useState<AddTransactionInitial>();
-  // Arrived through the share target (`?shared=1`): Import picks the shared screenshot up.
+  // Arrived through the share target (`?shared=1`): Import picks the shared files up.
   const [fromShare, setFromShare] = useState(false);
   // Import is reading files or reviewing drafts: Escape and an outside click do not close it.
   const [importBusy, setImportBusy] = useState(false);
@@ -255,7 +255,7 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
 
   // Arrival with `?add=` (a reload, a link): strip it from this entry and open the flow,
   // which writes it again onto the marker's entry. The share target (`?shared=1`) and the
-  // "Import screenshot" shortcut (`?import=1`) open Import.
+  // "Import" shortcut (`?import=1`) open Import.
   useEffect(() => {
     const flow = parseAddFlow(searchParams.get(ADD_PARAM));
     const shared = searchParams.get("shared") === "1";

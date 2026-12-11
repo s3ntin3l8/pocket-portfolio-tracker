@@ -72,7 +72,7 @@ export function ImportWorkspace({
   client,
   portfolios,
   defaultPortfolioId,
-  initialFile,
+  initialFiles,
   onSubmit,
   onClose,
   onBusyChange,
@@ -80,7 +80,7 @@ export function ImportWorkspace({
   client: ImportClient;
   portfolios: SidePortfolio[];
   defaultPortfolioId: string;
-  initialFile?: File | null;
+  initialFiles?: File[];
   onSubmit?: (task: ImportTask) => void;
   onClose?: () => void;
   /** True while a file is being read or the drafts are being reviewed: the overlay then keeps
@@ -128,13 +128,13 @@ export function ImportWorkspace({
     [queue.rows],
   );
 
-  // A screenshot shared into the app (`?shared=1`) joins the queue once.
+  // Files shared into the app (`?shared=1`) join the queue once.
   const sharedTaken = useRef(false);
   useEffect(() => {
-    if (!initialFile || sharedTaken.current) return;
+    if (!initialFiles || initialFiles.length === 0 || sharedTaken.current) return;
     sharedTaken.current = true;
-    addFiles([initialFile]);
-  }, [initialFile, addFiles]);
+    addFiles(initialFiles);
+  }, [initialFiles, addFiles]);
 
   const reviewing = flow.step === "review";
   const busy = queue.reading > 0 || reviewing;
