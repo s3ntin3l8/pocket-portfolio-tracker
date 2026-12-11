@@ -3690,7 +3690,8 @@
       "chat_not_configured": "The assistant isn't set up on this server.",
       "invalid_request": "That message couldn't be sent. Try a shorter one or start a new chat.",
       "attachments_disabled": "Attachments are off for this session. Turn them on in Settings › Assistant and access and try again.",
-      "attachment_unsupported": "The assistant's model can't read that file. Try a PNG, JPEG or WebP image, or a PDF with selectable text."
+      "attachment_unsupported": "The assistant's model can't read that file. Try a PNG, JPEG or WebP image, or a PDF with selectable text.",
+      "attachments_too_much_text": "Those PDFs hold more text than one message can carry. Send fewer of them at a time."
     },
     "history": "History",
     "historyBack": "Back to chat",

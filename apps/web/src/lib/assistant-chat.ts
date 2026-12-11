@@ -223,6 +223,14 @@ const KNOWN_ERRORS = new Set([
   "invalid_request",
   "attachments_disabled",
   "attachment_unsupported",
+  "attachments_too_much_text",
+]);
+
+/** Refusals of a turn's documents before anything was read: the files go back to the composer. */
+export const ATTACHMENT_REFUSALS: ReadonlySet<string> = new Set([
+  "attachments_disabled",
+  "attachment_unsupported",
+  "attachments_too_much_text",
 ]);
 
 /** Map a server error code to an `Assistant.errors` key; anything unexpected is `generic`. */
@@ -239,9 +247,7 @@ export function errorKeyFor(err: unknown): string {
     if (err.status === 503) return "chat_not_configured";
     if (err.status === 400) {
       const code = apiErrorCode(err);
-      return code === "attachments_disabled" || code === "attachment_unsupported"
-        ? code
-        : "invalid_request";
+      return code && ATTACHMENT_REFUSALS.has(code) ? code : "invalid_request";
     }
     return "chat_failed";
   }

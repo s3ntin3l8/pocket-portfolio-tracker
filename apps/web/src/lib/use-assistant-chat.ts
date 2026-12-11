@@ -6,6 +6,7 @@ import { onImportChanged } from "@/lib/import-events";
 import {
   applyEvent,
   withImportStatus,
+  ATTACHMENT_REFUSALS,
   errorKeyFor,
   settleTurn,
   splitAttachmentMarkers,
@@ -188,10 +189,7 @@ export function useAssistantChat(
         } catch (err) {
           if (!ac.signal.aborted && current()) {
             const key = errorKeyFor(err);
-            if (
-              files.length > 0 &&
-              (key === "attachment_unsupported" || key === "attachments_disabled")
-            ) {
+            if (files.length > 0 && ATTACHMENT_REFUSALS.has(key)) {
               // Refused before anything was read: hand the files back for a retry or a removal,
               // and don't show them as sent.
               filesRef.current.delete(userTurn.id);

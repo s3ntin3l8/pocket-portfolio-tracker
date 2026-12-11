@@ -3690,7 +3690,8 @@
       "chat_not_configured": "Asisten belum diatur di server ini.",
       "invalid_request": "Pesan itu tidak dapat dikirim. Coba yang lebih pendek atau mulai obrolan baru.",
       "attachments_disabled": "Lampiran sedang nonaktif untuk sesi ini. Aktifkan di Pengaturan › Asisten dan akses, lalu coba lagi.",
-      "attachment_unsupported": "Model asisten tidak dapat membaca berkas itu. Coba gambar PNG, JPEG, atau WebP, atau PDF dengan teks yang bisa dipilih."
+      "attachment_unsupported": "Model asisten tidak dapat membaca berkas itu. Coba gambar PNG, JPEG, atau WebP, atau PDF dengan teks yang bisa dipilih.",
+      "attachments_too_much_text": "PDF tersebut berisi lebih banyak teks daripada yang bisa dibawa satu pesan. Kirim lebih sedikit sekaligus."
     },
     "history": "Riwayat",
     "historyBack": "Kembali ke chat",

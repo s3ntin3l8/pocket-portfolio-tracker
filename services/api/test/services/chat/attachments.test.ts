@@ -165,18 +165,18 @@ describe("prepareAttachments", () => {
     expect(await prepareAttachments([userWith([pdf(), pdf(), pdf(), pdf()])], noPdf, full)).toEqual(
       {
         ok: false,
-        error: "attachment_unsupported",
+        error: "attachments_too_much_text",
       },
     );
     // One that only partly fits is refused too, not sent as a few leading characters.
     const nearly = async () => "x".repeat(MAX_PDF_TEXT_CHARS - 1);
     expect(
       await prepareAttachments([userWith([pdf(), pdf(), pdf(), pdf()])], noPdf, nearly),
-    ).toEqual({ ok: false, error: "attachment_unsupported" });
+    ).toEqual({ ok: false, error: "attachments_too_much_text" });
     // The budget is per request, across messages.
     expect(
       await prepareAttachments([userWith([pdf(), pdf()]), userWith([pdf(), pdf()])], noPdf, full),
-    ).toEqual({ ok: false, error: "attachment_unsupported" });
+    ).toEqual({ ok: false, error: "attachments_too_much_text" });
   });
 
   it("cuts a long PDF text and refuses a PDF with no text layer or an unreadable one", async () => {

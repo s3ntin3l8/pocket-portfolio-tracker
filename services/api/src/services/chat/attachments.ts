@@ -31,7 +31,11 @@ export const MAX_ATTACHMENT_BASE64_CHARS = Math.ceil((MAX_ATTACHMENT_BYTES * 4) 
 export const MAX_ATTACHMENTS_TOTAL_BASE64_CHARS =
   Math.ceil((MAX_ATTACHMENTS_TOTAL_BYTES * 4) / 3) + 4 * MAX_ATTACHMENTS;
 
-export type AttachmentErrorCode = "attachments_disabled" | "attachment_unsupported";
+export type AttachmentErrorCode =
+  | "attachments_disabled"
+  | "attachment_unsupported"
+  /** The PDFs read as text hold more than one request may carry: fewer files fix it. */
+  | "attachments_too_much_text";
 
 /** What the file's own first bytes say it is, or null. Claimed media types are never trusted. */
 export function sniffMediaType(buf: Uint8Array): ChatAttachment["mediaType"] | null {
@@ -121,7 +125,8 @@ export async function prepareAttachments(
         // The shared budget never shortens a document: one that does not fit what is left is
         // refused whole, so the model is not handed the first lines of a statement as if complete.
         const cut = text.slice(0, MAX_PDF_TEXT_CHARS);
-        if (!text || cut.length > textBudget) return { ok: false, error: "attachment_unsupported" };
+        if (!text) return { ok: false, error: "attachment_unsupported" };
+        if (cut.length > textBudget) return { ok: false, error: "attachments_too_much_text" };
         textBudget -= cut.length;
         // The document is data: keep it from closing its own wrapper.
         const body = cut.replace(/<\/document/gi, "<\\/document");
