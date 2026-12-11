@@ -15,10 +15,10 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 
-// Cache + key the Web Share Target stashes a shared screenshot under. The transactions
-// page (`?shared=1`) reads it back out, then deletes it. See `share_target` in the manifest.
+// Cache + key prefix the Web Share Target stashes shared files under. The transactions
+// page (`?shared=1`) reads them back out, then deletes them. See `share_target` in the manifest.
 export const SHARE_CACHE = "share-target";
-export const SHARE_KEY = "/shared-image";
+export const SHARE_KEY_PREFIX = "/shared-file/";
 export const PUBLIC_STATIC_CACHE = "public-static-v1";
 
 // Drop runtime caches created by older workers (which cached personalized pages) as
@@ -37,10 +37,10 @@ self.addEventListener("activate", (event: ExtendableEvent) => {
   );
 });
 
-// Web Share Target: Android delivers a shared image as a multipart POST to
+// Web Share Target: Android delivers shared files as a multipart POST to
 // `/share-target` (no server route can receive it in a static/SSR app, so the SW does).
-// Stash the file in the Cache and redirect to /transactions, where the Add-transaction
-// menu auto-opens the import sheet and picks it up.
+// Stash the files in the Cache and redirect to /transactions, where the Add-transaction
+// menu auto-opens the import sheet and picks them up.
 self.addEventListener("fetch", (event: FetchEvent) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "POST" || url.pathname !== "/share-target") return;
@@ -55,13 +55,23 @@ self.addEventListener("fetch", (event: FetchEvent) => {
 
       try {
         const form = await event.request.formData();
-        const image = form.get("image");
-        if (image instanceof Blob && image.size > 0) {
+        // Accept both the current `files` field and the legacy `image` field so an
+        // installed WebAPK with the old manifest keeps working until it updates.
+        const rawFiles = [...form.getAll("files"), ...form.getAll("image")];
+        const files = rawFiles.filter(
+          (entry): entry is File => entry instanceof Blob && entry.size > 0,
+        );
+        if (files.length > 0) {
           const cache = await caches.open(SHARE_CACHE);
-          await cache.put(
-            SHARE_KEY,
-            new Response(image, {
-              headers: { "content-type": image.type || "image/png" },
+          const staleKeys = await cache.keys();
+          await Promise.all(staleKeys.map((key) => cache.delete(key)));
+          await Promise.all(
+            files.map((file, index) => {
+              const headers: Record<string, string> = {
+                "content-type": file.type || "application/octet-stream",
+              };
+              if (file.name) headers["x-filename"] = encodeURIComponent(file.name);
+              return cache.put(`${SHARE_KEY_PREFIX}${index}`, new Response(file, { headers }));
             }),
           );
           return Response.redirect(`${localePrefix}/transactions?shared=1`, 303);

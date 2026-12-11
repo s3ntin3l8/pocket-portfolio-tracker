@@ -55,7 +55,7 @@
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Import screenshot",
+      "name": "Import",
       "short_name": "Import",
       "url": "/transactions?import=1",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
@@ -66,7 +66,20 @@
     "method": "POST",
     "enctype": "multipart/form-data",
     "params": {
-      "files": [{ "name": "image", "accept": ["image/*"] }]
+      "files": [
+        {
+          "name": "files",
+          "accept": [
+            "image/*",
+            "text/csv",
+            ".csv",
+            "text/comma-separated-values",
+            "application/vnd.ms-excel",
+            "application/pdf",
+            ".pdf"
+          ]
+        }
+      ]
     }
   },
   "screenshots": [

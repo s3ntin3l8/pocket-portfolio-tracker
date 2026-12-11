@@ -83,7 +83,7 @@ function makeClient(byName: Record<string, ImportResult | Error>): ImportClient 
 
 function renderWorkspace(
   client: ImportClient,
-  extra: { onBusyChange?: (b: boolean) => void; initialFile?: File } = {},
+  extra: { onBusyChange?: (b: boolean) => void; initialFiles?: File[] } = {},
 ) {
   const close = vi.fn();
   const utils = render(
@@ -95,7 +95,7 @@ function renderWorkspace(
             portfolios={PORTFOLIOS}
             defaultPortfolioId="p1"
             onBusyChange={extra.onBusyChange}
-            initialFile={extra.initialFile}
+            initialFiles={extra.initialFiles}
           />
         </AddOverlay>
       </Dialog>
@@ -266,7 +266,7 @@ describe("ImportWorkspace, the queue", () => {
   });
 
   it("takes a pasted screenshot and a shared one", async () => {
-    renderWorkspace(makeClient({}), { initialFile: png("shared.png") });
+    renderWorkspace(makeClient({}), { initialFiles: [png("shared.png")] });
     const list = await screen.findByRole("list", { name: T.listLabel });
     expect(within(list).getByText("shared.png")).toBeInTheDocument();
 

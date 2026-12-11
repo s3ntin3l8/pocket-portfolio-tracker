@@ -613,7 +613,7 @@ describe("ImportFlow", () => {
           client={client}
           portfolios={[{ id: "p1", name: "Main", brokerage: null, accountHolder: null }]}
           defaultPortfolioId="p1"
-          initialFile={pngFile()}
+          initialFiles={[pngFile()]}
         />
       </NextIntlClientProvider>,
     );
