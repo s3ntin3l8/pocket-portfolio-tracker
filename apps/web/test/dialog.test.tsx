@@ -128,6 +128,9 @@ describe("DialogContent", () => {
         </Dialog>,
       );
       expect(screen.getByTestId("content").className).not.toContain("safe-area-inset-top");
+      const close = screen.getByRole("button", { name: "Close" });
+      expect(close.className).toContain("top-4");
+      expect(close.className).not.toContain("safe-area-inset-top");
     });
   });
 
