@@ -112,7 +112,11 @@ function Turn({ turn, cards }: { turn: ChatTurn; cards: CardContext }) {
     );
   }
   const text = displayText(turn);
-  const waiting = turn.pending && !text && turn.steps.length === 0 && !turn.progress;
+  // Still working and nothing on screen says so: no answer text arriving and no step running.
+  // That covers the start of a turn and the gap after a step (a finished draft card looks like
+  // the end of the turn while the model is still writing its answer).
+  const working =
+    turn.pending && !turn.streaming && !turn.steps.some((s) => s.status === "running");
   const stoppedEmpty = turn.stopped && !text && !turn.error;
   return (
     <div className="flex justify-start">
@@ -123,12 +127,6 @@ function Turn({ turn, cards }: { turn: ChatTurn; cards: CardContext }) {
               <StepChip key={s.id} step={s} />
             ))}
           </ul>
-        )}
-        {waiting && (
-          <p className="flex items-center gap-2 text-muted-foreground">
-            <Spinner className="size-3.5" />
-            {t("thinking")}
-          </p>
         )}
         {stoppedEmpty && <p className="text-body-sm text-muted-foreground">{t("stopped")}</p>}
         {text && <AssistantMarkdown text={text} />}
@@ -141,11 +139,11 @@ function Turn({ turn, cards }: { turn: ChatTurn; cards: CardContext }) {
             onLeave={cards.close}
           />
         ))}
-        {turn.pending && turn.progress && !turn.streaming && (
-          // Model output: plain text only, never Markdown.
-          <p className="flex items-start gap-2 text-muted-foreground">
+        {working && (
+          // The progress note is model output: plain text only, never Markdown.
+          <p role="status" className="flex items-start gap-2 text-muted-foreground">
             <Spinner className="mt-1 size-3.5 shrink-0" />
-            <span className="line-clamp-3 break-words">{turn.progress}</span>
+            <span className="line-clamp-3 break-words">{turn.progress || t("thinking")}</span>
           </p>
         )}
         {turn.error && (
