@@ -120,8 +120,8 @@ export function writePortConfig(configPath, webPort) {
 }
 
 /** Run `command` with its own ports and resolve with its exit code. */
-export async function runWithPorts([command, ...args], env = process.env) {
-  const { web, api, release } = await claimPorts(env);
+export async function runWithPorts([command, ...args], env = process.env, claim = claimPort) {
+  const { web, api, release } = await claimPorts(env, claim);
   const childEnv = { ...env, DEMO_WEB_PORT: String(web), DEMO_API_PORT: String(api) };
   let generated;
   // A terminal Ctrl-C reaches the child by itself, and a second SIGINT would cut its cleanup

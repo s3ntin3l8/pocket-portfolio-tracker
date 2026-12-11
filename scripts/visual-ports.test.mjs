@@ -157,4 +157,11 @@ describe("runWithPorts", () => {
     });
     expect(existsSync(seen.config)).toBe(false);
   });
+
+  it("leaves the scenes file alone on the default web port", async () => {
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const out = path.join(path.dirname(scenes()), "seen.json");
+    expect(await runWithPorts(child(out), { VISUAL_WEB_PORT: "3915" }, fakeClaim())).toBe(0);
+    expect(JSON.parse(readFileSync(out, "utf8"))).toMatchObject({ web: "3915", config: "" });
+  });
 });
