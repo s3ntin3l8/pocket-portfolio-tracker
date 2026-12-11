@@ -3,8 +3,18 @@ import { describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("@/i18n/navigation", () => ({
-  Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
-    <a href={href}>{children}</a>
+  Link: ({
+    href,
+    children,
+    className,
+  }: {
+    href: string;
+    children: React.ReactNode;
+    className?: string;
+  }) => (
+    <a href={href} className={className}>
+      {children}
+    </a>
   ),
 }));
 
@@ -147,6 +157,25 @@ describe("ReconciliationBanner action", () => {
       "href",
       "/instruments/i1",
     );
+  });
+});
+
+describe("ReconciliationBanner action link", () => {
+  it("is underlined at rest and a 44px target, in every row", () => {
+    render(
+      <ReconciliationBanner
+        title="T"
+        detail="D"
+        tag="Portfolio"
+        action={{ href: "/instruments/i1", label: "View holding" }}
+        rows={[{ key: "r", detail: "E", action: { href: "/accounts", label: "Open connection" } }]}
+      />,
+    );
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+      expect(link).toHaveClass("underline", "min-h-hit", "inline-flex", "items-center");
+    }
   });
 });
 
