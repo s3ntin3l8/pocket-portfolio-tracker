@@ -20,7 +20,12 @@ vi.mock("@/i18n/navigation", () => ({
 
 import messages from "../messages/en.json";
 import { ReconciliationBanner } from "../src/components/transactions/activity-banners";
-import { anomalyLabel, reconciliationItem, type AnomalyTranslator } from "../src/lib/utils";
+import {
+  anomalyLabel,
+  reconciliationItem,
+  reconciliationItems,
+  type AnomalyTranslator,
+} from "../src/lib/utils";
 
 // Minimal ICU-ish translator over the real EN messages: enough for `{name}` interpolation.
 const ta: AnomalyTranslator = (key, values) => {
@@ -41,7 +46,7 @@ describe("reconciliation anomaly labels", () => {
       "en",
     );
     expect(label).toBe(
-      "Cash reconciliation gap vs. broker (EUR: reported €271.35, derived €277.61)",
+      "Cash is €6.26 off the broker's balance (EUR: reported €271.35, derived €277.61)",
     );
   });
 
@@ -138,6 +143,85 @@ describe("reconciliationItem", () => {
       "en",
     );
     expect(item.action).toBeUndefined();
+  });
+});
+
+describe("reconciliationItems", () => {
+  const cash = (
+    code: "reconciliation_gap" | "reconciliation_drift",
+    currency: string,
+    extra: Record<string, unknown> = {},
+  ) => ({
+    code,
+    meta: {
+      portfolioId: "p1",
+      currency,
+      reported: "102",
+      derived: "100",
+      diff: "-2",
+      ...(code === "reconciliation_drift" ? { driftSincePrev: "1" } : {}),
+      ...extra,
+    },
+  });
+
+  it("folds a gap and its drift for the same depot, broker and currency into one row", () => {
+    const items = reconciliationItems(
+      [cash("reconciliation_gap", "EUR"), cash("reconciliation_drift", "EUR")],
+      ta,
+      "en",
+    );
+    expect(items).toHaveLength(1);
+    expect(items[0]!.title).toBe("Cash doesn't reconcile");
+    expect(items[0]!.detail).toBe(
+      "Cash is €2.00 off the broker's balance, €1.00 of it new since the last sync (EUR: reported €102.00, derived €100.00)",
+    );
+    expect(items[0]!.action?.href).toBe("/accounts/depot/p1#connection");
+  });
+
+  it("keeps a gap without a drift and a drift without a gap on their own wording", () => {
+    const [gap] = reconciliationItems([cash("reconciliation_gap", "EUR")], ta, "en");
+    expect(gap!.detail).toContain("Cash is €2.00 off the broker's balance (EUR:");
+    const [drift] = reconciliationItems([cash("reconciliation_drift", "EUR")], ta, "en");
+    expect(drift!.detail).toContain("€1.00 away from the broker's balance since the last sync");
+    expect(drift!.detail).toContain("€2.00 off");
+  });
+
+  it("keeps different currencies as separate rows", () => {
+    const items = reconciliationItems(
+      [cash("reconciliation_gap", "EUR"), cash("reconciliation_drift", "USD")],
+      ta,
+      "en",
+    );
+    expect(items).toHaveLength(2);
+    expect(items[0]!.detail).toContain("Cash is €2.00 off");
+    expect(items[1]!.detail).toContain("$1.00 away");
+  });
+
+  it("gives each broker of one depot its own row", () => {
+    const items = reconciliationItems(
+      [
+        cash("reconciliation_gap", "EUR", { broker: "tr" }),
+        cash("reconciliation_drift", "EUR", { broker: "tr" }),
+        cash("reconciliation_gap", "EUR", { broker: "ibkr" }),
+        cash("reconciliation_drift", "EUR", { broker: "ibkr" }),
+      ],
+      ta,
+      "en",
+    );
+    expect(items).toHaveLength(2);
+    expect(new Set(items.map((i) => i.key)).size).toBe(2);
+  });
+
+  it("does not merge across depots", () => {
+    const items = reconciliationItems(
+      [
+        cash("reconciliation_gap", "EUR"),
+        cash("reconciliation_drift", "EUR", { portfolioId: "p2" }),
+      ],
+      ta,
+      "en",
+    );
+    expect(items).toHaveLength(2);
   });
 });
 

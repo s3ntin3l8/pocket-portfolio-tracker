@@ -90,6 +90,7 @@ export function formatMoneyCompact(
 const RECONCILIATION_CODES = new Set([
   "reconciliation_gap",
   "reconciliation_drift",
+  "reconciliation_gap_drift",
   "position_gap",
 ]);
 
@@ -118,11 +119,23 @@ function reconciliationValues(
     return values;
   }
   const currency = String(meta.currency ?? "");
+  // The messages state the difference, so derive it when a stored meta lacks it.
+  const reported = num(meta.reported);
+  const derived = num(meta.derived);
+  const fields: Record<string, unknown> = {
+    ...meta,
+    diff: meta.diff ?? (reported != null && derived != null ? reported - derived : undefined),
+  };
   for (const key of ["reported", "derived", "diff", "driftSincePrev"]) {
-    const n = num(meta[key]);
+    const n = num(fields[key]);
     if (n == null) continue;
     try {
-      values[key] = formatMoney(n, currency, locale);
+      // The messages say "off" / "new", so the difference is shown as a size, not signed.
+      values[key] = formatMoney(
+        key === "diff" || key === "driftSincePrev" ? Math.abs(n) : n,
+        currency,
+        locale,
+      );
     } catch {
       // Intl throws on an empty/invalid currency code: keep the raw string rather than
       // breaking the label (and with it every banner on the surface).
@@ -405,6 +418,67 @@ export interface ReconciliationItem {
  * covers single-portfolio callers for anomalies without a `portfolioId` in their meta.
  */
 export function reconciliationItem(
+  a: { code: string; meta?: Record<string, unknown> | null },
+  ta: AnomalyTranslator,
+  locale: string,
+  fallbackPortfolioId?: string,
+  /** The same subject's `reconciliation_drift`, folded into this gap's row. */
+  drift?: { meta?: Record<string, unknown> | null },
+): ReconciliationItem {
+  const merged = a.code === "reconciliation_gap" && drift != null;
+  return buildReconciliationItem(
+    merged
+      ? {
+          code: "reconciliation_gap_drift",
+          meta: { ...(a.meta ?? {}), driftSincePrev: drift?.meta?.driftSincePrev },
+        }
+      : a,
+    ta,
+    locale,
+    fallbackPortfolioId,
+  );
+}
+
+/**
+ * The standalone reconciliation rows for a list of banner anomalies, one per (portfolio, broker,
+ * currency) for cash: a `reconciliation_gap` and a `reconciliation_drift` of the same subject
+ * are two facts about one balance and read as one warning. A drift without a gap, or a gap
+ * without a drift, keeps its own wording. The anomalies themselves are untouched.
+ */
+export function reconciliationItems(
+  anomalies: { code: string; meta?: Record<string, unknown> | null }[],
+  ta: AnomalyTranslator,
+  locale: string,
+  fallbackPortfolioId?: string,
+): ReconciliationItem[] {
+  const subject = (a: { meta?: Record<string, unknown> | null }) => {
+    const m = a.meta ?? {};
+    return [
+      typeof m.portfolioId === "string" ? m.portfolioId : (fallbackPortfolioId ?? ""),
+      typeof m.broker === "string" ? m.broker : "",
+      String(m.currency ?? ""),
+    ].join(":");
+  };
+  const gapSubjects = new Set(
+    anomalies.filter((a) => a.code === "reconciliation_gap").map(subject),
+  );
+  const driftBySubject = new Map<string, { meta?: Record<string, unknown> | null }>();
+  for (const a of anomalies) {
+    if (a.code === "reconciliation_drift" && gapSubjects.has(subject(a))) {
+      driftBySubject.set(subject(a), a);
+    }
+  }
+  const out: ReconciliationItem[] = [];
+  for (const a of anomalies) {
+    if (a.code === "reconciliation_drift" && driftBySubject.has(subject(a))) continue;
+    out.push(
+      reconciliationItem(a, ta, locale, fallbackPortfolioId, driftBySubject.get(subject(a))),
+    );
+  }
+  return out;
+}
+
+function buildReconciliationItem(
   a: { code: string; meta?: Record<string, unknown> | null },
   ta: AnomalyTranslator,
   locale: string,
