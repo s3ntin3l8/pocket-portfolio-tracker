@@ -3,7 +3,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const src = path.resolve(__dirname, "../src");
-const css = readFileSync(path.join(src, "app/globals.css"), "utf8");
+// Comments are dropped first: the scan below counts braces, and prose may contain them.
+const css = readFileSync(path.join(src, "app/globals.css"), "utf8").replace(
+  /\/\*[\s\S]*?\*\//g,
+  "",
+);
 const layout = readFileSync(path.join(src, "app/[locale]/layout.tsx"), "utf8");
 
 /** Every rule that sets `touch-action` on the root (`html`, `:root`, `body`, with or without a
@@ -12,7 +16,7 @@ function rootTouchRules(): { selector: string; body: string; standalone: boolean
   const rules: { selector: string; body: string; standalone: boolean }[] = [];
   const re = /([^{}]+)\{([^{}]*touch-action:[^{}]*)\}/g;
   for (let m = re.exec(css); m; m = re.exec(css)) {
-    const selector = m[1].replace(/\/\*[\s\S]*?\*\//g, "").trim();
+    const selector = m[1].trim();
     if (!/(^|[\s,>+~])(html|:root|body)(?![\w-])/.test(selector)) continue;
     // Walk back through the open blocks to the innermost `@media` that still contains the rule.
     const before = css.slice(0, m.index);
