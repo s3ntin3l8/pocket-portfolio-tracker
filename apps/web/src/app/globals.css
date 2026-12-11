@@ -788,6 +788,15 @@
        press feedback (active: states on Button/pressables), so suppress it here. */
     -webkit-tap-highlight-color: transparent;
   }
+  /* Installed app only: no two-finger zoom, so a stray pinch cannot leave the shell scaled
+     with its header and tab bar out of place. `pan-x pan-y` keeps every scroll direction and
+     removes pinch and double-tap zoom. A browser tab keeps zoom (WCAG 1.4.4): the rule must
+     never apply outside `display-mode: standalone`. */
+  @media (display-mode: standalone) {
+    html {
+      touch-action: pan-x pan-y;
+    }
+  }
   /* Tabular figures for money/metrics (Jost with tabular-nums; there is no mono face). Kept as
      an explicit class for elements that reset `font-variant-numeric`. */
   .tabular {

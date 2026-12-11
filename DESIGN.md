@@ -714,6 +714,13 @@ transitions are instant. `test/motion-tokens.test.ts` checks that each `animate-
 resolves to a token, that the reduced-motion blocks zero every token, and that no `--animate-*`
 token sits in `@theme inline`.
 
+### Zoom
+
+The installed app has no pinch or double-tap zoom (`touch-action: pan-x pan-y` on the root,
+inside `display-mode: standalone` only), so a stray pinch cannot leave the shell scaled. A
+browser tab keeps zoom, and the viewport meta never locks the scale. In the installed app text
+size follows the system setting. `test/pinch-zoom.test.ts` guards the scope.
+
 ## Do's and Don'ts
 
 ### Do:
