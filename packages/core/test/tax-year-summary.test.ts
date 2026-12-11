@@ -346,6 +346,25 @@ describe("deTaxYearSummary", () => {
     expect(summary.foreignTax.byCountry[2]!.notCreditable).toBe("1.00");
   });
 
+  it("never states a negative 'not credited' when the credit rounds up past the withheld amount", () => {
+    // A converted withholding of 1.4766 is credited in full, rounded to the cent: 1.48. The
+    // unrounded difference is −0.0034, which used to serialise as "-0.00" (shown as −€0.00).
+    const { summary } = deTaxYearSummary({
+      ...base,
+      rateSettings: {},
+      allowanceAnnual: "0",
+      tradeLog: log({ dividendsByYear: [{ year: 2025, amount: "100", tax: "0" }] }),
+      foreign: [{ country: "US", withheld: "1.4766", creditable: "1.4766" }],
+    });
+    expect(summary.foreignTax.credited).toBe("1.48");
+    expect(summary.foreignTax.notCreditable).toBe("0.00");
+    expect(summary.foreignTax.byCountry[0]).toMatchObject({
+      withheld: "1.48",
+      credited: "1.48",
+      notCreditable: "0.00",
+    });
+  });
+
   it("splits church tax in proportion, and not a rate the holder entered", () => {
     const tradeLog = log({ dividendsByYear: [{ year: 2025, amount: "1100", tax: "0" }] });
     const church = deTaxYearSummary({

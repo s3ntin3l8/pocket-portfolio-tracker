@@ -9,10 +9,12 @@ import {
   loadTaxYearDetail,
   loadPreferences,
   loadDocuments,
+  resolveInboxScope,
 } from "@/lib/server-api";
+import { loadFeesOverview, loadYearLedger } from "@/lib/server-api/years";
 
 /*
- * Request-scoped (React `cache`) loaders behind the Reports page. Each card streams in
+ * Request-scoped (React `cache`) loaders behind the Reports overview. Each box streams in
  * behind its own <Suspense> and awaits only the loader it needs, while <ReportsStatus>
  * (failure + FX-missing banners) reads several of them — `cache` makes every consumer in
  * one render share a single in-flight API call, so splitting the page costs no extra
@@ -24,6 +26,13 @@ export const incomeReport = cache(() => loadIncomeStats());
 export const contributionsReport = cache(() => loadContributions());
 export const goldReport = cache(() => loadGoldReport());
 export const taxDocumentsReport = cache(() => loadDocuments("tax_report"));
+/** The depots the documents coverage counts (the same scope as the Documents report). */
+export const documentsScopeReport = cache(() => resolveInboxScope());
+/** The year ledger (`/networth/years`): the overview's ledger, its year sheet, the Tax box's
+ *  lead figure and the page's year span. */
+export const yearsReport = cache(() => loadYearLedger());
+/** Lifetime fees (`/networth/fees`): the Costs box. */
+export const feesReport = cache(() => loadFeesOverview());
 
 /** The user's saved cost-basis mode / tax regime (only trades and tax need them). */
 export const costBasisOf = cache(
@@ -35,9 +44,8 @@ export const tradesReport = cache(async () => loadTrades(undefined, await costBa
 export const taxReport = cache(async () => loadNetworthTaxResult(undefined, await taxRegimeOf()));
 
 /**
- * Indonesian final tax needs the same disposals/dividendRows the Tax page itself recomputes
- * over (see tax/page.tsx) — only fetched when relevant, and only when there's something to
- * compute over. `null` otherwise.
+ * Indonesian final tax per holder (`detail.indonesianFinalTax`), only fetched under the ID
+ * regime and when there is a holder to read. `null` otherwise.
  */
 export const taxIdDetailReport = cache(async () => {
   if ((await taxRegimeOf()) !== "ID") return null;
@@ -48,10 +56,13 @@ export const taxIdDetailReport = cache(async () => {
 
 /** Fire every independent loader without awaiting, so they run in parallel. */
 export function startReportsLoads(): void {
+  void yearsReport();
+  void feesReport();
   void incomeReport();
   void contributionsReport();
   void goldReport();
   void taxDocumentsReport();
+  void documentsScopeReport();
   void tradesReport();
   void taxReport();
 }

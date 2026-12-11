@@ -1,0 +1,273 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type {
+  AdminAiConnection,
+  AdminAiModel,
+  AdminAiResponse,
+  AdminAiTask,
+} from "@portfolio/api-client";
+import { makeToast, renderIntl } from "./admin-test-utils";
+
+const toast = vi.hoisted(() => ({ current: null as null | ReturnType<typeof makeToast> }));
+vi.mock("@/components/ui/save-toast", async (orig) => ({
+  ...(await orig<typeof import("../src/components/ui/save-toast")>()),
+  useSaveToast: () => toast.current,
+}));
+
+import { AiSection, type AdminAiSectionClient } from "../src/components/admin/ai-section";
+
+function conn(over: Partial<AdminAiConnection> & Pick<AdminAiConnection, "id" | "label">) {
+  return {
+    credential: "key",
+    configured: false,
+    hasKey: false,
+    keyHint: null,
+    hasUrl: false,
+    url: null,
+    optionalKey: false,
+    keySource: null,
+    local: false,
+    allowDataCollection: null,
+    ...over,
+  } satisfies AdminAiConnection;
+}
+
+const CONNECTIONS: AdminAiConnection[] = [
+  conn({
+    id: "claude",
+    label: "Claude (Anthropic)",
+    configured: true,
+    hasKey: true,
+    keyHint: "••••7c1d",
+    keySource: "db",
+  }),
+  conn({ id: "gemini", label: "Gemini (Google)", configured: true, keySource: "env" }),
+  conn({ id: "openrouter", label: "OpenRouter" }),
+  conn({
+    id: "ollama",
+    label: "Ollama (local)",
+    credential: "url",
+    configured: true,
+    hasUrl: true,
+    url: "http://192.168.1.20:11434",
+    keySource: "db",
+    local: true,
+  }),
+  conn({
+    id: "openai-compatible",
+    label: "OpenAI-compatible",
+    credential: "url",
+    optionalKey: true,
+    local: true,
+  }),
+];
+
+const task = (t: "vision" | "chat", over: Partial<AdminAiTask> = {}): AdminAiTask => ({
+  task: t,
+  provider: null,
+  model: null,
+  effort: null,
+  usable: false,
+  ...over,
+});
+
+const view = (over: Partial<AdminAiResponse> = {}): AdminAiResponse => ({
+  connections: CONNECTIONS,
+  tasks: [
+    task("vision", { provider: "gemini", model: "gemini-3-flash", usable: true }),
+    task("chat", {
+      provider: "claude",
+      model: "claude-sonnet-5-5",
+      effort: "medium",
+      usable: true,
+    }),
+  ],
+  encryptionEnabled: true,
+  ...over,
+});
+
+const MODELS: AdminAiModel[] = [
+  { id: "claude-opus-5-5", label: "Claude Opus 5.5", vision: true, tools: true },
+  { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", vision: true, tools: true },
+];
+
+function makeClient(over: Partial<AdminAiSectionClient> = {}): AdminAiSectionClient {
+  return {
+    updateAdminAiTask: vi.fn(async () => view()),
+    updateAdminAiProvider: vi.fn(async () => view()),
+    setAdminAiCredential: vi.fn(async () => view()),
+    clearAdminAiCredential: vi.fn(async () => view()),
+    listAdminAiModels: vi.fn(async () => ({ models: MODELS })),
+    updateAdminImportSettings: vi.fn(async () => ({ strategy: "vision_only" as const })),
+    ...over,
+  } as AdminAiSectionClient;
+}
+
+function renderSection(
+  client = makeClient(),
+  initial = view(),
+  strategy: "parser_first" | null = "parser_first",
+) {
+  renderIntl(<AiSection client={client} initial={initial} importStrategy={strategy} />);
+  return client;
+}
+
+const row = (t: "vision" | "chat") => within(screen.getByTestId(`ai-task-${t}`));
+
+beforeEach(() => {
+  toast.current = makeToast();
+});
+
+describe("AiSection · who does what", () => {
+  it("shows each task's provider, model, effort and where its input goes", async () => {
+    renderSection();
+    expect((row("vision").getByLabelText("Provider") as HTMLSelectElement).value).toBe("gemini");
+    expect(
+      row("vision").getByText("Uploaded screenshots and PDFs are sent to Gemini (Google)."),
+    ).toBeInTheDocument();
+    expect((row("chat").getByLabelText("Reasoning effort") as HTMLSelectElement).value).toBe(
+      "medium",
+    );
+    await waitFor(() =>
+      expect(row("chat").getByRole("combobox", { name: "Model: Assistant" })).toHaveTextContent(
+        "Claude Sonnet 5.5",
+      ),
+    );
+    // Only connected providers are offered (OpenRouter and OpenAI-compatible are not set up).
+    const options = within(row("vision").getByLabelText("Provider"))
+      .getAllByRole("option")
+      .map((o) => o.textContent);
+    expect(options).toEqual(["Off", "Claude (Anthropic)", "Gemini (Google)", "Ollama (local)"]);
+  });
+
+  it("a provider change waits for a model, then saves both with the toast", async () => {
+    const client = renderSection();
+    fireEvent.change(row("vision").getByLabelText("Provider"), { target: { value: "claude" } });
+    expect(client.updateAdminAiTask).not.toHaveBeenCalled();
+    expect(row("vision").getByText("saved once you pick one")).toBeInTheDocument();
+    // The privacy line already names the new provider, and the list opens by itself.
+    expect(
+      row("vision").getByText("Uploaded screenshots and PDFs are sent to Claude (Anthropic)."),
+    ).toBeInTheDocument();
+    const list = await screen.findByRole("listbox");
+    fireEvent.click(within(list).getByText("Claude Opus 5.5"));
+    await waitFor(() =>
+      expect(client.updateAdminAiTask).toHaveBeenCalledWith("vision", {
+        provider: "claude",
+        model: "claude-opus-5-5",
+        effort: null,
+      }),
+    );
+    await waitFor(() => expect(toast.current!.saved).toHaveBeenCalled());
+  });
+
+  it("Off saves at once; effort saves at once", async () => {
+    const client = renderSection();
+    fireEvent.change(row("chat").getByLabelText("Reasoning effort"), { target: { value: "high" } });
+    await waitFor(() =>
+      expect(client.updateAdminAiTask).toHaveBeenCalledWith("chat", {
+        provider: "claude",
+        model: "claude-sonnet-5-5",
+        effort: "high",
+      }),
+    );
+    fireEvent.change(row("vision").getByLabelText("Provider"), { target: { value: "" } });
+    await waitFor(() =>
+      expect(client.updateAdminAiTask).toHaveBeenCalledWith("vision", {
+        provider: null,
+        model: null,
+        effort: null,
+      }),
+    );
+  });
+
+  it("the first step for screenshots and PDFs saves as soon as it is picked", async () => {
+    const client = renderSection();
+    const group = screen.getByRole("radiogroup", { name: "First step for screenshots and PDFs" });
+    expect(within(group).getByRole("radio", { name: /Parser first/ })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    fireEvent.click(within(group).getByRole("radio", { name: /Always the AI/ }));
+    await waitFor(() =>
+      expect(client.updateAdminImportSettings).toHaveBeenCalledWith({ strategy: "vision_only" }),
+    );
+    expect(within(group).getByRole("radio", { name: /Always the AI/ })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+  });
+
+  it("a task with no connected provider points at the connections", () => {
+    renderSection(
+      makeClient(),
+      view({
+        connections: CONNECTIONS.map((c) => ({ ...c, configured: false })),
+        tasks: [task("vision"), task("chat")],
+      }),
+      null,
+    );
+    expect(row("chat").getByText("Off: no connected provider fits this task.")).toBeInTheDocument();
+    expect(row("chat").getByRole("link", { name: "Connect a provider" })).toHaveAttribute(
+      "href",
+      "#ai-connections",
+    );
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+  });
+});
+
+describe("AiSection · connections", () => {
+  it("lists every provider with its chip, credential and status", () => {
+    renderSection();
+    expect(screen.getByText("5 providers · 3 connected · 2 not set up")).toBeInTheDocument();
+    expect(screen.getByText("Key ••••7c1d")).toBeInTheDocument();
+    expect(screen.getByText("Key from .env")).toBeInTheDocument();
+    expect(screen.getByText("http://192.168.1.20:11434")).toBeInTheDocument();
+    expect(screen.getByText("No URL")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Set URL" })).toBeInTheDocument();
+    expect(screen.getAllByText("Not set up")).toHaveLength(2);
+  });
+
+  it("Test reports the connection", async () => {
+    const client = renderSection(
+      makeClient({
+        listAdminAiModels: vi.fn(async (id: string) =>
+          id === "gemini" ? { models: [], error: "bad_key" } : { models: MODELS },
+        ),
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Test: Claude (Anthropic)" }));
+    expect(await screen.findByText("Connected")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Test: Gemini (Google)" }));
+    expect(await screen.findByText("Couldn't connect (bad_key).")).toBeInTheDocument();
+    expect(client.listAdminAiModels).toHaveBeenCalledWith("gemini", "chat");
+  });
+
+  it("the OpenRouter retention switch saves at once", async () => {
+    const client = renderSection();
+    fireEvent.click(
+      screen.getByRole("switch", { name: "Allow providers that may retain prompts" }),
+    );
+    await waitFor(() =>
+      expect(client.updateAdminAiProvider).toHaveBeenCalledWith("openrouter", {
+        allowDataCollection: true,
+      }),
+    );
+  });
+
+  it("a URL editor opens in its row and saves the connection", async () => {
+    const client = renderSection();
+    fireEvent.click(screen.getByRole("button", { name: "Edit URL: Ollama (local)" }));
+    const input = screen.getByDisplayValue("http://192.168.1.20:11434");
+    fireEvent.change(input, { target: { value: "http://10.0.0.2:11434" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    });
+    await waitFor(() =>
+      expect(client.setAdminAiCredential).toHaveBeenCalledWith("ollama", {
+        urlOverride: "http://10.0.0.2:11434",
+      }),
+    );
+    expect(toast.current!.done).toHaveBeenCalledWith("Connection saved");
+  });
+});

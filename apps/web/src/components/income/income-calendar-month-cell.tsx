@@ -16,12 +16,18 @@ function paymentLabel(payment: Pick<UpcomingPayment, "displayName" | "name" | "s
   return payment.displayName ?? payment.name ?? payment.symbol ?? "—";
 }
 
+/**
+ * Status dots in the tooltip: the same neutral ink steps as the calendar's legend
+ * (`STATE_SWATCH`), so no payment state is drawn in a hue (nothing here is paid yet; report
+ * colour rule). The status word beside each dot carries the meaning.
+ */
+const ink = (pct: number) => `color-mix(in srgb, var(--foreground) ${pct}%, transparent)`;
 const STATUS_DOTS: Record<UpcomingPayment["status"], string> = {
-  scheduled: "var(--chart-3)",
-  announced: "var(--info)",
-  projected: "var(--warning)",
-  grown: "var(--violet)",
-  paid: "var(--success)",
+  paid: ink(60),
+  announced: ink(60),
+  scheduled: ink(40),
+  projected: ink(24),
+  grown: ink(24),
 };
 
 export type MonthBucket = {
@@ -62,28 +68,31 @@ function MonthLogo({
       };
     });
 
-  const isProjected = payments.some((p) => p.status === "projected" || p.status === "grown");
-
   const listeners = tip.bind({ title: label, rows });
 
   return (
     <button
       type="button"
       {...listeners}
-      aria-label={`${label} — ${t("calendarDayEvents", { count: payments.length })}`}
       className={cn(
-        "inline-flex cursor-pointer items-center justify-center rounded-md bg-muted transition-opacity",
-        "focus:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-        isProjected && "opacity-60",
+        "inline-flex cursor-pointer items-center justify-center rounded-tile bg-muted transition-opacity",
+        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
       )}
     >
-      <InstrumentLogo
-        label={label}
-        symbol={rep.symbol}
-        market={rep.market}
-        assetClass={rep.assetClass}
-        className="!size-5 !rounded-md"
-      />
+      {/* The logo (or its monogram) is decoration; the button is named by the hidden text, so no
+          `aria-label` contradicts the monogram a sighted user sees.
+          Projected payments are not dimmed: the tooltip and the legend carry the state, and a
+          dimmed monogram fails contrast. */}
+      <span aria-hidden className="contents">
+        <InstrumentLogo
+          label={label}
+          symbol={rep.symbol}
+          market={rep.market}
+          assetClass={rep.assetClass}
+          className="!size-5 !rounded-tile"
+        />
+      </span>
+      <span className="sr-only">{`${label} — ${t("calendarDayEvents", { count: payments.length })}`}</span>
     </button>
   );
 }
@@ -101,10 +110,10 @@ export function IncomeCalendarMonthCell({
 }) {
   return (
     <div className={cn("min-w-[58px] flex-1 text-center", monthIdx > 0 && "border-r border-line")}>
-      <p className="text-micro font-bold leading-3.5 text-text-2">
+      <p className="text-micro font-semibold text-muted-foreground">
         {month.label}
         {month.isFirstOfYear && (
-          <span className="text-text-mute"> &apos;{String(month.year).slice(2)}</span>
+          <span className="text-muted-foreground"> &apos;{String(month.year).slice(2)}</span>
         )}
       </p>
       <div className="mt-1.5 flex flex-wrap justify-center gap-1">
@@ -112,7 +121,7 @@ export function IncomeCalendarMonthCell({
           <MonthLogo key={instrumentId} payments={payments} locale={locale} tip={tip} />
         ))}
       </div>
-      {month.payments.size === 0 && <p className="mt-2.5 text-micro text-text-mute">—</p>}
+      {month.payments.size === 0 && <p className="mt-2.5 text-micro text-muted-foreground">—</p>}
     </div>
   );
 }

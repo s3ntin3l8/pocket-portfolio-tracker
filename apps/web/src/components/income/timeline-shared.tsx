@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import type { IncomeEvent, UpcomingPayment } from "@portfolio/api-client";
 import { monogram } from "@/lib/brokerages";
 import { cn } from "@/lib/utils";
-import { tint } from "@/lib/tint";
+import { upcomingKey } from "@/lib/reports/income";
 
 /** Unified row type: historical events + upcoming payments merged into one table. */
 export type IncomeEventRow = IncomeEvent & {
@@ -23,7 +23,6 @@ export type InstrumentGroup = {
   totalLabel: string;
   hasReceived: boolean;
   hasForecast: boolean;
-  dominantType: string;
   rows: IncomeEventRow[];
 };
 
@@ -40,7 +39,7 @@ export function TimelineColumnHeader() {
   return (
     <div
       className={cn(
-        "hidden gap-3.5 border-b border-line px-0.5 py-2.5 text-micro font-bold uppercase tracking-wide text-text-2 sm:grid",
+        "hidden gap-3.5 border-b border-line px-0.5 py-2.5 text-body-sm font-semibold uppercase tracking-label text-muted-foreground sm:grid",
         TIMELINE_GRID,
       )}
     >
@@ -54,30 +53,29 @@ export function TimelineColumnHeader() {
   );
 }
 
-/** 36×36 rounded-square badge; dashed outline for forecast rows (reference).
- *  Tinted by payment type — green for dividends, teal for coupons/interest. */
-export function TimelineBadge({
-  label,
-  type,
-  forecast,
-}: {
-  label: string;
-  type: string;
-  forecast: boolean;
-}) {
-  const tone =
-    type === "coupon" || type === "interest" ? { ...tint("teal") } : { ...tint("primary") };
+/** 36×36 monogram in a raised-surface rounded square (DESIGN.md: neutral, no tint), with a
+ *  dashed outline instead of the fill for a forecast row. */
+export function TimelineBadge({ label, forecast }: { label: string; forecast: boolean }) {
   return (
     <span
-      className="inline-flex size-9 shrink-0 items-center justify-center rounded-sm text-micro font-bold"
-      style={
-        forecast
-          ? { backgroundColor: "transparent", color: tone.fg, border: `1.5px dashed ${tone.fg}` }
-          : { backgroundColor: tone.bg, color: tone.fg }
-      }
+      className={cn(
+        "inline-flex size-9 shrink-0 items-center justify-center rounded-tile text-micro font-semibold text-foreground",
+        forecast ? "border-[1.5px] border-dashed border-line-strong" : "bg-muted",
+      )}
       aria-hidden
     >
       {monogram(label)}
     </span>
   );
+}
+
+/** The search param of the Income report's payment overlay. */
+export const PAY_PARAM = "pay";
+
+/** The `?pay=` key of a timeline row: its transaction id when received, its upcoming key when
+ *  forecast; null for a received row with no transaction behind it. */
+export function payKeyOf(e: IncomeEventRow): string | null {
+  if (e.status)
+    return e.instrumentId ? upcomingKey({ instrumentId: e.instrumentId, date: e.date }) : null;
+  return e.transactionId ?? null;
 }

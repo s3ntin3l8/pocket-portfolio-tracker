@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { Icon, ICONS } from "../icon";
 
 export interface DoneCopy {
@@ -21,21 +22,17 @@ export function DoneStep({
 }) {
   return (
     <div className="flex min-h-105 animate-step-in flex-col items-center justify-center text-center">
-      <span className="flex size-15.5 items-center justify-center rounded-full bg-primary shadow-done-badge">
-        <Icon d={ICONS.check} size={30} strokeWidth={2.6} className="text-white" />
+      <span className="flex size-15 items-center justify-center rounded-box bg-muted">
+        <Icon d={ICONS.check} size={28} strokeWidth={2.4} className="text-foreground" />
       </span>
-      <h2 className="mt-6 mb-2 text-2xl font-bold text-foreground">{copy.heading}</h2>
-      <p className="m-0 max-w-70 text-sm font-medium text-text-2">
+      <h2 className="mt-6 mb-2 text-heading font-medium text-foreground">{copy.heading}</h2>
+      <p className="m-0 max-w-70 text-body text-muted-foreground">
         {portfolioCreated ? copy.readySub : copy.skippedSub}
       </p>
-      <button
-        type="button"
-        onClick={onFinish}
-        className="mt-6.5 inline-flex cursor-pointer items-center gap-[7px] rounded-md bg-primary px-6 py-3 text-sm font-bold text-primary-foreground shadow-cta"
-      >
+      <Button type="button" onClick={onFinish} className="mt-6">
         {copy.cta}
         <Icon d={ICONS.arrowRight} size={16} strokeWidth={2.2} />
-      </button>
+      </Button>
     </div>
   );
 }

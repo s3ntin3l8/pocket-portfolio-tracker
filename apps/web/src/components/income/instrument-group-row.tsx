@@ -1,6 +1,5 @@
 "use client";
 
-import { signToneClass } from "@/lib/tone";
 import { useMemo, Fragment } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { ChevronDown, ChevronRight } from "lucide-react";
@@ -8,6 +7,7 @@ import { formatMoney, cn } from "@/lib/utils";
 import {
   TIMELINE_GRID,
   TimelineBadge,
+  payKeyOf,
   type IncomeEventRow,
   type InstrumentGroup,
 } from "@/components/income/timeline-shared";
@@ -17,14 +17,12 @@ export function InstrumentGroupRow({
   expanded,
   onToggle,
   openRow,
-  loadingId,
   groupByMonth,
 }: {
   group: InstrumentGroup;
   expanded: boolean;
   onToggle: () => void;
   openRow: (e: IncomeEventRow) => void;
-  loadingId: string | null;
   groupByMonth?: boolean;
 }) {
   const t = useTranslations("Income");
@@ -68,26 +66,26 @@ export function InstrumentGroupRow({
       <button
         type="button"
         onClick={onToggle}
-        className="flex w-full items-center gap-3.5 border-b border-line px-0.5 py-[11px] text-left hover:bg-muted/40"
+        className="flex min-h-hit w-full items-center gap-3.5 border-b border-line px-0.5 py-[11px] text-left hover:bg-muted/40"
       >
         {expanded ? (
-          <ChevronDown className="size-4 shrink-0 text-text-2" />
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         ) : (
-          <ChevronRight className="size-4 shrink-0 text-text-2" />
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
         )}
-        <TimelineBadge label={label} type={group.dominantType} forecast={allForecast} />
+        <TimelineBadge label={label} forecast={allForecast} />
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
-          <span className="truncate text-body-sm font-bold">{label}</span>
+          <span className="truncate text-body font-medium">{label}</span>
           {group.displayName && (
-            <span className="truncate text-micro font-medium text-text-2">{group.displayName}</span>
+            <span className="truncate text-body-sm text-muted-foreground">{group.displayName}</span>
           )}
           {allForecast && (
-            <span className="shrink-0 rounded-xs bg-line px-1.5 py-0.5 text-micro font-bold uppercase tracking-wide text-text-2">
+            <span className="shrink-0 rounded-pill px-2 text-micro font-semibold uppercase tracking-label text-muted-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]">
               {t("est")}
             </span>
           )}
         </div>
-        <span className="tabular whitespace-nowrap text-right text-sm font-bold text-success">
+        <span className="tabular whitespace-nowrap text-right text-body font-medium">
           {group.totalLabel}
         </span>
       </button>
@@ -96,11 +94,17 @@ export function InstrumentGroupRow({
           const mc = e.date.slice(0, 7);
           const showBand = groupByMonth && (i === 0 || group.rows[i - 1].date.slice(0, 7) !== mc);
           const forecast = Boolean(e.status);
-          const clickable = !forecast && Boolean(e.transactionId && e.portfolioId);
+          const clickable = payKeyOf(e) !== null;
           const typeLabel = tt(e.type);
           const dateLabel = df.format(new Date(e.date));
           const amountLabel = formatMoney(Number(e.amount), e.currency, locale);
-          const amountClass = forecast ? "text-text-2" : signToneClass(Number(e.amount));
+          // Received income is ink, not green: income is return, never a gain (DESIGN.md). Only a
+          // negative correction row reads as a loss.
+          const amountClass = forecast
+            ? "text-muted-foreground"
+            : Number(e.amount) < 0
+              ? "text-destructive"
+              : "";
           const shares =
             e.quantity != null
               ? Number(e.quantity).toLocaleString(locale, { maximumFractionDigits: 4 })
@@ -108,7 +112,7 @@ export function InstrumentGroupRow({
           const perShare =
             e.perShare != null ? formatMoney(Number(e.perShare), e.currency, locale) : "—";
           const estTag = forecast && (
-            <span className="shrink-0 rounded-xs bg-line px-1.5 py-0.5 text-micro font-bold uppercase tracking-wide text-text-2">
+            <span className="shrink-0 rounded-pill px-2 text-micro font-semibold uppercase tracking-label text-muted-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]">
               {t("est")}
             </span>
           );
@@ -116,13 +120,12 @@ export function InstrumentGroupRow({
           return (
             <Fragment key={`${e.instrumentId}-${e.date}-${i}`}>
               {showBand && (
-                <div className="bg-card-2 px-0.5 py-[9px] text-micro font-bold uppercase tracking-label text-text-2">
+                <div className="bg-muted px-2 py-2 text-body-sm font-semibold uppercase tracking-label text-muted-foreground">
                   {monthFmt!.format(new Date(e.date))}
                   <span className="ml-2 font-normal normal-case">{monthTotals.get(mc)}</span>
                 </div>
               )}
               <div
-                style={forecast ? { opacity: 0.78 } : undefined}
                 role={clickable ? "button" : undefined}
                 tabIndex={clickable ? 0 : undefined}
                 onClick={clickable ? () => openRow(e) : undefined}
@@ -131,7 +134,7 @@ export function InstrumentGroupRow({
                     ? (ev) => {
                         if (ev.key === "Enter" || ev.key === " ") {
                           ev.preventDefault();
-                          void openRow(e);
+                          openRow(e);
                         }
                       }
                     : undefined
@@ -139,7 +142,6 @@ export function InstrumentGroupRow({
                 className={cn(
                   "border-t border-line",
                   clickable && "cursor-pointer transition-colors hover:bg-muted/40",
-                  loadingId === e.transactionId && "opacity-60",
                 )}
               >
                 {/* Desktop */}
@@ -149,23 +151,23 @@ export function InstrumentGroupRow({
                     TIMELINE_GRID,
                   )}
                 >
-                  <span className="tabular whitespace-nowrap text-xs font-semibold text-text-2">
+                  <span className="tabular whitespace-nowrap text-body-sm text-muted-foreground">
                     {dateLabel}
                   </span>
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="truncate text-body-sm font-bold">{label}</span>
+                    <span className="truncate text-body font-medium">{label}</span>
                     {estTag}
                   </div>
-                  <span className="truncate text-xs font-medium text-text-2">{typeLabel}</span>
-                  <span className="tabular text-right text-body-sm font-semibold text-text-mute">
+                  <span className="truncate text-body-sm text-muted-foreground">{typeLabel}</span>
+                  <span className="tabular text-right text-body-sm text-muted-foreground">
                     {shares}
                   </span>
-                  <span className="tabular text-right text-body-sm font-semibold text-text-mute">
+                  <span className="tabular text-right text-body-sm text-muted-foreground">
                     {perShare}
                   </span>
                   <span
                     className={cn(
-                      "tabular whitespace-nowrap text-right text-sm font-bold",
+                      "tabular whitespace-nowrap text-right text-body font-medium",
                       amountClass,
                     )}
                   >
@@ -176,14 +178,14 @@ export function InstrumentGroupRow({
                 <div className="flex items-center gap-3 pl-10 pr-0.5 py-[11px] sm:hidden">
                   <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <div className="flex items-center gap-1.5">
-                      <span className="truncate text-body-sm font-bold">{label}</span>
+                      <span className="truncate text-body font-medium">{label}</span>
                       {estTag}
                     </div>
-                    <span className="truncate text-micro font-medium text-text-2">
+                    <span className="truncate text-body-sm text-muted-foreground">
                       {typeLabel} {" · "} {dateLabel}
                     </span>
                   </div>
-                  <span className={cn("tabular shrink-0 text-sm font-bold", amountClass)}>
+                  <span className={cn("tabular shrink-0 text-body font-medium", amountClass)}>
                     {amountLabel}
                   </span>
                 </div>

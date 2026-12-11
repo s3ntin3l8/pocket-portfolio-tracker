@@ -57,6 +57,35 @@ describe("createApiClient", () => {
     expect(JSON.parse(sentBody!)).toMatchObject({ name: "Stockbit" });
   });
 
+  it("sends the admin user-management requests to their routes", async () => {
+    const seen: { method?: string; url: string; body?: unknown }[] = [];
+    const fetchImpl = mockFetch((url, init) => {
+      seen.push({
+        method: init.method,
+        url,
+        body: init.body ? JSON.parse(init.body as string) : undefined,
+      });
+      return { status: 200, body: { id: "u/1", email: "a@example.com", tempPassword: "pw_x" } };
+    });
+    const client = createApiClient({
+      baseUrl: "http://api.test",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+
+    await client.adminCreateUser({ email: "a@example.com", name: "A" });
+    await client.adminSetUserPassword("u/1");
+    await client.adminSetUserAdmin("u/1", true);
+    expect(seen).toEqual([
+      {
+        method: "POST",
+        url: "http://api.test/admin/users",
+        body: { email: "a@example.com", name: "A" },
+      },
+      { method: "POST", url: "http://api.test/admin/users/u%2F1/set-password", body: {} },
+      { method: "PATCH", url: "http://api.test/admin/users/u%2F1/admin", body: { isAdmin: true } },
+    ]);
+  });
+
   it("sets a JSON content-type only when a body is sent", async () => {
     let seen: RequestInit | undefined;
     const fetchImpl = mockFetch((_url, init) => {

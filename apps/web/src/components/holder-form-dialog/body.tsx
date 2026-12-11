@@ -58,7 +58,7 @@ export function HolderFormBody({
       type="submit"
       form={formId}
       disabled={f.busy || !f.name.trim()}
-      className="h-auto max-md:w-full max-md:rounded-lg max-md:py-[15px] md:rounded-md md:px-[26px] md:py-[13px] text-sm font-bold"
+      className="max-md:w-full"
     >
       {f.busy && <Spinner size="sm" />}
       {mode === "edit" ? tf("save") : t("add")}
@@ -96,12 +96,12 @@ export function HolderFormBody({
             value={f.birthYear}
             onChange={(e) => f.setBirthYear(e.target.value)}
           />
-          <p className="text-xs text-muted-foreground">{tf("birthYearHint")}</p>
+          <p className="text-body-sm text-muted-foreground">{tf("birthYearHint")}</p>
         </div>
 
         {/* German tax profile (DE only, optional) */}
-        <details className="rounded-md border px-3 py-2 text-sm">
-          <summary className="cursor-pointer font-medium text-muted-foreground select-none">
+        <details className="rounded-tile px-3.5 py-2 text-body-sm shadow-[inset_0_0_0_1px_var(--line-strong)]">
+          <summary className="flex min-h-hit cursor-pointer items-center font-medium text-muted-foreground select-none">
             {t("taxProfileSection")}
           </summary>
           <div className="mt-3 space-y-3">
@@ -125,7 +125,7 @@ export function HolderFormBody({
                 value={f.taxAllowance}
                 onChange={(e) => f.setTaxAllowance(e.target.value)}
               />
-              <p className="text-xs text-muted-foreground">{t("taxAllowanceHint")}</p>
+              <p className="text-body-sm text-muted-foreground">{t("taxAllowanceHint")}</p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor={taxRateId}>{t("capitalGainsTaxRate")}</Label>
@@ -140,9 +140,9 @@ export function HolderFormBody({
                 value={f.taxRate}
                 onChange={(e) => f.setTaxRate(e.target.value)}
               />
-              <p className="text-xs text-muted-foreground">{t("capitalGainsTaxRateHint")}</p>
+              <p className="text-body-sm text-muted-foreground">{t("capitalGainsTaxRateHint")}</p>
             </div>
-            <label className="flex items-center gap-2 text-sm cursor-pointer">
+            <label className="flex min-h-hit cursor-pointer items-center gap-2 text-body-sm">
               <Checkbox
                 checked={f.churchTax}
                 onCheckedChange={(c) => f.setChurchTax(c === true)}

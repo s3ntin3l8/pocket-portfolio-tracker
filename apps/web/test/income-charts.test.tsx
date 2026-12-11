@@ -14,6 +14,7 @@ vi.mock("recharts", () => ({
   ),
   Bar: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   useXAxisScale: () => undefined,
+  useChartWidth: () => undefined,
   useYAxisScale: () => undefined,
   Cell: ({
     fill,
@@ -44,6 +45,8 @@ import {
   IncomeBarChart,
   IncomeBarChartLegend,
   ChartTooltip,
+  clampLabelX,
+  fitBarLabels,
 } from "../src/components/charts/income-bar-chart";
 import { IncomeHeatmap } from "../src/components/charts/income-heatmap";
 
@@ -56,7 +59,7 @@ function wrap(ui: React.ReactNode) {
 }
 
 describe("IncomeBarChart", () => {
-  it("renders a bar per year plus a dashed-outline forecast bar", () => {
+  it("renders received bars green and the next-year forecast as a neutral bar", () => {
     wrap(
       <IncomeBarChart
         currency="IDR"
@@ -71,13 +74,12 @@ describe("IncomeBarChart", () => {
     const cells = screen.getAllByTestId("cell");
     // 3 value cells + 3 projected cells (all zero, but still rendered)
     expect(cells).toHaveLength(6);
-    // The forecast bar reads as a dashed green outline, not a filled/muted bar.
+    // Report colour rule: received income is money earned (green); a forecast is neutral ink.
     const forecast = cells[2];
-    expect(forecast).toHaveAttribute("data-fill", "var(--color-primary)");
-    expect(forecast).toHaveAttribute("data-opacity", "0.12");
-    expect(forecast).toHaveAttribute("data-stroke", "var(--color-primary)");
-    expect(forecast).toHaveAttribute("data-stroke-dash", "4 3");
-    expect(cells[0]).toHaveAttribute("data-fill", "var(--color-primary)");
+    expect(forecast).toHaveAttribute("data-fill", "var(--color-foreground)");
+    expect(forecast).toHaveAttribute("data-opacity", "0.24");
+    expect(cells[0]).toHaveAttribute("data-fill", "var(--color-success)");
+    expect(cells[0]).toHaveAttribute("data-opacity", "1");
   });
 
   it("renders a striped-pattern projected segment for the current year", () => {
@@ -98,6 +100,67 @@ describe("IncomeBarChart", () => {
     // diagonal-stripe hatch pattern, not a flat fill.
     const projected = cells[4];
     expect(projected).toHaveAttribute("data-fill", "url(#income-projected-stripe)");
+  });
+});
+
+describe("clampLabelX", () => {
+  it("keeps a label at its bar's centre when it fits", () => {
+    expect(clampLabelX(100, 40, 300)).toBe(100);
+  });
+
+  it("moves the first and last labels in so they are not cut off at the chart's edges", () => {
+    expect(clampLabelX(10, 60, 300)).toBe(30);
+    expect(clampLabelX(295, 60, 300)).toBe(270);
+  });
+
+  it("leaves the label alone before the chart has a width", () => {
+    expect(clampLabelX(10, 60, undefined)).toBe(10);
+  });
+});
+
+describe("fitBarLabels", () => {
+  const full = (v: number) => `IDR ${v}.00M`; // 11 chars ≈ 73px
+  const short = (v: number) => `${v}M`; // 2 chars ≈ 13px
+
+  it("keeps the full labels when the bars are far enough apart", () => {
+    expect(fitBarLabels([50, 150, 250], [1, 2, 3], [full, short])).toEqual([
+      "IDR 1.00M",
+      "IDR 2.00M",
+      "IDR 3.00M",
+    ]);
+  });
+
+  it("drops to the short format on a narrow chart instead of overlapping", () => {
+    expect(fitBarLabels([20, 65, 110], [1, 2, 3], [full, short])).toEqual(["1M", "2M", "3M"]);
+  });
+
+  it("draws every other label, keeping the newest, when even the short one does not fit", () => {
+    const wide = (v: number) => `${v}.000.000`;
+    // ~59px labels: neighbours 40px apart overlap, every other one (80px apart) fits.
+    expect(fitBarLabels([10, 50, 90, 130], [1, 2, 3, 4], [wide])).toEqual([
+      null,
+      "2.000.000",
+      null,
+      "4.000.000",
+    ]);
+  });
+
+  it("labels only the newest bar when even every other label would overlap", () => {
+    const wide = (v: number) => `${v}.000.000`;
+    expect(fitBarLabels([10, 30, 50, 70], [1, 2, 3, 4], [wide])).toEqual([
+      null,
+      null,
+      null,
+      "4.000.000",
+    ]);
+  });
+
+  it("labels a negative year (corrections outweighing payments)", () => {
+    expect(fitBarLabels([50, 150], [-1, 2], [full])).toEqual(["IDR -1.00M", "IDR 2.00M"]);
+  });
+
+  it("never labels a bar with no income", () => {
+    expect(fitBarLabels([50, 150], [0, 2], [full])).toEqual([null, "IDR 2.00M"]);
   });
 });
 
@@ -212,31 +275,44 @@ describe("IncomeHeatmap", () => {
     expect(screen.getByText("2026")).toBeInTheDocument();
     // The peak month carries a title with its formatted amount (a colon marks a
     // real value, distinguishing it from the zero months' bare "Mon YYYY" title)
-    // and full opacity.
+    // and the full green step.
     const peak = screen.getByTitle(/2026:/);
-    expect(peak).toHaveStyle({ opacity: "1" });
+    expect(peak).toHaveAttribute("data-step", "5");
+    expect((peak.firstElementChild as HTMLElement).style.backgroundColor).toBe("var(--success)");
   });
 
-  it("lays months down the rows with 44px-high cells and one column per year", () => {
+  it("draws one row per year and twelve month columns, in five green steps plus none", () => {
     const { container } = wrap(
       <IncomeHeatmap
         currency="IDR"
         monthly={[
           { month: "2025-03", total: "50" },
           { month: "2026-03", total: "100" },
+          { month: "2026-04", total: "10" },
         ]}
       />,
     );
     const grid = container.querySelector("div[style*='grid-template-columns']") as HTMLElement;
-    expect(grid.style.gridTemplateColumns).toContain("repeat(2,");
+    expect(grid.style.gridTemplateColumns).toContain("repeat(12,");
     const cells = screen.getAllByRole("button");
-    expect(cells).toHaveLength(24); // 12 months × 2 years
-    for (const cell of cells) expect(cell).toHaveClass("min-h-11", "min-w-11");
+    expect(cells).toHaveLength(24); // 2 years × 12 months
+    // Each cell is a 44px-tall target (DESIGN.md); the swatch inside is 24px.
+    for (const cell of cells) {
+      expect(cell).toHaveClass("h-11");
+      expect(cell.firstElementChild).toHaveClass("h-6");
+    }
+    expect(screen.getByTitle(/Mar 2026/)).toHaveAttribute("data-step", "5");
+    expect(screen.getByTitle(/Mar 2025/)).toHaveAttribute("data-step", "3");
+    expect(screen.getByTitle(/Apr 2026/)).toHaveAttribute("data-step", "1");
+    expect(screen.getByTitle("May 2026")).toHaveAttribute("data-step", "0");
+    // The legend names "None" and the five steps.
+    const legend = screen.getByRole("list", { name: "Seasonality steps" });
+    expect(legend.querySelectorAll("li")).toHaveLength(6);
   });
 
   it("defaults to a 'tap a cell' hint and updates it on click", () => {
     wrap(<IncomeHeatmap currency="IDR" monthly={[{ month: "2026-06", total: "532000" }]} />);
-    expect(screen.getByText("Tap a cell to see the month's income")).toBeInTheDocument();
+    expect(screen.getByText("Tap or point at a month to see its amount")).toBeInTheDocument();
 
     const cell = screen.getByTitle(/Jun 2026/);
     fireEvent.click(cell);
@@ -272,7 +348,10 @@ describe("IncomeHeatmap", () => {
     // The exact formatted value is locale-dependent; just check that the
     // raw number 532000 appears in the value cell (Intl.NumberFormat
     // preserves the integer IDR value).
-    expect(screen.getByText(/532[.,\s\u00a0\u202f]?000/)).toBeInTheDocument();
+    // (The legend's top step names the same amount, so match the tooltip's own row.)
+    expect(screen.getByText("Amount").parentElement!.textContent).toMatch(
+      /532[.,\s\u00a0\u202f]?000/,
+    );
   });
 
   it("dismisses the floating tooltip on mouseleave", () => {

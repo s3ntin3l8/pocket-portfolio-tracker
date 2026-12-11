@@ -2,22 +2,30 @@
 
 import { useTranslations } from "next-intl";
 import { Spinner } from "@/components/ui/spinner";
+import { BentoBox } from "@/components/holdings/bento-box";
 import { TrConnectFlow, type TrConnectClient } from "@/components/tr-connect-flow";
 import { IbkrConnectFlow, type IbkrConnectClient } from "@/components/ibkr-connect-flow";
 import type { Portfolio, TrConnection, IbkrConnection } from "@portfolio/api-client";
 
 type ConnectionStatus = "connected" | "awaiting_2fa" | "expired" | "error" | "disconnected";
 
+/**
+ * The state pill: a micro label, neutral in every state (colour means gain or loss only,
+ * DESIGN.md "The Two Jobs Rule"). Three steps tell the states apart without colour: a state that
+ * needs the user's action is ink in an outline, "connected" muted in an outline, and "not
+ * connected" muted with no outline (nothing is there).
+ */
+const OUTLINE = "shadow-[inset_0_0_0_1px_var(--line-strong)]";
 const PILL_TONE: Record<"ok" | "pending" | "bad" | "idle", string> = {
-  ok: "bg-success/15 text-success-strong",
-  pending: "bg-warning/15 text-warn-strong",
-  bad: "bg-destructive/15 text-destructive-strong",
-  idle: "bg-muted text-muted-foreground",
+  ok: `text-muted-foreground ${OUTLINE}`,
+  pending: `text-foreground ${OUTLINE}`,
+  bad: `text-foreground ${OUTLINE}`,
+  idle: "text-muted-foreground",
 };
 
 /**
  * The broker connection is its own thing, not a field of the portfolio form — so it's a
- * card (with its state at a glance) that sits ABOVE the form, not a section trailing the
+ * box (with its state at a glance) that sits ABOVE the form, not a section trailing the
  * Save button as if it were part of what Save saves.
  */
 function ConnectionCard({
@@ -42,19 +50,23 @@ function ConnectionCard({
             ? { tone: "bad" as const, label: t("connectionAttention") }
             : { tone: "idle" as const, label: t("connectionNotConnected") };
   return (
-    <section className="rounded-lg border border-line bg-card p-4">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h3 className="text-sm font-medium">{title}</h3>
-        {pill && (
+    <BentoBox
+      title={title}
+      // A truncated title is nowrap, so its full width set the card's minimum: on a phone the
+      // card grew past the screen and the status pill was cut off. Wrapping keeps it in view.
+      wrapTitle
+      aside={
+        pill && (
           <span
-            className={`shrink-0 rounded-md px-2 py-0.5 text-micro font-bold ${PILL_TONE[pill.tone]}`}
+            className={`shrink-0 rounded-pill px-2.5 py-0.5 text-micro font-semibold uppercase tracking-label ${PILL_TONE[pill.tone]}`}
           >
             {pill.label}
           </span>
-        )}
-      </div>
+        )
+      }
+    >
       {children}
-    </section>
+    </BentoBox>
   );
 }
 
@@ -90,18 +102,18 @@ export function TrConnectionSection({
       status={trConnection ? (trInitForFlow ?? trConnection).status : undefined}
     >
       {trConnection === null ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="flex items-center gap-2 text-body-sm text-muted-foreground">
           <Spinner size="sm" />
           <span>{t("trLoading")}</span>
         </div>
       ) : trConnection === false ? (
-        <p className="text-sm text-muted-foreground">{te("unavailableBody")}</p>
+        <p className="text-body-sm text-muted-foreground">{te("unavailableBody")}</p>
       ) : (
         <>
           {boundElsewhere && (
             <div
               role="note"
-              className="mb-3 rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warn-strong"
+              className="mb-3 rounded-tile px-3 py-2 text-body-sm text-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]"
             >
               {ttr("boundElsewhere")}
             </div>
@@ -146,12 +158,12 @@ export function IbkrConnectionSection({
       status={ibkrConnection ? ibkrConnection.status : undefined}
     >
       {ibkrConnection === null ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="flex items-center gap-2 text-body-sm text-muted-foreground">
           <Spinner size="sm" />
           <span>{t("trLoading")}</span>
         </div>
       ) : ibkrConnection === false ? (
-        <p className="text-sm text-muted-foreground">{te("unavailableBody")}</p>
+        <p className="text-body-sm text-muted-foreground">{te("unavailableBody")}</p>
       ) : (
         <IbkrConnectFlow
           client={client}

@@ -1,0 +1,452 @@
+import { act, useEffect } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import type {
+  AssistantDraftSummary,
+  AssistantEvent,
+  AssistantStatus,
+  AssistantStoredDraft,
+} from "@portfolio/api-client";
+import { ApiError } from "@portfolio/api-client";
+import messages from "../messages/en.json";
+import { announceImportChanged } from "@/lib/import-events";
+import { AssistantButton } from "@/components/assistant/assistant-button";
+import {
+  AssistantProvider,
+  AssistantSlot,
+  useAssistant,
+} from "@/components/assistant/assistant-provider";
+import { ShellAddProvider, useRegisterShellFlow } from "@/components/shell-add";
+
+const A = messages.Assistant;
+const PORTFOLIO = "22222222-2222-2222-2222-222222222222";
+const STARTER = "Record this in Main depot: ";
+
+const DRAFT: AssistantDraftSummary = {
+  importId: "imp-1",
+  status: "draft",
+  portfolioId: PORTFOLIO,
+  draftCount: 1,
+  likelyDuplicates: 0,
+  reviewPath: "/transactions/import/imp-1",
+  items: [
+    {
+      type: "buy",
+      instrumentId: null,
+      symbol: "VWCE",
+      name: "<b>Vanguard</b> FTSE All-World",
+      isin: "IE00BK5BQT80",
+      quantity: "10",
+      price: "128.44",
+      fees: "1",
+      tax: null,
+      total: "1285.4",
+      currency: "EUR",
+      date: "2026-10-14",
+      likelyDuplicate: false,
+    },
+  ],
+};
+
+let script: AssistantEvent[] = [];
+let stored: { role: "user" | "assistant"; content: string; drafts?: AssistantStoredDraft[] }[] = [];
+let status: AssistantStatus = { available: true, provider: "demo", label: "Demo", local: true };
+const client = {
+  getAssistantStatus: vi.fn(async () => status),
+  streamAssistantChat: vi.fn(() =>
+    (async function* (): AsyncGenerator<AssistantEvent> {
+      for (const e of script) yield e;
+    })(),
+  ),
+  putPreferences: vi.fn(async () => ({})),
+  listPortfolios: vi.fn(async () => [
+    { id: PORTFOLIO, name: "Main depot", accountHolderId: null, country: "DE" },
+  ]),
+  listAssistantConversations: vi.fn(async () => ({
+    conversations: [
+      {
+        id: "c1",
+        title: "A draft",
+        scope: null,
+        updatedAt: "2026-10-14T10:00:00Z",
+        messageCount: 2,
+      },
+    ],
+  })),
+  getAssistantConversation: vi.fn(async () => ({
+    id: "c1",
+    title: "A draft",
+    scope: null,
+    updatedAt: "2026-10-14T10:00:00Z",
+    messages: stored,
+  })),
+  deleteAssistantConversation: vi.fn(async () => undefined),
+  getImport: vi.fn(async (_id: string) => ({ status: "confirmed" })),
+};
+vi.mock("@/lib/api", () => ({ useApiClient: () => client }));
+
+const push = vi.fn();
+vi.mock("@/i18n/navigation", () => ({
+  useRouter: () => ({ push, refresh: vi.fn() }),
+  Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <a href={href}>{children}</a>
+  ),
+}));
+const suppressNextHistoryBack = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/back-to-close-stack", async (orig) => ({
+  ...(await orig<typeof import("@/lib/back-to-close-stack")>()),
+  suppressNextHistoryBack,
+}));
+
+const captured: { current: ReturnType<typeof useAssistant> | null } = { current: null };
+function Capture() {
+  const assistant = useAssistant();
+  useEffect(() => {
+    captured.current = assistant;
+  });
+  return null;
+}
+
+const openFlow = vi.fn();
+function FlowOwner() {
+  useRegisterShellFlow(openFlow);
+  return null;
+}
+
+function Shell() {
+  return (
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <ShellAddProvider>
+        <FlowOwner />
+        <AssistantProvider serverScope="all">
+          <AssistantButton />
+          <Capture />
+          <AssistantSlot />
+        </AssistantProvider>
+      </ShellAddProvider>
+    </NextIntlClientProvider>
+  );
+}
+
+function setWide(matches: boolean) {
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches,
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  }));
+}
+
+beforeEach(() => {
+  script = [];
+  stored = [];
+  status = { available: true, provider: "demo", label: "Demo", local: true };
+  client.streamAssistantChat.mockClear();
+  push.mockClear();
+  openFlow.mockClear();
+  suppressNextHistoryBack.mockClear();
+  setWide(true);
+});
+
+const openButton = () => screen.findByRole("button", { name: "Open the assistant" });
+async function openFromAdd() {
+  render(<Shell />);
+  await openButton();
+  act(() => captured.current!.open({ prefill: STARTER, scope: `p:${PORTFOLIO}`, intent: "add" }));
+  return screen.findByLabelText(A.inputLabel);
+}
+
+describe("the add intro", () => {
+  it("shows Describe a transaction, about the hand-off's depot, instead of the suggestions", async () => {
+    await openFromAdd();
+    expect(await screen.findByText(A.addIntro.title)).toBeInTheDocument();
+    expect(screen.queryByText(A.emptyHint)).toBeNull();
+    expect(await screen.findByText("Main depot")).toBeInTheDocument();
+    expect(screen.getByText(A.addIntro.about)).toBeInTheDocument();
+  });
+
+  it("fills the composer from an example chip after the starter, and never sends", async () => {
+    const input = await openFromAdd();
+    const examples = screen.getByRole("group", { name: A.addIntro.examples });
+    fireEvent.click(within(examples).getByRole("button", { name: A.addIntro.example.dividend }));
+    expect(input).toHaveValue(`${STARTER}${A.addIntro.example.dividend}`);
+    expect(input).toHaveFocus();
+    expect(client.streamAssistantChat).not.toHaveBeenCalled();
+  });
+
+  it("opens By hand from 'Rather fill in a form?'", async () => {
+    await openFromAdd();
+    fireEvent.click(screen.getByRole("button", { name: A.addIntro.form }));
+    expect(openFlow).toHaveBeenCalledWith("manual", undefined);
+    expect(suppressNextHistoryBack).not.toHaveBeenCalled(); // docked: nothing to leave
+  });
+
+  it("on the phone page leaves it before opening By hand", async () => {
+    setWide(false);
+    await openFromAdd();
+    fireEvent.click(screen.getByRole("button", { name: A.addIntro.form }));
+    expect(suppressNextHistoryBack).toHaveBeenCalledTimes(1);
+    expect(openFlow).toHaveBeenCalledWith("manual", undefined);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("is not shown for the normal Assistant button, nor after the add opening was closed", async () => {
+    render(<Shell />);
+    const toggle = await openButton();
+    fireEvent.click(toggle);
+    expect(await screen.findByText(A.emptyHint)).toBeInTheDocument();
+    expect(screen.queryByText(A.addIntro.title)).toBeNull();
+
+    act(() => captured.current!.open({ prefill: STARTER, scope: `p:${PORTFOLIO}`, intent: "add" }));
+    expect(await screen.findByText(A.addIntro.title)).toBeInTheDocument();
+    fireEvent.click(toggle); // close
+    await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
+    fireEvent.click(toggle); // a plain reopen
+    expect(await screen.findByText(A.emptyHint)).toBeInTheDocument();
+    expect(screen.queryByText(A.addIntro.title)).toBeNull();
+  });
+
+  it("is not shown for a prefill without the add intent", async () => {
+    render(<Shell />);
+    await openButton();
+    act(() => captured.current!.open({ prefill: STARTER }));
+    expect(await screen.findByText(A.emptyHint)).toBeInTheDocument();
+  });
+});
+
+async function sendDraftQuestion() {
+  const input = await openFromAdd();
+  fireEvent.change(input, { target: { value: `${STARTER}bought 10 VWCE` } });
+  fireEvent.click(screen.getByRole("button", { name: A.send }));
+  return screen.findByRole("group", { name: A.draftCard.label });
+}
+
+describe("the draft card", () => {
+  it("draws the proposal live from the tool_result event", async () => {
+    script = [
+      { type: "tool_call", id: "t1", name: "propose_transactions", input: {} },
+      { type: "tool_result", id: "t1", name: "propose_transactions", ok: true, draft: DRAFT },
+      { type: "message", text: "Saved as a draft." },
+      { type: "done", rounds: 2 },
+    ];
+    const card = await sendDraftQuestion();
+    expect(card).toHaveTextContent("Draft · 1 transaction");
+    expect(card).toHaveTextContent(A.draftCard.notAdded);
+    expect(card).toHaveTextContent("Buy · VWCE");
+    // Model-supplied text renders as text, never as markup.
+    expect(within(card).getByText("<b>Vanguard</b> FTSE All-World")).toBeInTheDocument();
+    expect(card.querySelector("b b")).toBeNull();
+    // The stored total, formatted; never quantity × price.
+    expect(card).toHaveTextContent("€1,285.40");
+    expect(card).toHaveTextContent("10 × €128.44 + €1.00 fees · 14 Oct 2026");
+    expect(await within(card).findByText("Main depot")).toBeInTheDocument();
+    expect(card).toHaveTextContent(A.draftCard.noDuplicates);
+
+    fireEvent.click(within(card).getByRole("button", { name: A.draftCard.review }));
+    expect(push).toHaveBeenCalledWith("/transactions/import/imp-1");
+    // Docked: the page stays beside the dock, so nothing closes.
+    expect(suppressNextHistoryBack).not.toHaveBeenCalled();
+
+    fireEvent.click(within(card).getByRole("button", { name: A.draftCard.editByHand }));
+    expect(openFlow).toHaveBeenCalledWith("manual", { draft: "imp-1" });
+  });
+
+  it("lists several drafts compactly with +N more, depot left to review, and no Edit by hand", async () => {
+    const item = DRAFT.items[0]!;
+    script = [
+      {
+        type: "tool_result",
+        id: "t1",
+        name: "propose_transactions",
+        ok: true,
+        draft: {
+          ...DRAFT,
+          portfolioId: null,
+          draftCount: 12,
+          likelyDuplicates: 2,
+          items: Array.from({ length: 10 }, (_, i) => ({
+            ...item,
+            symbol: `S${i}`,
+            total: i === 1 ? null : item.total,
+            likelyDuplicate: i === 0,
+          })),
+        },
+      },
+      { type: "message", text: "Saved." },
+      { type: "done", rounds: 1 },
+    ];
+    const card = await sendDraftQuestion();
+    expect(card).toHaveTextContent("Draft · 12 transactions");
+    expect(within(card).getAllByRole("listitem")).toHaveLength(4);
+    expect(card).toHaveTextContent("Buy · S0 · 14 Oct · likely duplicate");
+    expect(card).toHaveTextContent("+9 more");
+    expect(card).toHaveTextContent(A.draftCard.depotInReview);
+    expect(card).toHaveTextContent("2 likely duplicates");
+    expect(within(card).queryByRole("button", { name: A.draftCard.editByHand })).toBeNull();
+  });
+
+  it("keeps one card per import when the same proposal comes back", async () => {
+    script = [
+      { type: "tool_result", id: "t1", name: "propose_transactions", ok: true, draft: DRAFT },
+      {
+        type: "tool_result",
+        id: "t2",
+        name: "propose_transactions",
+        ok: true,
+        draft: { ...DRAFT, status: "confirmed" },
+      },
+      { type: "message", text: "Already there." },
+      { type: "done", rounds: 1 },
+    ];
+    await sendDraftQuestion();
+    const cards = screen.getAllByRole("group", { name: A.draftCard.label });
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toHaveTextContent(A.draftCard.added);
+  });
+
+  it("on the phone page closes before it navigates to the review", async () => {
+    setWide(false);
+    script = [
+      { type: "tool_result", id: "t1", name: "propose_transactions", ok: true, draft: DRAFT },
+      { type: "message", text: "Saved." },
+      { type: "done", rounds: 1 },
+    ];
+    const card = await sendDraftQuestion();
+    fireEvent.click(within(card).getByRole("button", { name: A.draftCard.review }));
+    expect(suppressNextHistoryBack).toHaveBeenCalledTimes(1);
+    expect(push).toHaveBeenCalledWith("/transactions/import/imp-1");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("on the phone page closes before it opens By hand over it", async () => {
+    setWide(false);
+    script = [
+      { type: "tool_result", id: "t1", name: "propose_transactions", ok: true, draft: DRAFT },
+      { type: "message", text: "Saved." },
+      { type: "done", rounds: 1 },
+    ];
+    const card = await sendDraftQuestion();
+    fireEvent.click(within(card).getByRole("button", { name: A.draftCard.editByHand }));
+    expect(suppressNextHistoryBack).toHaveBeenCalledTimes(1);
+    expect(openFlow).toHaveBeenCalledWith("manual", { draft: "imp-1" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("shows a fund's unit price and a fractional quantity as stored", async () => {
+    script = [
+      {
+        type: "tool_result",
+        id: "t1",
+        name: "propose_transactions",
+        ok: true,
+        draft: {
+          ...DRAFT,
+          items: [
+            { ...DRAFT.items[0]!, quantity: "0.00012", price: "1523.4567", fees: "0", total: null },
+          ],
+        },
+      },
+      { type: "message", text: "Saved." },
+      { type: "done", rounds: 1 },
+    ];
+    const card = await sendDraftQuestion();
+    expect(card).toHaveTextContent("0.00012 × €1,523.4567 · 14 Oct 2026");
+  });
+});
+
+describe("draft cards on a reopened chat", () => {
+  it("replays each import's current status, with no buttons once it is not a draft", async () => {
+    status = { ...status, saveHistory: true };
+    stored = [
+      { role: "user", content: "Record these" },
+      {
+        role: "assistant",
+        content: "Saved them.",
+        drafts: [
+          { ...DRAFT, importId: "a", status: "confirmed" },
+          { ...DRAFT, importId: "b", status: "discarded" },
+          { importId: "c", status: "deleted" },
+          { ...DRAFT, importId: "d" },
+        ],
+      },
+    ];
+    render(<Shell />);
+    fireEvent.click(await openButton());
+    fireEvent.click(await screen.findByRole("button", { name: A.history }));
+    fireEvent.click(await screen.findByRole("button", { name: /^A draft.*, Open$/ }));
+    await screen.findByText("Saved them.");
+    const cards = screen.getAllByRole("group", { name: A.draftCard.label });
+    expect(cards.map((c) => c.textContent)).toEqual([
+      expect.stringContaining(A.draftCard.added),
+      expect.stringContaining(A.draftCard.discarded),
+      expect.stringContaining(A.draftCard.gone),
+      expect.stringContaining(A.draftCard.notAdded),
+    ]);
+    expect(within(cards[0]!).queryByRole("button", { name: A.draftCard.review })).toBeNull();
+    fireEvent.click(within(cards[0]!).getByRole("button", { name: A.draftCard.seeActivity }));
+    expect(push).toHaveBeenCalledWith("/transactions");
+    expect(within(cards[1]!).queryAllByRole("button")).toHaveLength(0);
+    expect(within(cards[2]!).queryAllByRole("button")).toHaveLength(0);
+    expect(within(cards[3]!).getByRole("button", { name: A.draftCard.review })).toBeInTheDocument();
+  });
+});
+
+describe("a draft card whose import is closed elsewhere", () => {
+  const proposal: AssistantEvent[] = [
+    { type: "tool_result", id: "t1", name: "propose_transactions", ok: true, draft: DRAFT },
+    { type: "message", text: "Saved as a draft." },
+    { type: "done", rounds: 2 },
+  ];
+  async function liveCard() {
+    script = proposal;
+    client.getImport.mockClear();
+    return sendDraftQuestion();
+  }
+
+  it("reads the import again and says Added, with the way to Activity", async () => {
+    const card = await liveCard();
+    act(() => announceImportChanged("imp-1"));
+    await waitFor(() => expect(card).toHaveTextContent(A.draftCard.added));
+    expect(client.getImport).toHaveBeenCalledWith("imp-1");
+    expect(within(card).queryByRole("button", { name: A.draftCard.review })).toBeNull();
+    expect(within(card).getByRole("button", { name: A.draftCard.seeActivity })).toBeInTheDocument();
+  });
+
+  it("says Discarded when that is what the import says, and gone when it was cleared", async () => {
+    const card = await liveCard();
+    client.getImport.mockResolvedValueOnce({ status: "discarded" });
+    act(() => announceImportChanged("imp-1"));
+    await waitFor(() => expect(card).toHaveTextContent(A.draftCard.discarded));
+
+    client.getImport.mockRejectedValueOnce(new ApiError(404, "import_not_found"));
+    act(() => announceImportChanged("imp-1"));
+    await waitFor(() => expect(card).toHaveTextContent(A.draftCard.gone));
+  });
+
+  it("keeps what it showed when the import cannot be read, and ignores other imports", async () => {
+    const card = await liveCard();
+    act(() => announceImportChanged("another-import"));
+    expect(client.getImport).not.toHaveBeenCalled();
+
+    client.getImport.mockRejectedValueOnce(new ApiError(500, "boom"));
+    await act(async () => announceImportChanged("imp-1"));
+    expect(client.getImport).toHaveBeenCalledTimes(1);
+    expect(card).toHaveTextContent(A.draftCard.notAdded);
+  });
+
+  it("hears it while the phone page is closed", async () => {
+    setWide(false);
+    await liveCard();
+    act(() => captured.current!.close());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await act(async () => announceImportChanged("imp-1"));
+    act(() => captured.current!.open());
+    const card = await screen.findByRole("group", { name: A.draftCard.label });
+    expect(card).toHaveTextContent(A.draftCard.added);
+  });
+});

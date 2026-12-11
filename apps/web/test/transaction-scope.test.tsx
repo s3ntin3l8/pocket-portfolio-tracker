@@ -274,7 +274,6 @@ describe("the Activity badge counts the scope the page renders", () => {
     expect(h.calls.anomalyReads).toEqual([]);
     // The aggregate's two anomalies — not the single portfolio's one.
     expect(badge.count).toBe(2);
-    expect(badge.hasError).toBe(true);
   });
 
   it("renders the aggregate on the Activity page for the same single-portfolio holder", async () => {

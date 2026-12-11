@@ -1,101 +1,167 @@
 import { useTranslations } from "next-intl";
-import { Card } from "@/components/ui/card";
-import { formatPercent } from "@/lib/utils";
-import type { InsightsStreaks } from "@portfolio/api-client";
+import { BentoBox } from "@/components/holdings/bento-box";
+import { KvRows, type KvRow } from "@/components/insights/kv-rows";
+import { SHADE_CLASS, monthShade } from "@/lib/holdings-map/shade";
+import { signToneClass } from "@/lib/tone";
+import { cn, formatMonth, formatPercent } from "@/lib/utils";
+import type { InsightsStreak, InsightsStreaks } from "@portfolio/api-client";
 
-export function StreaksCard({ streaks, locale }: { streaks: InsightsStreaks; locale: string }) {
+type MonthReturn = NonNullable<InsightsStreaks["months"]>[number];
+
+/**
+ * The year × month grid of the monthly returns (sketch "Streaks"): one row per year from the first
+ * to the last month the API reports, J–D columns, each month shaded on the gain/loss heat scale
+ * (DESIGN.md "Gain greens", "Loss reds"). A month inside that range without an entry is outlined
+ * only (neutral, not zero); a month before the first or after the last entry is left blank. The
+ * grid is one image to assistive tech, named by its basis; each cell's title prints its return.
+ */
+export function MonthHeatmap({
+  months,
+  label,
+  locale,
+}: {
+  months: readonly MonthReturn[];
+  label: string;
+  locale: string;
+}) {
+  if (months.length === 0) return null;
+  const byMonth = new Map(months.map((m) => [m.month, m.returnPct]));
+  const first = months[0]!.month;
+  const last = months[months.length - 1]!.month;
+  const firstYear = Number(first.slice(0, 4));
+  const lastYear = Number(last.slice(0, 4));
+  const narrow = new Intl.DateTimeFormat(locale, { month: "narrow", timeZone: "UTC" });
+  const heads = Array.from({ length: 12 }, (_, i) => narrow.format(Date.UTC(2000, i, 1)));
+  const years = Array.from({ length: lastYear - firstYear + 1 }, (_, i) => firstYear + i);
+
+  return (
+    <div
+      role="img"
+      aria-label={label}
+      className="grid grid-cols-[2.5rem_repeat(12,minmax(0,1fr))] items-center gap-0.5 text-micro text-muted-foreground"
+    >
+      <span />
+      {heads.map((h, i) => (
+        <span key={i} className="text-center">
+          {h}
+        </span>
+      ))}
+      {years.map((y) => (
+        <MonthRow key={y} year={y} first={first} last={last} byMonth={byMonth} locale={locale} />
+      ))}
+    </div>
+  );
+}
+
+function MonthRow({
+  year,
+  first,
+  last,
+  byMonth,
+  locale,
+}: {
+  year: number;
+  first: string;
+  last: string;
+  byMonth: ReadonlyMap<string, string>;
+  locale: string;
+}) {
+  return (
+    <>
+      <span className="tabular">{year}</span>
+      {Array.from({ length: 12 }, (_, i) => {
+        const month = `${year}-${String(i + 1).padStart(2, "0")}`;
+        if (month < first || month > last) return <i key={month} />;
+        const ret = byMonth.get(month);
+        const shade = ret === undefined ? null : monthShade(ret);
+        const name = formatMonth(month, locale);
+        return (
+          <i
+            key={month}
+            data-month={month}
+            title={shade ? `${name} ${formatPercent(Number(ret), locale)}` : `${name} —`}
+            className={cn(
+              "block h-4 rounded-xs",
+              shade ? SHADE_CLASS[shade] : "ring-1 ring-line ring-inset",
+            )}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+/**
+ * Streaks (sketch "Streaks"): the longest run of rising and of falling months with its total
+ * return and months, the best and the worst single month, the month-by-month heatmap, and the
+ * share of positive months. All on the monthly time-weighted return the API reports.
+ */
+export function StreaksCard({
+  streaks,
+  locale,
+  className,
+}: {
+  streaks: InsightsStreaks;
+  locale: string;
+  className?: string;
+}) {
   const t = useTranslations("Insights.streaks");
   const tU = useTranslations("UiText");
   const winRate = streaks.totalMonths > 0 ? streaks.positiveMonths / streaks.totalMonths : 0;
 
-  const bestLen = streaks.bestStreak?.length ?? null;
-  const bestRet = streaks.bestStreak ? Number(streaks.bestStreak.totalReturnPct) : null;
-  const worstLen = streaks.worstStreak?.length ?? null;
-  const worstRet = streaks.worstStreak ? Number(streaks.worstStreak.totalReturnPct) : null;
+  const run = (s: InsightsStreak | null): Pick<KvRow, "value" | "sub" | "valueClassName"> => {
+    if (!s) return { value: "—", valueClassName: "text-muted-foreground" };
+    const ret = Number(s.totalReturnPct);
+    return {
+      value: (
+        <>
+          <span>{tU("streakMonths", { count: s.length })}</span>
+          {" · "}
+          <span>{formatPercent(ret, locale)}</span>
+        </>
+      ),
+      valueClassName: signToneClass(ret),
+      sub: `${s.start.slice(0, 7)} → ${s.end.slice(0, 7)}`,
+    };
+  };
+
+  const rows: KvRow[] = [{ key: "bestRun", label: t("bestRun"), ...run(streaks.bestStreak) }];
+  if (streaks.bestMonth) {
+    const v = Number(streaks.bestMonth.returnPct);
+    rows.push({
+      key: "bestMonth",
+      label: t("bestMonth"),
+      value: formatPercent(v, locale),
+      valueClassName: signToneClass(v),
+      sub: streaks.bestMonth.date,
+    });
+  }
+  rows.push({ key: "worstRun", label: t("worstRun"), ...run(streaks.worstStreak) });
+  if (streaks.worstMonth) {
+    const v = Number(streaks.worstMonth.returnPct);
+    rows.push({
+      key: "worstMonth",
+      label: t("worstMonth"),
+      value: formatPercent(v, locale),
+      valueClassName: signToneClass(v),
+      sub: streaks.worstMonth.date,
+    });
+  }
 
   return (
-    <Card className="rounded-lg bg-card p-4 shadow-card">
-      <p className="text-xs font-semibold text-text-2">{t("title")}</p>
-
-      <div className="mt-3 space-y-3">
-        {/* Best run */}
-        <div>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-micro text-text-2">{t("bestRun")}</span>
-            {bestLen !== null ? (
-              <span className="tabular text-sm font-bold text-success">
-                {tU("streakMonths", { count: bestLen })}
-              </span>
-            ) : (
-              <span className="text-sm text-text-2">—</span>
-            )}
-          </div>
-          {streaks.bestStreak && (
-            <p className="mt-0.5 text-micro text-text-2">
-              {bestRet !== null && (
-                <span className="font-semibold text-success">{formatPercent(bestRet, locale)}</span>
-              )}
-              <span className="ml-1.5">
-                {streaks.bestStreak.start.slice(0, 7)} → {streaks.bestStreak.end.slice(0, 7)}
-              </span>
-            </p>
-          )}
-          {streaks.bestMonth && (
-            <p className="mt-0.5 text-micro text-text-2">
-              {t("bestMonth")}:{" "}
-              <span className="font-semibold text-success">
-                {formatPercent(Number(streaks.bestMonth.returnPct), locale)}
-              </span>{" "}
-              <span className="text-text-2">({streaks.bestMonth.date})</span>
-            </p>
-          )}
-        </div>
-
-        <div className="border-t border-border" />
-
-        {/* Worst run */}
-        <div>
-          <div className="flex items-baseline justify-between gap-2">
-            <span className="text-micro text-text-2">{t("worstRun")}</span>
-            {worstLen !== null ? (
-              <span className="tabular text-sm font-bold text-destructive">
-                {tU("streakMonths", { count: worstLen })}
-              </span>
-            ) : (
-              <span className="text-sm text-text-2">—</span>
-            )}
-          </div>
-          {streaks.worstStreak && (
-            <p className="mt-0.5 text-micro text-text-2">
-              {worstRet !== null && (
-                <span className="font-semibold text-destructive">
-                  {formatPercent(worstRet, locale)}
-                </span>
-              )}
-              <span className="ml-1.5">
-                {streaks.worstStreak.start.slice(0, 7)} → {streaks.worstStreak.end.slice(0, 7)}
-              </span>
-            </p>
-          )}
-          {streaks.worstMonth && (
-            <p className="mt-0.5 text-micro text-text-2">
-              {t("worstMonth")}:{" "}
-              <span className="font-semibold text-destructive">
-                {formatPercent(Number(streaks.worstMonth.returnPct), locale)}
-              </span>{" "}
-              <span className="text-text-2">({streaks.worstMonth.date})</span>
-            </p>
-          )}
-        </div>
-      </div>
-
-      <p className="mt-3 text-micro text-text-2">
+    <BentoBox title={t("title")} className={className}>
+      <KvRows rows={rows} />
+      {streaks.months && streaks.months.length > 0 && (
+        <MonthHeatmap months={streaks.months} label={t("heatmap")} locale={locale} />
+      )}
+      <p className="mt-auto text-body-sm text-muted-foreground">
         {t("positiveMonths", {
           pct: Math.round(winRate * 100),
           pos: streaks.positiveMonths,
           total: streaks.totalMonths,
         })}
+        {` · ${t("basis")}`}
       </p>
-    </Card>
+    </BentoBox>
   );
 }

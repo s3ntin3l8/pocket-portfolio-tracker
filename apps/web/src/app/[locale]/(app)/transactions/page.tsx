@@ -258,7 +258,7 @@ export default async function TransactionsPage({
         rows={exportRows}
         label={t("exportCsv")}
         iconOnly
-        className="shrink-0 md:size-8"
+        className="shrink-0"
       />
       {singlePortfolio?.documentRetention && (
         <ExportDocumentsButton
@@ -266,13 +266,13 @@ export default async function TransactionsPage({
           portfolioName={singlePortfolio.name}
           label={t("exportDocuments")}
           iconOnly
-          className="shrink-0 md:size-8"
+          className="shrink-0"
         />
       )}
     </>
   );
 
-  const heading = <PageHeader title={t("title")} />;
+  const heading = <PageHeader title={t("title")} titleHidden />;
 
   // No page-number navigation — replaced with a "Load more" button inside the table
   // component that fetches the next server page and appends progressively.

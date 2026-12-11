@@ -140,22 +140,22 @@ export function YieldsTable({ rows }: { rows: InstrumentYield[] }) {
               href={`/instruments/${y.instrumentId}`}
               data-testid="yield-card"
               aria-label={t("openInstrument", { symbol: y.symbol ?? "—" })}
-              className="block px-4 py-3 transition-colors hover:bg-row-hover"
+              className="block px-0.5 py-3 transition-colors hover:bg-row-hover"
             >
               <div className="flex items-baseline justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="truncate text-body font-bold">{y.symbol}</div>
+                  <div className="truncate text-body font-medium">{y.symbol}</div>
                   {(y.displayName ?? y.name) ? (
-                    <div className="truncate text-xs font-medium text-text-2">
+                    <div className="truncate text-body-sm text-muted-foreground">
                       {y.displayName ?? y.name}
                     </div>
                   ) : null}
                 </div>
-                <div className="tabular shrink-0 text-sm font-bold">
+                <div className="tabular shrink-0 text-body font-medium">
                   {y.yield !== null ? formatPercent(Number(y.yield), locale) : "—"}
                 </div>
               </div>
-              <div className="mt-1 text-xs text-text-2">
+              <div className="mt-1 text-body-sm text-muted-foreground">
                 <span>
                   <span className="text-text-mute">{t("yieldCardTrailing")} </span>
                   {formatMoney(Number(y.trailingIncome), y.currency, locale)}
@@ -170,7 +170,7 @@ export function YieldsTable({ rows }: { rows: InstrumentYield[] }) {
                     <span className="mx-1.5 text-text-2">·</span>
                     <span>
                       <span className="text-text-mute">{t("yieldCardYieldOnCost")} </span>
-                      <span className="font-semibold text-text-2">
+                      <span className="font-medium text-foreground">
                         {formatPercent(Number(y.yieldOnCost), locale)}
                       </span>
                     </span>

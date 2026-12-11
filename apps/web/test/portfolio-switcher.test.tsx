@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 
@@ -11,6 +11,19 @@ let mockSearchParams = new URLSearchParams();
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({ refresh, push }),
   usePathname: () => mockPathname,
+  Link: ({
+    href,
+    children,
+    ...rest
+  }: {
+    href: string;
+    children: React.ReactNode;
+    onClick?: () => void;
+  }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
 }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => mockSearchParams,
@@ -18,13 +31,16 @@ vi.mock("next/navigation", () => ({
 
 import { PortfolioSwitcher } from "../src/components/portfolio-switcher";
 
+type P = {
+  id: string;
+  name: string;
+  brokerage: string | null;
+  accountHolder: string | null;
+  accountHolderId?: string | null;
+};
+
 function renderSwitcher(props: {
-  portfolios: {
-    id: string;
-    name: string;
-    brokerage: string | null;
-    accountHolder: string | null;
-  }[];
+  portfolios: P[];
   holders?: { id: string; name: string }[];
   selectedId: string | null;
   selectedHolderId?: string | null;
@@ -36,13 +52,27 @@ function renderSwitcher(props: {
   );
 }
 
-const trigger = () => screen.getByRole("button", { name: messages.PortfolioSwitcher.label });
+const two: P[] = [
+  { id: "p1", name: "Main", brokerage: null, accountHolder: null },
+  { id: "p2", name: "DKB", brokerage: null, accountHolder: null },
+];
+// One person with two depots (a scope of their own), one with a single depot, one depot loose.
+const household: P[] = [
+  { id: "p1", name: "Main", brokerage: null, accountHolder: "Ana", accountHolderId: "h1" },
+  { id: "p2", name: "Euro", brokerage: null, accountHolder: "Ana", accountHolderId: "h1" },
+  { id: "p3", name: "Kid fund", brokerage: null, accountHolder: "Kid", accountHolderId: "h2" },
+  { id: "p4", name: "Gold", brokerage: null, accountHolder: null, accountHolderId: null },
+];
+const people = [
+  { id: "h1", name: "Ana" },
+  { id: "h2", name: "Kid" },
+];
 
-// Radix opens its dropdown on pointer/keyboard events, not a synthetic click; Enter on
-// the focused trigger is the most reliable opener under jsdom.
-function openMenu() {
-  fireEvent.keyDown(trigger(), { key: "Enter" });
-}
+// The trigger is named by its content: a hidden "Portfolio:" prefix plus the visible scope.
+const triggerName = new RegExp(`^${messages.PortfolioSwitcher.label}: `);
+const trigger = () => screen.getByRole("button", { name: triggerName });
+const openMenu = () => fireEvent.click(trigger());
+const panel = () => screen.getByRole("dialog", { name: messages.PortfolioSwitcher.show });
 
 describe("PortfolioSwitcher", () => {
   beforeEach(() => {
@@ -54,218 +84,152 @@ describe("PortfolioSwitcher", () => {
   });
 
   it("renders nothing with no portfolios", () => {
-    const { container } = renderSwitcher({
-      portfolios: [],
-      selectedId: null,
-    });
+    const { container } = renderSwitcher({ portfolios: [], selectedId: null });
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("shows a static label (no switcher) with exactly one portfolio and no holders", () => {
+  it("shows a static label (no switcher) with one portfolio, even when it has an owner", () => {
     renderSwitcher({
-      portfolios: [{ id: "p1", name: "Main", brokerage: null, accountHolder: null }],
+      portfolios: [{ ...two[0]!, accountHolderId: "h1" }],
+      holders: [people[0]!],
       selectedId: null,
     });
-    // The single-portfolio scope indicator is non-interactive — no dropdown trigger.
-    expect(
-      screen.queryByRole("button", { name: messages.PortfolioSwitcher.label }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByText("Main")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: triggerName })).not.toBeInTheDocument();
+    expect(screen.getByTitle("Main")).toHaveTextContent(
+      `${messages.PortfolioSwitcher.label}: Main`,
+    );
   });
 
   it("shows the selected portfolio on the trigger, falling back to All", () => {
-    const { rerender } = renderSwitcher({
-      portfolios: [
-        { id: "p1", name: "Main", brokerage: null, accountHolder: null },
-        { id: "p2", name: "DKB", brokerage: null, accountHolder: null },
-      ],
-      selectedId: null,
-    });
+    const { rerender } = renderSwitcher({ portfolios: two, selectedId: null });
     expect(trigger()).toHaveTextContent(messages.PortfolioSwitcher.all);
-
     rerender(
       <NextIntlClientProvider locale="en" messages={messages}>
-        <PortfolioSwitcher
-          portfolios={[
-            { id: "p1", name: "Main", brokerage: null, accountHolder: null },
-            { id: "p2", name: "DKB", brokerage: null, accountHolder: null },
-          ]}
-          selectedId="p2"
-        />
+        <PortfolioSwitcher portfolios={two} selectedId="p2" />
       </NextIntlClientProvider>,
     );
     expect(trigger()).toHaveTextContent("DKB");
   });
 
-  it("lists an All option plus each portfolio, appending the brokerage", () => {
+  it("names the trigger with its visible scope (WCAG 2.5.3 label in name)", () => {
     renderSwitcher({
       portfolios: [
-        { id: "p1", name: "Main", brokerage: null, accountHolder: null },
+        two[0]!,
         { id: "p2", name: "Euro", brokerage: "Trade Republic", accountHolder: null },
       ],
       selectedId: "p2",
     });
+    const el = trigger();
+    expect(el).not.toHaveAttribute("aria-label");
+    expect(el).toHaveAccessibleName(`${messages.PortfolioSwitcher.label}: Euro · Trade Republic`);
+    expect(el.querySelector('[role="img"]')).toBeNull();
+    expect(el.querySelector('[aria-hidden="true"][title="Trade Republic"]')).not.toBeNull();
+  });
+
+  it("lists All, each person with their depots under them, the depots without one, and Manage", () => {
+    renderSwitcher({ portfolios: household, holders: people, selectedId: "p2" });
     openMenu();
+    const p = panel();
+    expect(within(p).getByRole("button", { name: messages.PortfolioSwitcher.all })).toBeVisible();
+    // Two depots: the person is a scope of their own.
+    expect(within(p).getByRole("button", { name: "Ana" })).toBeInTheDocument();
+    // One depot: the person is a heading, the depot is the choice.
+    expect(within(p).queryByRole("button", { name: "Kid" })).not.toBeInTheDocument();
+    expect(within(p).getByText("Kid")).toBeInTheDocument();
+    expect(within(p).getByRole("button", { name: "Kid fund" })).toBeInTheDocument();
+    expect(within(p).getByText(messages.PortfolioSwitcher.noOwner)).toBeInTheDocument();
+    expect(within(p).getByRole("button", { name: "Euro" })).toHaveAttribute("aria-current", "true");
     expect(
-      screen.getByRole("menuitem", { name: messages.PortfolioSwitcher.all }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: /Euro · Trade Republic/ })).toBeInTheDocument();
+      within(p).getByRole("link", { name: messages.PortfolioSwitcher.manage }),
+    ).toHaveAttribute("href", "/accounts");
   });
 
   it("writes the cookie and pushes the scope (ScopeSync owns the refresh) when a portfolio is chosen", () => {
-    renderSwitcher({
-      portfolios: [
-        { id: "p1", name: "Main", brokerage: null, accountHolder: null },
-        { id: "p2", name: "DKB", brokerage: null, accountHolder: null },
-      ],
-      selectedId: null,
-    });
+    renderSwitcher({ portfolios: two, selectedId: null });
     openMenu();
-    fireEvent.click(screen.getByRole("menuitem", { name: /DKB/ }));
+    fireEvent.click(within(panel()).getByRole("button", { name: "DKB" }));
     expect(document.cookie).toContain("pf=p2");
     expect(push).toHaveBeenCalledWith("/?scope=p%3Ap2");
     expect(refresh).not.toHaveBeenCalled();
   });
 
-  it("shows the Account holders section when qualifying holders are passed", () => {
-    renderSwitcher({
-      portfolios: [
-        { id: "p1", name: "Main", brokerage: null, accountHolder: null },
-        { id: "p2", name: "DKB", brokerage: null, accountHolder: null },
-      ],
-      holders: [
-        { id: "h1", name: "Self" },
-        { id: "h2", name: "Child" },
-      ],
-      selectedId: null,
-    });
+  it("writes pf=holder:<id> when a person is chosen", () => {
+    renderSwitcher({ portfolios: household, holders: people, selectedId: null });
     openMenu();
-    // Section header is rendered as a non-interactive label.
-    expect(screen.getByText(messages.PortfolioSwitcher.accountHolders)).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: /Self/ })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: /Child/ })).toBeInTheDocument();
-  });
-
-  it("writes pf=holder:<id> and refreshes when a holder row is chosen", () => {
-    renderSwitcher({
-      portfolios: [
-        { id: "p1", name: "Main", brokerage: null, accountHolder: null },
-        { id: "p2", name: "DKB", brokerage: null, accountHolder: null },
-      ],
-      holders: [{ id: "h1", name: "Self" }],
-      selectedId: null,
-    });
-    openMenu();
-    fireEvent.click(screen.getByRole("menuitem", { name: /Self/ }));
-    // document.cookie doesn't encode `:` — the raw value is `holder:h1`.
+    fireEvent.click(within(panel()).getByRole("button", { name: "Ana" }));
     expect(document.cookie).toContain("pf=holder:h1");
     expect(push).toHaveBeenCalledWith("/?scope=h%3Ah1");
-    expect(refresh).not.toHaveBeenCalled();
   });
 
-  it("shows holder name on the trigger when selectedHolderId is set", () => {
+  it("shows the person's name on the trigger when their scope is selected", () => {
     renderSwitcher({
-      portfolios: [
-        { id: "p1", name: "Main", brokerage: null, accountHolder: null },
-        { id: "p2", name: "DKB", brokerage: null, accountHolder: null },
-      ],
-      holders: [{ id: "h1", name: "Self" }],
+      portfolios: household,
+      holders: people,
       selectedId: null,
       selectedHolderId: "h1",
     });
-    expect(trigger()).toHaveTextContent("Self");
-    // Must not show "All" or any portfolio name.
+    expect(trigger()).toHaveTextContent("Ana");
     expect(trigger()).not.toHaveTextContent(messages.PortfolioSwitcher.all);
   });
 
-  it("does not show the Account holders section when no holders are passed", () => {
-    renderSwitcher({
-      portfolios: [
-        { id: "p1", name: "Main", brokerage: null, accountHolder: null },
-        { id: "p2", name: "DKB", brokerage: null, accountHolder: null },
-      ],
-      selectedId: null,
-    });
+  it("lists depots flat without a No owner heading when nobody has a person", () => {
+    renderSwitcher({ portfolios: two, selectedId: null });
     openMenu();
-    expect(screen.queryByText(messages.PortfolioSwitcher.accountHolders)).not.toBeInTheDocument();
+    expect(within(panel()).queryByText(messages.PortfolioSwitcher.noOwner)).not.toBeInTheDocument();
   });
 
-  it("shows the dropdown (not a static label) when a holder qualifies, even with 1 portfolio", () => {
-    // A single portfolio + a qualifying holder → should show the dropdown, not the static label.
-    renderSwitcher({
-      portfolios: [{ id: "p1", name: "Solo", brokerage: null, accountHolder: null }],
-      holders: [{ id: "h1", name: "Self" }],
-      selectedId: null,
-    });
-    expect(trigger()).toBeInTheDocument();
+  it("from Accounts (which ignores the scope), a pick goes to Holdings in that scope", () => {
+    mockPathname = "/accounts/depot/p1";
+    mockSearchParams = new URLSearchParams("from=settings");
+    renderSwitcher({ portfolios: two, selectedId: null });
+    openMenu();
+    fireEvent.click(within(panel()).getByRole("button", { name: "Main" }));
+    expect(push).toHaveBeenCalledWith("/holdings?scope=p%3Ap1");
   });
 
   it("shows the drilled-in portfolio on /holdings?portfolio= even when selectedId is null", () => {
     mockPathname = "/holdings";
     mockSearchParams = new URLSearchParams("portfolio=p2");
-    renderSwitcher({
-      portfolios: [
-        { id: "p1", name: "Main", brokerage: null, accountHolder: null },
-        { id: "p2", name: "DKB", brokerage: null, accountHolder: null },
-      ],
-      selectedId: null,
-    });
+    renderSwitcher({ portfolios: two, selectedId: null });
     expect(trigger()).toHaveTextContent("DKB");
-    expect(trigger()).not.toHaveTextContent(messages.PortfolioSwitcher.all);
   });
 
   it("drops ?portfolio= param when the user picks from the switcher during a drill-in", () => {
     mockPathname = "/holdings";
     mockSearchParams = new URLSearchParams("portfolio=p2");
-    renderSwitcher({
-      portfolios: [
-        { id: "p1", name: "Main", brokerage: null, accountHolder: null },
-        { id: "p2", name: "DKB", brokerage: null, accountHolder: null },
-      ],
-      selectedId: null,
-    });
+    renderSwitcher({ portfolios: two, selectedId: null });
     openMenu();
-    fireEvent.click(screen.getByRole("menuitem", { name: messages.PortfolioSwitcher.all }));
+    fireEvent.click(within(panel()).getByRole("button", { name: messages.PortfolioSwitcher.all }));
     expect(push).toHaveBeenCalledWith("/holdings?scope=all");
-    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("preserves other params, resets pagination, and pushes (not replaces) a scope change", () => {
     mockPathname = "/transactions";
     mockSearchParams = new URLSearchParams("type=buy&page=3");
-    renderSwitcher({
-      portfolios: [
-        { id: "p1", name: "Main", brokerage: null, accountHolder: null },
-        { id: "p2", name: "DKB", brokerage: null, accountHolder: null },
-      ],
-      selectedId: null,
-    });
+    renderSwitcher({ portfolios: two, selectedId: null });
     openMenu();
-    fireEvent.click(screen.getByRole("menuitem", { name: /DKB/ }));
+    fireEvent.click(within(panel()).getByRole("button", { name: "DKB" }));
     expect(push).toHaveBeenCalledWith("/transactions?type=buy&scope=p%3Ap2");
   });
 
   it("reflects a ?scope= in the URL on the trigger even when the server props lag", () => {
     mockSearchParams = new URLSearchParams("scope=p:p2");
-    renderSwitcher({
-      portfolios: [
-        { id: "p1", name: "Main", brokerage: null, accountHolder: null },
-        { id: "p2", name: "DKB", brokerage: null, accountHolder: null },
-      ],
-      selectedId: null,
-    });
+    renderSwitcher({ portfolios: two, selectedId: null });
     expect(trigger()).toHaveTextContent("DKB");
   });
 
   it("ignores a ?scope= naming an unknown portfolio (falls to All)", () => {
     mockSearchParams = new URLSearchParams("scope=p:gone");
-    renderSwitcher({
-      portfolios: [
-        { id: "p1", name: "Main", brokerage: null, accountHolder: null },
-        { id: "p2", name: "DKB", brokerage: null, accountHolder: null },
-      ],
-      selectedId: "p1",
-    });
+    renderSwitcher({ portfolios: two, selectedId: "p1" });
     expect(trigger()).toHaveTextContent(messages.PortfolioSwitcher.all);
+  });
+
+  it("closes from its close button", () => {
+    renderSwitcher({ portfolios: two, selectedId: null });
+    openMenu();
+    fireEvent.click(
+      within(panel()).getByRole("button", { name: messages.PortfolioSwitcher.close }),
+    );
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

@@ -8,24 +8,25 @@
  * light/dark theme with no JS involvement.
  */
 export type TintTone =
-  "primary" | "destructive" | "gold" | "warning" | "violet" | "teal" | "info" | "orange" | "slate";
+  "primary" | "gold" | "warning" | "violet" | "teal" | "info" | "orange" | "slate";
 
 const TONE_VAR: Record<TintTone, string> = {
   primary: "var(--primary)",
-  destructive: "var(--destructive)",
   gold: "var(--gold-fg)",
   warning: "var(--warning)",
-  violet: "var(--violet)",
-  teal: "var(--chart-3)",
+  // The redesign has no accent hues (DESIGN.md "The Two Jobs Rule"): these legacy tones read as
+  // muted text, the token that clears 4.5:1 on its own tint in both themes. Chart ramp steps are
+  // not text colours.
+  violet: "var(--muted-foreground)",
+  teal: "var(--muted-foreground)",
   info: "var(--info)",
   orange: "var(--orange)",
-  slate: "var(--chart-5)",
+  slate: "var(--muted-foreground)",
 };
 
 /** Default tint opacity (percent) per tone — the weights the hand-written badges used. */
 const TINT_ALPHA: Record<TintTone, number> = {
   primary: 14,
-  destructive: 13,
   gold: 16,
   warning: 15,
   violet: 16,

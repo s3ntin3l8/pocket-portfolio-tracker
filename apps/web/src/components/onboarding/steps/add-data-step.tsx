@@ -44,14 +44,14 @@ export function AddDataStep({
           key={c.key}
           type="button"
           onClick={() => onSelect(c.key)}
-          className="flex w-full cursor-pointer items-start gap-3 rounded-lg border border-border bg-card p-4 text-left transition-colors hover:border-primary"
+          className="flex w-full cursor-pointer items-start gap-3 rounded-box bg-card p-3.5 text-left shadow-[inset_0_0_0_1px_var(--line-strong)] transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-muted">
-            <Icon d={CARD_ICONS[c.key]} size={17} className="text-success" />
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-tile bg-muted">
+            <Icon d={CARD_ICONS[c.key]} size={17} className="text-muted-foreground" />
           </span>
           <span>
-            <div className="text-sm font-bold text-foreground">{c.title}</div>
-            <div className="mt-0.5 text-xs/snug font-medium text-text-2">{c.desc}</div>
+            <div className="text-body font-medium text-foreground">{c.title}</div>
+            <div className="mt-0.5 text-body-sm text-muted-foreground">{c.desc}</div>
           </span>
         </button>
       ))}

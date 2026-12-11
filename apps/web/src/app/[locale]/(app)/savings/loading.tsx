@@ -1,63 +1,39 @@
-import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { getTranslations } from "next-intl/server";
+import { ReportFrame } from "@/components/reports/frame/report-frame";
+import { IncomeCardSkeleton } from "@/components/income/income-skeletons";
+import { SettingsColumns } from "@/components/settings-frame/settings-frame";
 
-export default function Loading() {
+/** Same footprints as the Savings report: strip, chart, side boxes, plans. */
+export default async function Loading() {
+  const t = await getTranslations("Savings");
   return (
-    <div className="space-y-5">
-      <div className="space-y-1">
-        <Skeleton className="h-7 w-1/3" />
-        <Skeleton className="h-4 w-2/3" />
-      </div>
-      <div className="grid grid-cols-1 gap-5 @xl:grid-cols-[1fr_320px] @xl:items-start">
-        <div className="space-y-5">
-          <Card>
-            <div className="space-y-3 p-6">
-              <Skeleton className="h-5 w-1/3" />
-              <Skeleton className="h-64 w-full" />
+    <ReportFrame title={t("title")} subtitle={t("subtitle")}>
+      <IncomeCardSkeleton height="h-28" />
+      <SettingsColumns
+        interleave
+        main={
+          <>
+            <div className="max-desk:order-1">
+              <IncomeCardSkeleton height="h-84" />
             </div>
-          </Card>
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Card>
-              <div className="space-y-3 p-6">
-                <Skeleton className="h-5 w-2/3" />
-                <Skeleton className="h-48 w-full" />
-              </div>
-            </Card>
-            <Card>
-              <div className="space-y-3 p-6">
-                <Skeleton className="h-5 w-2/3" />
-                <Skeleton className="h-48 w-full" />
-              </div>
-            </Card>
-          </div>
-        </div>
-        <div className="grid grid-cols-1 space-y-2.5 sm:space-y-4">
-          <Card>
-            <div className="space-y-2 p-6">
-              <Skeleton className="h-3 w-2/3" />
-              <Skeleton className="h-7 w-1/2" />
+            <div className="grid gap-3 tab:grid-cols-2 max-desk:order-3">
+              <IncomeCardSkeleton />
+              <IncomeCardSkeleton />
             </div>
-          </Card>
-          <Card>
-            <div className="space-y-2 p-6">
-              <Skeleton className="h-3 w-2/3" />
-              <Skeleton className="h-7 w-1/2" />
+          </>
+        }
+        side={
+          <>
+            <div className="max-desk:order-2">
+              <IncomeCardSkeleton height="h-96" />
             </div>
-          </Card>
-          <Card>
-            <div className="space-y-2 p-6">
-              <Skeleton className="h-3 w-2/3" />
-              <Skeleton className="h-7 w-1/2" />
+            <div className="max-desk:order-4">
+              <IncomeCardSkeleton />
             </div>
-          </Card>
-          <Card>
-            <div className="space-y-2 p-6">
-              <Skeleton className="h-3 w-2/3" />
-              <Skeleton className="h-7 w-1/2" />
-            </div>
-          </Card>
-        </div>
-      </div>
-    </div>
+          </>
+        }
+      />
+      <IncomeCardSkeleton />
+    </ReportFrame>
   );
 }

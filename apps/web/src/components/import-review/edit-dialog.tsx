@@ -40,10 +40,13 @@ export interface EditDialogProps {
   onClose: () => void;
   draft: ReviewDraft | null;
   onUpdate: (uid: string, patch: Partial<ImportDraft>) => void;
+  /** Remove the draft (the cards have no remove button of their own). Hidden when omitted. */
+  onRemove?: (uid: string) => void;
 }
 
-export function EditDialog({ open, onClose, draft, onUpdate }: EditDialogProps) {
+export function EditDialog({ open, onClose, draft, onUpdate, onRemove }: EditDialogProps) {
   const t = useTranslations("Import");
+  const tt = useTranslations("TxType");
   return (
     <Dialog
       open={open}
@@ -65,7 +68,7 @@ export function EditDialog({ open, onClose, draft, onUpdate }: EditDialogProps) 
                 >
                   {MAP_ACTIONS.map((a) => (
                     <option key={a} value={a}>
-                      {a}
+                      {tt.has(a) ? tt(a) : a}
                     </option>
                   ))}
                 </Select>
@@ -128,6 +131,11 @@ export function EditDialog({ open, onClose, draft, onUpdate }: EditDialogProps) 
             </div>
           )}
           <DialogFooter>
+            {draft && onRemove && (
+              <Button variant="outline" onClick={() => onRemove(draft.uid)}>
+                {t("remove")}
+              </Button>
+            )}
             <Button onClick={onClose}>
               <X className="size-4" />
               {t("review.edit.done")}

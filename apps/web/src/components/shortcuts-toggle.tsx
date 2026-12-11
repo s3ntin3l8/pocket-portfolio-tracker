@@ -2,27 +2,29 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ToggleRow } from "@/components/ui/toggle-row";
+import { Switch } from "@/components/ui/switch";
+import { useAutoSave } from "@/lib/use-auto-save";
 import { readShortcutsEnabled, writeShortcutsEnabled } from "@/lib/shortcut-preference";
 
-/** Settings → Account: turn the single-key shortcuts off (stored in this browser only). */
-export function ShortcutsToggle() {
+/** The single-key shortcuts switch (stored in this browser only), saved at once with Undo. */
+export function ShortcutsToggle({ labelledBy }: { labelledBy?: string }) {
   const t = useTranslations("Settings");
-  const [enabled, setEnabled] = useState(true);
+  const [stored, setStored] = useState(true);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setEnabled(readShortcutsEnabled());
+    setStored(readShortcutsEnabled());
   }, []);
+  const auto = useAutoSave({
+    value: stored,
+    save: async (next: boolean) => writeShortcutsEnabled(next),
+  });
   return (
-    <ToggleRow
+    <Switch
       id="shortcuts-enabled"
-      label={t("shortcutsLabel")}
-      hint={t("shortcutsHint")}
-      checked={enabled}
-      onCheckedChange={(v) => {
-        setEnabled(v);
-        writeShortcutsEnabled(v);
-      }}
+      aria-labelledby={labelledBy}
+      aria-label={labelledBy ? undefined : t("shortcutsLabel")}
+      checked={auto.value}
+      onCheckedChange={(v) => void auto.commit(v)}
     />
   );
 }

@@ -5,43 +5,50 @@ import { signToneClass } from "@/lib/tone";
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { BarChart, Bar, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Card } from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { BentoBox } from "@/components/holdings/bento-box";
 import { ChartTooltipPanel, type ChartTooltipRow } from "@/components/ui/chart-tooltip-panel";
-import { formatPercent, formatPercentPoints } from "@/lib/utils";
+import { cn, formatPercent, formatPercentPoints } from "@/lib/utils";
 import { benchmarkLabel } from "@/lib/benchmark-labels";
 import type { BenchmarkSymbolEntry, YearlyReturnRow } from "@portfolio/api-client";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 
-const CHART_PALETTE = [
+/**
+ * Neutral series (DESIGN.md "The Two Jobs Rule": a chart carries no colour of its own): the
+ * portfolio in ink, each benchmark a lighter grey. Gain and loss colour is on the figures only.
+ */
+const SERIES = [
   "var(--color-chart-1)",
   "var(--color-chart-2)",
   "var(--color-chart-3)",
   "var(--color-chart-4)",
 ];
+const seriesFill = (i: number) => SERIES[Math.min(i, SERIES.length - 1)]!;
 
 interface YearlyReturnsCardProps {
   rows: YearlyReturnRow[];
   symbols: BenchmarkSymbolEntry[];
   currency: string;
   locale: string;
+  className?: string;
 }
 
-export function YearlyReturnsCard({ rows, symbols, currency, locale }: YearlyReturnsCardProps) {
+/**
+ * Per-year returns (sketch "Per-year returns"): one bar group per calendar year (portfolio TWR
+ * and each benchmark), then the exact figures newest year first. From 760px a table with one
+ * column per figure; on phones each year is a row with the portfolio TWR beside it and the other
+ * figures on a line below.
+ */
+export function YearlyReturnsCard({
+  rows,
+  symbols,
+  currency,
+  locale,
+  className,
+}: YearlyReturnsCardProps) {
   const reducedMotion = useReducedMotion();
   const t = useTranslations("Insights.yearlyReturns");
   const tA11y = useTranslations("A11y");
 
-  // Chart data: one row per year, one numeric series per benchmark (decimal fraction × 100).
-  // The portfolio series is included so the user can compare at a glance without reading
-  // the table; the table itself has the exact numbers.
   const chartData = useMemo(
     () =>
       rows.map((r) => {
@@ -58,37 +65,59 @@ export function YearlyReturnsCard({ rows, symbols, currency, locale }: YearlyRet
     [rows, t],
   );
 
-  const benchmarkColumnKeys = symbols.map((s) => s.symbol);
-  const benchmarkLabels = useMemo(
-    () =>
-      Object.fromEntries(symbols.map((s) => [s.symbol, s.displayName || benchmarkLabel(s.symbol)])),
-    [symbols],
-  );
+  const nameOf = (s: BenchmarkSymbolEntry) => s.displayName || benchmarkLabel(s.symbol);
 
   if (rows.length === 0) {
     return (
-      <Card className="rounded-lg bg-card p-4 shadow-card">
-        <p className="text-xs font-semibold text-text-2">{t("title")}</p>
-        <p className="mt-2 text-xs text-text-2">{t("insufficientData")}</p>
-      </Card>
+      <BentoBox title={t("title")} className={className}>
+        <p className="text-body-sm text-muted-foreground">{t("insufficientData")}</p>
+      </BentoBox>
     );
   }
 
   const subtitle = t("subtitle", {
     currency,
-    benchmarks: symbols.map((s) => s.displayName || benchmarkLabel(s.symbol)).join(" · "),
+    benchmarks: symbols.map(nameOf).join(" · "),
   });
+  const newestFirst = [...rows].reverse();
+  const pct = (v: string | null) =>
+    v === null ? (
+      <span className="text-muted-foreground">{t("noData")}</span>
+    ) : (
+      <span className={signToneClass(Number(v))}>{formatPercent(Number(v), locale)}</span>
+    );
+
+  const legend = [
+    { key: "portfolio", label: t("headerPortfolioTwr"), fill: seriesFill(0) },
+    ...symbols.map((s, i) => ({ key: s.symbol, label: nameOf(s), fill: seriesFill(i + 1) })),
+  ];
 
   return (
-    <Card className="rounded-lg bg-card p-4 shadow-card">
-      <div className="flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-text-2">{t("title")}</p>
-          <p className="mt-0.5 truncate text-micro text-text-2">{subtitle}</p>
-        </div>
-      </div>
+    <BentoBox
+      title={t("title")}
+      className={className}
+      aside={
+        <ul className="flex flex-wrap justify-end gap-x-3 gap-y-1 text-body-sm text-muted-foreground max-tab:hidden">
+          {legend.map((l) => (
+            <li key={l.key} className="flex items-center gap-1.5 whitespace-nowrap">
+              <i aria-hidden className="size-2.5 rounded-cell" style={{ background: l.fill }} />
+              {l.label}
+            </li>
+          ))}
+        </ul>
+      }
+    >
+      <p className="-mt-2 truncate text-body-sm text-muted-foreground">{subtitle}</p>
+      <ul className="flex flex-wrap gap-x-3 gap-y-1 text-body-sm text-muted-foreground tab:hidden">
+        {legend.map((l) => (
+          <li key={l.key} className="flex items-center gap-1.5 whitespace-nowrap">
+            <i aria-hidden className="size-2.5 rounded-cell" style={{ background: l.fill }} />
+            {l.label}
+          </li>
+        ))}
+      </ul>
 
-      <div className="mt-3 h-44 w-full">
+      <div className="h-40 w-full tab:h-44">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
             data={chartData}
@@ -121,14 +150,11 @@ export function YearlyReturnsCard({ rows, symbols, currency, locale }: YearlyRet
                 for (const p of payload) {
                   if (p.dataKey === "portfolio") continue;
                   const sym = String(p.dataKey);
-                  if (p.value === null) {
-                    tooltipRows.push({ label: benchmarkLabel(sym), value: t("noData") });
-                  } else {
-                    tooltipRows.push({
-                      label: benchmarkLabel(sym),
-                      value: formatPercent(Number(p.value) / 100, locale),
-                    });
-                  }
+                  tooltipRows.push({
+                    label: benchmarkLabel(sym),
+                    value:
+                      p.value === null ? t("noData") : formatPercent(Number(p.value) / 100, locale),
+                  });
                 }
                 return <ChartTooltipPanel title={String(label)} rows={tooltipRows} />;
               }}
@@ -136,127 +162,119 @@ export function YearlyReturnsCard({ rows, symbols, currency, locale }: YearlyRet
             <Bar
               isAnimationActive={!reducedMotion}
               dataKey="portfolio"
-              fill={CHART_PALETTE[0]}
-              radius={[3, 3, 0, 0]}
+              fill={seriesFill(0)}
+              radius={[2, 2, 0, 0]}
             />
-            {benchmarkColumnKeys.map((sym, i) => (
+            {symbols.map((s, i) => (
               <Bar
                 isAnimationActive={!reducedMotion}
-                key={sym}
-                dataKey={sym}
-                fill={CHART_PALETTE[(i + 1) % CHART_PALETTE.length]}
-                radius={[3, 3, 0, 0]}
+                key={s.symbol}
+                dataKey={s.symbol}
+                fill={seriesFill(i + 1)}
+                radius={[2, 2, 0, 0]}
               />
             ))}
           </BarChart>
         </ResponsiveContainer>
       </div>
 
-      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-micro font-semibold text-text-2">
-        <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-xs" style={{ background: CHART_PALETTE[0] }} />
-          Portfolio
-        </span>
-        {benchmarkColumnKeys.map((sym, i) => (
-          <span key={sym} className="flex items-center gap-1.5">
-            <span
-              className="size-2.5 rounded-xs"
-              style={{ background: CHART_PALETTE[(i + 1) % CHART_PALETTE.length] }}
-            />
-            {benchmarkLabels[sym]}
-          </span>
-        ))}
-      </div>
-
-      <div className="mt-3">
-        <Table caption={t("title")}>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead className="text-left h-auto px-2 py-1.5 first:pl-2 last:pr-2">
+      {/* From 760px: the table. */}
+      <div className="overflow-x-auto max-tab:hidden">
+        <table className="w-full min-w-max text-body tabular">
+          <caption className="sr-only">{t("title")}</caption>
+          <thead>
+            <tr className="text-body-sm font-semibold uppercase tracking-label text-muted-foreground">
+              <th scope="col" className="py-2 pr-3 text-left font-semibold">
                 {t("headerYear")}
-              </TableHead>
-              <TableHead className="text-right h-auto px-2 py-1.5 first:pl-2 last:pr-2">
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-semibold">
                 {t("headerPortfolioTwr")}
-              </TableHead>
-              <TableHead className="text-right h-auto px-2 py-1.5 first:pl-2 last:pr-2">
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-semibold">
                 {t("headerPortfolioXirr")}
-              </TableHead>
+              </th>
               {symbols.map((s) => (
-                <TableHead
-                  key={s.symbol}
-                  className="text-right h-auto px-2 py-1.5 first:pl-2 last:pr-2"
-                >
-                  {s.displayName || benchmarkLabel(s.symbol)}
-                </TableHead>
+                <th key={s.symbol} scope="col" className="px-3 py-2 text-right font-semibold">
+                  {nameOf(s)}
+                </th>
               ))}
               {symbols.map((s) => (
-                <TableHead
+                <th
                   key={`act-${s.symbol}`}
-                  className="h-auto px-2 py-1.5 text-right first:pl-2 last:pr-2"
+                  scope="col"
+                  className="py-2 pl-3 text-right font-semibold last:pr-0"
                 >
-                  {t("headerActiveReturn", { symbol: s.displayName || benchmarkLabel(s.symbol) })}
-                </TableHead>
+                  {t("headerActiveReturn", { symbol: nameOf(s) })}
+                </th>
               ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((r) => (
-              <TableRow key={r.year} className="border-border/50 last:border-0">
-                <TableCell className="px-2 py-1.5 first:pl-2 last:pr-2 text-left text-xs font-medium text-text-2">
+            </tr>
+          </thead>
+          <tbody>
+            {newestFirst.map((r) => (
+              <tr key={r.year} className="border-t border-line">
+                <th scope="row" className="py-2 pr-3 text-left font-medium">
                   {r.year}
                   {r.isCurrentYear && (
-                    <span className="ml-1 text-micro text-text-2">· {t("ytdLabel")}</span>
+                    <span className="ml-1.5 font-normal text-muted-foreground">
+                      {t("ytdLabel")}
+                    </span>
                   )}
-                </TableCell>
-                <TableCell numeric className="px-2 py-1.5 first:pl-2 last:pr-2 text-xs">
-                  {r.portfolioTwr !== null ? (
-                    <PercentCell value={Number(r.portfolioTwr)} locale={locale} />
-                  ) : (
-                    <span className="text-text-2">{t("noData")}</span>
-                  )}
-                </TableCell>
-                <TableCell numeric className="px-2 py-1.5 first:pl-2 last:pr-2 text-xs">
-                  {r.portfolioXirr !== null ? (
-                    <PercentCell value={Number(r.portfolioXirr)} locale={locale} />
-                  ) : (
-                    <span className="text-text-2">{t("noData")}</span>
-                  )}
-                </TableCell>
-                {r.benchmarks.map((b) => (
-                  <TableCell
-                    key={b.symbol}
-                    numeric
-                    className="px-2 py-1.5 first:pl-2 last:pr-2 text-xs"
-                  >
-                    {b.twr !== null ? (
-                      <PercentCell value={Number(b.twr)} locale={locale} />
-                    ) : (
-                      <span className="text-text-2">{t("noData")}</span>
-                    )}
-                  </TableCell>
+                </th>
+                <td className="px-3 py-2 text-right">{pct(r.portfolioTwr)}</td>
+                <td className="px-3 py-2 text-right">{pct(r.portfolioXirr)}</td>
+                {symbols.map((s) => (
+                  <td key={s.symbol} className="px-3 py-2 text-right">
+                    {pct(r.benchmarks.find((b) => b.symbol === s.symbol)?.twr ?? null)}
+                  </td>
                 ))}
-                {r.benchmarks.map((b) => (
-                  <TableCell
-                    key={`act-${b.symbol}`}
-                    numeric
-                    className="px-2 py-1.5 text-xs first:pl-2 last:pr-2"
-                  >
-                    {b.activeReturn !== null ? (
-                      <PercentCell value={Number(b.activeReturn)} locale={locale} />
-                    ) : (
-                      <span className="text-text-2">{t("noData")}</span>
-                    )}
-                  </TableCell>
+                {symbols.map((s) => (
+                  <td key={`act-${s.symbol}`} className="py-2 pl-3 text-right">
+                    {pct(r.benchmarks.find((b) => b.symbol === s.symbol)?.activeReturn ?? null)}
+                  </td>
                 ))}
-              </TableRow>
+              </tr>
             ))}
-          </TableBody>
-        </Table>
+          </tbody>
+        </table>
       </div>
-    </Card>
-  );
-}
 
-function PercentCell({ value, locale }: { value: number; locale: string }) {
-  return <span className={signToneClass(value)}>{formatPercent(value, locale)}</span>;
+      {/* Phones: one row per year. */}
+      <ul className="grid tab:hidden">
+        {newestFirst.map((r) => (
+          <li key={r.year} className="grid gap-0.5 border-t border-line py-2 tabular">
+            <span className="flex items-baseline justify-between gap-3 text-body">
+              <span className="font-medium">
+                {r.year}
+                {r.isCurrentYear && (
+                  <span className="ml-1.5 font-normal text-muted-foreground">{t("ytdLabel")}</span>
+                )}
+              </span>
+              <span className={cn("font-medium")}>{pct(r.portfolioTwr)}</span>
+            </span>
+            <span className="flex flex-wrap gap-x-3 text-body-sm text-muted-foreground">
+              <span>
+                {t("shortXirr")} {pct(r.portfolioXirr)}
+              </span>
+              {symbols.map((s) => {
+                const b = r.benchmarks.find((x) => x.symbol === s.symbol);
+                return (
+                  <span key={s.symbol}>
+                    {nameOf(s)} {pct(b?.twr ?? null)}
+                  </span>
+                );
+              })}
+              {symbols.map((s) => {
+                const b = r.benchmarks.find((x) => x.symbol === s.symbol);
+                return (
+                  <span key={`act-${s.symbol}`}>
+                    {t("headerActiveReturn", { symbol: nameOf(s) })} {pct(b?.activeReturn ?? null)}
+                  </span>
+                );
+              })}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </BentoBox>
+  );
 }

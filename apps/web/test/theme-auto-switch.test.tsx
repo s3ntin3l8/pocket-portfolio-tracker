@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import { ThemeColorSync } from "../src/components/theme-color-sync";
@@ -161,13 +161,13 @@ describe("ThemeSwitcher", () => {
     expect(screen.getByRole("radio", { name: "System" })).toHaveAttribute("aria-checked", "false");
   });
 
-  it("calls setTheme with correct value when button is clicked", () => {
+  it("calls setTheme with correct value when button is clicked", async () => {
     wrap(<ThemeSwitcher />);
 
     fireEvent.click(screen.getByRole("radio", { name: "Light" }));
-    expect(setTheme).toHaveBeenCalledWith("light");
+    await waitFor(() => expect(setTheme).toHaveBeenCalledWith("light"));
 
     fireEvent.click(screen.getByRole("radio", { name: "System" }));
-    expect(setTheme).toHaveBeenCalledWith("system");
+    await waitFor(() => expect(setTheme).toHaveBeenCalledWith("system"));
   });
 });

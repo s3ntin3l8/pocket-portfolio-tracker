@@ -40,7 +40,18 @@ function wrap(upcoming: UpcomingPayment[]) {
 }
 
 import { IncomeCalendar } from "../src/components/income/income-calendar";
-import { IncomeCalendarEmpty } from "../src/components/income/income-calendar-empty";
+
+/** Text in the floating tooltip: the phone month list draws the same symbols and amounts, so a
+ *  match inside it does not count. */
+const inTooltip = (m: string | RegExp) =>
+  screen.queryAllByText(m).filter((el) => !el.closest('ul[aria-label="Payment calendar"]'));
+const tip = (m: string | RegExp) => {
+  const found = inTooltip(m);
+  if (found.length !== 1)
+    throw new Error(`expected one tooltip match for ${m}, got ${found.length}`);
+  return found[0]!;
+};
+const tipOrNull = (m: string | RegExp) => inTooltip(m)[0] ?? null;
 
 /** Build a YYYY-MM-DD string for a rolling offset from the current month. */
 function monthOffset(offset: number, day = 5): string {
@@ -110,15 +121,21 @@ describe("IncomeCalendar", () => {
     expect(lastMonth.textContent).toContain("—");
   });
 
-  it("shows year range in the footer", () => {
+  it("says nothing in the calendar is paid yet", () => {
     wrap(UPCOMING);
-    // The year range should be present (e.g. "2026–2027" or just "2026").
-    const now = new Date();
-    const thisYear = String(now.getUTCFullYear());
-    const nextYear = String(now.getUTCFullYear() + 1);
-    // The footer contains the year range.
-    const footer = screen.getByText(new RegExp(`${thisYear}|${nextYear}`));
-    expect(footer).toBeInTheDocument();
+    expect(screen.getByText(/Nothing here is paid yet/)).toBeInTheDocument();
+  });
+
+  it("lists the months with payments on phones, with each amount and the month total", () => {
+    wrap(UPCOMING);
+    const list = screen.getByRole("list", { name: "Payment calendar" });
+    const months = list.querySelectorAll(":scope > li");
+    // Two months carry payments (this month: BBCA + TLKM, next month: ASII).
+    expect(months).toHaveLength(2);
+    expect(months[0]!.textContent).toContain("BBCA");
+    expect(months[0]!.textContent).toContain("TLKM");
+    expect(months[0]!.textContent).toMatch(/Total/);
+    expect(months[1]!.textContent).toContain("ASII");
   });
 
   it("shows year badge on January columns", () => {
@@ -168,11 +185,11 @@ describe("IncomeCalendar", () => {
     const btn = screen.getByRole("button", { name: /BBCA.*1 payment/ });
     fireEvent.mouseEnter(btn);
     // Tooltip panel should show the instrument symbol as title.
-    expect(screen.getByText("BBCA")).toBeInTheDocument();
+    expect(tip("BBCA")).toBeInTheDocument();
     // The row should contain the status text "Projected".
-    expect(screen.getByText(/Projected/)).toBeInTheDocument();
+    expect(tip(/Projected/)).toBeInTheDocument();
     // The row should contain the formatted IDR amount (500,000).
-    expect(screen.getByText(/500[.,\s\u00a0\u202f]?000/)).toBeInTheDocument();
+    expect(tip(/500[.,\s\u00a0\u202f]?000/)).toBeInTheDocument();
   });
 
   it("tooltip lists multiple payments sorted by date when an instrument has several", () => {
@@ -184,32 +201,20 @@ describe("IncomeCalendar", () => {
     const btn = screen.getByRole("button", { name: /BBCA.*2 payments/ });
     fireEvent.mouseEnter(btn);
     // Both status texts should appear in the tooltip.
-    expect(screen.getByText(/Scheduled/)).toBeInTheDocument();
-    expect(screen.getByText(/Announced/)).toBeInTheDocument();
+    expect(tip(/Scheduled/)).toBeInTheDocument();
+    expect(tip(/Announced/)).toBeInTheDocument();
     // Both amounts should appear.
-    expect(screen.getByText(/100[.,\s\u00a0\u202f]?000/)).toBeInTheDocument();
-    expect(screen.getByText(/250[.,\s\u00a0\u202f]?000/)).toBeInTheDocument();
+    expect(tip(/100[.,\s\u00a0\u202f]?000/)).toBeInTheDocument();
+    expect(tip(/250[.,\s\u00a0\u202f]?000/)).toBeInTheDocument();
   });
 
   it("tooltip dismisses on mouseleave", () => {
     wrap(UPCOMING);
     const btn = screen.getByRole("button", { name: /BBCA/ });
     fireEvent.mouseEnter(btn);
-    expect(screen.getByText("BBCA")).toBeInTheDocument();
+    expect(tip("BBCA")).toBeInTheDocument();
     fireEvent.mouseLeave(btn);
     // The tooltip is state-driven: panel unmounts on leave.
-    expect(screen.queryByText("BBCA")).not.toBeInTheDocument();
-  });
-});
-
-describe("IncomeCalendarEmpty", () => {
-  it("renders the no-upcoming-payments empty state", () => {
-    render(
-      <NextIntlClientProvider locale="en" messages={messages}>
-        <IncomeCalendarEmpty />
-      </NextIntlClientProvider>,
-    );
-    expect(screen.getByText("No upcoming payments")).toBeInTheDocument();
-    expect(screen.getByText(/projections or announcements are available/i)).toBeInTheDocument();
+    expect(tipOrNull("BBCA")).not.toBeInTheDocument();
   });
 });

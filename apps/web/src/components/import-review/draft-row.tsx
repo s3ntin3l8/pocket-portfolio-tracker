@@ -1,16 +1,24 @@
 "use client";
 
-import { useTranslations } from "next-intl";
-import { Pencil, Trash2 } from "lucide-react";
-import { LOW_CONFIDENCE_THRESHOLD, transferNeedsCostBasis } from "@portfolio/api-client";
+import { useLocale, useTranslations } from "next-intl";
+import { Pencil, X } from "lucide-react";
 import { TableCell } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import type { ImportDraft, ReviewDraft } from "./types";
-import { fmtQty, fmtAmt } from "./types";
 import { Checkbox } from "@/components/ui/checkbox";
-import { InfoTip } from "@/components/ui/tooltip";
+import { ROW_CHECKBOX } from "@/components/transactions-table/desktop";
+import type { ImportDraft, ReviewDraft } from "./types";
+import {
+  ActionLabel,
+  Confidence,
+  CostBasisInput,
+  DraftFlag,
+  TAG,
+  formatAmount,
+  formatQty,
+  missingCostBasis,
+  useAssetClassLabel,
+  wantsCostBasisInput,
+} from "./parts";
 
 export function DraftRow({
   draft,
@@ -20,6 +28,9 @@ export function DraftRow({
   onRemove,
   onUpdate,
   showRemove,
+  addAnyway = false,
+  onToggleAddAnyway,
+  onViewMatch,
 }: {
   draft: ReviewDraft;
   isSelected: boolean;
@@ -29,111 +40,102 @@ export function DraftRow({
   /** Inline edits (the carried cost basis of an inbound transfer). Read-only when omitted. */
   onUpdate?: (uid: string, patch: Partial<ImportDraft>) => void;
   showRemove: boolean;
+  addAnyway?: boolean;
+  onToggleAddAnyway?: (uid: string) => void;
+  onViewMatch?: (transactionId: string) => void;
 }) {
-  // An inbound transfer the parser couldn't price (or one the user hasn't priced yet) —
-  // its cost basis is required before confirm, so the price is editable right on the row.
-  const needsCostBasis =
-    transferNeedsCostBasis(draft) || (draft.attention ?? []).includes("needs_cost_basis");
   const t = useTranslations("Import");
-  const pct = (c: number) => t("confidence", { pct: Math.round(c * 100) });
-  const dateOf = (d: ReviewDraft) => d.executedAt.slice(0, 10);
-  const dupLabel = (d: ReviewDraft) => {
-    if (d.likelyDuplicate?.kind === "enrichment") {
-      return t("review.enrichment", {
-        source: d.likelyDuplicate.source ?? "—",
-        date: (d.likelyDuplicate.executedAt ?? "").slice(0, 10),
-      });
-    }
-    return t("review.duplicate", {
-      source: d.likelyDuplicate?.source ?? "—",
-      date: (d.likelyDuplicate?.executedAt ?? "").slice(0, 10),
-    });
-  };
+  const locale = useLocale();
+  const classLabel = useAssetClassLabel();
+  const name = draft.name ?? "—";
+  // The symbol names the draft in its controls, as on the card (`DraftCards`).
+  const label = draft.ticker ?? name;
   return (
     <>
-      <TableCell>
+      <TableCell className="pr-0">
         <Checkbox
-          className="size-4"
-          aria-label={t("review.selectRow")}
+          className={ROW_CHECKBOX}
+          aria-label={`${t("review.selectRow")}: ${label}`}
           checked={isSelected}
           onCheckedChange={() => onToggle(draft.uid)}
         />
       </TableCell>
       <TableCell>
-        <div className="flex flex-col items-start gap-1">
-          <Badge variant={draft.confidence >= LOW_CONFIDENCE_THRESHOLD ? "success" : "warning"}>
-            {pct(draft.confidence)}
-          </Badge>
-          {draft.likelyDuplicate && (
-            <Badge variant={draft.likelyDuplicate.kind === "enrichment" ? "default" : "warning"}>
-              {dupLabel(draft)}
-            </Badge>
-          )}
-          {transferNeedsCostBasis(draft) && (
-            <InfoTip label={t("review.needsCostBasisHint")} focusable>
-              <Badge variant="warning">{t("review.needsCostBasis")}</Badge>
-            </InfoTip>
+        <Confidence confidence={draft.confidence} />
+      </TableCell>
+      <TableCell>
+        <span className={TAG}>{classLabel(draft.assetClass)}</span>
+      </TableCell>
+      <TableCell>
+        <ActionLabel action={draft.action} />
+      </TableCell>
+      {/* max-w-0 + w-full: the name takes the width the other columns leave and truncates,
+          instead of its full text setting the table's minimum width. */}
+      <TableCell className="w-full max-w-0">
+        <div className="flex min-w-44 flex-col">
+          <span className="flex min-w-0 items-baseline gap-1.5">
+            {draft.ticker ? <b className="shrink-0 font-semibold">{draft.ticker}</b> : null}
+            <span className="truncate text-muted-foreground">{name}</span>
+          </span>
+          <DraftFlag
+            draft={draft}
+            addAnyway={addAnyway}
+            onToggleAddAnyway={onToggleAddAnyway}
+            onViewMatch={onViewMatch}
+          />
+          {missingCostBasis(draft) && (
+            <span className="max-w-[34rem] text-body-sm text-muted-foreground">
+              {t("review.needsCostBasisHint")}
+            </span>
           )}
         </div>
       </TableCell>
-      <TableCell>
-        <Badge variant="outline">{draft.assetClass}</Badge>
+      <TableCell className="tabular whitespace-nowrap text-body-sm text-muted-foreground">
+        <span className="block">{draft.isin ?? "—"}</span>
+        <span className="block">{draft.wkn ?? "—"}</span>
       </TableCell>
-      <TableCell>
-        <Badge
-          variant={
-            draft.action === "sell" || draft.action === "withdrawal" ? "destructive" : "success"
-          }
-        >
-          {draft.action}
-        </Badge>
-      </TableCell>
-      <TableCell className="font-medium">{draft.name ?? "—"}</TableCell>
-      <TableCell className="tabular text-xs text-muted-foreground">{draft.isin ?? "—"}</TableCell>
-      <TableCell className="tabular text-xs text-muted-foreground">{draft.wkn ?? "—"}</TableCell>
       <TableCell className="tabular whitespace-nowrap text-muted-foreground">
-        {dateOf(draft)}
+        {draft.executedAt.slice(0, 10)}
       </TableCell>
-      <TableCell numeric>{fmtQty(draft.quantity)}</TableCell>
-      <TableCell numeric>
-        {needsCostBasis && onUpdate ? (
-          <Input
-            inputMode="decimal"
-            className="ml-auto h-8 w-28 text-right"
-            aria-label={t("review.costBasisLabel")}
-            placeholder={t("review.costBasisPlaceholder")}
-            value={draft.price === "0" ? "" : draft.price}
-            onChange={(e) => onUpdate(draft.uid, { price: e.target.value.trim() || "0" })}
-          />
+      <TableCell numeric className="whitespace-nowrap">
+        {formatQty(draft.quantity, locale)}
+      </TableCell>
+      <TableCell numeric className="whitespace-nowrap">
+        {wantsCostBasisInput(draft) && onUpdate ? (
+          <CostBasisInput draft={draft} onUpdate={onUpdate} className="ml-auto w-28" />
         ) : (
-          fmtAmt(draft.price)
+          formatAmount(draft.price, locale)
         )}
       </TableCell>
-      <TableCell numeric className="text-muted-foreground">
-        {draft.total ? fmtAmt(draft.total) : "—"}
+      <TableCell numeric className="whitespace-nowrap">
+        {draft.total && !missingCostBasis(draft) ? (
+          formatAmount(draft.total, locale)
+        ) : (
+          <span className="text-muted-foreground">—</span>
+        )}
       </TableCell>
-      <TableCell numeric className="text-muted-foreground">
-        {draft.fees ? fmtAmt(draft.fees) : "—"}
+      <TableCell numeric className="whitespace-nowrap text-muted-foreground">
+        {draft.fees ? formatAmount(draft.fees, locale) : "—"}
       </TableCell>
-      <TableCell className="text-xs text-muted-foreground">{draft.currency}</TableCell>
+      <TableCell className="text-body-sm text-muted-foreground">{draft.currency}</TableCell>
       <TableCell className="text-right">
-        <div className="flex items-center justify-end gap-1">
+        <div className="flex items-center justify-end">
           <Button
             variant="ghost"
             size="icon"
-            aria-label={t("review.edit.open")}
+            aria-label={`${t("review.edit.open")}: ${label}`}
             onClick={() => onEdit(draft.uid)}
           >
-            <Pencil className="size-4" />
+            <Pencil />
           </Button>
           {showRemove && (
             <Button
               variant="ghost"
               size="icon"
-              aria-label={t("remove")}
+              aria-label={`${t("remove")}: ${label}`}
               onClick={() => onRemove(draft.uid)}
             >
-              <Trash2 className="size-4" />
+              <X />
             </Button>
           )}
         </div>

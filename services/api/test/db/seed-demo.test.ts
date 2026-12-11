@@ -7,6 +7,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { Decimal } from "decimal.js";
 import {
   benchmarkPrices,
+  documents,
   fxRates,
   lastPrices,
   portfolios,
@@ -72,6 +73,33 @@ describe("seedDemo — admin bootstrap", () => {
     expect(row.onboardingCompletedAt).not.toBeNull();
   }, 30_000);
 
+  it("files annual tax reports with gaps for the Documents coverage grid", async () => {
+    await ensureDb();
+    await seedDemo();
+    const db = getDb();
+    const [user] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, "seed-demo-admin-test@example.com"));
+    const rows = await db
+      .select({ portfolioId: documents.portfolioId, taxYear: documents.taxYear })
+      .from(documents)
+      .where(and(eq(documents.userId, user.id), eq(documents.category, "tax_report")));
+    const pfs = await db
+      .select({ id: portfolios.id, name: portfolios.name })
+      .from(portfolios)
+      .where(eq(portfolios.userId, user.id));
+    const has = (name: string, year: number) =>
+      rows.some(
+        (r) => r.portfolioId === pfs.find((p) => p.name === name)?.id && r.taxYear === year,
+      );
+    expect(rows.length).toBeGreaterThan(5);
+    expect(has("Trade Republic", 2025)).toBe(true);
+    expect(has("Interactive Brokers", 2024)).toBe(true);
+    // The gap the grid shows as "missing for 2025".
+    expect(has("Interactive Brokers", 2025)).toBe(false);
+  }, 30_000);
+
   it("sets each demo portfolio's country, so cash interest is classified by it", async () => {
     await ensureDb();
     await seedDemo();
@@ -90,8 +118,37 @@ describe("seedDemo — admin bootstrap", () => {
       Bibit: "ID",
       "Trade Republic": "DE",
       DKB: "DE",
+      "Interactive Brokers": "DE",
     });
   }, 30_000);
+
+  it("gives the demo's people and depots the same ids on every seed, so depot codes are stable", async () => {
+    await ensureDb();
+    const db = getDb();
+    const ids = async () => {
+      const [user] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, "seed-demo-admin-test@example.com"));
+      const pfs = await db
+        .select({ id: portfolios.id, holder: portfolios.accountHolderId, name: portfolios.name })
+        .from(portfolios)
+        .where(eq(portfolios.userId, user.id))
+        .orderBy(asc(portfolios.name));
+      return pfs;
+    };
+    await seedDemo();
+    const first = await ids();
+    await seedDemo();
+    const second = await ids();
+    expect(first).toHaveLength(7);
+    expect(second).toEqual(first);
+    // Still UUIDs, and every portfolio points at a re-keyed holder.
+    for (const p of first) {
+      expect(p.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+      expect(p.holder).toMatch(/^[0-9a-f]{8}-/);
+    }
+  }, 60_000);
 });
 
 describe("seedDemo — snapshot history anchored to the live valuation (#989)", () => {
@@ -115,7 +172,7 @@ describe("seedDemo — snapshot history anchored to the live valuation (#989)", 
       .from(users)
       .where(eq(users.email, "seed-demo-admin-test@example.com"));
     const pfs = await db.select().from(portfolios).where(eq(portfolios.userId, user.id));
-    expect(pfs).toHaveLength(5);
+    expect(pfs).toHaveLength(7);
 
     // The seed's clock: every lastPrices row is stamped at its module-level NOW.
     const [{ asOf }] = await db
@@ -181,7 +238,7 @@ describe("seedDemo — snapshot history anchored to the live valuation (#989)", 
         }))
         .sort((a, b) => a.portfolioId.localeCompare(b.portfolioId));
     const before = await todayRows();
-    expect(before).toHaveLength(5);
+    expect(before).toHaveLength(7);
     const log = { warn: vi.fn(), error: vi.fn() } as unknown as FastifyBaseLogger;
     const written = await recordDailySnapshots(db, stub, 24 * 60 * 60 * 1000, now, log);
     expect(written).toBeGreaterThanOrEqual(5);
@@ -300,6 +357,7 @@ describe("seedDemo — GET /insights on the seeded history (#1020, #1029)", () =
   // Any network call (a live benchmark or FX fetch) is recorded here. `ensureBenchmarkPrices`
   // swallows fetch errors, so the assertion is "never called", not "didn't throw".
   let fetchSpy: ReturnType<typeof vi.spyOn>;
+  let pat: string;
 
   beforeAll(async () => {
     process.env.RATE_LIMIT_MAX = "10000";
@@ -311,7 +369,7 @@ describe("seedDemo — GET /insights on the seeded history (#1020, #1029)", () =
     dir = await mkdtemp(join(tmpdir(), "seed-demo-insights-"));
     await seedDemo(join(dir, "pat"));
     app = await buildApp({ authKey: (await generateKeyPair("ES256")).publicKey });
-    const pat = (await readFile(join(dir, "pat"), "utf8")).trim();
+    pat = (await readFile(join(dir, "pat"), "utf8")).trim();
     const res = await app.inject({
       method: "GET",
       url: "/insights?range=all",
@@ -374,6 +432,73 @@ describe("seedDemo — GET /insights on the seeded history (#1020, #1029)", () =
     const bmWeakest = weakest((r) => Number(r.benchmarks[0]!.twr));
     expect(Number(rows.find((r) => r.year === bmWeakest)!.benchmarks[0]!.twr)).toBeLessThan(0);
     expect(weakest((r) => Number(r.portfolioTwr))).toBe(bmWeakest);
+  });
+
+  // The Gold report's plan states (#1448): one open plan with a skipped installment and the
+  // next one ahead, one paid off early, so the visual check can render both.
+  it("gives the gold depot one open and one paid-off purchase plan", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: "/networth/gold",
+      headers: { authorization: `Bearer ${pat}` },
+    });
+    expect(res.statusCode).toBe(200);
+    type Row = { paid: boolean; skipped: boolean; closed: boolean; overdue: boolean };
+    const { plans } = res.json() as {
+      plans: {
+        closedAt: string | null;
+        paidCount: number;
+        outstandingPrincipal: string;
+        nextDue: { dueDate: string; overdue: boolean } | null;
+        schedule: Row[];
+      }[];
+    };
+    expect(plans).toHaveLength(2);
+    const open = plans.find((p) => p.closedAt === null)!;
+    const paidOff = plans.find((p) => p.closedAt !== null)!;
+    const today = toDateKey(new Date());
+
+    expect(open.paidCount).toBe(3);
+    expect(open.schedule.filter((r) => r.skipped)).toHaveLength(1);
+    expect(open.schedule.some((r) => r.overdue)).toBe(false);
+    expect(open.nextDue!.overdue).toBe(false);
+    expect(open.nextDue!.dueDate > today).toBe(true);
+    // Three installments' principal repaid (1, 2 and 4) of twelve: the skipped #3 is still owed.
+    expect(open.outstandingPrincipal).toBe("9000000");
+
+    expect(paidOff.closedAt! <= today).toBe(true);
+    expect(paidOff.paidCount).toBe(10);
+    expect(Number(paidOff.outstandingPrincipal)).toBe(0);
+    expect(paidOff.schedule.filter((r) => r.closed)).toHaveLength(14);
+  });
+
+  // The Tax page's withheld drill-downs (#1443): the year of the taxed dividends has
+  // itemised German tax, one row withheld without a breakdown, and US withholding.
+  it("gives a German tax year withheld tax by kind and foreign tax under US", async () => {
+    const d = new Date();
+    d.setUTCDate(d.getUTCDate() - 350);
+    const res = await app.inject({
+      method: "GET",
+      url: `/networth/tax/summary?year=${d.getUTCFullYear()}`,
+      headers: { authorization: `Bearer ${pat}` },
+    });
+    expect(res.statusCode).toBe(200);
+    const entries = res.json() as {
+      summary: {
+        withheld: {
+          transactions: { itemised: number; notItemised: number };
+          transactionIds: Record<string, string[]>;
+        };
+        foreignTax: { byCountry: { country: string | null; transactionIds: string[] }[] };
+      } | null;
+    }[];
+    const summary = entries.find((e) => e.summary?.withheld.transactions.itemised)!.summary!;
+    expect(summary.withheld.transactions.itemised).toBe(2);
+    expect(summary.withheld.transactions.notItemised).toBeGreaterThanOrEqual(1);
+    expect(summary.withheld.transactionIds.kapitalertragsteuer).toHaveLength(2);
+    expect(summary.withheld.transactionIds.quellensteuer).toHaveLength(1);
+    const us = summary.foreignTax.byCountry.find((c) => c.country === "US");
+    expect(us?.transactionIds).toEqual(summary.withheld.transactionIds.quellensteuer);
   });
 
   it("covers every snapshot date with seeded USD closes, so nothing is fetched", async () => {

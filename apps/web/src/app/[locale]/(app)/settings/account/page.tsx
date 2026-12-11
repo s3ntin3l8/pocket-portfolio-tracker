@@ -1,22 +1,9 @@
-import { getTranslations, setRequestLocale } from "next-intl/server";
-import { PageHeader } from "@/components/page-header";
-import { AccountSection } from "@/components/settings-sections/account-section";
-import { loadMe } from "@/lib/server-api";
+import { setRequestLocale } from "next-intl/server";
+import { redirect } from "@/i18n/navigation";
 
-export default async function SettingsAccountPage({
-  params,
-}: {
-  params: Promise<{ locale: string }>;
-}) {
+/** The old Account section is Settings › Preferences (the login itself is in its Sign-in box). */
+export default async function Page({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const t = await getTranslations("Settings");
-  const me = await loadMe();
-
-  return (
-    <>
-      <PageHeader title={t("navAccount")} backHref="/settings" />
-      <AccountSection me={me} localAuthAvailable={Boolean(process.env.AUTH_LOCAL_SECRET)} />
-    </>
-  );
+  redirect({ href: "/settings/preferences", locale });
 }

@@ -1,17 +1,22 @@
 "use client";
 
-import { ChevronDown, Sparkles, X } from "lucide-react";
+import * as React from "react";
+import { ChevronDown, Search, TriangleAlert, X } from "lucide-react";
+import { useTranslations } from "next-intl";
 import type { GoldSource, Instrument, InstrumentSearchResult } from "@portfolio/api-client";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InstrumentLogo } from "@/components/instrument-logo";
 import { Select } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { FormField } from "@/components/ui/form-field";
+import { FormField, useFieldError, useIsFocusTarget } from "@/components/ui/form-field";
+import { CONTEXT_LINE, PICKER_ROW } from "./add-field";
 import { unitForClass } from "./constants";
 import { BondRateScheduleEditor } from "./bond-rate-schedule-editor";
+import type { DepotOption } from "./depot-field";
+import { ResultGroup, ResultRow } from "./result-row";
+import { groupSearchRows, type HeldIn, type SearchRow } from "./search-results";
 import type { RateScheduleDraft } from "@/lib/bond-rate";
 
 const ASSET_CLASSES = ["equity", "gold", "bond", "mutual_fund", "etf", "crypto"] as const;
@@ -19,9 +24,14 @@ const UNITS = ["shares", "grams", "units"] as const;
 const COUPON_SCHEDULES = ["monthly", "quarterly", "semiannual", "annual"] as const;
 
 interface InstrumentFieldProps {
-  /** Edit mode only (v2 design): wraps the field in a `bg-card-2` inset box instead of
-   *  the plain border-top separator every other section uses. Add mode leaves this off. */
-  boxed?: boolean;
+  /** The depots that hold each saved instrument (the "In your depots" group). */
+  heldIn?: HeldIn;
+  /** The depot being added to: its holdings and its name come first. */
+  portfolioId?: string;
+  /** The user's depots, to name a holding depot with its code. */
+  depots?: readonly DepotOption[];
+  /** The quiet line under the picked instrument ("You hold 46 in this depot · …"). */
+  contextLine?: string | null;
   hasInstrument: boolean;
   selected: Instrument | null;
   setSelected: (i: Instrument | null) => void;
@@ -67,13 +77,15 @@ interface InstrumentFieldProps {
   tb: ((key: string) => string) & { has: (key: string) => boolean };
 }
 
-/** The v2 design's "Instrument" section. In Add mode there's no enclosing card (just a
- *  border-top separator, matching every other form section); Edit mode additionally
- *  wraps the field in a `bg-card-2` inset box (`boxed` prop) — the two mocks genuinely
- *  differ here, not a style nudge. The custom-entry fields (Kind/Source/Symbol/Name/Unit)
- *  sit behind a "Can't find it? Add a custom instrument" collapsible either way. */
+/** The instrument (STRUCTURE-add §B4): a 3.5rem search row; results grouped "In your
+ *  depots", then "From market data", then "Can't find it? Add a custom instrument" (the
+ *  custom panel: kind, gold source, symbol, name, unit, bond terms). Picked, it is one row
+ *  with a change ×, and the context line under it. */
 export function InstrumentField({
-  boxed = false,
+  heldIn,
+  portfolioId = "",
+  depots,
+  contextLine,
   hasInstrument,
   selected,
   setSelected,
@@ -114,122 +126,122 @@ export function InstrumentField({
   tc,
   tb,
 }: InstrumentFieldProps) {
+  const tx = useTranslations("ByHand");
+  const message = useFieldError("tx-instrument");
+  const invalid = Boolean(message);
+  const describedBy = invalid ? "tx-instrument-error" : undefined;
+  const isFocusTarget = useIsFocusTarget("tx-instrument");
+  React.useEffect(() => {
+    if (invalid && isFocusTarget) document.getElementById("tx-instrument")?.focus();
+  }, [invalid, isFocusTarget]);
   if (!hasInstrument) return null;
 
+  const showResults = !selected && query.trim() !== "";
+  const { held, market } = showResults
+    ? groupSearchRows({ results, discovered, heldIn: heldIn ?? EMPTY_HELD, portfolioId })
+    : { held: [], market: [] };
+  const renderRow = (row: SearchRow) =>
+    row.kind === "discovered" ? (
+      <ResultRow
+        key={row.key}
+        item={row.match}
+        isin={row.match.isin}
+        onPick={() => prefillFrom(row.match)}
+      />
+    ) : (
+      <ResultRow
+        key={row.key}
+        item={row.instrument}
+        isin={row.instrument.isin}
+        depots={row.kind === "held" ? row.depots : undefined}
+        depotOptions={depots}
+        thisDepot={tx("thisDepot")}
+        onPick={() => onSelectSaved(row.instrument)}
+      />
+    );
+
   return (
-    <div className="border-t border-line pt-[18px]">
-      <Label>{t("instrument")}</Label>
-      <div
-        className={cn(
-          "mt-1.5 flex flex-col gap-[13px]",
-          boxed && "rounded-lg border border-border bg-card-2 p-[14px]",
-        )}
-      >
+    <div className="grid gap-1.5">
+      <label htmlFor="tx-instrument" className="text-body-sm text-muted-foreground">
+        {t("instrument")}
+      </label>
+      <div className="flex flex-col gap-2">
         {selected ? (
-          <div className="flex items-center gap-2.5 rounded-md border border-border bg-card px-[11px] py-[9px] text-sm">
+          <div className={PICKER_ROW}>
             <InstrumentLogo
               label={selected.symbol}
               symbol={selected.symbol}
               market={selected.market}
               assetClass={selected.assetClass}
-              className="size-[34px] shrink-0 rounded-sm"
+              className="size-8 shrink-0 rounded-tile"
             />
-            <span className="min-w-0 flex-1 truncate">
-              <span className="font-bold">{selected.symbol}</span>
-              <span className="ml-2 text-text-2">{selected.name}</span>
+            <span className="grid min-w-0 flex-1">
+              <span className="truncate text-body font-medium">{selected.symbol}</span>
+              <span className="truncate text-xs leading-5 text-muted-foreground">
+                {[selected.name, selected.isin].filter(Boolean).join(" · ")}
+              </span>
             </span>
-            <Button
+            <button
               type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={t("back")}
+              id="tx-instrument"
+              aria-label={tx("changeInstrument", { symbol: selected.symbol })}
               onClick={() => setSelected(null)}
+              className="flex size-hit shrink-0 items-center justify-center rounded-pill text-muted-foreground hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
             >
-              <X className="size-4" />
-            </Button>
+              <X aria-hidden className="size-4" />
+            </button>
           </div>
         ) : (
           <>
-            <Input
-              value={query}
-              onChange={(e) => runSearch(e.target.value)}
-              placeholder={t("search")}
-              aria-label={t("search")}
-            />
-            {results.length > 0 && (
-              <div className="space-y-1.5">
-                <p className="text-micro font-semibold text-text-2">{t("savedResults")}</p>
-                <ul className="divide-y divide-line rounded-md border border-border bg-card">
-                  {results.map((i) => (
-                    <li key={i.id}>
-                      <button
-                        type="button"
-                        onClick={() => onSelectSaved(i)}
-                        className="flex w-full items-center gap-2.5 px-[11px] py-[9px] text-left text-sm hover:bg-accent"
-                      >
-                        <InstrumentLogo
-                          label={i.symbol}
-                          symbol={i.symbol}
-                          market={i.market}
-                          assetClass={i.assetClass}
-                          className="size-8 rounded-sm"
-                        />
-                        <span className="min-w-0 flex-1 truncate">
-                          <span className="font-bold">{i.symbol}</span>
-                          <span className="ml-2 text-text-2">{i.name}</span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+            <span
+              className={cn(
+                PICKER_ROW,
+                "pr-3.5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-ring",
+                invalid && "shadow-[inset_0_0_0_2px_var(--foreground)]",
+              )}
+            >
+              <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+              <input
+                id="tx-instrument"
+                type="search"
+                autoComplete="off"
+                value={query}
+                onChange={(e) => runSearch(e.target.value)}
+                placeholder={tx("searchPlaceholder")}
+                aria-invalid={invalid || undefined}
+                aria-describedby={describedBy}
+                className="min-h-hit min-w-0 flex-1 bg-transparent text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none sm:text-body"
+              />
+            </span>
+            {message && (
+              <p
+                id="tx-instrument-error"
+                role="alert"
+                className="flex items-start gap-1.5 text-xs font-medium leading-5 text-foreground"
+              >
+                <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                {message}
+              </p>
             )}
-
-            {discovered.length > 0 && (
-              <div className="space-y-1.5">
-                <p className="flex items-center gap-1 text-micro font-semibold text-text-2">
-                  <Sparkles className="size-3" />
-                  {t("discoveredResults")}
-                </p>
-                <ul className="divide-y divide-line rounded-md border border-border bg-card">
-                  {discovered.map((i) => (
-                    <li key={`${i.market}:${i.symbol}:${i.source}`}>
-                      <button
-                        type="button"
-                        onClick={() => prefillFrom(i)}
-                        className="flex w-full items-center gap-2.5 px-[11px] py-[9px] text-left text-sm hover:bg-accent"
-                      >
-                        <InstrumentLogo
-                          label={i.symbol}
-                          symbol={i.symbol}
-                          market={i.market}
-                          assetClass={i.assetClass}
-                          className="size-8 rounded-sm"
-                        />
-                        <span className="min-w-0 flex-1 truncate">
-                          <span className="font-bold">{i.symbol}</span>
-                          <span className="ml-2 text-text-2">{i.name}</span>
-                        </span>
-                        <span className="shrink-0 text-xs text-text-2">{i.currency}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+            {held.length > 0 && (
+              <ResultGroup label={tx("inYourDepots")}>{held.map(renderRow)}</ResultGroup>
             )}
-
+            {market.length > 0 && (
+              <ResultGroup label={tx("fromMarketData")}>{market.map(renderRow)}</ResultGroup>
+            )}
             <button
               type="button"
               onClick={onToggleCustom}
               aria-expanded={customOpen}
               aria-controls="tx-custom-instrument-panel"
-              className="flex items-center gap-1.5 self-start text-xs font-semibold text-primary"
+              className="flex min-h-hit cursor-pointer items-center gap-1.5 self-start text-body-sm text-muted-foreground underline-offset-4 hover:underline"
             >
               <ChevronDown
+                aria-hidden
                 className={cn("size-3.5 transition-transform", customOpen && "rotate-180")}
                 strokeWidth={2.2}
               />
-              {t("customInstrumentToggle")}
+              {tx("customLink")}
             </button>
 
             {/* The panel keeps its node (and its id) whether it is open or not, so
@@ -400,7 +412,10 @@ export function InstrumentField({
             </div>
           </>
         )}
+        {contextLine && <p className={CONTEXT_LINE}>{contextLine}</p>}
       </div>
     </div>
   );
 }
+
+const EMPTY_HELD: HeldIn = new Map();

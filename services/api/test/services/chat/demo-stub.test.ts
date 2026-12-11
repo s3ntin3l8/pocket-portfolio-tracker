@@ -3,6 +3,9 @@ import { z } from "zod";
 import type { AiTool } from "@portfolio/ai-tools";
 import { runChat, type ChatEvent } from "../../../src/services/chat/loop.js";
 import {
+  DRAFT_ANSWER,
+  DRAFT_EXAMPLE,
+  DRAFT_TRADE,
   HOLD_QUESTION,
   OVERVIEW_QUESTION,
   STUB_ANSWER,
@@ -75,6 +78,74 @@ describe("demo chat stub", () => {
     controller.abort();
     await finished; // released by the abort
     expect(events.map((e) => e.type)).toEqual(["thinking"]);
+  });
+});
+
+describe("demo chat stub draft script", () => {
+  const PORTFOLIO_ID = "00000000-0000-4000-8000-000000000001";
+  function tools(proposed: unknown[]): AiTool[] {
+    return [
+      {
+        name: "list_portfolios",
+        title: "List portfolios",
+        description: "List portfolios",
+        inputSchema: z.object({}),
+        handler: async () => [
+          { id: "00000000-0000-4000-8000-000000000002", name: "Other" },
+          { id: PORTFOLIO_ID, name: "Main Depot — Equities" },
+        ],
+      },
+      {
+        name: "propose_transactions",
+        title: "Propose",
+        description: "Propose",
+        inputSchema: z.object({}).passthrough(),
+        handler: async (input) => {
+          proposed.push(input);
+          return { importId: "imp-1", draftCount: 1 };
+        },
+      },
+    ];
+  }
+
+  async function run(question: string) {
+    const proposed: unknown[] = [];
+    const events: ChatEvent[] = [];
+    await runChat({
+      provider: createDemoChatProvider(),
+      system: "",
+      history: [{ role: "user", content: question }],
+      tools: tools(proposed),
+      emit: (e) => events.push(e),
+    });
+    return { proposed, events };
+  }
+
+  it("lists the depots, proposes the fixed buy for the one the starter names, then answers", async () => {
+    const { proposed, events } = await run(
+      `Record this in Main Depot — Equities: ${DRAFT_EXAMPLE}`,
+    );
+    expect(events.filter((e) => e.type === "tool_call").map((e) => e.name)).toEqual([
+      "list_portfolios",
+      "propose_transactions",
+    ]);
+    expect(proposed).toEqual([{ portfolioId: PORTFOLIO_ID, transactions: [DRAFT_TRADE] }]);
+    expect(events.find((e) => e.type === "message")).toEqual({
+      type: "message",
+      text: DRAFT_ANSWER,
+    });
+  });
+
+  it("reads the depot from the attachments starter too", async () => {
+    const { proposed } = await run(
+      `Record this in Main Depot — Equities — paste the text or attach a statement: ${DRAFT_EXAMPLE}`,
+    );
+    expect(proposed).toEqual([{ portfolioId: PORTFOLIO_ID, transactions: [DRAFT_TRADE] }]);
+  });
+
+  it("leaves the depot to the review when the starter names none it knows", async () => {
+    const { proposed } = await run(DRAFT_EXAMPLE);
+    expect(proposed).toEqual([{ transactions: [DRAFT_TRADE] }]);
   });
 });
 

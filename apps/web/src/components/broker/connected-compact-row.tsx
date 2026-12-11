@@ -1,8 +1,12 @@
 "use client";
 
+import { TEXT_HIT_AREA } from "@/lib/a11y";
+import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import type { LucideIcon } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { MoreHorizontal, RefreshCw } from "lucide-react";
+import { LocalDateTime } from "@/components/broker/local-date-time";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -16,7 +20,10 @@ export type CompactMenuItem = {
   key: string;
   label: string;
   onSelect: () => void;
-  destructive?: boolean;
+  /** Shown before the label; the row that ends the connection carries one. */
+  icon?: LucideIcon;
+  /** Sets the row apart with a rule above it. Never red: only the confirm step is. */
+  separated?: boolean;
 };
 
 /**
@@ -42,15 +49,16 @@ export function ConnectedCompactRow({
 }) {
   const t = useTranslations("BrokerConnection");
   const tA = useTranslations("A11y");
-  const locale = useLocale();
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs text-muted-foreground">
-          {t("lastSync")}: {lastSyncAt ? new Date(lastSyncAt).toLocaleString(locale) : t("never")}
+      {/* Wraps on a narrow phone (a long Sync label, Indonesian): the buttons drop below the
+          sync time and keep their right edge instead of pushing the card past the screen. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <p className="text-body-sm text-muted-foreground">
+          {t("lastSync")}: {lastSyncAt ? <LocalDateTime iso={lastSyncAt} /> : t("never")}
         </p>
-        <div className="flex items-center gap-1">
+        <div className="ml-auto flex items-center gap-1">
           <Button onClick={onSync} disabled={busy}>
             {busy ? <Spinner size="sm" /> : <RefreshCw className="size-4" />}
             {syncLabel}
@@ -66,8 +74,9 @@ export function ConnectedCompactRow({
                 <DropdownMenuItem
                   key={item.key}
                   onSelect={item.onSelect}
-                  className={item.destructive ? "text-destructive focus:text-destructive" : ""}
+                  className={item.separated ? "border-t border-line" : ""}
                 >
+                  {item.icon && <item.icon aria-hidden />}
                   {item.label}
                 </DropdownMenuItem>
               ))}
@@ -76,9 +85,14 @@ export function ConnectedCompactRow({
         </div>
       </div>
       {details && (
-        <details className="group text-sm">
-          <summary className="cursor-pointer text-xs text-muted-foreground">{t("details")}</summary>
-          <div className="mt-2 space-y-3">{details}</div>
+        <details className="group text-body-sm">
+          <summary
+            className={cn(TEXT_HIT_AREA, "cursor-pointer text-body-sm text-muted-foreground")}
+          >
+            {t("details")}
+          </summary>
+          {/* mt-4 keeps the summary's 13px hit-area extension (TEXT_HIT_AREA) off the body. */}
+          <div className="mt-4 space-y-3">{details}</div>
         </details>
       )}
     </div>

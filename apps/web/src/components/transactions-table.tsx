@@ -9,17 +9,12 @@ import { useRegisterPageCommands } from "@/components/page-commands";
 import { useApiClient } from "@/lib/api";
 import { Spinner } from "@/components/ui/spinner";
 import { ReconciliationBannerGroup } from "@/components/reconciliation-banner-group";
-import { bannerAnomalies, reconciliationItem, cn, type AnomalyTranslator } from "@/lib/utils";
+import { bannerAnomalies, reconciliationItem, type AnomalyTranslator } from "@/lib/utils";
 import { useTableSort } from "@/lib/table-sort";
 import { useLongPressSelect } from "@/lib/use-long-press-select";
 import { toast } from "sonner";
 import { TransactionDetailSheet } from "@/components/transaction-detail-sheet";
 import { EditTransactionSheet } from "@/components/edit-transaction-sheet";
-import {
-  AllFilterBanner,
-  IncomeFilterBanner,
-  TradeFilterBanner,
-} from "@/components/transactions/activity-banners";
 import type { Anomaly } from "@portfolio/api-client";
 import type { PickablePortfolio } from "@/components/portfolio-picker";
 
@@ -34,6 +29,8 @@ import { ReassignMergeDialogs } from "./transactions-table/reassign-merge";
 import { DesktopTable } from "./transactions-table/desktop";
 import { selectAllState } from "@/lib/select-all-state";
 import { MobileView } from "./transactions-table/mobile";
+import { ActivitySummary, activitySummaryModel } from "./transactions-table/summary";
+import { depotCodesById, type CodedPortfolio } from "./transactions-table/row-parts";
 import { LoadMoreSection } from "./transactions-table/load-more";
 import {
   useAnomalyMap,
@@ -73,11 +70,15 @@ export function TransactionsTable({
   statusFilter,
   draftCount: serverDraftCount,
   actions,
+  heading,
+  listLabel,
 }: {
   rows: TxRow[];
   showPortfolio?: boolean;
   anomalies?: Anomaly[];
-  portfolios?: PickablePortfolio[];
+  /** Every portfolio (not just the scope's), so depot codes stay stable across scopes; the
+   *  page passes the full list, which carries the code fields. */
+  portfolios?: (PickablePortfolio & CodedPortfolio)[];
   showFilterBanners?: boolean;
   scopeCurrency?: string;
   summary?: {
@@ -99,6 +100,10 @@ export function TransactionsTable({
   /** Export CSV / export documents buttons — rendered in the filter toolbar, right of
    *  the search input. Optional: the `instruments/[id]` embed doesn't pass one. */
   actions?: React.ReactNode;
+  /** A heading row at the top of the list box (the instrument page's "Transactions"). */
+  heading?: React.ReactNode;
+  /** The list box's accessible name, when the page names it differently from Activity. */
+  listLabel?: string;
 }) {
   const ta = useTranslations("Anomalies");
   const locale = useLocale();
@@ -250,6 +255,18 @@ export function TransactionsTable({
     yearFilterProp,
   );
 
+  const summaryModel = useMemo(
+    () =>
+      activitySummaryModel(
+        activeBannerMode ?? "all",
+        { allBanner, incomeBanner, tradeBanner },
+        (key) => tBanner(key),
+      ),
+    [activeBannerMode, allBanner, incomeBanner, tradeBanner, tBanner],
+  );
+
+  const depotCodes = useMemo(() => depotCodesById(portfolios), [portfolios]);
+
   const yearOptions = useMemo(
     () =>
       years.length > 0
@@ -385,7 +402,8 @@ export function TransactionsTable({
     selectedRows.length === 2 &&
     selectedRows[0].portfolioId === selectedRows[1].portfolioId;
 
-  const colSpan = showPortfolio ? 10 : 9;
+  // Every column, plus the shared detail-button / checkbox column.
+  const colSpan = showPortfolio ? 9 : 8;
 
   const sortedRows = sort(visibleRows);
   const windowedRows = useMemo(() => sortedRows.slice(0, visibleCount), [sortedRows, visibleCount]);
@@ -394,87 +412,45 @@ export function TransactionsTable({
     : sortedRows.length > windowedRows.length || accumulatedRows.length < (total ?? 0);
   const groupByMonth = sortKey === null || sortKey === "date";
 
-  const dayFmt = useMemo(
-    () =>
-      new Intl.DateTimeFormat(locale, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        timeZone: "UTC",
-      }),
-    [locale],
-  );
-
-  const dayGroups = useMemo(() => {
-    const groups: { day: string; label: string; rows: TxRow[] }[] = [];
-    for (const tx of windowedRows) {
-      const day = tx.executedAt.slice(0, 10);
-      const last = groups[groups.length - 1];
-      if (last && last.day === day) last.rows.push(tx);
-      else groups.push({ day, label: dayFmt.format(new Date(tx.executedAt)), rows: [tx] });
-    }
-    return groups;
-  }, [windowedRows, dayFmt]);
-
   const showEmpty = visibleRows.length === 0;
 
   return (
     <>
-      <div
-        className={cn(
-          "grid grid-cols-1 gap-4 @xl:items-start",
-          showFilterBanners && "@xl:grid-cols-[1fr_320px]",
-        )}
-      >
-        {/* ── Sidebar: stat banners (sticky on wide containers) ── */}
+      <div className="space-y-3">
         {showFilterBanners && (
-          <div className="space-y-3 @xl:sticky @xl:top-[calc(var(--topbar-h)+0.5rem)] @xl:order-last">
-            {allBanner && (
-              <AllFilterBanner data={allBanner} cashFlowMixLabel={tBanner("cashFlowMix")} />
-            )}
-            {incomeBanner && (
-              <IncomeFilterBanner
-                data={incomeBanner}
-                projectedLabel={tBanner("projected12mo")}
-                bySourceLabel={tBanner("bySource")}
-              />
-            )}
-            {tradeBanner && (activeBannerMode === "buy" || activeBannerMode === "sell") && (
-              <TradeFilterBanner
-                data={tradeBanner}
-                averageLabel={tBanner("averageOrder")}
-                averageNote={tBanner(
-                  activeBannerMode === "buy" ? "capitalDeployed" : "capitalReturned",
-                )}
-                headingLabel={tBanner(activeBannerMode === "buy" ? "mostBought" : "mostSold")}
-              />
-            )}
-          </div>
+          <ActivitySummary
+            figures={summaryModel.figures}
+            breakdown={summaryModel.breakdown}
+            locale={locale}
+            toggleLabel={tBanner("summary")}
+          />
         )}
 
-        {/* ── Main column: alerts + controls + table ── */}
-        {/* On mobile, order-first ensures alerts render above the sidebar's stat banners
-        (the sidebar is DOM-first but has no mobile order override). On @xl+, the grid
-        places the main column left and the sidebar right via @xl:order-last, so the
-        order utility has no effect. */}
-        <div className="space-y-3 min-w-0 order-first @xl:order-none">
-          <div data-testid="transactions-alerts" className="space-y-3">
-            {!bannerDismissed && (
-              <AnomalyBanner
-                anomalies={anomalies}
-                flaggedCount={flaggedCount}
-                showFlagged={showFlagged}
-                onToggleFlagged={() => setShowFlagged((v) => !v)}
-                onDismiss={() => setBannerDismissed(true)}
-              />
-            )}
-            {showFilterBanners && (
-              <ReconciliationBannerGroup
-                items={reconciliationItems}
-                groupTitle={ta("reconciliationGroupTitle")}
-              />
-            )}
-          </div>
+        <div data-testid="transactions-alerts" className="space-y-3 empty:hidden">
+          {!bannerDismissed && (
+            <AnomalyBanner
+              anomalies={anomalies}
+              flaggedCount={flaggedCount}
+              showFlagged={showFlagged}
+              onToggleFlagged={() => setShowFlagged((v) => !v)}
+              onDismiss={() => setBannerDismissed(true)}
+            />
+          )}
+          {showFilterBanners && (
+            <ReconciliationBannerGroup
+              items={reconciliationItems}
+              groupTitle={ta("reconciliationGroupTitle")}
+            />
+          )}
+        </div>
+
+        {/* The list box: filters, the bulk-selection bar, then the ledger. */}
+        <section
+          aria-label={listLabel ?? tBanner("listLabel")}
+          data-testid="activity-list"
+          className="@container min-w-0 space-y-3 rounded-box bg-card p-3.5 @2xl:p-[1.15rem]"
+        >
+          {heading}
           <FilterBar
             typeFilter={typeFilter}
             showFlagged={showFlagged}
@@ -500,6 +476,8 @@ export function TransactionsTable({
               router.push(`${pathname}?${params.toString()}`);
             }}
             actions={actions}
+            // Desktop-table only: the phone list enters selection mode by long press.
+            onEnterSelectionMode={selectionMode ? undefined : () => setSelectionMode(true)}
           />
 
           <SelectionBar
@@ -556,6 +534,7 @@ export function TransactionsTable({
                 sortDir={sortDir}
                 onToggleSort={toggleSort}
                 showPortfolio={showPortfolio}
+                depotCodes={depotCodes}
                 groupByMonth={groupByMonth}
                 colSpan={colSpan}
                 monthFmt={monthFmt}
@@ -564,13 +543,16 @@ export function TransactionsTable({
                 onToggle={toggle}
                 onToggleAll={toggleAll}
                 selectState={selectState}
-                onEnterSelectionMode={() => setSelectionMode(true)}
                 hasActiveFilter={hasActiveFilter}
                 showEmpty={showEmpty}
               />
 
               <MobileView
-                dayGroups={dayGroups}
+                rows={windowedRows}
+                monthFmt={monthFmt}
+                groupByMonth={groupByMonth}
+                showPortfolio={showPortfolio}
+                depotCodes={depotCodes}
                 selectionMode={selectionMode}
                 selected={selected}
                 anomalyByTxId={anomalyByTxId}
@@ -591,7 +573,7 @@ export function TransactionsTable({
             total={showFlagged ? undefined : total}
             onLoadMore={() => handleLoadMore(sortedRows.length)}
           />
-        </div>
+        </section>
       </div>
 
       <TransactionDetailSheet

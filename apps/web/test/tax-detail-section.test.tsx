@@ -1,20 +1,34 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
-import {
-  TaxHolderDetailDE,
-  TaxHolderSectionId,
-} from "../src/app/[locale]/(app)/tax/tax-detail-section";
+import { TaxHolderDe, TaxHolderId } from "../src/app/[locale]/(app)/tax/tax-detail-section";
 import type { TaxYearDetail } from "../src/lib/server-api";
+import type { TaxSummaryHolderWithCarryForward } from "../src/lib/server-api/_shared";
 import type { TaxTranslator } from "../src/components/tax/tax-cards";
+import type { TaxYearSummaryEntry, YearLedger } from "@portfolio/api-client";
+import { followHistory } from "./url-search-params-utils";
 
-// Narrow-screen layout of the tax page (a ~414px phone): the summary tiles must not crush
-// into three columns, and the wide tables must scroll inside their cards rather than widen
-// a grid track past the viewport. jsdom has no layout, so these pin the classes and the
-// structure that produce it.
+vi.mock("next/navigation", async (orig) => ({
+  ...(await orig<typeof import("next/navigation")>()),
+  ...(await import("./url-search-params-utils")).navigationHooks,
+}));
+vi.mock("@/i18n/navigation", () => ({
+  Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
+    <a href={href}>{children}</a>
+  ),
+}));
+
+let stopFollowing: () => void;
+beforeEach(() => {
+  stopFollowing = followHistory("/en/tax");
+});
+afterEach(() => stopFollowing());
+
+// One holder's Tax report in its three tiers. jsdom has no layout, so these pin which boxes
+// render, in which tier and order (the headings, in document order), and which column.
 
 const t: TaxTranslator = (key) => key;
 const money = (n: string | number) => `IDR ${n}`;
@@ -26,7 +40,6 @@ const idDetail = {
   totalGain: "0",
   dividendRows: [],
   dividendTotalsByCurrency: [],
-  byYear: [],
   indonesianFinalTax: {
     disposals: [],
     totalProceeds: "0",
@@ -62,12 +75,13 @@ function renderId() {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <section>
-        <TaxHolderSectionId
+        <TaxHolderId
           detail={idDetail}
           money={money}
           currency="IDR"
           locale="en"
           year={2026}
+          holderKey="h1"
           t={t}
         />
       </section>
@@ -75,60 +89,239 @@ function renderId() {
   );
 }
 
-const hasClass = (el: Element | null, cls: string) =>
-  (el?.getAttribute("class") ?? "").split(/\s+/).includes(cls);
+const boxTitles = () => screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
 
-describe("ID tax summary tiles on a phone", () => {
-  it("gives the headline its own row and pairs the other two, 3-up only with room", () => {
+describe("TaxHolderId", () => {
+  it("draws the three tiers: lead, the tax you pay yourself, then the evidence", () => {
     renderId();
-    const hero = screen.getByText("id.hero.estimatedTax").closest(".bg-card");
-    const grid = hero!.parentElement!;
-    expect(hasClass(grid, "grid-cols-3")).toBe(false);
-    expect(hasClass(grid, "grid-cols-2")).toBe(true);
-    expect(hasClass(grid, "@3xl:grid-cols-3")).toBe(true);
-    expect(hasClass(hero, "col-span-2")).toBe(true);
-    expect(hasClass(hero, "@3xl:col-span-1")).toBe(true);
+    expect(boxTitles()).toEqual([
+      "lead.coverage",
+      "tiers.act.title",
+      "id.selfPay.title",
+      "id.about.title",
+      "id.about.foreignTitle",
+      "tiers.evidence.title",
+      "Share sales · 0.1% final",
+      "Investment income · final tax by type",
+    ]);
+    // No foreign income and no years: those boxes are left out, not rendered empty.
+    expect(screen.queryByText("Foreign income · not in the estimate")).toBeNull();
+    // The side boxes sit in the side column; the lead in the main column.
+    const side = screen
+      .getByRole("heading", { name: "id.about.title" })
+      .closest("[data-slot=settings-side]");
+    expect(side).not.toBeNull();
+    expect(
+      screen.getByRole("region", { name: "lead.label" }).closest("[data-slot=settings-main]"),
+    ).not.toBeNull();
+    // A domestic dividend's tax is the holder's to pay: listed under tier 2.
+    const selfPay = screen.getByRole("region", { name: "id.selfPay.title" });
+    expect(selfPay).toHaveTextContent("BBCA");
   });
-});
 
-describe("ID tax tables on a phone", () => {
-  it("doesn't put the wide tables in a grid, so they scroll inside their cards", () => {
-    renderId();
-    for (const title of [messages.Tax.id.sales.title, messages.Tax.id.incomeTable.title]) {
-      const card = screen.getByText(title).closest(".bg-card");
-      expect(card, title).not.toBeNull();
-      // A grid item's min-width is its content's (the table's min-w), which widens the
-      // track past the viewport; a block child is capped at the column width.
-      expect(card!.parentElement!.getAttribute("class") ?? "", title).not.toMatch(
-        /(^|\s)grid(\s|$)/,
-      );
-    }
-  });
-});
-
-describe("DE tax tables on a phone", () => {
-  it("stacks the disposal and dividend cards as blocks, not grid items", () => {
+  it("says so when the breakdown is missing", () => {
     render(
-      <NextIntlClientProvider locale="en" messages={messages}>
-        <section>
-          <TaxHolderDetailDE
-            detail={{ ...idDetail, indonesianFinalTax: undefined }}
-            currency="EUR"
-            locale="en"
-            year={2026}
-          />
-        </section>
-      </NextIntlClientProvider>,
+      <TaxHolderId
+        detail={null}
+        money={money}
+        currency="IDR"
+        locale="en"
+        year={2026}
+        holderKey="h1"
+        t={t}
+      />,
     );
-    for (const title of [messages.Tax.disposals.title, messages.Tax.dividendsTable.title]) {
-      const card = screen.getByText(title).closest(".bg-card");
-      expect(card, title).not.toBeNull();
-      expect(card!.parentElement!.getAttribute("class") ?? "", title).not.toMatch(
-        /(^|\s)grid(\s|$)/,
-      );
-    }
+    expect(screen.getByText("id.unavailable")).toBeInTheDocument();
   });
 });
+
+const usage = {
+  year: 2026,
+  allowanceAnnual: "1000",
+  realizedGainsAdjusted: "0",
+  incomeYtd: "160",
+  vorabpauschaleAccrued: "0",
+  vorabpauschaleCredited: "0",
+  stockPot: { netGainLoss: "0", carryForwardApplied: "0", used: "0" },
+  generalPot: { netGainLoss: "160", carryForwardApplied: "0", used: "160" },
+  usedYtd: "160",
+  taxableExcess: "0",
+  remaining: "840",
+  taxRate: "0.26375",
+  taxSavingAvailable: "221.40",
+  currency: "EUR",
+  forecastIncomeRestOfYear: "0",
+  projectedUsedFullYear: "160",
+  projectedRemaining: "840",
+  projectedTaxSavingAvailable: "221.40",
+};
+
+const deEntry = (over: Partial<TaxSummaryHolderWithCarryForward> = {}) =>
+  ({
+    holder: { id: "h1", name: "Holder", taxAllowanceAnnual: "1000" },
+    year: 2026,
+    currency: "EUR",
+    allowanceUsage: usage,
+    harvestSuggestions: [],
+    accountHolderId: null,
+    ...over,
+  }) as unknown as TaxSummaryHolderWithCarryForward;
+
+function renderDe(
+  entry: TaxSummaryHolderWithCarryForward,
+  detail: TaxYearDetail | null,
+  extras?: { summary?: TaxYearSummaryEntry & { regime: "DE" }; ledger?: YearLedger },
+) {
+  return render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <TaxHolderDe
+        entry={entry}
+        detail={detail}
+        summary={extras?.summary}
+        ledger={extras?.ledger}
+        depots={[]}
+        locale="en"
+        t={t}
+      />
+    </NextIntlClientProvider>,
+  );
+}
+
+describe("TaxHolderDe", () => {
+  it("leaves out the boxes it has no data for", () => {
+    renderDe(deEntry(), null);
+    // No distribution, no forecast, no account holder (no carry-forward editor), no detail,
+    // no year summary and no ledger.
+    expect(boxTitles()).toEqual([
+      "lead.coverage",
+      "tiers.act.title",
+      "harvest.title",
+      "about.title",
+      "tiers.evidence.title",
+      "vorabpauschale.title",
+    ]);
+    // Alone in the evidence grid, the Vorabpauschale spans the row.
+    const vorab = screen.getByRole("heading", { name: "vorabpauschale.title" }).closest("section")!;
+    expect(vorab.className).toContain("tab:col-span-2");
+    expect(screen.getByText("footnote")).toBeInTheDocument();
+    // No "Figures for the tax return" button: that page doesn't exist yet.
+    expect(screen.queryByRole("link", { name: /tax return/i })).toBeNull();
+  });
+
+  it("adds the distribution, forecast, tables, drill-downs and by year when they are there", () => {
+    renderDe(
+      deEntry({
+        allowanceUsage: { ...usage, forecastIncomeRestOfYear: "80" },
+        distribution: {
+          holderAllowanceCap: "1000",
+          totalAllocated: "1000",
+          remainingToDistribute: "0",
+          overAllocated: false,
+        },
+      }),
+      {
+        currency: "EUR",
+        disposals: [],
+        totalProceeds: "0",
+        totalGain: "0",
+        dividendRows: [],
+        dividendTotalsByCurrency: [],
+      } as unknown as TaxYearDetail,
+      { summary: SUMMARY, ledger: LEDGER },
+    );
+    expect(boxTitles()).toEqual([
+      "lead.coverage",
+      "tiers.act.title",
+      "distribution.title",
+      "forecast.label",
+      "harvest.title",
+      "about.title",
+      "tiers.evidence.title",
+      "Realized gains",
+      "Investment income and tax withheld",
+      "vorabpauschale.title",
+      "Tax withheld by kind",
+      "Foreign tax by country",
+      "By year",
+    ]);
+    // The foreign tax the bank already credited is never guessed.
+    expect(screen.getByTestId("bank-credited")).toHaveTextContent(
+      "Foreign tax your bank already creditedNot known",
+    );
+  });
+
+  it("renders nothing without allowance data", () => {
+    const { container } = renderDe(deEntry({ allowanceUsage: undefined }), null);
+    expect(container).toBeEmptyDOMElement();
+  });
+});
+
+const zeroGl = { gains: "0.00", losses: "0.00", net: "0.00" };
+const zeroForeign = {
+  withheld: "0.00",
+  creditableBeforeCap: "0.00",
+  credited: "0.00",
+  notCreditable: "0.00",
+};
+const SUMMARY = {
+  regime: "DE",
+  holder: {
+    id: "h1",
+    taxAllowanceAnnual: "1000",
+    capitalGainsTaxRate: null,
+    churchTax: null,
+    taxResidence: null,
+  },
+  year: 2026,
+  currency: "EUR",
+  fxMissingCurrencies: [],
+  summary: {
+    withheld: {
+      kapitalertragsteuer: "10.00",
+      solidaritaetszuschlag: "0.55",
+      kirchensteuer: "0.00",
+      quellensteuer: "2.99",
+      notItemised: "0.00",
+      total: "13.54",
+      transactions: { itemised: 2, notItemised: 0 },
+      transactionIds: {
+        kapitalertragsteuer: ["t1"],
+        solidaritaetszuschlag: ["t1"],
+        kirchensteuer: [],
+        quellensteuer: ["t2"],
+        notItemised: [],
+      },
+    },
+    foreignTax: {
+      ...zeroForeign,
+      withheld: "2.99",
+      byCountry: [{ ...zeroForeign, withheld: "2.99", country: "US", transactionIds: ["t2"] }],
+      bankCredited: { status: "unavailable", reason: "not_in_source_documents" },
+    },
+    disposals: { stock: { gross: zeroGl, afterPartialExemption: zeroGl } },
+  },
+} as unknown as TaxYearSummaryEntry & { regime: "DE" };
+
+const LEDGER: YearLedger = {
+  currency: "EUR",
+  regime: "DE",
+  years: [
+    {
+      year: 2026,
+      ytd: true,
+      netContributed: "0",
+      income: { net: "150", taxWithheld: "10", gross: "160", payments: 3, cashInterest: "0" },
+      realizedGains: "0",
+      fees: { order: "0", savingsPlan: "0", account: "0", financing: "0", other: "0", total: "0" },
+      tax: { estimated: "0.00", allowanceUsed: "160.00", unavailable: null, partial: false },
+      netWorthYearEnd: null,
+      twr: null,
+      xirr: null,
+    },
+  ],
+  basis: { costBasisMode: "purchase_price", realizedMethod: "average", currentSettings: true },
+  fxMissingCurrencies: [],
+};
 
 describe("pinned first column in a totals row", () => {
   it("matches the footer's background", () => {
@@ -140,19 +333,6 @@ describe("pinned first column in a totals row", () => {
     // Row hover only applies in the body, so a hovered totals row stays one tone.
     expect(rule).toContain("& tbody tr:hover > :is(th, td):first-child");
     expect(rule).not.toMatch(/^\s*& tr:hover/m);
-  });
-});
-
-describe("DE forecast tiles on a phone", () => {
-  it("doesn't put three full display-currency amounts in one phone row", () => {
-    // The page is an async server component; pin its source instead of rendering it.
-    const page = readFileSync(resolve(__dirname, "../src/app/[locale]/(app)/tax/page.tsx"), "utf8");
-    expect(page).not.toMatch(/className="grid grid-cols-3\b/);
-    expect(page).toContain(
-      "grid grid-cols-1 gap-2.5 max-sm:@xs:grid-cols-2 sm:gap-4 @lg:grid-cols-2 @3xl:grid-cols-3",
-    );
-    // Queried on the forecast card itself, which sits beside the rail, not on <main>.
-    expect(page).toContain('<CardContent className="@container space-y-4">');
   });
 });
 

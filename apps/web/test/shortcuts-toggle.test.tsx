@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import { ShortcutsToggle } from "../src/components/shortcuts-toggle";
@@ -16,15 +16,15 @@ function renderToggle() {
 describe("ShortcutsToggle", () => {
   beforeEach(() => localStorage.clear());
 
-  it("is on by default and persists turning it off and on", () => {
+  it("is on by default and saves turning it off and on (the save rule: at once)", async () => {
     renderToggle();
     const sw = screen.getByRole("switch", { name: messages.Settings.shortcutsLabel });
     expect(sw).toBeChecked();
     fireEvent.click(sw);
     expect(sw).not.toBeChecked();
-    expect(localStorage.getItem(SHORTCUTS_DISABLED_KEY)).toBe("1");
+    await waitFor(() => expect(localStorage.getItem(SHORTCUTS_DISABLED_KEY)).toBe("1"));
     fireEvent.click(sw);
-    expect(localStorage.getItem(SHORTCUTS_DISABLED_KEY)).toBeNull();
+    await waitFor(() => expect(localStorage.getItem(SHORTCUTS_DISABLED_KEY)).toBeNull());
   });
 
   it("reflects a stored opt-out", () => {

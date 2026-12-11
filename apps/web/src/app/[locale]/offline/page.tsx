@@ -11,12 +11,14 @@ export default async function OfflinePage({ params }: { params: Promise<{ locale
   const t = await getTranslations("Offline");
 
   return (
-    <ErrorState
-      icon={WifiOff}
-      tone="neutral"
-      title={t("title")}
-      body={t("body")}
-      className="min-h-dvh"
-    />
+    <main>
+      <ErrorState
+        icon={WifiOff}
+        tone="neutral"
+        title={t("title")}
+        body={t("body")}
+        className="min-h-dvh"
+      />
+    </main>
   );
 }

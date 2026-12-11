@@ -187,4 +187,24 @@ describe("ChangePasswordForm", () => {
       messages.Settings.changePasswordErrors.generic,
     );
   });
+
+  it("hands a successful change to onDone and offers Cancel", async () => {
+    signInMock.mockResolvedValue({ error: null });
+    const onDone = vi.fn();
+    const onCancel = vi.fn();
+    const client: ChangePasswordClient = {
+      changeLocalPassword: vi.fn(async () => ({ ok: true as const })),
+    };
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ChangePasswordForm client={client} email={EMAIL} onDone={onDone} onCancel={onCancel} />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: messages.Settings.tokensCancel }));
+    expect(onCancel).toHaveBeenCalled();
+    fillAndSubmit("old-password", "new-password-1", "new-password-1");
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    // The caller confirms with the toast; the form shows no inline success of its own.
+    expect(screen.queryByText(messages.Settings.passwordChanged)).toBeNull();
+  });
 });

@@ -1,6 +1,11 @@
 import { Decimal } from "decimal.js";
 import { collectFxMissing } from "@/lib/fx-missing";
-import type { TaxSummaryHolder, PortfolioTaxSummary } from "@portfolio/api-client";
+import type {
+  TaxSummaryHolder,
+  PortfolioTaxSummary,
+  TaxYearSummaryEntry,
+  YearLedger,
+} from "@portfolio/api-client";
 import {
   TAXED_INCOME_TYPES,
   mergeIndonesianFinalTax,
@@ -17,7 +22,6 @@ import {
   type TaxDisposalLot,
   type TaxDividendRow,
   type TaxCurrencyTotal,
-  type TaxYearRow,
   type TaxYearDetail,
   type IndonesianFinalTaxLike,
   type TaxSummaryHolderWithCarryForward,
@@ -244,7 +248,6 @@ export async function loadTaxYearDetail(
             totalGain: "0",
             dividendRows: [],
             dividendTotalsByCurrency: [],
-            byYear: [],
             indonesianFinalTax: entry.indonesianFinalTax,
           });
         }
@@ -340,6 +343,7 @@ export async function loadTaxYearDetail(
           tfRate: g.tfRate.toString(),
           gainAdjusted: g.gain.mul(new Decimal(1).sub(g.tfRate)).toFixed(2),
           quantity: g.quantity.toString(),
+          cost: g.cost.toFixed(2),
           avgBuyPrice: g.quantity.gt(0) ? g.cost.div(g.quantity).toString() : "0",
           sellPrice: g.quantity.gt(0) ? g.proceeds.div(g.quantity).toString() : "0",
           lots: g.lots.sort((a, b) => a.acqDate.localeCompare(b.acqDate)),
@@ -362,51 +366,71 @@ export async function loadTaxYearDetail(
           {
             symbol: string;
             cashType?: TaxDividendRow["cashType"];
+            portfolioId?: string;
             currency: string;
             net: Decimal;
             tax: Decimal;
           }
         >();
+        // The per-currency totals keep their old grouping (cash merged across depots): each group
+        // rounded to the cent, then summed per currency, exactly as before the per-depot split, so
+        // splitting cash rows can't move a total by a cent.
+        const totalGroups = new Map<string, { currency: string; net: Decimal; tax: Decimal }>();
         for (const t of incomeTxns) {
           const qty = new Decimal(t.quantity);
           const net = (qty.gt(0) ? qty.mul(t.price) : new Decimal(t.price)).sub(t.fees ?? "0");
-          const key = `${t.instrumentId ?? t.description ?? t.type}:${t.currency}`;
+          // Cash income (no instrument) is grouped per paying depot as well: two depots' interest
+          // in one currency is two rows. Instrument rows stay merged across depots.
+          const cash = !t.instrumentId;
+          const key = `${cash ? `${t.portfolioId}:` : ""}${t.instrumentId ?? t.description ?? t.type}:${t.currency}`;
           const symbol =
             t.instrument?.symbol ?? t.description ?? t.instrumentId?.slice(0, 8) ?? t.type;
           const bucket = byInstrument.get(key) ?? {
             symbol,
             ...(!t.instrumentId && !t.description ? { cashType: t.type } : {}),
+            ...(cash && t.portfolioId ? { portfolioId: t.portfolioId } : {}),
             currency: t.currency,
             net: new Decimal(0),
             tax: new Decimal(0),
           };
           bucket.net = bucket.net.add(net);
-          bucket.tax = bucket.tax.add(new Decimal(t.tax ?? "0"));
+          const tax = new Decimal(t.tax ?? "0");
+          bucket.tax = bucket.tax.add(tax);
           byInstrument.set(key, bucket);
+          const groupKey = `${t.instrumentId ?? t.description ?? t.type}:${t.currency}`;
+          const group = totalGroups.get(groupKey) ?? {
+            currency: t.currency,
+            net: new Decimal(0),
+            tax: new Decimal(0),
+          };
+          group.net = group.net.add(net);
+          group.tax = group.tax.add(tax);
+          totalGroups.set(groupKey, group);
+        }
+        const totalsByCurrencyMap = new Map<
+          string,
+          { gross: Decimal; tax: Decimal; net: Decimal }
+        >();
+        for (const g of totalGroups.values()) {
+          const total = totalsByCurrencyMap.get(g.currency) ?? {
+            gross: new Decimal(0),
+            tax: new Decimal(0),
+            net: new Decimal(0),
+          };
+          total.gross = total.gross.add(g.net.add(g.tax).toFixed(2));
+          total.tax = total.tax.add(g.tax.toFixed(2));
+          total.net = total.net.add(g.net.toFixed(2));
+          totalsByCurrencyMap.set(g.currency, total);
         }
         const dividendRows: TaxDividendRow[] = [...byInstrument.values()].map((b) => ({
           symbol: b.symbol,
           ...(b.cashType ? { cashType: b.cashType } : {}),
+          ...(b.portfolioId ? { portfolioId: b.portfolioId } : {}),
           currency: b.currency,
           gross: b.net.add(b.tax).toFixed(2),
           tax: b.tax.toFixed(2),
           net: b.net.toFixed(2),
         }));
-        const totalsByCurrencyMap = new Map<
-          string,
-          { gross: Decimal; tax: Decimal; net: Decimal }
-        >();
-        for (const r of dividendRows) {
-          const t = totalsByCurrencyMap.get(r.currency) ?? {
-            gross: new Decimal(0),
-            tax: new Decimal(0),
-            net: new Decimal(0),
-          };
-          t.gross = t.gross.add(r.gross);
-          t.tax = t.tax.add(r.tax);
-          t.net = t.net.add(r.net);
-          totalsByCurrencyMap.set(r.currency, t);
-        }
         const dividendTotalsByCurrency: TaxCurrencyTotal[] = [...totalsByCurrencyMap.entries()]
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([currency, t]) => ({
@@ -415,50 +439,6 @@ export async function loadTaxYearDetail(
             tax: t.tax.toFixed(2),
             net: t.net.toFixed(2),
           }));
-
-        const taxRate = new Decimal(entry.allowanceUsage?.taxRate ?? "0");
-        const allowanceAnnual = new Decimal(entry.allowanceUsage?.allowanceAnnual ?? "0");
-        const years = new Set<number>([
-          ...tradeLog.realizedByYear.map((r) => r.year),
-          ...tradeLog.dividendsByYear.map((d) => d.year),
-        ]);
-        const byYear: TaxYearRow[] = (
-          [...years]
-            .sort((a, b) => b - a)
-            .map((y) => {
-              if (y === entry.year) {
-                const u = entry.allowanceUsage;
-                if (!u) return null;
-                const taxable = new Decimal(u.taxableExcess);
-                return {
-                  year: y,
-                  realized: u.realizedGainsAdjusted,
-                  dividends: u.incomeYtd,
-                  tax: u.estimatedTax ?? taxable.mul(taxRate).toFixed(2),
-                  fsaUsed: u.usedYtd,
-                };
-              }
-
-              const realized = tradeLog.realizedByYear.find((r) => r.year === y)?.amount ?? "0";
-              const divEntry = tradeLog.dividendsByYear.find((d) => d.year === y);
-              const dividendsGross = divEntry
-                ? new Decimal(divEntry.amount).add(divEntry.tax)
-                : new Decimal(0);
-              const realizedD = new Decimal(realized);
-              const taxable = Decimal.max(0, realizedD.add(dividendsGross).sub(allowanceAnnual));
-              const fsaUsed = Decimal.min(
-                allowanceAnnual,
-                Decimal.max(0, realizedD.add(dividendsGross)),
-              );
-              return {
-                year: y,
-                realized,
-                dividends: dividendsGross.toFixed(2),
-                tax: taxable.mul(taxRate).toFixed(2),
-                fsaUsed: fsaUsed.toFixed(2),
-              };
-            }) as Array<TaxYearRow | null>
-        ).filter((r): r is TaxYearRow => r !== null);
 
         result.set(holderId, {
           currency: tradeLog.displayCurrency,
@@ -475,7 +455,6 @@ export async function loadTaxYearDetail(
           totalGain: totalGain.toFixed(2),
           dividendRows,
           dividendTotalsByCurrency,
-          byYear,
           indonesianFinalTax: apiIdTax,
         });
       } catch {
@@ -485,4 +464,71 @@ export async function loadTaxYearDetail(
   );
 
   return result;
+}
+
+/**
+ * The German year summary (`GET /networth/tax/summary`, docs/tax.md "Year summary") per holder
+ * entry on the page, keyed by the entry's holder id: tax withheld by kind and foreign tax by
+ * country, each with the transactions behind it. Holder figures only, so a single-portfolio
+ * scope (a depot, not a person) and the Indonesian regime get none. Best effort: a failed load
+ * leaves the boxes out, the rest of the page stands.
+ */
+export async function loadTaxYearSummaries(
+  holders: readonly TaxSummaryHolder[],
+  year?: number,
+): Promise<Map<string, TaxYearSummaryEntry & { regime: "DE" }>> {
+  const result = new Map<string, TaxYearSummaryEntry & { regime: "DE" }>();
+  if (holders.length === 0) return result;
+  const api = await getServerApi();
+  if (!api) return result;
+  try {
+    if (await selectedPortfolio()) return result;
+    const portfolios = await listPortfoliosCached();
+    const holderId = await resolveHolderScope(portfolios);
+    const entries = await api.getNetworthTaxSummary(year, holderId);
+    const wanted = new Set(holders.map((h) => h.holder.id));
+    for (const e of entries) {
+      if (e.regime === "DE" && wanted.has(e.holder.id)) result.set(e.holder.id, e);
+    }
+  } catch {
+    // Best effort (see above).
+  }
+  return result;
+}
+
+/**
+ * The year ledger (`GET /networth/years?holderId=`, docs/years.md) for each holder entry, keyed
+ * by the entry's holder id: Tax's "By year". A single-portfolio scope reads that depot's ledger
+ * (`/portfolios/:id/years`), whose tax figures are null with `holder_level`. Best effort, as above.
+ */
+export async function loadTaxYearLedgers(
+  holders: readonly TaxSummaryHolder[],
+): Promise<Map<string, YearLedger>> {
+  const result = new Map<string, YearLedger>();
+  if (holders.length === 0) return result;
+  const api = await getServerApi();
+  if (!api) return result;
+  const selected = await selectedPortfolio().catch(() => undefined);
+  await Promise.all(
+    holders.map(async (entry) => {
+      try {
+        const ledger = selected
+          ? await api.getPortfolioYears(selected.id)
+          : await api.getNetworthYears(
+              entry.holder.id === ID_ALL_PORTFOLIOS_ID ? undefined : entry.holder.id,
+            );
+        result.set(entry.holder.id, ledger);
+      } catch {
+        // Best effort (see above).
+      }
+    }),
+  );
+  return result;
+}
+
+/** The single portfolio the scope selects, if any. */
+async function selectedPortfolio() {
+  const portfolios = await listPortfoliosCached();
+  const wanted = await getSelectedPortfolioId();
+  return portfolios.find((p) => p.id === wanted);
 }

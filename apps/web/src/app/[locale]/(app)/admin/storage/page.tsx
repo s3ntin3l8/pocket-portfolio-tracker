@@ -1,32 +1,6 @@
-import { getTranslations, setRequestLocale } from "next-intl/server";
-import { AdminStorageForm } from "@/components/admin-storage-form";
-import { PageHeader } from "@/components/page-header";
-import { AdminGateFailure } from "@/components/admin-gate-failure";
-import { requireAdmin, loadAdminStorageProviders } from "@/lib/server-api";
+import { AdminRoute } from "@/components/admin/admin-route";
 
-export default async function AdminStoragePage({
-  params,
-}: {
-  params: Promise<{ locale: string }>;
-}) {
-  const { locale } = await params;
-  setRequestLocale(locale);
-  const t = await getTranslations("Admin");
-
-  const gate = await requireAdmin();
-  if (gate.status !== "ok") return <AdminGateFailure gate={gate} />;
-
-  const result = await loadAdminStorageProviders();
-
-  return (
-    <>
-      <PageHeader title={t("storage")} backHref="/admin" />
-      <p className="mb-4 text-sm text-muted-foreground">{t("storageHint")}</p>
-      {result.status === "ok" ? (
-        <AdminStorageForm initial={result.storage} />
-      ) : (
-        <p className="text-sm text-muted-foreground">{t("unavailable")}</p>
-      )}
-    </>
-  );
+/** The phone sub-page for this Admin section (from 760px it opens the one page at #storage). */
+export default function Page({ params }: { params: Promise<{ locale: string }> }) {
+  return <AdminRoute params={params} section="storage" />;
 }

@@ -54,4 +54,57 @@ describe("StreaksCard", () => {
 
     expect(screen.getAllByText("—")).toHaveLength(2);
   });
+
+  const withMonths = (months: InsightsStreaks["months"]): InsightsStreaks => ({
+    bestStreak: null,
+    worstStreak: null,
+    bestMonth: null,
+    worstMonth: null,
+    bestYear: null,
+    worstYear: null,
+    positiveMonths: 2,
+    negativeMonths: 1,
+    totalMonths: 3,
+    months,
+  });
+
+  it("draws the monthly returns as a year × month grid named by its basis", () => {
+    const { container } = renderCard(
+      withMonths([
+        { month: "2025-11", returnPct: "0.031" },
+        { month: "2025-12", returnPct: "-0.004" },
+        { month: "2026-02", returnPct: "0" },
+      ]),
+    );
+    const grid = screen.getByRole("img", {
+      name: "Monthly time-weighted return, green gain, red loss",
+    });
+    expect(grid).toHaveTextContent("2025");
+    expect(grid).toHaveTextContent("2026");
+    const cell = (m: string) => container.querySelector(`[data-month="${m}"]`)!;
+    expect(cell("2025-11")).toHaveClass("bg-heat-gain-3");
+    expect(cell("2025-11")).toHaveAttribute("title", "Nov 2025 +3.10%");
+    expect(cell("2025-12")).toHaveClass("bg-heat-loss-1");
+    expect(cell("2025-12")).toHaveAttribute("title", "Dec 2025 -0.40%");
+    // A measured zero counts as positive (as in the positive-months line), printed without a sign.
+    expect(cell("2026-02")).toHaveClass("bg-heat-gain-1");
+    expect(cell("2026-02")).toHaveAttribute("title", "Feb 2026 0.00%");
+    // A month inside the range without an entry is outlined, neutral, not zero.
+    expect(cell("2026-01")).toHaveClass("ring-1");
+    expect(cell("2026-01").className).not.toMatch(/bg-heat/);
+    expect(cell("2026-01")).toHaveAttribute("title", "Jan 2026 —");
+    // Months before the first and after the last entry are blank.
+    expect(cell("2025-10")).toBeNull();
+    expect(cell("2026-03")).toBeNull();
+    expect(
+      screen.getByText(/positive months \(2\/3\) · monthly time-weighted return/),
+    ).toBeInTheDocument();
+  });
+
+  it("leaves the grid out when an older API sends no months", () => {
+    renderCard(withMonths(undefined));
+    expect(screen.queryByRole("img")).toBeNull();
+    renderCard(withMonths([]));
+    expect(screen.queryByRole("img")).toBeNull();
+  });
 });

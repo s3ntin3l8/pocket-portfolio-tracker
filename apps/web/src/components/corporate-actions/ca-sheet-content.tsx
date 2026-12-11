@@ -83,7 +83,7 @@ export function CaSheetContent({
         {ca && (
           <div className="space-y-4">
             <div className="space-y-1">
-              <span className="text-xs text-muted-foreground">{tc("type")}</span>
+              <span className="text-body-sm text-muted-foreground">{tc("type")}</span>
               <Select
                 id={`${uid}-type`}
                 aria-label={tc("type")}
@@ -98,7 +98,7 @@ export function CaSheetContent({
               </Select>
             </div>
             <div className="space-y-1">
-              <span className="text-xs text-muted-foreground">{tc("ratio")}</span>
+              <span className="text-body-sm text-muted-foreground">{tc("ratio")}</span>
               <Input
                 id={`${uid}-ratio`}
                 aria-label={tc("ratio")}
@@ -108,7 +108,7 @@ export function CaSheetContent({
               />
             </div>
             <div className="space-y-1">
-              <span className="text-xs text-muted-foreground">{tc("exDate")}</span>
+              <span className="text-body-sm text-muted-foreground">{tc("exDate")}</span>
               <DatePicker
                 id={`${uid}-ex-date`}
                 label={tc("exDate")}
@@ -132,7 +132,7 @@ export function CaSheetContent({
                 </div>
               ) : (
                 <Button
-                  variant="destructive"
+                  variant="outline"
                   className="w-full"
                   onClick={() => onConfirmDeleteChange(true)}
                 >

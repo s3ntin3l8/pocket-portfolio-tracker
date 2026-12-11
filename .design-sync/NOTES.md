@@ -19,15 +19,16 @@ Pocket app itself via `cfg.srcDir` + the npm-workspace symlink.
   It processes `apps/web/src/app/globals.css` through `@tailwindcss/postcss` with
   explicit `@source` directives for `components/ui/**` and
   `.design-sync/previews/**`, writes to `apps/web/.ds-sync-css/compiled.css`
-  (`cfg.cssEntry`), and prepends a Google Fonts `@import` + `--font-jakarta`/
-  `--font-dm-mono` var definitions (see Fonts below). **Re-run
+  (`cfg.cssEntry`), and prepends a Google Fonts `@import` + the `--font-jost` var
+  definition (see Fonts below). **Re-run
   `node .ds-sync/tailwind-compile.mjs` before every `package-build.mjs`/driver run**
   — content-detection only sees classes used in files that exist at compile time, so
   newly-authored preview `.tsx` files need a recompile before their utility classes
   land in the shipped CSS. `resync.mjs` does NOT call this script automatically.
-- **Fonts**: the app loads Plus Jakarta Sans / DM Mono via `next/font/google`
-  (self-hosted at Next.js build time — no static font file exists to scrape).
-  `tailwind-compile.mjs` resolves both from Google Fonts' CDN via a remote `@import`
+- **Fonts**: the app loads Jost (300/400/500/600; no mono face, `font-mono` is Jost
+  with tabular numerals) via `next/font/google` (self-hosted at Next.js build time —
+  no static font file exists to scrape). `tailwind-compile.mjs` must import Jost and
+  define `--font-jost` (it used to pin Plus Jakarta Sans / DM Mono). It resolves it from Google Fonts' CDN via a remote `@import`
   instead (`[FONT_REMOTE]`, non-blocking) — same real families, just loaded at
   runtime from Google rather than self-hosted. Depends on an external CDN being
   reachable wherever designs render; if that ever needs to change to a self-hosted

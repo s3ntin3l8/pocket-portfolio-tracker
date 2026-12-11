@@ -1,31 +1,11 @@
-import { notFound } from "next/navigation";
-import { getTranslations, setRequestLocale } from "next-intl/server";
-import { PageHeader } from "@/components/page-header";
-import { HolderEditForm } from "@/components/holder-edit-form";
-import { loadAccountHolders } from "@/lib/server-api";
+import { redirect } from "next/navigation";
 
-/**
- * The design's inline "Edit account holder" page — tapping a holder row in Settings →
- * Portfolios & holders opens this (chevron affordance, whole-row click), replacing the
- * old `⋯` menu → edit Sheet flow.
- */
-export default async function EditHolderPage({
+/** A person's settings moved to their Accounts page. */
+export default async function SettingsHolderRedirect({
   params,
 }: {
   params: Promise<{ locale: string; holderId: string }>;
 }) {
   const { locale, holderId } = await params;
-  setRequestLocale(locale);
-  const t = await getTranslations("AccountHolders");
-
-  const holders = await loadAccountHolders();
-  const holder = holders.find((h) => h.id === holderId);
-  if (!holder) notFound();
-
-  return (
-    <>
-      <PageHeader title={t("editTitle")} backHref="/settings/portfolios" />
-      <HolderEditForm mode="edit" holder={holder} />
-    </>
-  );
+  redirect(`/${locale}/accounts/holder/${encodeURIComponent(holderId)}?from=settings`);
 }

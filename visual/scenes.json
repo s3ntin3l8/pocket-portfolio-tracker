@@ -21,6 +21,63 @@
       "tags": ["presentation", "check", "audit"]
     },
     {
+      "name": "holdings-map-person",
+      "path": "/en/holdings?view=person&basis=day",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-map-id",
+      "path": "/id/holdings?view=type",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-map-zoom",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=/^Interactive Brokers, .*zoom in/]"
+        },
+        {
+          "waitFor": "role=button[name=/^All, Interactive Brokers, /]"
+        }
+      ]
+    },
+    {
+      "name": "holdings-map-pinned",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=/^NVDA, /]"
+        },
+        {
+          "waitFor": "role=link[name=\"Open position\"]"
+        }
+      ],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "holdings-map-card",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=/^Interactive Brokers, .*zoom in/]"
+        },
+        {
+          "waitFor": "role=button[name=/^All, Interactive Brokers, /]"
+        },
+        {
+          "click": "role=button[name=/^NVDA, /]"
+        },
+        {
+          "waitFor": "[data-testid=map-card]"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
       "name": "activity",
       "path": "/en/transactions",
       "tags": ["presentation", "check", "audit"]
@@ -31,9 +88,309 @@
       "tags": ["presentation", "check", "audit"]
     },
     {
+      "name": "reports-costs",
+      "path": "/en/reports/costs",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "reports-costs-id",
+      "path": "/id/reports/costs",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "reports-costs-all-years",
+      "path": "/en/reports/costs?year=all",
+      "tags": ["check", "audit"],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "reports-costs-empty-year",
+      "path": "/en/reports/costs?year=2015",
+      "tags": ["check", "audit"],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "reports-costs-tx",
+      "path": "/en/reports/costs",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "[data-cost-row] >> nth=0"
+        },
+        {
+          "waitFor": "[data-report-detail=tx]"
+        }
+      ]
+    },
+    {
+      "name": "reports-documents-id",
+      "path": "/id/reports/documents",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "reports-documents",
+      "path": "/en/reports/documents",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "reports-documents-delete",
+      "path": "/en/reports/documents?delete=40f467ff-0bc4-40c6-9e7e-4fd2da106358",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-report-detail=delete]"
+        }
+      ],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "reports-documents-doc",
+      "path": "/en/reports/documents?doc=8469cfc7-77e5-4b73-a9af-e4e295902f19",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-report-detail=doc]"
+        }
+      ]
+    },
+    {
+      "name": "reports-documents-upload",
+      "path": "/en/reports/documents?upload=3e5d0181-bfb2-4706-bba8-611354027fdb~2025",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-report-detail=upload]"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "reports-gold",
+      "path": "/en/reports/gold",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "reports-gold-id",
+      "path": "/id/reports/gold",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "reports-gold-plans",
+      "path": "/en/reports/gold",
+      "tags": ["check", "audit"],
+      "target": "section[aria-labelledby=gold-plans]"
+    },
+    {
+      "name": "reports-gold-plan",
+      "path": "/en/reports/gold?plan=71054d40-8a7b-425f-98ea-a93def1077f7",
+      "tags": ["check", "audit"],
+      "steps": [{ "waitFor": "[data-report-detail=plan]" }]
+    },
+    {
+      "name": "reports-gold-plan-paid-off",
+      "path": "/en/reports/gold?plan=7fd389bf-e15a-4c01-83d8-1b92251f29c9",
+      "tags": ["check", "audit"],
+      "steps": [{ "waitFor": "[data-report-detail=plan]" }],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "reports-gold-payoff",
+      "path": "/en/reports/gold?payoff=71054d40-8a7b-425f-98ea-a93def1077f7",
+      "tags": ["check", "audit"],
+      "steps": [{ "waitFor": "[data-report-detail=payoff]" }],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "reports-gold-undo",
+      "path": "/en/reports/gold?undo=7fd389bf-e15a-4c01-83d8-1b92251f29c9",
+      "tags": ["check", "audit"],
+      "steps": [{ "waitFor": "[data-report-detail=undo]" }],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "reports-gold-two-up",
+      "path": "/en/reports/gold",
+      "tags": ["check", "audit"],
+      "target": "[data-slot=settings-side]",
+      "viewports": ["w768", "w1024"]
+    },
+    {
+      "name": "income",
+      "path": "/en/income",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "income-id",
+      "path": "/id/income",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "income-tablet",
+      "path": "/en/income",
+      "tags": ["check", "audit"],
+      "viewports": ["w768", "w1024"]
+    },
+    {
+      "name": "income-pay-upcoming",
+      "path": "/en/income",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "a[href*=\"pay=c-\"] >> visible=true >> nth=0"
+        },
+        {
+          "waitFor": "[data-report-detail=pay]"
+        }
+      ]
+    },
+    {
+      "name": "income-pay-received",
+      "path": "/en/income",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "#income-timeline [role=button]:not(:has-text(\"est.\")) >> visible=true >> nth=0"
+        },
+        {
+          "waitFor": "[data-testid=received-payment] >> text=Gross"
+        }
+      ]
+    },
+    {
+      "name": "income-by-instrument",
+      "path": "/en/income?group=instrument",
+      "tags": ["check", "audit"],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "reports-kit",
+      "path": "/en/dev/reports-kit",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-slot=report-strip]"
+        }
+      ]
+    },
+    {
+      "name": "reports-kit-id",
+      "path": "/id/dev/reports-kit",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-slot=report-strip]"
+        }
+      ]
+    },
+    {
+      "name": "reports-kit-detail",
+      "path": "/en/dev/reports-kit?row=b",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-report-detail=row]"
+        }
+      ]
+    },
+    {
       "name": "reports",
       "path": "/en/reports",
       "tags": ["presentation", "check", "audit"]
+    },
+    {
+      "name": "reports-id",
+      "path": "/id/reports",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "reports-year",
+      "path": "/en/reports?year=2025",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-report-detail=year]"
+        }
+      ]
+    },
+    {
+      "name": "savings",
+      "path": "/en/savings",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "savings-id",
+      "path": "/id/savings",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "savings-projection-10",
+      "path": "/en/savings?projection=1&years=10",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-testid=savings-chart][data-projection=on]"
+        }
+      ]
+    },
+    {
+      "name": "savings-projection-25",
+      "path": "/en/savings?projection=1&years=25",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-testid=savings-chart][data-projection=on]"
+        }
+      ]
+    },
+    {
+      "name": "savings-projection-id",
+      "path": "/id/savings?projection=1&years=25",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-testid=savings-chart][data-projection=on]"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "savings-plan",
+      "path": "/en/savings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "a[href*=\"plan=\"] >> nth=0"
+        },
+        {
+          "waitFor": "[data-report-detail=plan]"
+        }
+      ],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "savings-targets",
+      "path": "/en/savings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "a[href*=\"targets=\"] >> nth=0"
+        },
+        {
+          "waitFor": "[data-report-detail=targets]"
+        }
+      ],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "savings-explain",
+      "path": "/en/savings?explain=1",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-report-detail=explain]"
+        }
+      ],
+      "viewports": ["phone"]
     },
     {
       "name": "tax",
@@ -42,8 +399,207 @@
       "tags": ["presentation", "check", "audit"]
     },
     {
+      "name": "tax-id",
+      "serial": true,
+      "path": "/id/tax",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "tax-disposals",
+      "serial": true,
+      "path": "/en/tax?year=2025",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "a[href*='lots='] >> nth=0"
+        },
+        {
+          "waitFor": "[data-report-detail=lots]"
+        }
+      ]
+    },
+    {
+      "name": "tax-evidence",
+      "serial": true,
+      "path": "/en/tax?year=2025",
+      "tags": ["check", "audit"],
+      "target": "section:has-text(\"Tax withheld by kind\")",
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "tax-withheld",
+      "serial": true,
+      "path": "/en/tax?year=2025",
+      "tags": ["check", "audit"],
+      "steps": [{ "click": "a[href*='wh='] >> nth=0" }, { "waitFor": "[data-report-detail=wh]" }]
+    },
+    {
+      "name": "tax-country",
+      "serial": true,
+      "path": "/en/tax?year=2025",
+      "tags": ["check", "audit"],
+      "steps": [{ "click": "a[href*='cty='] >> nth=0" }, { "waitFor": "[data-report-detail=cty]" }]
+    },
+    {
+      "name": "tax-by-year",
+      "serial": true,
+      "path": "/en/tax",
+      "tags": ["check", "audit"],
+      "target": "section:has(h2:text-is(\"By year\"))"
+    },
+    {
+      "name": "tax-fsa-depots",
+      "serial": true,
+      "path": "/en/tax",
+      "tags": ["check", "audit"],
+      "target": "section:has-text(\"Allowance across depots\")"
+    },
+    {
+      "name": "tax-income-depots",
+      "serial": true,
+      "path": "/en/tax",
+      "tags": ["check", "audit"],
+      "target": "section:has-text(\"Investment income and tax withheld\")"
+    },
+    {
+      "name": "tax-final-id-income",
+      "serial": true,
+      "path": "/en/tax",
+      "tags": ["check", "audit"],
+      "target": "section:has-text(\"Investment income · final tax by type\")"
+    },
+    {
+      "name": "tax-final-id",
+      "serial": true,
+      "path": "/id/tax",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "tax-return",
+      "serial": true,
+      "path": "/en/tax/return",
+      "tags": ["presentation", "check", "audit"]
+    },
+    {
+      "name": "tax-return-id",
+      "serial": true,
+      "path": "/id/tax/return",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "tax-return-how",
+      "serial": true,
+      "path": "/en/tax/return",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "a[href*='how='] >> nth=0"
+        },
+        {
+          "waitFor": "[data-report-detail=how]"
+        }
+      ]
+    },
+    {
+      "name": "tax-return-print",
+      "serial": true,
+      "path": "/en/tax/return?print=1",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "tax-return-regime-id",
+      "serial": true,
+      "path": "/en/tax/return",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "trades",
+      "path": "/en/trades",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "trades-id",
+      "path": "/id/trades",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "trades-detail",
+      "path": "/en/trades",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "a[aria-label=\"Show trade detail\"] >> visible=true >> nth=0"
+        },
+        {
+          "waitFor": "[data-report-detail=trade]"
+        }
+      ]
+    },
+    {
       "name": "holdings-tr-expired",
       "path": "/en/holdings",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-depot",
+      "path": "/en/holdings?scope=p:063ebfed-e376-4a54-9e3f-8d12019f2b95",
+      "steps": [
+        {
+          "waitFor": "role=region[name=\"Depot total\"]"
+        }
+      ],
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-depot-id",
+      "path": "/id/holdings?scope=p:063ebfed-e376-4a54-9e3f-8d12019f2b95",
+      "steps": [
+        {
+          "waitFor": "role=region[name=\"Total depot\"]"
+        }
+      ],
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-depot-slim",
+      "path": "/en/holdings?scope=p:f626c7e3-b0d1-4458-a6fa-7b39309651ce",
+      "steps": [
+        {
+          "waitFor": "role=region[name=\"Depot total\"]"
+        }
+      ],
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-person",
+      "path": "/en/holdings?scope=h:a71f933a-eda9-4af8-ad0a-58d46060b3a3",
+      "steps": [
+        {
+          "waitFor": "role=region[name=\"Person total\"]"
+        }
+      ],
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-depot-tr-expired",
+      "path": "/en/holdings?scope=p:a9965551-4128-430a-a219-a1bbc59d5e94",
+      "steps": [
+        {
+          "waitFor": "role=region[name=\"Depot total\"]"
+        }
+      ],
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-empty",
+      "serial": true,
+      "path": "/en/holdings?state=empty",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "holdings-fx-missing",
+      "serial": true,
+      "path": "/en/holdings?scope=all",
       "tags": ["check", "audit"]
     },
     {
@@ -81,82 +637,365 @@
     {
       "name": "home",
       "path": "/en",
-      "tags": ["audit"]
-    },
-    {
-      "name": "income",
-      "path": "/en/income",
       "tags": ["check", "audit"]
-    },
-    {
-      "name": "trades",
-      "path": "/en/trades",
-      "tags": ["audit"]
-    },
-    {
-      "name": "savings",
-      "path": "/en/savings",
-      "tags": ["check", "audit"]
-    },
-    {
-      "name": "reports-documents",
-      "path": "/en/reports/documents",
-      "tags": ["audit"]
     },
     {
       "name": "settings",
       "path": "/en/settings",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
     },
     {
-      "name": "settings-portfolios",
-      "path": "/en/settings/portfolios",
-      "tags": ["audit"]
+      "name": "accounts",
+      "path": "/en/accounts",
+      "tags": ["check", "audit"]
     },
     {
-      "name": "settings-account",
-      "path": "/en/settings/account",
-      "tags": ["audit"]
+      "name": "accounts-id",
+      "path": "/id/accounts",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "accounts-from-settings",
+      "path": "/en/accounts?from=settings",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "accounts-add-person",
+      "path": "/en/accounts?sheet=add-person",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "role=dialog[name=\"Add person\"]"
+        }
+      ]
+    },
+    {
+      "name": "accounts-add-depot",
+      "path": "/en/accounts?sheet=add-depot",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "role=dialog[name=\"Add depot\"]"
+        }
+      ]
+    },
+    {
+      "name": "accounts-depot",
+      "path": "/en/accounts/depot/a9965551-4128-430a-a219-a1bbc59d5e94",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "accounts-depot-ibkr",
+      "path": "/en/accounts/depot/3e5d0181-bfb2-4706-bba8-611354027fdb",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "accounts-depot-ibkr-id",
+      "path": "/id/accounts/depot/3e5d0181-bfb2-4706-bba8-611354027fdb",
+      "tags": ["check", "audit"],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "accounts-depot-ibkr-disconnect",
+      "path": "/en/accounts/depot/3e5d0181-bfb2-4706-bba8-611354027fdb",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"More options\"]"
+        },
+        {
+          "click": "role=menuitem[name=\"Disconnect\"]"
+        },
+        {
+          "waitFor": "role=dialog[name=\"Disconnect Interactive Brokers?\"]"
+        }
+      ]
+    },
+    {
+      "name": "accounts-depot-manual",
+      "path": "/en/accounts/depot/b1022d1f-b9c9-400d-a01e-a5eea0bc313b",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "accounts-depot-edit",
+      "path": "/en/accounts/depot/b1022d1f-b9c9-400d-a01e-a5eea0bc313b",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"Edit details\"]"
+        },
+        {
+          "waitFor": "role=button[name=\"Save changes\"]"
+        }
+      ]
+    },
+    {
+      "name": "accounts-depot-delete",
+      "path": "/en/accounts/depot/b1022d1f-b9c9-400d-a01e-a5eea0bc313b",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"Delete portfolio\"]"
+        },
+        {
+          "waitFor": "role=dialog"
+        }
+      ]
+    },
+    {
+      "name": "accounts-holder",
+      "path": "/en/accounts/holder/6920ec80-a8e9-492c-ba9d-dd4db1e7859b",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "accounts-holder-id",
+      "path": "/id/accounts/holder/6920ec80-a8e9-492c-ba9d-dd4db1e7859b",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "accounts-holder-child",
+      "path": "/en/accounts/holder/a71f933a-eda9-4af8-ad0a-58d46060b3a3",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "scope-switcher-open",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=/^Portfolio:/]"
+        },
+        {
+          "waitFor": "role=dialog[name=\"Show\"]"
+        }
+      ]
+    },
+    {
+      "name": "settings-preferences",
+      "path": "/en/settings/preferences",
+      "tags": ["check", "audit"]
     },
     {
       "name": "settings-investing",
       "path": "/en/settings/investing",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
     },
     {
-      "name": "settings-connections",
-      "path": "/en/settings/connections",
-      "tags": ["audit"]
+      "name": "settings-assistant",
+      "path": "/en/settings/assistant",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "settings-maintenance",
+      "path": "/en/settings/maintenance",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "settings-revoke-token",
+      "path": "/en/settings/assistant",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=/^Revoke /] >> nth=0"
+        },
+        {
+          "waitFor": "role=dialog"
+        }
+      ]
+    },
+    {
+      "name": "settings-about-more",
+      "path": "/en/settings",
+      "tags": ["check", "audit"],
+      "viewports": ["desktop"],
+      "steps": [
+        {
+          "click": "role=button[name=\"More\"] >> nth=-1"
+        },
+        {
+          "waitFor": "role=dialog[name=\"About Investing\"]"
+        }
+      ]
     },
     {
       "name": "admin",
       "path": "/en/admin",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
     },
     {
-      "name": "admin-ai",
-      "path": "/en/admin/ai",
+      "name": "admin-id",
+      "path": "/id/admin",
       "tags": ["check", "audit"]
+    },
+    {
+      "name": "admin-jobs-all",
+      "path": "/en/admin",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name='Show all']"
+        }
+      ],
+      "viewports": ["desktop"]
     },
     {
       "name": "admin-jobs",
       "path": "/en/admin/jobs",
-      "tags": ["audit"]
+      "tags": ["check", "audit"],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "admin-market",
+      "path": "/en/admin/market",
+      "tags": ["check", "audit"],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "admin-market-reorder",
+      "path": "/en/admin/market",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name='Reorder']"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "admin-ai",
+      "path": "/en/admin/ai",
+      "tags": ["check", "audit"],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "admin-ai-id",
+      "path": "/id/admin/ai",
+      "tags": ["check", "audit"],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "admin-storage",
+      "path": "/en/admin/storage",
+      "tags": ["check", "audit"],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "admin-users",
+      "path": "/en/admin/users",
+      "tags": ["check", "audit"],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "admin-add-user",
+      "path": "/en/admin",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name='Add user'] >> visible=true"
+        },
+        {
+          "waitFor": "role=dialog"
+        }
+      ],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "admin-add-user-phone",
+      "path": "/en/admin/users",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name='Add user']"
+        },
+        {
+          "waitFor": "role=dialog"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "offline",
+      "path": "/en/offline",
+      "tags": ["check", "audit"]
     },
     {
       "name": "onboarding",
       "path": "/en/onboarding",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "onboarding-id",
+      "path": "/id/onboarding",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "settings-id",
+      "path": "/id/settings",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "settings-preferences-id",
+      "path": "/id/settings/preferences",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "not-found",
+      "path": "/en/accounts/depot/00000000-0000-4000-8000-000000000000",
+      "tags": ["check", "audit"]
     },
     {
       "name": "holdings-id",
       "path": "/id/holdings",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
     },
     {
       "name": "insights-id",
       "path": "/id/insights",
-      "tags": ["audit"]
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "insights-composition-drill",
+      "path": "/en/insights",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=region[name=\"Composition\"] >> role=button[name=/^Show the positions in/] >> nth=0"
+        },
+        {
+          "waitFor": "role=region[name=\"Composition\"] >> role=button[name=/^All/]"
+        }
+      ]
+    },
+    {
+      "name": "insights-rebalancing-edit",
+      "path": "/en/insights",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=region[name=\"Rebalancing\"] >> role=button[name=\"Edit\"]"
+        },
+        {
+          "waitFor": "role=button[name=\"Save targets\"]"
+        }
+      ]
+    },
+    {
+      "name": "insights-risk",
+      "path": "/en/insights",
+      "tags": ["check", "audit"],
+      "target": "role=region[name=\"Drawdown and risk\"]"
+    },
+    {
+      "name": "insights-streaks",
+      "path": "/en/insights",
+      "tags": ["check", "audit"],
+      "target": "role=region[name=\"Streaks\"]"
+    },
+    {
+      "name": "insights-benchmark-id",
+      "path": "/id/insights",
+      "tags": ["check", "audit"],
+      "target": "role=region[name=/^vs /]"
     },
     {
       "name": "assistant-empty",
@@ -232,7 +1071,7 @@
           "click": "role=button[name=\"History\"]"
         },
         {
-          "waitFor": "role=button[name=/^Open: /]"
+          "waitFor": "role=button[name=/^Open: |Open$/]"
         }
       ]
     },
@@ -275,30 +1114,562 @@
       ]
     },
     {
+      "name": "assistant-add-intro",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"Add transaction\"] >> visible=true >> nth=0"
+        },
+        {
+          "click": "role=menuitem[name=/Describe to the assistant/]"
+        },
+        {
+          "waitFor": "role=heading[name=\"Describe a transaction\"]"
+        }
+      ],
+      "viewports": ["desktop", "phone"]
+    },
+    {
+      "name": "assistant-draft-card",
+      "serial": true,
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"Add transaction\"] >> visible=true >> nth=0"
+        },
+        {
+          "click": "role=menuitem[name=/Describe to the assistant/]"
+        },
+        {
+          "click": "role=button[name=\"Bought 10 VWCE at €128.44 today\"]"
+        },
+        {
+          "click": "role=button[name=\"Send\"]"
+        },
+        {
+          "waitFor": "role=group[name=\"Draft\"] >> role=button[name=\"Review draft\"]"
+        }
+      ],
+      "viewports": ["desktop", "phone"]
+    },
+    {
+      "name": "settings-kit",
+      "path": "/en/dev/settings-kit",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-settings-frame]"
+        }
+      ]
+    },
+    {
+      "name": "settings-kit-id",
+      "path": "/id/dev/settings-kit",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-settings-frame]"
+        }
+      ]
+    },
+    {
+      "name": "settings-kit-toast-saved",
+      "path": "/en/dev/settings-kit?toast=saved",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-slot=save-toast]"
+        }
+      ]
+    },
+    {
+      "name": "settings-kit-toast-failed",
+      "path": "/en/dev/settings-kit?toast=failed",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "[data-slot=save-toast]"
+        }
+      ]
+    },
+    {
+      "name": "settings-kit-confirm",
+      "path": "/en/dev/settings-kit?dlg=confirm",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "role=dialog"
+        }
+      ]
+    },
+    {
+      "name": "settings-kit-create",
+      "path": "/en/dev/settings-kit?dlg=create",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "role=dialog"
+        }
+      ]
+    },
+    {
       "name": "settings-assistant-attachments",
       "serial": true,
       "path": "/en/settings/investing",
       "tags": ["check", "audit"]
     },
     {
-      "name": "add-hand-off",
+      "name": "add-menu",
+      "path": "/en/transactions",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "header >> role=button[name=\"Add transaction\"]"
+        },
+        {
+          "waitFor": "role=menu[name=\"Add\"]"
+        }
+      ],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "activity-id",
+      "path": "/id/transactions",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "activity-summary-open",
+      "path": "/en/transactions",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=region[name=\"Summary\"] >> role=button[expanded=false]"
+        },
+        {
+          "waitFor": "role=region[name=\"Summary\"] >> role=button[expanded=true]"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "activity-detail-sheet",
+      "path": "/en/transactions",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "[data-testid=activity-row] >> visible=true >> nth=0"
+        },
+        {
+          "waitFor": "role=dialog"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "activity-detail-sheet-id",
+      "path": "/id/transactions",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "[data-testid=activity-row] >> visible=true >> nth=0"
+        },
+        {
+          "waitFor": "role=dialog"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "instrument",
       "path": "/en/holdings",
       "tags": ["check", "audit"],
       "steps": [
         {
-          "click": "role=button[name=\"Add transaction\"] >> nth=0"
+          "click": "role=link[name=\"MSFT\"] >> nth=0"
         },
         {
-          "waitFor": "role=button[name=\"Describe it to the assistant\"]"
+          "waitFor": "role=heading[level=1][name=\"Microsoft\"]"
+        }
+      ]
+    },
+    {
+      "name": "instrument-id",
+      "path": "/id/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=link[name=\"MSFT\"] >> nth=0"
+        },
+        {
+          "waitFor": "role=heading[level=1][name=\"Microsoft\"]"
+        }
+      ]
+    },
+    {
+      "name": "instrument-bond",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=link[name=\"SBR015T2\"] >> nth=0"
+        },
+        {
+          "waitFor": "role=heading[level=1][name=\"SBR015T2 Savings Bond\"]"
+        }
+      ]
+    },
+    {
+      "name": "instrument-income",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=link[name=\"MSFT\"] >> nth=0"
+        },
+        {
+          "waitFor": "role=region[name=\"Income from this position\"]"
+        }
+      ],
+      "target": "role=region[name=\"Income from this position\"]"
+    },
+    {
+      "name": "add-sheet",
+      "path": "/en/transactions",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "nav.fixed >> role=button[name=\"Add transaction\"]"
+        },
+        {
+          "waitFor": "role=menu[name=\"Add\"]"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "add-manual",
+      "path": "/en/transactions?add=manual",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "role=dialog[name=\"Add by hand\"] >> role=group[name=\"Transaction type\"]"
+        }
+      ]
+    },
+    {
+      "name": "add-import",
+      "path": "/en/transactions?add=import",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "role=dialog[name=\"Import files\"] >> role=heading[name=\"Waiting for review\"]"
+        },
+        { "waitFor": "role=dialog >> role=heading[name=\"Broker sync\"]" }
+      ],
+      "mask": ["[data-import-sync]"],
+      "viewports": ["desktop", "w1024", "phone"]
+    },
+    {
+      "name": "add-import-queue",
+      "serial": true,
+      "path": "/en/transactions?add=import",
+      "tags": ["check", "audit"],
+      "steps": [
+        { "click": "role=dialog >> role=button[name=\"Choose files\"] >> visible=true" },
+        { "waitFor": "role=listitem >> text=\"2 transactions found\"" },
+        { "waitFor": "role=button[name=\"Review 2 drafts\"]" }
+      ],
+      "mask": ["[data-import-sync]"],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "add-import-queue-phone",
+      "serial": true,
+      "path": "/en/transactions?add=import",
+      "tags": ["check", "audit"],
+      "steps": [
+        { "click": "[aria-label=\"Files: PDF or CSV\"]" },
+        { "waitFor": "role=listitem >> text=\"2 transactions found\"" },
+        { "waitFor": "role=button[name=\"Review 2 drafts\"]" }
+      ],
+      "mask": ["[data-import-sync]"],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "add-import-sync",
+      "path": "/en/transactions?add=import",
+      "tags": ["check", "audit"],
+      "steps": [
+        { "waitFor": "role=dialog >> role=heading[name=\"Broker sync\"]" },
+        { "waitFor": "[data-import-sync] >> role=link[name=\"Renew login\"]" },
+        { "waitFor": "[data-import-sync] >> role=button[name=\"Sync now\"]" },
+        { "hover": "[data-import-sync] >> role=heading[name=\"Broker sync\"]" }
+      ],
+      "viewports": ["desktop", "w1024"]
+    },
+    {
+      "name": "add-event",
+      "path": "/en/holdings?add=event",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "role=dialog[name=\"Instrument event\"] >> form"
         }
       ],
       "viewports": ["desktop"]
+    },
+    {
+      "name": "add-event-search",
+      "path": "/en/holdings?add=event",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "fill": "role=dialog >> role=textbox[name=\"Search by symbol or name\"]",
+          "value": "VWCE"
+        },
+        {
+          "waitFor": "role=dialog >> text=Market discovery"
+        }
+      ],
+      "viewports": ["desktop", "phone"]
+    },
+    {
+      "name": "add-event-split",
+      "path": "/en/holdings?add=event",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "fill": "role=dialog >> role=textbox[name=\"Search by symbol or name\"]",
+          "value": "MSFT"
+        },
+        {
+          "click": "role=dialog >> role=button[name=/MSFT/] >> nth=0"
+        },
+        {
+          "fill": "role=dialog >> role=textbox[name=\"Ratio\"]",
+          "value": "2"
+        },
+        {
+          "waitFor": "role=region[name=\"What changes\"] >> text=→"
+        }
+      ],
+      "viewports": ["wide", "phone"]
+    },
+    {
+      "name": "add-event-merger",
+      "path": "/en/holdings?add=event",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=dialog >> role=button[name=\"Merger\"]"
+        },
+        {
+          "fill": "role=dialog >> role=textbox[name=\"From instrument (old)\"]",
+          "value": "MSFT"
+        },
+        {
+          "click": "role=dialog >> role=button[name=/MSFT/] >> nth=0"
+        },
+        {
+          "waitFor": "role=dialog >> text=/Another depot holding MSFT needs its own/"
+        }
+      ],
+      "viewports": ["desktop", "phone"]
+    },
+    {
+      "name": "add-manual-id",
+      "path": "/id/transactions?add=manual",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "role=group[name=\"Jenis transaksi\"]"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "add-manual-filled",
+      "path": "/en/transactions?add=manual",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "role=dialog[name=\"Add by hand\"] >> role=group[name=\"Transaction type\"]"
+        },
+        {
+          "fill": "role=searchbox[name=\"Instrument\"]",
+          "value": "BBCA"
+        },
+        {
+          "click": "role=group[name=\"In your depots\"] >> role=button >> nth=0"
+        },
+        {
+          "waitFor": "role=dialog >> text=/You hold .* last price/"
+        },
+        {
+          "fill": "role=textbox[name=\"Quantity\"]",
+          "value": "10"
+        },
+        {
+          "fill": "role=textbox[name=\"Price per unit\"]",
+          "value": "9500"
+        },
+        {
+          "fill": "role=textbox[name=\"Fees\"]",
+          "value": "1500"
+        },
+        {
+          "waitFor": "role=dialog >> text=96,500"
+        }
+      ],
+      "viewports": ["desktop", "wide", "w1024", "phone"]
+    },
+    {
+      "name": "add-manual-search",
+      "path": "/en/transactions?add=manual",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "waitFor": "role=dialog[name=\"Add by hand\"] >> role=group[name=\"Transaction type\"]"
+        },
+        {
+          "fill": "role=searchbox[name=\"Instrument\"]",
+          "value": "VWCE"
+        },
+        {
+          "waitFor": "role=group[name=\"From market data\"] >> role=button[name=/SWX|SIX Swiss/]"
+        },
+        {
+          "waitFor": "role=group[name=\"In your depots\"] >> role=button[name=/VWCE .*Trade Republic .*Trade Republic.*(XETRA|Xetra)/]"
+        }
+      ],
+      "viewports": ["desktop", "phone"]
+    },
+    {
+      "name": "add-manual-more",
+      "path": "/en/transactions?add=manual",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=group[name=\"Transaction type\"] >> role=button[expanded=false]"
+        },
+        {
+          "waitFor": "role=group[name=\"Cash\"]"
+        }
+      ],
+      "viewports": ["desktop", "phone"]
+    },
+    {
+      "name": "add-manual-invalid",
+      "path": "/en/transactions?add=manual",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=dialog >> role=button[name=\"Add transaction\"]"
+        },
+        {
+          "waitFor": "text=fields need a look"
+        }
+      ],
+      "viewports": ["desktop", "phone"]
+    },
+    {
+      "name": "edit-transaction",
+      "path": "/en/transactions",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=table >> role=button[name=\"View details\"] >> nth=1"
+        },
+        {
+          "click": "role=dialog >> role=button[name=\"Edit transaction\"]"
+        },
+        {
+          "waitFor": "role=dialog[name=\"Edit transaction\"] >> role=group[name=\"Transaction type\"]"
+        }
+      ],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "edit-transaction-phone",
+      "path": "/en/transactions",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "[data-testid=activity-row] >> visible=true >> nth=1"
+        },
+        {
+          "click": "role=dialog >> role=button[name=\"Edit transaction\"]"
+        },
+        {
+          "waitFor": "role=dialog[name=\"Edit transaction\"] >> role=group[name=\"Transaction type\"]"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "import-review",
+      "path": "/en/transactions/import/9a047c37-6bb4-4199-b561-9eae052512b2",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "import-review-id",
+      "path": "/id/transactions/import/9a047c37-6bb4-4199-b561-9eae052512b2",
+      "tags": ["check", "audit"]
+    },
+    {
+      "name": "import-review-selected",
+      "path": "/en/transactions/import/9a047c37-6bb4-4199-b561-9eae052512b2",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=checkbox[name=\"Select draft: AAPL\"] >> visible=true"
+        },
+        {
+          "waitFor": "role=button[name=\"Confirm selected\"] >> visible=true"
+        }
+      ]
+    },
+    {
+      "name": "import-review-add-anyway",
+      "path": "/en/transactions/import/9a047c37-6bb4-4199-b561-9eae052512b2",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=/^Add anyway/] >> visible=true"
+        },
+        {
+          "waitFor": "role=button[name=/^Undo/] >> visible=true"
+        }
+      ]
+    },
+    {
+      "name": "import-review-view-match",
+      "path": "/en/transactions/import/9a047c37-6bb4-4199-b561-9eae052512b2",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=/^View/] >> visible=true"
+        },
+        {
+          "waitFor": "role=dialog"
+        }
+      ]
     }
   ],
   "viewports": {
     "wide": {
       "width": 1600,
       "height": 900
+    },
+    "w768": {
+      "width": 768,
+      "height": 1024
+    },
+    "w1024": {
+      "width": 1024,
+      "height": 768
     }
   }
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { cn } from "@/lib/utils";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 /**
@@ -25,26 +24,11 @@ export function RangeToggle({
   ranges?: readonly ChartRange[];
 }) {
   const t = useTranslations("Chart.range");
-  // Compact chips; the active one gets the card surface and a hairline lift.
+  // The shared segmented switch (ui/toggle-group): 44px pills, the active one an ink pill.
   return (
-    <ToggleGroup
-      value={value}
-      onValueChange={onChange}
-      disabled={disabled}
-      aria-label={t("label")}
-      className="gap-0.5"
-    >
+    <ToggleGroup value={value} onValueChange={onChange} disabled={disabled} aria-label={t("label")}>
       {ranges.map((r) => (
-        <ToggleGroupItem
-          key={r}
-          value={r}
-          className={cn(
-            "touch-target relative rounded-md px-3 py-1.5 text-micro",
-            value === r
-              ? "bg-muted font-semibold text-foreground"
-              : "font-medium text-muted-foreground hover:text-foreground",
-          )}
-        >
+        <ToggleGroupItem key={r} value={r} className="px-3">
           {t(r)}
         </ToggleGroupItem>
       ))}

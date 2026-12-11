@@ -4,7 +4,6 @@ import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import idMessages from "../messages/id.json";
 import { COMMAND_PAGES, MAIN_NAV, navActiveKey } from "../src/components/nav-items";
-import { PageHeaderProvider, usePageHeader } from "../src/components/page-header";
 
 /*
  * One name per concept (audit R4-G1/R4-G2): a route is called the same thing in the nav,
@@ -30,7 +29,7 @@ const PAGE_TITLE_NAMESPACE: Record<string, string> = {
   "/tax": "Tax",
   "/trades": "Trades",
   "/savings": "Savings",
-  "/portfolios": "Portfolios",
+  "/accounts": "Accounts",
   "/settings": "Settings",
   "/admin": "Admin",
 };
@@ -55,6 +54,7 @@ const TAB_ROUTE: Record<string, string> = {
 const REPORT_CARD_PAGE: Record<string, string> = {
   income: "Income",
   trades: "Trades",
+  costs: "CostsReport",
   savings: "Savings",
   tax: "Tax",
   gold: "GoldReport",
@@ -257,6 +257,7 @@ vi.mock("@/components/instrument/instrument-sections", () => ({
 }));
 vi.mock("@/components/instrument/instrument-skeletons", () => ({
   InstrumentCardSkeleton: () => null,
+  InstrumentPositionSkeleton: () => null,
   InstrumentTransactionsSkeleton: () => null,
 }));
 vi.mock("@/components/instrument-fundamentals-card", () => ({
@@ -270,25 +271,33 @@ vi.mock("@/components/instrument-visit-tracker", () => ({
 }));
 
 vi.mock("@/components/reports/reports-data", () => ({ startReportsLoads: vi.fn() }));
+// The frame is a client component (tested on its own in report-frame.test.tsx); the hub test
+// only needs its title and children.
+vi.mock("@/components/reports/frame/report-frame", () => ({
+  ReportFrame: ({ title, children }: { title: string; children?: React.ReactNode }) => (
+    <div>
+      <h1>{title}</h1>
+      {children}
+    </div>
+  ),
+}));
 vi.mock("@/components/reports/reports-status", () => ({ ReportsStatus: () => null }));
-vi.mock("@/components/reports/report-card-skeleton", () => ({ ReportCardSkeleton: () => null }));
-vi.mock("@/components/reports/reports-cards", () => ({
-  IncomeCard: () => null,
-  TradesCard: () => null,
-  SavingsCard: () => null,
-  TaxCard: () => null,
-  GoldCard: () => null,
-  DocumentsCard: () => null,
+vi.mock("@/components/reports/overview/hub-boxes", () => ({
+  IncomeBox: () => null,
+  TradesBox: () => null,
+  CostsBox: () => null,
+  SavingsBox: () => null,
+  TaxBox: () => null,
+  GoldBox: () => null,
+  DocumentsBox: () => null,
+}));
+vi.mock("@/components/reports/overview/hub-ledger", () => ({
+  HubLedger: () => null,
+  HubExport: () => null,
 }));
 
 import InstrumentPage from "../src/app/[locale]/(app)/instruments/[id]/page";
 import ReportsPage from "../src/app/[locale]/(app)/reports/page";
-
-/** Reads what the page published to the desktop topbar (the shell's back chevron). */
-function TopbarBackProbe() {
-  const { backHref } = usePageHeader();
-  return <span data-testid="topbar-back">{backHref ?? ""}</span>;
-}
 
 describe("/reports hub", () => {
   it("states no scope of its own — its cards follow the selected scope", async () => {
@@ -357,9 +366,10 @@ describe("/instruments/:id back target", () => {
     expect(href.startsWith("//")).toBe(false);
   });
 
-  it("publishes the referring route to the hero and the topbar when the instrument loads", async () => {
+  it("publishes the referring route to the hero when the instrument loads", async () => {
     // The success path is the one that matters: the two error branches build their own
-    // `BackLink`, so only here do the page's two propagation points run.
+    // `BackLink`, so only here does the page hand the target to the hero (the one back link
+    // at every width; the top bar carries no page title or back chevron).
     instrumentResult.value = {
       status: "ok",
       data: {
@@ -376,16 +386,11 @@ describe("/instruments/:id back target", () => {
     });
     render(
       <NextIntlClientProvider locale="en" messages={messages}>
-        <PageHeaderProvider>
-          <TopbarBackProbe />
-          {ui}
-        </PageHeaderProvider>
+        {ui}
       </NextIntlClientProvider>,
     );
 
     // The hero chevron.
     expect(headerProps.backHref).toBe("/trades");
-    // The desktop topbar (`PageHeaderSetter` → the shell's header).
-    expect(screen.getByTestId("topbar-back").textContent).toBe("/trades");
   });
 });

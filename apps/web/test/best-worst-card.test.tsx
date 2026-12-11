@@ -1,79 +1,74 @@
 import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
-import { BestWorstCard } from "../src/components/insights/best-worst-card";
+import { render, screen, within } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import { BestWorstCard, type BestWorstPeriod } from "../src/components/insights/best-worst-card";
 import type { Mover } from "../src/lib/movers";
+import messages from "../messages/en.json";
 
 const best: Mover = {
   instrumentId: "a",
-  symbol: "BBCA",
-  name: "Bank Central Asia",
+  symbol: "AAA",
+  name: "Alpha Holdings",
   assetClass: "equity",
   pct: 0.032,
 };
 const worst: Mover = {
   instrumentId: "b",
-  symbol: "ANTM",
-  name: "Antam",
+  symbol: "BBB",
+  name: "Beta Gold",
   assetClass: "gold",
   pct: -0.018,
 };
 
+function renderBox(periods: BestWorstPeriod[]) {
+  return render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <BestWorstCard periods={periods} />
+    </NextIntlClientProvider>,
+  );
+}
+
 describe("BestWorstCard", () => {
-  it("renders both rows with signed, colored percentages", () => {
-    render(
-      <BestWorstCard
-        best={best}
-        worst={worst}
-        title="Best & worst"
-        timeframeLabel="24h"
-        bestLabel="Best performer"
-        worstLabel="Worst performer"
-        locale="en"
-      />,
-    );
-    expect(screen.getByText("Best & worst")).toBeInTheDocument();
-    // Explicit timeframe label — this card is always a day-change ("24h") view.
-    expect(screen.getByText("24h")).toBeInTheDocument();
-    expect(screen.getByText("BBCA")).toBeInTheDocument();
-    expect(screen.getByText("Best performer")).toBeInTheDocument();
-    expect(screen.getByText("+3.20%")).toBeInTheDocument();
-    expect(screen.getByText("ANTM")).toBeInTheDocument();
-    expect(screen.getByText("Worst performer")).toBeInTheDocument();
-    expect(screen.getByText("-1.80%")).toBeInTheDocument();
+  it("renders one row per period with both movers and signed, toned changes", () => {
+    renderBox([
+      { key: "day", label: "24h", best, worst },
+      { key: "month", label: "This month", tag: "MTD", best, worst },
+    ]);
+    expect(screen.getByText("Best and worst")).toBeInTheDocument();
+    const rows = screen.getAllByRole("row");
+    expect(rows).toHaveLength(3); // header + two periods
+    const day = rows[1]!;
+    expect(within(day).getByText("24h")).toBeInTheDocument();
+    expect(within(day).getByText("AAA")).toBeInTheDocument();
+    expect(within(day).getByText("+3.20%")).toHaveClass("text-success");
+    expect(within(day).getByText("-1.80%")).toHaveClass("text-destructive");
+    expect(within(rows[2]!).getByText("MTD")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Best performer" })).toBeInTheDocument();
+    // Phones hide the header row, so each cell carries its own label too.
+    expect(within(day).getByText("Best performer")).toBeInTheDocument();
+    expect(within(day).getByText("Worst performer")).toBeInTheDocument();
   });
 
-  it("renders a stale-price message instead of rows when best/worst are null and a message is given", () => {
-    render(
-      <BestWorstCard
-        best={null}
-        worst={null}
-        title="This month"
-        timeframeLabel="MTD"
-        bestLabel="Best performer"
-        worstLabel="Worst performer"
-        locale="en"
-        staleMessage="Some prices haven't updated recently — comparison unavailable."
-      />,
-    );
-    expect(screen.getByText("This month")).toBeInTheDocument();
-    expect(
-      screen.getByText("Some prices haven't updated recently — comparison unavailable."),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("Best performer")).not.toBeInTheDocument();
+  it("shows a period's stale-price message in place of its pair", () => {
+    renderBox([
+      { key: "day", label: "24h", best, worst },
+      {
+        key: "month",
+        label: "This month",
+        best: null,
+        worst: null,
+        staleMessage: "Some prices haven't updated recently — comparison unavailable.",
+      },
+    ]);
+    expect(screen.getByText(/comparison unavailable/)).toBeInTheDocument();
+    expect(screen.getAllByText("AAA")).toHaveLength(1);
   });
 
-  it("renders nothing when best/worst are null and no stale message is given", () => {
-    const { container } = render(
-      <BestWorstCard
-        best={null}
-        worst={null}
-        title="This month"
-        timeframeLabel="MTD"
-        bestLabel="Best performer"
-        worstLabel="Worst performer"
-        locale="en"
-      />,
-    );
+  it("leaves out a period with no pair, and the whole box when none has one", () => {
+    const { container } = renderBox([
+      { key: "day", label: "24h", best: null, worst: null },
+      { key: "month", label: "This month", best: null, worst: null },
+    ]);
     expect(container).toBeEmptyDOMElement();
   });
 });

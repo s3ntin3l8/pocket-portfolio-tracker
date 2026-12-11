@@ -565,10 +565,44 @@ describe("ImportHistory", () => {
     // Checkboxes stay hidden until selection mode is entered via the header toggle.
     fireEvent.click(desktop().getByRole("button", { name: m.selectRows }));
     fireEvent.click(screen.getByLabelText(m.selectAll));
+    // No confirm step follows, so this click is the irreversible one: it keeps the red fill.
+    expect(screen.getByRole("button", { name: m.deleteSelected })).toHaveClass(
+      "bg-destructive-fill",
+    );
     fireEvent.click(screen.getByRole("button", { name: m.deleteSelected }));
     await waitFor(() => expect(bulkDeleteImports).toHaveBeenCalledTimes(1));
     expect(new Set(bulkDeleteImports.mock.calls[0][0])).toEqual(new Set(["d1", "d2"]));
     await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it("still asks first when the selected confirmed import is hidden again", async () => {
+    const confirmed: ImportRecord = {
+      id: "c1",
+      portfolioId: "p1",
+      parser: "dkb",
+      status: "confirmed",
+      confidence: null,
+      count: 7,
+      createdAt: "2026-06-09T10:00:00.000Z",
+      batchId: null,
+      document: null,
+      originalFilename: null,
+    };
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ImportHistory items={[confirmed]} />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Show completed/ }));
+    fireEvent.click(desktop().getByRole("button", { name: m.selectRows }));
+    fireEvent.click(desktop().getByLabelText(m.selectRow));
+    fireEvent.click(screen.getByRole("button", { name: /Hide completed/ }));
+    // The bulk delete still sends c1, so the starter stays neutral and opens the warning.
+    const starter = screen.getByRole("button", { name: m.deleteSelected });
+    expect(starter.className).not.toMatch(/destructive/);
+    fireEvent.click(starter);
+    expect(bulkDeleteImports).not.toHaveBeenCalled();
+    expect(screen.getByText(/Removes 7 transactions/)).toBeInTheDocument();
   });
 
   it("requires a confirmation click before bulk-deleting a selection with confirmed imports", async () => {
@@ -592,12 +626,16 @@ describe("ImportHistory", () => {
     fireEvent.click(screen.getByRole("button", { name: /Show completed/ }));
     fireEvent.click(desktop().getByRole("button", { name: m.selectRows }));
     fireEvent.click(desktop().getByLabelText(m.selectRow));
-    // First click → warning, no request yet.
-    fireEvent.click(screen.getByRole("button", { name: m.deleteSelected }));
+    // First click → warning, no request yet. It only starts the delete, so it is neutral.
+    const starter = screen.getByRole("button", { name: m.deleteSelected });
+    expect(starter.className).not.toMatch(/destructive/);
+    fireEvent.click(starter);
     expect(bulkDeleteImports).not.toHaveBeenCalled();
     expect(screen.getByText(/Removes 7 transactions/)).toBeInTheDocument();
-    // Second click → fires.
-    fireEvent.click(screen.getByRole("button", { name: m.deleteSelected }));
+    // Second click → fires. The confirm step is the red one.
+    const confirm = screen.getByRole("button", { name: m.deleteSelected });
+    expect(confirm).toHaveClass("bg-destructive-fill");
+    fireEvent.click(confirm);
     await waitFor(() => expect(bulkDeleteImports).toHaveBeenCalledWith(["c1"]));
   });
 

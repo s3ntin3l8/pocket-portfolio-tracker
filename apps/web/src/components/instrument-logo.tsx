@@ -45,7 +45,8 @@ function logoDevPath(symbol: string, market: string | null | undefined, assetCla
 }
 
 /**
- * Real company/crypto logo (via logo.dev), falling back to the existing colored-initials
+ * Real company/crypto logo (via logo.dev), drawn greyscale in a rounded square (DESIGN.md's Two
+ * Jobs Rule: colour carries gain/loss or a depot code, never a brand), falling back to the neutral
  * `MonogramBadge` when no symbol/asset-class is eligible, the token isn't configured, or the
  * image fails to load (`fallback=404` on the logo.dev URL makes a miss a genuine `onError`,
  * not a silent placeholder image). Equity/ETF/crypto only — gold, cash, bonds, mutual funds
@@ -136,7 +137,7 @@ export function InstrumentLogo({
         ref={imgRef}
         src={src}
         alt=""
-        className="block size-full object-contain p-1"
+        className="block size-full object-contain p-1 grayscale"
         onError={markFailed}
       />
     </span>,

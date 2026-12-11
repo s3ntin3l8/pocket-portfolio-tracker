@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { AlertCircle, AlertTriangle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Anomaly } from "@portfolio/api-client";
-import { cn, rowAnomalyCounts } from "@/lib/utils";
+import { rowAnomalyCounts } from "@/lib/utils";
 
 export function AnomalyBanner({
   anomalies,
@@ -29,48 +29,47 @@ export function AnomalyBanner({
   return (
     <div
       role="alert"
-      className={cn(
-        "flex items-center gap-3 rounded-lg border px-4 py-3 text-sm",
-        anomalyErrorsCount > 0
-          ? "border-destructive/40 bg-destructive/5 text-destructive"
-          : "border-warning/40 bg-warning/10 text-warn-strong",
-      )}
+      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-box bg-card py-2 pl-4 pr-2 text-body-sm shadow-[inset_0_0_0_1px_var(--line-strong)]"
     >
       {anomalyErrorsCount > 0 ? (
-        <AlertCircle className="size-4 shrink-0" />
+        <AlertCircle aria-hidden className="size-4 shrink-0 text-foreground" />
       ) : (
-        <AlertTriangle className="size-4 shrink-0" />
+        <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />
       )}
-      <span className="flex-1">
+      <span className="min-w-0 flex-1 font-medium">
         {anomalyErrorsCount > 0 && anomalyWarningsCount > 0
           ? ta("bannerBoth", { errors: anomalyErrorsCount, warnings: anomalyWarningsCount })
           : anomalyErrorsCount > 0
             ? ta("bannerError", { count: anomalyErrorsCount })
             : ta("bannerWarning", { count: anomalyWarningsCount })}
       </span>
-      {flaggedCount > 0 && (
-        <Button
-          type="button"
-          size="sm"
-          variant={showFlagged ? "secondary" : "outline"}
-          aria-pressed={showFlagged}
-          onClick={onToggleFlagged}
-        >
-          {ta("showFlagged")}
-        </Button>
-      )}
-      {onDismiss && (
-        <InfoTip label={ta("dismiss")}>
-          <button
+      <span className="ml-auto flex shrink-0 items-center gap-1">
+        {flaggedCount > 0 && (
+          <Button
             type="button"
-            onClick={onDismiss}
-            aria-label={ta("dismiss")}
-            className="flex size-6 shrink-0 items-center justify-center rounded-full text-current/50 hover:text-current"
+            size="sm"
+            variant={showFlagged ? "default" : "outline"}
+            aria-pressed={showFlagged}
+            onClick={onToggleFlagged}
           >
-            <X className="size-4" />
-          </button>
-        </InfoTip>
-      )}
+            {ta("showFlagged")}
+          </Button>
+        )}
+        {onDismiss && (
+          <InfoTip label={ta("dismiss")}>
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              onClick={onDismiss}
+              aria-label={ta("dismiss")}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <X className="size-4" />
+            </Button>
+          </InfoTip>
+        )}
+      </span>
     </div>
   );
 }

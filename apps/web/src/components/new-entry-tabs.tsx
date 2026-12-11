@@ -2,13 +2,11 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { useAssistant } from "@/components/assistant/assistant-provider";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { PortfolioPicker, type PickablePortfolio } from "@/components/portfolio-picker";
+import type { PickablePortfolio } from "@/components/portfolio-picker";
 import { AddTransaction } from "@/components/add-transaction";
-import type { AddTransactionInitial } from "@/components/add-transaction-form";
+import type { AddTransactionInitial, DepotOption } from "@/components/add-transaction-form";
 import { RecordCorporateAction } from "@/components/record-corporate-action";
 
 export type NewEntryTab = "transaction" | "corporate-action";
@@ -30,14 +28,14 @@ export function NewEntryTabs({
   initialTransaction,
   stickyFooter = false,
   isAdmin = false,
-  isDesktop = false,
   value,
   onValueChange,
   hideTabList = false,
   visibleTabs = ALL_TABS,
   onAssistantHandOff,
 }: {
-  portfolios: PickablePortfolio[];
+  /** The depots (the add dialog attaches each one's depot code). */
+  portfolios: (PickablePortfolio & Pick<DepotOption, "depotCode">)[];
   initialPortfolioId: string;
   /** Prefill for the Transaction tab (e.g. a harvest-suggestion sell draft from
    *  `/tax`, threaded in via `?harvestInstrument=<id>`). */
@@ -47,10 +45,6 @@ export function NewEntryTabs({
    *  it off (a bottom-pinned bar there would sit under the fixed bottom-nav). */
   stickyFooter?: boolean;
   isAdmin?: boolean;
-  /** Desktop modal shell — see `AddTransactionForm`'s `isDesktop`. Only threaded to
-   *  `AddTransaction` (its two-column layout) now — `RecordCorporateAction`
-   *  gets its submit button's chrome from `useSheetFooterChrome()` instead. */
-  isDesktop?: boolean;
   /** Controlled active tab — the caller owns the state, so changing it on an already-
    *  mounted tree (deep-link prefill, manual reset, …) takes effect without remount. */
   value: NewEntryTab;
@@ -67,24 +61,11 @@ export function NewEntryTabs({
 }) {
   const tt = useTranslations("Manage.tx");
   const tca = useTranslations("CorpAction");
-  const ta = useTranslations("Assistant");
+  const tb = useTranslations("ByHand");
   const { available: assistantAvailable } = useAssistant();
   const [portfolioId, setPortfolioId] = useState(initialPortfolioId);
-  const activePortfolio = portfolios.find((p) => p.id === portfolioId) ?? portfolios[0];
-
-  const picker =
-    portfolios.length > 1 ? (
-      <div className="space-y-1.5">
-        <span className="block text-sm font-medium">{tt("portfolioPicker")}</span>
-        <PortfolioPicker
-          portfolios={portfolios}
-          value={portfolioId}
-          onChange={setPortfolioId}
-          ariaLabel={tt("portfolioPicker")}
-          triggerClassName="w-full sm:max-w-xs"
-        />
-      </div>
-    ) : null;
+  // The depot the form opened on came from the scope in view; once changed it is the user's.
+  const fromScope = portfolioId === initialPortfolioId && portfolios.length > 1;
 
   return (
     <Tabs value={value} onValueChange={(v: string) => onValueChange(v as NewEntryTab)}>
@@ -104,25 +85,14 @@ export function NewEntryTabs({
       )}
       {visibleTabs.includes("transaction") && (
         <TabsContent value="transaction">
-          {onAssistantHandOff && assistantAvailable && activePortfolio && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="mb-4"
-              onClick={() => onAssistantHandOff(activePortfolio)}
-            >
-              <Sparkles />
-              {ta("handOff")}
-            </Button>
-          )}
           <AddTransaction
             portfolioId={portfolioId}
-            portfolio={activePortfolio}
-            portfolioPicker={picker}
+            portfolios={portfolios}
+            onPortfolioChange={setPortfolioId}
+            depotNote={fromScope ? tb("fromScope") : null}
             initial={initialTransaction}
             stickyFooter={stickyFooter}
-            isDesktop={isDesktop}
+            onAssistantHandOff={assistantAvailable ? onAssistantHandOff : undefined}
           />
         </TabsContent>
       )}

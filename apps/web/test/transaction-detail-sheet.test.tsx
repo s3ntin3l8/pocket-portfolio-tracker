@@ -275,10 +275,47 @@ describe("TransactionDetailSheet", () => {
     expect(onEdit).toHaveBeenCalledWith(TX);
   });
 
+  it("focuses the dialog on open, so no button tooltip opens with the sheet", () => {
+    renderSheet();
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
   it("shows a Delete control", () => {
     renderSheet();
     // The DeleteTransactionButton renders a button with the delete label
     expect(screen.getByRole("button", { name: messages.Manage.delete.label })).toBeInTheDocument();
+  });
+
+  it("keeps the Delete starter neutral (icon + label); only the confirm step is red", () => {
+    renderSheet();
+    const del = screen.getByRole("button", { name: messages.Manage.delete.label });
+    expect(del.className).not.toMatch(/destructive/);
+    expect(del.querySelector("svg.lucide-trash-2")).not.toBeNull();
+    expect(del).toHaveTextContent(messages.Manage.delete.label);
+    fireEvent.click(del);
+    expect(screen.getByRole("button", { name: messages.Manage.delete.confirm })).toHaveClass(
+      "bg-destructive-fill",
+    );
+  });
+
+  it("#1392: wraps the footer row instead of letting two one-line labels overflow a phone", () => {
+    // jsdom has no layout: the classes are the contract. The row wraps, each button grows from its
+    // one-line label width (so a wrapped button takes the full row) and keeps the 44px pill.
+    const footer = (el: HTMLElement) => {
+      for (const c of ["grow", "basis-auto", "whitespace-nowrap", "min-h-hit"]) {
+        expect(el).toHaveClass(c);
+      }
+      expect(el).not.toHaveClass("flex-1");
+      expect(el.parentElement).toHaveClass("flex", "flex-wrap");
+    };
+    renderSheet({ onEdit: vi.fn() });
+    footer(screen.getByRole("button", { name: messages.Manage.edit }));
+    const del = screen.getByRole("button", { name: messages.Manage.delete.label });
+    footer(del);
+    fireEvent.click(del);
+    footer(screen.getByRole("button", { name: messages.Manage.delete.confirm }));
+    footer(screen.getByRole("button", { name: messages.Manage.delete.cancel }));
   });
 
   it("does not render the sheet content when open=false", () => {

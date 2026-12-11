@@ -2,22 +2,21 @@
 
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { SEGMENTED, ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useThemeMode } from "@/lib/use-theme-mode";
 import { Icon, ICONS } from "./icon";
 
 type Mode = "light" | "dark";
 
-const ITEM = "flex size-8 items-center justify-center rounded-full";
-
-const TRACK = "gap-0.5 rounded-full border border-input bg-muted p-0.5";
+/** Each option is a round 44px icon segment of the shared switch. */
+const ITEM = "size-hit px-0";
 
 function SunIcon() {
   // `ICONS.moonPath` is the ray set of the design's sun glyph — hence the circle.
   return (
     <svg
-      width={15}
-      height={15}
+      width={16}
+      height={16}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -33,8 +32,8 @@ function SunIcon() {
 }
 
 /** The onboarding flow's compact light/dark switch (distinct from the app-wide
- *  `theme-toggle.tsx`), built on the shared `ToggleGroup` like the Settings switcher.
- *  Rendered both fixed-desktop and inline-mobile. */
+ *  `theme-toggle.tsx`): the shared segmented switch (DESIGN.md "Switches and pickers") with
+ *  icon options. Rendered both fixed-desktop and inline-mobile. */
 export function ThemeTogglePill({ className }: { className?: string }) {
   const { mounted, isDark, setTheme } = useThemeMode();
   const t = useTranslations("Onboarding");
@@ -42,13 +41,15 @@ export function ThemeTogglePill({ className }: { className?: string }) {
   // The theme is unknown on the server, so render an inert track with nothing active until
   // mounted — guessing would flash the wrong item on hydration.
   if (!mounted) {
+    const inert =
+      "inline-flex size-hit items-center justify-center text-muted-foreground select-none";
     return (
-      <div role="group" aria-label={t("themeLabel")} className={cn("flex", TRACK, className)}>
-        <div className={cn(ITEM, "text-text-mute select-none")}>
+      <div role="group" aria-label={t("themeLabel")} className={cn(SEGMENTED, className)}>
+        <div className={inert}>
           <SunIcon />
         </div>
-        <div className={cn(ITEM, "text-text-mute select-none")}>
-          <Icon d={ICONS.sun} size={15} />
+        <div className={inert}>
+          <Icon d={ICONS.sun} size={16} />
         </div>
       </div>
     );
@@ -61,28 +62,14 @@ export function ThemeTogglePill({ className }: { className?: string }) {
       value={value}
       onValueChange={setTheme}
       aria-label={t("themeLabel")}
-      className={cn(TRACK, className)}
+      className={className}
     >
-      <ToggleGroupItem
-        value="light"
-        aria-label={t("themeLight")}
-        className={cn(
-          ITEM,
-          value === "light" ? "bg-pill text-white" : "text-text-mute hover:text-foreground",
-        )}
-      >
+      <ToggleGroupItem value="light" aria-label={t("themeLight")} className={ITEM}>
         <SunIcon />
       </ToggleGroupItem>
-      <ToggleGroupItem
-        value="dark"
-        aria-label={t("themeDark")}
-        className={cn(
-          ITEM,
-          value === "dark" ? "bg-pill text-white" : "text-text-mute hover:text-foreground",
-        )}
-      >
+      <ToggleGroupItem value="dark" aria-label={t("themeDark")} className={ITEM}>
         {/* `ICONS.sun` is the design's crescent path. */}
-        <Icon d={ICONS.sun} size={15} />
+        <Icon d={ICONS.sun} size={16} />
       </ToggleGroupItem>
     </ToggleGroup>
   );

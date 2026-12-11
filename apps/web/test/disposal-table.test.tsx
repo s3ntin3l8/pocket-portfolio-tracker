@@ -1,9 +1,21 @@
-import { describe, it, expect } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
+import { followHistory } from "./url-search-params-utils";
+
+vi.mock("next/navigation", async (orig) => ({
+  ...(await orig<typeof import("next/navigation")>()),
+  ...(await import("./url-search-params-utils")).navigationHooks,
+}));
 import { DisposalTable, IdSalesTable } from "../src/components/tax/disposal-table";
 import type { TaxDisposalRow } from "../src/lib/server-api";
+
+let stopFollowing: () => void;
+beforeEach(() => {
+  stopFollowing = followHistory("/en/tax");
+});
+afterEach(() => stopFollowing());
 
 // These are client components (useTranslations + local money formatting from
 // currency/locale props — a function prop like `money`/`t` can't cross the
@@ -26,6 +38,7 @@ const singleLot: TaxDisposalRow = {
   tfRate: "0",
   gainAdjusted: "430",
   quantity: "10",
+  cost: "810",
   avgBuyPrice: "81",
   sellPrice: "124",
   lots: [
@@ -53,6 +66,7 @@ const multiLot: TaxDisposalRow = {
   tfRate: "0.30",
   gainAdjusted: "382.20",
   quantity: "25",
+  cost: "2346",
   avgBuyPrice: "78.2",
   sellPrice: "96.4",
   lots: [
@@ -90,7 +104,7 @@ const multiLot: TaxDisposalRow = {
 };
 
 describe("DisposalTable (German)", () => {
-  it("renders a single-lot disposal without an aggregate summary line", () => {
+  it("renders a sale with its date and lots line", () => {
     wrap(
       <DisposalTable
         rows={[singleLot]}
@@ -99,13 +113,14 @@ describe("DisposalTable (German)", () => {
         currency="EUR"
         locale="en"
         year={2026}
+        holderKey="h1"
       />,
     );
     expect(screen.getByText("NVDA")).toBeInTheDocument();
-    expect(screen.getByText("2026-03-12")).toBeInTheDocument();
+    expect(screen.getByText("Mar 12, 2026")).toBeInTheDocument();
     expect(screen.getAllByText("€1,240.00").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("€430.00").length).toBeGreaterThan(0);
-    expect(screen.queryByText(/lot/)).toBeNull();
+    expect(screen.getAllByText("+€430.00").length).toBeGreaterThan(0);
+    expect(screen.getByText(/avg €81\.00 → €124\.00 · 1 lot/)).toBeInTheDocument();
     // tfRate=0 (a plain stock) — no Tf-adjusted sub-line.
     expect(screen.queryByText(/after.*% TF/)).toBeNull();
   });
@@ -119,6 +134,7 @@ describe("DisposalTable (German)", () => {
         currency="EUR"
         locale="en"
         year={2026}
+        holderKey="h1"
       />,
     );
     expect(screen.getByText(/€382\.20 after 30% TF/)).toBeInTheDocument();
@@ -133,16 +149,16 @@ describe("DisposalTable (German)", () => {
         currency="EUR"
         locale="en"
         year={2026}
+        holderKey="h1"
       />,
     );
     expect(screen.getByText("IWDA")).toBeInTheDocument();
-    // Exactly one aggregate row, not three lot rows, until expanded — real ICU plural
-    // resolution via next-intl (not a hand-rolled stub).
+    // One row for the sale, not three lot rows — real ICU plural resolution via next-intl.
     expect(screen.getByText(/avg €78\.20 → €96\.40 · 3 lots/)).toBeInTheDocument();
-    expect(screen.queryByText("2021-01-15")).toBeNull();
+    expect(screen.queryByText(/Jan 15, 2021/)).toBeNull();
   });
 
-  it("expands the aggregate row to reveal every consumed FIFO lot", () => {
+  it("opens the sale's lots in the details overlay (?lots=), with its figures", () => {
     wrap(
       <DisposalTable
         rows={[multiLot]}
@@ -151,43 +167,40 @@ describe("DisposalTable (German)", () => {
         currency="EUR"
         locale="en"
         year={2026}
+        holderKey="h1"
       />,
     );
-    fireEvent.click(screen.getByText("IWDA"));
-    expect(screen.getByText(/2021-01-15/)).toBeInTheDocument();
-    expect(screen.getByText(/2022-06-10/)).toBeInTheDocument();
-    expect(screen.getByText(/2023-02-20/)).toBeInTheDocument();
-    // Per-lot gain values are shown once expanded.
-    expect(screen.getByText("€303.60")).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: /IWDA/ });
+    expect(link.getAttribute("href")).toContain("lots=h1");
+    fireEvent.click(link);
+    expect(new URLSearchParams(window.location.search).get("lots")).toBe("h1~IWDA:2026-04-01");
+    const dialog = screen.getByRole("dialog", { name: "IWDA · sold Apr 1, 2026" });
+    expect(within(dialog).getByText(/3 lots · first in, first out/)).toBeInTheDocument();
+    expect(within(dialog).getByText("Bought Jan 15, 2021")).toBeInTheDocument();
+    expect(within(dialog).getByText("Bought Jun 10, 2022")).toBeInTheDocument();
+    expect(within(dialog).getByText("Bought Feb 20, 2023")).toBeInTheDocument();
+    expect(within(dialog).getByText("+€303.60")).toBeInTheDocument();
+    // The cost comes from the loader (Σ lot cost), not derived here.
+    expect(within(dialog).getByText("€2,346.00")).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/€382\.20 counts after 30% Teilfreistellung/),
+    ).toBeInTheDocument();
   });
 
-  it("keeps a multi-lot row expanded when a sort reorders the table", () => {
-    // Two rows so the multi-lot row's index actually changes on sort; a
-    // single-row case is a no-op for index-based keys and would not exercise
-    // the regression. Sorting by Gain flips the multi-lot row between index
-    // 0 and 1 — before the fix, the Fragment remounted and the lot rows
-    // collapsed back into the aggregate row.
-    const cheap = { ...singleLot, proceeds: "100", gain: "10" };
+  it("keeps another holder's sale closed (the value names the holder)", () => {
+    window.history.replaceState(null, "", "/en/tax?lots=h2~IWDA:2026-04-01");
     wrap(
       <DisposalTable
-        rows={[multiLot, cheap]}
-        totalProceeds="2992"
-        totalGain="556"
+        rows={[multiLot]}
+        totalProceeds="2892"
+        totalGain="546"
         currency="EUR"
         locale="en"
         year={2026}
+        holderKey="h1"
       />,
     );
-    fireEvent.click(screen.getByText("IWDA"));
-    expect(screen.getByText(/2021-01-15/)).toBeInTheDocument();
-    expect(screen.getByText(/2022-06-10/)).toBeInTheDocument();
-    expect(screen.getByText(/2023-02-20/)).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: /Gain/i }));
-
-    expect(screen.getByText(/2021-01-15/)).toBeInTheDocument();
-    expect(screen.getByText(/2022-06-10/)).toBeInTheDocument();
-    expect(screen.getByText(/2023-02-20/)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("sorts by Gain ascending when the Gain header is clicked", () => {
@@ -203,6 +216,7 @@ describe("DisposalTable (German)", () => {
         currency="EUR"
         locale="en"
         year={2026}
+        holderKey="h1"
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: /Gain/i }));
@@ -231,6 +245,7 @@ describe("IdSalesTable (Indonesian)", () => {
         currency="EUR"
         locale="en"
         year={2026}
+        holderKey="h1"
       />,
     );
     expect(screen.getByText("NVDA")).toBeInTheDocument();
@@ -239,7 +254,7 @@ describe("IdSalesTable (Indonesian)", () => {
     expect(screen.getByText("Share sales · 0.1% final")).toBeInTheDocument();
   });
 
-  it("shows the same aggregate + collapsible-lot treatment as the German table", () => {
+  it("opens a sale's lots in the overlay, as the German table does", () => {
     wrap(
       <IdSalesTable
         rows={[idMulti]}
@@ -248,11 +263,15 @@ describe("IdSalesTable (Indonesian)", () => {
         currency="EUR"
         locale="en"
         year={2026}
+        holderKey="h1"
       />,
     );
     expect(screen.getByText(/avg €78\.20 → €96\.40 · 3 lots/)).toBeInTheDocument();
-    fireEvent.click(screen.getByText("IWDA"));
-    expect(screen.getByText(/2021-01-15/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: /IWDA/ }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("Bought Jan 15, 2021")).toBeInTheDocument();
+    // The sale's tax is the API's, not a per-lot share worked out here.
+    expect(within(dialog).getAllByText("€2.89").length).toBeGreaterThan(0);
   });
 
   it("renders the empty state when there are no disposals", () => {
@@ -264,6 +283,7 @@ describe("IdSalesTable (Indonesian)", () => {
         currency="EUR"
         locale="en"
         year={2026}
+        holderKey="h1"
       />,
     );
     expect(screen.getByText(/No disposals/)).toBeInTheDocument();
@@ -282,6 +302,7 @@ describe("IdSalesTable (Indonesian)", () => {
         currency="EUR"
         locale="en"
         year={2026}
+        holderKey="h1"
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: /Tax/i }));
@@ -298,10 +319,9 @@ describe("IdSalesTable (Indonesian)", () => {
   // Regression guard for the row-key collision found in PR #496 review: two distinct
   // instruments that share a displayed `symbol` (dual-listed tickers, or the
   // `instrumentId.slice(0, 8)` fallback for unnamed instruments) and both have a
-  // disposal on the same day must not collide on the same React key / expand state.
+  // disposal on the same day must not collide on the same React key / overlay value.
   // Two multi-lot rows that look identical (same symbol, same when, same day) but
-  // belong to different instruments — clicking one to expand its lot detail must
-  // not expand the other's.
+  // belong to different instruments — opening one must not show the other's lots.
   it("treats two rows with the same symbol+when as distinct when instrumentId differs", () => {
     const sharedSymbol = "DUP";
     const sharedWhen = "2026-05-15";
@@ -314,6 +334,7 @@ describe("IdSalesTable (Indonesian)", () => {
       tfRate: "0",
       gainAdjusted: "10",
       quantity: "1",
+      cost: "90",
       avgBuyPrice: "100",
       sellPrice: "100",
       lots: [
@@ -338,6 +359,7 @@ describe("IdSalesTable (Indonesian)", () => {
       tfRate: "0",
       gainAdjusted: "20",
       quantity: "1",
+      cost: "180",
       avgBuyPrice: "200",
       sellPrice: "200",
       lots: [
@@ -353,9 +375,7 @@ describe("IdSalesTable (Indonesian)", () => {
         },
       ],
     };
-    // Both rows have a single lot — but for the click-to-expand chevron to appear
-    // we need `lots.length > 1`. Push a second lot onto each so the multi-lot
-    // affordance (and its click handler) is exercised.
+    // A second lot on each, so the two overlays differ by more than one row.
     dupA.lots.push({
       acqDate: "2025-02-15",
       quantity: "1",
@@ -385,10 +405,11 @@ describe("IdSalesTable (Indonesian)", () => {
         currency="EUR"
         locale="en"
         year={2026}
+        holderKey="h1"
       />,
     );
 
-    // Both aggregate rows render (each carries its own chevron for the >1 lots case).
+    // Both rows render.
     expect(screen.getAllByText("DUP")).toHaveLength(2);
 
     // Each row shows a distinct avg-buy line so we can tell them apart when expanded.
@@ -397,20 +418,12 @@ describe("IdSalesTable (Indonesian)", () => {
     expect(screen.getByText(/avg €100\.00 → €100\.00 · 2 lots/)).toBeInTheDocument();
     expect(screen.getByText(/avg €200\.00 → €200\.00 · 2 lots/)).toBeInTheDocument();
 
-    // Click the first row directly (header row is index 0; dupA is row 1). The
-    // row's onClick handler is the click target — a `fireEvent.click` on the row
-    // element itself is the most reliable way to exercise the toggle.
-    const dataRows = screen.getAllByRole("row");
-    fireEvent.click(dataRows[1]!);
-    // Lot dates for dupA are 2025-01-10 and 2025-02-15; for dupB they're
-    // 2025-06-20 and 2025-07-01. The lot row's cell concatenates
-    // `${acqDate} · ${quantity} @ ${buyPrice} → ${sellPrice}` into a single text
-    // node, so use a regex matcher (not a literal string, which would require
-    // an exact text match).
-    expect(screen.getByText(/2025-01-10/)).toBeInTheDocument();
-    expect(screen.getByText(/2025-02-15/)).toBeInTheDocument();
-    // dupB's lot dates must NOT be visible — the second row is still collapsed.
-    expect(screen.queryByText(/2025-06-20/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/2025-07-01/)).not.toBeInTheDocument();
+    // Opening dupA shows dupA's lots only: the overlay value carries the instrument id.
+    fireEvent.click(screen.getAllByRole("link", { name: /DUP/ })[0]!);
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("Bought Jan 10, 2025")).toBeInTheDocument();
+    expect(within(dialog).getByText("Bought Feb 15, 2025")).toBeInTheDocument();
+    expect(within(dialog).queryByText("Bought Jun 20, 2025")).toBeNull();
+    expect(within(dialog).queryByText("Bought Jul 1, 2025")).toBeNull();
   });
 });

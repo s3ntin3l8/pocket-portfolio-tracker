@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { and, eq } from "drizzle-orm";
 import { Decimal } from "decimal.js";
@@ -16,6 +16,11 @@ import {
   corporateActions,
   benchmarkPrices,
   trConnections,
+  ibkrConnections,
+  screenshotImports,
+  documents,
+  loans,
+  transactionSources,
 } from "@portfolio/db";
 import { cashFlow, toDateKey } from "@portfolio/core";
 import type { MarketDataService } from "@portfolio/market-data";
@@ -24,6 +29,19 @@ import { normalizeEmail } from "../routes/auth.js";
 import { ensureDb, getDb, closeDb } from "./client.js";
 import { valuePortfolio } from "../services/valuation.js";
 import { boundaryFlowsAt, fxAtFlowDates } from "../routes/transactions/shared/flows.js";
+
+/**
+ * A demo row's id, derived from the seed's own email and the row's name instead of a random
+ * UUID, so the same demo always gets the same ids. The web orders depots and their owners by id
+ * to assign depot codes (`apps/web/src/lib/holdings-map/depot-code.ts`): with random ids every
+ * fresh demo coloured them differently, and the visual check saw that as a change. Shaped as a
+ * version-4 UUID.
+ */
+function demoId(...parts: string[]): string {
+  const h = createHash("sha256").update(parts.join("\u0000")).digest("hex");
+  const variant = ((parseInt(h[16]!, 16) & 3) | 8).toString(16);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
 
 /**
  * Rich demo dataset for the screenshot pipeline (see `visual/` at the repo root, and the plan doc `.claude/plans/can-we-make-some-distributed-seal.md`).
@@ -274,6 +292,158 @@ export function demoBenchmarkWalk(args: {
 
 // --- seed ------------------------------------------------------------------
 
+/**
+ * The draft import the Import review scenes open (`/en/transactions/import/<id>`, see
+ * `visual/scenes.json`): a Trade Republic CSV, unconfirmed, with one draft in each state the
+ * review shows. Two drafts copy committed rows, so the live duplicate check reads one as
+ * already imported (`csvRow`, same source) and one as an enrichment (`manualRow`). The rest
+ * are new: a buy, a low-confidence buy, a sell, cash interest and an inbound transfer without
+ * its cost basis; plus an event that needs mapping and a line the parser could not read.
+ * Committed rows carry no ISIN, so the matching drafts are identified by name.
+ */
+async function seedDraftImport(
+  db: ReturnType<typeof getDb>,
+  userId: string,
+  portfolioId: string,
+  csvRow: typeof transactions.$inferInsert,
+  manualRow: typeof transactions.$inferInsert,
+): Promise<void> {
+  const vwce = { ticker: "VWCE", name: "Vanguard FTSE All-World UCITS ETF" };
+  const copy = (row: typeof transactions.$inferInsert, confidence: number) => ({
+    ...vwce,
+    assetClass: "etf",
+    action: row.type,
+    quantity: row.quantity,
+    unit: "shares",
+    price: row.price,
+    fees: "0",
+    total: new Decimal(row.quantity!).times(row.price!).toFixed(2),
+    currency: "EUR",
+    executedAt: (row.executedAt as Date).toISOString(),
+    confidence,
+  });
+  const draft = (
+    days: number,
+    d: {
+      assetClass: string;
+      action: string;
+      ticker: string;
+      isin?: string;
+      wkn?: string;
+      name: string;
+      quantity: string;
+      price: string;
+      fees?: string;
+      currency: string;
+      confidence: number;
+      attention?: string[];
+    },
+  ) => ({
+    unit: d.assetClass === "cash" ? "currency" : "shares",
+    fees: "0",
+    ...d,
+    // A transfer without its cost basis has no total yet.
+    total: d.price === "0" ? null : new Decimal(d.quantity).times(d.price).toFixed(2),
+    executedAt: daysAgo(days).toISOString(),
+  });
+  const drafts = [
+    copy(csvRow, 0.99),
+    copy(manualRow, 0.97),
+    draft(12, {
+      assetClass: "etf",
+      action: "buy",
+      ticker: "IWDA",
+      isin: "IE00B4L5Y983",
+      wkn: "A0RPWH",
+      name: "iShares Core MSCI World UCITS ETF",
+      quantity: "5",
+      price: "88.40",
+      fees: "1.00",
+      currency: "EUR",
+      confidence: 0.98,
+    }),
+    draft(20, {
+      assetClass: "etf",
+      action: "transfer_in",
+      ticker: "IWDA",
+      isin: "IE00B4L5Y983",
+      wkn: "A0RPWH",
+      name: "iShares Core MSCI World UCITS ETF",
+      quantity: "2",
+      price: "0",
+      currency: "EUR",
+      confidence: 0.92,
+      attention: ["needs_cost_basis"],
+    }),
+    draft(9, {
+      assetClass: "equity",
+      action: "buy",
+      ticker: "AAPL",
+      isin: "US0378331005",
+      wkn: "865985",
+      name: "Apple Inc.",
+      quantity: "2",
+      price: "226.10",
+      fees: "1.00",
+      currency: "USD",
+      confidence: 0.74,
+    }),
+    draft(6, {
+      assetClass: "equity",
+      action: "sell",
+      ticker: "MSFT",
+      isin: "US5949181045",
+      wkn: "870747",
+      name: "Microsoft Corporation",
+      quantity: "1",
+      price: "409.80",
+      fees: "1.00",
+      currency: "USD",
+      confidence: 0.95,
+    }),
+    draft(14, {
+      assetClass: "cash",
+      action: "interest",
+      ticker: "EUR",
+      name: "Interest on cash",
+      quantity: "1",
+      price: "1.84",
+      currency: "EUR",
+      confidence: 0.88,
+    }),
+  ];
+  const errors = [
+    {
+      message: "Unmapped event type: SSP_CORPORATE_ACTION_INSTRUMENT",
+      severity: "attention",
+      code: "unmapped_event_type",
+      eventId: "demo-corporate-action",
+      eventType: "SSP_CORPORATE_ACTION_INSTRUMENT",
+      raw: {
+        isin: "IE00BK5BQT80",
+        name: "Vanguard FTSE All-World UCITS ETF",
+        currency: "EUR",
+        executedAt: daysAgo(25).toISOString(),
+        shares: 1,
+      },
+    },
+    {
+      message: 'Line 41: "Account statement balance" could not be read',
+      severity: "info",
+      line: 41,
+    },
+  ];
+  await db.insert(screenshotImports).values({
+    id: demoId(SEED_EMAIL, "import", "tr-csv"),
+    userId,
+    portfolioId,
+    parser: "tr-csv",
+    parsedJson: { drafts, errors },
+    status: "draft",
+    createdAt: daysAgo(1),
+  });
+}
+
 export async function seedDemo(patOutPath?: string): Promise<void> {
   const db = getDb();
 
@@ -357,10 +527,24 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       },
     ])
     .returning();
+  // Stable ids (see demoId): re-keyed before anything references them.
+  for (const holder of [self, child]) {
+    const id = demoId(SEED_EMAIL, "account-holder", holder.name);
+    await db.update(accountHolders).set({ id }).where(eq(accountHolders.id, holder.id));
+    holder.id = id;
+  }
 
   // --- Portfolios ------------------------------------------------------------
 
-  const [idPortfolio, trPortfolio, goldPortfolio, mfPortfolio, cashPortfolio] = await db
+  const [
+    idPortfolio,
+    trPortfolio,
+    goldPortfolio,
+    mfPortfolio,
+    cashPortfolio,
+    ibkrPortfolio,
+    kidPortfolio,
+  ] = await db
     .insert(portfolios)
     .values([
       {
@@ -411,8 +595,43 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         // Cash-inside boundary: a savings account, not a mixed checking account.
         cashCounted: true,
       },
+      // The holdings map's busy depot: many US equities, so the map has a group of small cells.
+      {
+        userId: user.id,
+        name: "Interactive Brokers",
+        baseCurrency: "EUR",
+        accountHolderId: self.id,
+        brokerage: "Interactive Brokers",
+        country: "DE",
+        cashCounted: false,
+      },
+      // The child's second depot (Germany), so grouping by person and the depot code have an
+      // owner with depots in two countries, and the map has a small group in its own row.
+      {
+        userId: user.id,
+        name: "Trade Republic Kinderdepot",
+        baseCurrency: "EUR",
+        accountHolderId: child.id,
+        brokerage: "Trade Republic",
+        country: "DE",
+        cashCounted: false,
+      },
     ])
     .returning();
+  // Stable ids (see demoId): re-keyed before anything references them.
+  for (const p of [
+    idPortfolio,
+    trPortfolio,
+    goldPortfolio,
+    mfPortfolio,
+    cashPortfolio,
+    ibkrPortfolio,
+    kidPortfolio,
+  ]) {
+    const id = demoId(SEED_EMAIL, "portfolio", p.name);
+    await db.update(portfolios).set({ id }).where(eq(portfolios.id, p.id));
+    p.id = id;
+  }
 
   // An expired Trade Republic login bound to the TR depot, so Holdings shows the renew banner
   // (visual scene `holdings-tr-expired`). The credentials are placeholders: nothing decrypts
@@ -426,11 +645,87 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     lastSyncAt: daysAgo(2),
   });
 
+  // A working Interactive Brokers connection on the IBKR depot, so a connected broker card (its
+  // ⋯ menu and the disconnect confirm, scene `accounts-depot-ibkr-disconnect`) has something to
+  // show. Placeholder token and query id, no account id; the demo runs on PGlite, where the
+  // scheduler (and so the daily Flex sync) is off, and Sync is never pressed.
+  await db.insert(ibkrConnections).values({
+    userId: user.id,
+    portfolioId: ibkrPortfolio.id,
+    tokenEnc: "demo-placeholder",
+    queryId: "demo-placeholder",
+    status: "connected",
+    lastSyncAt: daysAgo(1),
+  });
+
+  // Annual tax reports in the inbox (Reports › Documents, the coverage grid): rows only, no
+  // stored file, so the grid and list render but a download in the demo has nothing to serve.
+  // Gaps on purpose: Interactive Brokers and Bibit have no 2025 report, and Pegadaian (gold)
+  // has none at all. Fixed dates, so the page reads the same on every run.
+  const DEMO_DOCS: [typeof trPortfolio, number, string, "pytr" | "upload", number, string][] = [
+    [trPortfolio, 2022, "Steuerbericht_2022.pdf", "pytr", 166_012, "2023-02-04"],
+    [trPortfolio, 2023, "Steuerbericht_2023.pdf", "pytr", 179_340, "2024-02-05"],
+    [trPortfolio, 2024, "Steuerbericht_2024.pdf", "pytr", 192_118, "2025-02-06"],
+    [trPortfolio, 2025, "Steuerbericht_2025.pdf", "pytr", 65_204, "2026-02-07"],
+    [trPortfolio, 2025, "Depotauszug_31-12-2025.pdf", "pytr", 212_480, "2026-01-05"],
+    [cashPortfolio, 2024, "Jahressteuerbescheinigung_2024.pdf", "upload", 89_310, "2025-03-12"],
+    [cashPortfolio, 2025, "Jahressteuerbescheinigung_2025.pdf", "upload", 102_044, "2026-03-19"],
+    [ibkrPortfolio, 2023, "ActivityStatement_2023.pdf", "upload", 113_552, "2024-03-08"],
+    [ibkrPortfolio, 2024, "ActivityStatement_2024.pdf", "upload", 126_730, "2025-03-10"],
+    [idPortfolio, 2025, "Bukti_potong_2025.pdf", "upload", 176_206, "2026-03-21"],
+    [kidPortfolio, 2025, "Steuerbericht_2025.pdf", "pytr", 110_118, "2026-02-12"],
+  ];
+  await db.insert(documents).values(
+    DEMO_DOCS.map(([p, taxYear, filename, source, sizeBytes, stored]) => ({
+      id: demoId(SEED_EMAIL, "document", p.name, String(taxYear), filename),
+      userId: user.id,
+      portfolioId: p.id,
+      storageKey: `demo/tax_report/${taxYear}/${filename}`,
+      mimeType: "application/pdf",
+      originalFilename: filename,
+      sizeBytes,
+      status: "retained",
+      source,
+      category: "tax_report",
+      taxYear,
+      storedAt: new Date(`${stored}T09:00:00Z`),
+    })),
+  );
+
   // --- Instruments (global reference data) ----------------------------------
+
+  // The Interactive Brokers basket (holdings map, #1321): buy-only US equities with a spread of
+  // gains, losses and day moves, so the map shows every gain and loss step. No sells and no
+  // dividends, so no realized gain or income changes (the Tax page's harvest suggestions, which
+  // read unrealized gains, do list these positions). Prices are invented.
+  const US_BASKET = [
+    // symbol, display name, price, previous close, buy price, quantity, bought days ago
+    ["NVDA", "Nvidia", "211.35", "205.10", "183.60", "9.4", 400],
+    ["AMZN", "Amazon", "219.40", "221.00", "205.60", "8.4", 520],
+    ["GOOGL", "Alphabet", "182.10", "180.20", "143.20", "8.5", 700],
+    ["META", "Meta Platforms", "598.30", "604.90", "509.60", "2.4", 450],
+    ["ASML", "ASML Holding", "702.50", "690.00", "839.30", "1.9", 600],
+    ["V", "Visa", "341.20", "339.80", "239.50", "2.8", 900],
+    ["JPM", "JPMorgan Chase", "268.40", "270.90", "201.60", "3.2", 800],
+    ["COST", "Costco", "951.00", "948.00", "670.40", "0.82", 1000],
+    ["TSM", "Taiwan Semiconductor", "192.30", "186.40", "180.10", "4.1", 300],
+    ["AMD", "Advanced Micro Devices", "152.40", "149.00", "145.40", "3.9", 350],
+    ["NFLX", "Netflix", "1210.00", "1228.00", "1225.00", "0.47", 200],
+    ["CRM", "Salesforce", "301.50", "302.10", "257.40", "1.8", 640],
+    ["ADBE", "Adobe", "410.20", "406.60", "292.00", "0.93", 1100],
+    ["PEP", "PepsiCo", "141.70", "142.40", "146.10", "2.4", 760],
+    ["NKE", "Nike", "72.60", "73.90", "81.50", "3.7", 680],
+    ["KO", "Coca-Cola", "70.10", "69.90", "66.90", "3.4", 820],
+    ["DIS", "Walt Disney", "112.30", "111.00", "105.40", "1.85", 560],
+    ["PYPL", "PayPal", "81.20", "82.90", "76.70", "2.5", 430],
+    ["INTC", "Intel", "24.60", "23.90", "21.20", "6.2", 380],
+    ["SHOP", "Shopify", "104.20", "101.80", "98.00", "8.1", 260],
+  ] as const;
 
   // Clean up any prior demo run's instruments by symbol (they're not owned by the
   // demo user, so the cascading delete above doesn't touch them).
   const symbols = [
+    ...US_BASKET.map(([symbol]) => symbol),
     "BBCA",
     "BBRI",
     "BYON",
@@ -447,6 +742,9 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     "MSFT",
     "XAUIDR",
     "RDSAHAM",
+    // The gold purchase plans' instruments (one per contract, as the import keys them).
+    "G24:DEMO-0117",
+    "G24:DEMO-0042",
   ];
   for (const symbol of symbols) {
     await db.delete(instruments).where(eq(instruments.symbol, symbol));
@@ -630,6 +928,9 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       {
         symbol: "MSFT",
         market: "US",
+        // The ISIN is what names a dividend's source country (`incomeSourceCountry`), so the
+        // Tax page can list its withholding under US.
+        isin: "US5949181045",
         assetClass: "equity",
         unit: "shares",
         currency: "USD",
@@ -656,6 +957,21 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         displayName: "Reksa Dana Saham Nusantara",
       },
     ])
+    .returning();
+  const basket = await db
+    .insert(instruments)
+    .values(
+      US_BASKET.map(([symbol, displayName]) => ({
+        symbol,
+        market: "US",
+        assetClass: "equity" as const,
+        unit: "shares" as const,
+        currency: "USD",
+        name: displayName,
+        displayName,
+        sector: "Technology",
+      })),
+    )
     .returning();
 
   // --- Transactions ------------------------------------------------------------
@@ -1266,10 +1582,14 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       type: "dividend",
       quantity: "0",
       price: "40.70",
-      perShare: "1.10",
+      perShare: "1.30",
       shares: "37",
       currency: "EUR",
       executedAt: daysAgo(350),
+      // German tax withheld, itemised on its source below (WITHHELD_SOURCES): the Tax page's
+      // "Tax withheld by kind" drill-down (scene `tax-withheld`). `price` stays the net paid; gross 1.30 × 37 = 48.10.
+      id: demoId(SEED_EMAIL, "transaction", "vwce-dividend-withheld"),
+      tax: "7.40",
     },
   );
 
@@ -1360,10 +1680,12 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       type: "dividend",
       quantity: "0",
       price: "8.40",
-      perShare: "0.42",
+      perShare: "0.49",
       shares: "20",
       currency: "CAD",
       executedAt: daysAgo(350),
+      // Tax withheld with no breakdown (no source document): "not itemised" on the Tax page.
+      tax: "1.40",
     },
   );
 
@@ -1528,6 +1850,23 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       currency: "USD",
       executedAt: daysAgo(700),
     },
+    // US dividend with US withholding (Quellensteuer) and the German tax on top, itemised on
+    // its source below (WITHHELD_SOURCES): the Tax page's "Foreign tax by country" (US, by the
+    // ISIN) and its drill-down (scene `tax-country`). Same day as the two taxed TR rows above,
+    // so all three always fall in one tax year. Gross 0.83 × 13 = 10.79; `price` is the net.
+    {
+      id: demoId(SEED_EMAIL, "transaction", "msft-dividend-withheld"),
+      portfolioId: trPortfolio.id,
+      instrumentId: msft.id,
+      type: "dividend",
+      quantity: "0",
+      price: "8.03",
+      tax: "2.76",
+      perShare: "0.83",
+      shares: "13",
+      currency: "USD",
+      executedAt: daysAgo(350),
+    },
     // 2025: Dividend
     {
       portfolioId: trPortfolio.id,
@@ -1618,6 +1957,174 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       executedAt: daysAgo(300),
     },
   );
+
+  // =========================================================================
+  // Pegadaian Gold — two Galeri 24 purchase plans (cicilan, docs/loans.md), written as the
+  // contract import writes them (`writeGoldContracts`: the buy, the drawdown and the admin fee,
+  // each contract on its own instrument) plus the installments the daily job books
+  // (`bookDueInstallments`), so the Gold report has a plan card and a paid-off row (scenes
+  // `reports-gold-plan*`). The open plan: 12 months, installments 1, 2 and 4 booked, 3 skipped,
+  // 5 due after `NOW`. The paid-off plan: 24 months, 10 installments, then the rest of the
+  // principal in one early payoff two weeks after the 10th. Both instruments take the depot's
+  // Antam buyback price, so the report keeps one shared price per gram.
+  //
+  // The schedule hangs off an anchor ten days before `NOW` with its day capped at 28, so adding
+  // months never overflows into the next one (Jan 31 + 1 month) and the anchor month's
+  // installment is always past while the next one is always ahead.
+  //
+  // Known gap (#1459): the boundary walk counts each plan's full purchase as contribution and
+  // ignores the loan legs, while net worth subtracts what is still owed, so the gold depot's
+  // XIRR and "vs net contributed" gain read low while a plan is open. Pre-existing core
+  // behaviour that these plans make visible, not something the seed adds.
+  // =========================================================================
+  const GOLD_PLAN_PRICE = { price: "1520000", previousClose: "1510000" };
+  const planAnchor = daysAgo(10, 0);
+  planAnchor.setUTCDate(Math.min(planAnchor.getUTCDate(), 28));
+  const planMonth = (offset: number): Date => {
+    const d = new Date(planAnchor);
+    d.setUTCMonth(d.getUTCMonth() + offset);
+    return d;
+  };
+  const GOLD_PLANS = [
+    {
+      contractNo: "DEMO-0117",
+      goldName: "Emas Antam 10 gr",
+      grams: "10",
+      purchasePrice: "15000000",
+      downPayment: "3000000",
+      adminFee: "50000",
+      principal: "12000000",
+      tenorMonths: 12,
+      pokok: "1000000",
+      sewaModal: "120000",
+      startOffset: -4,
+      booked: [1, 2, 4],
+      skipped: [3],
+      payoffAfter: null,
+    },
+    {
+      contractNo: "DEMO-0042",
+      goldName: "Emas Antam 5 gr",
+      grams: "5",
+      purchasePrice: "7000000",
+      downPayment: "1000000",
+      adminFee: "25000",
+      principal: "6000000",
+      tenorMonths: 24,
+      pokok: "250000",
+      sewaModal: "60000",
+      startOffset: -20,
+      booked: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      skipped: [],
+      payoffAfter: 10,
+    },
+  ] as const;
+  for (const plan of GOLD_PLANS) {
+    const [inst] = await db
+      .insert(instruments)
+      .values({
+        symbol: `G24:${plan.contractNo}`,
+        market: "ANTAM",
+        assetClass: "gold",
+        unit: "grams",
+        currency: "IDR",
+        name: plan.goldName,
+      })
+      .returning();
+    await db.insert(lastPrices).values({
+      instrumentId: inst!.id,
+      ...GOLD_PLAN_PRICE,
+      currency: "IDR",
+      asOf: NOW,
+    });
+
+    const start = planMonth(plan.startOffset);
+    const principal = new Decimal(plan.principal);
+    const schedule = Array.from({ length: plan.tenorMonths }, (_, i) => {
+      const n = i + 1;
+      return {
+        n,
+        dueDate: toDateKey(planMonth(plan.startOffset + n)),
+        pokok: plan.pokok,
+        sewaModal: plan.sewaModal,
+        angsuran: new Decimal(plan.pokok).add(plan.sewaModal).toFixed(0),
+        sisaPokok: principal.sub(new Decimal(plan.pokok).mul(n)).toFixed(0),
+        ...((plan.skipped as readonly number[]).includes(n) ? { skipped: true } : {}),
+      };
+    });
+    const payoffDate =
+      plan.payoffAfter === null
+        ? null
+        : new Date(planMonth(plan.startOffset + plan.payoffAfter).getTime() + 14 * 86_400_000);
+    const loanId = demoId(SEED_EMAIL, "loan", plan.contractNo);
+    await db.insert(loans).values({
+      id: loanId,
+      portfolioId: goldPortfolio.id,
+      instrumentId: inst!.id,
+      contractNo: plan.contractNo,
+      provider: "GALERI24",
+      purchasePrice: plan.purchasePrice,
+      downPayment: plan.downPayment,
+      adminFee: plan.adminFee,
+      principal: plan.principal,
+      marginTotal: new Decimal(plan.sewaModal).mul(plan.tenorMonths).toFixed(0),
+      tenorMonths: plan.tenorMonths,
+      monthlyInstallment: schedule[0]!.angsuran,
+      startDate: toDateKey(start),
+      schedule,
+      closedAt: payoffDate ? toDateKey(payoffDate) : null,
+      currency: "IDR",
+    });
+
+    const leg = {
+      portfolioId: goldPortfolio.id,
+      quantity: "0",
+      fees: "0",
+      currency: "IDR",
+      source: "pdf" as const,
+      loanId,
+    };
+    txRows.push(
+      {
+        ...leg,
+        instrumentId: inst!.id,
+        type: "buy",
+        quantity: plan.grams,
+        price: new Decimal(plan.purchasePrice).div(plan.grams).toFixed(2),
+        executedAt: start,
+      },
+      {
+        ...leg,
+        instrumentId: null,
+        type: "loan_drawdown",
+        price: plan.principal,
+        executedAt: start,
+      },
+      { ...leg, instrumentId: null, type: "fee", price: plan.adminFee, executedAt: start },
+      ...plan.booked.map((n) => ({
+        ...leg,
+        instrumentId: null,
+        type: "loan_repayment" as const,
+        price: plan.pokok,
+        fees: plan.sewaModal,
+        executedAt: new Date(`${schedule[n - 1]!.dueDate}T00:00:00.000Z`),
+        installmentN: n,
+        externalId: `loan:${loanId}:inst:${n}`,
+      })),
+    );
+    if (payoffDate) {
+      // What `payoffLoan` books: the principal still owed, no installment number.
+      const owed = principal.sub(new Decimal(plan.pokok).mul(plan.booked.length));
+      txRows.push({
+        ...leg,
+        instrumentId: null,
+        type: "loan_repayment",
+        price: owed.toFixed(0),
+        executedAt: new Date(`${toDateKey(payoffDate)}T00:00:00.000Z`),
+        externalId: `loan:${loanId}:payoff`,
+      });
+    }
+  }
 
   // =========================================================================
   // Bibit Reksa Dana (IDR, child holder) — 36-month Sparplan + dividends.
@@ -1965,7 +2472,101 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     }
   }
 
+  // =========================================================================
+  // Interactive Brokers (EUR, Germany) — the US basket above, one buy each. (VWCE, held by Trade
+  // Republic and the Kinderdepot below, is the same instrument in two depots: two map cells.)
+  // =========================================================================
+  for (const inst of basket) {
+    const [, , , , buy, quantity, days] = US_BASKET.find(([symbol]) => symbol === inst.symbol)!;
+    txRows.push({
+      portfolioId: ibkrPortfolio.id,
+      instrumentId: inst.id,
+      type: "buy",
+      quantity,
+      price: buy,
+      fees: "1.00",
+      currency: "USD",
+      executedAt: daysAgo(days),
+    });
+  }
+
+  // =========================================================================
+  // Trade Republic Kinderdepot (EUR, child, Germany) — a VWCE savings plan started this year,
+  // so no completed year needs a Vorabpauschale estimate.
+  // =========================================================================
+  // Days since 1 January. The plan runs 240, 180, 120 and 60 days back; earlier in the year than
+  // that, the same four dates are scaled into the part of the year that has passed, so they stay
+  // apart instead of collapsing onto 1 January (on the demo clock, 15 October, nothing moves).
+  // Scaled dates can still share a day (all four on 1 January), so each entry also gets its own
+  // hour, never later than now.
+  const daysIntoYear = Math.floor(
+    (NOW.getTime() - Date.UTC(NOW.getUTCFullYear(), 0, 1)) / 86_400_000,
+  );
+  const planDate = (days: number, i: number): Date => {
+    if (daysIntoYear >= 240) return daysAgo(days);
+    const at = daysAgo(Math.floor((days * daysIntoYear) / 240), 1 + i);
+    return at.getTime() <= NOW.getTime() ? at : new Date(NOW.getTime() - (4 - i) * 60_000);
+  };
+  for (const [i, [days, price]] of (
+    [
+      [240, "105.20"],
+      [180, "108.90"],
+      [120, "112.40"],
+      [60, "116.00"],
+    ] as const
+  ).entries()) {
+    txRows.push({
+      portfolioId: kidPortfolio.id,
+      instrumentId: vwce.id,
+      type: "savings_plan",
+      quantity: "3",
+      price,
+      fees: "0",
+      currency: "EUR",
+      executedAt: planDate(days, i),
+    });
+  }
+
+  // A Trade Republic CSV re-import, read back as one draft for its own Savings plan row:
+  // that row is marked as CSV-sourced so the draft is a same-source duplicate. The source
+  // changes no figure, only the row's source chip.
+  const vwcePlan = txRows.filter(
+    (r) =>
+      r.portfolioId === trPortfolio.id && r.instrumentId === vwce.id && r.type === "savings_plan",
+  );
+  vwcePlan[0]!.source = "csv";
+
   await db.insert(transactions).values(txRows);
+
+  // The itemised taxes of the two taxed dividends above, as a broker's dividend statement
+  // carries them (`transaction_sources.tax_components`, read by `loadItemisedTaxes`). Each sums
+  // to its row's `tax`. No stored document: the rows exist for the Tax page's withheld-by-kind
+  // and foreign-tax drill-downs (scenes `tax-withheld`, `tax-country`).
+  const WITHHELD_SOURCES: [string, Record<string, string>][] = [
+    ["vwce-dividend-withheld", { kapitalertragsteuer: "7.01", solidaritaetszuschlag: "0.39" }],
+    [
+      "msft-dividend-withheld",
+      { quellensteuer: "1.62", kapitalertragsteuer: "1.08", solidaritaetszuschlag: "0.06" },
+    ],
+  ];
+  await db.insert(transactionSources).values(
+    WITHHELD_SOURCES.map(([key, taxComponents]) => {
+      const id = demoId(SEED_EMAIL, "transaction", key);
+      const row = txRows.find((r) => r.id === id)!;
+      return {
+        id: demoId(SEED_EMAIL, "transaction-source", key),
+        transactionId: id,
+        sourceType: "pdf" as const,
+        externalId: `demo:${key}`,
+        tax: row.tax,
+        perShare: row.perShare,
+        shares: row.shares,
+        taxComponents,
+      };
+    }),
+  );
+
+  await seedDraftImport(db, user.id, trPortfolio.id, vwcePlan[0]!, vwcePlan[1]!);
 
   // --- Last prices (drives live valuation without hitting a market-data provider —
   // see MARKET_DATA_TTL_MS in the orchestrator env) + previous close for day-change. ---
@@ -2008,6 +2609,10 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     { instrumentId: msft.id, price: "412.30", previousClose: "408.60", currency: "USD", asOf },
     { instrumentId: xau.id, price: "1520000", previousClose: "1510000", currency: "IDR", asOf },
     { instrumentId: rdSaham.id, price: "1850", previousClose: "1842", currency: "IDR", asOf },
+    ...basket.map((inst) => {
+      const [, , price, previousClose] = US_BASKET.find(([symbol]) => symbol === inst.symbol)!;
+      return { instrumentId: inst.id, price, previousClose, currency: "USD", asOf };
+    }),
   ]);
 
   // --- FX rates — daily history 2020-today for every currency pair the
@@ -2120,11 +2725,12 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
   //
   // One scale for all three columns: `netWorth` = V; `marketValue` and `effectiveFlow` =
   // V and F times the securities sleeve's share of today's net worth. In this dataset that
-  // share is exactly 1 for every outside-boundary portfolio (net worth is the securities)
-  // and 0 for the cash-only Tagesgeld (cash inside its boundary, no securities), so TWR,
-  // which reads only the sleeve, ignores the Tagesgeld as the daily job does; no demo
-  // portfolio has a fractional share. TWR's 1 + r_t = (V_t − flow_t) / V_{t−1} then
-  // recovers r_t exactly. Today's flow (none in this dataset) lands on today's row.
+  // share is exactly 1 for every outside-boundary portfolio without a loan (net worth is the
+  // securities), a little above 1 for the gold depot (its open purchase plan is a liability
+  // net worth subtracts), and 0 for the cash-only Tagesgeld (cash inside its boundary, no
+  // securities), so TWR, which reads only the sleeve, ignores the Tagesgeld as the daily job
+  // does. Scaling V and F by the same share keeps TWR's 1 + r_t = (V_t − flow_t) / V_{t−1}
+  // recovering r_t exactly. Today's flow (none in this dataset) lands on today's row.
   //
   // A modelling choice, not the daily job's bookkeeping: outside the boundary a sell,
   // dividend or coupon is money leaving to the investor, so here it leaves the sleeve
@@ -2163,6 +2769,8 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     { portfolio: goldPortfolio, noise: 0.008, seed: 30_000 },
     { portfolio: mfPortfolio, noise: 0.004, seed: 40_000 },
     { portfolio: cashPortfolio, noise: 0, seed: 0 },
+    { portfolio: ibkrPortfolio, noise: 0.005, seed: 50_000 },
+    { portfolio: kidPortfolio, noise: 0.004, seed: 60_000 },
   ];
   const ownLoading = Math.sqrt(1 - MARKET_LOADING ** 2);
   // Chunk the inserts — PGlite/postgres both handle a few thousand rows fine in one

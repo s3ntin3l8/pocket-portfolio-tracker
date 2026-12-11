@@ -1,94 +1,60 @@
-import { Card } from "@/components/ui/card";
-import { PageRail, PageWithRail } from "@/components/page-with-rail";
+import { getTranslations } from "next-intl/server";
+import { ReportFrame } from "@/components/reports/frame/report-frame";
+import { SettingsColumns } from "@/components/settings-frame/settings-frame";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
-export default function Loading() {
+/** A box's shape while it loads: a label, a figure and `rows` lines. */
+function BoxSkeleton({
+  rows,
+  side = false,
+  className,
+}: {
+  rows: number;
+  side?: boolean;
+  className?: string;
+}) {
   return (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <div className="space-y-1">
-          <Skeleton className="h-7 w-1/3" />
-          <Skeleton className="h-4 w-2/3" />
-        </div>
-        <Skeleton className="h-9 w-40 rounded-md" />
-      </div>
-      <div className="flex items-center gap-2">
-        <Skeleton className="size-5 rounded" />
-        <Skeleton className="h-6 w-1/3" />
-      </div>
-      <PageWithRail>
-        <div className="space-y-4">
-          <Card>
-            <div className="space-y-3 p-6">
-              <Skeleton className="h-5 w-1/2" />
-              <Skeleton className="h-24 w-full" />
-              <Skeleton className="h-3 w-3/4" />
-            </div>
-          </Card>
-          <Card>
-            <div className="space-y-3 p-6">
-              <Skeleton className="h-5 w-1/2" />
-              <Skeleton className="h-40 w-full" />
-            </div>
-          </Card>
-          <Card>
-            <div className="space-y-3 p-6">
-              <Skeleton className="h-5 w-1/2" />
-              <Skeleton className="h-32 w-full" />
-            </div>
-          </Card>
-        </div>
-        <Card>
-          <div className="space-y-4 p-6">
-            <div className="space-y-2">
-              <Skeleton className="h-5 w-2/3" />
-              <Skeleton className="h-3 w-3/4" />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Skeleton className="h-16 rounded-md" />
-              <Skeleton className="h-16 rounded-md" />
-              <Skeleton className="h-16 rounded-md" />
-              <Skeleton className="h-16 rounded-md" />
-            </div>
-            <div className="space-y-2">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="flex gap-3">
-                  <Skeleton className="h-4 w-1/3" />
-                  <Skeleton className="h-4 w-1/4 ml-auto" />
-                </div>
-              ))}
-            </div>
-          </div>
-        </Card>
-        <PageRail className="space-y-2.5 sm:space-y-4">
-          <Card>
-            <div className="space-y-3 p-6">
-              <Skeleton className="h-3 w-2/3" />
-              <Skeleton className="h-10 w-3/4" />
-              <Skeleton className="h-3 w-1/2" />
-            </div>
-          </Card>
-          <Card>
-            <div className="space-y-2 p-6">
-              <Skeleton className="h-3 w-2/3" />
-              <Skeleton className="h-7 w-1/2" />
-            </div>
-          </Card>
-          <Card>
-            <div className="space-y-2 p-6">
-              <Skeleton className="h-3 w-2/3" />
-              <Skeleton className="h-7 w-1/2" />
-            </div>
-          </Card>
-          <Card>
-            <div className="space-y-2 p-6">
-              <Skeleton className="h-3 w-2/3" />
-              <Skeleton className="h-7 w-1/2" />
-            </div>
-          </Card>
-        </PageRail>
-      </PageWithRail>
-      <Skeleton className="h-3 w-3/4" />
+    <div
+      className={cn(
+        "grid content-start gap-3 rounded-box p-3.5 tab:p-[1.125rem]",
+        side ? "shadow-[inset_0_0_0_1px_var(--line)]" : "bg-card",
+        className,
+      )}
+    >
+      <Skeleton className="h-4 w-1/2" />
+      <Skeleton className="h-10 w-2/3" />
+      {Array.from({ length: rows }).map((_, i) => (
+        <Skeleton key={i} className="h-8 w-full" />
+      ))}
     </div>
+  );
+}
+
+/** The Tax report's shape while it loads: the lead box and tier 2 beside the side column. */
+export default async function Loading() {
+  const t = await getTranslations("Tax");
+  return (
+    <ReportFrame title={t("title")} controls={<Skeleton className="h-hit w-24 rounded-pill" />}>
+      <SettingsColumns
+        sideTwoUp
+        main={
+          <>
+            <BoxSkeleton rows={5} />
+            <Skeleton className="mt-3 h-5 w-64" />
+            <div className="grid gap-3 tab:grid-cols-2">
+              <BoxSkeleton rows={3} />
+              <BoxSkeleton rows={3} />
+            </div>
+          </>
+        }
+        side={
+          <>
+            <BoxSkeleton rows={3} side />
+            <BoxSkeleton rows={1} side />
+          </>
+        }
+      />
+    </ReportFrame>
   );
 }

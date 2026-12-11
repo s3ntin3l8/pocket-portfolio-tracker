@@ -1,5 +1,7 @@
 "use client";
 
+import { TEXT_HIT_AREA } from "@/lib/a11y";
+import { cn } from "@/lib/utils";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
@@ -11,6 +13,7 @@ import type { ApiClient, TrConnection } from "@portfolio/api-client";
 import { Button } from "@/components/ui/button";
 import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
 import { ConnectedCompactRow } from "@/components/broker/connected-compact-row";
+import { BrokerDisconnectDialog } from "@/components/broker/disconnect-dialog";
 import { ReconcileSummary } from "@/components/broker/reconcile-summary";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -74,7 +77,6 @@ export function TrConnectFlow({
   compact?: boolean;
 }) {
   const t = useTranslations("TradeRepublic");
-  const tB = useTranslations("BrokerConnection");
   const [phase, setPhase] = useState<Phase>(phaseFor(initial.status, initial.pairingMethod));
   const [authenticator, setAuthenticator] = useState(initial.pairingMethod === "authenticator");
   const [code, setCode] = useState("");
@@ -308,18 +310,18 @@ export function TrConnectFlow({
 
       {phase === "form" && (
         <form onSubmit={connect} className="space-y-4">
-          {expired && <p className="text-sm text-muted-foreground">{t("expiredHint")}</p>}
+          {expired && <p className="text-body-sm text-muted-foreground">{t("expiredHint")}</p>}
           {renewable && (
-            <div className="space-y-2 rounded-md border p-3">
+            <div className="space-y-2 rounded-tile p-3 shadow-[inset_0_0_0_1px_var(--line-strong)]">
               {initial.status === "error" && initial.lastError && (
-                <p className="text-xs text-muted-foreground">{initial.lastError}</p>
+                <p className="text-body-sm text-muted-foreground">{initial.lastError}</p>
               )}
-              <p className="text-sm text-muted-foreground">{t("renewHint")}</p>
+              <p className="text-body-sm text-muted-foreground">{t("renewHint")}</p>
               <Button type="button" onClick={renew} disabled={busy}>
                 {busy ? <Spinner size="sm" /> : <RefreshCw className="size-4" />}
                 {t("renew")}
               </Button>
-              <p className="text-xs text-muted-foreground">{t("useOtherCredentials")}</p>
+              <p className="text-body-sm text-muted-foreground">{t("useOtherCredentials")}</p>
             </div>
           )}
           <div className="space-y-1.5">
@@ -344,7 +346,10 @@ export function TrConnectFlow({
           </div>
           <button
             type="button"
-            className="text-xs text-muted-foreground underline"
+            className={cn(
+              TEXT_HIT_AREA,
+              "text-body-sm text-muted-foreground underline pointer-coarse:inline-flex pointer-coarse:min-h-hit pointer-coarse:items-center",
+            )}
             onClick={() => setShowAdvanced((v) => !v)}
           >
             {t("advanced")}
@@ -353,7 +358,7 @@ export function TrConnectFlow({
             <div className="space-y-1.5">
               <Label htmlFor="tr-waf">{t("wafToken")}</Label>
               <Input id="tr-waf" value={wafToken} onChange={(e) => setWafToken(e.target.value)} />
-              <p className="text-xs text-muted-foreground">{t("wafTokenHint")}</p>
+              <p className="text-body-sm text-muted-foreground">{t("wafTokenHint")}</p>
             </div>
           )}
 
@@ -368,11 +373,11 @@ export function TrConnectFlow({
 
       {phase === "code" && (
         <form onSubmit={submitCode} className="space-y-4">
-          <div className="flex items-start gap-3 rounded-md border bg-muted/40 px-3 py-3">
+          <div className="flex items-start gap-3 rounded-tile bg-muted px-3 py-3">
             <KeyRound className="size-5 shrink-0 text-muted-foreground" />
             <div className="space-y-1">
-              <p className="text-sm font-medium">{t("codeTitle")}</p>
-              <p className="text-sm text-muted-foreground">{t("codeHint")}</p>
+              <p className="text-body-sm font-medium">{t("codeTitle")}</p>
+              <p className="text-body-sm text-muted-foreground">{t("codeHint")}</p>
             </div>
           </div>
           <div className="space-y-1.5">
@@ -399,14 +404,14 @@ export function TrConnectFlow({
 
       {phase === "awaiting" && (
         <div className="space-y-4">
-          <div className="flex items-start gap-3 rounded-md border bg-muted/40 px-3 py-3">
+          <div className="flex items-start gap-3 rounded-tile bg-muted px-3 py-3">
             <Smartphone className="size-5 shrink-0 text-muted-foreground" />
             <div className="space-y-1">
-              <p className="text-sm font-medium">{t("approveTitle")}</p>
-              <p className="text-sm text-muted-foreground">{t("approveHint")}</p>
+              <p className="text-body-sm font-medium">{t("approveTitle")}</p>
+              <p className="text-body-sm text-muted-foreground">{t("approveHint")}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <div className="flex items-center gap-2 text-body-sm text-muted-foreground">
             <Spinner size="sm" />
             {t("approveWaiting")}
           </div>
@@ -439,31 +444,23 @@ export function TrConnectFlow({
               {
                 key: "disconnect",
                 label: t("disconnect"),
-                destructive: true,
+                icon: Unplug,
+                separated: true,
                 onSelect: () => setConfirmingDisconnect(true),
               },
             ]}
             details={
               <>
-                <p className="text-xs text-muted-foreground">{t("connectedHint")}</p>
+                <p className="text-body-sm text-muted-foreground">{t("connectedHint")}</p>
                 <ReconcileSummary recon={initial.lastReconciliation} namespace="TradeRepublic" />
-                <div className="space-y-1 rounded-md border px-3 py-3">
-                  <p className="text-sm font-medium">{t("scope.title")}</p>
-                  <p className="text-xs text-muted-foreground">
+                <div className="space-y-1 rounded-tile px-3 py-3 shadow-[inset_0_0_0_1px_var(--line-strong)]">
+                  <p className="text-body-sm font-medium">{t("scope.title")}</p>
+                  <p className="text-body-sm text-muted-foreground">
                     {cashCounted ? t("scope.cashInside") : t("scope.cashOutside")}
                   </p>
                 </div>
               </>
             }
-          />
-          <ConfirmActionDialog
-            open={confirmingDisconnect}
-            onOpenChange={setConfirmingDisconnect}
-            title={tB("disconnectTitle", { broker: "Trade Republic" })}
-            description={tB("disconnectBody")}
-            confirmLabel={t("disconnect")}
-            busy={busy}
-            onConfirm={disconnect}
           />
           <ConfirmActionDialog
             open={confirmingReimport}
@@ -477,15 +474,27 @@ export function TrConnectFlow({
         </>
       )}
 
+      {/* One confirm for both connected layouts: the ⋯ menu row and the full body's button. */}
+      {phase === "connected" && (
+        <BrokerDisconnectDialog
+          broker="Trade Republic"
+          confirmLabel={t("disconnect")}
+          open={confirmingDisconnect}
+          onOpenChange={setConfirmingDisconnect}
+          busy={busy}
+          onConfirm={disconnect}
+        />
+      )}
+
       {phase === "connected" && !(compact && initial.status === "connected") && (
         <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">{t("connectedHint")}</p>
+          <p className="text-body-sm text-muted-foreground">{t("connectedHint")}</p>
 
           <ReconcileSummary recon={initial.lastReconciliation} namespace="TradeRepublic" />
 
-          <div className="space-y-1 rounded-md border px-3 py-3">
-            <p className="text-sm font-medium">{t("scope.title")}</p>
-            <p className="text-xs text-muted-foreground">
+          <div className="space-y-1 rounded-tile px-3 py-3 shadow-[inset_0_0_0_1px_var(--line-strong)]">
+            <p className="text-body-sm font-medium">{t("scope.title")}</p>
+            <p className="text-body-sm text-muted-foreground">
               {cashCounted ? t("scope.cashInside") : t("scope.cashOutside")}
             </p>
           </div>
@@ -495,7 +504,7 @@ export function TrConnectFlow({
               {busy ? <Spinner size="sm" /> : <RefreshCw className="size-4" />}
               {t("syncNow")}
             </Button>
-            <Button variant="outline" onClick={disconnect} disabled={busy}>
+            <Button variant="outline" onClick={() => setConfirmingDisconnect(true)} disabled={busy}>
               <Unplug className="size-4" />
               {t("disconnect")}
             </Button>
@@ -505,11 +514,11 @@ export function TrConnectFlow({
               transactions from stored PDFs without wiping any data. */}
           <div className="border-t pt-3">
             {reprocessDone ? (
-              <p className="text-xs text-muted-foreground">{t("reprocess.done")}</p>
+              <p className="text-body-sm text-muted-foreground">{t("reprocess.done")}</p>
             ) : (
               <button
                 type="button"
-                className="text-xs text-muted-foreground underline"
+                className={cn(TEXT_HIT_AREA, "text-body-sm text-muted-foreground underline")}
                 onClick={reprocess}
                 disabled={busy}
               >
@@ -522,7 +531,7 @@ export function TrConnectFlow({
               the whole timeline fresh. Destructive, so it asks for confirmation. */}
           <div className="border-t pt-3">
             {confirmingReimport ? (
-              <div className="flex flex-wrap items-center gap-2 text-sm">
+              <div className="flex flex-wrap items-center gap-2 text-body-sm">
                 <span className="text-muted-foreground">{t("reimport.warning")}</span>
                 <Button variant="destructive" size="sm" onClick={reimport} disabled={busy}>
                   {busy && <Spinner size="xs" />}
@@ -540,7 +549,7 @@ export function TrConnectFlow({
             ) : (
               <button
                 type="button"
-                className="text-xs text-muted-foreground underline"
+                className={cn(TEXT_HIT_AREA, "text-body-sm text-muted-foreground underline")}
                 onClick={() => setConfirmingReimport(true)}
               >
                 {t("reimport.action")}

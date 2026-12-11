@@ -12,8 +12,29 @@ vi.mock("@/components/assistant/assistant-provider", () => ({
     close: () => {},
   }),
 }));
-// The forms are heavy and irrelevant here.
-vi.mock("@/components/add-transaction", () => ({ AddTransaction: () => <div>tx-form</div> }));
+// The forms are heavy and irrelevant here: the stand-in renders the form's hand-off link
+// exactly when NewEntryTabs hands it one (the link itself is the form's, tested there).
+vi.mock("@/components/add-transaction", () => ({
+  AddTransaction: ({
+    portfolioId,
+    portfolios,
+    onAssistantHandOff,
+  }: {
+    portfolioId: string;
+    portfolios: { id: string; name: string }[];
+    onAssistantHandOff?: (p: { id: string; name: string }) => void;
+  }) =>
+    onAssistantHandOff ? (
+      <button
+        type="button"
+        onClick={() => onAssistantHandOff(portfolios.find((p) => p.id === portfolioId)!)}
+      >
+        {messages.ByHand.assistantLink}
+      </button>
+    ) : (
+      <div>tx-form</div>
+    ),
+}));
 vi.mock("@/components/record-corporate-action", () => ({
   RecordCorporateAction: () => <div>ca-form</div>,
 }));
@@ -39,7 +60,7 @@ function renderTabs(props: Partial<React.ComponentProps<typeof NewEntryTabs>> = 
   );
 }
 
-const label = messages.Assistant.handOff;
+const label = messages.ByHand.assistantLink;
 
 describe("NewEntryTabs hand-off button", () => {
   beforeEach(() => {

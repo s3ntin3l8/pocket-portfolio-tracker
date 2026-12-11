@@ -2,6 +2,7 @@ import { cache } from "react";
 
 // Barrel re-exports
 export * from "./server-api/account-holders";
+export * from "./server-api/accounts";
 export * from "./server-api/admin";
 export * from "./server-api/connections";
 export * from "./server-api/documents";
@@ -33,7 +34,6 @@ export {
   type TaxDisposalRow,
   type TaxDividendRow,
   type TaxCurrencyTotal,
-  type TaxYearRow,
   type TaxYearDetail,
   type TaxSummaryHolderWithCarryForward,
   type HolderTransactionsOptions,
@@ -68,12 +68,12 @@ import {
 } from "./server-api/_shared";
 
 /** Summary for the Activity nav badge in the app layout: how many anomalies need review and
- *  whether any is error-severity (red vs. gold dot). Same scope as the Activity page — the
+ *  (one ink badge whatever the severity). Same scope as the Activity page — the
  *  selected portfolio, the selected holder's portfolios, or the aggregate. Backed by the
  *  scope's `cache()`d loaders, so it costs one API call per request that the page itself then
  *  reuses — nothing is cached across requests. A failed fetch yields no badge rather than a
- *  misleading zero-with-error. */
-export const loadAnomalyBadge = cache(async (): Promise<{ count: number; hasError: boolean }> => {
+ *  misleading zero. */
+export const loadAnomalyBadge = cache(async (): Promise<{ count: number }> => {
   const scope = await getScopeSelection();
   // A holder scope only counts for a holder that owns ≥2 portfolios (the switcher's rule) —
   // below that the page renders the aggregate, so the badge has to count the aggregate too.
@@ -82,8 +82,7 @@ export const loadAnomalyBadge = cache(async (): Promise<{ count: number; hasErro
   const effectiveScope =
     scope.kind === "holder" ? await resolveEffectiveScope(await listPortfoliosCached()) : scope;
   const anomalies = await loadScopeAnomalies(effectiveScope);
-  if (!anomalies) return { count: 0, hasError: false };
-  return { count: anomalies.length, hasError: anomalies.some((a) => a.severity === "error") };
+  return { count: anomalies?.length ?? 0 };
 });
 
 export type ContributionsView =

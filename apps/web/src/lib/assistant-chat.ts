@@ -3,6 +3,7 @@ import type {
   AssistantAttachment,
   AssistantChatRequestMessage,
   AssistantEvent,
+  AssistantStoredDraft,
 } from "@portfolio/api-client";
 import { formatScopeParam, parseCookieScope, parseScopeParam } from "@/lib/portfolio-selection";
 
@@ -41,6 +42,46 @@ export interface ChatTurn {
   pending?: boolean;
   /** True when the user stopped the answer (it keeps whatever had arrived). */
   stopped?: boolean;
+  /**
+   * Draft imports this answer proposed (`propose_transactions`), one card each, in call order:
+   * from the live `tool_result` events, or as the stored conversation replays them (with the
+   * import's current status, or `deleted`). Server-built, never from the model's text.
+   */
+  drafts?: AssistantStoredDraft[];
+}
+
+/** Add or replace (same import) a draft card on a turn: one card per import. */
+export function withDraft(
+  drafts: AssistantStoredDraft[] | undefined,
+  draft: AssistantStoredDraft,
+): AssistantStoredDraft[] {
+  const list = drafts ?? [];
+  const at = list.findIndex((d) => d.importId === draft.importId);
+  if (at === -1) return [...list, draft];
+  return list.map((d, i) => (i === at ? draft : d));
+}
+
+/** Every card of one import, moved to where the stored import now stands. */
+export function withImportStatus(
+  turns: ChatTurn[],
+  importId: string,
+  status: "draft" | "confirmed" | "discarded" | "deleted",
+): ChatTurn[] {
+  const move = (d: AssistantStoredDraft): AssistantStoredDraft => {
+    if (d.importId !== importId) return d;
+    if (status === "deleted") return { importId, status };
+    // A card already without its summary (the import was gone) stays that way.
+    return d.status === "deleted" ? d : { ...d, status };
+  };
+  return turns.map((t) => (t.drafts ? { ...t, drafts: t.drafts.map(move) } : t));
+}
+
+/** A stored message's drafts, one per import (the first wins its position, the last its data). */
+export function storedDrafts(
+  drafts: AssistantStoredDraft[] | undefined,
+): AssistantStoredDraft[] | undefined {
+  if (!drafts?.length) return undefined;
+  return drafts.reduce<AssistantStoredDraft[]>((list, d) => withDraft(list, d), []);
 }
 
 /** The `📎 name` lines the API stores after a turn's text instead of the file (docs/assistant.md). */
@@ -113,6 +154,7 @@ export function applyEvent(turn: ChatTurn, event: AssistantEvent): ChatTurn {
         steps: turn.steps.map((s) =>
           s.id === event.id ? { ...s, status: event.ok ? "done" : "failed" } : s,
         ),
+        ...(event.ok && event.draft ? { drafts: withDraft(turn.drafts, event.draft) } : {}),
       };
     case "error":
       return { ...turn, error: errorKey(event.error) };

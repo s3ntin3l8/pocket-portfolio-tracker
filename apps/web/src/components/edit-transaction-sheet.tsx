@@ -4,7 +4,6 @@ import { useTranslations } from "next-intl";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { AddTransactionForm, type AddTransactionInitial } from "@/components/add-transaction-form";
 import { useApiClient } from "@/lib/api";
-import { useMediaQuery } from "@/lib/use-media-query";
 import { useRouter } from "@/i18n/navigation";
 import type { TxRow } from "@/components/transactions-table";
 
@@ -51,14 +50,7 @@ function toInitial(tx: TxRow): AddTransactionInitial {
  * full-screen page on mobile, a centered size="lg" (880px) card at md:+ — replacing a
  * useMediaQuery("(min-width: 860px)") branch between a hand-rolled desktop Dialog and a
  * bottom Sheet.
- *
- * `AddTransactionForm` itself still takes an `isDesktop` prop (its own two-column
- * layout + Summary rail vs. mobile's single column is a genuinely different internal
- * layout, not overlay chrome, and out of scope here) — but it's now read reactively off
- * the same media query and passed to the ONE mounted `AddTransactionForm` instance,
- * instead of picking which of two separate component trees to mount. Resizing across
- * the breakpoint now just re-renders its layout; before, it would unmount the whole
- * form (and every typed field) along with the outer chrome.
+
  */
 export function EditTransactionSheet({
   tx,
@@ -74,7 +66,6 @@ export function EditTransactionSheet({
   const api = useApiClient();
   const router = useRouter();
   const tm = useTranslations("Manage.tx");
-  const isDesktop = useMediaQuery("(min-width: 860px)");
 
   const handleSuccess = () => {
     onOpenChange(false);
@@ -84,7 +75,7 @@ export function EditTransactionSheet({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {/* footer={true}: AddTransactionForm's own SubmitButton self-portals via
+      {/* footer={true}: AddTransactionForm's own submit button self-portals via
           useSheetFooter() — this just wires up the slot, no static content of its own
           (no separate Cancel button; the header's close X/back-chevron already covers
           that, matching the old desktop chrome). */}
@@ -100,7 +91,6 @@ export function EditTransactionSheet({
               transactionId={tx.id}
               initial={toInitial(tx)}
               stickyFooter
-              isDesktop={isDesktop}
               onSuccess={handleSuccess}
             />
           )}

@@ -3,8 +3,6 @@
 import { useState } from "react";
 import { MoreHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { toast } from "sonner";
-import { apiErrorCode } from "@portfolio/api-client";
 import { useRouter } from "@/i18n/navigation";
 import { useApiClient } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -14,8 +12,14 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { showSaveToast } from "@/components/ui/save-toast";
+import { goldErrorMessage } from "./gold-errors";
 
-/** Per-installment ⋯ menu: skip an unpaid installment, or restore a skipped one. */
+/**
+ * Per-installment ⋯ menu: skip an unpaid installment, or restore a skipped one. A skip ends with
+ * the shared save toast "Installment skipped" and its Undo (which restores it); a restore with
+ * "Installment restored".
+ */
 export function GoldInstallmentMenu({
   portfolioId,
   loanId,
@@ -28,21 +32,31 @@ export function GoldInstallmentMenu({
   skipped: boolean;
 }) {
   const t = useTranslations("GoldReport");
-  const tA = useTranslations("A11y");
+  const tToast = useTranslations("SaveToast");
   const router = useRouter();
   const api = useApiClient();
   const [busy, setBusy] = useState(false);
 
-  async function toggle() {
+  async function run(skip: boolean) {
     setBusy(true);
     try {
-      if (skipped) await api.unskipInstallment(portfolioId, loanId, n);
-      else await api.skipInstallment(portfolioId, loanId, n);
-      toast.success(skipped ? t("unskipped") : t("skipped"));
+      if (skip) await api.skipInstallment(portfolioId, loanId, n);
+      else await api.unskipInstallment(portfolioId, loanId, n);
       router.refresh();
+      showSaveToast(
+        skip
+          ? {
+              message: t("skipped"),
+              action: { label: tToast("undo"), onAction: () => void run(false) },
+            }
+          : { message: t("unskipped") },
+      );
     } catch (err) {
-      const code = apiErrorCode(err);
-      toast.error(code && t.has(`errors.${code}`) ? t(`errors.${code}`) : t("errors.generic"));
+      showSaveToast({
+        message: goldErrorMessage(err, t),
+        tone: "failure",
+        action: { label: tToast("retry"), onAction: () => void run(skip) },
+      });
     } finally {
       setBusy(false);
     }
@@ -51,12 +65,17 @@ export function GoldInstallmentMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="icon" variant="ghost" aria-label={tA("moreOptions")} disabled={busy}>
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label={t("installmentActions", { n })}
+          disabled={busy}
+        >
           <MoreHorizontal className="size-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onSelect={() => void toggle()}>
+        <DropdownMenuItem onSelect={() => void run(!skipped)}>
           {skipped ? t("unskipAction") : t("skipAction")}
         </DropdownMenuItem>
       </DropdownMenuContent>

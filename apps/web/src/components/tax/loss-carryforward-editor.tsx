@@ -1,28 +1,34 @@
 "use client";
 
 import { useState, useEffect, useId, useRef } from "react";
+import { TaxBox } from "./tax-table";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { BookOpen } from "lucide-react";
-import { toast } from "sonner";
+import { dismissSaveToast, showSaveToast } from "@/components/ui/save-toast";
 import { useApiClient } from "@/lib/api";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { ErrorBanner } from "@/components/ui/error-banner";
+import { cn } from "@/lib/utils";
 
 type LoadStatus = "loading" | "loaded" | "error";
 
 export function LossCarryforwardEditor({
   holderId,
   currentYear,
+  tone,
+  className,
 }: {
   holderId: string;
   currentYear: number;
+  /** `side`: the quiet secondary box (the report's side column). */
+  tone?: "main" | "side";
+  className?: string;
 }) {
   const t = useTranslations("Tax");
+  const tToast = useTranslations("SaveToast");
   const tError = useTranslations("Error");
   const tDataState = useTranslations("DataState");
   const api = useApiClient();
@@ -51,6 +57,15 @@ export function LossCarryforwardEditor({
   // changing the number the user typed.
   const [negativeIgnored, setNegativeIgnored] = useState({ stock: false, general: false });
   const clearedKeyRef = useRef<string | null>(null);
+  // What the server holds for the year on screen (as loaded, then as last saved): Undo writes
+  // it back.
+  const savedRef = useRef<{ year: number; stock: string; general: string } | null>(null);
+  // The year on screen now: Undo runs from a toast created on an earlier render, when another
+  // year may have been on screen.
+  const yearRef = useRef(year);
+  useEffect(() => {
+    yearRef.current = year;
+  }, [year]);
 
   useEffect(() => {
     let cancelled = false;
@@ -78,6 +93,11 @@ export function LossCarryforwardEditor({
         const generalEntry = res.entries.find((e) => e.pot === "general");
         setStock(stockEntry?.amount ?? "0");
         setGeneral(generalEntry?.amount ?? "0");
+        savedRef.current = {
+          year,
+          stock: stockEntry?.amount ?? "",
+          general: generalEntry?.amount ?? "",
+        };
         setLoad((prev) =>
           prev.key === key && prev.status === "loaded" ? prev : { key, status: "loaded" },
         );
@@ -95,35 +115,73 @@ export function LossCarryforwardEditor({
     };
   }, [api, holderId, year, loadKey]);
 
+  /** The entries the API stores for these amounts: an emptied field means "no carry-forward for
+   *  this pot" (the API replaces the whole set for the year, so leaving it out clears it). */
+  const entriesOf = (amounts: { stock: string; general: string }) =>
+    (
+      [
+        { pot: "stock", amount: amounts.stock },
+        { pot: "general", amount: amounts.general },
+      ] as { pot: "stock" | "general"; amount: string }[]
+    ).filter((e) => e.amount.trim() !== "");
+
   const handleSave = async () => {
     // Only ever save what the user saw loaded: while the load is in flight, or after
     // it failed, the amounts on screen are unknown.
     if (status !== "loaded") return;
     setSaving(true);
+    const before = savedRef.current?.year === year ? savedRef.current : null;
+    const attempted = { year, stock, general };
     try {
-      // The amounts go out exactly as they are on screen — no `|| "0"` fallback,
-      // which would silently write a zero over a real carry-forward. An emptied
-      // field means "no carry-forward for this pot"; the API replaces the whole set
-      // for the year, so leaving that pot out clears it.
-      const allEntries: { pot: "stock" | "general"; amount: string }[] = [
-        { pot: "stock", amount: stock },
-        { pot: "general", amount: general },
-      ];
-      const entries = allEntries.filter((e) => e.amount.trim() !== "");
-      await api.setLossCarryforward(holderId, {
-        taxYear: year,
-        entries,
+      // The amounts go out exactly as they are on screen — no `|| "0"` fallback, which would
+      // silently write a zero over a real carry-forward.
+      await api.setLossCarryforward(holderId, { taxYear: year, entries: entriesOf(attempted) });
+      savedRef.current = attempted;
+      showSaveToast({
+        message: t("lossCarryforward.success"),
+        action: before
+          ? { label: tToast("undo"), onAction: () => void undo(before, attempted) }
+          : undefined,
       });
-      toast.success(t("lossCarryforward.success"));
       // Refresh server-rendered tax figures (estimated tax, allowance usage, harvest
       // suggestions) that depend on carry-forward data. A single post-save refresh is
       // safe — the mount-path fetch already populated local state, so there's no
       // re-render cascade.
       router.refresh();
     } catch {
-      toast.error(t("lossCarryforward.error"));
+      showSaveToast({
+        message: tToast("failed"),
+        tone: "failure",
+        action: { label: tToast("retry"), onAction: () => void handleSave() },
+      });
     } finally {
       setSaving(false);
+    }
+  };
+
+  /** Undo: write the amounts the year held before the save back, and show them. */
+  const undo = async (
+    before: { year: number; stock: string; general: string },
+    after: { year: number; stock: string; general: string },
+  ) => {
+    try {
+      await api.setLossCarryforward(holderId, {
+        taxYear: before.year,
+        entries: entriesOf(before),
+      });
+      savedRef.current = before;
+      if (before.year === yearRef.current) {
+        setStock(before.stock === "" ? "0" : before.stock);
+        setGeneral(before.general === "" ? "0" : before.general);
+      }
+      dismissSaveToast();
+      router.refresh();
+    } catch {
+      showSaveToast({
+        message: tToast("failed"),
+        tone: "failure",
+        action: { label: tToast("retry"), onAction: () => void undo(before, after) },
+      });
     }
   };
 
@@ -146,38 +204,70 @@ export function LossCarryforwardEditor({
     else setGeneral(sanitized);
   };
 
+  const field = (pot: "stock" | "general", value: string, label: string, hint: string) => (
+    <div className="grid content-start gap-1.5">
+      <Label htmlFor={`lcf-${uid}-${pot}`} className="min-h-5 @min-[26rem]:min-h-10">
+        {label}
+      </Label>
+      <span className="relative flex">
+        <Input
+          id={`lcf-${uid}-${pot}`}
+          type="text"
+          inputMode="decimal"
+          value={value}
+          readOnly={status !== "loaded"}
+          aria-busy={status === "loading"}
+          onChange={(e) => handleAmountChange(pot, e.target.value)}
+          className="pr-14"
+        />
+        <span
+          aria-hidden
+          className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-body-sm text-muted-foreground"
+        >
+          EUR
+        </span>
+      </span>
+      <p className="text-body-sm text-muted-foreground">
+        {status === "loading" ? t("lossCarryforward.loading") : hint}
+      </p>
+      {negativeIgnored[pot] && (
+        <p role="status" className="text-body-sm text-muted-foreground">
+          {t("lossCarryforward.negativeIgnored")}
+        </p>
+      )}
+    </div>
+  );
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base flex items-center gap-2">
-          <BookOpen className="size-4" />
-          {t("lossCarryforward.title")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <p className="text-xs text-muted-foreground">{t("lossCarryforward.description")}</p>
+    <TaxBox title={t("lossCarryforward.title")} className={cn("@container", className)} tone={tone}>
+      <p className="-mt-1.5 text-body-sm text-muted-foreground">
+        {t("lossCarryforward.description")}
+      </p>
 
-        {status === "error" && (
-          <div className="space-y-2">
-            <ErrorBanner>
-              <span className="flex flex-col gap-0.5">
-                <span className="font-medium">{tError("title")}</span>
-                <span>{t("lossCarryforward.loadError")}</span>
-              </span>
-            </ErrorBanner>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setReloadToken((n) => n + 1)}
-              disabled={saving}
-            >
-              {tDataState("retry")}
-            </Button>
-          </div>
-        )}
+      {status === "error" && (
+        <div className="grid justify-items-start gap-2">
+          <ErrorBanner>
+            <span className="flex flex-col gap-0.5">
+              <span className="font-medium">{tError("title")}</span>
+              <span>{t("lossCarryforward.loadError")}</span>
+            </span>
+          </ErrorBanner>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setReloadToken((n) => n + 1)}
+            disabled={saving}
+          >
+            {tDataState("retry")}
+          </Button>
+        </div>
+      )}
 
-        <div>
-          <Label htmlFor={`lcf-${uid}-year`}>{t("lossCarryforward.yearLabel")}</Label>
+      <div className="grid grid-cols-1 gap-3 @min-[26rem]:grid-cols-3">
+        <div className="grid content-start gap-1.5">
+          <Label htmlFor={`lcf-${uid}-year`} className="min-h-5 @min-[26rem]:min-h-10">
+            {t("lossCarryforward.yearLabel")}
+          </Label>
           <Select
             id={`lcf-${uid}-year`}
             value={String(year)}
@@ -190,60 +280,20 @@ export function LossCarryforwardEditor({
             ))}
           </Select>
         </div>
+        {field("stock", stock, t("lossCarryforward.stockLabel"), t("lossCarryforward.stockHint"))}
+        {field(
+          "general",
+          general,
+          t("lossCarryforward.generalLabel"),
+          t("lossCarryforward.generalHint"),
+        )}
+      </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <Label htmlFor={`lcf-${uid}-stock`}>{t("lossCarryforward.stockLabel")}</Label>
-            <Input
-              id={`lcf-${uid}-stock`}
-              type="text"
-              inputMode="decimal"
-              value={stock}
-              readOnly={status !== "loaded"}
-              aria-busy={status === "loading"}
-              onChange={(e) => handleAmountChange("stock", e.target.value)}
-            />
-            <p className="mt-1 text-micro text-muted-foreground">
-              {status === "loading"
-                ? t("lossCarryforward.loading")
-                : t("lossCarryforward.stockHint")}
-            </p>
-            {negativeIgnored.stock && (
-              <p role="status" className="text-micro text-muted-foreground">
-                {t("lossCarryforward.negativeIgnored")}
-              </p>
-            )}
-          </div>
-          <div>
-            <Label htmlFor={`lcf-${uid}-general`}>{t("lossCarryforward.generalLabel")}</Label>
-            <Input
-              id={`lcf-${uid}-general`}
-              type="text"
-              inputMode="decimal"
-              value={general}
-              readOnly={status !== "loaded"}
-              aria-busy={status === "loading"}
-              onChange={(e) => handleAmountChange("general", e.target.value)}
-            />
-            <p className="mt-1 text-micro text-muted-foreground">
-              {status === "loading"
-                ? t("lossCarryforward.loading")
-                : t("lossCarryforward.generalHint")}
-            </p>
-            {negativeIgnored.general && (
-              <p role="status" className="text-micro text-muted-foreground">
-                {t("lossCarryforward.negativeIgnored")}
-              </p>
-            )}
-          </div>
-        </div>
-
-        <div className="flex justify-end">
-          <Button onClick={handleSave} disabled={saving || status !== "loaded"}>
-            {saving ? t("lossCarryforward.saving") : t("lossCarryforward.save")}
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+      <div className="mt-auto flex justify-end">
+        <Button onClick={handleSave} disabled={saving || status !== "loaded"}>
+          {saving ? t("lossCarryforward.saving") : t("lossCarryforward.save")}
+        </Button>
+      </div>
+    </TaxBox>
   );
 }

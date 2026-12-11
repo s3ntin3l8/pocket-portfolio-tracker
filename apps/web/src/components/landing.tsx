@@ -5,12 +5,13 @@ import { PwaRestore } from "@/components/pwa-restore";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { signIn } from "next-auth/react";
-import { AlertCircle, Wallet, Shield, Lock, ArrowRight, Eye, EyeOff } from "lucide-react";
+import { AlertCircle, Shield, Lock, ArrowRight, Eye, EyeOff } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Link } from "@/i18n/navigation";
+import { BrandLogo } from "@/components/onboarding/brand-logo";
 import { useRouter } from "@/i18n/navigation";
 
 // Representative "portfolio glance" amount per demo currency — keeps the figure realistic
@@ -40,7 +41,11 @@ export function Landing({
   authentikAvailable = true,
   devBypass = false,
   needsSetup = false,
+  brandVisual,
 }: {
+  /** The brand panel's visual, rendered by the server page (the static `LandingMap`), so its
+   *  layout code never ships to the client. Shown from the tablet layout up. */
+  brandVisual?: React.ReactNode;
   initialCurrency?: string;
   localAuthAvailable?: boolean;
   /** Whether AUTHENTIK_ISSUER is actually configured — gates the SSO button (and, via
@@ -123,41 +128,47 @@ export function Landing({
   return (
     <main className="flex min-h-dvh flex-col md:flex-row">
       <PwaRestore />
-      {/* Brand / hero panel */}
-      <section className="relative flex flex-col justify-between overflow-hidden bg-[linear-gradient(150deg,#11211a_0%,#12271c_46%,#0e3123_100%)] p-8 text-white md:w-[54%] md:p-12 dark:bg-[linear-gradient(150deg,#0c1a13_0%,#0f2419_46%,#0b2e21_100%)]">
-        {/* ambient glow */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -right-24 -top-24 size-72 rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--primary)_32%,transparent),transparent_70%)]"
-        />
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -bottom-24 -left-24 size-72 rounded-full bg-[radial-gradient(circle,color-mix(in_srgb,var(--mint)_10%,transparent),transparent_70%)]"
-        />
-
-        <div className="relative flex items-center gap-2.5">
-          <span className="flex size-9 items-center justify-center rounded-sm bg-primary">
-            <Wallet className="size-[18px]" strokeWidth={2} />
-          </span>
-          <span className="text-lg font-bold tracking-tight">Pocket</span>
+      {/* Brand / hero panel: always dark and flat (DESIGN.md), the same surface as onboarding's */}
+      <section className="relative flex flex-col justify-between overflow-hidden bg-brand-panel p-8 text-white md:w-[54%] md:p-12">
+        <div className="relative flex items-center">
+          <BrandLogo />
         </div>
 
-        <div className="relative mt-10 space-y-6 md:mt-auto">
-          <div className="space-y-3">
-            <h1 className="whitespace-pre-line text-[clamp(2rem,3.4vw,3.1rem)] font-bold leading-[1.1] tracking-tight">
-              {t("heroHeadline")}
-            </h1>
-            <p className="max-w-md text-white/70">{t("heroSub")}</p>
-          </div>
+        {/* `md:mt-auto` keeps headline and card at the bottom when the map is left out; with the
+            map shown (same condition as below), its `flex-1` takes the free space first and the
+            margin is 0, so the gap under the logo is padding there. */}
+        <div className="relative mt-10 space-y-3 md:mt-auto md:[@media(min-height:48rem)]:pt-10">
+          <h1 className="whitespace-pre-line text-[clamp(2rem,3.4vw,3.1rem)] font-light leading-[1.1] tracking-tight">
+            {t("heroHeadline")}
+          </h1>
+          <p className="max-w-md text-white/70">{t("heroSub")}</p>
+        </div>
 
+        {/* The product as the visual (DESIGN.md "The landing's brand panel"): a static holdings
+            map in the space between the headline and the card, from the tablet layout up and only
+            on a window at least 48rem tall: on a shorter one (a phone held sideways, a small
+            laptop) its minimum height would push the sign-in form further down. */}
+        {brandVisual && (
+          <div
+            data-brand-visual
+            className="relative mt-8 hidden min-h-40 flex-1 md:[@media(min-height:48rem)]:block"
+          >
+            {brandVisual}
+          </div>
+        )}
+
+        <div className="relative mt-6">
           {/* portfolio glance card */}
-          <div className="max-w-md rounded-xl border border-white/15 bg-white/[0.07] p-6 backdrop-blur">
-            <div className="text-sm text-white/60">{t("glanceLabel")}</div>
-            <div className="mt-1 flex items-center gap-3">
-              <span className="font-mono text-3xl font-bold tabular-nums">{demoAmount}</span>
-              <span className="rounded-full bg-mint/20 px-2 py-0.5 text-sm font-semibold text-mint-soft">
-                ▲ {demoGain}
-              </span>
+          <div className="max-w-md rounded-box bg-brand-card p-[1.125rem]">
+            <div className="text-body-sm font-semibold uppercase tracking-label text-white/60">
+              {t("glanceLabel")}
+            </div>
+            <div className="mt-1 tabular text-hero font-light">{demoAmount}</div>
+            {/* The one coloured figure: a signed gain in the dark theme's gain text, with its
+                basis beside it (DESIGN.md "The Basis Rule"). */}
+            <div className="tabular text-body">
+              <span className="font-medium text-mint-soft">+{demoGain}</span>{" "}
+              <span className="text-white/60">{t("glanceBasis")}</span>
             </div>
             <svg
               viewBox="0 0 320 56"
@@ -174,7 +185,7 @@ export function Landing({
                 strokeLinejoin="round"
               />
             </svg>
-            <div className="mt-3 flex flex-wrap items-center gap-1.5 text-sm text-white/60">
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 text-body-sm text-white/60">
               {t("connected")}
               <span className="font-medium text-white/90">Trade Republic · IBKR · DKB</span>
             </div>
@@ -183,16 +194,16 @@ export function Landing({
       </section>
 
       {/* Auth panel */}
-      <section className="flex flex-1 items-center justify-center bg-background p-6 md:p-12">
+      <section className="flex flex-1 items-center justify-center bg-background p-6 md:p-12 dark:bg-muted">
         <div className="w-full max-w-sm space-y-6">
           <div className="space-y-2">
-            <div className="text-micro font-bold uppercase tracking-label text-primary">
+            <div className="text-body-sm font-semibold uppercase tracking-label text-muted-foreground">
               {needsSetup ? t("setupKicker") : t("kicker")}
             </div>
-            <h2 className="text-3xl font-bold tracking-tight">
+            <h2 className="text-display font-light">
               {needsSetup ? t("setupTitle") : t("signInTitle")}
             </h2>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-body text-muted-foreground">
               {needsSetup ? t("setupSub") : t("signInSub")}
             </p>
           </div>
@@ -200,9 +211,9 @@ export function Landing({
           {migrationNotice && (
             <div
               role="status"
-              className="flex items-start gap-2 rounded-md border border-primary/40 bg-primary/10 px-3 py-2 text-sm text-foreground"
+              className="flex items-start gap-2 rounded-tile bg-muted px-3 py-2 text-body-sm text-foreground"
             >
-              <AlertCircle className="mt-0.5 size-4 shrink-0 text-primary" />
+              <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span>{t("migrationNotice")}</span>
             </div>
           )}
@@ -226,7 +237,7 @@ export function Landing({
               )}
 
               {!localAuthAvailable && authentikAvailable && (
-                <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                <div className="flex items-center gap-3 text-body-sm text-muted-foreground">
                   <span className="h-px flex-1 bg-border" />
                   {t("orEmail")}
                   <span className="h-px flex-1 bg-border" />
@@ -257,7 +268,7 @@ export function Landing({
                       <button
                         type="button"
                         onClick={startSso}
-                        className="text-xs font-medium text-primary hover:underline"
+                        className="min-h-hit text-body-sm font-medium text-foreground underline underline-offset-4 hover:decoration-2"
                       >
                         {t("forgot")}
                       </button>
@@ -269,23 +280,19 @@ export function Landing({
                       name="password"
                       type={showPw ? "text" : "password"}
                       autoComplete="current-password"
-                      className="pr-10"
+                      className="pr-12"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPw((v) => !v)}
                       aria-label={showPw ? t("hidePassword") : t("showPassword")}
-                      className="absolute inset-y-0 right-0 flex items-center px-3 text-muted-foreground hover:text-foreground"
+                      className="absolute inset-y-0 right-0 flex min-w-hit items-center justify-center rounded-pill text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     >
                       {showPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                     </button>
                   </div>
                 </div>
-                <Button
-                  type="submit"
-                  disabled={busy}
-                  className="w-full gap-2 bg-foreground text-background hover:bg-foreground/90"
-                >
+                <Button type="submit" disabled={busy} className="w-full gap-2">
                   {busy ? <Spinner size="sm" /> : t("signIn")}
                   {!busy && <ArrowRight className="size-4" />}
                 </Button>
@@ -293,7 +300,7 @@ export function Landing({
             </>
           )}
 
-          <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+          <div className="flex items-center justify-center gap-1.5 text-body-sm text-muted-foreground">
             <Lock className="size-3.5" />
             {devBypass ? t("devEnterHint") : needsSetup ? t("setupTrust") : t("trust")}
           </div>
@@ -398,11 +405,7 @@ function SetupForm() {
           required
         />
       </div>
-      <Button
-        type="submit"
-        disabled={busy}
-        className="w-full gap-2 bg-foreground text-background hover:bg-foreground/90"
-      >
+      <Button type="submit" disabled={busy} className="w-full gap-2">
         {busy ? <Spinner size="sm" /> : t("setupSubmit")}
         {!busy && <ArrowRight className="size-4" />}
       </Button>

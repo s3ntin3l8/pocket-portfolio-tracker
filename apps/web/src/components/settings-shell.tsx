@@ -15,15 +15,19 @@ export interface ShellNavItem {
   title: string;
   /** Shown under the title in the mobile landing row; omitted on the desktop rail. */
   subtitle?: string;
-  fg: string;
-  bg: string;
-  /** Small uppercase pill next to the title (e.g. "ADMIN"). */
+  /** Small uppercase badge next to the title (e.g. "ADMIN", a count). */
   badge?: string;
   /** Hides this item from the desktop rail (but keeps it in mobile landing). */
   hideFromRail?: boolean;
 }
 
-const CARD_SHADOW = "shadow-card";
+/** A neutral badge beside a nav title: micro label in an inset outline (no colour, DESIGN.md). */
+export const SHELL_BADGE =
+  "shrink-0 rounded-pill px-2 text-micro font-semibold uppercase tracking-label text-muted-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]";
+
+/** The icon beside a nav title: muted ink in a raised-surface rounded square (never a tint). */
+export const SHELL_ICON =
+  "flex shrink-0 items-center justify-center rounded-tile bg-muted text-muted-foreground";
 
 /**
  * Shared master-detail shell for `/settings/*` and `/admin/*`: a sticky left rail of
@@ -87,24 +91,17 @@ export function SettingsShell({
         <Link
           key={item.key}
           href={item.href}
+          aria-current={active ? "page" : undefined}
           className={cn(
-            "flex items-center gap-2.5 rounded-md px-2.5 py-2.5 text-body-sm font-bold transition-colors",
-            "my-px",
-            active ? "bg-background" : "hover:bg-background/60",
+            "flex min-h-hit items-center gap-3 rounded-tile px-2.5 py-1.5 text-body transition-colors",
+            active
+              ? "bg-muted font-medium text-foreground"
+              : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
           )}
         >
-          <span
-            className="flex size-[30px] shrink-0 items-center justify-center rounded-sm [&>svg]:size-4"
-            style={{ background: item.bg, color: item.fg }}
-          >
-            {item.icon}
-          </span>
+          <span className={cn(SHELL_ICON, "size-8 [&>svg]:size-4")}>{item.icon}</span>
           <span className="min-w-0 flex-1 truncate text-left">{item.title}</span>
-          {item.badge && (
-            <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-micro font-bold tracking-wide text-primary-strong">
-              {item.badge}
-            </span>
-          )}
+          {item.badge && <span className={SHELL_BADGE}>{item.badge}</span>}
         </Link>
       );
     });
@@ -120,7 +117,7 @@ export function SettingsShell({
             // makes landmark navigation ambiguous (audit R4-D12). `title` is the
             // page's own (already localized) name — "Settings" / "Admin".
             aria-label={title}
-            className={cn("divide-y divide-line rounded-xl bg-card p-2", CARD_SHADOW)}
+            className="grid gap-0.5 rounded-box bg-card p-2"
           >
             {railLinks}
             {railExtra}
@@ -136,34 +133,24 @@ export function SettingsShell({
               {landingGroups.map((group, i) => (
                 <div
                   key={`group-${i}`}
-                  className={cn(
-                    "divide-y divide-line overflow-hidden rounded-lg bg-card",
-                    CARD_SHADOW,
-                  )}
+                  className="divide-y divide-line overflow-hidden rounded-box bg-card"
                 >
                   {group.map((item) => (
                     <Link
                       key={item.key}
                       href={item.href}
-                      className="flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-muted/50"
+                      className="flex min-h-hit items-center gap-3 px-3.5 py-3 transition-colors hover:bg-muted/50"
                     >
-                      <span
-                        className="flex size-9 shrink-0 items-center justify-center rounded-xl [&>svg]:size-[18px]"
-                        style={{ background: item.bg, color: item.fg }}
-                      >
+                      <span className={cn(SHELL_ICON, "size-9 [&>svg]:size-[18px]")}>
                         {item.icon}
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <span className="truncate text-sm font-bold">{item.title}</span>
-                          {item.badge && (
-                            <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-0.5 text-micro font-bold tracking-wide text-primary-strong">
-                              {item.badge}
-                            </span>
-                          )}
+                          <span className="truncate text-body font-medium">{item.title}</span>
+                          {item.badge && <span className={SHELL_BADGE}>{item.badge}</span>}
                         </div>
                         {item.subtitle && (
-                          <div className="truncate text-xs text-muted-foreground">
+                          <div className="truncate text-body-sm text-muted-foreground">
                             {item.subtitle}
                           </div>
                         )}
@@ -174,12 +161,7 @@ export function SettingsShell({
                 </div>
               ))}
               {landingExtra && (
-                <div
-                  className={cn(
-                    "divide-y divide-line overflow-hidden rounded-lg bg-card",
-                    CARD_SHADOW,
-                  )}
-                >
+                <div className="divide-y divide-line overflow-hidden rounded-box bg-card">
                   {landingExtra}
                 </div>
               )}

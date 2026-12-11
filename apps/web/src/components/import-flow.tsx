@@ -2,12 +2,8 @@
 
 import { cn } from "@/lib/utils";
 import { useImportFlow, type UseImportFlowProps } from "@/components/import-flow/use-import-flow";
-import {
-  UploadStep,
-  ParsingStep,
-  ReportStep,
-  ReviewStep,
-} from "@/components/import-flow/step-views";
+import { UploadStep, ParsingStep, ReportStep } from "@/components/import-flow/step-views";
+import { FlowReview } from "@/components/import-flow/flow-review";
 import { STEPS } from "@/components/import-flow/types";
 
 export type { ImportIssue } from "@portfolio/api-client";
@@ -25,49 +21,30 @@ export type {
 export { withUid, stripUid } from "@/components/import-flow/types";
 
 export function ImportFlow(props: UseImportFlowProps = {}) {
+  const flow = useImportFlow(props);
   const {
     step,
     setStep,
-    portfolioByImport,
-    setPortfolioByImport,
-    matchedImports,
-    drafts,
-    contracts,
-    importId,
-    groups,
-    issueMap,
-    skipped,
-    setSkipped,
     error,
     reImportFile,
-    accountMismatch,
-    mismatchImportId,
-    submitting,
     reportMeta,
     setReportMeta,
     setReportFile,
     reportPortfolioId,
     setReportPortfolioId,
     savingReport,
-    savedReports,
     fileStatuses,
     dragActive,
     fileRef,
     activeIndex,
-    isMultiGroup,
-    reviewGroups,
     handleFiles,
     onPick,
     handleSaveReport,
-    updateContract,
-    submitConfirm,
-    submitMaterialize,
-    reset,
     onDragOver,
     onDragLeave,
     onDrop,
     t,
-  } = useImportFlow(props);
+  } = flow;
 
   return (
     <div className={cn("mx-auto space-y-6", step === "review" ? "max-w-6xl" : "max-w-xl")}>
@@ -127,36 +104,7 @@ export function ImportFlow(props: UseImportFlowProps = {}) {
         />
       )}
 
-      {step === "review" && (
-        <ReviewStep
-          accountMismatch={accountMismatch}
-          mismatchImportId={mismatchImportId}
-          submitting={submitting}
-          onMaterializeImportAnyway={() => submitMaterialize(true)}
-          onConfirmImportAnyway={() => submitConfirm(true)}
-          groups={groups}
-          skipped={skipped}
-          onSkippedChange={setSkipped}
-          onReImportFile={handleFiles}
-          savedReports={savedReports}
-          contracts={contracts}
-          onUpdateContract={updateContract}
-          onContractSubmitConfirm={() => submitConfirm()}
-          onReset={reset}
-          drafts={drafts}
-          importId={importId}
-          portfolioByImport={portfolioByImport}
-          matchedImports={matchedImports}
-          issueMap={issueMap}
-          onPortfolioChange={(iid, pid) => setPortfolioByImport((m) => new Map(m).set(iid, pid))}
-          isMultiGroup={isMultiGroup}
-          reviewGroups={reviewGroups}
-          portfolios={
-            props.portfolios ?? [{ id: "demo", name: "Demo", brokerage: null, accountHolder: null }]
-          }
-          onMaterialize={submitMaterialize}
-        />
-      )}
+      {step === "review" && <FlowReview flow={flow} portfolios={props.portfolios} />}
     </div>
   );
 }

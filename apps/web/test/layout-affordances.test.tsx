@@ -5,7 +5,6 @@ import { render } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import { ResponsiveMoney } from "../src/components/ui/responsive-money";
-import { TwoStatFooter } from "../src/components/reports/two-stat-footer";
 import {
   Table,
   TableHeader,
@@ -15,7 +14,6 @@ import {
   TABLE_VALUE_STRONG,
 } from "../src/components/ui/table";
 import { MobileView } from "../src/components/transactions-table/mobile";
-import { HoldingsTable } from "../src/components/holdings-table";
 import { TOOLBAR_FILTERS } from "../src/components/table-toolbar";
 import { authViaKey } from "../src/lib/auth-label";
 
@@ -58,19 +56,6 @@ describe("money never truncates (audit G5)", () => {
     expect(container.firstElementChild!.className).toContain("whitespace-nowrap");
   });
 
-  it("the report footer never ellipsizes a value and lets its label wrap", () => {
-    const { getByText } = wrap(
-      <TwoStatFooter
-        metrics={[{ label: "Realized all-time", value: "€570.4K" }]}
-        openLabel="Open"
-      />,
-    );
-    const value = getByText("€570.4K");
-    expect(value.className).toContain("whitespace-nowrap");
-    expect(value.className).not.toContain("truncate");
-    expect(getByText("Realized all-time").className).not.toContain("truncate");
-  });
-
   it("table money cells are nowrap", () => {
     expect(TABLE_VALUE).toContain("whitespace-nowrap");
     expect(TABLE_VALUE_STRONG).toContain("whitespace-nowrap");
@@ -101,11 +86,14 @@ describe("tables never clip silently (audit G5)", () => {
   });
 });
 
-describe("list/table breakpoint and FAB clearance (audit G5)", () => {
-  it("Activity's list switches to the table at lg, not md", () => {
+describe("list/table breakpoint and bottom-bar clearance (audit G5)", () => {
+  it("Activity's list switches to the table by its own box width (1104px), not the window", () => {
     const { container } = wrap(
       <MobileView
-        dayGroups={[]}
+        rows={[]}
+        monthFmt={new Intl.DateTimeFormat("en", { month: "long", year: "numeric" })}
+        groupByMonth
+        showPortfolio={false}
         selectionMode={false}
         selected={new Set()}
         anomalyByTxId={new Map()}
@@ -121,25 +109,23 @@ describe("list/table breakpoint and FAB clearance (audit G5)", () => {
       />,
     );
     const list = container.firstElementChild!;
-    expect(list.className).toContain("lg:hidden");
-  });
-
-  it("Holdings' list shows below lg; the six-column table only shows from lg", () => {
-    const { container } = wrap(<HoldingsTable rows={[]} currency="EUR" cash={{ EUR: "10" }} />);
-    expect(container.querySelector(".lg\\:hidden")).not.toBeNull();
-    const tableWrap = container.querySelector(".scroll-shadow-x")!.parentElement!;
-    expect(tableWrap.className).toContain("hidden");
-    expect(tableWrap.className).toContain("lg:block");
-  });
-
-  it("the app shell's <main> reserves enough bottom padding to clear the nav and the FAB", () => {
-    // 11rem on mobile > FAB top edge (5rem lift + 3.5rem button = 8.5rem), so no list needs
-    // its own inset; if this reservation shrinks, the lists need one again.
-    const shell = src("src/components/app-shell.tsx");
-    expect(shell).toMatch(/pb-\[max\(11rem,/);
-    expect(src("src/components/add-transaction-menu.tsx")).toContain(
-      "bottom-[calc(5rem+env(safe-area-inset-bottom))]",
+    // A container query: the docked assistant narrows the page without changing the window.
+    expect(list.className).toContain("@min-[69rem]:hidden");
+    expect(src("src/components/transactions-table/desktop.tsx")).toContain(
+      "hidden @min-[69rem]:block",
     );
+  });
+
+  it("the app shell's <main> reserves enough bottom padding to clear the bottom bar", () => {
+    // The phone bottom bar is 4rem tall (0.25rem + a 3.5rem cell + 0.25rem) plus the
+    // safe-area inset; <main> reserves 5.5rem plus the inset, so no list needs its own inset.
+    // The add button lives in the bar (no floating button above it).
+    const shell = src("src/components/app-shell.tsx");
+    expect(shell).toContain("pb-[calc(env(safe-area-inset-bottom)+5.5rem)]");
+    const bar = src("src/components/bottom-nav.tsx");
+    expect(bar).toContain("pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))]");
+    expect(bar).toContain("min-h-14");
+    expect(src("src/components/add-transaction-menu.tsx")).not.toContain("fixed bottom-");
   });
 });
 
@@ -209,8 +195,19 @@ describe("Table stickyHeader", () => {
     expect(src("src/app/globals.css")).toContain("--topbar-h:");
   });
 
+  it("keeps toasts clear of the phone bottom bar up to 760px, not just sonner's 600px", () => {
+    const css = src("src/app/globals.css");
+    expect(css).toMatch(/--toast-offset-bottom:\s*24px/);
+    expect(css).toMatch(
+      /@media \(width < 47\.5rem\)\s*\{\s*:root\s*\{\s*--toast-offset-bottom:\s*calc\(env\(safe-area-inset-bottom\) \+ 4\.75rem\)/,
+    );
+    expect(src("src/app/[locale]/(app)/layout.tsx")).toContain(
+      'offset={{ bottom: "var(--toast-offset-bottom)" }}',
+    );
+  });
+
   it("is opted into by the Activity and Trades desktop tables", () => {
-    expect(src("src/components/transactions-table/desktop.tsx")).toContain("<Table stickyHeader");
+    expect(src("src/components/transactions-table/desktop.tsx")).toMatch(/<Table\s+stickyHeader/);
     expect(src("src/components/trades-table.tsx")).toContain("<Table stickyHeader");
   });
 });
@@ -222,7 +219,7 @@ describe("table layout switch", () => {
     "src/components/import-review/mobile.tsx",
     "src/components/import-history.tsx",
     "src/components/corporate-actions-manager.tsx",
-    "src/components/tax-reports-inbox.tsx",
+    "src/components/reports/documents/documents-ledger.tsx",
     "src/app/[locale]/(app)/reports/documents/loading.tsx",
   ];
   it("tables and their mobile lists switch at lg, not md", () => {
@@ -232,7 +229,7 @@ describe("table layout switch", () => {
       expect(code, f).not.toMatch(/md:block|(?:space-y-[\d.]+|divide-line) md:hidden/);
     }
   });
-  it("the tax tables opt into the horizontal-scroll affordance", () => {
+  it("the tax tables restack on a phone instead of scrolling sideways", () => {
     for (const f of [
       "dividends-table",
       "id-income-table",
@@ -241,7 +238,8 @@ describe("table layout switch", () => {
       "year-table",
     ]) {
       const code = src(`src/components/tax/${f}.tsx`);
-      expect(code, f).toContain("edgeAffordance");
+      expect(code, f).toContain("<TaxTable");
+      expect(code, f).not.toMatch(/min-w-\[\d+px\]/);
     }
   });
 });

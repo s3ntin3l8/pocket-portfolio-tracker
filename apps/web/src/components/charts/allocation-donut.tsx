@@ -187,8 +187,12 @@ export function AllocationDonut({
         </ResponsiveContainer>
         {formattedTotal && (
           <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-2">
-            <span className="text-center text-micro font-semibold text-text-2">{label}</span>
-            <span className="tabular mt-0.5 text-center text-body font-bold">{formattedTotal}</span>
+            <span className="text-center text-micro font-medium text-muted-foreground">
+              {label}
+            </span>
+            <span className="tabular mt-0.5 text-center text-body font-medium">
+              {formattedTotal}
+            </span>
           </div>
         )}
       </div>
@@ -201,16 +205,16 @@ export function AllocationDonut({
               className={`flex min-w-0 flex-1 items-center gap-2 ${onSliceClick ? "cursor-pointer hover:underline" : "cursor-default"}`}
             >
               <span
-                className="size-2.5 shrink-0 rounded-xs"
+                className="size-2.5 shrink-0 rounded-cell"
                 style={{ background: colorOf(d.key, i) }}
               />
-              <span className="truncate text-xs font-semibold">{d.label}</span>
+              <span className="truncate text-body-sm">{d.label}</span>
             </button>
-            <span className="tabular shrink-0 text-right text-micro font-semibold text-text-2">
+            <span className="tabular shrink-0 text-right text-body-sm text-muted-foreground">
               {compact(d.value)}
             </span>
             {showPercent && (
-              <span className="tabular w-[50px] shrink-0 text-right text-xs font-bold">
+              <span className="tabular w-[50px] shrink-0 text-right text-body-sm font-medium">
                 {pctOf(d) === null ? "—" : formatPercentPoints(pctOf(d)!, locale, 1)}
               </span>
             )}

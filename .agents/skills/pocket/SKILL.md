@@ -169,7 +169,7 @@ refusing a price-0 `transfer_in` with 400 `transfer_cost_basis_required` (#818).
 - AI write tools are only offered to write-scoped credentials (`createTools(client, { write })`).
 - Assistant model output is untrusted: its Markdown never renders images or raw HTML.
 
-## Web
+## Web (apps/web)
 
 - **The URL is the view state.**
   - Scope is `?scope=all|p:<id>|h:<id>` (header first, then the `pf` cookie, for scope-less
@@ -184,6 +184,37 @@ refusing a price-0 `transfer_in` with 400 `transfer_cost_basis_required` (#818).
   breakpoint remounts it and drops user input. Use CSS (`max-md:`/`md:`) on one tree.
 - A UI change isn't done until you've looked at it with `make visual-check ROUTES=…`. A new
   route or state needs a scene in `visual/scenes.json`.
+
+### Design rules (`DESIGN.md`) as red flags
+
+`DESIGN.md` at the repo root is the design system, recorded from the shipped code. These shapes
+break it:
+
+- **Colour outside its two jobs.** `text-success`/`text-destructive`/`bg-success` on anything
+  that is not money earned or lost (a cost, tax, a contribution, a forecast, a projection, a
+  value), an accent hue (`blue-*`, `emerald-*`, `cyan`, `violet`, `fuchsia`), or a depot colour
+  (`code-*`) used as text, a fill under text or a chart series. Gains/losses go through
+  `lib/tone.ts` / `lib/reports/report-colour.ts`; kinds in a bar use `neutralStepStyle`.
+- **The loss red outside danger.** `variant="destructive"` or `text-destructive` is for the
+  confirm step of a delete, a one-click irreversible action, error text and an invalid field.
+  On a status, warning, attention icon or decoration it is a finding: those are ink.
+- **A depot code without its words.** `<DepotCode>` without the depot's name beside it, or a
+  depot listed without owner and country.
+- **A logo in colour.** Company and broker logos render greyscale.
+- **A control under 44px.** A button, link-button, pill, picker, field, menu row or toggle
+  without `min-h-hit`/`size-hit` (or `touch-target` on a small mark), on desktop too.
+- **A fractional line box.** `leading-relaxed`/`leading-snug` or an arbitrary `leading-[…]`
+  whose size × ratio is not a whole px (`test/type-scale.test.ts`), or `text-[Npx]`.
+- **Motion without the reduced-motion path.** An `animate-*` class that is not a
+  `--animate-*` token in a plain `@theme` block (not `@theme inline`), or a JS animation that
+  ignores `useReducedMotion`.
+- **A blur without a material.** `backdrop-blur-*` without `material-chrome` or
+  `material-blur` (`test/material-chrome.test.ts`).
+- **A second frame piece.** A page-local toast, pill row, two-column grid, side panel width
+  or details dialog instead of `useSaveToast`, `JumpPills`/`RoutePills`, `SettingsColumns`
+  (22rem side column from 1200px, never its own scroll container) and
+  `ReportDetailOverlay` (a URL param). A setting that saves without the toast, or view state
+  (filter, period, projection) that toasts.
 
 ## Plumbing
 

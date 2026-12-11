@@ -2,9 +2,12 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Pocket — calm, data-first. Neutral base; the primary action colour is the AA green --primary;
-   the brighter #0E9F6E lives on as --brand (logo mark) and --chart-1. Semantic text and fills (success, destructive, warning, info) are
-   separate tokens tuned to WCAG AA in the light theme (see test/theme-contrast.test.ts). */
+/* Pocket — "The Catalog Sleeve" (DESIGN.md at the repo root is the source of every value here).
+   Two neutral themes built from the same three steps (ground, surface, raised surface) and one
+   ink. Colour does two jobs only: the gain/loss shade of a position (and its gain/loss text), and
+   the depot code. Everything else (primary, links, warnings, info, charts) is ink or muted. No
+   cyan, magenta or violet. The shadcn names are kept so components re-theme without renames;
+   text tokens are 6-digit hex so test/theme-contrast.test.ts can measure them. */
 :root {
   --radius: 0.75rem;
   /* App topbar height (matches the sticky header in app-shell); sticky table headers and rails sit under it. */
@@ -12,134 +15,217 @@
   --table-head-h: 2.75rem; /* table header row; the bulk-selection bar pins just under it */
   color-scheme: light;
 
-  --background: #f6f7f8;
-  --foreground: #111827;
-  --card: #ffffff;
-  --card-foreground: #111827;
+  --background: #f2f2ee; /* ground */
+  --foreground: #0b0b0c; /* ink */
+  --card: #ffffff; /* surface */
+  --card-foreground: var(--foreground);
   --popover: #ffffff;
-  --popover-foreground: #111827;
+  --popover-foreground: var(--foreground);
 
-  --primary: #0a7d57; /* AA green for text and button fills (white on it is 5.1:1); --brand keeps the bright mark colour */
+  /* Primary is ink: the primary button is an ink fill with the lightest neutral on it. */
+  --primary: var(--foreground);
   --primary-foreground: #ffffff;
-  --brand: #0e9f6e;
+  --brand: var(--primary); /* the logo mark: ink, no brand accent */
+  --brand-foreground: var(--primary-foreground);
 
-  --secondary: #eef0f2;
-  --secondary-foreground: #111827;
-  --muted: #f1f3f5;
-  --muted-foreground: #5f6b76;
-  --accent: #eef0f2;
-  --accent-foreground: #111827;
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --muted: #edede8; /* raised surface */
+  --muted-foreground: #5a5a56; /* muted */
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
 
-  /* Semantic text colours are tuned for >= 4.5:1 on the card and page backgrounds. */
-  --destructive: #c9363b;
+  /* Gain and loss text (DESIGN.md gain-text / loss-text): separate literals from the map shades
+     below, so they meet 4.5:1 on every surface. */
+  --success: #0f6b34;
+  --destructive: #b32c17;
   --destructive-foreground: #ffffff;
-  --destructive-fill: #c9363b; /* solid button fill; same in both themes because the dark --destructive text colour is lighter than any fill white text can sit on */
-  --success: #0a7d57;
-  --warning: #946200;
-  --warning-foreground: #ffffff;
-  /* Text on its own 10% tint (badges, chips): darker than the plain text colour so it stays >= 4.5:1 on tinted surfaces. */
-  --primary-strong: #086a4a;
-  --success-strong: #086a4a;
-  --destructive-strong: #b02a2f;
+  --destructive-fill: #b32c17; /* destructive button fill: the loss red in both themes, white on it is 6.4:1 */
+  /* Warnings are not a colour job: they read as ink (the icon and wording carry them). */
+  --warning: var(--foreground);
+  --warning-foreground: var(--primary-foreground);
+  /* Text on its own 10% tint (badges, chips); every base text colour already clears 4.5:1 there,
+     so the strong tier aliases its base. Tokens equal to a base are written as aliases so they
+     cannot drift apart. */
+  --primary-strong: var(--primary);
+  --success-strong: var(--success);
+  --destructive-strong: var(--destructive);
 
-  --border: #e6e8eb;
-  --input: #e6e8eb;
-  --ring: #0e9f6e;
+  /* Lines are ink at reduced opacity. `line` divides rows (decorative); `line-strong` outlines
+     controls and is at least 3:1 on every background (3.6:1 here). */
+  --line: rgba(11, 11, 12, 0.1);
+  --line-strong: rgba(11, 11, 12, 0.5);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: var(--foreground); /* focus: 2px ink outline, 2px offset */
 
-  /* Chart / asset-class palette (Pocket CLASS_DEF) */
-  --chart-1: #0e9f6e; /* green  — equities */
-  --chart-2: #e0a53a; /* gold   — gold */
-  --chart-3: #0d9488; /* teal   — bonds */
-  --chart-4: #7c5cfc; /* violet — funds / ETF */
-  --chart-5: #94a3b8; /* slate  — cash */
-  --chart-6: #d45d8c; /* rose   — crypto */
+  /* Charts: a neutral lightness ramp (ink → muted → light), no hues. Gain/loss series use
+     --success/--destructive. */
+  /* Evenly spaced in lightness so neighbouring series stay apart: 1 → 4 → 2 → 6 → 3 → 5. */
+  --chart-1: #0b0b0c;
+  --chart-2: #6e6e6a;
+  --chart-3: #aeaea8;
+  --chart-4: #48484a;
+  --chart-5: #cfcfc9;
+  --chart-6: #8e8e88;
 
-  /* Pocket surface & text ramp (feature components read these directly) */
-  --card-2: #f8f9fa;
+  /* Surface & text ramp (feature components read these directly) */
+  --card-2: var(--muted); /* raised surface */
   --text-2: var(--muted-foreground);
-  --text-mute: #55606b;
-  --line: #eef0f2;
-  --row-hover: #fafbfc;
-  --pill: #111827;
+  --text-mute: var(--muted-foreground);
+  --row-hover: #f7f7f4;
+  --pill: var(--primary); /* the selected segment / chip: an ink pill */
+  --pill-foreground: var(--primary-foreground);
   --gold-fg: var(--warning);
-  --warn-strong: #7a5a1a;
-  --warn-soft: #85692a;
-  --info: #2160c4;
-  --orange: #f97316; /* consumed via var(--orange) by tint("orange") / chart segments, not as a Tailwind class */
-  --scrim: rgba(17, 24, 39, 0.45);
+  --warn-strong: var(--warning);
+  --warn-soft: var(--muted-foreground);
+  --info: var(--foreground);
+  --orange: var(--muted-foreground); /* tint("orange"): neutral */
+  --scrim: rgba(11, 11, 12, 0.45);
 
   /* Brand-surface tokens: used by the onboarding brand panel and a few accents, and the same
-     in both themes, so these are deliberately not overridden in .dark. */
-  --primary-deep: #086a4a; /* kept literal so dark mode does not shift the brand gradient; also the primary button hover */
-  --violet: #7c5cfc;
-  --mint: #38e1a4;
-  --mint-soft: #5feab6;
+     in both themes, so these are deliberately not overridden in .dark. The panel is always
+     dark, so its accent is the dark-theme ink. */
+  --primary-deep: #3a3a3c; /* the light primary button hover (white on it is 11:1) */
+  --violet: #5a5a56; /* legacy name (tint("violet")); neutral, never violet */
+  --mint: #f2f2ee; /* accent on the always-dark brand panels: the dark-theme ink */
+  --mint-foreground: #0b0b0c; /* text on a --mint fill (the CTA on the always-dark intro) */
+  --mint-soft: #3bd16f; /* the demo gain on the always-dark landing panel: dark-theme gain text */
 
-  /* Elevation extras (hairline lift for small controls, modal / bottom-sheet). */
-  --shadow-hairline: 0 1px 2px rgba(17, 24, 39, 0.06);
-  --shadow-modal: 0 30px 80px rgba(0, 0, 0, 0.4);
-  --shadow-sheet-up: 0 -12px 44px rgba(0, 0, 0, 0.22);
+  /* Holdings map shades (the map is a later step; the tokens land now). Tile text is ink on
+     every light shade. */
+  --heat-gain-1: #c2e6cc;
+  --heat-gain-2: #a3d9b4;
+  --heat-gain-3: #7ccb95;
+  --heat-gain-4: #4fbb76;
+  --heat-gain-5: #22a455;
+  --heat-loss-1: #f5c9bf;
+  --heat-loss-2: #f0ab9c;
+  --heat-loss-3: #e9836f;
+  --heat-cash: #deded8;
+  /* Text on each shade (the `bg-heat-*` utilities set it with the fill): ink on every light
+     shade. Aliases, never new colours; test/theme-contrast.test.ts measures each pair. */
+  --heat-on-gain-1: var(--foreground);
+  --heat-on-gain-2: var(--foreground);
+  --heat-on-gain-3: var(--foreground);
+  --heat-on-gain-4: var(--foreground);
+  --heat-on-gain-5: var(--foreground);
+  --heat-on-loss-1: var(--foreground);
+  --heat-on-loss-2: var(--foreground);
+  --heat-on-loss-3: var(--foreground);
+  --heat-on-cash: var(--foreground);
+  /* Unmeasured (valued at cost, no FX rate, no figure): ink stripes over the raised surface. */
+  --heat-hatch: rgba(11, 11, 12, 0.4);
 
-  /* Pocket card elevation — measured (getComputedStyle) from the reference design's
-     live prototype: rgba(15,27,20,.04) 0 1px 2px, rgba(15,27,20,.05) 0 8px 22px. The
-     reference has no real dark render, so the dark variant below is derived (same
-     offsets, black-based alpha) rather than measured. */
-  --shadow-card: 0 0 0 1px var(--border), 0 1px 2px rgba(17, 24, 39, 0.04);
+  /* Depot code blocks: only inside the three-block code and its legend, never text or a fill
+     under text (DESIGN.md "The Blocks Only Rule"). Yellow is the accepted low-contrast block.
+     The code's ink block is `--foreground`. */
+  --code-yellow: #e8b400;
+  --code-blue: #2a62e8;
+  --code-red: #e8402c;
+  --code-green: #189447;
+  --code-orange: #d2620c;
+  --code-grey: #80807a;
+
+  /* Every control (button, switch, picker, field) is at least this tall, on desktop too. */
+  --hit: 2.75rem;
+
+  /* Flat: no resting shadows. `0 0 #0000`, not `none`, so a ring on the same element (which
+     Tailwind composes into one box-shadow list) stays valid. */
+  --shadow-hairline: 0 0 #0000;
+  /* Floating card / overlays: the one shadow, with a 1px inset outline. */
+  --shadow-modal: 0 12px 32px rgba(0, 0, 0, 0.4), inset 0 0 0 1px var(--line);
+  --shadow-sheet-up: 0 -12px 32px rgba(0, 0, 0, 0.22);
+  --shadow-card: 0 0 #0000;
 }
 
 .dark {
   color-scheme: dark;
 
-  --background: #0b0d10;
-  --foreground: #e8ebee;
-  --card: #14171b;
-  --card-foreground: #e8ebee;
-  --popover: #14171b;
-  --popover-foreground: #e8ebee;
+  --background: #0b0b0c;
+  --foreground: #f2f2ee;
+  --card: #151517;
+  --card-foreground: var(--foreground);
+  --popover: #202023;
+  --popover-foreground: var(--foreground);
 
-  --primary: #0e9f6e;
-  --primary-foreground: #0b0d10;
+  --primary: var(--foreground);
+  --primary-foreground: #0b0b0c;
+  --brand: var(--primary);
+  --brand-foreground: var(--primary-foreground);
 
-  --secondary: #1c2026;
-  --secondary-foreground: #e8ebee;
-  --muted: #191d22;
-  --muted-foreground: #8b95a1;
-  --accent: #1c2026;
-  --accent-foreground: #e8ebee;
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --muted: #202023;
+  --muted-foreground: #a9a9a4;
+  --accent: var(--muted);
+  --accent-foreground: var(--foreground);
 
-  --destructive: #ff6b70;
+  --success: #3bd16f;
+  --destructive: #ff6f5e;
   --destructive-foreground: #ffffff;
-  --success: #12b981;
-  --warning: #e0a53a;
-  --warning-foreground: #0b0d10;
-  /* Dark success and destructive text already clear 4.5:1 on their own tint, so their strong tier equals the base token; primary needs a lighter step for the muted surfaces. */
-  --primary-strong: #12b981;
-  --success-strong: #12b981;
-  --destructive-strong: #ff6b70;
+  --warning: var(--foreground);
+  --warning-foreground: var(--primary-foreground);
+  --primary-strong: var(--primary);
+  --success-strong: var(--success);
+  --destructive-strong: var(--destructive);
 
-  --border: #23272d;
-  --input: #2b3037;
-  --ring: #12b981;
+  --line: rgba(242, 242, 238, 0.1);
+  --line-strong: rgba(242, 242, 238, 0.45);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: var(--foreground);
 
-  --chart-1: #12b981;
-  --chart-2: #e0a53a;
-  --chart-3: #14b8a6;
-  --chart-4: #9575ff;
-  --chart-5: #94a3b8;
-  --chart-6: #f078a8;
+  --chart-1: #f2f2ee;
+  --chart-2: #a0a09b;
+  --chart-3: #5c5c58;
+  --chart-4: #c6c6c1;
+  --chart-5: #3e3e42;
+  --chart-6: #7c7c77;
 
-  --card-2: #101317;
+  --card-2: var(--muted);
   --text-2: var(--muted-foreground);
-  --text-mute: #aab3bd;
-  --line: #1f2329;
-  --row-hover: #191d22;
-  --pill: #353b43;
+  --text-mute: var(--muted-foreground);
+  --row-hover: #1b1b1e;
+  --pill: var(--primary);
+  --pill-foreground: var(--primary-foreground);
   --gold-fg: var(--warning);
-  --warn-strong: #e6c07a;
-  --warn-soft: #c2a878;
-  --info: #60a5fa;
+  --warn-strong: var(--warning);
+  --warn-soft: var(--muted-foreground);
+  --info: var(--foreground);
+  --orange: var(--muted-foreground);
 
-  --shadow-card: 0 0 0 1px var(--border), 0 1px 2px rgba(0, 0, 0, 0.3);
+  /* Tile text is light on gain steps 1-3 and the loss shades, dark on gain steps 4-5. */
+  --heat-gain-1: #17301f;
+  --heat-gain-2: #1b4a2c;
+  --heat-gain-3: #23743f;
+  --heat-gain-4: #2fa557;
+  --heat-gain-5: #3bd16f;
+  --heat-loss-1: #3a1b16;
+  --heat-loss-2: #64251b;
+  --heat-loss-3: #a63325;
+  --heat-cash: #2a2a2f;
+  /* Restated, not inherited from :root, so they resolve to this theme's ink wherever `.dark`
+     sits. Light on gain steps 1-3, the loss shades and cash; dark on gain steps 4-5. */
+  --heat-on-gain-1: var(--foreground);
+  --heat-on-gain-2: var(--foreground);
+  --heat-on-gain-3: var(--foreground);
+  --heat-on-gain-4: var(--background);
+  --heat-on-gain-5: var(--background);
+  --heat-on-loss-1: var(--foreground);
+  --heat-on-loss-2: var(--foreground);
+  --heat-on-loss-3: var(--foreground);
+  --heat-on-cash: var(--foreground);
+  --heat-hatch: rgba(242, 242, 238, 0.3);
+
+  --code-yellow: #f2c230;
+  --code-blue: #3d7bff;
+  --code-red: #ff4d3d;
+  --code-green: #3bd16f;
+  --code-orange: #ff8a2b;
+  --code-grey: #8e8e88;
+
+  --shadow-sheet-up: 0 -12px 32px rgba(0, 0, 0, 0.5);
   --scrim: rgba(0, 0, 0, 0.6);
 }
 
@@ -192,20 +278,59 @@
   --color-violet: var(--violet);
   --color-mint: var(--mint);
   --color-mint-soft: var(--mint-soft);
+  --color-mint-foreground: var(--mint-foreground);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-pill-foreground: var(--pill-foreground);
+  --color-line-strong: var(--line-strong);
+  /* No `--color-heat-*` here: the map shades are the `bg-heat-*` utilities below, which set the
+     fill and its text together. A theme colour of the same name would emit a second
+     `.bg-heat-*` rule (fill only) after them. */
+  --color-code-yellow: var(--code-yellow);
+  --color-code-blue: var(--code-blue);
+  --color-code-red: var(--code-red);
+  --color-code-green: var(--code-green);
+  --color-code-orange: var(--code-orange);
+  --color-code-grey: var(--code-grey);
 
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-dm-mono), ui-monospace, monospace;
+  /* One typeface, Jost, for everything. There is no mono face: `font-mono` (codes, figures)
+     resolves to Jost with tabular numerals, so existing `font-mono` call sites keep working. */
+  --font-sans: var(--font-jost), system-ui, sans-serif;
+  --font-mono: var(--font-jost), system-ui, sans-serif;
+  --font-mono--font-feature-settings: "tnum" 1;
+  /* Jost is loaded at 300/400/500/600 only (layout.tsx) and DESIGN.md's heaviest weight is 600.
+     `font-bold` (700) would make the browser synthesise a smeared faux bold, so the utility is
+     pinned to 600 here; the extrabold and black utilities are not used (test/font-weights.test.ts
+     fails any utility that asks for a weight Jost is not loaded at). Call sites still saying
+     `font-bold` move to semibold/medium in a follow-up. */
+  --font-weight-bold: 600;
 
-  /* Radius scale: xs 4 / sm 6 / md 8 / lg 12 / xl 16 (derived from --radius). Controls use
-     md, cards lg, dialogs xl. Never use rounded-[Npx], rounded-2xl or bare `rounded`. */
+  /* Radius scale. Named steps from DESIGN.md: cell 2px (map cells), tile 0.4rem (map tiles,
+     logos), strip 0.9rem, box 1.15rem (cards, dialogs), pill (every control). The older steps
+     stay as aliases so call sites keep working: xs 4 / sm 6 / md 8 for small non-control
+     shapes, lg and xl = box. Never use rounded-[Npx], rounded-2xl or bare `rounded`. */
   --radius-xs: calc(var(--radius) - 8px);
   --radius-sm: calc(var(--radius) - 6px);
   --radius-md: calc(var(--radius) - 4px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-lg: 1.15rem;
+  --radius-xl: 1.15rem;
+  --radius-cell: 2px;
+  --radius-tile: 0.4rem;
+  --radius-strip: 0.9rem;
+  --radius-box: 1.15rem;
+  --radius-pill: 99px;
 
-  /* One label style: tracking for the few remaining uppercase eyebrows. */
-  --tracking-label: 0.04em;
+  /* The 44px control height (`h-hit`, `min-h-hit`, `size-hit`). */
+  --spacing-hit: var(--hit);
+
+  /* One label style: uppercase, letter-spaced (buttons, switches, box and column headings). */
+  --tracking-label: 0.08em;
+
+  /* DESIGN.md Layout: phone below 760px (`tab:` and up has the top bar instead of the bottom
+     bar), desktop from 1200px (`desk:`, for the page grids; the top bar's own overflow follows
+     its width through container queries, see `barTier`). In rem like Tailwind's own
+     breakpoints, so variant order stays sorted. */
+  --breakpoint-tab: 47.5rem;
+  --breakpoint-desk: 75rem;
 
   --shadow-card: var(--shadow-card);
   --shadow-hairline: var(--shadow-hairline);
@@ -236,16 +361,6 @@
   --text-hero: 2.25rem; /* 36px: hero figures */
   --text-hero--line-height: 2.5rem; /* 40px */
   --text-hero--letter-spacing: -0.02em;
-
-  /* Route-transition content blend + skeleton shimmer sweep. Registered here so Tailwind
-     generates `animate-fade-in` / `animate-shimmer` utilities (Tailwind v4 CSS config —
-     no tailwind.config.js). */
-  /* `backwards`, not `both`: `both` keeps the final keyframe's transform/filter applied
-     forever, which makes this wrapper the containing block for every `position: fixed`
-     descendant (selection bar, sticky action bars) — they'd pin to the content's bottom
-     instead of the viewport's. The end state equals no styling, so nothing is lost. */
-  --animate-fade-in: fade-in 0.35s ease-out backwards;
-  --animate-shimmer: shimmer 1.6s linear infinite;
 }
 
 @keyframes overlay-in {
@@ -282,6 +397,16 @@
     translate: 0 8px;
   }
 }
+@keyframes sheet-in {
+  from {
+    translate: 0 100%;
+  }
+}
+@keyframes sheet-out {
+  to {
+    translate: 0 100%;
+  }
+}
 
 @theme {
   /* Overlay enter/exit (dialog, popover, dropdown, tooltip). Opacity + the individual
@@ -297,6 +422,33 @@
   --animate-pop-out: pop-out 110ms ease-in forwards;
   --animate-page-in: page-in 220ms var(--ease-out-quint);
   --animate-page-out: page-out 140ms ease-in forwards;
+  /* The side panel (`DialogContent placement="side"`, report details) slides in from the
+     right edge. `translate` only, as above. */
+  --animate-drawer-in: drawer-in 220ms var(--ease-out-quint);
+  --animate-drawer-out: drawer-out 160ms ease-in forwards;
+  /* A bottom sheet (`DialogContent placement="sheet"`, the phone "+" menu) rises from the
+     bottom bar. `translate` only, as above. */
+  --animate-sheet-in: sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-sheet-out: sheet-out 160ms ease-in forwards;
+  /* Skeleton shimmer sweep (`animate-shimmer`: `ui/skeleton.tsx`, pull-to-refresh) and a
+     content fade-in (`animate-fade-in`, no user today). Here, not in the type-scale
+     `@theme inline` block, for the same reason as above: the reduced-motion override has to
+     reach them (#1472). `fade-in` fills `backwards`, not `both`: `both` would keep the last
+     keyframe's transform/filter applied, making the element the containing block for every
+     `position: fixed` descendant. */
+  --animate-fade-in: fade-in 0.35s ease-out backwards;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+}
+
+@keyframes drawer-in {
+  from {
+    translate: 100% 0;
+  }
+}
+@keyframes drawer-out {
+  to {
+    translate: 100% 0;
+  }
 }
 
 @keyframes fade-in {
@@ -340,6 +492,10 @@
     --animate-pop-out: none;
     --animate-page-in: none;
     --animate-page-out: none;
+    --animate-drawer-in: none;
+    --animate-drawer-out: none;
+    --animate-sheet-in: none;
+    --animate-sheet-out: none;
   }
 }
 
@@ -412,6 +568,14 @@
   }
 }
 
+/* Holdings map zoom (DESIGN.md "Holdings map", Motion): the zooming group morphs between its
+   cell in the map and the whole box over about a quarter second. The reduced-motion block below
+   makes it instant; the component also skips the transition then. */
+::view-transition-group(holdings-map-zoom) {
+  animation-duration: 260ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
 /* Reduced motion: collapse every view-transition animation to its end state (instant swap).
    Zero duration rather than `animation: none`, so the old snapshot still ends hidden. */
 @media (prefers-reduced-motion: reduce) {
@@ -421,6 +585,58 @@
     animation-duration: 0s !important;
     animation-delay: 0s !important;
   }
+}
+
+/* Holdings map shades (DESIGN.md "Holdings map", "The Basis Rule"): the fill and the text that
+   reads on it, one class per shade (`SHADE_CLASS` in lib/holdings-map/shade.ts). These are the
+   only `.bg-heat-*` rules: the heat colours are deliberately not theme colours (`--color-heat-*`),
+   which would emit a second rule of the same selector after these (test/theme-contrast.test.ts
+   pins one rule per class). `flat` (exactly zero) is neutral, the cash fill; `unmeasured` is
+   hatched and neutral, never green. */
+@utility bg-heat-gain-1 {
+  background-color: var(--heat-gain-1);
+  color: var(--heat-on-gain-1);
+}
+@utility bg-heat-gain-2 {
+  background-color: var(--heat-gain-2);
+  color: var(--heat-on-gain-2);
+}
+@utility bg-heat-gain-3 {
+  background-color: var(--heat-gain-3);
+  color: var(--heat-on-gain-3);
+}
+@utility bg-heat-gain-4 {
+  background-color: var(--heat-gain-4);
+  color: var(--heat-on-gain-4);
+}
+@utility bg-heat-gain-5 {
+  background-color: var(--heat-gain-5);
+  color: var(--heat-on-gain-5);
+}
+@utility bg-heat-loss-1 {
+  background-color: var(--heat-loss-1);
+  color: var(--heat-on-loss-1);
+}
+@utility bg-heat-loss-2 {
+  background-color: var(--heat-loss-2);
+  color: var(--heat-on-loss-2);
+}
+@utility bg-heat-loss-3 {
+  background-color: var(--heat-loss-3);
+  color: var(--heat-on-loss-3);
+}
+@utility bg-heat-cash {
+  background-color: var(--heat-cash);
+  color: var(--heat-on-cash);
+}
+@utility bg-heat-flat {
+  background-color: var(--heat-cash);
+  color: var(--heat-on-cash);
+}
+@utility bg-heat-unmeasured {
+  background: repeating-linear-gradient(135deg, var(--heat-hatch) 0 1px, #0000 1px 7px) var(--muted);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--foreground);
 }
 
 /* Touch-target floor (WCAG 2.5.5 / audit F7): grows the tappable area of a small control
@@ -566,12 +782,14 @@
     font-feature-settings:
       "rlig" 1,
       "calt" 1;
+    /* Every figure lines up: tabular numerals app-wide (DESIGN.md "Do use tabular numerals"). */
+    font-variant-numeric: tabular-nums;
     /* Android Chrome flashes a default grey/blue box on tap; we supply our own
        press feedback (active: states on Button/pressables), so suppress it here. */
     -webkit-tap-highlight-color: transparent;
   }
-  /* Tabular figures for money/metrics — reference (Pocket Prototype.dc.html `.num`)
-     keeps these in Plus Jakarta Sans, just with tabular-nums; no mono swap. */
+  /* Tabular figures for money/metrics (Jost with tabular-nums; there is no mono face). Kept as
+     an explicit class for elements that reset `font-variant-numeric`. */
   .tabular {
     font-variant-numeric: tabular-nums;
   }
@@ -594,53 +812,42 @@
   }
 }
 
-/* ── Brand surfaces (onboarding) ─────────────────────────────────────────────────────
-   Onboarding is the one marketing-style screen: an always-dark-green brand panel with
-   gradients, glows and a wave illustration. Those need a few bespoke values that don't
-   belong in the app's semantic ramp, so they live here as a small NAMED set (and the
-   components consume them as utilities) instead of as literals scattered through the TSX.
-   Everything else on the screen uses the regular tokens (foreground, text-2, border, …).
-   Not for use outside components/onboarding. */
+/* ── Brand surfaces (onboarding, landing) ─────────────────────────────────────────────
+   The onboarding brand panel, its mobile intro and the landing hero are always dark, in both
+   themes, and flat (DESIGN.md: depth is tonal, no glows, gradients or decorative art). They
+   use the dark theme's ground and raised surface as a small NAMED set, consumed as utilities,
+   instead of literals scattered through the TSX. Everything else on those screens uses the
+   regular tokens (foreground, text-2, border, …). */
 :root {
-  --brand-mint: var(--mint); /* accent on the dark brand panel: bullets, wave strokes, dots */
-  --brand-deep: var(--primary-deep); /* darker end of the primary-green card gradient */
-  --brand-grad: linear-gradient(150deg, #11211a 0%, #12271c 46%, #0e3123 100%);
-  --brand-grad-intro: linear-gradient(155deg, #0c1a13 0%, #0f2419 44%, #0b2e21 100%);
-  --onb-panel: #ffffff; /* form-side surface (dark: a hair darker than --background) */
-  --shadow-onb-menu: 0 16px 34px rgba(17, 33, 26, 0.14);
+  --brand-mint: var(--mint); /* accent on the dark brand panel: the bullets and slide dots */
+  --brand-ground: #0b0b0c; /* the always-dark panel: the dark ground */
+  --brand-raised: #202023; /* a card on it: the dark raised surface (white text 15:1) */
+  --onb-panel: #ffffff; /* form-side surface (dark: the dark surface) */
+  --shadow-onb-menu: 0 12px 32px rgba(0, 0, 0, 0.14);
 }
 .dark {
-  --brand-grad: linear-gradient(150deg, #0c1a13 0%, #0f2419 46%, #0b2e21 100%);
-  --onb-panel: #121915;
-  --shadow-onb-menu: 0 16px 34px rgba(0, 0, 0, 0.5);
+  --onb-panel: #151517;
+  --shadow-onb-menu: 0 12px 32px rgba(0, 0, 0, 0.5);
 }
 
 @theme inline {
   --color-brand-mint: var(--brand-mint);
-  --color-brand-deep: var(--brand-deep);
+  --color-brand-ground: var(--brand-ground);
+  --color-brand-raised: var(--brand-raised);
   --color-onb-panel: var(--onb-panel);
 
   --shadow-onb-menu: var(--shadow-onb-menu);
-  /* Primary-green glows under CTAs / the done badge, derived from --primary. */
-  --shadow-cta: 0 8px 20px color-mix(in srgb, var(--primary) 28%, transparent);
-  --shadow-cta-lg: 0 12px 28px color-mix(in srgb, var(--primary) 40%, transparent);
-  --shadow-brand-card: 0 12px 30px color-mix(in srgb, var(--primary) 30%, transparent);
-  --shadow-done-badge: 0 14px 30px color-mix(in srgb, var(--primary) 34%, transparent);
-  /* Floating glass cards on the dark intro overlay. */
-  --shadow-float: 0 22px 48px rgb(0 0 0 / 0.4);
+  /* Flat: the old green glows under CTAs, the brand card and the done badge are gone. */
+  --shadow-cta: 0 0 #0000;
+  --shadow-cta-lg: 0 0 #0000;
+  --shadow-brand-card: 0 0 #0000;
+  --shadow-done-badge: 0 0 #0000;
 }
 
 @theme {
-  /* Onboarding motion: step entrance, ambient glow drift, wave sway, floating card. */
+  /* Onboarding motion: the step entrance only; the brand surfaces themselves are still. */
   --animate-step-in: onb-step-in 0.25s ease;
   --animate-step-fade: onb-step-fade 0.4s ease both;
-  --animate-drift-glow: onb-drift 14s ease-in-out infinite;
-  --animate-drift-glow-rev: onb-drift 17s ease-in-out infinite reverse;
-  --animate-drift-glow-intro: onb-drift 13s ease-in-out infinite;
-  --animate-drift-glow-intro-rev: onb-drift 16s ease-in-out infinite reverse;
-  --animate-sway-brand: onb-step-in 0.25s ease, onb-sway 9s ease-in-out infinite;
-  --animate-sway-intro: onb-sway 15s ease-in-out infinite;
-  --animate-floaty: onb-floaty 5.5s ease-in-out infinite;
 }
 
 @keyframes onb-step-in {
@@ -663,70 +870,32 @@
     transform: none;
   }
 }
-@keyframes onb-drift {
-  0%,
-  100% {
-    transform: translate(0, 0);
-  }
-  50% {
-    transform: translate(24px, -34px);
-  }
-}
-@keyframes onb-sway {
-  0%,
-  100% {
-    transform: translate(0, 0) scale(1);
-  }
-  50% {
-    transform: translate(-14px, -26px) scale(1.035);
-  }
-}
-@keyframes onb-floaty {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-9px);
-  }
-}
 
-/* Reduced motion: drop the ambient loops and entrance fades; layout/state is unchanged. */
+/* Reduced motion: drop the entrance fades; layout/state is unchanged. */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --animate-step-in: none;
     --animate-step-fade: none;
-    --animate-drift-glow: none;
-    --animate-drift-glow-rev: none;
-    --animate-drift-glow-intro: none;
-    --animate-drift-glow-intro-rev: none;
-    --animate-sway-brand: none;
-    --animate-sway-intro: none;
-    --animate-floaty: none;
   }
 }
 
-/* Brand gradients / glows as named utilities. Glows are drawn at full strength and dimmed
-   with the element's own `opacity-*`, so one gradient serves every intensity. */
+/* The always-dark brand surfaces, flat. `bg-brand-panel` is the panel, `bg-brand-card` a card
+   on it (or the fixed dark preview card on the welcome step), carrying white text in both
+   themes, so neither derives from the theme-inverting ink. */
 @utility bg-brand-panel {
-  background-image: var(--brand-grad);
-}
-@utility bg-brand-intro {
-  background-image: var(--brand-grad-intro);
+  background-color: var(--brand-ground);
 }
 @utility bg-brand-card {
-  background-image: linear-gradient(160deg, var(--primary), var(--brand-deep));
+  background-color: var(--brand-raised);
 }
-@utility bg-brand-card-glass {
-  background-image: linear-gradient(
-    160deg,
-    color-mix(in srgb, var(--primary) 92%, transparent),
-    color-mix(in srgb, var(--brand-deep) 92%, transparent)
-  );
+
+/* Toasts clear the phone bottom bar up to 760px (sonner's own mobile mode stops at 600px, see the
+   `(app)` layout); from 760px they sit sonner's default 24px from the bottom. */
+:root {
+  --toast-offset-bottom: 24px;
 }
-@utility bg-glow-primary {
-  background-image: radial-gradient(circle, var(--primary), transparent 70%);
-}
-@utility bg-glow-mint {
-  background-image: radial-gradient(circle, var(--brand-mint), transparent 70%);
+@media (width < 47.5rem) {
+  :root {
+    --toast-offset-bottom: calc(env(safe-area-inset-bottom) + 4.75rem);
+  }
 }

@@ -3,6 +3,8 @@ import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/re
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import { Checkbox } from "../src/components/ui/checkbox";
+import { Switch } from "../src/components/ui/switch";
+import { ToggleRow } from "../src/components/ui/toggle-row";
 import { ToggleGroup, ToggleGroupItem } from "../src/components/ui/toggle-group";
 import { InfoTip } from "../src/components/ui/tooltip";
 import { RangeToggle } from "../src/components/charts/range-toggle";
@@ -37,6 +39,69 @@ describe("Checkbox", () => {
     const box = screen.getByRole("checkbox", { name: "All" });
     expect(box).toHaveAttribute("aria-checked", "mixed");
     expect(box).toBeDisabled();
+  });
+});
+
+describe("Switch", () => {
+  // DESIGN.md: every control has a 44px pointer target. The track stays 20x36; the
+  // `touch-target` ::before (positioned against `relative`) supplies the target (#1471).
+  it("carries a 44px hit area without changing its drawn size", () => {
+    render(<Switch aria-label="On" />);
+    const sw = screen.getByRole("switch", { name: "On" });
+    expect(sw).toHaveClass("touch-target", "relative", "h-5", "w-9");
+  });
+
+  // The size itself is measured in e2e/switches.spec.ts (jsdom has no layout) (#1503).
+  it("is a 44px box on touch screens that keeps its 36x20 footprint and drawing", () => {
+    render(<Switch aria-label="On" />);
+    const sw = screen.getByRole("switch", { name: "On" });
+    expect(sw).toHaveClass(
+      "pointer-coarse:size-hit",
+      "pointer-coarse:-mx-1",
+      "pointer-coarse:-my-3",
+      "pointer-coarse:px-1.5",
+    );
+    const track = sw.querySelector('[data-slot="switch-track"]');
+    expect(track).toHaveClass("h-5", "top-1/2", "-translate-y-1/2", "pointer-coarse:inset-x-1");
+    expect(track).toHaveAttribute("aria-hidden");
+  });
+
+  it("outlines its track and thumb in forced colours", () => {
+    render(<Switch aria-label="On" />);
+    const sw = screen.getByRole("switch", { name: "On" });
+    expect(sw.querySelector('[data-slot="switch-track"]')).toHaveClass(
+      "border",
+      "border-transparent",
+      "forced-colors:group-data-[state=checked]/switch:bg-[Highlight]",
+    );
+    expect(sw.querySelector('[data-slot="switch-thumb"]')).toHaveClass(
+      "forced-colors:bg-[CanvasText]",
+      "forced-colors:data-[state=checked]:bg-[HighlightText]",
+    );
+  });
+
+  it("keeps the hit area when a call site passes its own classes", () => {
+    render(<Switch aria-label="On" className="focus-visible:outline-none" />);
+    expect(screen.getByRole("switch", { name: "On" })).toHaveClass("touch-target", "relative");
+  });
+});
+
+describe("ToggleRow", () => {
+  it("names its switch by the row's label", () => {
+    wrap(<ToggleRow id="t" label="Count cash" checked={false} onCheckedChange={() => {}} />);
+    expect(screen.getByRole("switch", { name: "Count cash" })).toHaveClass(
+      "pointer-coarse:size-hit",
+    );
+  });
+
+  it("is at least 44px tall, so the switch's hit area stays inside its row", () => {
+    const onChange = vi.fn();
+    render(<ToggleRow id="t" label="Count cash" checked={false} onCheckedChange={onChange} />);
+    const sw = screen.getByRole("switch", { name: "Count cash" });
+    expect(sw).toHaveClass("touch-target");
+    expect(sw.parentElement).toHaveClass("min-h-hit");
+    fireEvent.click(sw);
+    expect(onChange).toHaveBeenCalledWith(true);
   });
 });
 

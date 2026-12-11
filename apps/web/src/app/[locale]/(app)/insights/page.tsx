@@ -3,14 +3,13 @@ import { retryAfterOf } from "@/lib/data-status";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Scale } from "lucide-react";
 import { RebalancingCard } from "@/components/insights/rebalancing-card";
-import { BestWorstCard } from "@/components/insights/best-worst-card";
+import { BestWorstCard, type BestWorstPeriod } from "@/components/insights/best-worst-card";
 import { DrawdownCard } from "@/components/insights/drawdown-card";
-import { VolatilityCard } from "@/components/insights/volatility-card";
 import { StreaksCard } from "@/components/insights/streaks-card";
 import { BenchmarkCard } from "@/components/insights/benchmark-card";
 import { ConcentrationTrendCard } from "@/components/insights/concentration-trend-card";
 import { CompositionCard } from "@/components/insights/composition-card";
-import { DiversificationCard } from "@/components/insights/diversification-card";
+import { ReturnHeroCard } from "@/components/insights/return-hero-card";
 import { LazyYearlyReturnsCard as YearlyReturnsCard } from "@/components/charts/lazy";
 import {
   loadNetWorth,
@@ -22,12 +21,11 @@ import {
   getSelectedPortfolioId,
 } from "@/lib/server-api";
 import { bestAndWorst, periodToMover } from "@/lib/movers";
-import { cn, formatPercent, formatPercentPoints } from "@/lib/utils";
-import { signToneClass } from "@/lib/tone";
-import { Card, CardLabel } from "@/components/ui/card";
-import { isIntradayPoint } from "@portfolio/api-client";
+import { BENTO_CONTAINER } from "@/lib/holdings-bento-layout";
+import { INSIGHTS_GRID, insightsPlacement, type InsightsBoxKey } from "@/lib/insights-layout";
+import { isIntradayPoint, type PerformancePoint } from "@portfolio/api-client";
 import { PageHeader } from "@/components/page-header";
-import { PageRail, PageWithRail } from "@/components/page-with-rail";
+import { cn } from "@/lib/utils";
 
 const TIMING = typeof process !== "undefined" && process.env?.TIMING_ENABLED === "true";
 
@@ -37,7 +35,6 @@ export default async function InsightsPage({ params }: { params: Promise<{ local
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("Insights");
-  const td = await getTranslations("Dashboard");
   const tc = await getTranslations("AssetClass");
   const te = await getTranslations("Empty");
 
@@ -75,7 +72,7 @@ export default async function InsightsPage({ params }: { params: Promise<{ local
   if (result.status !== "ok") {
     return (
       <div className="space-y-5">
-        <PageHeader title={t("title")} />
+        <PageHeader title={t("title")} titleHidden />
         <DataState
           status={result.status}
           retryAfter={retryAfterOf(result)}
@@ -89,10 +86,11 @@ export default async function InsightsPage({ params }: { params: Promise<{ local
   const summary = result.data;
   const allocation = summary.allocation;
 
-  const firstPoint = history.find((p) => !isIntradayPoint(p));
-  const sinceYear = firstPoint
-    ? Number((firstPoint as { date: string }).date.slice(0, 4))
-    : new Date().getUTCFullYear();
+  const daily = history.filter((p) => !isIntradayPoint(p)) as PerformancePoint[];
+  const firstPoint = daily[0];
+  const sinceYear = firstPoint ? Number(firstPoint.date.slice(0, 4)) : new Date().getUTCFullYear();
+  // The time-weighted return since the first snapshot, as the history series reports it.
+  const lastPct = [...daily].reverse().find((p) => p.pct !== undefined)?.pct;
 
   const filteredClasses = allocation?.byAssetClass.filter((s) => Number(s.value) > 0) ?? [];
   const assetClassSlices = filteredClasses.map((s) => ({
@@ -110,176 +108,156 @@ export default async function InsightsPage({ params }: { params: Promise<{ local
   );
 
   const insightsData = insights.status === "ok" ? insights.data : null;
+  const symbols = prefs?.benchmarkSymbols ?? [];
+  const thisYear = insightsData?.yearlyReturns.find((r) => r.isCurrentYear);
+  const benchmark = insightsData?.benchmark ?? null;
+  const monthYear = (date: string) =>
+    new Intl.DateTimeFormat(locale, { month: "short", year: "numeric", timeZone: "UTC" }).format(
+      new Date(`${date}T00:00:00Z`),
+    );
+
+  const periodOf = (
+    p: NonNullable<typeof insightsData>["bestWorstMonthly"],
+  ): Pick<BestWorstPeriod, "best" | "worst" | "staleMessage"> => ({
+    best: p.best ? periodToMover(p.best) : null,
+    worst: p.worst ? periodToMover(p.worst) : null,
+    staleMessage: p.reason === "stale_prices" ? t("bestWorst.staleData") : undefined,
+  });
+  const periods: BestWorstPeriod[] = [
+    {
+      key: "day",
+      label: t("bestWorst.timeframe"),
+      best: movers?.best ?? null,
+      worst: movers?.worst ?? null,
+    },
+    ...(insightsData
+      ? [
+          {
+            key: "month",
+            label: t("bestWorst.monthlyTitle"),
+            tag: t("bestWorst.monthlyTimeframe"),
+            ...periodOf(insightsData.bestWorstMonthly),
+          },
+          {
+            key: "year",
+            label: t("bestWorst.yearlyTitle"),
+            tag: t("bestWorst.yearlyTimeframe"),
+            ...periodOf(insightsData.bestWorstYearly),
+          },
+        ]
+      : []),
+  ];
+  const hasBestWorst = periods.some((p) => (p.best && p.worst) || p.staleMessage);
+
+  const shown = new Set<InsightsBoxKey>(["hero", "rebalancing"]);
+  if (insightsData) {
+    for (const k of ["risk", "streaks", "benchmark"] as const) shown.add(k);
+    if (insightsData.yearlyReturns.length > 0) shown.add("yearly");
+  }
+  if (hasBestWorst) shown.add("bestWorst");
+  if (allocation) {
+    shown.add("concentration");
+    shown.add("composition");
+  }
+  const place = insightsPlacement(shown);
 
   return (
-    <div className="space-y-5">
-      <PageHeader title={t("title")} />
+    <div className="space-y-3">
+      <PageHeader title={t("title")} titleHidden />
 
-      <Card className="p-6">
-        <CardLabel>{t("xirr.label")}</CardLabel>
-        <p
-          className={cn(
-            "tabular mt-1 text-hero font-bold leading-none",
-            signToneClass(summary.xirr),
-          )}
-        >
-          {summary.xirr !== null ? formatPercent(summary.xirr, locale) : "—"}
-        </p>
-        <p className="mt-1 text-xs font-medium leading-[1.5] text-muted-foreground">
-          {t("xirr.caption", { year: sinceYear })}
-        </p>
-        {summary.xirr !== null &&
-          contributions.status === "ok" &&
-          contributions.data.monthsElapsed < 12 && (
-            <p className="mt-1 text-xs text-muted-foreground/80">{t("xirr.youngHint")}</p>
-          )}
-      </Card>
+      <div className={BENTO_CONTAINER}>
+        <div className={INSIGHTS_GRID}>
+          <ReturnHeroCard
+            xirr={summary.xirr}
+            sinceYear={sinceYear}
+            young={contributions.status === "ok" && contributions.data.monthsElapsed < 12}
+            thisYearXirr={thisYear?.portfolioXirr != null ? Number(thisYear.portfolioXirr) : null}
+            twrSincePct={lastPct !== undefined ? Number(lastPct) : null}
+            benchmark={
+              benchmark
+                ? {
+                    symbol: benchmark.symbol,
+                    activeReturn: Number(benchmark.activeReturn),
+                    since: benchmark.since ? monthYear(benchmark.since) : null,
+                  }
+                : null
+            }
+            className={place.hero}
+          />
 
-      <PageWithRail>
-        {/* ── Sidebar: overview metrics. `railFirstOnMobile` keeps them near the top on
-        mobile (right after the XIRR hero); `PageRail` moves them right on desktop and
-        caps their height so the rail doesn't eat the viewport. ── */}
-        <PageRail railFirstOnMobile className="space-y-3.5">
-          {allocation && (
-            <div className="grid grid-cols-2 gap-3">
-              <Card className="p-4">
-                <CardLabel>{t("concentration.label")}</CardLabel>
-                <p className="tabular mt-1 text-heading font-bold leading-none">
-                  {formatPercentPoints(allocation.concentration.top1Pct, locale, 1)}
-                </p>
-                {topClass && (
-                  <CardLabel className="mt-1">
-                    {t("concentration.top", {
-                      label: topClass.key === "cash" ? tc("cash") : tc(topClass.key),
-                      tone: td(
-                        allocation.concentration.label === "diversified"
-                          ? "concentrationDiversified"
-                          : allocation.concentration.label === "moderate"
-                            ? "concentrationModerate"
-                            : "concentrationConcentrated",
-                      ).toLowerCase(),
-                    })}
-                  </CardLabel>
-                )}
-              </Card>
-
-              <DiversificationCard allocation={allocation} classCount={assetClassSlices.length} />
+          {/* The chart is code-split; the wrapper holds the grid placement so the loading
+            skeleton already sits where the box will. */}
+          {insightsData && insightsData.yearlyReturns.length > 0 && (
+            <div className={cn("flex", place.yearly)}>
+              <YearlyReturnsCard
+                rows={insightsData.yearlyReturns}
+                symbols={symbols}
+                currency={summary.displayCurrency}
+                locale={locale}
+                className="w-full"
+              />
             </div>
           )}
 
-          {movers && (
-            <BestWorstCard
-              best={movers.best}
-              worst={movers.worst}
-              title={t("bestWorst.title")}
-              timeframeLabel={t("bestWorst.timeframe")}
-              bestLabel={t("bestWorst.best")}
-              worstLabel={t("bestWorst.worst")}
-              locale={locale}
-            />
-          )}
-
-          {insightsData && (
-            <BestWorstCard
-              best={
-                insightsData.bestWorstMonthly.best
-                  ? periodToMover(insightsData.bestWorstMonthly.best)
-                  : null
-              }
-              worst={
-                insightsData.bestWorstMonthly.worst
-                  ? periodToMover(insightsData.bestWorstMonthly.worst)
-                  : null
-              }
-              title={t("bestWorst.monthlyTitle")}
-              timeframeLabel={t("bestWorst.monthlyTimeframe")}
-              bestLabel={t("bestWorst.best")}
-              worstLabel={t("bestWorst.worst")}
-              locale={locale}
-              staleMessage={
-                insightsData.bestWorstMonthly.reason === "stale_prices"
-                  ? t("bestWorst.staleData")
-                  : undefined
-              }
-            />
-          )}
-
-          {insightsData && (
-            <BestWorstCard
-              best={
-                insightsData.bestWorstYearly.best
-                  ? periodToMover(insightsData.bestWorstYearly.best)
-                  : null
-              }
-              worst={
-                insightsData.bestWorstYearly.worst
-                  ? periodToMover(insightsData.bestWorstYearly.worst)
-                  : null
-              }
-              title={t("bestWorst.yearlyTitle")}
-              timeframeLabel={t("bestWorst.yearlyTimeframe")}
-              bestLabel={t("bestWorst.best")}
-              worstLabel={t("bestWorst.worst")}
-              locale={locale}
-              staleMessage={
-                insightsData.bestWorstYearly.reason === "stale_prices"
-                  ? t("bestWorst.staleData")
-                  : undefined
-              }
-            />
-          )}
+          {hasBestWorst && <BestWorstCard periods={periods} className={place.bestWorst} />}
 
           {insightsData && (
             <>
               <DrawdownCard
                 drawdown={insightsData.drawdown}
+                volatility={insightsData.volatility}
                 locale={locale}
                 currency={summary.displayCurrency}
+                className={place.risk}
               />
-              <VolatilityCard volatility={insightsData.volatility} locale={locale} />
-              <StreaksCard streaks={insightsData.streaks} locale={locale} />
-              <BenchmarkCard
-                benchmark={insightsData.benchmark ?? null}
-                symbols={prefs?.benchmarkSymbols ?? []}
+              <StreaksCard
+                streaks={insightsData.streaks}
                 locale={locale}
+                className={place.streaks}
+              />
+              <BenchmarkCard
+                benchmark={benchmark}
+                symbols={symbols}
+                locale={locale}
+                className={place.benchmark}
               />
             </>
           )}
-        </PageRail>
 
-        {/* ── Main column: detailed analysis ── */}
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 gap-5 @lg:grid-cols-2">
-            <RebalancingCard
-              portfolioId={selectedId ?? undefined}
-              slices={assetClassSlices}
-              drift={summary.drift?.asset_class}
-            />
+          <RebalancingCard
+            portfolioId={selectedId ?? undefined}
+            slices={assetClassSlices}
+            drift={summary.drift?.asset_class}
+            className={place.rebalancing}
+          />
 
-            {allocation && (
+          {allocation && (
+            <>
+              <ConcentrationTrendCard
+                allocation={allocation}
+                topClass={
+                  topClass
+                    ? {
+                        label: topClass.key === "cash" ? tc("cash") : tc(topClass.key),
+                        pct: topClass.pct,
+                      }
+                    : null
+                }
+                trend={insightsData?.concentrationTrend ?? []}
+                locale={locale}
+                className={place.concentration}
+              />
               <CompositionCard
                 allocation={allocation}
                 currency={summary.displayCurrency}
                 holdings={holdingsView.status === "ok" ? holdingsView.holdings : undefined}
                 portfolioId={selectedId ?? undefined}
+                className={place.composition}
               />
-            )}
-          </div>
-
-          {insightsData && insightsData.yearlyReturns.length > 0 && (
-            <YearlyReturnsCard
-              rows={insightsData.yearlyReturns}
-              symbols={prefs?.benchmarkSymbols ?? []}
-              currency={summary.displayCurrency}
-              locale={locale}
-            />
-          )}
-
-          {insightsData && insightsData.concentrationTrend.length > 0 && (
-            <ConcentrationTrendCard trend={insightsData.concentrationTrend} locale={locale} />
+            </>
           )}
         </div>
-      </PageWithRail>
+      </div>
     </div>
   );
 }

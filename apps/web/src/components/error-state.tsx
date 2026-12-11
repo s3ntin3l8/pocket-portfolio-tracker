@@ -3,32 +3,15 @@ import { cn } from "@/lib/utils";
 
 /**
  * Pocket edge-state surface — the shared design for 404 / 500 / offline / session-expired /
- * empty / access-denied etc. Calm, honest, non-alarming (it's a money app). Ported from the
- * `PocketErrorFrame` design component. Presentational: callers pass `primary`/`secondary`
- * action nodes (buttons/links) so this stays server-renderable.
+ * empty / access-denied etc. Calm, honest, non-alarming (it's a money app). Presentational:
+ * callers pass `primary`/`secondary` action nodes (buttons/links) so this stays
+ * server-renderable.
  *
- * `tone` tints the icon chip, eyebrow and meta dot:
- *   brand → green · warn → gold/amber · neutral → slate.
+ * Neutral in every tone (DESIGN.md "The Two Jobs Rule": colour means gain or loss only): the
+ * icon sits in a raised-surface square, the eyebrow is a muted label. `tone` is kept for
+ * callers and marks the state on `data-tone`, but no longer tints anything.
  */
 export type ErrorTone = "brand" | "warn" | "neutral";
-
-const CHIP: Record<ErrorTone, string> = {
-  brand: "bg-primary/10 text-primary-strong",
-  warn: "bg-warning/10 text-warn-strong",
-  neutral: "bg-muted text-muted-foreground",
-};
-
-const FG: Record<ErrorTone, string> = {
-  brand: "text-primary",
-  warn: "text-warning",
-  neutral: "text-muted-foreground",
-};
-
-const DOT: Record<ErrorTone, string> = {
-  brand: "bg-primary",
-  warn: "bg-warning",
-  neutral: "bg-muted-foreground",
-};
 
 export function ErrorState({
   icon: Icon,
@@ -57,33 +40,34 @@ export function ErrorState({
 }) {
   return (
     <div
+      data-tone={tone}
       className={cn(
         "mx-auto flex max-w-md flex-col items-center justify-center gap-4 px-6 py-16 text-center",
         className,
       )}
     >
-      <span className={cn("flex size-16 items-center justify-center rounded-lg", CHIP[tone])}>
-        <Icon className="size-7" strokeWidth={1.8} />
+      <span className="flex size-16 items-center justify-center rounded-tile bg-muted text-muted-foreground">
+        <Icon className="size-7" strokeWidth={1.8} aria-hidden />
       </span>
 
       {eyebrow && (
-        <span className={cn("text-micro font-bold uppercase tracking-label", FG[tone])}>
+        <span className="text-body-sm font-semibold uppercase tracking-label text-muted-foreground">
           {eyebrow}
         </span>
       )}
 
-      <h1 className="text-balance text-heading font-semibold">{title}</h1>
-      <p className="max-w-sm text-pretty text-sm leading-6 text-muted-foreground">{body}</p>
+      <h1 className="text-balance text-heading font-medium">{title}</h1>
+      <p className="max-w-sm text-pretty text-body text-muted-foreground">{body}</p>
 
       {code && (
-        <span className="rounded-lg bg-muted px-3 py-1.5 font-mono text-xs text-muted-foreground">
+        <span className="tabular rounded-pill px-3 py-1 text-body-sm text-muted-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]">
           {code}
         </span>
       )}
 
       {meta && (
-        <span className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
-          <span className={cn("size-1.5 rounded-full opacity-75", DOT[tone])} />
+        <span className="flex items-center gap-2 text-body-sm text-muted-foreground">
+          <span aria-hidden className="size-1.5 rounded-pill bg-muted-foreground" />
           {meta}
         </span>
       )}

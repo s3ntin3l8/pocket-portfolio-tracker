@@ -19,7 +19,7 @@ export function ReconcileSummary({
   const t = useTranslations(namespace);
   if (!recon) return null;
   return (
-    <div className="space-y-1 rounded-md border px-3 py-2 text-sm">
+    <div className="space-y-1 rounded-tile px-3 py-2 shadow-[inset_0_0_0_1px_var(--line-strong)] text-body-sm">
       <p className="font-medium">{t("reconcile.title")}</p>
       {recon.cash.map((c) => {
         // The same tolerance the anomaly rules use — the two surfaces must not give
@@ -35,7 +35,7 @@ export function ReconcileSummary({
                 derived: Number(c.derived).toFixed(2),
               })}
             </span>
-            <span className={off ? "text-destructive" : "text-muted-foreground"}>
+            <span className={off ? "font-medium text-foreground" : "text-muted-foreground"}>
               {off ? t("reconcile.off", { diff: c.diff }) : t("reconcile.match")}
             </span>
           </div>

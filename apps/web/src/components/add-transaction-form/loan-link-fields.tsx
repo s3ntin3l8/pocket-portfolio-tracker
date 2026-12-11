@@ -3,7 +3,8 @@
 import type { LoanOption } from "@portfolio/api-client";
 import { useLocale } from "next-intl";
 import { Select } from "@/components/ui/select";
-import { FormField } from "@/components/ui/form-field";
+import { cn } from "@/lib/utils";
+import { AddField, FIELD_INPUT } from "./add-field";
 import { formatDate } from "@/lib/utils";
 
 const loanLabel = (l: LoanOption) =>
@@ -45,9 +46,13 @@ export function LoanLinkFields({
   );
 
   return (
-    <div className="grid grid-cols-2 gap-3">
-      <FormField label={t("loan")} id="tx-loan">
+    <div className="grid grid-cols-2 items-start gap-3.5">
+      <AddField label={t("loan")} id="tx-loan">
         <Select
+          className={cn(
+            FIELD_INPUT,
+            "rounded-strip bg-muted px-3.5 shadow-[inset_0_0_0_1px_var(--line)] aria-invalid:shadow-[inset_0_0_0_2px_var(--foreground)]",
+          )}
           id="tx-loan"
           value={loanId}
           disabled={locked}
@@ -60,9 +65,13 @@ export function LoanLinkFields({
             </option>
           ))}
         </Select>
-      </FormField>
-      <FormField label={t("installment")} id="tx-installment">
+      </AddField>
+      <AddField label={t("installment")} id="tx-installment">
         <Select
+          className={cn(
+            FIELD_INPUT,
+            "rounded-strip bg-muted px-3.5 shadow-[inset_0_0_0_1px_var(--line)] aria-invalid:shadow-[inset_0_0_0_2px_var(--foreground)]",
+          )}
           id="tx-installment"
           value={installmentN ?? ""}
           disabled={locked || !loanId}
@@ -75,7 +84,7 @@ export function LoanLinkFields({
             </option>
           ))}
         </Select>
-      </FormField>
+      </AddField>
       {locked && <p className="col-span-2 text-xs text-muted-foreground">{t("loanLinkLocked")}</p>}
     </div>
   );

@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { ExternalLink, CalendarClock } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import type { InstrumentFundamentals } from "@portfolio/api-client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { BentoBox, shareOpacity } from "@/components/holdings/bento-box";
+import { KvRow } from "@/components/instrument/kv-row";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
-import { StatCard } from "@/components/stat-card";
+import { buttonVariants } from "@/components/ui/button";
 import { useApiClient } from "@/lib/api";
-import { formatMoney, formatMoneyCompact, formatPercent, formatRatio } from "@/lib/utils";
+import { cn, formatMoney, formatMoneyCompact, formatPercent, formatRatio } from "@/lib/utils";
 import { RevenueEarningsChartLegend } from "@/components/charts/revenue-earnings-legend";
 import { EpsActualEstimateChartLegend } from "@/components/charts/eps-actual-estimate-legend";
 import type { RevenueEarningsYear } from "@/components/charts/revenue-earnings-chart";
@@ -21,28 +21,42 @@ import {
 
 type LoadState = "loading" | "ok" | "empty" | "error";
 
-const RECOMMENDATION_TONE: Record<string, "success" | "warning" | "destructive"> = {
-  strong_buy: "success",
-  buy: "success",
-  hold: "warning",
-  sell: "destructive",
-  strong_sell: "destructive",
-};
+/** A group's heading inside the box: the label style one step quieter than the box heading. */
+function GroupHeading({ children, aside }: { children: React.ReactNode; aside?: React.ReactNode }) {
+  return (
+    <div className="flex min-w-0 items-baseline justify-between gap-3">
+      <h3 className="truncate text-body-sm font-semibold uppercase tracking-label text-muted-foreground">
+        {children}
+      </h3>
+      {aside && <span className="shrink-0 text-body-sm text-muted-foreground">{aside}</span>}
+    </div>
+  );
+}
+
+/** The analyst counts, strongest buy first: the order of the bar's ink steps and its legend. */
+const ANALYST_KEYS = ["strongBuy", "buy", "hold", "sell", "strongSell"] as const;
 
 /**
- * The Instrument-detail "Fundamentals" card: market cap / PE / EPS / dividend yield /
- * 52-week range / beta / 1Y target stat grid, an intraday snapshot (prev close, day
- * range, volume — labeled "as of" the cache's refresh time), analyst recommendations,
- * a revenue-vs-earnings mini chart, next earnings + ex-dividend dates, and an external
- * link. Client-fetched on mount (not server-preloaded) so a slow/unreachable provider
- * doesn't block the rest of the page.
+ * The instrument page's "Fundamentals" box, in three groups (the agreed sketch): valuation
+ * (market cap, PE, EPS, dividend yield, beta, expense ratio) with the analyst recommendations
+ * (consensus, an ink-only bar and every count); price and dates (52-week range, 1Y target, next
+ * earnings, ex-dividend) with the intraday snapshot, labelled "as of" the cache's refresh time;
+ * and the revenue-vs-earnings and EPS charts. An external link sits in the heading row.
+ * Client-fetched on mount (not server-preloaded) so a slow/unreachable provider doesn't block
+ * the rest of the page.
  *
  * Coverage-driven: Yahoo's fundamentals coverage varies by asset class (equities get the
  * full set; ETFs get a reduced set — no PE/EPS/analyst data) and can be entirely absent
  * for an unresolved symbol. Only present fields render; the card renders nothing at all
- * when the fetch comes back empty or fails, rather than a grid full of placeholder dashes.
+ * when the fetch comes back empty or fails, rather than rows full of placeholder dashes.
  */
-export function InstrumentFundamentalsCard({ instrumentId }: { instrumentId: string }) {
+export function InstrumentFundamentalsCard({
+  instrumentId,
+  className,
+}: {
+  instrumentId: string;
+  className?: string;
+}) {
   const t = useTranslations("Instrument");
   const locale = useLocale();
   const api = useApiClient();
@@ -71,16 +85,13 @@ export function InstrumentFundamentalsCard({ instrumentId }: { instrumentId: str
 
   if (state === "loading") {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("fundamentalsTitle")}</CardTitle>
-        </CardHeader>
-        <CardContent className="@container grid grid-cols-2 gap-2.5 sm:gap-4 @md:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-[74px]" />
+      <BentoBox title={t("fundamentalsTitle")} className={className}>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))] gap-x-10 gap-y-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <Skeleton key={i} className="h-40" />
           ))}
-        </CardContent>
-      </Card>
+        </div>
+      </BentoBox>
     );
   }
 
@@ -93,41 +104,58 @@ export function InstrumentFundamentalsCard({ instrumentId }: { instrumentId: str
   const ratio = (v: number | null | undefined) => (v != null ? formatRatio(v, locale) : null);
   const pct = (v: number | null | undefined) => (v != null ? formatPercent(v, locale) : null);
 
-  // Coverage-driven stat grid — only fields the provider actually returned.
-  const stats: Array<{ label: string; value: string }> = [];
-  const push = (label: string, value: string | null) => {
-    if (value != null) stats.push({ label, value });
+  // Coverage-driven groups — only fields the provider actually returned.
+  type Row = { label: string; value: string };
+  const valuation: Row[] = [];
+  const push = (rows: Row[], label: string, value: string | null) => {
+    if (value != null) rows.push({ label, value });
   };
-  push(t("marketCapLabel"), moneyCompact(data.marketCap));
-  push(t("trailingPeLabel"), ratio(data.trailingPE));
-  push(t("forwardPeLabel"), ratio(data.forwardPE));
-  push(t("epsLabel"), money(data.trailingEps));
-  push(t("dividendYieldLabel"), pct(data.dividendYield));
-  push(t("betaLabel"), ratio(data.beta));
+  push(valuation, t("marketCapLabel"), moneyCompact(data.marketCap));
+  push(valuation, t("trailingPeLabel"), ratio(data.trailingPE));
+  push(valuation, t("forwardPeLabel"), ratio(data.forwardPE));
+  push(valuation, t("epsLabel"), money(data.trailingEps));
+  push(valuation, t("dividendYieldLabel"), pct(data.dividendYield));
+  push(valuation, t("betaLabel"), ratio(data.beta));
+  push(valuation, t("expenseRatioLabel"), pct(data.expenseRatio));
+
+  // Calendar days from the API render as that day in every timezone (no UTC shift).
+  const day = (iso: string) =>
+    new Date(`${iso}T00:00:00`).toLocaleDateString(locale, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  const dates: Row[] = [];
   if (data.fiftyTwoWeekLow != null && data.fiftyTwoWeekHigh != null) {
-    stats.push({
+    dates.push({
       label: t("fiftyTwoWeekRangeLabel"),
       value: `${money(data.fiftyTwoWeekLow)} – ${money(data.fiftyTwoWeekHigh)}`,
     });
   }
-  push(t("targetPriceLabel"), money(data.targetMeanPrice));
-  push(t("expenseRatioLabel"), pct(data.expenseRatio));
+  push(dates, t("targetPriceLabel"), money(data.targetMeanPrice));
+  push(dates, t("nextEarningsLabel"), data.earningsDate ? day(data.earningsDate) : null);
+  push(
+    dates,
+    t("exDividendLabel"),
+    data.exDividendDate
+      ? day(data.exDividendDate) +
+          (data.dividendRate != null ? ` · ${money(data.dividendRate)}` : "")
+      : null,
+  );
 
   // Intraday snapshot — separate grid, labeled with the cache's refresh date since these
   // can be up to a day stale under the self-heal cache.
-  const intraday: Array<{ label: string; value: string }> = [];
-  const pushIntraday = (label: string, value: string | null) => {
-    if (value != null) intraday.push({ label, value });
-  };
-  pushIntraday(t("previousCloseLabel"), money(data.previousClose));
+  const intraday: Row[] = [];
+  push(intraday, t("previousCloseLabel"), money(data.previousClose));
   if (data.dayLow != null && data.dayHigh != null) {
     intraday.push({
       label: t("dayRangeLabel"),
       value: `${money(data.dayLow)} – ${money(data.dayHigh)}`,
     });
   }
-  pushIntraday(t("volumeLabel"), data.volume != null ? data.volume.toLocaleString(locale) : null);
-  pushIntraday(
+  push(intraday, t("volumeLabel"), data.volume != null ? data.volume.toLocaleString(locale) : null);
+  push(
+    intraday,
     t("averageVolumeLabel"),
     data.averageVolume != null ? data.averageVolume.toLocaleString(locale) : null,
   );
@@ -147,9 +175,6 @@ export function InstrumentFundamentalsCard({ instrumentId }: { instrumentId: str
   const currentEstimate: number | null = data.epsHistory?.currentQuarterEstimate ?? null;
   const hasEpsData = epsQuarters.length > 0 || currentEstimate != null;
 
-  const recommendationTone = data.recommendationKey
-    ? (RECOMMENDATION_TONE[data.recommendationKey] ?? "warning")
-    : undefined;
   const analystTotal = data.analystTrend
     ? data.analystTrend.strongBuy +
       data.analystTrend.buy +
@@ -159,7 +184,8 @@ export function InstrumentFundamentalsCard({ instrumentId }: { instrumentId: str
     : 0;
 
   if (
-    stats.length === 0 &&
+    valuation.length === 0 &&
+    dates.length === 0 &&
     intraday.length === 0 &&
     financials.length === 0 &&
     !data.analystTrend &&
@@ -168,162 +194,170 @@ export function InstrumentFundamentalsCard({ instrumentId }: { instrumentId: str
     return null; // every field came back empty — nothing worth showing
   }
 
+  const kvList = (rows: Row[]) => (
+    <dl className="grid">
+      {rows.map((r) => (
+        <KvRow key={r.label} label={r.label}>
+          {r.value}
+        </KvRow>
+      ))}
+    </dl>
+  );
+  const analystTrend = data.analystTrend;
+  const analystLabel: Record<(typeof ANALYST_KEYS)[number], string> = {
+    strongBuy: t("recommendation.strong_buy"),
+    buy: t("recommendation.buy"),
+    hold: t("recommendation.hold"),
+    sell: t("recommendation.sell"),
+    strongSell: t("recommendation.strong_sell"),
+  };
+  const showAnalysts = analystTrend != null && analystTotal > 0;
+  const consensus = data.recommendationKey
+    ? t.has(`recommendation.${data.recommendationKey}`)
+      ? t(`recommendation.${data.recommendationKey}`)
+      : t("recommendationOther")
+    : null;
+
+  // Three groups side by side when the box is wide (the agreed sketch), stacked on a phone:
+  // valuation and the analysts, price and dates with the intraday snapshot, then the charts.
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between gap-2">
-          <CardTitle>{t("fundamentalsTitle")}</CardTitle>
-          {data.externalUrl && (
-            <a
-              href={data.externalUrl}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={t("viewOnYahoo")}
-              className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
-            >
-              {t("viewOnYahoo")}
-              <ExternalLink className="size-3.5" />
-            </a>
-          )}
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        {stats.length > 0 && (
-          <div className="@container grid grid-cols-2 gap-2.5 sm:gap-4 @md:grid-cols-4">
-            {stats.map((s) => (
-              <StatCard key={s.label} label={s.label} value={s.value} />
-            ))}
-          </div>
-        )}
-
-        {(data.earningsDate || data.exDividendDate) && (
-          <div className="flex flex-wrap gap-2.5">
-            {data.earningsDate && (
-              <div className="flex items-center gap-2.5 rounded-xl bg-muted/50 px-3.5 py-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-warning/15 text-warn-strong">
-                  <CalendarClock className="size-4.5" />
-                </span>
-                <div>
-                  <p className="text-sm font-semibold">{t("nextEarningsLabel")}</p>
-                  <p className="tabular text-xs text-muted-foreground">
-                    {new Date(`${data.earningsDate}T00:00:00`).toLocaleDateString(locale, {
-                      year: "numeric",
-                      month: "short",
-                      day: "numeric",
-                    })}
-                  </p>
-                </div>
-              </div>
+    <BentoBox
+      title={t("fundamentalsTitle")}
+      className={className}
+      aside={
+        data.externalUrl ? (
+          <a
+            href={data.externalUrl}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={t("viewOnYahoo")}
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "-my-2.5 shrink-0")}
+          >
+            {t("viewOnYahoo")}
+            <ExternalLink aria-hidden />
+          </a>
+        ) : undefined
+      }
+    >
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))] gap-x-10 gap-y-6">
+        {(valuation.length > 0 || showAnalysts) && (
+          <div className="grid min-w-0 content-start gap-6">
+            {valuation.length > 0 && (
+              <section className="grid gap-1">
+                <GroupHeading>{t("valuationHeading")}</GroupHeading>
+                {kvList(valuation)}
+              </section>
             )}
-            {data.exDividendDate && (
-              <div className="flex items-center gap-2.5 rounded-xl bg-muted/50 px-3.5 py-3">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-sm bg-warning/15 text-warn-strong">
-                  <CalendarClock className="size-4.5" />
-                </span>
-                <div>
-                  <p className="text-sm font-semibold">{t("exDividendLabel")}</p>
-                  <p className="tabular text-xs text-muted-foreground">
-                    {new Date(`${data.exDividendDate}T00:00:00`).toLocaleDateString(locale, {
-                      year: "numeric",
-                      month: "short",
-                      day: "numeric",
-                    })}
-                    {data.dividendRate != null && ` · ${money(data.dividendRate)}`}
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {data.analystTrend && analystTotal > 0 && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-semibold">{t("analystRecommendationsLabel")}</p>
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                {data.recommendationKey && (
-                  <Badge variant={recommendationTone}>
-                    {t.has(`recommendation.${data.recommendationKey}`)
-                      ? t(`recommendation.${data.recommendationKey}`)
-                      : t("recommendationOther")}
-                  </Badge>
+            {showAnalysts && (
+              <section className="grid gap-2">
+                <GroupHeading
+                  aside={
+                    data.numberOfAnalystOpinions != null
+                      ? t("analystCount", { count: data.numberOfAnalystOpinions })
+                      : undefined
+                  }
+                >
+                  {t("analystRecommendationsLabel")}
+                </GroupHeading>
+                {consensus && (
+                  <div className="grid">
+                    <p className="text-display font-light">{consensus}</p>
+                    <p className="text-body-sm text-muted-foreground">
+                      {data.targetMeanPrice != null
+                        ? t("consensusWithTarget", { target: money(data.targetMeanPrice) ?? "—" })
+                        : t("consensus")}
+                    </p>
+                  </div>
                 )}
-                {data.numberOfAnalystOpinions != null &&
-                  t("analystCount", { count: data.numberOfAnalystOpinions })}
-              </div>
-            </div>
-            <div className="flex h-2 overflow-hidden rounded-full bg-muted">
-              <div
-                className="bg-success"
-                style={{
-                  width: `${
-                    ((data.analystTrend.strongBuy + data.analystTrend.buy) / analystTotal) * 100
-                  }%`,
-                }}
-              />
-              <div
-                className="bg-warning"
-                style={{ width: `${(data.analystTrend.hold / analystTotal) * 100}%` }}
-              />
-              <div
-                className="bg-destructive"
-                style={{
-                  width: `${
-                    ((data.analystTrend.sell + data.analystTrend.strongSell) / analystTotal) * 100
-                  }%`,
-                }}
-              />
-            </div>
-            {data.targetMeanPrice != null && (
-              <p className="text-xs text-muted-foreground">
-                {t("targetMeanCaption", { target: money(data.targetMeanPrice) ?? "—" })}
-              </p>
+                {/* Ink at falling opacity, strongest buy first: no colour (DESIGN.md "The Two
+                    Jobs Rule"); the legend below prints every count. */}
+                <span
+                  aria-hidden
+                  data-testid="analyst-bar"
+                  className="flex h-3 gap-0.5 overflow-hidden rounded-strip"
+                >
+                  {ANALYST_KEYS.map((k, i) =>
+                    analystTrend[k] > 0 ? (
+                      <i
+                        key={k}
+                        className="block bg-foreground"
+                        style={{
+                          flexGrow: analystTrend[k],
+                          flexBasis: 0,
+                          opacity: shareOpacity(i),
+                        }}
+                      />
+                    ) : null,
+                  )}
+                </span>
+                <ul className="flex flex-wrap gap-x-4 gap-y-1 text-body-sm text-muted-foreground">
+                  {ANALYST_KEYS.map((k, i) => (
+                    <li key={k} className="flex items-center gap-1.5">
+                      <i
+                        aria-hidden
+                        className="inline-block size-2.5 rounded-cell bg-foreground"
+                        style={{ opacity: shareOpacity(i) }}
+                      />
+                      <span className="tabular font-semibold text-foreground">
+                        {analystTrend[k]}
+                      </span>
+                      {analystLabel[k]}
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
           </div>
         )}
 
-        {financials.length > 0 && (
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-semibold">{t("revenueVsEarningsLabel")}</p>
-              <RevenueEarningsChartLegend />
-            </div>
-            <RevenueEarningsChart
-              data={financials}
-              currency={data.financialCurrency ?? data.currency}
-            />
-          </div>
+        {(dates.length > 0 || intraday.length > 0) && (
+          <section className="grid min-w-0 content-start gap-1">
+            <GroupHeading>{t("priceAndDatesHeading")}</GroupHeading>
+            {dates.length > 0 && kvList(dates)}
+            {intraday.length > 0 && (
+              <>
+                <p className="border-t border-line pt-2 text-body-sm text-muted-foreground">
+                  {t("asOfLabel", {
+                    date: new Date(data.asOf).toLocaleDateString(locale, {
+                      year: "numeric",
+                      month: "short",
+                      day: "numeric",
+                    }),
+                  })}
+                </p>
+                {kvList(intraday)}
+              </>
+            )}
+          </section>
         )}
 
-        {hasEpsData && (
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-sm font-semibold">{t("epsActualVsEstimateLabel")}</p>
-              <EpsActualEstimateChartLegend />
-            </div>
-            <EpsActualEstimateChart data={epsQuarters} currentQuarterEstimate={currentEstimate} />
+        {(financials.length > 0 || hasEpsData) && (
+          <div className="grid min-w-0 content-start gap-6">
+            {financials.length > 0 && (
+              <section className="grid gap-2">
+                <GroupHeading aside={data.financialCurrency ?? data.currency}>
+                  {t("revenueVsEarningsLabel")}
+                </GroupHeading>
+                <RevenueEarningsChart
+                  data={financials}
+                  currency={data.financialCurrency ?? data.currency}
+                />
+                <RevenueEarningsChartLegend />
+              </section>
+            )}
+            {hasEpsData && (
+              <section className="grid gap-2">
+                <GroupHeading aside={data.currency}>{t("epsActualVsEstimateLabel")}</GroupHeading>
+                <EpsActualEstimateChart
+                  data={epsQuarters}
+                  currentQuarterEstimate={currentEstimate}
+                />
+                <EpsActualEstimateChartLegend />
+              </section>
+            )}
           </div>
         )}
-
-        {intraday.length > 0 && (
-          <div>
-            <p className="mb-2 text-micro text-muted-foreground">
-              {t("asOfLabel", {
-                date: new Date(data.asOf).toLocaleDateString(locale, {
-                  year: "numeric",
-                  month: "short",
-                  day: "numeric",
-                }),
-              })}
-            </p>
-            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
-              {intraday.map((s) => (
-                <StatCard key={s.label} label={s.label} value={s.value} />
-              ))}
-            </div>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+      </div>
+    </BentoBox>
   );
 }

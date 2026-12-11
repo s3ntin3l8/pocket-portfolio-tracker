@@ -13,6 +13,7 @@ vi.mock("@/lib/api", () => ({
     createTransaction: vi.fn(async () => ({})),
     updateTransaction: vi.fn(async () => ({})),
     getGoldSources: vi.fn(async () => [{ market: "ANTAM", label: "Antam buyback" }]),
+    listLoans: vi.fn(async () => []),
     createCorporateAction: vi.fn(async () => ({})),
     createMerger: vi.fn(async () => []),
   }),
@@ -78,40 +79,41 @@ describe("NewEntryTabs", () => {
     expect(screen.getByLabelText(ca.ratio)).toBeInTheDocument();
   });
 
-  it("offers the rich portfolio picker only when more than one portfolio exists", () => {
-    // Single portfolio: no picker (destination is unambiguous).
+  it("shows the depot as a field row, a menu only when there is a choice", () => {
+    // Single portfolio: the depot is shown (named "Depot Main"), not a menu.
     const { unmount } = renderTabs();
-    expect(screen.queryByRole("button", { name: tx.portfolioPicker })).not.toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Depot Main" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Depot/u })).not.toBeInTheDocument();
     unmount();
 
-    // Two portfolios: the rich picker (a Radix dropdown trigger, not a native select) is
-    // shown on the transaction tab; opening it lists both, with the brokerage appended.
+    // Two portfolios: a menu trigger whose name is the label plus exactly what it shows
+    // (WCAG 2.5.3); opening it lists both.
     renderTabs("transaction", [
-      { id: "p1", name: "Main", brokerage: null, accountHolder: null },
+      { id: "p1", name: "Main", brokerage: null, accountHolder: "Sample Investor" },
       { id: "p2", name: "DKB", brokerage: "DKB", accountHolder: null },
     ]);
-    const trigger = screen.getByRole("button", { name: tx.portfolioPicker });
-    expect(trigger).toBeInTheDocument();
+    const trigger = screen.getByRole("button", { name: "Depot Main Sample Investor" });
+    // It opened on the scope's depot: the quiet line says where it came from.
+    expect(screen.getByText(messages.ByHand.fromScope)).toBeInTheDocument();
     // Radix opens on pointer/keyboard events, not a synthetic click.
     fireEvent.keyDown(trigger, { key: "Enter" });
-    expect(screen.getByRole("menuitem", { name: /DKB · DKB/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: /DKB/u }));
+    expect(screen.getByRole("button", { name: "Depot DKB" })).toBeInTheDocument();
+    expect(screen.queryByText(messages.ByHand.fromScope)).not.toBeInTheDocument();
   });
 
-  it("places the transaction tab's picker between the bucket switcher and instrument field (v2 design)", () => {
+  it("places the depot between the type row and the instrument field", () => {
     renderTabs("transaction", [
       { id: "p1", name: "Main", brokerage: null, accountHolder: null },
       { id: "p2", name: "DKB", brokerage: "DKB", accountHolder: null },
     ]);
-    const bucketButton = screen.getByRole("radio", { name: tx.bucketTrade });
-    const picker = screen.getByRole("button", { name: tx.portfolioPicker });
-    const instrumentLabel = screen.getByText(tx.instrument);
+    const typeRow = screen.getByRole("group", { name: messages.ByHand.typeLabel });
+    const picker = screen.getByRole("button", { name: /^Depot/u });
+    const instrument = screen.getByLabelText(tx.instrument);
 
-    // Bucket switcher, then picker, then instrument field — in that document order.
+    expect(typeRow.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(
-      bucketButton.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    expect(
-      picker.compareDocumentPosition(instrumentLabel) & Node.DOCUMENT_POSITION_FOLLOWING,
+      picker.compareDocumentPosition(instrument) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
 

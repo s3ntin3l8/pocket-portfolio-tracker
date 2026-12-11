@@ -3,47 +3,48 @@
 import { signToneClass } from "@/lib/tone";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Pencil, TrendingUp } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { Pencil } from "lucide-react";
+import { BentoBox } from "@/components/holdings/bento-box";
+import { BoxNote, KvRows, type KvRow } from "@/components/insights/kv-rows";
 import { Button } from "@/components/ui/button";
-import { cn, formatPercent, formatPercentUnsigned } from "@/lib/utils";
+import { cn, formatFixed, formatPercent, formatPercentUnsigned } from "@/lib/utils";
 import { benchmarkLabel } from "@/lib/benchmark-labels";
 import { EditBenchmarkDialog } from "./edit-benchmark-dialog";
 import type { BenchmarkSymbolEntry, InsightsBenchmark } from "@portfolio/api-client";
 
+/**
+ * Benchmark (sketch "vs ^GSPC"): the cumulative active return against the first benchmark as the
+ * box's figure, the portfolio's and the benchmark's own cumulative time-weighted return over that
+ * window, tracking error and correlation, and a round edit button that opens the
+ * benchmark dialog. Without a benchmark the box asks for one. A second benchmark is compared year
+ * by year in Per-year returns, which the note says.
+ */
 export function BenchmarkCard({
   benchmark,
   symbols,
   locale,
+  className,
 }: {
   benchmark: InsightsBenchmark | null;
   symbols: BenchmarkSymbolEntry[];
   locale: string;
+  className?: string;
 }) {
   const t = useTranslations("Insights.benchmark");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const dialog = (
+    <EditBenchmarkDialog open={dialogOpen} onOpenChange={setDialogOpen} currentSymbols={symbols} />
+  );
 
   if (!benchmark) {
     return (
-      <Card className="rounded-lg bg-card p-4 shadow-card">
-        <div className="flex flex-col items-center gap-3 py-4 text-center">
-          <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
-            <TrendingUp className="size-5 text-text-2" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-foreground">{t("setBenchmark")}</p>
-            <p className="mt-0.5 text-xs text-text-2">{t("setBenchmarkHint")}</p>
-          </div>
-          <Button size="sm" variant="outline" onClick={() => setDialogOpen(true)}>
-            {t("setBenchmark")}
-          </Button>
-        </div>
-        <EditBenchmarkDialog
-          open={dialogOpen}
-          onOpenChange={setDialogOpen}
-          currentSymbols={symbols}
-        />
-      </Card>
+      <BentoBox title={t("setBenchmark")} className={className}>
+        <p className="text-body-sm text-muted-foreground">{t("setBenchmarkHint")}</p>
+        <Button size="sm" variant="outline" className="w-fit" onClick={() => setDialogOpen(true)}>
+          {t("setBenchmark")}
+        </Button>
+        {dialog}
+      </BentoBox>
     );
   }
 
@@ -59,48 +60,77 @@ export function BenchmarkCard({
         new Date(`${benchmark.since}T00:00:00Z`),
       )
     : null;
+  const others = symbols.filter((s) => s.symbol !== benchmark.symbol);
+  // The two cumulative time-weighted legs over the window the caption above names, as the API
+  // sends them (an older API sends neither); `activeReturn` is their difference.
+  const leg = (key: string, label: string, value: string | undefined): KvRow[] => {
+    if (value == null) return [];
+    const n = Number(value);
+    return [
+      {
+        key,
+        label,
+        value: formatPercent(n, locale),
+        valueClassName: signToneClass(n),
+      },
+    ];
+  };
+  const legs = [
+    ...leg("portfolio", t("portfolioLeg"), benchmark.portfolioReturn),
+    ...leg(
+      "benchmark",
+      t("benchmarkLeg", { symbol: benchmarkLabel(benchmark.symbol) }),
+      benchmark.benchmarkReturn,
+    ),
+  ];
 
   return (
-    <Card className="group relative rounded-lg bg-card p-4 shadow-card">
-      <button
-        type="button"
-        onClick={() => setDialogOpen(true)}
-        className="touch-target absolute right-3 top-3 flex size-7 items-center justify-center rounded-full opacity-0 transition-opacity group-hover:opacity-100 hover:bg-accent"
-        aria-label={t("editBenchmark")}
-      >
-        <Pencil className="size-3.5 text-text-2" />
-      </button>
-      <p className="text-xs font-semibold text-text-2">
-        {t("vs", { symbol: benchmarkLabel(benchmark.symbol) })}
-      </p>
-      <p
-        className={cn(
-          "tabular mt-1 text-heading font-bold leading-none",
-          signToneClass(activeReturn),
-        )}
-      >
-        {formatPercent(activeReturn, locale)}
-      </p>
-      <p className="mt-1 text-xs font-medium text-text-2">
-        {since ? t("activeReturnSince", { date: since }) : t("activeReturn")}
-      </p>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-text-2">
-        <span>
-          {t("trackingError")}:{" "}
-          <span className="font-semibold">
-            {trackingError === null ? "—" : formatPercentUnsigned(trackingError, locale)}
-          </span>
-        </span>
-        <span>
-          {t("correlation")}:{" "}
-          <span className="font-semibold">{correlation ? correlation.toFixed(2) : "—"}</span>
-        </span>
+    <BentoBox
+      title={t("vs", { symbol: benchmarkLabel(benchmark.symbol) })}
+      className={className}
+      aside={
+        <Button
+          variant="outline"
+          size="icon"
+          className="-my-2.5 shrink-0"
+          onClick={() => setDialogOpen(true)}
+          aria-label={t("editBenchmark")}
+        >
+          <Pencil />
+        </Button>
+      }
+    >
+      <div className="grid gap-0.5">
+        <p className={cn("tabular text-display font-light", signToneClass(activeReturn))}>
+          {formatPercent(activeReturn, locale)}
+        </p>
+        <p className="text-body-sm text-muted-foreground">
+          {since ? t("activeReturnSince", { date: since }) : t("activeReturn")}
+        </p>
       </div>
-      <EditBenchmarkDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        currentSymbols={symbols}
+      <KvRows
+        rows={[
+          ...legs,
+          {
+            key: "te",
+            label: t("trackingError"),
+            value: trackingError === null ? "—" : formatPercentUnsigned(trackingError, locale),
+          },
+          {
+            key: "corr",
+            label: t("correlation"),
+            value: correlation ? formatFixed(correlation, locale, 2) : "—",
+          },
+        ]}
       />
-    </Card>
+      {others.length > 0 && (
+        <BoxNote>
+          {t("othersNote", {
+            symbols: others.map((s) => s.displayName || benchmarkLabel(s.symbol)).join(", "),
+          })}
+        </BoxNote>
+      )}
+      {dialog}
+    </BentoBox>
   );
 }

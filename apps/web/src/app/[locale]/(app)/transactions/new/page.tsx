@@ -25,8 +25,9 @@ export default async function NewTransactionPage({
   const query: Record<string, string> = {};
   if (harvestInstrument) {
     query.harvestInstrument = harvestInstrument;
-  } else if (kind === "corporate-action" || kind === "merger") {
-    query.entry = kind;
+  } else {
+    // A bare link means "add a transaction": the shell opens By hand on `?entry=transaction`.
+    query.entry = kind === "corporate-action" || kind === "merger" ? kind : "transaction";
   }
 
   redirect({ href: { pathname: "/transactions", query }, locale });

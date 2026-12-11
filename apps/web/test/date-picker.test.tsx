@@ -24,12 +24,18 @@ describe("DatePicker", () => {
     expect(screen.getByRole("button", { name: /pick a date/i })).toBeInTheDocument();
   });
 
-  it("uses just the field label as the button name when value is empty and label is provided", () => {
+  it("names an empty field by its label and the visible placeholder", () => {
     renderPicker(<DatePicker value="" onChange={() => {}} label="Date" />);
-    // The button's accessible name is the field label; the "Pick a date"
-    // placeholder remains as visible text but is NOT the accessible name.
-    expect(screen.getByRole("button", { name: "Date" })).toBeInTheDocument();
+    // The visible "Pick a date" is part of the name (WCAG 2.5.3, label in name).
+    expect(screen.getByRole("button", { name: "Date, Pick a date" })).toBeInTheDocument();
     expect(screen.getByText("Pick a date")).toBeInTheDocument();
+  });
+
+  it("shows and names a custom display text for a set value", () => {
+    renderPicker(
+      <DatePicker value="2026-02-03" onChange={() => {}} label="Date" display="Today · Feb 3" />,
+    );
+    expect(screen.getByRole("button", { name: "Date, Today · Feb 3" })).toBeInTheDocument();
   });
 
   it("renders the formatted value when set", () => {
@@ -44,9 +50,9 @@ describe("DatePicker", () => {
     expect(screen.getByRole("button", { name: /^Ex-date, Feb 3, 2026$/i })).toBeInTheDocument();
   });
 
-  it("uses just the label as the button name when no value is set", () => {
+  it("keeps the label first when no value is set", () => {
     renderPicker(<DatePicker value="" onChange={() => {}} label="Ex-date" />);
-    expect(screen.getByRole("button", { name: "Ex-date" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ex-date, Pick a date" })).toBeInTheDocument();
   });
 
   it("keeps the hidden input in the DOM with the same id, out of the tab order, and NOT aria-hidden", () => {

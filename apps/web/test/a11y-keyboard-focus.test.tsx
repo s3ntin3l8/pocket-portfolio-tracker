@@ -158,38 +158,24 @@ describe("add-transaction disclosures", () => {
     expect(controlledPanel(toggle)).toBeInTheDocument();
   });
 
-  it("reports the fees/tax disclosure state and rotates its chevron only when open", () => {
+  it("reports the type tray's state, and the More pill closes it again", () => {
     renderForm();
 
-    const toggle =
-      screen.queryByRole("button", { name: m.extrasFeesTax }) ??
-      screen.getByRole("button", { name: m.extrasFees });
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(controlledPanel(toggle)).toBeInTheDocument();
-    // Closed: the chevron points sideways, i.e. it is not rotated.
-    expect(toggle.querySelector("svg")?.getAttribute("class")).not.toContain("rotate-90");
+    const more = screen.getByRole("button", { name: messages.ByHand.more });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    const tray = controlledPanel(more);
+    expect(tray).toBeInTheDocument();
+    expect(tray).not.toBeVisible();
 
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(controlledPanel(toggle)).toBeInTheDocument();
-    expect(toggle.querySelector("svg")?.getAttribute("class")).toContain("rotate-90");
-  });
+    fireEvent.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    expect(tray).toBeVisible();
+    expect(more.querySelector("svg")?.getAttribute("class")).toContain("rotate-180");
 
-  it("collapses the fees/tax disclosure again — the button that says it is expanded must be able to close it", () => {
-    renderForm();
-
-    const toggle =
-      screen.queryByRole("button", { name: m.extrasFeesTax }) ??
-      screen.getByRole("button", { name: m.extrasFees });
-
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "true");
-
-    // The disclosure stays mounted while open, so it has to be a real toggle: a button
-    // that advertises `aria-expanded="true"` and can only expand lies about being operable.
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-expanded", "false");
-    expect(toggle.querySelector("svg")?.getAttribute("class")).not.toContain("rotate-90");
+    // A button that advertises `aria-expanded="true"` has to be able to close what it opened.
+    fireEvent.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(more.querySelector("svg")?.getAttribute("class")).not.toContain("rotate-180");
   });
 });
 

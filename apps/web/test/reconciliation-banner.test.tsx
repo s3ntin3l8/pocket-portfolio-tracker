@@ -1,6 +1,6 @@
 import { ReconciliationBannerGroup } from "../src/components/reconciliation-banner-group";
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("@/i18n/navigation", () => ({
   Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
@@ -115,7 +115,10 @@ describe("reconciliationItem", () => {
       "p9",
     );
     expect(item.title).toBe("Cash doesn't reconcile");
-    expect(item.action).toEqual({ href: "/settings/portfolios/p9", label: "Open connection" });
+    expect(item.action).toEqual({
+      href: "/accounts/depot/p9#connection",
+      label: "Open connection",
+    });
   });
 
   it("offers no link when the target isn't known", () => {
@@ -144,6 +147,43 @@ describe("ReconciliationBanner action", () => {
       "href",
       "/instruments/i1",
     );
+  });
+});
+
+describe("ReconciliationBanner dismiss", () => {
+  it("is a 44px icon button named by the caller's label, only when it can dismiss", () => {
+    const onDismiss = vi.fn();
+    const { rerender } = render(<ReconciliationBanner title="T" detail="D" tag="Portfolio" />);
+    expect(screen.queryByRole("button")).toBeNull();
+    rerender(
+      <ReconciliationBanner
+        title="T"
+        detail="D"
+        tag="Portfolio"
+        dismissLabel="Hide for now"
+        onDismiss={onDismiss}
+      />,
+    );
+    const button = screen.getByRole("button", { name: "Hide for now" });
+    expect(button).toHaveClass("size-hit");
+    fireEvent.click(button);
+    expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it("hides every bundled gap at once", () => {
+    const item = (key: string) => ({
+      key,
+      code: "position_gap",
+      title: "Position doesn't reconcile",
+      detail: `detail ${key}`,
+      tag: "Portfolio",
+      dismissLabel: "Hide for now",
+    });
+    const { container } = render(
+      <ReconciliationBannerGroup groupTitle="Group" items={[item("a"), item("b")]} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Hide for now" }));
+    expect(container).toBeEmptyDOMElement();
   });
 });
 

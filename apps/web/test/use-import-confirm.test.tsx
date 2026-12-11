@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { useImportConfirm } from "@/lib/use-import-confirm";
 import { withUid, type ImportDraft } from "@/components/import-flow/types";
-import type { DuplicateMatch } from "@portfolio/api-client";
+import { ApiError, type DuplicateMatch } from "@portfolio/api-client";
 
 /**
  * The confirm hook owns the resolution of a duplicate conflict.
@@ -204,5 +204,150 @@ describe("useImportConfirm — duplicate resolution", () => {
     const args = client.confirmImport.mock.calls.at(-1) as unknown[];
     // The resolutions are the last argument.
     expect(args[args.length - 1]).toEqual([{ draftIndex: 0, action: "import" }]);
+  });
+});
+
+describe("useImportConfirm — Add anyway (#1362)", () => {
+  const dup = { kind: "duplicate" as const, source: "csv", executedAt: "2026-03-01" };
+  // Stable uids across renders (withUid would mint new ones on every render).
+  const drafts = [
+    { ...DRAFT_A, uid: "a", importId: "imp-1", _serverIdx: 0 },
+    { ...DRAFT_B, uid: "b", importId: "imp-1", _serverIdx: 1, likelyDuplicate: dup },
+    { ...DRAFT_C, uid: "c", importId: "imp-1", _serverIdx: 2, likelyDuplicate: dup },
+  ];
+
+  function hook(client: ReturnType<typeof makeClient>) {
+    return renderHook(() =>
+      useImportConfirm({
+        importId: "imp-1",
+        drafts,
+        setDrafts: vi.fn(),
+        contracts: [],
+        getPortfolioId: () => "pf-1",
+        client: client as never,
+        onFullSuccess: vi.fn(),
+      }),
+    );
+  }
+
+  const sent = (client: ReturnType<typeof makeClient>) => {
+    const args = client.confirmImport.mock.calls.at(-1) as unknown[];
+    return {
+      names: (args[1] as ImportDraft[]).map((d) => d.name),
+      resolutions: args[args.length - 1],
+    };
+  };
+
+  it("adds a marked duplicate to Confirm all with an explicit import resolution", async () => {
+    const client = makeClient();
+    const { result } = hook(client);
+    await act(async () => {
+      await result.current.confirm(undefined, false, false, ["b"]);
+    });
+    // The unmarked duplicate (Total) stays out; the marked one is sent as its own transaction.
+    expect(sent(client)).toEqual({
+      names: ["Apple", "Siemens"],
+      resolutions: [{ draftIndex: 1, action: "import" }],
+    });
+  });
+
+  it("forgets an undone mark after a failed Confirm", async () => {
+    const client = makeClient();
+    client.confirmImport.mockRejectedValueOnce(new Error("network"));
+    const { result } = hook(client);
+    await act(async () => {
+      await result.current.confirm(undefined, false, false, ["b"]);
+    });
+    expect(result.current.error).not.toBeNull();
+    // Undo, then select the draft and "Confirm selected": the server must see it unresolved
+    // (and answer with its duplicate conflict), not the stale "import".
+    await act(async () => {
+      await result.current.confirm(["b"], false, false, []);
+    });
+    expect(sent(client)).toEqual({ names: ["Siemens"], resolutions: [] });
+  });
+
+  it("keeps a recorded mark when the conflict banner re-confirms", async () => {
+    const client = makeClient();
+    client.confirmImport.mockRejectedValueOnce(new Error("network"));
+    const { result } = hook(client);
+    await act(async () => {
+      await result.current.confirm(undefined, false, false, ["b"]);
+    });
+    // A banner re-confirm passes explicit uids and no mark set.
+    await act(async () => {
+      await result.current.confirm(["a", "b"]);
+    });
+    expect(sent(client)).toEqual({
+      names: ["Apple", "Siemens"],
+      resolutions: [{ draftIndex: 1, action: "import" }],
+    });
+  });
+
+  it("an Undo while Confirm is in flight never shifts a conflict onto the wrong draft", async () => {
+    const plain = (name: string, uid: string, i: number) => ({
+      ...DRAFT_A,
+      name,
+      externalId: null,
+      uid,
+      importId: "imp-1",
+      _serverIdx: i,
+    });
+    const list = [
+      { ...plain("Marked", "m", 0), likelyDuplicate: dup },
+      plain("Alpha", "a", 1),
+      plain("Target", "t", 2),
+      plain("Delta", "d", 3),
+    ];
+    const client = makeClient();
+    let fail: (e: unknown) => void = () => {};
+    client.confirmImport.mockImplementationOnce(
+      () => new Promise((_, reject) => (fail = reject)) as never,
+    );
+    const { result } = renderHook(() =>
+      useImportConfirm({
+        importId: "imp-1",
+        drafts: list,
+        setDrafts: vi.fn(),
+        contracts: [],
+        getPortfolioId: () => "pf-1",
+        client: client as never,
+        onFullSuccess: vi.fn(),
+      }),
+    );
+    let inFlight: Promise<void> = Promise.resolve();
+    act(() => {
+      inFlight = result.current.confirm(undefined, false, false, ["m"]);
+    });
+    // Undo while the request is out, then the server answers about "Target" at index 2 of
+    // the array it received (no externalId: the index is all there is).
+    act(() => result.current.setImportAnyway([]));
+    const conflict: DuplicateMatch = {
+      name: "Target",
+      action: "buy",
+      quantity: "3",
+      executedAt: "2026-03-01",
+      matchedSource: "csv",
+      matchedExecutedAt: "2026-03-01",
+      draftIndex: 2,
+      matchedTransactionId: "tx-1",
+    };
+    await act(async () => {
+      fail(
+        new ApiError(
+          409,
+          JSON.stringify({ error: "duplicate_transactions", count: 1, duplicates: [conflict] }),
+        ),
+      );
+      await inFlight;
+    });
+    await act(async () => {
+      await result.current.skipOneDuplicate(conflict);
+    });
+    // "Target" is the one skipped; the undone "Marked" is left out of the retry.
+    expect(sent(client)).toEqual({
+      names: ["Alpha", "Delta"],
+      resolutions: [],
+    });
   });
 });

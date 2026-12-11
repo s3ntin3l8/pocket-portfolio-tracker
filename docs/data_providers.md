@@ -258,7 +258,7 @@ backfill valuing it at 0/cost there.
 
 ### Re-running a history backfill
 
-A signed-in user can re-run the backfill for their own portfolios from Settings › Data & connections
+A signed-in user can re-run the backfill for their own portfolios from Settings › Maintenance
 › Price history (`POST /me/jobs/backfill`, a write-scoped credential; read-only tokens get 403). It
 enqueues `backfill-stale-history` with `{ force: true, userId: <caller> }`, never for another
 user, and optionally `retryDeadFeeds` to re-ask feeds in the dead-feed cooldown. A repeat inside the

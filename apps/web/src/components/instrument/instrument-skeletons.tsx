@@ -1,25 +1,41 @@
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
-/** Suspense fallbacks for the streamed instrument sections (footprints match loading.tsx). */
-export function InstrumentCardSkeleton({ height = "h-40" }: { height?: string }) {
+/** A bento box's outline while its section streams in: the heading line, then a body block. */
+export function InstrumentCardSkeleton({
+  height = "h-40",
+  className,
+}: {
+  height?: string;
+  className?: string;
+}) {
   return (
-    <Card>
-      <CardHeader>
-        <Skeleton className="h-5 w-1/3" />
-      </CardHeader>
-      <CardContent>
-        <Skeleton className={`${height} w-full`} aria-hidden />
-      </CardContent>
-    </Card>
+    <div
+      aria-hidden
+      className={cn(
+        "grid content-start gap-3 rounded-box bg-card p-3.5 tab:p-[1.125rem]",
+        className,
+      )}
+    >
+      <Skeleton className="h-4 w-1/3" />
+      <Skeleton className={cn(height, "w-full")} />
+    </div>
   );
 }
 
-export function InstrumentTransactionsSkeleton() {
+/** The position box's body while it streams (the identity row above it is already there). */
+export function InstrumentPositionSkeleton() {
   return (
-    <div className="space-y-3" aria-hidden>
-      <Skeleton className="h-6 w-1/4" />
-      <Skeleton className="h-64 w-full rounded-xl" />
+    <div aria-hidden className="grid gap-3">
+      <Skeleton className="h-4 w-1/3" />
+      <Skeleton className="h-10 w-2/3" />
+      <Skeleton className="h-5 w-1/2" />
+      <Skeleton className="h-12 w-full" />
+      <Skeleton className="h-20 w-full" />
     </div>
   );
+}
+
+export function InstrumentTransactionsSkeleton({ className }: { className?: string }) {
+  return <InstrumentCardSkeleton height="h-64" className={className} />;
 }

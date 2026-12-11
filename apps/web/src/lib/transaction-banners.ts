@@ -1,7 +1,7 @@
 import { deltaToneOf } from "@/lib/tone";
 import { isIncomeType, INCOME_TYPES as INCOME_TYPE_VALUES } from "@portfolio/core";
 import { txAmountDisplay, txNetAmountDisplay, type TxRow } from "@/components/transactions-table";
-import { formatMoneyCompact, formatPercent } from "@/lib/utils";
+import { formatMoney, formatPercent } from "@/lib/utils";
 
 /** Cash-in transaction types that count as "income" for the Activity banners — dividends,
  *  bond coupons, cash interest, and broker cash bonuses (same set the Income screen treats
@@ -9,23 +9,16 @@ import { formatMoneyCompact, formatPercent } from "@/lib/utils";
  *  so `TransactionsTable` can classify its `typeFilter` selection the same way. */
 export const ACTIVITY_INCOME_TYPES = new Set(INCOME_TYPE_VALUES);
 
-/** A single "dot + label + mini progress bar + right-aligned value" breakdown row, shared by
- *  all three Activity filter banners. */
+/** One row of an Activity summary breakdown (cash-flow mix, income by source, most bought or
+ *  sold): label, exact value, bar width and the raw amount. */
 export interface FlowMixRow {
   label: string;
   value: string;
   /** Bar width, 0-100. */
   pct: number;
-  color: string;
+  /** The row's amount in the scope currency (the cash-flow mix sizes its bar by it). */
+  amount: number;
 }
-
-export const BANNER_PALETTE = [
-  "var(--primary)",
-  "var(--chart-3)",
-  "var(--violet)",
-  "var(--chart-2)",
-  "var(--chart-5)",
-];
 
 /** Sum is display-only (a banner footer, not a ledger figure) so it reuses the same plain-
  *  number `txAmountDisplay`/`txNetAmountDisplay` helpers the table's own Amount/Net Amount
@@ -108,7 +101,7 @@ export function computeAllBanner(
   const proceedsTotal = sumBy(sells, txAmountDisplay);
   const { ytdTotal: incomeYtdTotal, trendPct } = yoyIncome(incomeRows, now);
 
-  const money = (n: number) => formatMoneyCompact(n, scopeCurrency, locale);
+  const money = (n: number) => formatMoney(n, scopeCurrency, locale);
   const max = Math.max(investedTotal, proceedsTotal, incomeYtdTotal, 1);
 
   return {
@@ -137,20 +130,20 @@ export function computeAllBanner(
       {
         label: labels.buys,
         value: money(investedTotal),
+        amount: investedTotal,
         pct: barPct(investedTotal, max),
-        color: BANNER_PALETTE[0],
       },
       {
         label: labels.sells,
         value: money(proceedsTotal),
+        amount: proceedsTotal,
         pct: barPct(proceedsTotal, max),
-        color: BANNER_PALETTE[1],
       },
       {
         label: labels.income,
         value: money(incomeYtdTotal),
+        amount: incomeYtdTotal,
         pct: barPct(incomeYtdTotal, max),
-        color: BANNER_PALETTE[3],
       },
     ],
   };
@@ -164,6 +157,9 @@ export interface IncomeBannerData {
   projected: string;
   projectedNote: string;
   bySource: FlowMixRow[];
+  /** Set when the headline is the server's filter-wide total rather than this year's
+   *  income over the loaded rows: its label (the period) and what it counts. */
+  headline?: { label: string; value: string; basis: string };
 }
 
 /**
@@ -188,7 +184,7 @@ export function computeIncomeBanner(
 ): IncomeBannerData | null {
   const incomeRows = rows.filter((r) => isIncomeType(r.type));
   if (incomeRows.length === 0) return null;
-  const money = (n: number) => formatMoneyCompact(n, scopeCurrency, locale);
+  const money = (n: number) => formatMoney(n, scopeCurrency, locale);
 
   const { ytdTotal, trendPct } = yoyIncome(incomeRows, now);
 
@@ -220,20 +216,20 @@ export function computeIncomeBanner(
       dividends > 0 && {
         label: labels.dividends,
         value: money(dividends),
+        amount: dividends,
         pct: barPct(dividends, sourceMax),
-        color: BANNER_PALETTE[0],
       },
       coupons > 0 && {
         label: labels.couponsInterest,
         value: money(coupons),
+        amount: coupons,
         pct: barPct(coupons, sourceMax),
-        color: BANNER_PALETTE[1],
       },
       other > 0 && {
         label: labels.other,
         value: money(other),
+        amount: other,
         pct: barPct(other, sourceMax),
-        color: BANNER_PALETTE[3],
       },
     ] as const
   ).filter((v): v is FlowMixRow => v !== false);
@@ -269,7 +265,7 @@ export function computeTradeBanner(
 ): TradeBannerData | null {
   const typed = rows.filter((r) => r.type === type);
   if (typed.length === 0) return null;
-  const money = (n: number) => formatMoneyCompact(n, scopeCurrency, locale);
+  const money = (n: number) => formatMoney(n, scopeCurrency, locale);
 
   const total = sumBy(typed, txAmountDisplay);
   const count = typed.length;
@@ -288,11 +284,11 @@ export function computeTradeBanner(
     total: money(total),
     count,
     avg: money(avg),
-    bySymbol: top.map(([sym, value], i) => ({
+    bySymbol: top.map(([sym, value]) => ({
       label: sym,
       value: money(value),
+      amount: value,
       pct: barPct(value, max),
-      color: BANNER_PALETTE[i % BANNER_PALETTE.length],
     })),
   };
 }

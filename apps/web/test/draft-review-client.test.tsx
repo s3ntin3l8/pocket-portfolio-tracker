@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { ApiError } from "@portfolio/api-client";
 import messages from "../messages/en.json";
@@ -10,12 +10,28 @@ const refresh = vi.fn();
 const confirmImport = vi.fn(async () => ({ confirmed: 1, transactions: [] }));
 const discardImport = vi.fn(async () => undefined);
 const enrichImport = vi.fn(async () => ({ enriched: 1, skipped: [] }));
+const listTransactionsByIds = vi.fn(async (_pf: string, ids: string[]) =>
+  ids.map((id) => ({ id, type: "buy", currency: "EUR", quantity: "3", price: "180" })),
+);
+const checkImportDuplicates = vi.fn(async () => ({ annotations: [] }));
 
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({ push, refresh }),
 }));
 vi.mock("@/lib/api", () => ({
-  useApiClient: () => ({ confirmImport, discardImport, enrichImport }),
+  useApiClient: () => ({
+    confirmImport,
+    discardImport,
+    enrichImport,
+    listTransactionsByIds,
+    checkImportDuplicates,
+  }),
+}));
+
+// The detail sheet has its own tests; here it only has to receive the fetched row.
+vi.mock("@/components/transaction-detail-sheet", () => ({
+  TransactionDetailSheet: ({ tx, open }: { tx: { id: string } | null; open: boolean }) =>
+    open && tx ? <div role="dialog" aria-label={`tx ${tx.id}`} /> : null,
 }));
 
 import { DraftReviewClient } from "../src/components/draft-review-client";
@@ -57,7 +73,11 @@ describe("DraftReviewClient", () => {
 
   it("confirms the (uid-stripped) drafts and returns to the import page", async () => {
     renderClient();
-    fireEvent.click(screen.getByRole("button", { name: messages.Import.confirm }));
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
     await waitFor(() =>
       // The per-row duplicate resolutions travel with every confirm (empty when there are none).
       expect(confirmImport).toHaveBeenCalledWith("imp1", [DRAFT], [], undefined, false, false, []),
@@ -83,7 +103,11 @@ describe("DraftReviewClient", () => {
     );
 
     // Click the global Confirm button (no rows selected).
-    fireEvent.click(screen.getByRole("button", { name: messages.Import.confirm }));
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
     await waitFor(() =>
       // Only the clean DRAFT reaches the API; the likelyDuplicate is excluded.
       // The per-row duplicate resolutions travel with every confirm (empty when there are none).
@@ -102,7 +126,11 @@ describe("DraftReviewClient", () => {
       .mockResolvedValueOnce({ confirmed: 1, transactions: [] });
     renderClient();
 
-    fireEvent.click(screen.getByRole("button", { name: messages.Import.confirm }));
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
 
     // The duplicate banner renders instead of the generic review error.
     const importAnyway = await screen.findByRole("button", {
@@ -136,7 +164,11 @@ describe("DraftReviewClient", () => {
 
   it("discards the import and returns to the import page", async () => {
     renderClient();
-    fireEvent.click(screen.getByRole("button", { name: messages.Import.discard }));
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.discard,
+      }),
+    );
     await waitFor(() => expect(discardImport).toHaveBeenCalledWith("imp1"));
     expect(push).toHaveBeenCalledWith("/transactions");
   });
@@ -166,7 +198,11 @@ describe("DraftReviewClient", () => {
     );
     renderClient();
 
-    fireEvent.click(screen.getByRole("button", { name: messages.Import.confirm }));
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
 
     // Duplicate banner lists the match with "Enrich existing" button.
     const enrichBtn = await screen.findByRole("button", {
@@ -186,6 +222,307 @@ describe("DraftReviewClient", () => {
     // After enriching the sole draft the duplicate banner is cleared.
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: messages.Duplicates.enrichExisting })).toBeNull(),
+    );
+  });
+
+  it("sends a duplicate marked Add anyway with an explicit import resolution (#1362)", async () => {
+    const flagged: ImportDraft = {
+      ...DRAFT,
+      name: "Flagged Stock",
+      likelyDuplicate: { kind: "duplicate", source: "csv", executedAt: "2026-03-01" },
+    };
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <DraftReviewClient importId="imp1" initialPortfolioId={null} drafts={[DRAFT, flagged]} />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(
+      within(screen.getByRole("table")).getByRole("button", {
+        name: new RegExp(`^${messages.Import.review.addAnyway}:`),
+      }),
+    );
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
+    await waitFor(() =>
+      expect(confirmImport).toHaveBeenCalledWith(
+        "imp1",
+        [DRAFT, flagged],
+        [],
+        undefined,
+        false,
+        false,
+        [{ draftIndex: 1, action: "import" }],
+      ),
+    );
+  });
+
+  it("View opens the matched transaction from the import's portfolio (#1362)", async () => {
+    const enrich: ImportDraft = {
+      ...DRAFT,
+      likelyDuplicate: {
+        kind: "enrichment",
+        source: "pdf",
+        executedAt: "2026-03-01",
+        matchedTransactionId: "tx-9",
+      },
+    };
+    // The target portfolio's re-check returns the same enrichment.
+    checkImportDuplicates.mockResolvedValueOnce({
+      annotations: [
+        {
+          draftIndex: 0,
+          kind: "enrichment",
+          matchedTransactionId: "tx-9",
+          matchedSource: "pdf",
+          matchedExecutedAt: "2026-03-01",
+        },
+      ],
+    } as never);
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <DraftReviewClient importId="imp1" initialPortfolioId="pf-1" drafts={[enrich]} />
+      </NextIntlClientProvider>,
+    );
+    await waitFor(() => expect(checkImportDuplicates).toHaveBeenCalled());
+    fireEvent.click(
+      await within(screen.getByRole("table")).findByRole("button", {
+        name: new RegExp(`^${messages.Import.review.viewMatch}:`),
+      }),
+    );
+    await waitFor(() => expect(listTransactionsByIds).toHaveBeenCalledWith("pf-1", ["tx-9"]));
+    expect(await screen.findByRole("dialog", { name: "tx tx-9" })).toBeInTheDocument();
+  });
+
+  it("keeps a marked duplicate through the account-mismatch retry (#1362)", async () => {
+    const flagged: ImportDraft = {
+      ...DRAFT,
+      name: "Flagged Stock",
+      likelyDuplicate: { kind: "duplicate", source: "csv", executedAt: "2026-03-01" },
+    };
+    confirmImport.mockRejectedValueOnce(
+      new ApiError(
+        409,
+        JSON.stringify({ error: "account_mismatch", kind: "no_match", detected: "X1" }),
+      ),
+    );
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <DraftReviewClient importId="imp1" initialPortfolioId={null} drafts={[DRAFT, flagged]} />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(
+      within(screen.getByRole("table")).getByRole("button", {
+        name: new RegExp(`^${messages.Import.review.addAnyway}:`),
+      }),
+    );
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
+    // The failed Confirm keeps the mark on screen …
+    expect(
+      await within(screen.getByRole("table")).findByRole("button", {
+        name: new RegExp(`^${messages.Import.review.undoAddAnyway}:`),
+      }),
+    ).toBeInTheDocument();
+    // … and the retry still sends it as its own transaction.
+    fireEvent.click(
+      await screen.findByRole("button", { name: messages.Import.accountMismatch.importAnyway }),
+    );
+    await waitFor(() => expect(confirmImport).toHaveBeenCalledTimes(2));
+    expect(confirmImport).toHaveBeenLastCalledWith(
+      "imp1",
+      [DRAFT, flagged],
+      [],
+      undefined,
+      true,
+      false,
+      [{ draftIndex: 1, action: "import" }],
+    );
+  });
+
+  it("tells the user when View finds no transaction (#1362)", async () => {
+    listTransactionsByIds.mockResolvedValueOnce([]);
+    checkImportDuplicates.mockResolvedValueOnce({
+      annotations: [
+        {
+          draftIndex: 0,
+          kind: "enrichment",
+          matchedTransactionId: "gone",
+          matchedSource: "pdf",
+          matchedExecutedAt: "2026-03-01",
+        },
+      ],
+    } as never);
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <DraftReviewClient importId="imp1" initialPortfolioId="pf-1" drafts={[DRAFT]} />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(
+      await within(screen.getByRole("table")).findByRole("button", {
+        name: new RegExp(`^${messages.Import.review.viewMatch}:`),
+      }),
+    );
+    expect(await screen.findByText(messages.Import.review.viewMatchFailed)).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("offers no View until the flags describe the selected portfolio (#1362)", async () => {
+    let answer: (v: unknown) => void = () => {};
+    checkImportDuplicates.mockImplementationOnce(
+      () => new Promise((resolve) => (answer = resolve)) as never,
+    );
+    const enrich: ImportDraft = {
+      ...DRAFT,
+      likelyDuplicate: {
+        kind: "enrichment",
+        source: "pdf",
+        executedAt: "2026-03-01",
+        matchedTransactionId: "tx-9",
+      },
+    };
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <DraftReviewClient
+          importId="imp1"
+          initialPortfolioId={null}
+          drafts={[enrich]}
+          portfolios={[{ id: "pf-1", name: "One", brokerage: null, accountHolder: null }]}
+        />
+      </NextIntlClientProvider>,
+    );
+    // The upload's flags were computed for no known portfolio: no View yet.
+    expect(screen.queryByRole("button", { name: messages.Import.review.viewMatch })).toBeNull();
+    answer({
+      annotations: [
+        {
+          draftIndex: 0,
+          kind: "enrichment",
+          matchedTransactionId: "tx-9",
+          matchedSource: "pdf",
+          matchedExecutedAt: "2026-03-01",
+        },
+      ],
+    });
+    expect(
+      await within(screen.getByRole("table")).findByRole("button", {
+        name: new RegExp(`^${messages.Import.review.viewMatch}:`),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("an Undo after a failed Confirm reaches the banner retry (#1362)", async () => {
+    const flagged: ImportDraft = {
+      ...DRAFT,
+      name: "Flagged Stock",
+      likelyDuplicate: { kind: "duplicate", source: "csv", executedAt: "2026-03-01" },
+    };
+    confirmImport.mockRejectedValueOnce(
+      new ApiError(
+        409,
+        JSON.stringify({ error: "account_mismatch", kind: "no_match", detected: "X1" }),
+      ),
+    );
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <DraftReviewClient importId="imp1" initialPortfolioId={null} drafts={[DRAFT, flagged]} />
+      </NextIntlClientProvider>,
+    );
+    const table = () => within(screen.getByRole("table"));
+    fireEvent.click(
+      table().getByRole("button", { name: `${messages.Import.review.addAnyway}: Flagged Stock` }),
+    );
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
+    const retry = await screen.findByRole("button", {
+      name: messages.Import.accountMismatch.importAnyway,
+    });
+    // Undo, then retry from the banner: the duplicate is no longer sent.
+    fireEvent.click(
+      table().getByRole("button", {
+        name: `${messages.Import.review.undoAddAnyway}: Flagged Stock`,
+      }),
+    );
+    fireEvent.click(retry);
+    await waitFor(() => expect(confirmImport).toHaveBeenCalledTimes(2));
+    expect(confirmImport).toHaveBeenLastCalledWith("imp1", [DRAFT], [], undefined, true, false, []);
+  });
+
+  it("an Undo after a duplicate conflict dismisses it, so nothing stale is replayed (#1362)", async () => {
+    const flagged: ImportDraft = {
+      ...DRAFT,
+      name: "Flagged Stock",
+      likelyDuplicate: { kind: "duplicate", source: "csv", executedAt: "2026-03-01" },
+    };
+    confirmImport.mockRejectedValueOnce(
+      new ApiError(
+        409,
+        JSON.stringify({
+          error: "duplicate_transactions",
+          count: 1,
+          duplicates: [
+            {
+              name: "Flagged Stock",
+              action: "buy",
+              quantity: "3",
+              executedAt: "2026-03-01",
+              matchedSource: "csv",
+              matchedExecutedAt: "2026-03-01",
+              draftIndex: 1,
+              matchedTransactionId: "tx-1",
+            },
+          ],
+        }),
+      ),
+    );
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <DraftReviewClient importId="imp1" initialPortfolioId={null} drafts={[DRAFT, flagged]} />
+      </NextIntlClientProvider>,
+    );
+    const table = () => within(screen.getByRole("table"));
+    fireEvent.click(
+      table().getByRole("button", { name: `${messages.Import.review.addAnyway}: Flagged Stock` }),
+    );
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
+    expect(
+      await screen.findByRole("button", { name: messages.Duplicates.enrichExisting }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      table().getByRole("button", {
+        name: `${messages.Import.review.undoAddAnyway}: Flagged Stock`,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: messages.Duplicates.enrichExisting })).toBeNull(),
+    );
+    // Confirm again: only the clean draft goes out.
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
+    await waitFor(() => expect(confirmImport).toHaveBeenCalledTimes(2));
+    expect(confirmImport).toHaveBeenLastCalledWith(
+      "imp1",
+      [DRAFT],
+      [],
+      undefined,
+      false,
+      false,
+      [],
     );
   });
 });

@@ -65,6 +65,15 @@ export function useFieldError(id: string): string | undefined {
   );
 }
 
+/** How many fields carry a published message right now ("2 fields need a look"). */
+export function useFieldErrorCount(): number {
+  return useSyncExternalStore(
+    subscribe,
+    () => Object.keys(published).length,
+    () => 0,
+  );
+}
+
 /**
  * Whether this control is the one that takes the focus after a failed submit.
  *

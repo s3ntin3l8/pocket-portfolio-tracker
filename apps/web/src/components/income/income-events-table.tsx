@@ -1,25 +1,23 @@
 "use client";
 
-import { signToneClass } from "@/lib/tone";
 import { useState, useMemo, Fragment } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { formatMoney, formatPercentPoints, cn } from "@/lib/utils";
-import { useApiClient } from "@/lib/api";
-import { useRouter } from "@/i18n/navigation";
-import { TransactionDetailSheet } from "@/components/transaction-detail-sheet";
-import type { TxRow } from "@/components/transactions-table";
+import { useReportDetail } from "@/components/reports/frame/report-detail";
 
 import {
   TIMELINE_GRID,
   TimelineBadge,
   TimelineColumnHeader,
+  PAY_PARAM,
+  payKeyOf,
   type IncomeEventRow,
   type InstrumentGroup,
 } from "@/components/income/timeline-shared";
 import { InstrumentGroupRow } from "@/components/income/instrument-group-row";
 
 // Re-exported so existing importers keep working.
-export { TIMELINE_GRID, TimelineColumnHeader };
+export { TIMELINE_GRID, TimelineColumnHeader, PAY_PARAM, payKeyOf };
 export type { IncomeEventRow };
 
 export function IncomeEventsTable({
@@ -65,7 +63,7 @@ export function IncomeEventsTable({
 
   const instrumentGroups = useMemo(() => {
     if (!groupByInstrument) return null;
-    const map = new Map<string, InstrumentGroup & { typeCounts: Record<string, number> }>();
+    const map = new Map<string, InstrumentGroup>();
     for (const r of rows) {
       const key = r.instrumentId ?? r.symbol ?? "—";
       const existing = map.get(key);
@@ -74,7 +72,6 @@ export function IncomeEventsTable({
           (existing.totalByCurrency[r.currency] ?? 0) + Number(r.amount);
         existing.hasReceived = existing.hasReceived || !r.status;
         existing.hasForecast = existing.hasForecast || Boolean(r.status);
-        existing.typeCounts[r.type] = (existing.typeCounts[r.type] ?? 0) + 1;
         existing.rows.push(r);
       } else {
         map.set(key, {
@@ -85,8 +82,6 @@ export function IncomeEventsTable({
           totalLabel: "",
           hasReceived: !r.status,
           hasForecast: Boolean(r.status),
-          dominantType: r.type,
-          typeCounts: { [r.type]: 1 },
           rows: [r],
         });
       }
@@ -95,16 +90,11 @@ export function IncomeEventsTable({
       g.totalLabel = Object.entries(g.totalByCurrency)
         .map(([cur, amt]) => formatMoney(amt, cur, locale))
         .join(" · ");
-      g.dominantType = Object.entries(g.typeCounts).sort((a, b) => b[1] - a[1])[0][0];
       g.rows.sort((a, b) => b.date.localeCompare(a.date));
     }
     return [...map.values()];
   }, [rows, groupByInstrument, locale]);
 
-  const api = useApiClient();
-  const router = useRouter();
-  const [detailTx, setDetailTx] = useState<TxRow | null>(null);
-  const [loadingId, setLoadingId] = useState<string | null>(null);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(new Set());
   const toggleGroup = (key: string) =>
     setExpandedGroups((prev) => {
@@ -114,18 +104,12 @@ export function IncomeEventsTable({
       return next;
     });
 
-  // Received (non-forecast) rows carry the underlying transaction id/portfolio — open the
-  // same detail sheet used on the Activity page. Forecast rows have no backing transaction.
-  const openRow = async (e: IncomeEventRow) => {
-    if (!e.transactionId || !e.portfolioId) return;
-    setLoadingId(e.transactionId);
-    try {
-      // Fetch just this row (audit D5: the full-list read is a bounded export now).
-      const list = await api.listTransactionsByIds(e.portfolioId, [e.transactionId]);
-      setDetailTx(list.find((r) => r.id === e.transactionId) ?? null);
-    } finally {
-      setLoadingId(null);
-    }
+  // A received row opens its payment (`?pay=<transaction id>`), a forecast row its upcoming
+  // payment (`?pay=c-…`), both in the report's details overlay (PAY_PARAM).
+  const { open } = useReportDetail(PAY_PARAM);
+  const openRow = (e: IncomeEventRow) => {
+    const key = payKeyOf(e);
+    if (key) open(key);
   };
 
   return (
@@ -138,7 +122,6 @@ export function IncomeEventsTable({
               expanded={expandedGroups.has(g.key)}
               onToggle={() => toggleGroup(g.key)}
               openRow={openRow}
-              loadingId={loadingId}
               groupByMonth={groupByMonth}
             />
           ))
@@ -146,12 +129,17 @@ export function IncomeEventsTable({
             const mc = e.date.slice(0, 7);
             const showBand = groupByMonth && (i === 0 || rows[i - 1].date.slice(0, 7) !== mc);
             const forecast = Boolean(e.status);
-            const clickable = !forecast && Boolean(e.transactionId && e.portfolioId);
+            const clickable = payKeyOf(e) !== null;
             const label = e.symbol ?? e.displayName ?? e.name ?? "—";
             const typeLabel = tt(e.type);
             const dateLabel = df.format(new Date(e.date));
             const amountLabel = formatMoney(Number(e.amount), e.currency, locale);
-            const amountClass = forecast ? "text-text-2" : signToneClass(Number(e.amount));
+            // Ink, not green: income is return, never a gain; a negative correction reads as a loss.
+            const amountClass = forecast
+              ? "text-muted-foreground"
+              : Number(e.amount) < 0
+                ? "text-destructive"
+                : "";
             const shares =
               e.quantity != null
                 ? Number(e.quantity).toLocaleString(locale, { maximumFractionDigits: 4 })
@@ -177,7 +165,7 @@ export function IncomeEventsTable({
                 .join(" · ") || undefined;
 
             const estTag = forecast && (
-              <span className="shrink-0 rounded-xs bg-line px-1.5 py-0.5 text-micro font-bold uppercase tracking-wide text-text-2">
+              <span className="shrink-0 rounded-pill px-2 text-micro font-semibold uppercase tracking-label text-muted-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]">
                 {t("est")}
               </span>
             );
@@ -185,14 +173,13 @@ export function IncomeEventsTable({
             return (
               <Fragment key={`${e.instrumentId}-${e.date}-${i}`}>
                 {showBand && (
-                  <div className="bg-card-2 px-0.5 py-[9px] text-micro font-bold uppercase tracking-label text-text-2">
+                  <div className="bg-muted px-2 py-2 text-body-sm font-semibold uppercase tracking-label text-muted-foreground">
                     {monthFmt!.format(new Date(e.date))}
                     <span className="ml-2 font-normal normal-case">{monthTotals.get(mc)}</span>
                   </div>
                 )}
                 <div
                   title={title}
-                  style={forecast ? { opacity: 0.78 } : undefined}
                   role={clickable ? "button" : undefined}
                   tabIndex={clickable ? 0 : undefined}
                   onClick={clickable ? () => openRow(e) : undefined}
@@ -201,7 +188,7 @@ export function IncomeEventsTable({
                       ? (ev) => {
                           if (ev.key === "Enter" || ev.key === " ") {
                             ev.preventDefault();
-                            void openRow(e);
+                            openRow(e);
                           }
                         }
                       : undefined
@@ -209,7 +196,6 @@ export function IncomeEventsTable({
                   className={cn(
                     i > 0 && "border-t border-line",
                     clickable && "cursor-pointer transition-colors hover:bg-muted/40",
-                    loadingId === e.transactionId && "opacity-60",
                   )}
                 >
                   {/* Desktop: 6-column grid. */}
@@ -219,24 +205,24 @@ export function IncomeEventsTable({
                       TIMELINE_GRID,
                     )}
                   >
-                    <span className="tabular whitespace-nowrap text-xs font-semibold text-text-2">
+                    <span className="tabular whitespace-nowrap text-body-sm text-muted-foreground">
                       {dateLabel}
                     </span>
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <TimelineBadge label={label} type={e.type} forecast={forecast} />
-                      <span className="truncate text-body-sm font-bold">{label}</span>
+                      <TimelineBadge label={label} forecast={forecast} />
+                      <span className="truncate text-body font-medium">{label}</span>
                       {estTag}
                     </div>
-                    <span className="truncate text-xs font-medium text-text-2">{typeLabel}</span>
-                    <span className="tabular text-right text-body-sm font-semibold text-text-mute">
+                    <span className="truncate text-body-sm text-muted-foreground">{typeLabel}</span>
+                    <span className="tabular text-right text-body-sm text-muted-foreground">
                       {shares}
                     </span>
-                    <span className="tabular text-right text-body-sm font-semibold text-text-mute">
+                    <span className="tabular text-right text-body-sm text-muted-foreground">
                       {perShare}
                     </span>
                     <span
                       className={cn(
-                        "tabular whitespace-nowrap text-right text-sm font-bold",
+                        "tabular whitespace-nowrap text-right text-body font-medium",
                         amountClass,
                       )}
                     >
@@ -246,17 +232,17 @@ export function IncomeEventsTable({
 
                   {/* Mobile: flex row. */}
                   <div className="flex items-center gap-3 px-0.5 py-[11px] sm:hidden">
-                    <TimelineBadge label={label} type={e.type} forecast={forecast} />
+                    <TimelineBadge label={label} forecast={forecast} />
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <div className="flex items-center gap-1.5">
-                        <span className="truncate text-body-sm font-bold">{label}</span>
+                        <span className="truncate text-body font-medium">{label}</span>
                         {estTag}
                       </div>
-                      <span className="truncate text-micro font-medium text-text-2">
+                      <span className="truncate text-body-sm text-muted-foreground">
                         {typeLabel} {" · "} {dateLabel}
                       </span>
                     </div>
-                    <span className={cn("tabular shrink-0 text-sm font-bold", amountClass)}>
+                    <span className={cn("tabular shrink-0 text-body font-medium", amountClass)}>
                       {amountLabel}
                     </span>
                   </div>
@@ -264,18 +250,6 @@ export function IncomeEventsTable({
               </Fragment>
             );
           })}
-
-      <TransactionDetailSheet
-        tx={detailTx}
-        open={!!detailTx}
-        onOpenChange={(o) => {
-          if (!o) setDetailTx(null);
-        }}
-        onDeleted={() => {
-          setDetailTx(null);
-          router.refresh();
-        }}
-      />
     </div>
   );
 }

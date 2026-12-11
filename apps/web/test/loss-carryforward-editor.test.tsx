@@ -12,7 +12,11 @@ const apiClient = { getLossCarryforward, setLossCarryforward };
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/lib/api", () => ({ useApiClient: () => apiClient }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+const showSaveToast = vi.fn();
+vi.mock("@/components/ui/save-toast", () => ({
+  showSaveToast: (o: unknown) => showSaveToast(o),
+  dismissSaveToast: vi.fn(),
+}));
 
 import { LossCarryforwardEditor } from "../src/components/tax/loss-carryforward-editor";
 
@@ -38,6 +42,7 @@ beforeEach(() => {
   setLossCarryforward.mockReset();
   setLossCarryforward.mockResolvedValue({ taxYear: 2026, entries: [] });
   refresh.mockClear();
+  showSaveToast.mockClear();
 });
 
 describe("LossCarryforwardEditor", () => {
@@ -200,5 +205,76 @@ describe("LossCarryforwardEditor", () => {
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "2025" } });
 
     await waitFor(() => expect(screen.queryByText(m.negativeIgnored)).not.toBeInTheDocument());
+  });
+
+  it("says it saved with the shared toast, and Undo writes the loaded amounts back", async () => {
+    getLossCarryforward.mockResolvedValue({
+      taxYear: 2026,
+      entries: [{ pot: "general", amount: "120.00" }],
+    });
+    renderEditor(2026);
+    await waitForLoaded();
+    fireEvent.change(screen.getByLabelText(m.generalLabel), { target: { value: "300" } });
+    fireEvent.click(screen.getByRole("button", { name: m.save }));
+    await waitFor(() => expect(showSaveToast).toHaveBeenCalledTimes(1));
+    const toast = showSaveToast.mock.calls[0]![0] as {
+      message: string;
+      action: { label: string; onAction: () => void };
+    };
+    expect(toast.message).toBe(m.success);
+    expect(toast.action.label).toBe(messages.SaveToast.undo);
+    setLossCarryforward.mockClear();
+    toast.action.onAction();
+    await waitFor(() =>
+      expect(setLossCarryforward).toHaveBeenCalledWith("holder-1", {
+        taxYear: 2026,
+        entries: [{ pot: "general", amount: "120.00" }],
+      }),
+    );
+    await waitFor(() =>
+      expect((screen.getByLabelText(m.generalLabel) as HTMLInputElement).value).toBe("120.00"),
+    );
+  });
+
+  it("offers Retry when the save fails", async () => {
+    renderEditor(2026);
+    await waitForLoaded();
+    setLossCarryforward.mockRejectedValueOnce(new Error("boom"));
+    fireEvent.click(screen.getByRole("button", { name: m.save }));
+    await waitFor(() => expect(showSaveToast).toHaveBeenCalledTimes(1));
+    const toast = showSaveToast.mock.calls[0]![0] as {
+      tone: string;
+      action: { label: string };
+    };
+    expect(toast.tone).toBe("failure");
+    expect(toast.action.label).toBe(messages.SaveToast.retry);
+  });
+
+  it("Undo after switching year writes the saved year back but leaves the fields on screen alone", async () => {
+    getLossCarryforward.mockImplementation(async (_h: string, y: number) => ({
+      taxYear: y,
+      entries: y === 2026 ? [{ pot: "stock", amount: "500" }] : [],
+    }));
+    renderEditor(2026);
+    await waitForLoaded();
+    fireEvent.change(screen.getByLabelText(m.stockLabel), { target: { value: "800" } });
+    fireEvent.click(screen.getByRole("button", { name: m.save }));
+    await waitFor(() => expect(showSaveToast).toHaveBeenCalledTimes(1));
+    const toast = showSaveToast.mock.calls[0]![0] as { action: { onAction: () => void } };
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "2025" } });
+    await waitForLoaded();
+    await waitFor(() =>
+      expect((screen.getByLabelText(m.stockLabel) as HTMLInputElement).value).toBe("0"),
+    );
+    setLossCarryforward.mockClear();
+    toast.action.onAction();
+    await waitFor(() =>
+      expect(setLossCarryforward).toHaveBeenCalledWith("holder-1", {
+        taxYear: 2026,
+        entries: [{ pot: "stock", amount: "500" }],
+      }),
+    );
+    // 2025 is on screen: its fields keep 2025's amounts.
+    expect((screen.getByLabelText(m.stockLabel) as HTMLInputElement).value).toBe("0");
   });
 });

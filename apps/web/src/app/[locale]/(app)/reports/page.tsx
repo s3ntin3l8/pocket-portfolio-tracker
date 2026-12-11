@@ -1,57 +1,83 @@
 import { Suspense } from "react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { PageHeader } from "@/components/page-header";
-import { ReportCardSkeleton } from "@/components/reports/report-card-skeleton";
-import {
-  IncomeCard,
-  TradesCard,
-  SavingsCard,
-  TaxCard,
-  GoldCard,
-  DocumentsCard,
-} from "@/components/reports/reports-cards";
+import { ReportFrame } from "@/components/reports/frame/report-frame";
 import { ReportsStatus } from "@/components/reports/reports-status";
 import { startReportsLoads } from "@/components/reports/reports-data";
+import {
+  CostsBox,
+  DocumentsBox,
+  GoldBox,
+  IncomeBox,
+  SavingsBox,
+  TaxBox,
+  TradesBox,
+} from "@/components/reports/overview/hub-boxes";
+import { HubExport, HubLedger } from "@/components/reports/overview/hub-ledger";
+import {
+  HUB_LAST_BOX_CLASS,
+  HubBoxSkeleton,
+  HubGrid,
+  LedgerSkeleton,
+} from "@/components/reports/overview/hub-skeleton";
 
 /**
- * Reports hub. The heading paints immediately; every card is its own async server component
- * behind its own `<Suspense>`, so a slow endpoint (tax, trades) no longer holds back the
- * rest. All loaders are started up-front (request-cached, see reports-data) so the cards
- * overlap rather than waterfall. A card with no data renders nothing once it resolves.
+ * Reports › Overview (`/reports`, STRUCTURE-reports rounds 6/7): a box per report carrying its
+ * real figure (Income, Realized P&L, Costs, Savings, Tax, Gold, Tax reports), then the year
+ * ledger "Money by year" (`GET /networth/years`), whose rows open the year sheet (`?year=`).
  *
- * The cards follow the SELECTED scope, exactly like the neighbouring pages: every loader in
- * `reports-data.ts` resolves the scope itself (`getSelectedPortfolioId()` → the portfolio
- * endpoint, `resolveHolderScope()` → the holder endpoint, neither → the all-portfolio one).
- * So the page states no scope of its own — the shell's `PortfolioSwitcher` is the scope
- * control here, and a hard-coded scope line would be false for every scoped page.
+ * On phones this page is the Reports menu: no pill row, each box is one link to its report, and
+ * Export CSV follows the boxes.
+ *
+ * Every box and the ledger is its own async server component behind its own <Suspense>, so a
+ * slow endpoint holds back only its own box. All loaders start up front (request-cached, see
+ * reports-data) so they overlap. Everything follows the SELECTED scope (the scope picker states
+ * it), so the page claims no scope of its own.
  */
 export default async function ReportsPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("Reports");
+  // Today's year, read once on the server so every box and the sheet agree on "this year".
+  const currentYear = new Date().getUTCFullYear();
 
   startReportsLoads();
 
-  const card = (node: React.ReactNode) => (
-    <Suspense fallback={<ReportCardSkeleton />}>{node}</Suspense>
-  );
+  const box = (node: React.ReactNode) => <Suspense fallback={<HubBoxSkeleton />}>{node}</Suspense>;
+  const props = { locale, currentYear };
 
   return (
-    <div className="space-y-5">
-      <PageHeader title={t("title")} />
-
+    <ReportFrame
+      title={t("title")}
+      actions={
+        <Suspense fallback={null}>
+          <HubExport iconOnly />
+        </Suspense>
+      }
+    >
       <Suspense fallback={null}>
         <ReportsStatus />
       </Suspense>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 @min-[1500px]:grid-cols-3">
-        {card(<IncomeCard locale={locale} />)}
-        {card(<TradesCard locale={locale} />)}
-        {card(<SavingsCard locale={locale} />)}
-        {card(<TaxCard locale={locale} />)}
-        {card(<GoldCard locale={locale} />)}
-        {card(<DocumentsCard />)}
-      </div>
-    </div>
+      <HubGrid label={t("title")}>
+        {box(<IncomeBox {...props} />)}
+        {box(<TradesBox {...props} />)}
+        {box(<CostsBox {...props} />)}
+        {box(<SavingsBox {...props} />)}
+        {box(<TaxBox {...props} />)}
+        {box(<GoldBox {...props} />)}
+        <Suspense fallback={<HubBoxSkeleton className={HUB_LAST_BOX_CLASS} />}>
+          <DocumentsBox {...props} />
+        </Suspense>
+      </HubGrid>
+
+      {/* Phones have no pill row to carry the frame's Export: it follows the report tiles. */}
+      <Suspense fallback={null}>
+        <HubExport className="w-full tab:hidden" />
+      </Suspense>
+
+      <Suspense fallback={<LedgerSkeleton />}>
+        <HubLedger currentYear={currentYear} />
+      </Suspense>
+    </ReportFrame>
   );
 }

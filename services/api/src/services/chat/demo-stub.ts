@@ -10,10 +10,32 @@ import type { ChatMessage, ChatProvider, ChatRequest, ChatResult } from "./types
  *  - OVERVIEW_QUESTION: a progress note, one real `get_net_worth` call, then a fixed answer.
  *  - HOLD_QUESTION: a progress note, then it waits until the client aborts, so a scene can capture
  *    the panel mid-answer. It never answers.
+ *  - a message ending in DRAFT_EXAMPLE (the add intro's first example chip, after the hand-off's
+ *    "Record this in <depot>: " starter): `list_portfolios`, then `propose_transactions` for that
+ *    depot with one fixed buy, then DRAFT_ANSWER. It writes a real draft import (the same one
+ *    every time: an identical proposal is deduplicated), so the chat shows the draft card.
  *  - anything else: a fixed short answer.
  */
 export const OVERVIEW_QUESTION = "How is my portfolio doing?";
 export const HOLD_QUESTION = "What is driving my gains?";
+export const DRAFT_EXAMPLE = "Bought 10 VWCE at €128.44 today";
+export const DRAFT_ANSWER =
+  "I read one buy and saved it as a draft. Nothing is added until you review it.";
+
+/** The one trade the draft script proposes (fixed, so every run proposes the same draft). */
+export const DRAFT_TRADE = {
+  assetClass: "etf",
+  action: "buy",
+  ticker: "VWCE",
+  isin: "IE00BK5BQT80",
+  name: "Vanguard FTSE All-World",
+  quantity: "10",
+  price: "128.44",
+  fees: "1",
+  total: "1285.40",
+  currency: "EUR",
+  executedAt: "2026-10-14",
+} as const;
 
 export const STUB_THINKING_NOTE = "Looking at your net worth and what changed this year.";
 export const STUB_ANSWER =
@@ -21,6 +43,29 @@ export const STUB_ANSWER =
   "- Gains are measured *vs cost of holdings*.\n" +
   "- Cash is shown separately.\n\n" +
   "This is a demo answer: nothing here comes from a model.";
+
+/**
+ * The depot the hand-off's starter names: "Record this in <depot>: …", or with attachments on
+ * "Record this in <depot> — paste the text or attach a statement: …". A depot name may itself
+ * contain " — ", so only that exact suffix is stripped.
+ */
+function starterDepot(question: string): string | null {
+  return (
+    /^Record this in (.+?)(?: — paste the text or attach a statement)?: /.exec(question)?.[1] ??
+    null
+  );
+}
+
+/** The id of the portfolio named `name` in a `list_portfolios` result, if any. */
+function portfolioIdByName(content: string, name: string | null): string | undefined {
+  try {
+    const list = JSON.parse(content) as { id?: unknown; name?: unknown }[];
+    const hit = Array.isArray(list) ? list.find((p) => p.name === name) : undefined;
+    return typeof hit?.id === "string" ? hit.id : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 function lastUserText(messages: ChatMessage[]): string {
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -56,10 +101,37 @@ export function createDemoChatProvider({
 }: { holdMs?: number } = {}): ChatProvider {
   async function run(req: ChatRequest, onThinking?: (text: string) => void): Promise<ChatResult> {
     const last = req.messages[req.messages.length - 1];
-    // After the tool ran, the one thing left is the answer.
-    if (last?.role === "tool") return { text: STUB_ANSWER, toolCalls: [], stop: "end" };
-
     const question = lastUserText(req.messages);
+    if (last?.role === "tool") {
+      const result = last.results[0];
+      // The draft script's second step: propose the fixed buy for the depot the starter named.
+      if (result?.name === "list_portfolios" && question.endsWith(DRAFT_EXAMPLE)) {
+        const portfolioId = portfolioIdByName(result.content, starterDepot(question));
+        return {
+          text: "",
+          toolCalls: [
+            {
+              id: "demo-call-2",
+              name: "propose_transactions",
+              args: { ...(portfolioId ? { portfolioId } : {}), transactions: [DRAFT_TRADE] },
+            },
+          ],
+          stop: "tool_use",
+        };
+      }
+      if (result?.name === "propose_transactions")
+        return { text: DRAFT_ANSWER, toolCalls: [], stop: "end" };
+      // After the tool ran, the one thing left is the answer.
+      return { text: STUB_ANSWER, toolCalls: [], stop: "end" };
+    }
+    if (question.endsWith(DRAFT_EXAMPLE)) {
+      return {
+        text: "",
+        toolCalls: [{ id: "demo-call-1", name: "list_portfolios", args: {} }],
+        stop: "tool_use",
+      };
+    }
+
     if (question === HOLD_QUESTION) {
       onThinking?.(STUB_THINKING_NOTE);
       return untilAborted(req.signal, holdMs);

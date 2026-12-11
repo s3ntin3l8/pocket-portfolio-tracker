@@ -1,14 +1,16 @@
 "use client";
 
 import { ErrorBanner } from "@/components/ui/error-banner";
-import { useEffect, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useEffect, useMemo, useState } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ImportReview } from "@/components/import-review";
+import { TransactionDetailSheet } from "@/components/transaction-detail-sheet";
+import type { TxRow } from "@/components/transactions-table";
 import { DuplicateConflictBanner } from "@/components/duplicate-conflict-banner";
 import { PortfolioPicker } from "@/components/portfolio-picker";
-import { Label } from "@/components/ui/label";
+import { depotCodesById, type CodedPortfolio } from "@/components/transactions-table/row-parts";
 import {
   withUid,
   type ImportDraft,
@@ -41,12 +43,13 @@ export function DraftReviewClient({
   initialPortfolioId: string | null;
   drafts: ImportDraft[];
   issues?: ImportIssue[];
-  portfolios?: ImportTargetPortfolio[];
+  portfolios?: (ImportTargetPortfolio & Partial<CodedPortfolio>)[];
 }) {
   const t = useTranslations("ImportHistory");
   const ti = useTranslations("Import");
   const api = useApiClient();
   const router = useRouter();
+  const locale = useLocale();
 
   const [drafts, setDrafts] = useState<ReviewDraft[]>(() =>
     initial.map((d, i) => withUid(d, importId, i)),
@@ -63,6 +66,10 @@ export function DraftReviewClient({
   const [portfolioId, setPortfolioId] = useState<string>(
     initialPortfolioId ?? portfolios[0]?.id ?? "",
   );
+  // The portfolio the drafts' duplicate flags were computed against (see "View" below).
+  const [annotatedFor, setAnnotatedFor] = useState<string | null>(initialPortfolioId);
+  const [matchTx, setMatchTx] = useState<TxRow | null>(null);
+  const depotCodes = useMemo(() => depotCodesById(portfolios), [portfolios]);
 
   function backToImport() {
     router.push("/transactions");
@@ -71,6 +78,7 @@ export function DraftReviewClient({
 
   const {
     error,
+    setError,
     duplicateConflict,
     accountMismatch,
     pendingSubset,
@@ -78,6 +86,7 @@ export function DraftReviewClient({
     confirm,
     enrichOneDuplicate,
     resolveDuplicate,
+    setImportAnyway,
   } = useImportConfirm({
     importId,
     drafts,
@@ -97,33 +106,8 @@ export function DraftReviewClient({
         : t("reviewError"),
   });
 
-  // The advisory duplicate annotations are computed against a portfolio — and the
-  // portfolio the user ends up confirming into may not be the one the upload was
-  // annotated for. Re-fetch them for the effective target so the badges (and the
-  // "confirm all" filter that uses them) always describe the portfolio the import
-  // actually goes into.
-  useEffect(() => {
-    if (!portfolioId) return;
-    let cancelled = false;
-    void api
-      .checkImportDuplicates(importId, portfolioId)
-      .then(({ annotations }) => {
-        if (!cancelled) applyAnnotations(annotations);
-      })
-      .catch(() => {
-        // Advisory only — the confirm gate is authoritative.
-      });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [importId, portfolioId]);
-
-  function updateDraft(uid: string, patch: Partial<ImportDraft>) {
-    setDrafts((ds) => ds.map((d) => (d.uid === uid ? { ...d, ...patch } : d)));
-  }
-
-  function applyAnnotations(annotations: DuplicateAnnotation[]) {
+  function applyAnnotations(annotations: DuplicateAnnotation[], pid: string) {
+    setAnnotatedFor(pid);
     const byServerIdx = new Map(annotations.map((a) => [a.draftIndex, a]));
     setDrafts((ds) =>
       ds.map((d) => {
@@ -139,6 +123,55 @@ export function DraftReviewClient({
         return { ...d, likelyDuplicate };
       }),
     );
+  }
+
+  function recheckDuplicates(pid: string) {
+    void api
+      .checkImportDuplicates(importId, pid)
+      .then(({ annotations }) => applyAnnotations(annotations, pid))
+      .catch(() => {});
+  }
+
+  // The advisory duplicate annotations are computed against a portfolio — and the
+  // portfolio the user ends up confirming into may not be the one the upload was
+  // annotated for. Re-fetch them for the effective target so the badges (and the
+  // "confirm all" filter that uses them) always describe the portfolio the import
+  // actually goes into.
+  useEffect(() => {
+    if (!portfolioId) return;
+    let cancelled = false;
+    void api
+      .checkImportDuplicates(importId, portfolioId)
+      .then(({ annotations }) => {
+        if (!cancelled) applyAnnotations(annotations, portfolioId);
+      })
+      .catch(() => {
+        // Advisory only — the confirm gate is authoritative.
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [importId, portfolioId]);
+
+  // "View" on an enrichment draft: the committed transaction it will enrich, opened in the
+  // same detail sheet Activity uses, fetched by id from the portfolio the flags were computed
+  // against (the review stays on screen underneath). Until the target portfolio's re-check has
+  // answered, the flags may name another portfolio's transaction, so View is not offered.
+  async function viewMatch(transactionId: string) {
+    if (!portfolioId) return;
+    try {
+      const rows = await api.listTransactionsByIds(portfolioId, [transactionId]);
+      const row = rows.find((r) => r.id === transactionId) as TxRow | undefined;
+      if (row) setMatchTx(row);
+      else setError(ti("review.viewMatchFailed"));
+    } catch {
+      setError(ti("review.viewMatchFailed"));
+    }
+  }
+
+  function updateDraft(uid: string, patch: Partial<ImportDraft>) {
+    setDrafts((ds) => ds.map((d) => (d.uid === uid ? { ...d, ...patch } : d)));
   }
 
   // Promote a mapped issue into a draft, then drop it from the issues list.
@@ -167,12 +200,12 @@ export function DraftReviewClient({
   }
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-3">
       {error && <ErrorBanner>{error}</ErrorBanner>}
       {importedCount !== null && (
         <div
           role="status"
-          className="flex items-center gap-2 rounded-md border border-success/40 bg-success/10 px-3 py-2 text-sm text-success-strong"
+          className="flex items-center gap-2 rounded-box bg-card px-[1.15rem] py-3 text-body-sm"
         >
           <CheckCircle2 className="size-4 shrink-0" />
           {t("importedBanner", { count: importedCount })}
@@ -182,9 +215,9 @@ export function DraftReviewClient({
       {accountMismatch && (
         <div
           role="alert"
-          className="flex flex-wrap items-center gap-3 rounded-md border border-warning/40 bg-warning/10 px-3 py-2.5 text-sm text-warn-strong"
+          className="flex flex-wrap items-center gap-3 rounded-box bg-card px-[1.15rem] py-3 text-body-sm shadow-[inset_0_0_0_1.5px_var(--foreground)]"
         >
-          <AlertCircle className="size-4 shrink-0" />
+          <AlertCircle className="size-4 shrink-0 text-warning" />
           <span className="flex-1">
             {accountMismatch.kind === "other_portfolio"
               ? ti("accountMismatch.otherPortfolio", {
@@ -193,7 +226,7 @@ export function DraftReviewClient({
                 })
               : ti("accountMismatch.noMatch", { account: accountMismatch.detected })}
           </span>
-          <Button size="sm" variant="outline" onClick={() => void confirm(undefined, true)}>
+          <Button variant="outline" onClick={() => void confirm(undefined, true)}>
             {ti("accountMismatch.importAnyway")}
           </Button>
         </div>
@@ -212,24 +245,6 @@ export function DraftReviewClient({
           }
         />
       )}
-      {portfolios.length > 1 && (
-        <div className="space-y-1.5">
-          <Label>{ti("targetPortfolio")}</Label>
-          <PortfolioPicker
-            portfolios={portfolios}
-            value={portfolioId}
-            onChange={(pid) => {
-              setPortfolioId(pid);
-              void api
-                .checkImportDuplicates(importId, pid)
-                .then(({ annotations }) => applyAnnotations(annotations))
-                .catch(() => {});
-            }}
-            ariaLabel={ti("targetPortfolio")}
-            triggerClassName="w-full"
-          />
-        </div>
-      )}
       <ImportReview
         drafts={drafts}
         issues={issues}
@@ -237,8 +252,44 @@ export function DraftReviewClient({
         onUpdate={updateDraft}
         onRemove={removeDraft}
         onRemoveMany={removeMany}
-        onConfirm={confirm}
+        onConfirm={(uids, importAnyway) => confirm(uids, false, false, importAnyway)}
+        onAddAnywayChange={setImportAnyway}
+        onViewMatch={
+          portfolioId && annotatedFor === portfolioId ? (id) => void viewMatch(id) : undefined
+        }
         onDiscard={discard}
+        target={
+          portfolios.length > 1 ? (
+            <PortfolioPicker
+              portfolios={portfolios}
+              value={portfolioId}
+              depotCodes={depotCodes.size > 0 ? depotCodes : undefined}
+              onChange={(pid) => {
+                setPortfolioId(pid);
+                recheckDuplicates(pid);
+              }}
+              ariaLabel={ti("targetPortfolio")}
+              triggerClassName="h-hit w-full rounded-pill bg-card px-4 text-body-sm font-medium shadow-[inset_0_0_0_1px_var(--line-strong)]!"
+            />
+          ) : undefined
+        }
+      />
+      <TransactionDetailSheet
+        tx={matchTx}
+        open={matchTx !== null}
+        onOpenChange={(open) => {
+          if (!open) setMatchTx(null);
+        }}
+        // Shown in its own currency: the review has no display-currency context.
+        scopeCurrency={matchTx?.currency}
+        // Edit opens in a new tab, so the review's unsaved edits and marks stay.
+        onEdit={(tx) => window.open(`/${locale}/transactions/${tx.id}/edit`, "_blank", "noopener")}
+        onDeleted={() => {
+          setMatchTx(null);
+          // The enrichment target is gone: re-flag the drafts against what is left.
+          if (portfolioId) recheckDuplicates(portfolioId);
+          router.refresh();
+        }}
       />
     </div>
   );

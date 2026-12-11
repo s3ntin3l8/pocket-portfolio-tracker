@@ -61,11 +61,14 @@ export async function HoldingsHeroSection({
   data,
   portfolioParam,
   benchmarkSymbol,
+  showTotal = true,
 }: {
   summary: NetWorth;
   data: Promise<HoldingsHeroData>;
   portfolioParam?: string;
   benchmarkSymbol: string;
+  /** Passed to {@link HeroGlanceCard}: false when the page prints the total elsewhere. */
+  showTotal?: boolean;
 }) {
   const { heroRange, history, selectedId, holderId, hasIntraday } = await data;
 
@@ -81,6 +84,7 @@ export async function HoldingsHeroSection({
       selectedId={selectedId}
       holderId={holderId}
       benchmarkSymbol={benchmarkSymbol}
+      showTotal={showTotal}
       atCostCount={summary.holdings.filter((h) => h.valuedAtCost).length}
       fxMissingCount={summary.holdings.filter(noDisplayFigures).length}
       atCostHref={

@@ -23,8 +23,12 @@ import type {
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { AssistantMarkdown } from "@/components/assistant/assistant-markdown";
+import { suppressNextHistoryBack } from "@/lib/back-to-close-stack";
+import { AssistantAddIntro } from "@/components/assistant/assistant-add-intro";
+import { DraftCard } from "@/components/assistant/assistant-draft-card";
 import { MAX_MESSAGE_CHARS, displayText, type ChatTurn, type ToolStep } from "@/lib/assistant-chat";
 import type { ComposerAttachments } from "@/lib/use-composer-attachments";
+import type { DepotLabel } from "@/components/assistant/use-depot-directory";
 import { Link } from "@/i18n/navigation";
 import { cn, formatBytes, formatDateTime } from "@/lib/utils";
 
@@ -53,8 +57,8 @@ function StepChip({ step }: { step: ToolStep }) {
   return (
     <li
       className={cn(
-        "inline-flex items-center gap-1 rounded-full bg-background px-2 py-0.5 text-micro font-semibold",
-        step.status === "failed" ? "text-destructive" : "text-text-2",
+        "inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-micro font-medium shadow-[inset_0_0_0_1px_var(--line-strong)]",
+        step.status === "failed" ? "text-foreground" : "text-muted-foreground",
       )}
     >
       {step.status === "running" ? (
@@ -69,15 +73,25 @@ function StepChip({ step }: { step: ToolStep }) {
   );
 }
 
-function Turn({ turn }: { turn: ChatTurn }) {
+/** What a draft card needs from the panel. */
+interface CardContext {
+  depots?: Map<string, DepotLabel> | null;
+  docked?: boolean;
+  close?: () => void;
+}
+
+function Turn({ turn, cards }: { turn: ChatTurn; cards: CardContext }) {
   const t = useTranslations("Assistant");
   if (turn.role === "user") {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] space-y-1 rounded-xl bg-primary px-3 py-2 text-sm text-primary-foreground">
+        <div className="max-w-[85%] space-y-1 rounded-box bg-muted px-3.5 py-2.5 text-body text-foreground">
           <p className="whitespace-pre-wrap break-words">{turn.content}</p>
           {turn.attachments && turn.attachments.length > 0 && (
-            <ul aria-label={t("attachedFiles")} className="space-y-0.5 text-xs">
+            <ul
+              aria-label={t("attachedFiles")}
+              className="space-y-0.5 text-body-sm text-muted-foreground"
+            >
               {turn.attachments.map((a, i) => (
                 <li key={`${a.name}-${i}`} className="flex items-center gap-1 break-all">
                   <Paperclip className="size-3 shrink-0" aria-hidden />
@@ -87,7 +101,7 @@ function Turn({ turn }: { turn: ChatTurn }) {
             </ul>
           )}
           {turn.attachments?.some((a) => a.reattach) && (
-            <p className="text-xs">{t("attachAgain")}</p>
+            <p className="text-body-sm text-muted-foreground">{t("attachAgain")}</p>
           )}
         </div>
       </div>
@@ -98,7 +112,7 @@ function Turn({ turn }: { turn: ChatTurn }) {
   const stoppedEmpty = turn.stopped && !text && !turn.error;
   return (
     <div className="flex justify-start">
-      <div className="max-w-[92%] min-w-0 space-y-2 rounded-xl bg-muted px-3 py-2 text-sm">
+      <div className="w-full min-w-0 space-y-2 text-body">
         {turn.steps.length > 0 && (
           <ul aria-label={t("steps")} className="flex flex-wrap gap-1">
             {turn.steps.map((s) => (
@@ -107,22 +121,31 @@ function Turn({ turn }: { turn: ChatTurn }) {
           </ul>
         )}
         {waiting && (
-          <p className="flex items-center gap-2 text-text-2">
+          <p className="flex items-center gap-2 text-muted-foreground">
             <Spinner className="size-3.5" />
             {t("thinking")}
           </p>
         )}
-        {stoppedEmpty && <p className="text-xs text-text-2">{t("stopped")}</p>}
+        {stoppedEmpty && <p className="text-body-sm text-muted-foreground">{t("stopped")}</p>}
         {text && <AssistantMarkdown text={text} />}
+        {turn.drafts?.map((d) => (
+          <DraftCard
+            key={d.importId}
+            draft={d}
+            depots={cards.depots}
+            docked={cards.docked}
+            onLeave={cards.close}
+          />
+        ))}
         {turn.pending && turn.progress && !turn.streaming && (
           // Model output: plain text only, never Markdown.
-          <p className="flex items-start gap-2 text-text-2">
-            <Spinner className="mt-0.5 size-3.5 shrink-0" />
+          <p className="flex items-start gap-2 text-muted-foreground">
+            <Spinner className="mt-1 size-3.5 shrink-0" />
             <span className="line-clamp-3 break-words">{turn.progress}</span>
           </p>
         )}
         {turn.error && (
-          <p role="alert" className="text-xs font-semibold text-destructive">
+          <p role="alert" className="text-body-sm text-destructive">
             {t.has(`errors.${turn.error}`) ? t(`errors.${turn.error}`) : t("errors.generic")}
           </p>
         )}
@@ -166,7 +189,7 @@ function HistoryPanel({
   if (!enabled) {
     return (
       <div className="space-y-3">
-        <p className="text-sm text-text-2">{t("historyOff")}</p>
+        <p className="text-body text-muted-foreground">{t("historyOff")}</p>
         {onEnable && (
           <Button
             type="button"
@@ -186,18 +209,23 @@ function HistoryPanel({
           </Button>
         )}
         {enableFailed && (
-          <p role="alert" className="text-xs font-semibold text-destructive">
+          <p role="alert" className="text-body-sm text-destructive">
             {t("historyEnableError")}
           </p>
         )}
-        <p className="text-micro text-text-2">{t("historyNote")}</p>
+        <p className="text-body-sm text-muted-foreground">{t("historyNote")}</p>
       </div>
     );
   }
-  if (error === "load") return <p className="text-sm text-destructive">{t("historyLoadError")}</p>;
+  if (error === "load")
+    return (
+      <p role="alert" className="text-body-sm text-destructive">
+        {t("historyLoadError")}
+      </p>
+    );
   if (!items) {
     return (
-      <p className="flex items-center gap-2 text-sm text-text-2">
+      <p className="flex items-center gap-2 text-body text-muted-foreground">
         <Spinner className="size-3.5" />
       </p>
     );
@@ -205,30 +233,32 @@ function HistoryPanel({
   return (
     <div className="space-y-2">
       {(error === "open" || error === "delete") && (
-        <p role="alert" className="text-xs font-semibold text-destructive">
+        <p role="alert" className="text-body-sm text-destructive">
           {error === "open" ? t("historyOpenError") : t("historyDeleteError")}
         </p>
       )}
       {items.length === 0 ? (
-        <p className="text-sm text-text-2">{t("historyEmpty")}</p>
+        <p className="text-body text-muted-foreground">{t("historyEmpty")}</p>
       ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-xl bg-muted">
+        <ul className="divide-y divide-line overflow-hidden rounded-box bg-muted">
           {items.map((c) => (
             <li key={c.id} className="flex items-center gap-1 pr-1">
               <button
                 type="button"
-                aria-label={t("historyOpen", { title: c.title })}
-                className="min-w-0 flex-1 px-3 py-2.5 text-left hover:bg-accent/50"
+                className="min-h-hit min-w-0 flex-1 px-3.5 py-2 text-left transition-colors hover:bg-background/40 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                 onClick={async () => {
                   setError(null);
                   if (await history.open(c.id)) onOpened();
                   else setError("open");
                 }}
               >
-                <span className="block truncate text-sm font-semibold">{c.title}</span>
-                <span className="block text-micro text-text-2">
+                <span className="block truncate text-body font-medium">{c.title}</span>
+                <span className="block text-body-sm text-muted-foreground">
                   {formatDateTime(c.updatedAt, locale)}
                 </span>
+                {/* The name is the visible title and date, then the action: an aria-label that
+                    replaced them would break "click <what I see>" in voice control. */}
+                <span className="sr-only">, {t("historyOpen")}</span>
               </button>
               <Button
                 type="button"
@@ -250,7 +280,7 @@ function HistoryPanel({
           ))}
         </ul>
       )}
-      <p className="text-micro text-text-2">{t("historyNote")}</p>
+      <p className="text-body-sm text-muted-foreground">{t("historyNote")}</p>
     </div>
   );
 }
@@ -269,6 +299,16 @@ export interface AssistantPanelState {
   inputRef: RefObject<HTMLTextAreaElement | null>;
   /** Files waiting in the composer. Absent = the panel has no attachment control. */
   attachments?: ComposerAttachments;
+  /** Opened to record a transaction: an empty chat shows "Describe a transaction". `starter`
+   *  is the composer's starter text the example chips build on; `portfolioId` the depot it is
+   *  about. */
+  intro?: { starter: string; portfolioId: string | null } | null;
+  /** The caller's depots by id (names and codes), once loaded. */
+  depots?: Map<string, DepotLabel> | null;
+  /** The panel is the desktop dock (the page stays usable beside it), not the phone page. */
+  docked?: boolean;
+  /** Close the panel (the conversation is kept). */
+  close?: () => void;
 }
 
 /**
@@ -289,33 +329,33 @@ export function AssistantHeaderActions({
   const t = useTranslations("Assistant");
   const { chat, showHistory, setShowHistory } = state;
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center">
       {chat.history && (
         <Button
           type="button"
           variant="ghost"
-          size="sm"
-          className="h-9"
+          size="icon"
           aria-pressed={showHistory}
+          aria-label={showHistory ? t("historyBack") : t("history")}
+          title={showHistory ? t("historyBack") : t("history")}
           onClick={() => setShowHistory(!showHistory)}
         >
           <History />
-          {showHistory ? t("historyBack") : t("history")}
         </Button>
       )}
       {chat.turns.length > 0 && (
         <Button
           type="button"
           variant="ghost"
-          size="sm"
-          className="h-9"
+          size="icon"
+          aria-label={t("newChat")}
+          title={t("newChat")}
           onClick={() => {
             setShowHistory(false);
             chat.reset();
           }}
         >
           <RotateCcw />
-          {t("newChat")}
         </Button>
       )}
       {expand && (
@@ -323,7 +363,7 @@ export function AssistantHeaderActions({
           type="button"
           variant="ghost"
           size="icon"
-          className="size-9 max-2xl:hidden"
+          className="max-2xl:hidden"
           aria-pressed={expand.wide}
           aria-label={expand.wide ? t("collapse") : t("expand")}
           onClick={expand.onToggle}
@@ -332,14 +372,7 @@ export function AssistantHeaderActions({
         </Button>
       )}
       {onClose && (
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-9"
-          aria-label={t("close")}
-          onClick={onClose}
-        >
+        <Button type="button" variant="ghost" size="icon" aria-label={t("close")} onClick={onClose}>
           <X />
         </Button>
       )}
@@ -396,6 +429,21 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
   const offerAttachments =
     capability !== undefined && !capability.optedIn && capability.images !== "no";
 
+  const attachHint = offerAttachments ? (
+    <p className="text-body-sm text-muted-foreground">
+      {t.rich("attachHint", {
+        link: (chunks) => (
+          <Link
+            href="/settings/assistant"
+            className="font-medium text-foreground underline underline-offset-4"
+          >
+            {chunks}
+          </Link>
+        ),
+      })}
+    </p>
+  ) : null;
+
   // A missing suggestion key must never render the key path: fall back to the id.
   const suggestionLabel = (key: string) =>
     t.has(`suggestions.${key}`) ? t(`suggestions.${key}`) : key;
@@ -416,28 +464,40 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
               onEnable={enableHistory}
               onOpened={() => setShowHistory(false)}
             />
+          ) : chat.turns.length === 0 && state.intro ? (
+            <AssistantAddIntro
+              depot={
+                state.intro.portfolioId ? state.depots?.get(state.intro.portfolioId) : undefined
+              }
+              disclosure={disclosure}
+              attachHint={attachHint}
+              onLeave={
+                state.docked
+                  ? undefined
+                  : () => {
+                      suppressNextHistoryBack();
+                      state.close?.();
+                    }
+              }
+              onExample={(example) => {
+                setDraft(`${state.intro?.starter ?? ""}${example}`);
+                inputRef.current?.focus();
+              }}
+            />
           ) : chat.turns.length === 0 ? (
             <div className="space-y-3">
-              <p className="text-xs text-text-2">{disclosure}</p>
-              <p className="text-sm text-text-2">{t("emptyHint")}</p>
-              {offerAttachments && (
-                <p className="text-xs text-text-2">
-                  {t.rich("attachHint", {
-                    link: (chunks) => (
-                      <Link href="/settings/investing" className="font-semibold underline">
-                        {chunks}
-                      </Link>
-                    ),
-                  })}
-                </p>
-              )}
-              <div className="flex flex-wrap gap-2">
+              <p className="text-body-sm text-muted-foreground">{disclosure}</p>
+              <p className="text-body text-muted-foreground">{t("emptyHint")}</p>
+              {attachHint}
+              <div className="grid justify-items-start gap-2">
                 {SUGGESTIONS.map((key) => (
                   <Button
                     key={key}
                     type="button"
                     variant="outline"
                     size="sm"
+                    // A question to send, not a command: sentence case, wraps rather than clips.
+                    className="h-auto max-w-full whitespace-normal py-2.5 text-left text-body font-normal normal-case tracking-normal"
                     onClick={() => chat.send(suggestionLabel(key))}
                   >
                     {suggestionLabel(key)}
@@ -446,21 +506,27 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
               </div>
             </div>
           ) : (
-            chat.turns.map((turn) => <Turn key={turn.id} turn={turn} />)
+            chat.turns.map((turn) => (
+              <Turn
+                key={turn.id}
+                turn={turn}
+                cards={{ depots: state.depots, docked: state.docked, close: state.close }}
+              />
+            ))
           )}
           <div ref={endRef} />
         </div>
       </div>
       {chat.conversationFull && !showHistory && (
-        <p role="status" className="px-4 pb-2 text-xs text-text-2 md:px-5">
+        <p role="status" className="px-4 pb-2 text-body-sm text-muted-foreground md:px-5">
           {t("historyFull")}
         </p>
       )}
-      <div className="shrink-0 border-t border-border bg-card px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:px-5">
+      <div className="shrink-0 border-t border-line bg-card px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:px-5">
         {attachmentsOn && att.files.length > 0 && (
           <div className="mb-2 space-y-1.5">
             {att.warningOpen && (
-              <p role="status" className="text-xs text-text-2">
+              <p role="status" className="text-body-sm text-muted-foreground">
                 {t(status?.local ? "attachWarningLocal" : "attachWarning", { provider })}
               </p>
             )}
@@ -468,18 +534,20 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
               {att.files.map((f, i) => (
                 <li
                   key={`${f.name}-${i}`}
-                  className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted py-0.5 pl-2.5 pr-1 text-xs"
+                  className="inline-flex min-h-hit max-w-full items-center gap-1.5 rounded-pill pl-3.5 text-body-sm shadow-[inset_0_0_0_1px_var(--line-strong)]"
                 >
-                  <Paperclip className="size-3 shrink-0" aria-hidden />
+                  <Paperclip className="size-3.5 shrink-0" aria-hidden />
                   <span className="truncate">{f.name}</span>
-                  <span className="shrink-0 text-text-2">{formatBytes(f.size)}</span>
+                  <span className="shrink-0 tabular text-muted-foreground">
+                    {formatBytes(f.size)}
+                  </span>
                   <button
                     type="button"
                     onClick={() => att.remove(i)}
                     aria-label={t("removeAttachment", { name: f.name })}
-                    className="inline-flex size-5 shrink-0 items-center justify-center rounded-full hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex size-hit shrink-0 items-center justify-center rounded-pill hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                   >
-                    <X className="size-3" aria-hidden />
+                    <X className="size-4" aria-hidden />
                   </button>
                 </li>
               ))}
@@ -487,7 +555,7 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
           </div>
         )}
         {attachmentsOn && att.error && (
-          <p role="alert" className="mb-2 text-xs font-semibold text-destructive">
+          <p role="alert" className="mb-2 text-body-sm text-destructive">
             {t.has(`attachErrors.${att.error}`)
               ? t(`attachErrors.${att.error}`)
               : t("attachErrors.read")}
@@ -541,7 +609,9 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
             maxLength={MAX_MESSAGE_CHARS}
             aria-label={t("inputLabel")}
             placeholder={t("placeholder")}
-            className="max-h-32 min-h-10 flex-1 resize-none rounded-md border border-input bg-background px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm"
+            // Box corners (near a pill at one line, still a box when it grows), an inset
+            // `line-strong` outline like every field; 16px on phones so iOS does not zoom.
+            className="max-h-32 min-h-hit flex-1 resize-none rounded-box bg-transparent px-4 py-2.5 text-base shadow-[inset_0_0_0_1px_var(--line-strong)] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:text-body"
           />
           {chat.streaming ? (
             <Button
@@ -559,7 +629,7 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
             </Button>
           )}
         </form>
-        <p className="mt-2 text-micro text-text-2">{t("disclaimer")}</p>
+        <p className="mt-2 text-body-sm text-muted-foreground">{t("disclaimer")}</p>
       </div>
     </div>
   );

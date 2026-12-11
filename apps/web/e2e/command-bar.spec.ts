@@ -118,13 +118,17 @@ test.describe("command bar", () => {
     await expect(page).toHaveURL(/\/en\/holdings/);
   });
 
-  test("n opens the add-transaction sheet and Escape closes it", async ({ page }) => {
+  test("n opens the By hand overlay and Escape closes it", async ({ page }) => {
     await page.keyboard.press("n");
-    const sheet = page.getByRole("dialog");
+    const sheet = page.getByRole("dialog", { name: "Add by hand" });
     await expect(sheet).toBeVisible();
-    await expect(sheet).toContainText(/transaction/i);
+    await expect(page).toHaveURL(/add=manual/);
     await page.keyboard.press("Escape");
     await expect(sheet).toBeHidden();
+    await expect(page).not.toHaveURL(/add=/);
+    // The URL write reached the router: n opens it again.
+    await page.keyboard.press("n");
+    await expect(sheet).toBeVisible();
   });
 
   test("focus returns to the previously focused element after closing the palette", async ({
@@ -143,7 +147,7 @@ test.describe("command bar", () => {
   }) => {
     await focusMarker(page);
     await page.keyboard.press("n");
-    const sheet = page.getByRole("dialog");
+    const sheet = page.getByRole("dialog", { name: "Add by hand" });
     await expect(sheet).toBeVisible();
     // `n` opens the Radix Dialog primitive (ui/dialog.tsx), not a vaul Sheet/Drawer, at
     // every viewport width; the vaul `Sheet` is used by other flows.
@@ -202,14 +206,19 @@ test.describe("add-entry deep links", () => {
     page,
   }) => {
     await page.goto(`${HOLDINGS}?scope=all&entry=transaction`);
-    await expect(page.getByRole("dialog")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("dialog", { name: "Add by hand" })).toBeVisible({
+      timeout: 20_000,
+    });
     await expect(page).not.toHaveURL(/entry=/);
     await expect(page).toHaveURL(/scope=all/);
   });
 
   test("?entry=import opens the import flow and keeps ?scope=", async ({ page }) => {
     await page.goto(`${HOLDINGS}?scope=all&entry=import`);
-    await expect(page.getByRole("dialog")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("dialog", { name: "Import files" })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(page).toHaveURL(/add=import/);
     await expect(page).not.toHaveURL(/entry=/);
     await expect(page).toHaveURL(/scope=all/);
   });
@@ -219,9 +228,41 @@ test.describe("add-entry deep links", () => {
     await page.keyboard.press(`${mod}+k`);
     await palette(page).getByRole("option", { name: "Add transaction" }).click();
     await expect(palette(page)).toBeHidden();
-    await expect(page.getByRole("dialog")).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("dialog", { name: "Add by hand" })).toBeVisible({
+      timeout: 20_000,
+    });
     await expect(page).toHaveURL(/scope=all/);
     await expect(page).not.toHaveURL(/entry=/);
+  });
+
+  test("?add=event opens the overlay on arrival and closing leaves a clean URL", async ({
+    page,
+  }) => {
+    await page.goto(`${HOLDINGS}?scope=all&add=event`);
+    const overlay = page.getByRole("dialog", { name: "Instrument event" });
+    await expect(overlay).toBeVisible({ timeout: 20_000 });
+    await overlay.getByRole("radio", { name: "Import" }).click();
+    await expect(page.getByRole("dialog", { name: "Import files" })).toBeVisible();
+    await expect(page).toHaveURL(/add=import/);
+    await page.getByRole("button", { name: "Close" }).first().click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/en\/holdings\?scope=all$/);
+  });
+
+  test("the + menu: a letter opens a flow, back closes it without leaving the page", async ({
+    page,
+  }) => {
+    await gotoReady(page, HOLDINGS);
+    const plus = page.locator("header").getByRole("button", { name: "Add transaction" });
+    await plus.click();
+    await expect(page.getByRole("menu", { name: "Add" })).toBeVisible();
+    await page.keyboard.press("i");
+    await expect(page.getByRole("dialog", { name: "Import files" })).toBeVisible();
+    await expect(page).toHaveURL(/add=import/);
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/en\/holdings$/);
+    await expect(plus).toBeFocused();
   });
 });
 

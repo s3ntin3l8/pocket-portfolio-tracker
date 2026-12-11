@@ -311,11 +311,11 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   `{ value, costOfOpen, netContributed, unrealized, realized, income }` — built from
   `summarizePortfolio` + `contributionStats` on the same instruments and boundary, no new walk.
   In the web every gain number renders through `GainFigure` with a basis label ("vs cost of
-  holdings" for unrealized-over-open-cost: Holdings rail, sidebar; "vs net contributed" for
+  holdings" for unrealized-over-open-cost: Holdings rail; "vs net contributed" for
   value-over-contributions: Savings, Reports › Savings), and the two headline figures open the
   same `GainExplainer` dialog. A row valued at cost or without an FX rate has no measured gain:
   its P&L cells render "—" (neutral), never a green "+0.00". Headline net worth is formatted
-  by `formatNetWorth` everywhere (hero, rail, sidebar) so no surface rounds differently.
+  by `formatNetWorth` everywhere (hero, rail) so no surface rounds differently.
 - **Long German labels carry soft hyphens.** `Tax.distribution.capDesc` (en/id) writes
   "Sparer\u00adpausch\u00adbetrag" with U+00AD so a narrow phone tile breaks it between syllables.
   The character is invisible in diffs and editors, so keep it when rewriting the message
@@ -327,10 +327,12 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   `getRawScope` (`lib/server-api/_shared.ts`) prefers it over the `pf` cookie (default for
   scope-less URLs, still written by the switcher). Internal links that should keep scope use
   `ScopeLink`/`withScope`. The hero chart range (`?range=`) and the Income year filter
-  (`?year=`) are shallow `history.replaceState` writes (`lib/url-state.ts`); the Tax year
-  (`PeriodSelect`) is a `router.replace`. Scope changes `router.push`; range/period never add
+  (`?year=`) and the holdings map's Group and Colour switches (`?view=`, `?basis=`) are shallow
+  `history.replaceState` writes (`lib/url-state.ts`); the Tax year
+  (`PeriodSelect`) is a `router.replace`. The Income timeline's grouping (`?group=instrument`) is
+  read back through `useSearchParams`, so it writes `replaceState(null, …)` (#1447). Scope changes `router.push`; range/period never add
   history entries. The URL is the source of truth; the `pf` cookie is the fallback for
-  scope-less URLs only (written on a switcher click, not on a deep link). The `(app)` layout (sidebar net worth, switcher props) is not re-rendered by a
+  scope-less URLs only (written on a switcher click, not on a deep link). The `(app)` layout (scope picker props) is not re-rendered by a
   search-param navigation or by back/forward across scopes, so `ScopeSync` (in `AppShell`) compares the URL's
   effective scope with the scope the layout rendered for (`serverScope`) and `router.refresh()`es on a
   mismatch. Ids only in params — never personal data.

@@ -10,7 +10,9 @@ import {
   MAX_HISTORY_MESSAGES,
   MAX_MESSAGE_CHARS,
   splitAttachmentMarkers,
+  storedDrafts,
   toRequestMessages,
+  withDraft,
   type ChatTurn,
 } from "@/lib/assistant-chat";
 
@@ -213,5 +215,52 @@ describe("progress notes", () => {
       text: "Done.",
     });
     expect(t.progress).toBeUndefined();
+  });
+});
+
+describe("draft summaries on a turn", () => {
+  const draft = (importId: string, status: "draft" | "confirmed" = "draft") => ({
+    importId,
+    status,
+    portfolioId: null,
+    draftCount: 1,
+    likelyDuplicates: 0,
+    reviewPath: `/transactions/import/${importId}`,
+    items: [],
+  });
+  const base = turn({ role: "assistant", content: "" });
+
+  it("adds a successful proposal's draft, and only that", () => {
+    let t = applyEvent(base, {
+      type: "tool_result",
+      id: "a",
+      name: "propose_transactions",
+      ok: true,
+      draft: draft("i1"),
+    });
+    t = applyEvent(t, { type: "tool_result", id: "b", name: "propose_transactions", ok: false });
+    expect(t.drafts).toEqual([draft("i1")]);
+    expect(
+      applyEvent(base, { type: "tool_result", id: "c", name: "get_holdings", ok: true }).drafts,
+    ).toBeUndefined();
+  });
+
+  it("keeps one entry per import: the first position, the latest data", () => {
+    const list = withDraft(
+      withDraft(withDraft(undefined, draft("i1")), draft("i2")),
+      draft("i1", "confirmed"),
+    );
+    expect(list.map((d) => [d.importId, d.status])).toEqual([
+      ["i1", "confirmed"],
+      ["i2", "draft"],
+    ]);
+  });
+
+  it("reads stored drafts the same way, and none as undefined", () => {
+    expect(storedDrafts(undefined)).toBeUndefined();
+    expect(storedDrafts([])).toBeUndefined();
+    expect(storedDrafts([draft("i1"), { importId: "i1", status: "deleted" }])).toEqual([
+      { importId: "i1", status: "deleted" },
+    ]);
   });
 });

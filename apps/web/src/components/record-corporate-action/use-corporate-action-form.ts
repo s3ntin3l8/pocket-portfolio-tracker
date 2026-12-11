@@ -9,7 +9,9 @@ import { normalizeDecimal } from "@/components/record-corporate-action/normalize
 export type RecordCorpActionClient = Pick<
   ApiClient,
   "searchInstruments" | "lookupInstruments" | "createCorporateAction" | "createMerger"
->;
+> &
+  /** Reads each depot's holdings for "What changes"; without it that panel stays a hint. */
+  Partial<Pick<ApiClient, "getHoldings">>;
 
 export const CA_TYPES = ["split", "bonus", "rights", "merger"] as const;
 export type CaType = (typeof CA_TYPES)[number];
@@ -118,7 +120,8 @@ export function useCorporateActionForm({
     try {
       const matches = await client.searchInstruments(key);
       if (matches.length > 0) {
-        setSelected(matches[0]);
+        // The row named a market: take that listing if it is saved.
+        setSelected(matches.find((m) => m.market === found.market) ?? matches[0]);
         setResults([]);
         setDiscovered([]);
         setQuery("");

@@ -1,8 +1,10 @@
 "use client";
 
+import { TEXT_HIT_AREA } from "@/lib/a11y";
+import { cn } from "@/lib/utils";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { useState } from "react";
-import { useLocale, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { RefreshCw, Plug, Unplug } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
@@ -13,6 +15,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
 import { ConnectedCompactRow } from "@/components/broker/connected-compact-row";
+import { BrokerDisconnectDialog } from "@/components/broker/disconnect-dialog";
+import { LocalDateTime } from "@/components/broker/local-date-time";
 import { ReconcileSummary } from "@/components/broker/reconcile-summary";
 
 export type IbkrConnectClient = Pick<
@@ -42,8 +46,6 @@ export function IbkrConnectFlow({
   compact?: boolean;
 }) {
   const t = useTranslations("InteractiveBrokers");
-  const tB = useTranslations("BrokerConnection");
-  const locale = useLocale();
   const [phase, setPhase] = useState<Phase>(phaseFor(initial.status));
   const [token, setToken] = useState("");
   const [queryId, setQueryId] = useState("");
@@ -116,8 +118,8 @@ export function IbkrConnectFlow({
 
       {phase === "form" && (
         <form onSubmit={connect} className="space-y-4">
-          {expired && <p className="text-sm text-muted-foreground">{t("expiredHint")}</p>}
-          <p className="text-xs text-muted-foreground">{t("setupHint")}</p>
+          {expired && <p className="text-body-sm text-muted-foreground">{t("expiredHint")}</p>}
+          <p className="text-body-sm text-muted-foreground">{t("setupHint")}</p>
           <div className="space-y-1.5">
             <Label htmlFor="ibkr-token">{t("flexToken")}</Label>
             <Input
@@ -166,14 +168,15 @@ export function IbkrConnectFlow({
               {
                 key: "disconnect",
                 label: t("disconnect"),
-                destructive: true,
+                icon: Unplug,
+                separated: true,
                 onSelect: () => setConfirmingDisconnect(true),
               },
             ]}
             details={
               <>
                 {initial.flexAccountId && (
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-body-sm text-muted-foreground">
                     {t("accountId")}: <span className="font-mono">{initial.flexAccountId}</span>
                   </p>
                 )}
@@ -183,15 +186,6 @@ export function IbkrConnectFlow({
                 />
               </>
             }
-          />
-          <ConfirmActionDialog
-            open={confirmingDisconnect}
-            onOpenChange={setConfirmingDisconnect}
-            title={tB("disconnectTitle", { broker: "Interactive Brokers" })}
-            description={tB("disconnectBody")}
-            confirmLabel={t("disconnect")}
-            busy={busy}
-            onConfirm={disconnect}
           />
           <ConfirmActionDialog
             open={confirmingReimport}
@@ -205,19 +199,31 @@ export function IbkrConnectFlow({
         </>
       )}
 
+      {/* One confirm for both connected layouts: the ⋯ menu row and the full body's button. */}
+      {phase === "connected" && (
+        <BrokerDisconnectDialog
+          broker="Interactive Brokers"
+          confirmLabel={t("disconnect")}
+          open={confirmingDisconnect}
+          onOpenChange={setConfirmingDisconnect}
+          busy={busy}
+          onConfirm={disconnect}
+        />
+      )}
+
       {phase === "connected" && !(compact && initial.status === "connected") && (
         <div className="space-y-4">
-          <p className="text-sm text-muted-foreground">{t("connectedHint")}</p>
+          <p className="text-body-sm text-muted-foreground">{t("connectedHint")}</p>
 
           {initial.flexAccountId && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-body-sm text-muted-foreground">
               {t("accountId")}: <span className="font-mono">{initial.flexAccountId}</span>
             </p>
           )}
 
           {initial.lastSyncAt && (
-            <p className="text-xs text-muted-foreground">
-              {t("lastSync")}: {new Date(initial.lastSyncAt).toLocaleString(locale)}
+            <p className="text-body-sm text-muted-foreground">
+              {t("lastSync")}: <LocalDateTime iso={initial.lastSyncAt} />
             </p>
           )}
 
@@ -228,7 +234,7 @@ export function IbkrConnectFlow({
               {busy ? <Spinner size="sm" /> : <RefreshCw className="size-4" />}
               {t("syncNow")}
             </Button>
-            <Button variant="outline" onClick={disconnect} disabled={busy}>
+            <Button variant="outline" onClick={() => setConfirmingDisconnect(true)} disabled={busy}>
               <Unplug className="size-4" />
               {t("disconnect")}
             </Button>
@@ -236,7 +242,7 @@ export function IbkrConnectFlow({
 
           <div className="border-t pt-3">
             {confirmingReimport ? (
-              <div className="flex flex-wrap items-center gap-2 text-sm">
+              <div className="flex flex-wrap items-center gap-2 text-body-sm">
                 <span className="text-muted-foreground">{t("reimport.warning")}</span>
                 <Button variant="destructive" size="sm" onClick={reimport} disabled={busy}>
                   {busy && <Spinner size="xs" />}
@@ -254,7 +260,7 @@ export function IbkrConnectFlow({
             ) : (
               <button
                 type="button"
-                className="text-xs text-muted-foreground underline"
+                className={cn(TEXT_HIT_AREA, "text-body-sm text-muted-foreground underline")}
                 onClick={() => setConfirmingReimport(true)}
               >
                 {t("reimport.action")}

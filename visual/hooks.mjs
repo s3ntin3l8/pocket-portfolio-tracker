@@ -3,8 +3,8 @@ import { createHash } from "node:crypto";
 // App hooks for visual-kit (see CONTRACT.md): log in as the seeded demo user, put the account on the
 // currency each screen is shown in, and wait for the charts.
 
-// Every scene states its settings, so none depends on the order or on a --routes filter. The tax
-// screen is the one read in EUR; everything else in the seed's IDR.
+// Every scene states its settings, so none depends on the order or on a --routes filter. The German
+// tax screens are read in EUR; everything else in the seed's IDR (the Indonesian final-tax scene too).
 // Settings belong to the one demo user, so they are shared by every browser context: with `workers` > 1 in
 // scenes.json, the scenes in SCENE_SETTINGS are `"serial": true` and render alone after the rest (in their order),
 // while every other scene only writes the same defaults, which cannot disturb a scene running beside it.
@@ -19,10 +19,60 @@ const SETTINGS = {
 };
 const SCENE_SETTINGS = {
   tax: { displayCurrency: "EUR" },
+  "tax-id": { displayCurrency: "EUR" },
+  "tax-disposals": { displayCurrency: "EUR" },
+  "tax-evidence": { displayCurrency: "EUR" },
+  "tax-withheld": { displayCurrency: "EUR" },
+  "tax-country": { displayCurrency: "EUR" },
+  "tax-by-year": { displayCurrency: "EUR" },
+  "tax-final-id": { taxRegime: "ID" },
+  "tax-fsa-depots": { displayCurrency: "EUR" },
+  "tax-income-depots": { displayCurrency: "EUR" },
+  "tax-final-id-income": { taxRegime: "ID" },
+  "tax-return": { displayCurrency: "EUR" },
+  "tax-return-id": { displayCurrency: "EUR" },
+  "tax-return-how": { displayCurrency: "EUR" },
+  "tax-return-print": { displayCurrency: "EUR" },
+  "tax-return-regime-id": { taxRegime: "ID" },
   "assistant-history-saved": { assistantSaveHistory: true },
   "assistant-attachment": { assistantAttachments: true },
   "settings-assistant-attachments": { assistantAttachments: true },
+  // No rates into USD are seeded: only the household's US equities convert, the rest is excluded.
+  "holdings-fx-missing": { displayCurrency: "USD" },
 };
+
+// The Holdings empty state needs a depot with nothing in it, which the seed does not have (adding
+// one would change every scene's scope picker). This scene creates it through the API and selects
+// it with the `pf` cookie (its id is random); every other scene deletes it first, so no scene
+// depends on the order the scenes ran in. The scene is `"serial": true` so nothing renders beside it.
+const EMPTY_DEPOT = "Empty depot";
+const EMPTY_DEPOT_SCENES = new Set(["holdings-empty"]);
+// One removal per demo (keyed by session and origin, like `warmed`), shared by every scene that starts while it runs: a scene must never delete
+// the depot while a scene beside it is already rendering (its page would lose a depot mid-request).
+const emptyDepotRemoved = new Map();
+
+async function findEmptyDepot(page, origin) {
+  const res = await page.request.fetch(`${origin}/api/backend/portfolios`);
+  if (!res.ok()) throw new Error(`GET /portfolios failed with HTTP ${res.status()}`);
+  return (await res.json()).find((p) => p.name === EMPTY_DEPOT) ?? null;
+}
+
+function removeEmptyDepot(page, origin, key) {
+  if (!emptyDepotRemoved.has(key)) {
+    const removal = (async () => {
+      const empty = await findEmptyDepot(page, origin);
+      if (!empty) return;
+      const res = await page.request.fetch(`${origin}/api/backend/portfolios/${empty.id}`, {
+        method: "DELETE",
+      });
+      if (!res.ok()) throw new Error(`DELETE /portfolios failed with HTTP ${res.status()}`);
+    })();
+    // A failed removal is retried by the next scene instead of being remembered as done.
+    removal.catch(() => emptyDepotRemoved.delete(key));
+    emptyDepotRemoved.set(key, removal);
+  }
+  return emptyDepotRemoved.get(key);
+}
 
 // Scenes have no upload step, so the paperclip's file chooser is answered here: the scene clicks it,
 // this hands the chooser a tiny PNG. The scripted chat provider ignores the bytes.
@@ -34,12 +84,103 @@ const PNG_1X1 = Buffer.from(
 const NEW_SETTINGS = new Set(["assistantAttachments"]);
 const FILE_CHOOSER_SCENES = new Set(["assistant-attachment"]);
 
+// The demo's instrument lookup (`GET /instruments/lookup`) asks the live market-data providers
+// (Yahoo, JustETF, … reach the network from the demo), so a scene that shows the open result list
+// answers it from a fixed list instead. As live, providers repeat the saved XETRA listing (the
+// list keeps the saved one) and one listing comes from two of them (the list shows it once).
+const VWCE_LISTING = {
+  symbol: "VWCE",
+  name: "Vanguard FTSE All-World UCITS ETF (USD) Accumulating",
+  assetClass: "etf",
+  isin: "IE00BK5BQT80",
+};
+const VWCE_LISTINGS = [
+  { ...VWCE_LISTING, market: "XETRA", currency: "EUR", source: "eodhd" },
+  { ...VWCE_LISTING, market: "XETRA", currency: "EUR", source: "yahoo" },
+  { ...VWCE_LISTING, market: "MIL", currency: "EUR", source: "yahoo" },
+  { ...VWCE_LISTING, market: "MIL", currency: "EUR", source: "justetf" },
+  { ...VWCE_LISTING, market: "AMS", currency: "EUR", source: "justetf" },
+  { ...VWCE_LISTING, market: "SWX", currency: "USD", source: "justetf" },
+];
+const LOOKUP_STUBS = {
+  "add-manual-search": VWCE_LISTINGS,
+  "add-event-search": VWCE_LISTINGS,
+};
+
+// The import queue scenes hand "Choose files" two CSVs: one the generic parser reads into two drafts,
+// one it reads nothing from. Parsing them writes draft imports, which every scene discards again
+// before it renders (once per demo, as with the empty depot), so "Waiting for review" never shows them
+// and a second upload is never answered as "already uploaded".
+const QUEUE_FILES = [
+  {
+    name: "orders.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(
+      "date,action,assetClass,ticker,name,quantity,unit,price,fees,currency\n" +
+        "2026-10-01,buy,equity,BBCA,Bank Central Asia,100,shares,9500,0,IDR\n" +
+        "2026-10-08,buy,equity,TLKM,Telkom Indonesia,200,shares,2800,0,IDR\n",
+    ),
+  },
+  {
+    name: "notes.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("date,action,assetClass,ticker,name,quantity,unit,price,fees,currency\n"),
+  },
+];
+const QUEUE_SCENES = new Set(["add-import-queue", "add-import-queue-phone"]);
+// Scenes whose steps pick from a list inside the add overlay: Playwright scrolls the pick into view
+// and the list then collapses, so the overlay's body lands a pixel or two apart between captures.
+// They settle with its scroll containers back at the top. So does the open search list: filling the
+// field scrolls it into view while the results are still arriving.
+const SCROLL_TOP_SCENES = new Set(["add-event-search", "add-manual-filled", "add-manual-search"]);
+const queueDraftsRemoved = new Map();
+// Scenes shot signed out: the landing / sign-in page (`/en`) sends a signed-in visitor on to
+// Holdings, so it gets no session cookie and no per-user setup, only the route warm-up.
+const SIGNED_OUT_SCENES = new Set(["home"]);
+
+function removeQueueDrafts(page, origin, key) {
+  if (!queueDraftsRemoved.has(key)) {
+    const removal = (async () => {
+      const res = await page.request.fetch(`${origin}/api/backend/imports`);
+      if (!res.ok()) throw new Error(`GET /imports failed with HTTP ${res.status()}`);
+      const names = new Set(QUEUE_FILES.map((f) => f.name));
+      for (const imp of await res.json()) {
+        if (imp.status !== "draft" || !names.has(imp.originalFilename)) continue;
+        const del = await page.request.fetch(`${origin}/api/backend/imports/${imp.id}/discard`, {
+          method: "POST",
+        });
+        if (!del.ok()) throw new Error(`discarding an import failed with HTTP ${del.status()}`);
+      }
+    })();
+    removal.catch(() => queueDraftsRemoved.delete(key));
+    queueDraftsRemoved.set(key, removal);
+  }
+  return queueDraftsRemoved.get(key);
+}
+
 // The one question of the saved-chats scene, answered by the demo's scripted chat provider
 // (services/api/src/services/chat/demo-stub.ts). Stored under the frozen DEMO_NOW clock.
 const SAVED_CHAT_QUESTION = "How is my portfolio doing?";
 
 // Charts that must be drawn before a screen is shot.
-const MIN_CHARTS = { holdings: 2, "holdings-range": 1, insights: 2 };
+const MIN_CHARTS = {
+  holdings: 1,
+  "holdings-range": 1,
+  insights: 1,
+  instrument: 1,
+  "instrument-id": 1,
+};
+
+// Scenes that start on a list and click through to a page whose URL carries a seeded id (random per
+// demo start, so no scene can name it): the route they end on, as a path prefix. `settle` runs on the
+// list (before the steps) and on the page (after them), so either is a valid place to be.
+const END_PREFIX = {
+  instrument: "/en/instruments/",
+  "instrument-id": "/id/instruments/",
+  "instrument-bond": "/en/instruments/",
+  "instrument-income": "/en/instruments/",
+  "settings-portfolio-edit": "/en/settings/portfolios/",
+};
 
 // The same endpoints the app's own settings controls write, reached through the web app's proxy.
 const ENDPOINTS = {
@@ -63,9 +204,21 @@ function demoOrigin(cfg) {
 const warmed = new Map();
 
 export async function beforeScene({ context, page, scene, cfg, host }) {
+  const origin = demoOrigin(cfg);
+  if (SIGNED_OUT_SCENES.has(scene.name)) {
+    await context.clearCookies();
+    const key = `signed-out${origin}${scene.path}`;
+    const running = warmed.get(key);
+    if (running) return running.catch(() => {});
+    const warming = warmUp(context, new URL(scene.path, origin).toString());
+    warmed.set(key, warming);
+    return warming.catch((err) => {
+      warmed.delete(key);
+      throw err;
+    });
+  }
   // Not cached: the base and the head demo of a check have different secrets.
   const cookie = JSON.parse(await host("session"));
-  const origin = demoOrigin(cfg);
   await context.addCookies([{ ...cookie, url: origin, httpOnly: true, sameSite: "Lax" }]);
 
   const settings = { ...SETTINGS, ...SCENE_SETTINGS[scene.name] };
@@ -82,6 +235,35 @@ export async function beforeScene({ context, page, scene, cfg, host }) {
     const echoed = body[key];
     if (String(echoed) !== String(value))
       throw new Error(`setting ${key} to ${value} did not stick (API answered ${echoed})`);
+  }
+
+  if (EMPTY_DEPOT_SCENES.has(scene.name)) {
+    let empty = await findEmptyDepot(page, origin);
+    if (!empty) {
+      const res = await page.request.fetch(`${origin}/api/backend/portfolios`, {
+        method: "POST",
+        data: { name: EMPTY_DEPOT, baseCurrency: "EUR", country: "DE" },
+      });
+      if (!res.ok()) throw new Error(`POST /portfolios failed with HTTP ${res.status()}`);
+      empty = await res.json();
+    }
+    // The next scene removes it again, once (see removeEmptyDepot).
+    emptyDepotRemoved.delete(`${cookie.value}${origin}`);
+    await context.addCookies([{ name: "pf", value: empty.id, url: origin, sameSite: "Lax" }]);
+  } else {
+    await removeEmptyDepot(page, origin, `${cookie.value}${origin}`);
+  }
+
+  // Before every scene, the queue scenes' own included: each starts from no queue drafts.
+  await removeQueueDrafts(page, origin, `${cookie.value}${origin}`);
+  if (QUEUE_SCENES.has(scene.name)) {
+    queueDraftsRemoved.delete(`${cookie.value}${origin}`);
+    page.on("filechooser", (chooser) => chooser.setFiles(QUEUE_FILES));
+  }
+
+  if (LOOKUP_STUBS[scene.name]) {
+    const json = LOOKUP_STUBS[scene.name];
+    await page.route("**/api/backend/instruments/lookup?**", (route) => route.fulfill({ json }));
   }
 
   if (FILE_CHOOSER_SCENES.has(scene.name)) {
@@ -137,10 +319,14 @@ async function warmUp(context, url) {
 }
 
 /** What is still pending on the page, as short reasons (empty when it is ready). */
-function pending(min, path) {
+function pending(min, path, prefix) {
   const reasons = [];
   // A dropped session cookie redirects every route to sign-in; say so instead of "0/2 charts drawn".
-  if (location.pathname !== path) reasons.push(`redirected to ${location.pathname}, not ${path}`);
+  // A scene's path may carry a query (`/en/holdings?view=person`): only the path part is compared.
+  const want = path.split("?")[0];
+  const at = location.pathname;
+  if (at !== want && !(prefix && at.startsWith(prefix)))
+    reasons.push(`redirected to ${at}, not ${want}${prefix ? ` or ${prefix}…` : ""}`);
   if (document.querySelector('[aria-busy="true"], [data-chart-loading]'))
     reasons.push("chart or data still loading");
   const drawn = [...document.querySelectorAll(".recharts-wrapper")].filter((c) =>
@@ -170,21 +356,68 @@ function stuckState() {
 
 export async function settle({ page, scene }) {
   const min = MIN_CHARTS[scene.name] ?? 0;
+  const args = [min, scene.path, END_PREFIX[scene.name] ?? null].map((a) => JSON.stringify(a));
   await page
-    .waitForFunction(`(${pending})(${min}, ${JSON.stringify(scene.path)}).length === 0`, null, {
+    .waitForFunction(`(${pending})(${args.join(", ")}).length === 0`, null, {
       timeout: 60_000,
       polling: 250,
     })
     .catch(async () => {
       // Both guarded: a crashed or closed page (one way to draw no charts) still fails with the scene's name.
       const left = await page
-        .evaluate(`(${pending})(${min}, ${JSON.stringify(scene.path)})`)
+        .evaluate(`(${pending})(${args.join(", ")})`)
         .catch((err) => [`reasons unreadable: ${err.message.split("\n")[0]}`]);
       const state = await page
         .evaluate(`(${stuckState})()`)
         .catch((err) => `state unreadable: ${err.message.split("\n")[0]}`);
       throw new Error(`${scene.name}: not ready after 60s (${left.join(", ")}; ${state})`);
     });
+  if (SCROLL_TOP_SCENES.has(scene.name))
+    await page.evaluate(() => {
+      for (const el of document.querySelectorAll("[role=dialog], [role=dialog] *"))
+        if (el.scrollTop > 0) el.scrollTop = 0;
+    });
+  // Values the demo makes up at every start differ between captures, so mask them: the pipeline's
+  // own access-token prefix (Settings › Data & connections) and the scratch directory the demo
+  // stores its files in (`pocket-demo-XXXXXX`, Admin › Storage).
+  await page.evaluate(() => {
+    // `has` (no /g) for tests: a /g regex keeps `lastIndex` between calls and skips matches.
+    const MASKS = [
+      {
+        has: /pt_[\w-]{4,}/,
+        all: /pt_[\w-]{4,}/g,
+        to: "pt_masked",
+        left: /pt_(?!masked)[\w-]{4,}/,
+      },
+      {
+        has: /pocket-demo-[\w-]{6}/,
+        all: /pocket-demo-[\w-]{6}/g,
+        to: "pocket-demo-masked",
+        left: /pocket-demo-(?!masked)[\w-]{6}/,
+      },
+    ];
+    const mask = (v) =>
+      MASKS.reduce((acc, m) => (m.has.test(acc) ? acc.replace(m.all, m.to) : acc), v);
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (n.parentElement?.closest("script, style")) continue;
+      const v = n.nodeValue ?? "";
+      const masked = mask(v);
+      if (masked !== v) n.nodeValue = masked;
+    }
+    // Attributes a screenshot or the accessibility tree can show.
+    for (const el of document.body.querySelectorAll("[title], [aria-label], input, textarea")) {
+      for (const attr of ["title", "aria-label", "value", "placeholder"]) {
+        const v = el.getAttribute(attr);
+        if (v && mask(v) !== v) el.setAttribute(attr, mask(v));
+      }
+      if ("value" in el && mask(el.value) !== el.value) el.value = mask(el.value);
+    }
+    // Fail loudly rather than let an unmasked value make the shots non-deterministic.
+    const text = document.body.innerText;
+    if (MASKS.some((m) => m.left.test(text)))
+      throw new Error("a per-start demo value is still visible after masking");
+  });
   // Recharts' entrance animation, late font swaps and client refetches are not covered by reduced motion
   // or by network idle: wait until every element has held its box (transforms included) for 1.5 s.
   await page

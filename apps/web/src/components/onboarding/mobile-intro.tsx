@@ -38,8 +38,9 @@ export interface MobileIntroCopy {
 }
 
 /** Full-screen branded intro overlay shown first on mobile (`isMobileIntro`), before
- *  the step flow. Auto-advances every 4.6s (paused once dismissed); dots, left/right
- *  tap zones, Skip and Get started all dismiss it into the step flow. */
+ *  the step flow. Flat and neutral (DESIGN.md): the dark ground, raised cards, ink type.
+ *  Auto-advances every 4.6s (paused once dismissed); dots, left/right tap zones, Skip and
+ *  Get started all dismiss it into the step flow. */
 export function MobileIntro({
   copy,
   slide,
@@ -76,41 +77,7 @@ export function MobileIntro({
   const curGlyph = SLIDE_GLYPHS[slide];
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-brand-intro px-7 pt-14 pb-8.5 text-white">
-      <div className="pointer-events-none absolute -top-22.5 -right-27.5 size-80 animate-drift-glow-intro rounded-full bg-glow-primary opacity-34" />
-      <div className="pointer-events-none absolute -bottom-35 -left-30 size-85 animate-drift-glow-intro-rev rounded-full bg-glow-mint opacity-12" />
-      <svg
-        width="100%"
-        height="100%"
-        viewBox="0 0 400 844"
-        preserveAspectRatio="none"
-        className="pointer-events-none absolute inset-0 animate-sway-intro"
-        aria-hidden
-      >
-        <path
-          d="M0,430 C55,375 110,455 165,365 C220,275 275,375 330,295 C365,240 400,275 400,245 L400,844 L0,844 Z"
-          className="fill-white"
-          fillOpacity=".06"
-        />
-        <path
-          d="M0,520 C65,465 130,545 195,455 C260,365 315,445 370,365 C388,340 400,350 400,330 L400,844 L0,844 Z"
-          className="fill-brand-mint"
-          fillOpacity=".10"
-        />
-        <path
-          d="M0,610 C65,560 130,630 195,550 C260,470 315,550 370,490 C388,465 400,480 400,450 L400,844 L0,844 Z"
-          className="fill-primary"
-          fillOpacity=".18"
-        />
-        <path
-          d="M0,610 C65,560 130,630 195,550 C260,470 315,550 370,490 C388,465 400,480 400,450"
-          fill="none"
-          className="stroke-brand-mint"
-          strokeWidth="2"
-          strokeOpacity=".45"
-        />
-      </svg>
-
+    <div className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-brand-panel px-7 pt-14 pb-8.5 text-white">
       <button
         type="button"
         onClick={() => onGoToSlide(slide - 1)}
@@ -129,7 +96,7 @@ export function MobileIntro({
         <button
           type="button"
           onClick={onEnter}
-          className="ml-auto cursor-pointer px-1 py-1.5 text-body-sm font-semibold text-white/60"
+          className="-mr-3 ml-auto flex min-h-hit cursor-pointer items-center rounded-pill px-3 text-body-sm font-semibold tracking-label text-white/60 uppercase"
         >
           {copy.skip}
         </button>
@@ -138,15 +105,17 @@ export function MobileIntro({
       <div key={`m-${slide}`} className="relative z-1 flex flex-1 flex-col animate-step-fade">
         {cur.kind === "card" && (
           <div className="mt-9.5">
-            <div className="animate-floaty rounded-xl border border-white/14 bg-brand-card-glass px-5 py-4.5 shadow-float">
+            <div className="rounded-box bg-brand-card p-[1.125rem]">
               <div className="flex items-start justify-between gap-2.5">
                 <div>
-                  <div className="text-micro font-semibold text-white/78">{copy.netWorthLabel}</div>
-                  <div className="mt-1.25 text-2xl font-bold text-white tabular-nums">
+                  <div className="text-body-sm font-semibold tracking-label text-white/72 uppercase">
+                    {copy.netWorthLabel}
+                  </div>
+                  <div className="tabular mt-1 text-display font-light text-white">
                     {copy.netWorthValue}
                   </div>
                 </div>
-                <span className="rounded-full bg-white/20 px-2 py-1 text-micro font-bold whitespace-nowrap text-white">
+                <span className="rounded-pill px-2 text-micro font-semibold tracking-label whitespace-nowrap text-white/72 uppercase ring-1 ring-white/45 ring-inset">
                   {copy.netWorthPill}
                 </span>
               </div>
@@ -172,19 +141,19 @@ export function MobileIntro({
         )}
         {cur.kind === "glyph" && (
           <div className="mt-11 flex">
-            <span className="flex size-19.5 animate-floaty items-center justify-center rounded-xl border border-white/16 bg-brand-card-glass shadow-float">
+            <span className="flex size-19.5 items-center justify-center rounded-box bg-brand-card">
               {curGlyph && <Icon d={curGlyph} size={38} strokeWidth={1.9} className="text-white" />}
             </span>
           </div>
         )}
         <div className="mt-auto">
-          <h1 className="text-3xl/[1.15] font-bold tracking-tight">{cur.h}</h1>
+          <h1 className="text-hero font-light">{cur.h}</h1>
           <p className="mt-4 text-body text-white/66">{cur.s}</p>
           <div className="mt-5 flex flex-col gap-2.5">
             {cur.bullets.map((text, i) => (
               <div key={i} className="flex items-start gap-2.5">
-                <span className="mt-2 size-1.25 shrink-0 rounded-full bg-brand-mint" />
-                <span className="text-body-sm/normal text-white/74">{text}</span>
+                <span className="mt-2 size-1 shrink-0 rounded-pill bg-brand-mint" />
+                <span className="text-body-sm text-white/74">{text}</span>
               </div>
             ))}
           </div>
@@ -192,20 +161,22 @@ export function MobileIntro({
       </div>
 
       <div className="relative z-[3] mt-6.5">
-        {/* The dots are 24×24 hit areas (WCAG 2.5.8) with the visual dot centred
-            inside; the 4px gap keeps the 24px spacing circles from intersecting. */}
-        <div className="mb-5 flex gap-1">
+        {/* The dots are 44×44 hit areas (DESIGN.md: every control is at least 44px) with the
+            visual dot centred inside, so the dots sit 44px apart (overlapping targets would make
+            a tap ambiguous). The negative margins hand back the extra height and keep the first
+            dot on the text edge, so the row's vertical footprint is unchanged. */}
+        <div className="-my-2.5 mb-2.5 -ml-2.5 flex">
           {slides.map((_, k) => (
             <button
               key={k}
               type="button"
               onClick={() => onGoToSlide(k)}
               aria-label={tA("goToSlide", { n: k + 1 })}
-              className="flex h-6 w-6 cursor-pointer items-center justify-center rounded-full"
+              className="flex size-hit cursor-pointer items-center justify-center rounded-pill"
             >
               <span
                 className={cn(
-                  "block h-1.75 rounded-full transition-[width,background-color] duration-250",
+                  "block h-1.75 rounded-pill transition-[width,background-color] duration-250",
                   k === slide ? "w-5.5 bg-brand-mint" : "w-1.75 bg-white/24",
                 )}
               />
@@ -216,7 +187,7 @@ export function MobileIntro({
           <button
             type="button"
             onClick={onEnter}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary p-4 text-base font-bold text-primary-foreground shadow-cta-lg"
+            className="flex min-h-hit w-full cursor-pointer items-center justify-center gap-2 rounded-pill bg-mint px-[1.1rem] text-body-sm font-semibold tracking-label text-mint-foreground uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             {copy.getStarted}
             <Icon d={ICONS.arrowRight} size={17} strokeWidth={2.2} />
@@ -227,7 +198,7 @@ export function MobileIntro({
           <button
             type="button"
             onClick={onEnter}
-            className="w-full cursor-pointer p-1.5 text-sm font-bold text-white/82"
+            className="min-h-hit w-full cursor-pointer rounded-pill text-body-sm font-semibold tracking-label text-white/82 uppercase"
           >
             {copy.haveAccount}
           </button>

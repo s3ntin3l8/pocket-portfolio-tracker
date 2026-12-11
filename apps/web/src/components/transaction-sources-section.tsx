@@ -108,7 +108,7 @@ export function TransactionSourcesSection({
                     aria-label={t("sourcesSection.download")}
                     disabled={downloading === src.id}
                     onClick={() => void downloadSource(src.id)}
-                    className="flex size-9 shrink-0 items-center justify-center rounded-sm border border-border bg-background text-foreground transition-colors hover:bg-secondary disabled:opacity-50"
+                    className="flex size-9 shrink-0 items-center justify-center rounded-sm border border-input bg-background text-foreground transition-colors hover:bg-secondary disabled:opacity-50"
                   >
                     {downloading === src.id ? (
                       <Spinner size="sm" />

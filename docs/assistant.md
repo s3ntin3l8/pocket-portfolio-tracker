@@ -133,7 +133,8 @@ It needs write scope, and is refused with:
 | `409 transaction_not_linkable` | the transaction was not entered by hand, is not booked, or belongs to an import already |
 
 A client whose call fails should discard the draft (`POST /imports/:importId/discard`), so it cannot be
-confirmed a second time.
+confirmed a second time. The web does this (`add-transaction.tsx`, `closeDraft`) and swallows the discard's own
+`409`, which means the resolve had gone through. With "Add and enter another" only the first add closes the draft.
 
 ## Caps
 
@@ -197,7 +198,7 @@ Provider adapters use plain `fetch` (no SDK), like the vision parsers.
 
 ## Conversation history (opt-in)
 
-Off by default (**Settings → Investing → Assistant**, `user_preferences.assistantSaveHistory`). When on, each _completed_
+Off by default (**Settings › Assistant and access › Assistant**, `user_preferences.assistantSaveHistory`). When on, each _completed_
 turn is appended to a stored conversation so it can be reopened on any device (**History** in the panel):
 
 - **What is stored: text only** — the user's message and the assistant's final answer. Tool calls, tool results and
@@ -231,7 +232,7 @@ page); this does not replace the parsers.
 **Privacy is the point of the design.** Everything else the assistant sends is tool output, which never contains
 account numbers, IBANs or names. An attached document goes to the chat provider **as it is, unredacted**. Hence:
 
-- **Opt-in, off by default** (**Settings → Investing → Assistant**, `user_preferences.assistantAttachments`), with a
+- **Opt-in, off by default** (**Settings › Assistant and access › Assistant**, `user_preferences.assistantAttachments`), with a
   warning that names where the document goes (the provider, or your own server for a local one). The panel's
   standing disclosure switches to a variant that says attached documents are sent unredacted, and the first attach of a
   session shows a one-line warning next to the chip.
@@ -303,12 +304,41 @@ Entry points (all hidden unless `GET /assistant/status` reports `available`; if 
 - the **Assistant** button in the top bar (every route); it toggles the panel (`aria-expanded`);
 - **Ask the assistant to explain** in the gain explainer — closes the explainer, opens the panel and sends a seeded
   question. If an answer is already streaming, the question waits for it to finish instead of being dropped;
-- **Describe it to the assistant** in _Add transaction_ (the manual-entry tab on desktop, a card in the phone
-  chooser) — closes the form and opens the panel with a starter text for the selected portfolio typed into the
-  composer (**not sent**), and the conversation scoped to that portfolio (`p:<id>`, dropped on New chat or when the
-  panel closes). The assistant then records it through `propose_transactions`, which only ever creates a draft to
-  review; nothing is booked from the chat. `useAssistant().open()` takes a string (a question, sent straight away) or
-  `{ question?, prefill?, scope? }`.
+- **Describe to the assistant** in _Add transaction_ (the "+" menu, and the link in By hand) — closes the overlay and
+  opens the panel with a starter text for the selected portfolio typed into the composer (**not sent**), and the
+  conversation scoped to that portfolio (`p:<id>`, dropped on New chat or when the panel closes). The assistant then
+  records it through `propose_transactions`, which only ever creates a draft to review; nothing is booked from the
+  chat. `useAssistant().open()` takes a string (a question, sent straight away) or
+  `{ question?, prefill?, scope?, intent? }`.
+
+**The add intro.** Opened with `intent: "add"` (only those two entry points; never the plain Assistant button), an
+empty chat shows "Describe a transaction" instead of the question suggestions: the depot it is about (code strip and
+name, from the `p:` scope), one line on what happens (you review a draft before anything is added), three example
+chips that only put text after the starter in the composer (never send), the provider disclosure and attachments
+hint as usual, and "Rather fill in a form? **Add by hand**", which opens the "+" overlay's By hand flow. The intro is
+gone once a message is sent, on New chat, when a saved chat is opened and when the panel closes.
+
+**The draft card.** Every [draft summary](#draft-card) a turn produced (live from `tool_result.draft`, or replayed from
+a saved chat's `drafts`) renders as a card under that answer, one per import (a repeat proposal of the same import
+updates its card):
+
+- header "Draft · N transactions" and where it stands: _not added yet_, _Added_, _Discarded_ or _No longer available_;
+- while it is a draft: one transaction drawn in full (type · symbol, name, the stated total, quantity × price + fees,
+  date), or for several a compact list of three and "+N more"; the depot (code strip + name, or "Depot chosen in
+  review" when `portfolioId` is null) and the duplicate check; **Review draft** opens `reviewPath`, and **Edit by
+  hand** (one draft only) opens the "+" overlay's By hand flow with `?add=manual&draft=<importId>`;
+- once added, discarded or gone it has no buttons (an added one links to Activity).
+
+A card holds what the import said when it was proposed. When By hand closes the import, it announces the id
+(`lib/import-events.ts`) and the chat reads `GET /imports/:importId` again, so the card shows the stored status
+(`404`: no longer available). Confirming or discarding on the review page does not update a card already on screen;
+a reopened saved conversation does.
+
+Amounts are the stored decimal strings, formatted and never recomputed (a missing total or tax is left out). `symbol`
+and `name` come from the model's proposal and render as plain text only. On the phone page, navigating from a card
+closes the page first (without a history Back). The flow opener is `useOpenShellFlow()` / `useRegisterShellFlow()` in
+`components/shell-add.tsx`: the shell's Add menu registers it, so any client component can open a "+" flow, optionally
+with a draft.
 
 Where it lives: on a phone (< `md`) the panel is a full-screen page, with History and New chat in the header row next to
 the back arrow. From `md` up it is a right-hand **dock**, not a modal: the page stays readable and interactive beside

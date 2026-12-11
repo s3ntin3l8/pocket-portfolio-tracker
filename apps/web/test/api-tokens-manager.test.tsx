@@ -5,7 +5,14 @@ import type { ApiToken } from "@portfolio/api-client";
 import { ApiTokensManager, type ApiTokensClient } from "../src/components/api-tokens-manager";
 import messages from "../messages/en.json";
 
+const toastDone = vi.fn();
+const toastFailed = vi.fn();
+vi.mock("@/components/ui/save-toast", () => ({
+  useSaveToast: () => ({ saved: vi.fn(), failed: toastFailed, done: toastDone }),
+}));
+
 const m = messages.Settings;
+const mp = messages.SettingsPage;
 
 const existing: ApiToken = {
   id: "tok-1",
@@ -25,13 +32,15 @@ function renderManager(client: ApiTokensClient, initialTokens: ApiToken[] = []) 
   );
 }
 
-/** Opens the create-token modal (design: "Create token" pill below the row list). */
+/** Opens the create-token modal ("Create" on the group's heading row). */
 function openCreateModal() {
-  fireEvent.click(screen.getByRole("button", { name: m.tokensCreate }));
+  fireEvent.click(screen.getByRole("button", { name: mp.tokensCreateShort }));
   return within(screen.getByRole("dialog"));
 }
 
 beforeEach(() => {
+  toastDone.mockClear();
+  toastFailed.mockClear();
   Object.assign(navigator, {
     clipboard: { writeText: vi.fn(async () => undefined) },
   });
@@ -230,7 +239,7 @@ describe("ApiTokensManager", () => {
     expect(client.createApiToken).not.toHaveBeenCalled();
   });
 
-  it("revokes a token and removes it from the list", async () => {
+  it("asks before revoking, names the token, then revokes it and confirms with a toast", async () => {
     const client: ApiTokensClient = {
       listApiTokens: vi.fn(async () => []),
       createApiToken: vi.fn(),
@@ -239,9 +248,50 @@ describe("ApiTokensManager", () => {
     renderManager(client, [existing]);
 
     expect(screen.getByText("old-cli")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: m.tokensRevoke }));
+    fireEvent.click(screen.getByRole("button", { name: "Revoke old-cli" }));
+    // Nothing is revoked before the confirm.
+    expect(client.deleteApiToken).not.toHaveBeenCalled();
+    const confirm = within(screen.getByRole("dialog"));
+    expect(confirm.getByText("Revoke “old-cli”?")).toBeInTheDocument();
+    fireEvent.click(confirm.getByRole("button", { name: m.tokensRevoke }));
 
     await waitFor(() => expect(client.deleteApiToken).toHaveBeenCalledWith("tok-1"));
     await waitFor(() => expect(screen.queryByText("old-cli")).not.toBeInTheDocument());
+    expect(toastDone).toHaveBeenCalledWith(mp.tokenRevoked);
+  });
+
+  it("keeps the token and offers Retry when revoking fails", async () => {
+    const client: ApiTokensClient = {
+      listApiTokens: vi.fn(async () => []),
+      createApiToken: vi.fn(),
+      deleteApiToken: vi.fn(async () => {
+        throw new Error("boom");
+      }),
+    };
+    renderManager(client, [existing]);
+    fireEvent.click(screen.getByRole("button", { name: "Revoke old-cli" }));
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: m.tokensRevoke }),
+    );
+    await waitFor(() => expect(toastFailed).toHaveBeenCalled());
+    expect(screen.getByText("old-cli")).toBeInTheDocument();
+  });
+
+  it("says so when there are no tokens yet", () => {
+    renderManager({ listApiTokens: vi.fn(), createApiToken: vi.fn(), deleteApiToken: vi.fn() });
+    expect(screen.getByText(mp.tokensEmpty)).toBeInTheDocument();
+  });
+
+  it("confirms a created token with the toast", async () => {
+    const client: ApiTokensClient = {
+      listApiTokens: vi.fn(async () => []),
+      createApiToken: vi.fn(async () => ({ ...existing, token: "pt_new" })),
+      deleteApiToken: vi.fn(),
+    };
+    renderManager(client);
+    const dialog = openCreateModal();
+    fireEvent.change(dialog.getByLabelText(m.tokensName), { target: { value: "x" } });
+    fireEvent.click(dialog.getByRole("button", { name: m.tokensCreate }));
+    await waitFor(() => expect(toastDone).toHaveBeenCalledWith(mp.tokenCreated));
   });
 });

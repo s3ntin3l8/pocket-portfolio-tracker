@@ -62,6 +62,16 @@ describe("SelectionBar select-all", () => {
     expect(screen.queryByRole("button", { name: /matching/ })).toBeNull();
   });
 
+  it("keeps the Delete starter neutral (icon + label); the confirm step is red", () => {
+    renderBar({ selectedCount: 3 });
+    const del = screen.getByRole("button", { name: tb.delete });
+    expect(del.className).not.toMatch(/destructive/);
+    expect(del.querySelector("svg.lucide-trash-2")).not.toBeNull();
+    cleanup();
+    renderBar({ confirming: true, selectedCount: 3 });
+    expect(screen.getByRole("button", { name: tb.confirm })).toHaveClass("bg-destructive-fill");
+  });
+
   it("hides select-all while confirming a delete", () => {
     renderBar({ confirming: true, selectedCount: 3 });
     expect(screen.queryByRole("button", { name: tb.selectAllLoaded })).toBeNull();

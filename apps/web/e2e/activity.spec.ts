@@ -1,0 +1,175 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/**
+ * Activity and Add transaction in the redesign (#1323), in a real browser: nothing wraps or
+ * clips and every control is 44px tall at 360, 390, 768, 1200, 1440 and 1920px in English and
+ * Indonesian; the ledger table fits its box from 1200px (also in selection mode); a 390 × 844
+ * phone shows at least two transactions on its first screen; the add menu (a sheet on phones)
+ * and the By hand overlay fit every width. jsdom cannot measure any of this.
+ */
+
+const WIDTHS = [360, 390, 768, 1200, 1440, 1920];
+const LOCALES = ["en", "id"] as const;
+const ADD = { en: "Add transaction", id: "Tambah transaksi" };
+const MANUAL = { en: "Add by hand", id: "Tambah manual" };
+const SELECT_ROWS = { en: "Select rows", id: "Pilih baris" };
+
+async function gotoActivity(page: Page, locale: string, width: number, height = 900) {
+  await page.setViewportSize({ width, height });
+  await page.goto(`/${locale}/transactions`);
+  await expect(page.getByTestId("activity-summary")).toBeAttached();
+  await expect(page.getByTestId("activity-row").first()).toBeAttached();
+}
+
+/**
+ * Layout problems inside `root`: page overflow, a pill control that wraps or clips its label,
+ * a control under 44px, a table wider than its box, a column heading on two lines. Inline text
+ * links in rows and checkboxes (a 20px box with a 44px hit area) are not controls here.
+ */
+async function layoutProblems(page: Page, rootSelector: string): Promise<string[]> {
+  return page.evaluate((sel) => {
+    const problems: string[] = [];
+    if (document.documentElement.scrollWidth > window.innerWidth)
+      problems.push(`page overflows: ${document.documentElement.scrollWidth}`);
+    const root = document.querySelector(sel);
+    if (!root) return [`${sel} missing`];
+    const visible = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      const s = getComputedStyle(el);
+      return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none";
+    };
+    const name = (el: Element) =>
+      (el.getAttribute("aria-label") || el.textContent || el.tagName).trim().slice(0, 40);
+    for (const el of root.querySelectorAll("button, select, input, a[href]")) {
+      if (!visible(el)) continue;
+      if (el.getAttribute("role") === "checkbox") continue;
+      if (el.matches("a") && el.closest("td, [role=button]")) continue;
+      if (el.closest("[aria-hidden=true]")) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 1 || r.height <= 1) continue; // visually hidden (sr-only) fields
+      if (r.height < 43.5) problems.push(`${name(el)} is ${r.height}px tall`);
+      if (el.matches(".rounded-pill, select")) {
+        if (r.height > 46) problems.push(`${name(el)} wraps (${r.height}px)`);
+        const he = el as HTMLElement;
+        if (he.scrollWidth > he.clientWidth + 1) problems.push(`${name(el)} clips its label`);
+      }
+    }
+    for (const table of root.querySelectorAll("table")) {
+      if (!visible(table)) continue;
+      const box = table.parentElement as HTMLElement;
+      if (table.scrollWidth > box.clientWidth + 1)
+        problems.push(`table ${table.scrollWidth} wider than its box ${box.clientWidth}`);
+      for (const th of table.querySelectorAll("th")) {
+        if (th.getBoundingClientRect().height > 46) problems.push(`${name(th)} heading wraps`);
+      }
+    }
+    // Phone rows: the symbol and the amount always show whole (only labels truncate).
+    for (const el of root.querySelectorAll(
+      "[data-testid=activity-row] [data-part=symbol], [data-testid=activity-row] [data-part=amount]",
+    )) {
+      if (!visible(el)) continue;
+      const row = el.closest("[data-testid=activity-row]")!.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      const he = el as HTMLElement;
+      if (he.scrollWidth > he.clientWidth + 1 || r.right > row.right + 1)
+        problems.push(`row ${name(el)} clipped`);
+    }
+    // Summary figures never wrap or clip.
+    for (const el of root.querySelectorAll("[data-testid=activity-summary] .whitespace-nowrap")) {
+      if (!visible(el)) continue;
+      const box = el.parentElement!.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      if (r.right > box.right + 1) problems.push(`summary ${name(el)} overflows its box`);
+    }
+    return problems;
+  }, rootSelector);
+}
+
+/** Transactions fully on the first screen: above the phone bottom bar's top edge. */
+function countRowsOnFirstScreen(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const bar = document.querySelector("nav.fixed");
+    const limit = bar ? bar.getBoundingClientRect().top : window.innerHeight;
+    return [...document.querySelectorAll("main [data-testid=activity-row]")].filter((el) => {
+      const r = el.getBoundingClientRect();
+      return r.height > 0 && r.top >= 0 && r.bottom <= limit;
+    }).length;
+  });
+}
+
+for (const locale of LOCALES) {
+  test(`Activity fits from 360 to 1920px (${locale})`, async ({ page }) => {
+    test.setTimeout(180_000);
+    for (const width of WIDTHS) {
+      await gotoActivity(page, locale, width);
+      expect(await layoutProblems(page, "main"), `${locale} ${width}px`).toEqual([]);
+    }
+  });
+
+  test(`the table still fits in selection mode at 1200px (${locale})`, async ({ page }) => {
+    await gotoActivity(page, locale, 1200);
+    await page.getByRole("button", { name: SELECT_ROWS[locale] }).click();
+    await expect(page.locator("table [role=checkbox]").first()).toBeVisible();
+    expect(await layoutProblems(page, "main")).toEqual([]);
+  });
+
+  test(`a 390 × 844 phone shows two transactions on its first screen (${locale})`, async ({
+    page,
+  }) => {
+    await gotoActivity(page, locale, 390, 844);
+    // Poll: a scope sync can refresh the page once right after load.
+    await expect
+      .poll(() => countRowsOnFirstScreen(page), { timeout: 15_000 })
+      .toBeGreaterThanOrEqual(2);
+  });
+
+  test(`the add dialog fits from 360 to 1920px (${locale})`, async ({ page }) => {
+    test.setTimeout(180_000);
+    for (const width of WIDTHS) {
+      await gotoActivity(page, locale, width);
+      const add = page.locator(`button[aria-label="${ADD[locale]}"]:visible`).first();
+      const menu = page.getByRole("menu");
+      await expect(async () => {
+        await add.click();
+        await expect(menu).toBeVisible({ timeout: 2000 });
+      }).toPass({ timeout: 20_000 });
+      // The menu (anchored from 760px, a sheet below), then the By hand overlay.
+      expect(await layoutProblems(page, "[role=menu]"), `${locale} ${width}px menu`).toEqual([]);
+      await menu.getByRole("menuitem", { name: new RegExp(MANUAL[locale]) }).click();
+      await expect(page.locator("[role=dialog] form")).toBeVisible();
+      const problems = await layoutProblems(page, "[role=dialog]");
+      // The flow switch's segments and the type row's pills must show their whole label (the
+      // longest is Indonesian), and the type row fits its width: pills that do not fit move
+      // into "More" instead of running off the edge.
+      const clipped = await page.evaluate(() => {
+        const out = [...document.querySelectorAll("[role=dialog] [role=radio]")]
+          .filter((el) => (el as HTMLElement).scrollWidth > (el as HTMLElement).clientWidth + 1)
+          .map((el) => el.textContent);
+        const row = document.querySelector<HTMLElement>("[role=dialog] form [role=group]");
+        if (row) {
+          const edge = row.getBoundingClientRect().right + 1;
+          for (const pill of row.querySelectorAll("button"))
+            if (pill.getBoundingClientRect().right > edge) out.push(`type ${pill.textContent}`);
+        }
+        return out;
+      });
+      expect([...problems, ...clipped.map((c) => `${c} clipped`)], `${locale} ${width}px`).toEqual(
+        [],
+      );
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toBeHidden();
+    }
+  });
+}
+
+test("the ledger embedded on an instrument page fits its column", async ({ page }) => {
+  await gotoActivity(page, "en", 1440);
+  const href = await page.locator('main a[href*="/instruments/"]').first().getAttribute("href");
+  for (const width of [390, 1200, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(href!);
+    await expect(page.getByTestId("activity-row").first()).toBeAttached();
+    // The ledger's own box; the instrument header above it is not part of this change.
+    expect(await layoutProblems(page, "[data-testid=activity-list]"), `${width}px`).toEqual([]);
+  }
+});

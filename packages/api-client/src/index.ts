@@ -314,6 +314,26 @@ export interface AdminUser {
   documentCount: number;
   storageBytes: number;
   tokenCount: number;
+  /** The stored admin flag. Local-login users take their admin status from it; an OIDC user's
+   *  comes from the IdP group, so it is false for them unless set here. */
+  isAdmin: boolean;
+  /** Signs in with a local password: Set password and the admin switch apply to them. */
+  localLogin: boolean;
+}
+
+/** POST /admin/users: the new account and its temporary password, returned once. */
+export interface AdminCreatedUser {
+  id: string;
+  email: string;
+  isAdmin: boolean;
+  tempPassword: string;
+}
+
+/** POST /admin/users/:id/set-password: a new temporary password, returned once. */
+export interface AdminPasswordReset {
+  id: string;
+  email: string;
+  tempPassword: string;
 }
 
 /** Storage provider admin config (GET /admin/storage-providers). */
@@ -3426,6 +3446,23 @@ export function createApiClient(config: ApiClientConfig) {
       request<{ revoked: number }>("POST", `/admin/users/${encodeURIComponent(id)}/revoke-tokens`),
     adminDeleteUser: (id: string) =>
       request<{ deleted: boolean }>("POST", `/admin/users/${encodeURIComponent(id)}/delete`),
+    /** 409 `email_already_exists`. The temporary password is shown once and never stored. */
+    adminCreateUser: (input: { email: string; name?: string; isAdmin?: boolean }) =>
+      request<AdminCreatedUser>("POST", "/admin/users", input),
+    /** Revokes the user's personal access tokens unless `keepTokens`. */
+    adminSetUserPassword: (id: string, input: { keepTokens?: boolean } = {}) =>
+      request<AdminPasswordReset>(
+        "POST",
+        `/admin/users/${encodeURIComponent(id)}/set-password`,
+        input,
+      ),
+    /** 400 `cannot_demote_last_admin`. */
+    adminSetUserAdmin: (id: string, isAdmin: boolean) =>
+      request<{ id: string; email: string; isAdmin: boolean }>(
+        "PATCH",
+        `/admin/users/${encodeURIComponent(id)}/admin`,
+        { isAdmin },
+      ),
     adminResetUserOnboarding: (id: string) =>
       request<{ reset: boolean }>(
         "POST",
@@ -3763,7 +3800,7 @@ export function createApiClient(config: ApiClientConfig) {
     listIncomeByYear: (portfolioId: string, year: number) =>
       request<IncomeYearRow[]>("GET", `/portfolios/${portfolioId}/income-year?year=${year}`),
     /** Look up a single FX rate for a given currency pair and date. Returns null when no
-     *  rate is available for that pair/date (caller falls back to 1:1). */
+     *  rate is available for that pair/date: the caller shows no converted figure, never a 1:1 guess. */
     getFxRate: (from: string, to: string, date: string) =>
       request<{ rate: string | null }>(
         "GET",

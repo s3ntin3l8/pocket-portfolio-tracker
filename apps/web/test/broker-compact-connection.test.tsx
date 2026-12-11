@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { IbkrConnection, TrConnection } from "@portfolio/api-client";
 import { ApiError } from "@portfolio/api-client";
@@ -105,9 +105,15 @@ describe("TrConnectFlow compact", () => {
   it("asks before disconnecting, then disconnects", async () => {
     const { client } = renderTr(TR_CONNECTED);
     openMenu();
-    fireEvent.click(await screen.findByRole("menuitem", { name: "Disconnect" }));
+    // The menu row only starts the disconnect: neutral, with an icon beside its label.
+    const row = await screen.findByRole("menuitem", { name: "Disconnect" });
+    expect(row.className).not.toMatch(/destructive/);
+    expect(row.querySelector("svg.lucide-unplug")).not.toBeNull();
+    fireEvent.click(row);
     expect(client.disconnectTr).not.toHaveBeenCalled();
-    fireEvent.click(await screen.findByRole("button", { name: "Disconnect" }));
+    const confirm = await screen.findByRole("button", { name: "Disconnect" });
+    expect(confirm).toHaveClass("bg-destructive-fill");
+    fireEvent.click(confirm);
     await waitFor(() => expect(client.disconnectTr).toHaveBeenCalled());
   });
 
@@ -195,6 +201,10 @@ describe("IbkrConnectFlow", () => {
     expect(screen.getByText(messages.InteractiveBrokers.connectedHint)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "More options" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
+    expect(client.disconnectIbkr).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", { name: "Disconnect" }),
+    );
     await waitFor(() => expect(client.disconnectIbkr).toHaveBeenCalled());
   });
 

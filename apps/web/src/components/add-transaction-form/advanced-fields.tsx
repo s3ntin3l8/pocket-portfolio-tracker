@@ -27,6 +27,8 @@ interface AdvancedFieldsProps {
   open: boolean;
   onToggle: () => void;
   t: (key: string) => string;
+  /** The toggle's words (By hand: "Sub-type and exchange rate"); defaults to "Advanced". */
+  label?: string;
 }
 
 /** The v2 design's "Advanced" collapsible — FX rate + sub-type for every type, plus
@@ -50,22 +52,24 @@ export function AdvancedFields({
   open,
   onToggle,
   t,
+  label,
 }: AdvancedFieldsProps) {
   const isIncome = (INCOME_TYPES as readonly string[]).includes(type);
 
   return (
-    <div className="border-t border-border pt-3.5">
+    <div>
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex items-center gap-1.5 text-body-sm font-semibold text-text-2"
+        className="flex min-h-hit cursor-pointer items-center gap-1.5 text-body-sm text-muted-foreground"
       >
         <ChevronDown
+          aria-hidden
           className={cn("size-3.5 transition-transform", open && "rotate-180")}
           strokeWidth={2.2}
         />
-        {t("advanced")}
+        {label ?? t("advanced")}
       </button>
       {open && (
         <div className="mt-[13px] grid gap-3 grid-cols-2">

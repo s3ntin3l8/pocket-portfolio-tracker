@@ -10,12 +10,10 @@ import {
   resolveSelection,
   loadMe,
   loadAccountHolders,
-  loadNetWorth,
   loadAnomalyBadge,
   getRawScope,
 } from "@/lib/server-api";
-import { qualifyingHolders, scopeToCookieValue } from "@/lib/portfolio-selection";
-import { formatNetWorth, formatPercent } from "@/lib/utils";
+import { scopeToCookieValue } from "@/lib/portfolio-selection";
 import { getSessionState } from "@/lib/session-token";
 
 // Auth is enforced only once it's configured, so the design-system screens stay
@@ -63,11 +61,10 @@ export default async function AppLayout({
   }
 
   // A failed `me` lookup just hides the Admin nav item and skips the onboarding redirect.
-  const [selection, holders, me, netWorthResult, anomalyBadge] = await Promise.all([
+  const [selection, holders, me, anomalyBadge] = await Promise.all([
     resolveSelection(),
     loadAccountHolders(),
     loadMe(),
-    loadNetWorth(),
     loadAnomalyBadge(),
   ]);
 
@@ -80,40 +77,11 @@ export default async function AppLayout({
     redirect(`/${locale}/onboarding`);
   }
 
-  // Only surface holders with ≥2 portfolios in the switcher (a 1-portfolio holder
-  // is equivalent to selecting that portfolio directly via the portfolios section).
-  const qualHolders = qualifyingHolders(selection.portfolios, holders).map((h) => ({
-    id: h.id,
-    name: h.name,
-  }));
+  // Every person goes to the switcher (it lists their depots under them); only those with
+  // two depots or more are a scope of their own (`qualifyingHolders`, applied there too).
+  const people = holders.map((h) => ({ id: h.id, name: h.name }));
 
   const serverScope = scopeToCookieValue(await getRawScope());
-
-  // Sidebar net-worth footer (reference: always-visible, pinned bottom). Same scope
-  // (single-portfolio vs. aggregate) as everywhere else — resolved by `loadNetWorth`.
-  const netWorthSummary =
-    netWorthResult.status === "ok"
-      ? {
-          valueFormatted: formatNetWorth(
-            netWorthResult.data.netWorth,
-            netWorthResult.data.displayCurrency,
-            locale,
-          ),
-          allTimePct:
-            Number(netWorthResult.data.totalCost) > 0
-              ? Number(netWorthResult.data.totalUnrealizedPnL) /
-                Number(netWorthResult.data.totalCost)
-              : null,
-          allTimePctFormatted:
-            Number(netWorthResult.data.totalCost) > 0
-              ? formatPercent(
-                  Number(netWorthResult.data.totalUnrealizedPnL) /
-                    Number(netWorthResult.data.totalCost),
-                  locale,
-                )
-              : null,
-        }
-      : null;
 
   return (
     <>
@@ -124,10 +92,14 @@ export default async function AppLayout({
       {/* mobileOffset clears the fixed bottom nav on mobile (where sonner forces
           full-width bottom placement) so a persistent toast never overlaps its tap
           targets — a real latent overlap, though not the cause of #451 (confirmed via
-          user report: nav is fully visible when taps go dead, nothing overlays it). */}
+          user report: nav is fully visible when taps go dead, nothing overlays it).
+          sonner's own mobile mode stops at 600px but the bottom bar shows up to 760px, so
+          `offset` reads `--toast-offset-bottom` (globals.css), which clears the bar in that
+          band too and is sonner's default 24px from 760px. */}
       <Toaster
         richColors
         position="bottom-right"
+        offset={{ bottom: "var(--toast-offset-bottom)" }}
         mobileOffset={{ bottom: "calc(env(safe-area-inset-bottom) + 4.75rem)" }}
       />
       <PwaUpdater />
@@ -138,15 +110,14 @@ export default async function AppLayout({
             name: p.name,
             brokerage: p.brokerage,
             accountHolder: p.accountHolder,
+            accountHolderId: p.accountHolderId,
           }))}
-          holders={qualHolders}
+          holders={people}
           selectedId={selection.selectedId}
           selectedHolderId={selection.selectedHolderId}
           serverScope={serverScope}
           isAdmin={Boolean(me?.isAdmin)}
-          netWorthSummary={netWorthSummary}
           anomalyCount={anomalyBadge.count}
-          anomalyError={anomalyBadge.hasError}
         >
           {children}
         </AppShell>

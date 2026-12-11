@@ -25,8 +25,15 @@ export type ChangePasswordClient = Pick<ApiClient, "changeLocalPassword">;
 export function ChangePasswordForm({
   client,
   email,
+  onDone,
+  onCancel,
 }: {
   client: ChangePasswordClient;
+  /** Called after the password changed and the session was renewed (the caller closes the
+   *  form and confirms with the save toast). Without it the form says "Password changed". */
+  onDone?: () => void;
+  /** Shows a Cancel button beside the submit button. */
+  onCancel?: () => void;
   /** The signed-in user's own email — used to silently re-authenticate after a
    *  successful change (see submit()) so the caller isn't bounced to sign-in by their
    *  own "sign out everywhere" revocation. */
@@ -84,6 +91,8 @@ export function ChangePasswordForm({
       setConfirmPassword("");
       if (result?.error) {
         setError(t("changePasswordErrors.reauthFailed"));
+      } else if (onDone) {
+        onDone();
       } else {
         setSaved(true);
       }
@@ -95,7 +104,7 @@ export function ChangePasswordForm({
   }
 
   return (
-    <form onSubmit={submit} className="max-w-md space-y-4">
+    <form onSubmit={submit} className="space-y-4">
       {error && <ErrorBanner>{error}</ErrorBanner>}
 
       <div className="space-y-1.5">
@@ -140,7 +149,12 @@ export function ChangePasswordForm({
         />
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center justify-end gap-3">
+        {onCancel && (
+          <Button type="button" variant="outline" onClick={onCancel}>
+            {t("tokensCancel")}
+          </Button>
+        )}
         <Button type="submit" disabled={busy || !dirty}>
           {busy && <Spinner size="sm" />}
           {busy ? t("changingPassword") : t("changePassword")}
