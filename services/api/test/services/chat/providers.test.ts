@@ -73,7 +73,10 @@ describe("AnthropicChatProvider", () => {
     expect(c.body).toMatchObject({
       model: "claude-opus-5-5",
       max_tokens: 123,
-      system: "SYS",
+      // The stable instructions carry the cache marker (tools render before them, so both are
+      // cached); the request-level marker follows the growing conversation.
+      system: [{ type: "text", text: "SYS", cache_control: { type: "ephemeral", ttl: "1h" } }],
+      cache_control: { type: "ephemeral" },
       fallbacks: "default",
     });
     expect(c.body).not.toHaveProperty("thinking");
@@ -172,6 +175,26 @@ describe("AnthropicChatProvider", () => {
     expect(c.body).toMatchObject({ model: "claude-sonnet-5-5", output_config: { effort: "low" } });
     expect(c.body.fallbacks).toBeUndefined();
     expect(c.headers["anthropic-beta"]).toBeUndefined();
+    // The request-level cache marker is first-party only; the block-level one is sent anywhere.
+    expect(c.body.cache_control).toBeUndefined();
+    expect(c.body.system).toEqual([
+      { type: "text", text: "s", cache_control: { type: "ephemeral", ttl: "1h" } },
+    ]);
+  });
+
+  it("sends the per-request context as a second system block, after the cache marker", async () => {
+    const f = fakeFetch(() => json({ content: [], stop_reason: "end_turn" }));
+    await new AnthropicChatProvider("k", { fetch: f.impl }).complete({
+      system: "STABLE",
+      context: "\nToday is 2026-01-01.",
+      messages: [],
+      tools: [],
+      maxTokens: 1,
+    });
+    expect(f.calls[0]!.body.system).toEqual([
+      { type: "text", text: "STABLE", cache_control: { type: "ephemeral", ttl: "1h" } },
+      { type: "text", text: "\nToday is 2026-01-01." },
+    ]);
   });
 
   it("turns HTTP failures into a coded error that carries no upstream body", async () => {

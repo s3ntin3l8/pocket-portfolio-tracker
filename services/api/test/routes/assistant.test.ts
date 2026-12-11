@@ -223,7 +223,10 @@ describe("POST /assistant/chat — the loop over SSE", () => {
     use([endTurn("ok")]);
     const res = await chat(owner, { ...ask(), scope: "all" });
     expect(res.statusCode).toBe(200);
-    const system = provider.requests[0]!.system;
+    const { system: stable, context } = provider.requests[0]!;
+    // Nothing that changes per day, scope or user sits in the cached start of the prompt.
+    expect(stable).not.toMatch(/Today is|Tax regime|id=|currently viewing/);
+    const system = `${stable}${context ?? ""}`;
     expect(system).toMatch(/Today is \d{4}-\d{2}-\d{2} \(UTC\)/);
     expect(system).toContain(new Date().toISOString().slice(0, 10));
     expect(system).toMatch(
@@ -235,6 +238,19 @@ describe("POST /assistant/chat — the loop over SSE", () => {
     // Another user's portfolios are not listed.
     expect(system).not.toContain(`id=${otherPortfolioId}`);
     expect(system).not.toContain("Other Depot");
+  });
+
+  it("keeps the cached start of the prompt byte-identical across scopes and users", async () => {
+    use([endTurn("a"), endTurn("b"), endTurn("c")]);
+    await chat(owner, { ...ask(), scope: "all" });
+    await chat(owner, { ...ask(), scope: `p:${ownerPortfolioId}` });
+    await chat(other, { ...ask(), scope: "all" });
+    const [all, scoped, someoneElse] = provider.requests;
+    expect(scoped!.system).toBe(all!.system);
+    expect(someoneElse!.system).toBe(all!.system);
+    // What differs lives in the per-request part.
+    expect(scoped!.context).not.toBe(all!.context);
+    expect(someoneElse!.context).not.toBe(all!.context);
   });
 
   it("streams status, tool_call, tool_result, message, done and answers from the caller's data only", async () => {
@@ -263,7 +279,7 @@ describe("POST /assistant/chat — the loop over SSE", () => {
 
     // What the model was told: scope + glossary in the system prompt, and only the caller's
     // portfolio in the tool result — with the account number and IBAN redacted.
-    expect(provider.requests[0]!.system).toContain(`portfolio ${ownerPortfolioId}`);
+    expect(provider.requests[0]!.context).toContain(`portfolio ${ownerPortfolioId}`);
     expect(provider.requests[0]!.system).toContain("vs net contributed");
     const toolMsg = provider.requests[1]!.messages.at(-1) as {
       results: { content: string; isError: boolean }[];

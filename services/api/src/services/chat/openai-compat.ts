@@ -73,7 +73,10 @@ export class OpenAICompatChatProvider implements ChatProvider {
           model: this.model,
           ...(stream ? { stream: true, stream_options: { include_usage: true } } : {}),
           max_tokens: req.maxTokens,
-          messages: [{ role: "system", content: req.system }, ...req.messages.flatMap(toOpenAI)],
+          messages: [
+            { role: "system", content: req.system + (req.context ?? "") },
+            ...req.messages.flatMap(toOpenAI),
+          ],
           ...(req.tools.length > 0
             ? {
                 tools: req.tools.map((t) => ({
