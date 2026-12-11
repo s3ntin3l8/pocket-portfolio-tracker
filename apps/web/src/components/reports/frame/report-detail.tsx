@@ -1,11 +1,18 @@
 "use client";
 
+import { cn } from "@/lib/utils";
 import * as React from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { X } from "lucide-react";
 import { BACK_BUTTON_CLASS } from "@/components/back-button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  DIALOG_SAFE_TOP,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 /**
  * The one details overlay of the report pages (a payment, a trade, a plan, a document): a
@@ -167,7 +174,7 @@ export function ReportDetailOverlay({
         <DialogContent
           placement="side"
           hideClose
-          className="flex flex-col gap-0 overflow-hidden p-0"
+          className={cn("flex flex-col gap-0 overflow-hidden p-0", DIALOG_SAFE_TOP.md)}
           data-report-detail={param}
           // The save toast is mounted outside the panel, but its Undo or Retry acts on what the
           // panel shows (a Gold plan's skipped installment): pressing it is not "outside".

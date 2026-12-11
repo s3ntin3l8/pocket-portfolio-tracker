@@ -1,9 +1,11 @@
 import { describe, it, expect, afterEach } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { render as rtlRender, cleanup, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
-import { Dialog, DialogContent, DialogTitle } from "../src/components/ui/dialog";
+import { DIALOG_SAFE_TOP, Dialog, DialogContent, DialogTitle } from "../src/components/ui/dialog";
 import { useSheetFooter, useSheetFooterChrome } from "../src/components/ui/sheet";
 import {
   FullScreenOverlayProvider,
@@ -75,17 +77,30 @@ describe("DialogContent", () => {
       expect(screen.getByTestId("content").className.split(" ")).toContain(INSET);
     });
 
-    it("survives a caller that zeroes the padding for its own header", () => {
+    // `p-0` alone would keep the padded variant (a `max-md:` class outlives it), which is 1.5rem
+    // of card above the caller's own header on every phone.
+    it("is the inset alone for a caller with its own header and DIALOG_SAFE_TOP", () => {
       render(
         <Dialog open>
-          <DialogContent data-testid="content" hideClose className="p-0">
+          <DialogContent data-testid="content" hideClose className={`p-0 ${DIALOG_SAFE_TOP.md}`}>
             <DialogTitle>Title</DialogTitle>
           </DialogContent>
         </Dialog>,
       );
       const classes = screen.getByTestId("content").className.split(" ");
       expect(classes).toContain("p-0");
-      expect(classes).toContain(INSET_PADDED);
+      expect(classes).toContain(INSET);
+      expect(classes).not.toContain(INSET_PADDED);
+    });
+
+    it.each([
+      ["add-flow/add-overlay.tsx", "DIALOG_SAFE_TOP.tab"],
+      ["reports/frame/report-detail.tsx", "DIALOG_SAFE_TOP.md"],
+      ["transaction-detail-sheet.tsx", "DIALOG_SAFE_TOP.md"],
+    ])("%s zeroes the padding and declares the inset", (file, token) => {
+      const source = readFileSync(join(__dirname, "../src/components", file), "utf8");
+      expect(source).toContain("overflow-hidden p-0");
+      expect(source).toContain(token);
     });
 
     it("follows the panel's own breakpoint", () => {

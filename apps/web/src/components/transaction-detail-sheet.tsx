@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { DIALOG_SAFE_TOP, Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { InfoTip, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -433,7 +433,10 @@ export function TransactionDetailSheet({
       <DialogContent
         size="sm"
         hideClose
-        className="flex flex-col gap-0 overflow-hidden p-0 focus:outline-none"
+        className={cn(
+          "flex flex-col gap-0 overflow-hidden p-0 focus:outline-none",
+          DIALOG_SAFE_TOP.md,
+        )}
         // Focus the dialog, not its first button: that is "Actions", whose focus tooltip
         // would open with the sheet (and portals outside every landmark).
         onOpenAutoFocus={(event) => {

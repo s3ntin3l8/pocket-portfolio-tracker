@@ -93,11 +93,16 @@ const SIZE_CLASS_STATIC: Record<DialogSize, string> = {
  * below which the dialog is full screen (`panel` switches at `tab:`). Literal classes, so the
  * Tailwind scanner finds them.
  */
-const SAFE_TOP = {
+export const DIALOG_SAFE_TOP = {
   md: "max-md:pt-[env(safe-area-inset-top)]",
   tab: "max-tab:pt-[env(safe-area-inset-top)]",
 } as const;
-/** The same, for an unstructured dialog that pads itself with `p-6`. */
+const SAFE_TOP = DIALOG_SAFE_TOP;
+/**
+ * The same, for an unstructured dialog that pads itself with `p-6`. A caller that passes `p-0`
+ * for its own header must also pass {@link DIALOG_SAFE_TOP}: `p-0` does not override a
+ * `max-md:` class, so without it the dialog would keep these 1.5rem above that header.
+ */
 const SAFE_TOP_PADDED = {
   md: "max-md:pt-[calc(1.5rem+env(safe-area-inset-top))]",
   tab: "max-tab:pt-[calc(1.5rem+env(safe-area-inset-top))]",

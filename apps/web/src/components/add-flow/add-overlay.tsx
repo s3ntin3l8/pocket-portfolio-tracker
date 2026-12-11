@@ -4,7 +4,12 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import {
+  DIALOG_SAFE_TOP,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { SheetFooterChromeContext, SheetFooterContext } from "@/components/ui/sheet";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
@@ -80,7 +85,7 @@ export function AddOverlay({
         if (!dismissible) e.preventDefault();
       }}
       onCloseAutoFocus={onCloseAutoFocus}
-      className="flex flex-col gap-0 overflow-hidden p-0"
+      className={cn("flex flex-col gap-0 overflow-hidden p-0", DIALOG_SAFE_TOP.tab)}
     >
       <AddShellProvider value={shell}>
         <SheetFooterChromeContext.Provider value={true}>
