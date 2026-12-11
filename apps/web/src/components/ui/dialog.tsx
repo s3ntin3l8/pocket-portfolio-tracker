@@ -97,7 +97,6 @@ export const DIALOG_SAFE_TOP = {
   md: "max-md:pt-[env(safe-area-inset-top)]",
   tab: "max-tab:pt-[env(safe-area-inset-top)]",
 } as const;
-const SAFE_TOP = DIALOG_SAFE_TOP;
 /**
  * The same, for an unstructured dialog that pads itself with `p-6`. A caller that passes `p-0`
  * for its own header must also pass {@link DIALOG_SAFE_TOP}: `p-0` does not override a
@@ -232,7 +231,7 @@ function DialogContent({
                 // Phone: a full-height page. From `tab:`: a panel along the right edge.
                 "inset-0 h-full max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 shadow-none",
                 "tab:left-auto tab:w-[clamp(34rem,40vw,40rem)] tab:border-l tab:shadow-modal min-[1400px]:w-[min(50vw,54rem)]!",
-                SAFE_TOP.tab,
+                DIALOG_SAFE_TOP.tab,
                 !structured && cn("p-6", SAFE_TOP_PADDED.tab),
               )
             : sheet
@@ -246,7 +245,7 @@ function DialogContent({
                     // Mobile: a full-height page. Desktop: a panel along the right edge.
                     "inset-0 h-full max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 shadow-none",
                     "md:left-auto md:w-[min(34rem,100%)] md:border-l md:shadow-lg",
-                    SAFE_TOP.md,
+                    DIALOG_SAFE_TOP.md,
                     !structured && cn("p-6", SAFE_TOP_PADDED.md),
                   )
                 : fullScreenOnMobile
@@ -255,7 +254,7 @@ function DialogContent({
                       "inset-0 h-full max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 shadow-none",
                       // Desktop: centered card at the size tier's width.
                       "md:inset-auto md:left-1/2 md:top-1/2 md:h-auto md:w-[calc(100%-2rem)] md:max-h-[88vh] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:border md:shadow-lg",
-                      SAFE_TOP.md,
+                      DIALOG_SAFE_TOP.md,
                       !structured && cn("p-6", SAFE_TOP_PADDED.md),
                       SIZE_CLASS[size],
                     )
