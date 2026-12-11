@@ -656,21 +656,12 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     queryId: "demo-placeholder",
     status: "connected",
     lastSyncAt: daysAgo(1),
-    // One cash gap with a drift and one position gap (synthetic), so the reconciliation banner on Activity
+    // One cash gap and one position gap (synthetic), so the reconciliation banner on Activity
     // and the "Needs attention" rows have something to render. NVDA carries an ISIN below so the
     // position gap resolves to its holding.
     lastReconciliation: {
       checkedAt: daysAgo(1).toISOString(),
-      cash: [
-        {
-          currency: "EUR",
-          reported: "412.80",
-          derived: "357.80",
-          diff: "55.00",
-          // New since the previous sync, so the gap and its drift show as one merged warning.
-          driftSincePrev: "20.00",
-        },
-      ],
+      cash: [{ currency: "EUR", reported: "412.80", derived: "357.80", diff: "55.00" }],
       positions: [{ isin: "US67066G1040", reported: "10.4", derived: "9.4", diff: "1" }],
     },
   });
