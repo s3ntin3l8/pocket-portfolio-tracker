@@ -104,6 +104,21 @@ describe("attachments in the request", () => {
     ]);
   });
 
+  it("names an answered turn's files instead of sending them: whole, safe lines within the limit", () => {
+    const read = turn({
+      id: "u1",
+      role: "user",
+      content: "x".repeat(MAX_MESSAGE_CHARS),
+      attachments: [{ name: "a\nb<i>.png" }, { name: "n".repeat(500) }, { name: "" }],
+    });
+    const [m] = toRequestMessages([read]);
+    expect(m!.attachments).toBeUndefined();
+    expect(m!.content).toHaveLength(MAX_MESSAGE_CHARS);
+    const lines = m!.content.split("\n").slice(1);
+    // A line break or markup in a name cannot start a line of its own; a long name is cut whole.
+    expect(lines).toEqual(["📎 a b i .png", `📎 ${"n".repeat(120)}`, "📎 file"]);
+  });
+
   it("omits the field when there are no files", () => {
     const msgs = toRequestMessages([turn({ id: "u1", role: "user", content: "hi" })]);
     expect(msgs[0]).toEqual({ role: "user", content: "hi" });

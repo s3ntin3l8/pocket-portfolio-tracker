@@ -22,6 +22,8 @@ export interface TurnAttachment {
   name: string;
   /** True for a turn reopened from History: the file was never stored and must be attached again. */
   reattach?: boolean;
+  /** True once the turn was answered: the file was read and is no longer held or sent. */
+  read?: boolean;
 }
 
 export interface ChatTurn {
@@ -103,11 +105,37 @@ export function splitAttachmentMarkers(content: string): {
   };
 }
 
+/** A file name on one marker line: no line breaks or markup (the API's `safeName` rule), and short. */
+function markerName(name: string): string {
+  return (
+    [...name]
+      .map((c) => (c.charCodeAt(0) < 32 || '<>"'.includes(c) ? " " : c))
+      .join("")
+      .trim()
+      .slice(0, MAX_MARKER_NAME_CHARS) || "file"
+  );
+}
+
+/** Longest file name kept on a marker line: ten of them leave most of a message for its text. */
+const MAX_MARKER_NAME_CHARS = 120;
+
 /**
- * The conversation as the API wants it: text, plus the files still held in memory for a turn
- * (resent so a follow-up still sees the document), the last {@link MAX_HISTORY_MESSAGES},
- * starting with a user message. Tool context is not replayed. Turns that produced no text
- * (a failed or stopped answer) are left out so they don't poison the next request.
+ * A user turn's text followed by a `📎 name` line per file. Whole lines only (a cut name would
+ * read as another document), and the text gives way so the message keeps its length limit.
+ */
+function withAttachmentMarkers(content: string, names: string[]): string {
+  const markers = names.map((name) => `\n📎 ${markerName(name)}`).join("");
+  return content.slice(0, MAX_MESSAGE_CHARS - markers.length) + markers;
+}
+
+/**
+ * The conversation as the API wants it: text, the last {@link MAX_HISTORY_MESSAGES}, starting
+ * with a user message. A file goes out once, with the turn it was attached to: `files` holds
+ * the bytes of turns that have not been answered yet (the one being sent, or one that failed).
+ * A turn whose files were already read carries their names as `📎` lines instead, so the model
+ * knows a document was there without being sent (and billed for) it again. Tool context is not
+ * replayed. Turns that produced no text (a failed or stopped answer) are left out so they don't
+ * poison the next request.
  */
 export function toRequestMessages(
   turns: ChatTurn[],
@@ -117,9 +145,12 @@ export function toRequestMessages(
     .filter((t) => !t.pending && t.content.trim().length > 0)
     .map((t) => {
       const attached = t.role === "user" ? files.get(t.id) : undefined;
+      const names = t.role === "user" && !attached?.length ? t.attachments?.map((a) => a.name) : [];
       return {
         role: t.role,
-        content: t.content.slice(0, MAX_MESSAGE_CHARS),
+        content: names?.length
+          ? withAttachmentMarkers(t.content, names)
+          : t.content.slice(0, MAX_MESSAGE_CHARS),
         ...(attached?.length ? { attachments: attached } : {}),
       };
     });
@@ -192,6 +223,14 @@ const KNOWN_ERRORS = new Set([
   "invalid_request",
   "attachments_disabled",
   "attachment_unsupported",
+  "attachments_too_much_text",
+]);
+
+/** Refusals of a turn's documents before anything was read: the files go back to the composer. */
+export const ATTACHMENT_REFUSALS: ReadonlySet<string> = new Set([
+  "attachments_disabled",
+  "attachment_unsupported",
+  "attachments_too_much_text",
 ]);
 
 /** Map a server error code to an `Assistant.errors` key; anything unexpected is `generic`. */
@@ -208,9 +247,7 @@ export function errorKeyFor(err: unknown): string {
     if (err.status === 503) return "chat_not_configured";
     if (err.status === 400) {
       const code = apiErrorCode(err);
-      return code === "attachments_disabled" || code === "attachment_unsupported"
-        ? code
-        : "invalid_request";
+      return code && ATTACHMENT_REFUSALS.has(code) ? code : "invalid_request";
     }
     return "chat_failed";
   }

@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import {
   ASSISTANT_MAX_ATTACHMENTS,
+  ASSISTANT_MAX_ATTACHMENTS_TOTAL_BYTES,
   type AssistantAttachment,
   type AssistantAttachmentCapability,
 } from "@portfolio/api-client";
@@ -12,17 +13,20 @@ import {
   type PendingAttachment,
 } from "@/lib/read-attachment";
 
-export type ComposerAttachmentError = "type" | "size" | "read" | "count";
+export type ComposerAttachmentError = "type" | "size" | "read" | "count" | "total";
 
 /**
  * The files waiting in the composer (opt-in attachments). Held in memory only: a reload, New chat
- * or sending the message empties them. `sentCount` is what the conversation already carries, since
- * the API allows {@link ASSISTANT_MAX_ATTACHMENTS} across the whole conversation. The first attach
- * of a session opens a one-line privacy warning (shown once; it closes when the message is sent).
+ * or sending the message empties them. The API allows {@link ASSISTANT_MAX_ATTACHMENTS} files and
+ * {@link ASSISTANT_MAX_ATTACHMENTS_TOTAL_BYTES} per request; `sentCount` is what the next request
+ * already carries (the files of a turn that failed and goes out again). The first attach of a
+ * session opens a one-line privacy warning (shown once; it closes when the message is sent).
  */
 export function useComposerAttachments(
   capability: AssistantAttachmentCapability | undefined,
   sentCount: number,
+  /** The size of those carried files together, in bytes. */
+  sentBytes = 0,
 ) {
   const [files, setFiles] = useState<PendingAttachment[]>([]);
   const [error, setError] = useState<ComposerAttachmentError | null>(null);
@@ -35,6 +39,7 @@ export function useComposerAttachments(
       setError(null);
       const accepted = acceptedAttachmentTypes(capability);
       let free = room;
+      let bytes = sentBytes + files.reduce((sum, f) => sum + f.size, 0);
       const next: PendingAttachment[] = [];
       for (const file of picked) {
         if (free <= 0) {
@@ -46,7 +51,12 @@ export function useComposerAttachments(
           setError(read.problem);
           continue;
         }
+        if (bytes + read.attachment.size > ASSISTANT_MAX_ATTACHMENTS_TOTAL_BYTES) {
+          setError("total");
+          continue;
+        }
         next.push(read.attachment);
+        bytes += read.attachment.size;
         free -= 1;
       }
       if (next.length === 0) return;
@@ -56,7 +66,7 @@ export function useComposerAttachments(
         setWarningOpen(true);
       }
     },
-    [capability, room],
+    [capability, room, files, sentBytes],
   );
 
   const remove = useCallback((index: number) => {

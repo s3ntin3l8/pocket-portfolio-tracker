@@ -3690,7 +3690,8 @@
       "chat_not_configured": "Asisten belum diatur di server ini.",
       "invalid_request": "Pesan itu tidak dapat dikirim. Coba yang lebih pendek atau mulai obrolan baru.",
       "attachments_disabled": "Lampiran sedang nonaktif untuk sesi ini. Aktifkan di Pengaturan › Asisten dan akses, lalu coba lagi.",
-      "attachment_unsupported": "Model asisten tidak dapat membaca berkas itu. Coba gambar PNG, JPEG, atau WebP, atau PDF dengan teks yang bisa dipilih."
+      "attachment_unsupported": "Model asisten tidak dapat membaca berkas itu. Coba gambar PNG, JPEG, atau WebP, atau PDF dengan teks yang bisa dipilih.",
+      "attachments_too_much_text": "PDF tersebut berisi lebih banyak teks daripada yang bisa dibawa satu pesan. Kirim lebih sedikit sekaligus."
     },
     "history": "Riwayat",
     "historyBack": "Kembali ke chat",
@@ -3711,12 +3712,14 @@
     "attachWarning": "Dokumen terlampir dikirim ke {provider} tanpa disamarkan, termasuk nomor rekening dan IBAN.",
     "attachWarningLocal": "Dokumen terlampir dikirim ke model Anda sendiri tanpa disamarkan, termasuk nomor rekening dan IBAN.",
     "attachAgain": "Berkas tidak disimpan. Lampirkan lagi untuk menanyakannya.",
+    "attachRead": "Dibaca sekali dan tidak disimpan. Lampirkan lagi untuk menanyakan hal baru di dalamnya.",
     "attachHint": "Punya laporan atau tangkapan layar? <link>Izinkan lampiran di Pengaturan</link>.",
     "attachErrors": {
       "type": "Hanya berkas PNG, JPEG, WebP, atau PDF yang bisa dilampirkan.",
       "size": "Berkas itu lebih dari 5 MB.",
       "read": "Berkas itu tidak dapat dibaca.",
-      "count": "Maksimal 3 berkas per percakapan."
+      "count": "Maksimal 10 berkas per pesan.",
+      "total": "Ukuran semua berkas melebihi 18 MB."
     },
     "expand": "Perlebar asisten",
     "collapse": "Persempit asisten",

@@ -3034,6 +3034,7 @@ export {
   ASSISTANT_ATTACHMENT_TYPES,
   ASSISTANT_MAX_ATTACHMENT_BYTES,
   ASSISTANT_MAX_ATTACHMENTS,
+  ASSISTANT_MAX_ATTACHMENTS_TOTAL_BYTES,
   parseAssistantStream,
   type AssistantAttachment,
   type AssistantAttachmentCapability,

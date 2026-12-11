@@ -8,16 +8,34 @@ export const ATTACHMENT_MEDIA_TYPES = [
   "image/webp",
   "application/pdf",
 ] as const;
-/** Per request (the web resends earlier files with later turns, so this is per conversation). */
-export const MAX_ATTACHMENTS = 3;
+/**
+ * Per request. The web sends a file once, with the message it was attached to, so this is per
+ * message (plus the files of a turn that failed and is being retried).
+ */
+export const MAX_ATTACHMENTS = 10;
 export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+/** All files of one request together: as base64 they still fit the route's 25 MB body limit. */
+export const MAX_ATTACHMENTS_TOTAL_BYTES = 18 * 1024 * 1024;
 /** A PDF read as text is cut here: it is context for one question, not an archive. */
 export const MAX_PDF_TEXT_CHARS = 20_000;
+/**
+ * All PDFs of one request read as text, together. The file count allows ten, but ten full
+ * extracts in one message would overflow a small model's context, and the failed turn would be
+ * retried with the same files. A PDF that does not fit what is left is refused whole, never cut by it.
+ */
+export const MAX_PDF_TEXT_TOTAL_CHARS = 60_000;
 export const MAX_ATTACHMENT_NAME_CHARS = 200;
 /** Base64 expands 3 bytes to 4 chars; the encoded cap for one file. */
 export const MAX_ATTACHMENT_BASE64_CHARS = Math.ceil((MAX_ATTACHMENT_BYTES * 4) / 3) + 4;
+/** The combined cap, in base64 characters (4 padding characters allowed per file). */
+export const MAX_ATTACHMENTS_TOTAL_BASE64_CHARS =
+  Math.ceil((MAX_ATTACHMENTS_TOTAL_BYTES * 4) / 3) + 4 * MAX_ATTACHMENTS;
 
-export type AttachmentErrorCode = "attachments_disabled" | "attachment_unsupported";
+export type AttachmentErrorCode =
+  | "attachments_disabled"
+  | "attachment_unsupported"
+  /** The PDFs read as text hold more than one request may carry: fewer files fix it. */
+  | "attachments_too_much_text";
 
 /** What the file's own first bytes say it is, or null. Claimed media types are never trusted. */
 export function sniffMediaType(buf: Uint8Array): ChatAttachment["mediaType"] | null {
@@ -85,6 +103,7 @@ export async function prepareAttachments(
   extract: (data: Buffer) => Promise<string> = extractPdfText,
 ): Promise<PreparedMessages> {
   const out: ChatMessage[] = [];
+  let textBudget = MAX_PDF_TEXT_TOTAL_CHARS;
   for (const m of messages) {
     if (m.role !== "user" || !m.attachments?.length) {
       out.push(m);
@@ -103,9 +122,14 @@ export async function prepareAttachments(
         const text = await extract(Buffer.from(a.data, "base64"))
           .then((t) => t.trim())
           .catch(() => "");
+        // The shared budget never shortens a document: one that does not fit what is left is
+        // refused whole, so the model is not handed the first lines of a statement as if complete.
+        const cut = text.slice(0, MAX_PDF_TEXT_CHARS);
         if (!text) return { ok: false, error: "attachment_unsupported" };
+        if (cut.length > textBudget) return { ok: false, error: "attachments_too_much_text" };
+        textBudget -= cut.length;
         // The document is data: keep it from closing its own wrapper.
-        const body = text.slice(0, MAX_PDF_TEXT_CHARS).replace(/<\/document/gi, "<\\/document");
+        const body = cut.replace(/<\/document/gi, "<\\/document");
         content += `\n\n<document name="${safeName(a.name)}">\n${body}\n</document>`;
       }
     }

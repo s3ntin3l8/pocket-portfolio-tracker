@@ -3690,7 +3690,8 @@
       "chat_not_configured": "The assistant isn't set up on this server.",
       "invalid_request": "That message couldn't be sent. Try a shorter one or start a new chat.",
       "attachments_disabled": "Attachments are off for this session. Turn them on in Settings › Assistant and access and try again.",
-      "attachment_unsupported": "The assistant's model can't read that file. Try a PNG, JPEG or WebP image, or a PDF with selectable text."
+      "attachment_unsupported": "The assistant's model can't read that file. Try a PNG, JPEG or WebP image, or a PDF with selectable text.",
+      "attachments_too_much_text": "Those PDFs hold more text than one message can carry. Send fewer of them at a time."
     },
     "history": "History",
     "historyBack": "Back to chat",
@@ -3711,12 +3712,14 @@
     "attachWarning": "Attached documents are sent to {provider} unredacted, including account numbers and IBANs.",
     "attachWarningLocal": "Attached documents are sent to your own model unredacted, including account numbers and IBANs.",
     "attachAgain": "The file isn't kept. Attach it again to ask about it.",
+    "attachRead": "Read once and not kept. Attach it again to ask about something new in it.",
     "attachHint": "Have a statement or screenshot? <link>Allow attachments in Settings</link>.",
     "attachErrors": {
       "type": "Only PNG, JPEG, WebP or PDF files can be attached.",
       "size": "That file is larger than 5 MB.",
       "read": "That file couldn't be read.",
-      "count": "At most 3 files per conversation."
+      "count": "At most 10 files per message.",
+      "total": "Together the files are larger than 18 MB."
     },
     "expand": "Widen the assistant",
     "collapse": "Narrow the assistant",

@@ -17,6 +17,7 @@ import {
   MAX_ATTACHMENT_BASE64_CHARS,
   MAX_ATTACHMENT_NAME_CHARS,
   MAX_ATTACHMENTS,
+  MAX_ATTACHMENTS_TOTAL_BASE64_CHARS,
   attachmentLogFields,
   attachmentMarkers,
   isValidAttachment,
@@ -36,7 +37,7 @@ export const MAX_MESSAGE_CHARS = 4000;
 /** Seconds between SSE keep-alive comments, so idle proxies don't cut a slow model turn. */
 const KEEPALIVE_MS = 15_000;
 
-/** Room for MAX_ATTACHMENTS base64 files (5 MB each, +1/3) plus the text; as /imports/screenshot. */
+/** Room for the combined attachment cap as base64 (18 MB, +1/3) plus the text; as /imports/screenshot. */
 const CHAT_BODY_LIMIT = 25 * 1024 * 1024;
 
 const GUID = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
@@ -49,7 +50,7 @@ const bodySchema = z
         z.object({
           role: z.enum(["user", "assistant"]),
           content: z.string().min(1).max(MAX_MESSAGE_CHARS),
-          /** Opt-in documents on a user turn; the web resends them with later turns. */
+          /** Opt-in documents on a user turn; the web sends them once, with that turn. */
           attachments: z
             .array(
               z.object({
@@ -74,12 +75,20 @@ const bodySchema = z
   .refine((b) => b.messages[0]?.role === "user" && b.messages.at(-1)?.role === "user", {
     message: "conversation must start and end with a user message",
   })
-  // Only a user turn carries files, and the whole conversation holds at most MAX_ATTACHMENTS.
+  // Only a user turn carries files, and one request holds at most MAX_ATTACHMENTS.
   .refine(
     (b) =>
       b.messages.every((m) => m.role === "user" || !m.attachments?.length) &&
       b.messages.reduce((n, m) => n + (m.attachments?.length ?? 0), 0) <= MAX_ATTACHMENTS,
     { message: "too many attachments" },
+  )
+  .refine(
+    (b) =>
+      b.messages.reduce(
+        (n, m) => n + (m.attachments?.reduce((sum, a) => sum + a.data.length, 0) ?? 0),
+        0,
+      ) <= MAX_ATTACHMENTS_TOTAL_BASE64_CHARS,
+    { message: "attachments too large" },
   );
 
 /** A portfolio name longer than this is cut in the prompt (user-typed text, no schema limit). */
@@ -153,6 +162,7 @@ function systemPrompt(
       "- Use tools to get facts; answer only from tool results. If a tool returns { error }, say what could not be read instead of guessing.",
       "- Be concise. Reply in the language of the user's latest message. Quote amounts with their currency exactly as returned.",
       "- You explain; you do not give financial, tax or legal advice.",
+      "- A line starting with 📎 in an earlier user message names a document that was attached to it. Its contents are not sent again: rely on what was already said about it, and ask the user to attach it again if you need something that was not.",
       ...(canPropose
         ? [
             "- If the user pastes a broker email, contract note or similar and wants it recorded, extract only what the text states and call propose_transactions. That creates a DRAFT for the user to review: never say it was added or booked, say it is waiting for their confirmation and link the review page. If a price, quantity or date is not in the text, ask instead of guessing.",

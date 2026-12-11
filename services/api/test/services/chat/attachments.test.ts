@@ -6,6 +6,7 @@ import {
   attachmentMarkers,
   countAttachments,
   isValidAttachment,
+  MAX_PDF_TEXT_TOTAL_CHARS,
   prepareAttachments,
   safeName,
   sniffMediaType,
@@ -149,6 +150,33 @@ describe("prepareAttachments", () => {
     // The document can't close its own wrapper.
     expect(m.content.match(/<\/document>/g)).toHaveLength(1);
     expect(m.content.startsWith("Record this")).toBe(true);
+  });
+
+  it("bounds the text of all PDFs of a request together, and refuses one that finds it spent", async () => {
+    const full = async () => "x".repeat(MAX_PDF_TEXT_CHARS * 2);
+    const noPdf = { images: "yes", pdf: false } as const;
+    // Three full extracts use the whole budget.
+    const three = await prepareAttachments([userWith([pdf(), pdf(), pdf()])], noPdf, full);
+    if (!three.ok) throw new Error("expected ok");
+    expect((three.messages[0] as { content: string }).content.length).toBeLessThan(
+      MAX_PDF_TEXT_TOTAL_CHARS + 600,
+    );
+    // A fourth has nothing left: refused, not sent as an empty document.
+    expect(await prepareAttachments([userWith([pdf(), pdf(), pdf(), pdf()])], noPdf, full)).toEqual(
+      {
+        ok: false,
+        error: "attachments_too_much_text",
+      },
+    );
+    // One that only partly fits is refused too, not sent as a few leading characters.
+    const nearly = async () => "x".repeat(MAX_PDF_TEXT_CHARS - 1);
+    expect(
+      await prepareAttachments([userWith([pdf(), pdf(), pdf(), pdf()])], noPdf, nearly),
+    ).toEqual({ ok: false, error: "attachments_too_much_text" });
+    // The budget is per request, across messages.
+    expect(
+      await prepareAttachments([userWith([pdf(), pdf()]), userWith([pdf(), pdf()])], noPdf, full),
+    ).toEqual({ ok: false, error: "attachments_too_much_text" });
   });
 
   it("cuts a long PDF text and refuses a PDF with no text layer or an unreadable one", async () => {

@@ -156,7 +156,7 @@ confirmed a second time. The web does this (`add-transaction.tsx`, `closeDraft`)
 |                   |                                                                                                                                                                                                                                                                                                                                              |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | History           | ≤ 20 messages, ≤ 4000 characters each; must start and end with a user message                                                                                                                                                                                                                                                                |
-| Attachments       | ≤ 3 files per request (the web resends them, so per conversation), ≤ 5 MB each, png / jpeg / webp / pdf, checked against the file's own first bytes; request body ≤ 25 MB (this route only; the rest of the API keeps Fastify's 1 MB default)                                                                                                |
+| Attachments       | ≤ 10 files per request, ≤ 5 MB each and ≤ 18 MB together (the web sends a file once, so per message), png / jpeg / webp / pdf, checked against the file's own first bytes; request body ≤ 25 MB (this route only; the rest of the API keeps Fastify's 1 MB default)                                                                          |
 | Tool rounds       | ≤ 8 per turn (`MAX_TOOL_ROUNDS`)                                                                                                                                                                                                                                                                                                             |
 | Model output      | 8000 tokens per model call (`MAX_TOKENS`)                                                                                                                                                                                                                                                                                                    |
 | Tool calls        | ≤ 8 run per model turn (extra calls are answered with `too_many_tool_calls`)                                                                                                                                                                                                                                                                 |
@@ -261,7 +261,8 @@ account numbers, IBANs or names. An attached document goes to the chat provider 
 
 Errors are plain `400`s before the stream starts: `attachments_disabled` (not opted in, or a read-only token) and
 `attachment_unsupported` (a type outside the allow-list or a file whose bytes don't match it, an image the model can't
-read, or a PDF with no text for a provider that can't take PDFs). More than 3 files is `invalid_request`; a body over 25 MB is refused by Fastify with a
+read, or a PDF with no text for a provider that can't take PDFs), and `attachments_too_much_text` (the PDFs a
+provider reads as text hold more than 60 000 characters together; a document is never shortened to fit). More than 10 files, or more than 18 MB together, is `invalid_request`; a body over 25 MB is refused by Fastify with a
 `413` before the route runs.
 
 What the model reads, reported as `attachments` in `GET /assistant/status` (image support is per **model**, so it can be
@@ -284,10 +285,16 @@ request's body and truncates it at 10 MB by default, so `next.config.mjs` raises
 to 26 MB; a reverse proxy in front of either service must allow 25 MB for this route too (nginx:
 `client_max_body_size`).
 
-**Web.** The files live in memory in `useAssistantChat` and are resent with later turns so a follow-up still sees the
-document; **New chat** and a reload drop them. A conversation reopened from History shows the file names and says the
-file must be attached again. Only the last 20 messages are sent, so a file attached further back than that is no
-longer resent.
+**Web.** A file is sent once, with the message it was attached to. The bytes live in memory in `useAssistantChat`
+until that turn has been answered; a turn that failed keeps them and sends them again with the next message. In
+later turns the message carries a `📎 name` line per file instead, and the instructions tell the model that such a
+line names a document it has already read and cannot read again. So a follow-up costs no document tokens, and a
+question about something the first answer did not cover needs the file attached again. **New chat** and a reload
+drop the files. A conversation reopened from History shows the file names and says the file must be attached again.
+
+A picture larger than 2576 px on its longer edge is scaled down in the browser before it is read
+(`lib/downscale-image.ts`): that is the most the chat models read, so more pixels are upload size with no gain. PNG
+stays PNG, anything else becomes JPEG; the 5 MB limit applies to the result.
 
 ## Demo provider (visual checks only)
 
