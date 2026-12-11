@@ -255,6 +255,10 @@ describe("mapTrEventToDraft", () => {
       "deposit",
     );
     expect(draftOf({ ...base, eventType: "CARD_REFUND", amount: 9.99 }).action).toBe("deposit");
+    // A direct debit collected from the cash account is a cash-out like an outgoing transfer.
+    expect(
+      draftOf({ ...base, eventType: "BANK_TRANSACTION_OUTGOING_DIRECT_DEBIT", amount: -1 }),
+    ).toMatchObject({ action: "withdrawal", isin: null, price: "1" });
     expect(draftOf({ ...base, eventType: "PAYMENT_OUTBOUND", amount: -200 })).toMatchObject({
       action: "withdrawal",
       price: "200",

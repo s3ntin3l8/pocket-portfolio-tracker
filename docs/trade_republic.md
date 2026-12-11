@@ -177,6 +177,7 @@ account) to internal transaction actions. Highlights, not an exhaustive list:
 | `EARNINGS`                                                                          | `tax`                                                                                                                                                                                                        |
 | `PAYMENT_INBOUND*`, `INCOMING_TRANSFER*`, `ACCOUNT_TRANSFER_INCOMING`               | `deposit`                                                                                                                                                                                                    |
 | `PAYMENT_OUTBOUND`, `OUTGOING_TRANSFER*`, `CARD_TRANSACTION`, `CARD_ATM_WITHDRAWAL` | `withdrawal`                                                                                                                                                                                                 |
+| `BANK_TRANSACTION_OUTGOING`, `BANK_TRANSACTION_OUTGOING_DIRECT_DEBIT`               | `withdrawal` (a bank transfer out, or a third party's SEPA direct debit from the cash account)                                                                                                               |
 
 Only `EXECUTED` events become drafts; a `PENDING` event is skipped (re-evaluated once it
 settles). Purely administrative/notification events (order lifecycle, documents created,

@@ -81,6 +81,9 @@ export const FIXED_ACTIONS: Record<string, ParsedAction> = {
   OUTGOING_TRANSFER: "withdrawal",
   OUTGOING_TRANSFER_DELEGATION: "withdrawal",
   BANK_TRANSACTION_OUTGOING: "withdrawal",
+  // A third party collecting by SEPA direct debit from the cash account: the same external
+  // cash-out as an outgoing bank transfer.
+  BANK_TRANSACTION_OUTGOING_DIRECT_DEBIT: "withdrawal",
   CARD_TRANSACTION: "withdrawal",
   CARD_ATM_WITHDRAWAL: "withdrawal",
   CARD_ORDER_FEE: "withdrawal",
