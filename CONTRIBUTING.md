@@ -44,7 +44,10 @@ If `npm run format:check` fails, `npm run format` applies the fix in place.
 
 If you changed what a screen looks like, run `make visual-check ROUTES=<routes>` (needs Docker; it
 compares the merge base with your tree and writes `visual/.out/check/report/`), put the result in
-the PR's **Visual check** section. The README images are not part of a UI PR: the weekly `visual-refresh`
+the PR's **Visual check** section. Checks in two worktrees can run at the same time: the demo takes ports
+3915 (web) and 3910 (API), or the next free pair when those are taken, and prints which. To fix them, set
+`VISUAL_WEB_PORT` / `VISUAL_API_PORT` (a taken one is an error). A web port other than 3915 has its own base
+cache, so its first run renders the base again. The README images are not part of a UI PR: the weekly `visual-refresh`
 workflow regenerates them from `main` and opens or updates one `chore(web): refresh screenshots` PR when they
 drift. Comment `/refresh-visuals` on any PR (repository writers; anyone else is skipped silently) to run
 that refresh now, once your change is merged (it renders `main` into the rolling PR, never into the PR you
