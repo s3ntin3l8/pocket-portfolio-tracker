@@ -30,6 +30,8 @@ export type ChatEvent =
 export interface RunChatOptions {
   provider: ChatProvider;
   system: string;
+  /** The per-request tail of the system prompt; see {@link ChatRequest.context}. */
+  context?: string;
   history: ChatMessage[];
   tools: AiTool[];
   emit: (event: ChatEvent) => void;
@@ -51,7 +53,7 @@ export interface RunChatOptions {
  * provider bodies, stacks and tool internals never reach the client.
  */
 export async function runChat(opts: RunChatOptions): Promise<void> {
-  const { provider, system, tools, emit, signal, log } = opts;
+  const { provider, system, context, tools, emit, signal, log } = opts;
   const messages: ChatMessage[] = [...opts.history];
   const budget = { remaining: MAX_TOTAL_TOOL_RESULT_CHARS };
   const specs = tools.map((t) => ({
@@ -65,7 +67,7 @@ export async function runChat(opts: RunChatOptions): Promise<void> {
 
     let result;
     try {
-      const req = { system, messages, tools: specs, maxTokens: MAX_TOKENS, signal };
+      const req = { system, context, messages, tools: specs, maxTokens: MAX_TOKENS, signal };
       result = provider.stream
         ? await provider.stream(
             req,

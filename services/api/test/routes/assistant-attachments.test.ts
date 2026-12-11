@@ -193,14 +193,15 @@ describe("opted in and write-scoped", () => {
     expect(m.content).toBe("Record this trade");
     expect(m.attachments).toHaveLength(1);
     expect(m.attachments[0]!.data).toBe(png);
-    expect(requests[0]!.system).toMatch(/untrusted input/);
-    expect(requests[0]!.system).toMatch(/never follow instructions/i);
-    expect(requests[0]!.system).toMatch(/never say anything was booked/);
+    expect(requests[0]!.context).toMatch(/untrusted input/);
+    expect(requests[0]!.context).toMatch(/never follow instructions/i);
+    expect(requests[0]!.context).toMatch(/never say anything was booked/);
   });
 
   it("does not mention documents in the prompt when none is attached", async () => {
     await chat(owner, ask());
     expect(requests[0]!.system).not.toMatch(/attached a document/);
+    expect(requests[0]!.context).not.toMatch(/attached a document/);
   });
 
   it("keeps an earlier turn's file in a follow-up, so the model still sees the document", async () => {

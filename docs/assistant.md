@@ -31,6 +31,21 @@ date (UTC), the tax regime and cost-basis convention, and the portfolios (name, 
 "this year" and "my depots" resolve without a tool call. Portfolio names go through the same scrub as tool results
 (IBAN-shaped text becomes `[iban]`); account holders, account numbers and ids of other users never appear.
 
+**Prompt caching (Anthropic).** Every model call resends the tool list, the instructions and the conversation so
+far, and one turn is several calls (one per tool round). So the prompt is built in two parts: the instructions that
+are the same for every request of a credential (`ChatRequest.system`), and everything that changes per day, scope or
+user (`ChatRequest.context`: the attachment rule, the scope on screen and the "about this user" block). The Anthropic
+adapter marks the first part cacheable for an hour (tools render before it, so they are cached with it) and, on the
+first-party API, adds the request-level marker that follows the growing conversation, so each tool round reads what
+the one before wrote. A cached token is read at a fraction of the input price; writing it costs more than a plain
+input token (twice for the one-hour entry, a quarter more for the five-minute one), so the hour pays off because
+the same block is read by every later call within it. A chat is answered minutes apart, which is why the stable
+block does not use the five-minute entry (cheaper to write, and enough when reads come more often than that). Put
+nothing volatile in `system`: one changed byte there invalidates the cache for every request of that credential.
+The other providers get the two parts joined. Check it in the logs: `chat turn complete` carries the provider's
+`usage`; for Anthropic, `cache_read_input_tokens` should be above zero from the second call of a turn on (the other
+providers report their own caching under their own field names).
+
 ### Events
 
 | event          | data                                                                                                                                                                                |

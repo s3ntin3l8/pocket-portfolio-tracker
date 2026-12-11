@@ -82,7 +82,7 @@ export class GeminiChatProvider implements ChatProvider {
           headers: { "content-type": "application/json", "x-goog-api-key": this.apiKey },
           signal,
           body: JSON.stringify({
-            systemInstruction: { parts: [{ text: req.system }] },
+            systemInstruction: { parts: [{ text: req.system + (req.context ?? "") }] },
             contents: req.messages.map(toGeminiContent),
             ...(req.tools.length > 0
               ? {
