@@ -177,8 +177,8 @@ endif
 endif
 endif
 
-visual-check: visual/.kit/run.sh ## Before/after of the routes a UI change touches (ROUTES=/en/holdings,tax) against BASE (default: merge base); REPEAT=N also recaptures the head N-1 times and fails if it is not deterministic
-	$(VISUAL_RUN) check $(if $(ROUTES),--routes "$(ROUTES)") $(if $(BASE),--base "$(BASE)") $(if $(FORCE),--force) $(if $(REPEAT_N),--repeat "$(REPEAT_N)")
+visual-check: visual/.kit/run.sh ## Before/after of the routes a UI change touches (ROUTES=/en/holdings,tax) against BASE (default: merge base); REPEAT=N also recaptures the head N-1 times and fails if it is not deterministic; demo ports: VISUAL_WEB_PORT/VISUAL_API_PORT
+	VISUAL_KIT_IMAGE=$(VISUAL_IMAGE) node scripts/visual-ports.mjs visual/.kit/run.sh check $(if $(ROUTES),--routes "$(ROUTES)") $(if $(BASE),--base "$(BASE)") $(if $(FORCE),--force) $(if $(REPEAT_N),--repeat "$(REPEAT_N)")
 
 integrity: ## Run the analysis-integrity invariants against a running API with POCKET_TOKEN (see docs/integrity.md)
 	node scripts/integrity-report.mjs

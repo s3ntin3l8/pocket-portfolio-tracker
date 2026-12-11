@@ -73,6 +73,8 @@ landing-shots/
 # visual-kit: the launcher extracted from the pinned image, check output, audit evidence, and staging leftovers of a killed run
 visual/.kit/
 visual/.out/
+# scenes.json with another demo port, for the length of one run (scripts/visual-ports.mjs)
+visual/.scenes-ports-*.json
 docs/audit/assets/
 *.staging
 
