@@ -105,7 +105,14 @@ export const TRADE_EVENTS = new Set([
   IPO_TRADE,
 ]);
 
-export const CASH_BY_SIGN = new Set(["JUNIOR_P2P_TRANSFER", "SSP_TAX_CORRECTION", "CARD_AFT"]);
+export const CASH_BY_SIGN = new Set([
+  "JUNIOR_P2P_TRANSFER",
+  "SSP_TAX_CORRECTION",
+  "CARD_AFT",
+  // A third party collecting by SEPA direct debit from the cash account: an external cash-out.
+  // By sign, so a returned debit credited under the same type books as cash in, not out.
+  "BANK_TRANSACTION_OUTGOING_DIRECT_DEBIT",
+]);
 
 export const CASH_CORPORATE_ACTION = "SSP_CORPORATE_ACTION_CASH";
 
