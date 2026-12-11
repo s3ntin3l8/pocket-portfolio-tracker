@@ -63,7 +63,7 @@ export function ReconciliationBanner({
             {r.action && (
               <Link
                 href={r.action.href}
-                className="inline-flex min-h-hit items-center text-xs font-semibold text-warn-strong underline underline-offset-2 hover:decoration-2"
+                className="inline-flex min-h-hit items-center text-xs font-semibold text-warn-strong underline underline-offset-2 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {r.action.label}
               </Link>

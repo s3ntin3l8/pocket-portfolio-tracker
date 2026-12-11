@@ -171,7 +171,9 @@ describe("ReconciliationBanner action link", () => {
         rows={[{ key: "r", detail: "E", action: { href: "/accounts", label: "Open connection" } }]}
       />,
     );
-    for (const link of screen.getAllByRole("link")) {
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(2);
+    for (const link of links) {
       expect(link).toHaveClass("underline", "min-h-hit", "inline-flex", "items-center");
     }
   });

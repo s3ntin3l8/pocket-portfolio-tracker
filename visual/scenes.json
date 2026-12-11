@@ -85,12 +85,14 @@
     {
       "name": "activity-reconciliation",
       "path": "/en/transactions?scope=p:3e5d0181-bfb2-4706-bba8-611354027fdb",
-      "tags": ["check", "audit"]
+      "tags": ["check", "audit"],
+      "steps": [{ "waitFor": "role=link[name=\"Open connection\"]" }]
     },
     {
       "name": "activity-reconciliation-id",
       "path": "/id/transactions?scope=p:3e5d0181-bfb2-4706-bba8-611354027fdb",
-      "tags": ["check", "audit"]
+      "tags": ["check", "audit"],
+      "steps": [{ "waitFor": "role=link[name=\"Buka koneksi\"]" }]
     },
     {
       "name": "insights",
