@@ -57,7 +57,17 @@ export type ChatMessage =
   | { role: "tool"; results: ChatToolResult[] };
 
 export interface ChatRequest {
+  /**
+   * The instructions that are the same for every request of one credential: with the tool list
+   * they are the long, stable start of the prompt, which a provider with prompt caching bills at
+   * a fraction once cached. Nothing that changes per day, scope or user goes in here.
+   */
   system: string;
+  /**
+   * What does change (today's date, the scope on screen, the user's own facts), appended to
+   * `system`. Kept apart so a change in it does not invalidate the cached start of the prompt.
+   */
+  context?: string;
   messages: ChatMessage[];
   tools: ChatToolSpec[];
   maxTokens: number;

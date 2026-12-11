@@ -90,6 +90,9 @@ export class AnthropicChatProvider implements ChatProvider {
     // Same first-party-only rule for the progress-note beta. Only a streamed turn can show the
     // notes (`complete()` has no sink for them), so only a streamed request pays for them.
     const updates = stream && fallbacks && supportsProgressUpdates(this.model);
+    // The request-level marker is a first-party-API feature too; the block-level one on
+    // `system` is understood wherever the Messages API is served.
+    const autoCache = fallbacks;
     const betas = [fallbacks ? FALLBACK_BETA : null, updates ? THINKING_UPDATES_BETA : null].filter(
       Boolean,
     );
@@ -109,7 +112,16 @@ export class AnthropicChatProvider implements ChatProvider {
           model: this.model,
           ...(stream ? { stream: true } : {}),
           max_tokens: req.maxTokens,
-          system: req.system,
+          // Tools render before `system`, so the marker on the stable block caches both. One
+          // hour, not five minutes: the block is the same for every turn, and people answer a
+          // chat minutes apart.
+          system: [
+            { type: "text", text: req.system, cache_control: { type: "ephemeral", ttl: "1h" } },
+            ...(req.context ? [{ type: "text", text: req.context }] : []),
+          ],
+          // The growing conversation: every tool round resends all of it, and a marker that
+          // moves to the last block lets each round read what the one before wrote.
+          ...(autoCache ? { cache_control: { type: "ephemeral" } } : {}),
           ...(req.tools.length > 0
             ? {
                 tools: req.tools.map((t) => ({
