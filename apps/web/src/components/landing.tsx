@@ -129,7 +129,7 @@ export function Landing({
     <main className="flex min-h-dvh flex-col md:flex-row">
       <PwaRestore />
       {/* Brand / hero panel: always dark and flat (DESIGN.md), the same surface as onboarding's */}
-      <section className="relative flex flex-col justify-between overflow-hidden bg-brand-panel p-8 text-white md:w-[54%] md:p-12">
+      <section className="relative flex flex-col justify-between overflow-hidden bg-brand-panel p-8 pt-[calc(2rem+env(safe-area-inset-top))] text-white md:w-[54%] md:p-12">
         <div className="relative flex items-center">
           <BrandLogo />
         </div>

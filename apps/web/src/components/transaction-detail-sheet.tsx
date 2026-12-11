@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { DIALOG_SAFE_TOP, Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { InfoTip, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -433,7 +433,10 @@ export function TransactionDetailSheet({
       <DialogContent
         size="sm"
         hideClose
-        className="flex flex-col gap-0 overflow-hidden p-0 focus:outline-none"
+        className={cn(
+          "flex flex-col gap-0 overflow-hidden p-0 focus:outline-none",
+          DIALOG_SAFE_TOP.md,
+        )}
         // Focus the dialog, not its first button: that is "Actions", whose focus tooltip
         // would open with the sheet (and portals outside every landmark).
         onOpenAutoFocus={(event) => {
@@ -441,7 +444,10 @@ export function TransactionDetailSheet({
           (event.currentTarget as HTMLElement).focus();
         }}
       >
-        <div className="sticky top-0 z-[2] gap-0 bg-background px-5 pb-2.5 pt-4">
+        {/* The dialog pads its top by the safe-area inset in card colour; this header is page
+            colour, so on phones it reaches up over that strip instead of leaving two tones. Not
+            sticky: the body below scrolls on its own, and a sticky box ignores the negative margin. */}
+        <div className="relative z-[2] gap-0 bg-background px-5 pb-2.5 pt-4 max-md:-mt-[env(safe-area-inset-top)] max-md:pt-[calc(1rem+env(safe-area-inset-top))]">
           <div className="flex items-center gap-3">
             <span
               className="flex size-11 shrink-0 items-center justify-center rounded-md"
