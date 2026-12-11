@@ -73,16 +73,15 @@ export function useAssistantChat(
 
   /** Files the next request still carries: those of a turn that was sent but not answered. */
   const [sentFiles, setSentFiles] = useState(0);
+  /** Their size together, in bytes: they count against the request's combined limit too. */
+  const [sentBytes, setSentBytes] = useState(0);
 
   const commit = useCallback((next: ChatTurn[]) => {
     turnsRef.current = next;
     setTurns(next);
-    setSentFiles(
-      toRequestMessages(next, filesRef.current).reduce(
-        (n, m) => n + (m.attachments?.length ?? 0),
-        0,
-      ),
-    );
+    const carried = toRequestMessages(next, filesRef.current).flatMap((m) => m.attachments ?? []);
+    setSentFiles(carried.length);
+    setSentBytes(carried.reduce((n, f) => n + Math.floor((f.data.length * 3) / 4), 0));
   }, []);
 
   const patchLast = useCallback(
@@ -164,7 +163,18 @@ export function useAssistantChat(
             // those of an earlier turn that failed), so later turns name them instead of
             // resending them. A turn that fails keeps its files for the retry.
             const last = turnsRef.current.at(-1);
-            if (sawDone && last && !last.error && last.content) filesRef.current.clear();
+            if (sawDone && last && !last.error && last.content) {
+              const read = new Set(filesRef.current.keys());
+              filesRef.current.clear();
+              // Say so on the turn: its chips would otherwise look like files still at hand.
+              commit(
+                turnsRef.current.map((t) =>
+                  read.has(t.id) && t.attachments
+                    ? { ...t, attachments: t.attachments.map((a) => ({ ...a, read: true })) }
+                    : t,
+                ),
+              );
+            }
             patchLast((t) =>
               t.error
                 ? t
@@ -287,6 +297,7 @@ export function useAssistantChat(
     turns,
     streaming,
     sentFiles,
+    sentBytes,
     send,
     stop,
     reset,

@@ -25,6 +25,8 @@ export type ComposerAttachmentError = "type" | "size" | "read" | "count" | "tota
 export function useComposerAttachments(
   capability: AssistantAttachmentCapability | undefined,
   sentCount: number,
+  /** The size of those carried files together, in bytes. */
+  sentBytes = 0,
 ) {
   const [files, setFiles] = useState<PendingAttachment[]>([]);
   const [error, setError] = useState<ComposerAttachmentError | null>(null);
@@ -37,7 +39,7 @@ export function useComposerAttachments(
       setError(null);
       const accepted = acceptedAttachmentTypes(capability);
       let free = room;
-      let bytes = files.reduce((sum, f) => sum + f.size, 0);
+      let bytes = sentBytes + files.reduce((sum, f) => sum + f.size, 0);
       const next: PendingAttachment[] = [];
       for (const file of picked) {
         if (free <= 0) {
@@ -64,7 +66,7 @@ export function useComposerAttachments(
         setWarningOpen(true);
       }
     },
-    [capability, room, files],
+    [capability, room, files, sentBytes],
   );
 
   const remove = useCallback((index: number) => {

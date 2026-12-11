@@ -18,6 +18,12 @@ export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 export const MAX_ATTACHMENTS_TOTAL_BYTES = 18 * 1024 * 1024;
 /** A PDF read as text is cut here: it is context for one question, not an archive. */
 export const MAX_PDF_TEXT_CHARS = 20_000;
+/**
+ * All PDFs of one request read as text, together. The file count allows ten, but ten full
+ * extracts in one message would overflow a small model's context, and the failed turn would be
+ * retried with the same files. A PDF that finds the budget spent is refused, never cut to nothing.
+ */
+export const MAX_PDF_TEXT_TOTAL_CHARS = 60_000;
 export const MAX_ATTACHMENT_NAME_CHARS = 200;
 /** Base64 expands 3 bytes to 4 chars; the encoded cap for one file. */
 export const MAX_ATTACHMENT_BASE64_CHARS = Math.ceil((MAX_ATTACHMENT_BYTES * 4) / 3) + 4;
@@ -93,6 +99,7 @@ export async function prepareAttachments(
   extract: (data: Buffer) => Promise<string> = extractPdfText,
 ): Promise<PreparedMessages> {
   const out: ChatMessage[] = [];
+  let textBudget = MAX_PDF_TEXT_TOTAL_CHARS;
   for (const m of messages) {
     if (m.role !== "user" || !m.attachments?.length) {
       out.push(m);
@@ -111,9 +118,11 @@ export async function prepareAttachments(
         const text = await extract(Buffer.from(a.data, "base64"))
           .then((t) => t.trim())
           .catch(() => "");
-        if (!text) return { ok: false, error: "attachment_unsupported" };
+        if (!text || textBudget <= 0) return { ok: false, error: "attachment_unsupported" };
+        const cut = text.slice(0, Math.min(MAX_PDF_TEXT_CHARS, textBudget));
+        textBudget -= cut.length;
         // The document is data: keep it from closing its own wrapper.
-        const body = text.slice(0, MAX_PDF_TEXT_CHARS).replace(/<\/document/gi, "<\\/document");
+        const body = cut.replace(/<\/document/gi, "<\\/document");
         content += `\n\n<document name="${safeName(a.name)}">\n${body}\n</document>`;
       }
     }

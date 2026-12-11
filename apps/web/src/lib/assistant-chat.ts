@@ -22,6 +22,8 @@ export interface TurnAttachment {
   name: string;
   /** True for a turn reopened from History: the file was never stored and must be attached again. */
   reattach?: boolean;
+  /** True once the turn was answered: the file was read and is no longer held or sent. */
+  read?: boolean;
 }
 
 export interface ChatTurn {
@@ -103,12 +105,26 @@ export function splitAttachmentMarkers(content: string): {
   };
 }
 
-/** A user turn's text followed by a `📎 name` line per file, cut so the whole fits a message. */
+/** A file name on one marker line: no line breaks or markup (the API's `safeName` rule), and short. */
+function markerName(name: string): string {
+  return (
+    [...name]
+      .map((c) => (c.charCodeAt(0) < 32 || '<>"'.includes(c) ? " " : c))
+      .join("")
+      .trim()
+      .slice(0, MAX_MARKER_NAME_CHARS) || "file"
+  );
+}
+
+/** Longest file name kept on a marker line: ten of them leave most of a message for its text. */
+const MAX_MARKER_NAME_CHARS = 120;
+
+/**
+ * A user turn's text followed by a `📎 name` line per file. Whole lines only (a cut name would
+ * read as another document), and the text gives way so the message keeps its length limit.
+ */
 function withAttachmentMarkers(content: string, names: string[]): string {
-  const markers = names
-    .map((name) => `\n📎 ${name}`)
-    .join("")
-    .slice(0, MAX_MESSAGE_CHARS / 2);
+  const markers = names.map((name) => `\n📎 ${markerName(name)}`).join("");
   return content.slice(0, MAX_MESSAGE_CHARS - markers.length) + markers;
 }
 

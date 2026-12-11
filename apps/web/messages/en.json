@@ -3711,6 +3711,7 @@
     "attachWarning": "Attached documents are sent to {provider} unredacted, including account numbers and IBANs.",
     "attachWarningLocal": "Attached documents are sent to your own model unredacted, including account numbers and IBANs.",
     "attachAgain": "The file isn't kept. Attach it again to ask about it.",
+    "attachRead": "Read once and not kept. Attach it again to ask about something new in it.",
     "attachHint": "Have a statement or screenshot? <link>Allow attachments in Settings</link>.",
     "attachErrors": {
       "type": "Only PNG, JPEG, WebP or PDF files can be attached.",

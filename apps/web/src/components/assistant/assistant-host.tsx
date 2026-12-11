@@ -69,7 +69,7 @@ export default function AssistantHost({
   const refused = useRef<(files: AssistantAttachment[], text: string) => void>(undefined);
   const chat = useAssistantChat(client, getScope, (files, text) => refused.current?.(files, text));
   // Files the next request still carries (a failed turn's) count against the API's cap per request.
-  const attachments = useComposerAttachments(status?.attachments, chat.sentFiles);
+  const attachments = useComposerAttachments(status?.attachments, chat.sentFiles, chat.sentBytes);
   const restoreFiles = attachments.restore;
   const clearAttachments = attachments.clear;
   const inputRef = useRef<HTMLTextAreaElement>(null);

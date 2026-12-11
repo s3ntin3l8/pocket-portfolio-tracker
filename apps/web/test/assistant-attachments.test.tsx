@@ -24,6 +24,7 @@ import {
   AttachmentsWarning,
 } from "@/components/settings-sections/assistant-attachments-toggle";
 import { useAssistantChat } from "@/lib/use-assistant-chat";
+import { useComposerAttachments } from "@/lib/use-composer-attachments";
 import { acceptedAttachmentTypes, readAttachment } from "@/lib/read-attachment";
 import { downscaleImage, fitWithin } from "@/lib/downscale-image";
 
@@ -237,6 +238,8 @@ describe("attaching and sending", () => {
 
     ask("What was the price?");
     await waitFor(() => expect(sent).toHaveLength(2));
+    // The turn says the file is no longer at hand.
+    expect(screen.getByText(A.attachRead)).toBeInTheDocument();
     // The answered turn's file is not sent (or billed) again: its name stands in for it.
     expect(sent[1]!.messages[0]).toEqual({ role: "user", content: "Record this\n📎 stmt.png" });
     expect(sent[1]!.messages.at(-1)!.attachments).toBeUndefined();
@@ -343,6 +346,23 @@ describe("a conversation reopened from History", () => {
   });
 });
 
+describe("the combined size budget", () => {
+  it("counts the files a failed turn still carries", async () => {
+    const mb = 1024 * 1024;
+    const { result } = renderHook(() => useComposerAttachments(undefined, 3, 15 * mb));
+    const four = png("d.png");
+    Object.defineProperty(four, "size", { value: 4 * mb });
+    await act(() => result.current.add([four]));
+    expect(result.current.error).toBe("total");
+    expect(result.current.files).toHaveLength(0);
+
+    const two = png("e.png");
+    Object.defineProperty(two, "size", { value: 2 * mb });
+    await act(() => result.current.add([two]));
+    expect(result.current.files).toHaveLength(1);
+  });
+});
+
 describe("the files the next request still carries", () => {
   const file = { name: "s.png", mediaType: "image/png" as const, data: "AQID" };
   const hook = () =>
@@ -366,6 +386,7 @@ describe("the files the next request still carries", () => {
     act(() => void result.current.send("first", [file]));
     await waitFor(() => expect(result.current.streaming).toBe(false));
     expect(result.current.sentFiles).toBe(1);
+    expect(result.current.sentBytes).toBe(3);
 
     act(() => void result.current.send("again"));
     await waitFor(() => expect(sent).toHaveLength(2));

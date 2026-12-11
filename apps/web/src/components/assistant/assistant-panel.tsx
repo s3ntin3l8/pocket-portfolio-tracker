@@ -100,8 +100,12 @@ function Turn({ turn, cards }: { turn: ChatTurn; cards: CardContext }) {
               ))}
             </ul>
           )}
-          {turn.attachments?.some((a) => a.reattach) && (
+          {turn.attachments?.some((a) => a.reattach) ? (
             <p className="text-body-sm text-muted-foreground">{t("attachAgain")}</p>
+          ) : (
+            turn.attachments?.some((a) => a.read) && (
+              <p className="text-body-sm text-muted-foreground">{t("attachRead")}</p>
+            )
           )}
         </div>
       </div>
