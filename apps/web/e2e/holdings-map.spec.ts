@@ -64,6 +64,7 @@ test.describe("holdings map, desktop", () => {
     await expect(
       page.getByRole("button", { name: new RegExp(`^All, ${name}, .*zoom out$`) }),
     ).toBeFocused();
+    const zoomedAt = await scrollTop(page);
     expect(await size(box(page))).toEqual(mapSize);
     expect(await size(strip(page))).toEqual(stripSize);
     const headerBottom = (await page.locator("header").first().boundingBox())!;
@@ -91,6 +92,9 @@ test.describe("holdings map, desktop", () => {
 
     // Escape releases nothing here (focus left the map); back in the map, Escape zooms out.
     await last.focus();
+    // Tabbing to the strip can scroll a map taller than the viewport (a long "Needs attention"
+    // box stretches it), and a reader's own scroll is kept on zoom out: undo it first.
+    await scrollTop(page, zoomedAt);
     await page.keyboard.press("Escape");
     await expect(groups(page)).toHaveCount(total);
     expect(await scrollTop(page)).toBeCloseTo(before, -1);
