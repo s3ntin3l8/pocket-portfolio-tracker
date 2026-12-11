@@ -238,6 +238,7 @@ export function fileToText(file: File): Promise<string> {
 export function isCsvFile(file: File): boolean {
   return (
     file.type === "text/csv" ||
+    file.type === "text/comma-separated-values" ||
     file.type === "application/vnd.ms-excel" ||
     file.name.toLowerCase().endsWith(".csv")
   );

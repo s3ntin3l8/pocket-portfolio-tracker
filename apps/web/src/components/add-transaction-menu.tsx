@@ -255,7 +255,7 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
 
   // Arrival with `?add=` (a reload, a link): strip it from this entry and open the flow,
   // which writes it again onto the marker's entry. The share target (`?shared=1`) and the
-  // "Import screenshot" shortcut (`?import=1`) open Import.
+  // "Import" shortcut (`?import=1`) open Import.
   useEffect(() => {
     const flow = parseAddFlow(searchParams.get(ADD_PARAM));
     const shared = searchParams.get("shared") === "1";

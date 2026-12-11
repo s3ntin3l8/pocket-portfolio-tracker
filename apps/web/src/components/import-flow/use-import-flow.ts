@@ -400,9 +400,7 @@ export function useImportFlow({
   useEffect(() => {
     if (initialFiles && initialFiles.length > 0 && !sharedHandled.current) {
       sharedHandled.current = true;
-      // Onboarding's step-by-step ImportFlow only handles a single shared file at a time;
-      // multi-file shares go through ImportWorkspace in the "+" overlay.
-      void handleFiles([initialFiles[0]]);
+      void handleFiles(initialFiles);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialFiles]);

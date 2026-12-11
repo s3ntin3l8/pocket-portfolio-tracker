@@ -18,7 +18,7 @@ declare const self: ServiceWorkerGlobalScope;
 // Cache + key prefix the Web Share Target stashes shared files under. The transactions
 // page (`?shared=1`) reads them back out, then deletes them. See `share_target` in the manifest.
 export const SHARE_CACHE = "share-target";
-export const SHARE_KEY_PREFIX = "/shared-file/";
+const SHARE_KEY_PREFIX = "/shared-file/";
 export const PUBLIC_STATIC_CACHE = "public-static-v1";
 
 // Drop runtime caches created by older workers (which cached personalized pages) as

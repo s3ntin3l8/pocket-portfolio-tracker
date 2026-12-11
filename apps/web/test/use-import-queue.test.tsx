@@ -98,6 +98,13 @@ describe("fileKind", () => {
     expect(
       fileKind(new File(["x"], "Transactions.csv", { type: "text/comma-separated-values" })),
     ).toBe("csv");
+    expect(
+      fileKind(
+        new File(["x"], "shared.comma-separated-values", {
+          type: "text/comma-separated-values",
+        }),
+      ),
+    ).toBe("csv");
   });
 });
 

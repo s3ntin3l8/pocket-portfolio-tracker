@@ -599,7 +599,7 @@ describe("ImportFlow", () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
-  it("auto-parses a screenshot handed in via initialFile (share target)", async () => {
+  it("auto-parses a file handed in via initialFiles (share target)", async () => {
     const client = makeClient({
       importScreenshot: vi.fn(async () => ({
         importId: "imp5",
