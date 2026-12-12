@@ -9,7 +9,11 @@ import { useRegisterPageCommands } from "@/components/page-commands";
 import { useApiClient } from "@/lib/api";
 import { Spinner } from "@/components/ui/spinner";
 import { ReconciliationBannerGroup } from "@/components/reconciliation-banner-group";
-import { bannerAnomalies, reconciliationItem, type AnomalyTranslator } from "@/lib/utils";
+import {
+  bannerAnomalies,
+  reconciliationItems as buildReconciliationItems,
+  type AnomalyTranslator,
+} from "@/lib/utils";
 import { useTableSort } from "@/lib/table-sort";
 import { useLongPressSelect } from "@/lib/use-long-press-select";
 import { toast } from "sonner";
@@ -294,8 +298,11 @@ export function TransactionsTable({
 
   const reconciliationItems = useMemo(
     () =>
-      bannerAnomalies(anomalies).map((a) =>
-        reconciliationItem(a, ta as AnomalyTranslator, locale, portfolioId),
+      buildReconciliationItems(
+        bannerAnomalies(anomalies),
+        ta as AnomalyTranslator,
+        locale,
+        portfolioId,
       ),
     [anomalies, ta, locale, portfolioId],
   );

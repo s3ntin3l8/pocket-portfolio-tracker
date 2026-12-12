@@ -4,7 +4,7 @@ import { DismissableAttentionRows } from "@/components/holdings/dismissable-atte
 import { loadScopeAnomalies, type Scope } from "@/lib/server-api";
 import {
   bannerAnomalies,
-  reconciliationItem,
+  reconciliationItems,
   rowAnomalyCounts,
   type AnomalyTranslator,
 } from "@/lib/utils";
@@ -36,13 +36,11 @@ export async function AttentionAnomalyRows({
     getTranslations("Anomalies"),
   ]);
   const { errors, warnings } = rowAnomalyCounts(anomalies ?? []);
-  const standalone = bannerAnomalies(anomalies ?? []).map((a) =>
-    reconciliationItem(
-      a,
-      ta as AnomalyTranslator,
-      locale,
-      scope.kind === "portfolio" ? scope.portfolioId : undefined,
-    ),
+  const standalone = reconciliationItems(
+    bannerAnomalies(anomalies ?? []),
+    ta as AnomalyTranslator,
+    locale,
+    scope.kind === "portfolio" ? scope.portfolioId : undefined,
   );
   const rowTitle =
     errors > 0 && warnings > 0

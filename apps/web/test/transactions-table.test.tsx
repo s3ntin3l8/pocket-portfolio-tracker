@@ -1643,7 +1643,8 @@ describe("TransactionsTable", () => {
       expect(screen.getByText("1 error and 1 warning found in your data")).toBeInTheDocument();
       // All three gaps share ONE bundled banner.
       expect(screen.getAllByText("Broker data doesn't reconcile").length).toBe(1);
-      expect(screen.getAllByText(/reconciliation gap vs\. broker/).length).toBe(3);
+      expect(screen.getAllByText(/reconciliation gap vs\. broker/).length).toBe(2);
+      expect(screen.getAllByText(/off the broker's balance/).length).toBe(1);
       fireEvent.click(screen.getByRole("button", { name: messages.Anomalies.showFlagged }));
       await waitFor(() => expect(screen.getAllByRole("row").slice(1).length).toBe(2));
     });
@@ -2000,7 +2001,7 @@ describe("TransactionsTable", () => {
       // FORMATTING_ERROR).
       expect(
         screen.getByText(
-          "Cash reconciliation gap vs. broker (EUR: reported €100.00, derived €98.00)",
+          "Cash is €2.00 off the broker's balance (EUR: reported €100.00, derived €98.00)",
         ),
       ).toBeInTheDocument();
       // No transaction-scoped anomaly → no "Show flagged" toggle, yet the recon banner shows.

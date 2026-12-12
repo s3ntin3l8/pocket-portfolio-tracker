@@ -277,6 +277,25 @@ describe("AttentionAnomalyRows", () => {
     ).toBeInTheDocument();
   });
 
+  it("renders one row for a cash gap and its drift, and dismisses both together", async () => {
+    const meta = { portfolioId: "p1", currency: "EUR", reported: "5", derived: "3", diff: "2" };
+    loaders.loadNetworthAnomalies.mockResolvedValue([
+      { code: "reconciliation_gap", severity: "warning", meta },
+      {
+        code: "reconciliation_drift",
+        severity: "warning",
+        meta: { ...meta, driftSincePrev: "1" },
+      },
+    ]);
+    render(await rows({ kind: "all" }));
+    expect(screen.getAllByText("reconciliationTitle")).toHaveLength(1);
+    const dismiss = screen.getAllByRole("button", { name: /^dismissForNow: / });
+    expect(dismiss).toHaveLength(1);
+    fireEvent.click(dismiss[0]!);
+    expect(screen.queryByText("reconciliationTitle")).toBeNull();
+    expect(screen.getByRole("button", { name: "Show 1 dismissed item again" })).toBeInTheDocument();
+  });
+
   it("does not offer dismiss on the row-attached anomaly count", async () => {
     loaders.loadNetworthAnomalies.mockResolvedValue([
       { code: "oversell", severity: "error", transactionId: "t1" },
