@@ -36,6 +36,11 @@ export interface ChatTurn {
   streaming?: string;
   /** The model's latest progress note ("what I'm doing"); shown until the answer text starts. */
   progress?: string;
+  /**
+   * True while the last thing to arrive was a whole model message: what follows it comes at
+   * once (the end of the turn, or the next tool call), so there is no wait to indicate.
+   */
+  settled?: boolean;
   /** Tool calls the assistant made while answering (assistant turns only). */
   steps: ToolStep[];
   /** An i18n key under `Assistant.errors` when this turn ended in a failure. */
@@ -163,13 +168,19 @@ export function toRequestMessages(
 export function applyEvent(turn: ChatTurn, event: AssistantEvent): ChatTurn {
   switch (event.type) {
     case "thinking":
-      return { ...turn, progress: event.text };
+      return { ...turn, settled: undefined, progress: event.text };
     case "delta":
-      return { ...turn, progress: undefined, streaming: (turn.streaming ?? "") + event.text };
+      return {
+        ...turn,
+        settled: undefined,
+        progress: undefined,
+        streaming: (turn.streaming ?? "") + event.text,
+      };
     case "message":
       // A turn with tool calls can produce several model messages; keep them as paragraphs.
       return {
         ...turn,
+        settled: true,
         progress: undefined,
         streaming: undefined,
         content: turn.content ? `${turn.content}\n\n${event.text}` : event.text,
@@ -177,11 +188,13 @@ export function applyEvent(turn: ChatTurn, event: AssistantEvent): ChatTurn {
     case "tool_call":
       return {
         ...turn,
+        settled: undefined,
         steps: [...turn.steps, { id: event.id, name: event.name, status: "running" }],
       };
     case "tool_result":
       return {
         ...turn,
+        settled: undefined,
         steps: turn.steps.map((s) =>
           s.id === event.id ? { ...s, status: event.ok ? "done" : "failed" } : s,
         ),
