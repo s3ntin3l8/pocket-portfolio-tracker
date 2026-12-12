@@ -3255,6 +3255,9 @@ describe("auth + portfolios + transactions", () => {
   });
 
   it("uses projected dividends when dividend_events has only past paid rows (Yahoo Finance scenario)", async () => {
+    // Pin "today": the fixtures are Sep/Dec 2025, so the projection (Sep/Dec 2026) must still have
+    // rest-of-year dates ahead of "today"; on the real clock this fails from 2026-12-12 on.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-06-15T00:00:00Z") });
     const { dividendEvents, fxRates } = await import("@portfolio/db");
     const t = await token("msft-yahoo-user");
     const portfolioId = (
