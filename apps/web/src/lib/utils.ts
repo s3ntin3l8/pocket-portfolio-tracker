@@ -246,9 +246,7 @@ export function rowAnomalyCounts(anomalies: Anomaly[]): { errors: number; warnin
 
 /** Broker reconciliation gaps — the only anomalies a bundled banner titles as "reconciliation". */
 export function isReconciliationAnomaly(code: string): boolean {
-  return (
-    code === "reconciliation_gap" || code === "reconciliation_drift" || code === "position_gap"
-  );
+  return RECONCILIATION_CODES.has(code);
 }
 
 /**

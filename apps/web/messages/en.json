@@ -3132,8 +3132,8 @@
       "missing_transfer_basis": "Missing cost basis: transfer-in price is 0 — set the carried cost",
       "zero_price": "Zero price: buy or sell recorded at €0",
       "reconciliation_gap": "Cash is {diff} off the broker's balance ({currency}: reported {reported}, derived {derived})",
-      "reconciliation_drift": "Cash moved {driftSincePrev} away from the broker's balance since the last sync ({currency}: reported {reported}, derived {derived}, {diff} off)",
-      "reconciliation_gap_drift": "Cash is {diff} off the broker's balance, {driftSincePrev} of it new since the last sync ({currency}: reported {reported}, derived {derived})",
+      "reconciliation_drift": "Cash moved {driftSincePrev} since the last sync ({currency}: reported {reported}, derived {derived}, {diff} off)",
+      "reconciliation_gap_drift": "Cash is {diff} off the broker's balance and moved {driftSincePrev} since the last sync ({currency}: reported {reported}, derived {derived})",
       "position_gap": "Position reconciliation gap vs. broker ({instrument}: reported {reported}, derived {derived})",
       "unmapped_broker_events": "{count} Trade Republic event(s) of type {eventType} could not be mapped and are missing from your balances",
       "unknown": "Unknown data issue"
