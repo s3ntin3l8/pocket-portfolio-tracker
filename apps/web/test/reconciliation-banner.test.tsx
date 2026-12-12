@@ -173,7 +173,7 @@ describe("reconciliationItems", () => {
     expect(items).toHaveLength(1);
     expect(items[0]!.title).toBe("Cash doesn't reconcile");
     expect(items[0]!.detail).toBe(
-      "Cash is €2.00 off the broker's balance and moved €1.00 since the last sync (EUR: reported €102.00, derived €100.00)",
+      "Cash is €2.00 off the broker's balance, €1.00 of it new since the last sync (EUR: reported €102.00, derived €100.00)",
     );
     expect(items[0]!.action?.href).toBe("/accounts/depot/p1#connection");
   });
@@ -182,7 +182,9 @@ describe("reconciliationItems", () => {
     const [gap] = reconciliationItems([cash("reconciliation_gap", "EUR")], ta, "en");
     expect(gap!.detail).toContain("Cash is €2.00 off the broker's balance (EUR:");
     const [drift] = reconciliationItems([cash("reconciliation_drift", "EUR")], ta, "en");
-    expect(drift!.detail).toContain("Cash moved €1.00 since the last sync");
+    expect(drift!.detail).toContain(
+      "The cash gap to the broker changed by €1.00 since the last sync",
+    );
     expect(drift!.detail).toContain("€2.00 off");
   });
 
@@ -194,7 +196,7 @@ describe("reconciliationItems", () => {
     );
     expect(items).toHaveLength(2);
     expect(items[0]!.detail).toContain("Cash is €2.00 off");
-    expect(items[1]!.detail).toContain("Cash moved $1.00");
+    expect(items[1]!.detail).toContain("The cash gap to the broker changed by $1.00");
   });
 
   it("gives each broker of one depot its own row", () => {
