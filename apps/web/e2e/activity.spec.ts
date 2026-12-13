@@ -66,16 +66,20 @@ async function layoutProblems(page: Page, rootSelector: string): Promise<string[
       }
     }
     // Phone rows: the amount and a ticker-length symbol show whole. A longer symbol may
-    // truncate (it then carries its full value in `title`), but it stays inside its row.
+    // truncate (it then carries its full value in `title`), but it ends before the amount.
     for (const el of root.querySelectorAll(
       "[data-testid=activity-row] [data-part=symbol], [data-testid=activity-row] [data-part=amount]",
     )) {
       if (!visible(el)) continue;
-      const row = el.closest("[data-testid=activity-row]")!.getBoundingClientRect();
+      const rowEl = el.closest("[data-testid=activity-row]")!;
+      const row = rowEl.getBoundingClientRect();
       const r = el.getBoundingClientRect();
       const he = el as HTMLElement;
       const truncates = el.matches("[data-part=symbol][title]");
-      if ((!truncates && he.scrollWidth > he.clientWidth + 1) || r.right > row.right + 1)
+      const limit = truncates
+        ? rowEl.querySelector("[data-part=amount]")!.getBoundingClientRect().left
+        : row.right;
+      if ((!truncates && he.scrollWidth > he.clientWidth + 1) || r.right > limit + 1)
         problems.push(`row ${name(el)} clipped`);
     }
     // Summary figures never wrap or clip.
