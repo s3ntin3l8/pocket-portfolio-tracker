@@ -71,17 +71,30 @@ export function registerResolveManualRoute(app: FastifyInstance) {
 
       try {
         await app.db.transaction(async (tx) => {
-          // Conditional updates, not the reads above, make a repeated or concurrent call safe.
-          const flipped = await tx
+          // Re-read the import row FOR UPDATE inside the transaction so a concurrent
+          // confirm or resolve-manual serialises here and sees the updated status.
+          const [locked] = await tx
+            .select({ status: screenshotImports.status })
+            .from(screenshotImports)
+            .where(and(eq(screenshotImports.id, imp.id), eq(screenshotImports.userId, userId)))
+            .for("update");
+          if (!locked || locked.status !== "draft") {
+            throw new Conflict(locked?.status === "confirmed" ? "already_confirmed" : "not_draft");
+          }
+          await tx
             .update(screenshotImports)
             .set({ status: "confirmed", portfolioId: row.portfolioId })
-            .where(and(eq(screenshotImports.id, imp.id), eq(screenshotImports.status, "draft")))
-            .returning({ id: screenshotImports.id });
-          if (flipped.length === 0) throw new Conflict("already_confirmed");
+            .where(eq(screenshotImports.id, imp.id));
           const linked = await tx
             .update(transactions)
             .set({ importId: imp.id })
-            .where(and(eq(transactions.id, transactionId), isNull(transactions.importId)))
+            .where(
+              and(
+                eq(transactions.id, transactionId),
+                isNull(transactions.importId),
+                eq(transactions.status, "normal"),
+              ),
+            )
             .returning({ id: transactions.id });
           if (linked.length === 0) throw new Conflict("transaction_not_linkable");
         });
