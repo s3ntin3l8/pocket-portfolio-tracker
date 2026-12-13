@@ -1,6 +1,6 @@
 import { ChevronLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { ScopeLink } from "@/components/scope-link";
+import { BackTargetLink } from "@/components/back-target";
 import { cn } from "@/lib/utils";
 
 /**
@@ -16,7 +16,10 @@ export function BackIcon() {
   return <ChevronLeft className="size-[18px]" strokeWidth={2} aria-hidden />;
 }
 
-/** A scope-preserving link back to `href`, at every width. */
+/**
+ * A scope-preserving link back to `href`, at every width. It registers with the app shell, whose
+ * top bar carries a stand-in while this one is scrolled out of view (`back-target.tsx`).
+ */
 export function BackLink({
   href,
   label,
@@ -29,12 +32,12 @@ export function BackLink({
 }) {
   const tA = useTranslations("A11y");
   return (
-    <ScopeLink
+    <BackTargetLink
       href={href}
-      aria-label={label ?? tA("back")}
+      label={label ?? tA("back")}
       className={cn(BACK_BUTTON_CLASS, className)}
     >
       <BackIcon />
-    </ScopeLink>
+    </BackTargetLink>
   );
 }
