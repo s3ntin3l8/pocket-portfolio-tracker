@@ -1331,6 +1331,20 @@ describe("trades, instruments and the other new tools", () => {
     expect(out.anomalies).toHaveLength(50);
   });
 
+  it("get_anomalies keeps reporting a dismissed gap: dismissal only hides it in the web", async () => {
+    const tools = createTools({
+      getNetworthAnomalies: async () => ({
+        anomalies: [
+          { code: "reconciliation_gap", severity: "warning", scope: "portfolio", dismissed: true },
+        ],
+      }),
+    } as unknown as ApiClient);
+    const t = tools.find((x) => x.name === "get_anomalies")!;
+    const out = (await t.handler({})) as { count: number; anomalies: unknown[] };
+    expect(out.count).toBe(1);
+    expect(out.anomalies).toEqual([expect.objectContaining({ dismissed: true })]);
+  });
+
   it("list_imports says when the unmapped event types could not be read", async () => {
     const failing = createTools({
       listImports: async () => [],

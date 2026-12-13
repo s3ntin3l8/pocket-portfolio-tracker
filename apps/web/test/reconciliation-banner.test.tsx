@@ -1,8 +1,21 @@
 import { ReconciliationBannerGroup } from "../src/components/reconciliation-banner-group";
-import { describe, it, expect, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
 
+const api = vi.hoisted(() => ({
+  dismissPortfolioAnomalies: vi.fn(),
+  undismissPortfolioAnomalies: vi.fn(),
+  refresh: vi.fn(),
+  failed: vi.fn(),
+  done: vi.fn(),
+}));
+vi.mock("@/lib/api", () => ({ useApiClient: () => api }));
+vi.mock("@/components/ui/save-toast", () => ({
+  useSaveToast: () => ({ failed: api.failed, done: api.done }),
+}));
 vi.mock("@/i18n/navigation", () => ({
+  useRouter: () => ({ refresh: api.refresh }),
   Link: ({
     href,
     children,
@@ -18,6 +31,7 @@ vi.mock("@/i18n/navigation", () => ({
   ),
 }));
 
+import { ApiError } from "@portfolio/api-client";
 import messages from "../messages/en.json";
 import { ReconciliationBanner } from "../src/components/transactions/activity-banners";
 import {
@@ -26,6 +40,23 @@ import {
   reconciliationItems,
   type AnomalyTranslator,
 } from "../src/lib/utils";
+
+const render = (node: React.ReactNode) =>
+  rtlRender(node, {
+    wrapper: ({ children }) => (
+      <NextIntlClientProvider locale="en" messages={messages}>
+        {children}
+      </NextIntlClientProvider>
+    ),
+  });
+
+beforeEach(() => {
+  api.dismissPortfolioAnomalies.mockReset().mockResolvedValue(undefined);
+  api.undismissPortfolioAnomalies.mockReset().mockResolvedValue(undefined);
+  api.refresh.mockReset();
+  api.failed.mockReset();
+  api.done.mockReset();
+});
 
 // Minimal ICU-ish translator over the real EN messages: enough for `{name}` interpolation.
 const ta: AnomalyTranslator = (key, values) => {
@@ -285,20 +316,75 @@ describe("ReconciliationBanner dismiss", () => {
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 
-  it("hides every bundled gap at once", () => {
-    const item = (key: string) => ({
-      key,
-      code: "position_gap",
-      title: "Position doesn't reconcile",
-      detail: `detail ${key}`,
-      tag: "Portfolio",
-      dismissLabel: "Hide for now",
-    });
-    const { container } = render(
-      <ReconciliationBannerGroup groupTitle="Group" items={[item("a"), item("b")]} />,
+  const gap = (key: string, portfolioId: string, dismissed = false) => ({
+    key,
+    code: "position_gap",
+    title: "Position doesn't reconcile",
+    detail: `detail ${key}`,
+    tag: "Portfolio",
+    dismissLabel: "Hide",
+    refs: [{ portfolioId, code: "position_gap" as const, fingerprint: `fp-${key}` }],
+    dismissed,
+  });
+  const group = (...items: ReturnType<typeof gap>[]) => (
+    <ReconciliationBannerGroup groupTitle="Group" items={items} />
+  );
+
+  it("stores the dismissal of every bundled gap on its own portfolio", async () => {
+    render(group(gap("a", "p1"), gap("b", "p2")));
+    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+    expect(screen.queryByText("detail a")).toBeNull();
+    expect(screen.getByRole("button", { name: "2 dismissed · Show again" })).toBeInTheDocument();
+    await waitFor(() => expect(api.refresh).toHaveBeenCalled());
+    expect(api.dismissPortfolioAnomalies.mock.calls).toEqual([
+      ["p1", [{ code: "position_gap", fingerprint: "fp-a" }]],
+      ["p2", [{ code: "position_gap", fingerprint: "fp-b" }]],
+    ]);
+    expect(api.failed).not.toHaveBeenCalled();
+  });
+
+  it("rolls back and reports a failed dismissal, with a retry", async () => {
+    api.dismissPortfolioAnomalies.mockRejectedValueOnce(new Error("offline"));
+    render(group(gap("a", "p1")));
+    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+    expect(await screen.findByText("detail a")).toBeInTheDocument();
+    expect(api.failed).toHaveBeenCalledOnce();
+    api.failed.mock.calls[0]![0]();
+    await waitFor(() => expect(screen.queryByText("detail a")).toBeNull());
+    expect(api.dismissPortfolioAnomalies).toHaveBeenCalledTimes(2);
+  });
+
+  it("says the gap changed, without a retry, when the figure moved", async () => {
+    api.dismissPortfolioAnomalies.mockRejectedValueOnce(new ApiError(409, "anomaly_changed"));
+    render(<ReconciliationBannerGroup items={[gap("a", "p1")]} groupTitle="Gaps" />);
+    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+
+    await waitFor(() =>
+      expect(api.done).toHaveBeenCalledWith("The gap changed, so it is shown again"),
     );
-    fireEvent.click(screen.getByRole("button", { name: "Hide for now" }));
-    expect(container).toBeEmptyDOMElement();
+    expect(api.failed).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Hide" })).toBeInTheDocument();
+  });
+
+  it("shows a stored dismissal as a count, and restores it", async () => {
+    render(group(gap("a", "p1", true)));
+    expect(screen.queryByText("detail a")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "1 dismissed · Show again" }));
+    expect(screen.getByText("detail a")).toBeInTheDocument();
+    await waitFor(() => expect(api.refresh).toHaveBeenCalled());
+    expect(api.undismissPortfolioAnomalies).toHaveBeenCalledWith("p1", [
+      { code: "position_gap", fingerprint: "fp-a" },
+    ]);
+  });
+
+  it("follows the server again once it has confirmed the choice", async () => {
+    const { rerender } = render(group(gap("a", "p1")));
+    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+    await waitFor(() => expect(api.refresh).toHaveBeenCalled());
+    rerender(group(gap("a", "p1", true)));
+    // Restored on another device.
+    rerender(group(gap("a", "p1")));
+    expect(screen.getByText("detail a")).toBeInTheDocument();
   });
 });
 
@@ -319,6 +405,8 @@ describe("ReconciliationBannerGroup", () => {
     detail: `detail ${key}`,
     tag: "Portfolio",
     dismissLabel: "Hide",
+    refs: [],
+    dismissed: false,
   });
 
   it("keeps a lone gap's own title and bundles several reconciliation gaps under the group title", () => {

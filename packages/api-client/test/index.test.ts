@@ -679,6 +679,21 @@ describe("createApiClient request methods", () => {
       url: "/networth/anomalies",
     },
     {
+      name: "dismissPortfolioAnomalies",
+      call: (c) => c.dismissPortfolioAnomalies("p1", [{ code: "position_gap", fingerprint: "fp" }]),
+      method: "POST",
+      url: "/portfolios/p1/anomalies/dismiss",
+      body: { items: [{ code: "position_gap", fingerprint: "fp" }] },
+    },
+    {
+      name: "undismissPortfolioAnomalies",
+      call: (c) =>
+        c.undismissPortfolioAnomalies("p1", [{ code: "position_gap", fingerprint: "fp" }]),
+      method: "DELETE",
+      url: "/portfolios/p1/anomalies/dismiss",
+      body: { items: [{ code: "position_gap", fingerprint: "fp" }] },
+    },
+    {
       name: "changeLocalPassword",
       call: (c) => c.changeLocalPassword({ currentPassword: "old-pw", newPassword: "new-pw" }), // pragma: allowlist secret
       method: "POST",

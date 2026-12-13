@@ -37,6 +37,32 @@ export const dismissedAnomalies = pgTable(
   ],
 ).enableRLS();
 
+// Portfolio-level anomalies (broker reconciliation gaps) point at no transaction, so they are
+// dismissed by what was dismissed: `fingerprint` carries the figure, and a changed figure no
+// longer matches (see services/api/src/services/anomaly-dismissal.ts).
+export const dismissedPortfolioAnomalies = pgTable(
+  "dismissed_portfolio_anomalies",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    portfolioId: uuid("portfolio_id")
+      .notNull()
+      .references(() => portfolios.id, { onDelete: "cascade" }),
+    code: text("code").notNull(),
+    fingerprint: text("fingerprint").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("dismissed_portfolio_anomalies_pf_code_fp_idx").on(
+      t.portfolioId,
+      t.code,
+      t.fingerprint,
+    ),
+  ],
+).enableRLS();
+
 export const corporateActions = pgTable(
   "corporate_actions",
   {

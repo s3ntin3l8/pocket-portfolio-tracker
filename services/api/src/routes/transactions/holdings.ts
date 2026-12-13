@@ -17,11 +17,13 @@ import {
 } from "@portfolio/core";
 
 import type { PortfolioParams } from "./shared.js";
+import { markDismissed } from "../../services/anomaly-dismissal.js";
 import {
   corporateActionsFor,
   loadValuation,
   loadDrift,
   computePortfolioAnomalies,
+  loadPortfolioDismissals,
   buildGainSummary,
   resolveCostBasisMode,
 } from "./shared.js";
@@ -33,7 +35,7 @@ export function registerHoldingsRoutes(app: FastifyInstance) {
     async (request) => {
       const { portfolioId } = request.params;
       const portfolio = request.portfolio;
-      const [rows, trConn, ibkrConn, dismissed] = await Promise.all([
+      const [rows, trConn, ibkrConn, dismissed, dismissedPortfolio] = await Promise.all([
         app.db.select().from(transactions).where(eq(transactions.portfolioId, portfolioId)),
         app.db
           .select({ lastReconciliation: trConnections.lastReconciliation })
@@ -56,6 +58,7 @@ export function registerHoldingsRoutes(app: FastifyInstance) {
           })
           .from(dismissedAnomalies)
           .where(eq(dismissedAnomalies.portfolioId, portfolioId)),
+        loadPortfolioDismissals(app, portfolioId),
       ]);
       const coreTxns: CoreTransaction[] = toCoreTxns(rows);
       const cas = await corporateActionsFor(
@@ -92,7 +95,7 @@ export function registerHoldingsRoutes(app: FastifyInstance) {
         holdingCount: holdings.length,
         anomalyCount: filtered.length,
       };
-      return { holdings, anomalies: filtered };
+      return { holdings, anomalies: markDismissed(filtered, dismissedPortfolio) };
     },
   );
 

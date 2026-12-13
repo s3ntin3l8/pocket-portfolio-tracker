@@ -1681,6 +1681,13 @@ describe("loadAnomalyBadge", () => {
     expect(await api.loadAnomalyBadge()).toEqual({ count: 3 });
   });
 
+  it("leaves dismissed anomalies out of the count", async () => {
+    h.client.getNetworthAnomalies = async () => ({
+      anomalies: [{ severity: "warning" }, { severity: "warning", dismissed: true }],
+    });
+    expect(await api.loadAnomalyBadge()).toEqual({ count: 1 });
+  });
+
   it("uses the selected portfolio's anomalies when one is selected", async () => {
     h.cookies = { pf: "p2" };
     const getAnomalies = vi.fn(async () => ({ anomalies: [{ severity: "warning" }] }));

@@ -1539,6 +1539,16 @@ export interface Anomaly {
   transactionId?: string;
   instrumentId?: string;
   meta?: Record<string, unknown>;
+  /** Portfolio-level gaps only: what a dismissal is recorded against. Echo it back as is. */
+  fingerprint?: string;
+  /** The user dismissed this exact figure: a display preference, the anomaly still holds. */
+  dismissed?: boolean;
+}
+
+/** One dismissable portfolio-level anomaly, as the list reported it. */
+export interface PortfolioAnomalyRef {
+  code: AnomalyCode;
+  fingerprint: string;
 }
 
 export interface HoldingsResult {
@@ -3997,6 +4007,12 @@ export function createApiClient(config: ApiClientConfig) {
         transactionId,
         code,
       }),
+    /** Dismiss portfolio-level anomalies until their figure changes (409 if it already has). */
+    dismissPortfolioAnomalies: (portfolioId: string, items: PortfolioAnomalyRef[]) =>
+      request<void>("POST", `/portfolios/${portfolioId}/anomalies/dismiss`, { items }),
+    /** Show dismissed portfolio-level anomalies again. */
+    undismissPortfolioAnomalies: (portfolioId: string, items: PortfolioAnomalyRef[]) =>
+      request<void>("DELETE", `/portfolios/${portfolioId}/anomalies/dismiss`, { items }),
     getSummary: (
       portfolioId: string,
       costBasis?: "purchase_price" | "total_paid",

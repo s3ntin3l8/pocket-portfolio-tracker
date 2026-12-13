@@ -224,6 +224,13 @@ time, so booking a true-up actually clears the reconciliation gap instead of onl
 the holdings-cash number on a different screen. Results surface in the portfolio's Connect
 dialog.
 
+A cash or position gap (and a drift) can be dismissed on Holdings and Activity. That is a
+display preference stored per portfolio against the figure (`dismissed_portfolio_anomalies`,
+fingerprint built in `services/api/src/services/anomaly-dismissal.ts`): it stays hidden on
+every device until the figure changes, and "Show again" undoes it. The anomaly lists only flag
+it (`dismissed: true`), so the assistant's `get_anomalies` and the integrity checks still
+report it.
+
 ## Documents
 
 Two independent, best-effort document paths, both non-fatal on failure:

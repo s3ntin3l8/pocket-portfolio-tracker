@@ -1,6 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
-import type { Anomaly } from "@portfolio/api-client";
+import type { Anomaly, PortfolioAnomalyRef } from "@portfolio/api-client";
 
 /**
  * Named type/radius steps from `globals.css` `@theme` — twMerge must know them, otherwise
@@ -404,6 +404,10 @@ export interface ReconciliationItem {
   detail: string;
   tag: string;
   dismissLabel: string;
+  /** What a dismissal of this row records: the gap, plus a drift folded into it. */
+  refs: (PortfolioAnomalyRef & { portfolioId: string })[];
+  /** The user dismissed this figure earlier. */
+  dismissed: boolean;
   /** Where to go to look at / fix the gap — omitted when the target isn't known. */
   action?: { href: string; label: string };
 }
@@ -416,15 +420,15 @@ export interface ReconciliationItem {
  * covers single-portfolio callers for anomalies without a `portfolioId` in their meta.
  */
 export function reconciliationItem(
-  a: { code: string; meta?: Record<string, unknown> | null },
+  a: BannerAnomaly,
   ta: AnomalyTranslator,
   locale: string,
   fallbackPortfolioId?: string,
   /** The same subject's `reconciliation_drift`, folded into this gap's row. */
-  drift?: { meta?: Record<string, unknown> | null },
+  drift?: BannerAnomaly,
 ): ReconciliationItem {
   const merged = a.code === "reconciliation_gap" && drift != null;
-  return buildReconciliationItem(
+  const item = buildReconciliationItem(
     merged
       ? {
           code: "reconciliation_gap_drift",
@@ -435,32 +439,50 @@ export function reconciliationItem(
     locale,
     fallbackPortfolioId,
   );
+  const refs = (merged ? [a, drift] : [a]).flatMap((x) => {
+    const portfolioId =
+      typeof x.meta?.portfolioId === "string" ? x.meta.portfolioId : fallbackPortfolioId;
+    return x.fingerprint && portfolioId
+      ? [{ portfolioId, code: x.code as Anomaly["code"], fingerprint: x.fingerprint }]
+      : [];
+  });
+  return { ...item, refs, dismissed: a.dismissed === true };
+}
+
+/** The parts of an anomaly a banner row is built from. */
+export interface BannerAnomaly {
+  code: string;
+  meta?: Record<string, unknown> | null;
+  fingerprint?: string;
+  dismissed?: boolean;
 }
 
 /**
  * The standalone reconciliation rows for a list of banner anomalies, one per (portfolio, broker,
  * currency) for cash: a `reconciliation_gap` and a `reconciliation_drift` of the same subject
  * are two facts about one balance and read as one warning. A drift without a gap, or a gap
- * without a drift, keeps its own wording. The anomalies themselves are untouched.
+ * without a drift, keeps its own wording. A dismissed and a shown anomaly are never folded
+ * together. The anomalies themselves are untouched.
  */
 export function reconciliationItems(
-  anomalies: { code: string; meta?: Record<string, unknown> | null }[],
+  anomalies: BannerAnomaly[],
   ta: AnomalyTranslator,
   locale: string,
   fallbackPortfolioId?: string,
 ): ReconciliationItem[] {
-  const subject = (a: { meta?: Record<string, unknown> | null }) => {
+  const subject = (a: BannerAnomaly) => {
     const m = a.meta ?? {};
     return [
       typeof m.portfolioId === "string" ? m.portfolioId : (fallbackPortfolioId ?? ""),
       typeof m.broker === "string" ? m.broker : "",
       String(m.currency ?? ""),
+      a.dismissed ? "dismissed" : "",
     ].join(":");
   };
   const gapSubjects = new Set(
     anomalies.filter((a) => a.code === "reconciliation_gap").map(subject),
   );
-  const driftBySubject = new Map<string, { meta?: Record<string, unknown> | null }>();
+  const driftBySubject = new Map<string, BannerAnomaly>();
   for (const a of anomalies) {
     if (a.code === "reconciliation_drift" && gapSubjects.has(subject(a))) {
       driftBySubject.set(subject(a), a);
@@ -481,7 +503,7 @@ function buildReconciliationItem(
   ta: AnomalyTranslator,
   locale: string,
   fallbackPortfolioId?: string,
-): ReconciliationItem {
+): Omit<ReconciliationItem, "refs" | "dismissed"> {
   const meta = a.meta ?? {};
   const isPosition = a.code === "position_gap";
   const portfolioId = typeof meta.portfolioId === "string" ? meta.portfolioId : fallbackPortfolioId;
@@ -504,10 +526,8 @@ function buildReconciliationItem(
     title: ta(isPosition ? "reconciliationPositionTitle" : "reconciliationTitle"),
     detail: anomalyLabel(a, ta, locale),
     tag: ta("portfolioTag"),
-    // A portfolio-scoped anomaly points at no transaction, so the server-side dismissal
-    // table (keyed by transaction) cannot record it — the dismissal is session-scoped and
-    // the banner returns on the next navigation. The label says so.
-    dismissLabel: ta("dismissForNow"),
+    // The dismissal is stored against the figure, so the row returns when the gap changes.
+    dismissLabel: ta("dismissUntilChange"),
     action,
   };
 }

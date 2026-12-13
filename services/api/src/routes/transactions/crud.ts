@@ -1,7 +1,12 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
-import { and, eq, inArray, lte } from "drizzle-orm";
-import { transactions, trResolvedEvents, dismissedAnomalies } from "@portfolio/db";
+import { and, eq, inArray, lte, or } from "drizzle-orm";
+import {
+  transactions,
+  trResolvedEvents,
+  dismissedAnomalies,
+  dismissedPortfolioAnomalies,
+} from "@portfolio/db";
 import { transactionInputSchema } from "@portfolio/schema";
 import { toDateKey } from "@portfolio/core";
 import { enqueueRecompute } from "../../services/scheduler.js";
@@ -16,7 +21,7 @@ import {
   validateLoanLink,
 } from "../../services/loan-actions.js";
 import type { PortfolioParams } from "./shared.js";
-import { bulkDeleteSchema } from "./shared.js";
+import { bulkDeleteSchema, computePortfolioAnomalies } from "./shared.js";
 
 /** Run a loan-linking write; an invalid link is the caller's input, not a 500. */
 async function withLoanErrors<T>(reply: FastifyReply, fn: () => Promise<T>) {
@@ -307,17 +312,45 @@ export function registerCrudRoutes(app: FastifyInstance) {
     },
   );
 
-  const dismissAnomalySchema = z.object({
+  // Two shapes on one route: a transaction-scoped anomaly is named by its transaction, a
+  // portfolio-level one by the fingerprint the anomaly list reported for it (an array, because
+  // one row in the UI can stand for a gap and its drift).
+  const dismissTransactionSchema = z.object({
     transactionId: z.guid(),
     code: z.string().min(1),
   });
+  const dismissPortfolioSchema = z.object({
+    items: z
+      .array(z.object({ code: z.string().min(1), fingerprint: z.string().min(1).max(500) }))
+      .min(1)
+      .max(100),
+  });
+  const dismissAnomalySchema = z.union([dismissTransactionSchema, dismissPortfolioSchema]);
   app.post<{ Params: PortfolioParams }>(
     "/portfolios/:portfolioId/anomalies/dismiss",
     { preHandler: [app.authenticate, app.requirePortfolio] },
     async (request, reply) => {
       const id = request.userId;
       const { portfolioId } = request.params;
-      const { transactionId, code } = dismissAnomalySchema.parse(request.body);
+      const body = dismissAnomalySchema.parse(request.body);
+      if ("items" in body) {
+        // Only what is currently reported can be dismissed: if a sync moved the figure since
+        // the caller read it, they haven't seen the new one.
+        const current = await computePortfolioAnomalies(app, request.portfolio);
+        const stale = body.items.some(
+          (item) =>
+            !current.some((a) => a.code === item.code && a.fingerprint === item.fingerprint),
+        );
+        if (stale) {
+          return reply.code(409).send({ error: "anomaly_changed" });
+        }
+        await app.db
+          .insert(dismissedPortfolioAnomalies)
+          .values(body.items.map((item) => ({ userId: id, portfolioId, ...item })))
+          .onConflictDoNothing();
+        return reply.code(204).send();
+      }
+      const { transactionId, code } = body;
       const [tx] = await app.db
         .select({ id: transactions.id })
         .from(transactions)
@@ -338,14 +371,32 @@ export function registerCrudRoutes(app: FastifyInstance) {
     { preHandler: [app.authenticate, app.requirePortfolio] },
     async (request, reply) => {
       const { portfolioId } = request.params;
-      const { transactionId, code } = dismissAnomalySchema.parse(request.body);
+      const body = dismissAnomalySchema.parse(request.body);
+      if ("items" in body) {
+        await app.db
+          .delete(dismissedPortfolioAnomalies)
+          .where(
+            and(
+              eq(dismissedPortfolioAnomalies.portfolioId, portfolioId),
+              or(
+                ...body.items.map((item) =>
+                  and(
+                    eq(dismissedPortfolioAnomalies.code, item.code),
+                    eq(dismissedPortfolioAnomalies.fingerprint, item.fingerprint),
+                  ),
+                ),
+              ),
+            ),
+          );
+        return reply.code(204).send();
+      }
       await app.db
         .delete(dismissedAnomalies)
         .where(
           and(
             eq(dismissedAnomalies.portfolioId, portfolioId),
-            eq(dismissedAnomalies.transactionId, transactionId),
-            eq(dismissedAnomalies.code, code),
+            eq(dismissedAnomalies.transactionId, body.transactionId),
+            eq(dismissedAnomalies.code, body.code),
           ),
         );
       return reply.code(204).send();
