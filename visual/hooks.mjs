@@ -414,8 +414,9 @@ export async function maskDemoValues({ tries = 240, intervalMs = 250 } = {}) {
     MASKS.reduce((acc, m) => (m.has.test(acc) ? acc.replace(m.all, m.to) : acc), v);
   const changes = (v) => Boolean(v) && mask(v) !== v;
   // The DOM nodes of the committed tree. Next hydrates the whole document, so the root is on it.
+  const rootKey = () => Object.keys(document).find((k) => k.startsWith("__reactContainer$"));
   const committed = () => {
-    const key = Object.keys(document).find((k) => k.startsWith("__reactContainer$"));
+    const key = rootKey();
     const nodes = new Set();
     const stack = [key && document[key].stateNode.current];
     while (stack.length) {
@@ -427,15 +428,17 @@ export async function maskDemoValues({ tries = 240, intervalMs = 250 } = {}) {
     return nodes;
   };
   // A lone string child has no fiber of its own: it is compared as its element hydrates.
-  const allHydrated = (found) => {
-    if (!found.length) return true;
+  const unhydrated = (found) => {
+    if (!found.length) return undefined;
     const nodes = committed();
-    return found.every(
+    return found.find(
       ({ node }) =>
-        nodes.has(node) ||
-        (node.nodeType === Node.TEXT_NODE &&
+        !nodes.has(node) &&
+        !(
+          node.nodeType === Node.TEXT_NODE &&
           node.parentNode.childNodes.length === 1 &&
-          nodes.has(node.parentNode)),
+          nodes.has(node.parentNode)
+        ),
     );
   };
   // Text nodes, and the attributes a screenshot or the accessibility tree can show.
@@ -455,8 +458,14 @@ export async function maskDemoValues({ tries = 240, intervalMs = 250 } = {}) {
     return found;
   };
   let found = find();
-  for (let i = 0; !allHydrated(found); i++) {
-    if (i >= tries) throw new Error("a per-start demo value sits in a part that never hydrated");
+  for (let i = 0, pending; (pending = unhydrated(found)); i++) {
+    // One line: visual-kit keeps only the first. It names the element, never the value.
+    if (i >= tries) {
+      const el = pending.attrs ? pending.node : pending.node.parentElement;
+      const where = `<${el.tagName.toLowerCase()} class="${el.getAttribute("class") ?? ""}">`;
+      const why = rootKey() ? "never hydrated" : "has no React root on `document`";
+      throw new Error(`a per-start demo value in ${where} ${why}`);
+    }
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
     found = find();
   }
@@ -469,7 +478,7 @@ export async function maskDemoValues({ tries = 240, intervalMs = 250 } = {}) {
   }
   // Fail loudly rather than let an unmasked value make the shots non-deterministic.
   const text = document.body.innerText ?? document.body.textContent;
-  if (MASKS.some((m) => m.left.test(text)))
+  if (find().length || MASKS.some((m) => m.left.test(text)))
     throw new Error("a per-start demo value is still visible after masking");
 }
 

@@ -52,12 +52,27 @@ describe("maskDemoValues", () => {
   it("does not count a fiber key from a render that is not committed yet", async () => {
     document.body.innerHTML = "<span>pt_abc123</span>";
     document.querySelector("span").__reactFiber$test = {};
+    hydrate();
     await expect(run({ tries: 3 })).rejects.toThrow("never hydrated");
+  });
+
+  it("holds attributes back until their element is hydrated, and names it", async () => {
+    document.body.innerHTML = '<button class="copy" title="pt_abc123">Copy</button>';
+    const button = document.querySelector("button");
+    hydrate();
+    await expect(run({ tries: 3 })).rejects.toThrow('<button class="copy"> never hydrated');
+    expect(button.getAttribute("title")).toBe("pt_abc123");
+  });
+
+  it("fails when a value is still visible after masking", async () => {
+    // Split over two text nodes, so neither matches on its own.
+    document.body.innerHTML = "<p>pt_ab<!-- -->cdefg</p>";
+    await expect(run()).rejects.toThrow("still visible");
   });
 
   it("fails instead of rewriting a value that never hydrates", async () => {
     document.body.innerHTML = "<span>pt_abc123</span>";
-    await expect(run({ tries: 3 })).rejects.toThrow("never hydrated");
+    await expect(run({ tries: 3 })).rejects.toThrow("no React root");
     expect(document.body.textContent).toBe("pt_abc123");
   });
 
