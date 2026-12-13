@@ -161,18 +161,18 @@ export function AttentionStrip({
               aria-hidden
             />
           </summary>
-          <div className="grid gap-2 pb-3 pl-7">
+          <div className="grid grid-cols-1 gap-2 pb-3 pl-7">
             <p className="text-body-sm text-muted-foreground">{tu("ownerDescription")}</p>
-            <ul className="grid gap-1.5 text-body-sm">
+            <ul className="grid grid-cols-1 gap-1.5 text-body-sm">
               {u.types.map((x) => (
-                <li key={`${x.code}:${x.eventType ?? x.message}`}>
+                <li key={`${x.code}:${x.eventType ?? x.message}`} className="break-words">
                   <span className="font-mono font-medium">{x.eventType ?? tu("unparseable")}</span>{" "}
                   <span className="text-muted-foreground">× {x.count}</span>
                   <details className="mt-0.5">
                     <summary className="min-h-hit cursor-pointer py-2 text-muted-foreground hover:text-foreground">
                       {tu("debug")}
                     </summary>
-                    <pre className="overflow-x-auto rounded-tile bg-muted p-2 text-body-sm">
+                    <pre className="whitespace-pre-wrap break-words rounded-tile bg-muted p-2 font-mono text-body-sm">
                       {JSON.stringify(
                         {
                           code: x.code,
@@ -235,7 +235,7 @@ export function AttentionStrip({
   return (
     <BentoBox title={t("attentionTitle")}>
       {/* Two columns of items from 1200px, one below. */}
-      <ul className="-mt-px grid gap-x-8 desk:grid-cols-2">{items}</ul>
+      <ul className="-mt-px grid grid-cols-1 gap-x-8 desk:grid-cols-2">{items}</ul>
     </BentoBox>
   );
 }

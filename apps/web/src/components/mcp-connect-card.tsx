@@ -66,7 +66,8 @@ function Snippet({ label, text }: { label: string; text: string }) {
 export function McpConnectCard() {
   const t = useTranslations("Settings");
   return (
-    <div className="space-y-4">
+    // min-w-0: the dialog body is a grid, and the snippets' long lines scroll inside their block.
+    <div className="min-w-0 space-y-4">
       <p className="text-body-sm text-muted-foreground">{t("mcpHint")}</p>
       <Snippet label={t("mcpClaudeCode")} text={CLAUDE_CODE} />
       <Snippet label={t("mcpClaudeDesktop")} text={CLAUDE_DESKTOP} />

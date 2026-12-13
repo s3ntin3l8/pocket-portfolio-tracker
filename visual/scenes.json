@@ -889,6 +889,38 @@
       "tags": ["check", "audit"]
     },
     {
+      "name": "admin-debug-details",
+      "path": "/en/admin",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "text=1 unmapped Trade Republic event type"
+        },
+        {
+          "click": "text=Debug details"
+        },
+        {
+          "waitFor": "pre"
+        }
+      ]
+    },
+    {
+      "name": "admin-debug-details-id",
+      "path": "/id/admin",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "text=1 jenis transaksi Trade Republic belum terpetakan"
+        },
+        {
+          "click": "text=Detail debug"
+        },
+        {
+          "waitFor": "pre"
+        }
+      ]
+    },
+    {
       "name": "admin-jobs-all",
       "path": "/en/admin",
       "tags": ["check", "audit"],
