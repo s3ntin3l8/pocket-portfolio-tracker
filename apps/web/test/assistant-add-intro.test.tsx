@@ -359,6 +359,75 @@ describe("the draft card", () => {
   });
 });
 
+/** The answer's text blocks and cards as they stand in the log, top to bottom. */
+function answerOrder() {
+  const log = screen.getByRole("log");
+  return Array.from(log.querySelectorAll('[role="group"], p')).flatMap((el) => {
+    if (el.getAttribute("aria-label") === A.draftCard.label) return ["card"];
+    const text = el.textContent!;
+    return ["Before.", "After.", A.stopped].includes(text) ? [text] : [];
+  });
+}
+
+describe("the order of an answer's text and draft cards", () => {
+  const result: AssistantEvent = {
+    type: "tool_result",
+    id: "t1",
+    name: "propose_transactions",
+    ok: true,
+    draft: DRAFT,
+  };
+
+  it("keeps a card that arrived first above the answer text", async () => {
+    script = [result, { type: "message", text: "After." }, { type: "done", rounds: 2 }];
+    await sendDraftQuestion();
+    await screen.findByText("After.");
+    expect(answerOrder()).toEqual(["card", "After."]);
+  });
+
+  it("shows text, card, text in that order and sends the joined text with the next question", async () => {
+    script = [
+      { type: "message", text: "Before." },
+      result,
+      { type: "delta", text: "After." },
+      { type: "message", text: "After." },
+      { type: "done", rounds: 2 },
+    ];
+    await sendDraftQuestion();
+    await screen.findByText("After.");
+    expect(answerOrder()).toEqual(["Before.", "card", "After."]);
+
+    fireEvent.change(screen.getByLabelText(A.inputLabel), { target: { value: "Thanks" } });
+    fireEvent.click(await screen.findByRole("button", { name: A.send }));
+    await waitFor(() => expect(client.streamAssistantChat).toHaveBeenCalledTimes(2));
+    const [body] = client.streamAssistantChat.mock.calls[1] as unknown as [{ messages: unknown }];
+    expect(body.messages).toEqual([
+      { role: "user", content: `${STARTER}bought 10 VWCE` },
+      { role: "assistant", content: "Before.\n\nAfter." },
+      { role: "user", content: "Thanks" },
+    ]);
+  });
+
+  it("says Stopped below a card that was already there", async () => {
+    client.streamAssistantChat.mockImplementationOnce(((
+      _body: unknown,
+      opts: { signal: AbortSignal },
+    ) =>
+      (async function* (): AsyncGenerator<AssistantEvent> {
+        yield result;
+        await new Promise((_resolve, reject) =>
+          opts.signal.addEventListener("abort", () =>
+            reject(new DOMException("aborted", "AbortError")),
+          ),
+        );
+      })()) as never);
+    await sendDraftQuestion();
+    fireEvent.click(screen.getByRole("button", { name: A.stop }));
+    await screen.findByText(A.stopped);
+    expect(answerOrder()).toEqual(["card", A.stopped]);
+  });
+});
+
 describe("draft cards on a reopened chat", () => {
   it("replays each import's current status, with no buttons once it is not a draft", async () => {
     status = { ...status, saveHistory: true };
@@ -381,6 +450,11 @@ describe("draft cards on a reopened chat", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^A draft.*, Open$/ }));
     await screen.findByText("Saved them.");
     const cards = screen.getAllByRole("group", { name: A.draftCard.label });
+    // Nothing stored says what arrived first: the text, then the cards.
+    expect(
+      screen.getByText("Saved them.").compareDocumentPosition(cards[0]!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(cards.map((c) => c.textContent)).toEqual([
       expect.stringContaining(A.draftCard.added),
       expect.stringContaining(A.draftCard.discarded),

@@ -341,8 +341,10 @@ hint as usual, and "Rather fill in a form? **Add by hand**", which opens the "+"
 gone once a message is sent, on New chat, when a saved chat is opened and when the panel closes.
 
 **The draft card.** Every [draft summary](#draft-card) a turn produced (live from `tool_result.draft`, or replayed from
-a saved chat's `drafts`) renders as a card under that answer, one per import (a repeat proposal of the same import
-updates its card):
+a saved chat's `drafts`) renders as a card with that answer, one per import (a repeat proposal of the same import
+updates its card). A live answer shows its text and cards in the order they arrived, so nothing on screen moves down
+when more arrives (the card usually sits above the written answer); a saved chat stores no order and shows the text
+first, then the cards:
 
 - header "Draft · N transactions" and where it stands: _not added yet_, _Added_, _Discarded_ or _No longer available_;
 - while it is a draft: one transaction drawn in full (type · symbol, name, the stated total, quantity × price + fees,

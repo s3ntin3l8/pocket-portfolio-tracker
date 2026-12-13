@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@portfolio/api-client";
+import { ApiError, type AssistantDraftSummary } from "@portfolio/api-client";
 import {
   applyEvent,
   displayText,
@@ -12,6 +12,7 @@ import {
   splitAttachmentMarkers,
   storedDrafts,
   toRequestMessages,
+  turnParts,
   withDraft,
   type ChatTurn,
 } from "@/lib/assistant-chat";
@@ -276,6 +277,43 @@ describe("draft summaries on a turn", () => {
     expect(storedDrafts([])).toBeUndefined();
     expect(storedDrafts([draft("i1"), { importId: "i1", status: "deleted" }])).toEqual([
       { importId: "i1", status: "deleted" },
+    ]);
+  });
+});
+
+describe("arrival order", () => {
+  const base: ChatTurn = { id: "a", role: "assistant", content: "", steps: [], pending: true };
+  const draft = { importId: "imp-1", status: "deleted" as const };
+  const proposed = {
+    type: "tool_result" as const,
+    id: "t1",
+    name: "propose_transactions",
+    ok: true,
+    // Only the id matters here; the wire event carries the full summary.
+    draft: draft as unknown as AssistantDraftSummary,
+  };
+
+  it("keeps text and cards as they arrived, one place per import", () => {
+    let t = applyEvent(base, { type: "message", text: "One." });
+    t = applyEvent(t, { type: "message", text: "Two." });
+    t = applyEvent(t, proposed);
+    t = applyEvent(t, proposed);
+    t = applyEvent(t, { type: "delta", text: "Thr" });
+    expect(turnParts(t)).toEqual([
+      { type: "text", text: "One.\n\nTwo." },
+      { type: "draft", importId: "imp-1" },
+      { type: "text", text: "Thr" },
+    ]);
+    // A stop keeps the partial text where it was, and the sent text is the joined one.
+    t = settleTurn(t);
+    expect(turnParts(t).at(-1)).toEqual({ type: "text", text: "Thr" });
+    expect(t.content).toBe("One.\n\nTwo.\n\nThr");
+  });
+
+  it("falls back to text, then cards, for a turn without an order", () => {
+    expect(turnParts({ ...base, content: "Saved.", drafts: [draft] })).toEqual([
+      { type: "text", text: "Saved." },
+      { type: "draft", importId: "imp-1" },
     ]);
   });
 });

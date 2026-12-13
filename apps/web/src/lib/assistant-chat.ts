@@ -26,6 +26,9 @@ export interface TurnAttachment {
   read?: boolean;
 }
 
+/** One piece of an assistant answer, in the order it arrived: a text block or a draft card. */
+export type TurnPart = { type: "text"; text: string } | { type: "draft"; importId: string };
+
 export interface ChatTurn {
   id: string;
   role: "user" | "assistant";
@@ -55,6 +58,24 @@ export interface ChatTurn {
    * import's current status, or `deleted`). Server-built, never from the model's text.
    */
   drafts?: AssistantStoredDraft[];
+  /**
+   * The arrival order of a live answer's text and cards (see {@link turnParts}). Display only:
+   * `content` stays the text that is sent and saved. Absent on a reopened conversation.
+   */
+  parts?: TurnPart[];
+}
+
+/** Add text: model messages that follow each other stay one block, one after a card starts anew. */
+function withText(parts: TurnPart[] = [], text: string): TurnPart[] {
+  const last = parts.at(-1);
+  if (last?.type !== "text") return [...parts, { type: "text", text }];
+  return [...parts.slice(0, -1), { type: "text", text: `${last.text}\n\n${text}` }];
+}
+
+/** Add a card's place; a card already placed (same import) stays where it is. */
+function withDraftRef(parts: TurnPart[] = [], importId: string): TurnPart[] {
+  if (parts.some((p) => p.type === "draft" && p.importId === importId)) return parts;
+  return [...parts, { type: "draft", importId }];
 }
 
 /** Add or replace (same import) a draft card on a turn: one card per import. */
@@ -184,6 +205,7 @@ export function applyEvent(turn: ChatTurn, event: AssistantEvent): ChatTurn {
         progress: undefined,
         streaming: undefined,
         content: turn.content ? `${turn.content}\n\n${event.text}` : event.text,
+        parts: withText(turn.parts, event.text),
       };
     case "tool_call":
       return {
@@ -198,7 +220,12 @@ export function applyEvent(turn: ChatTurn, event: AssistantEvent): ChatTurn {
         steps: turn.steps.map((s) =>
           s.id === event.id ? { ...s, status: event.ok ? "done" : "failed" } : s,
         ),
-        ...(event.ok && event.draft ? { drafts: withDraft(turn.drafts, event.draft) } : {}),
+        ...(event.ok && event.draft
+          ? {
+              drafts: withDraft(turn.drafts, event.draft),
+              parts: withDraftRef(turn.parts, event.draft.importId),
+            }
+          : {}),
       };
     case "error":
       return { ...turn, error: errorKey(event.error) };
@@ -214,12 +241,25 @@ export function displayText(turn: ChatTurn): string {
 }
 
 /**
+ * What an assistant turn shows, top to bottom. A live turn keeps the arrival order, so nothing
+ * on screen moves down when more arrives; a reopened one has no order: its text, then its cards.
+ */
+export function turnParts(turn: ChatTurn): TurnPart[] {
+  if (turn.parts) return turn.streaming ? withText(turn.parts, turn.streaming) : turn.parts;
+  const text = displayText(turn);
+  return [
+    ...(text ? [{ type: "text" as const, text }] : []),
+    ...(turn.drafts ?? []).map((d) => ({ type: "draft" as const, importId: d.importId })),
+  ];
+}
+
+/**
  * End of a stream: a partial turn the user stopped (or that was cut off) keeps the text that
  * had arrived, so it shows the same afterwards and is part of the history sent next.
  */
 export function settleTurn(turn: ChatTurn): ChatTurn {
   if (!turn.streaming) return turn;
-  return { ...turn, content: displayText(turn), streaming: undefined };
+  return { ...turn, content: displayText(turn), parts: turnParts(turn), streaming: undefined };
 }
 
 const KNOWN_ERRORS = new Set([

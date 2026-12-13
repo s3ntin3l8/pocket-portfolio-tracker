@@ -26,7 +26,13 @@ import { AssistantMarkdown } from "@/components/assistant/assistant-markdown";
 import { suppressNextHistoryBack } from "@/lib/back-to-close-stack";
 import { AssistantAddIntro } from "@/components/assistant/assistant-add-intro";
 import { DraftCard } from "@/components/assistant/assistant-draft-card";
-import { MAX_MESSAGE_CHARS, displayText, type ChatTurn, type ToolStep } from "@/lib/assistant-chat";
+import {
+  MAX_MESSAGE_CHARS,
+  displayText,
+  turnParts,
+  type ChatTurn,
+  type ToolStep,
+} from "@/lib/assistant-chat";
 import type { ComposerAttachments } from "@/lib/use-composer-attachments";
 import type { DepotLabel } from "@/components/assistant/use-depot-directory";
 import { Link } from "@/i18n/navigation";
@@ -131,17 +137,24 @@ function Turn({ turn, cards }: { turn: ChatTurn; cards: CardContext }) {
             ))}
           </ul>
         )}
+        {turnParts(turn).map((part, i) => {
+          // Parts are only ever appended, so a text block's index is a stable key.
+          if (part.type === "text") return <AssistantMarkdown key={i} text={part.text} />;
+          const d = turn.drafts?.find((x) => x.importId === part.importId);
+          return (
+            d && (
+              <DraftCard
+                key={d.importId}
+                draft={d}
+                depots={cards.depots}
+                docked={cards.docked}
+                onLeave={cards.close}
+              />
+            )
+          );
+        })}
+        {/* Below the cards: stopping must not push down one that is already on screen. */}
         {stoppedEmpty && <p className="text-body-sm text-muted-foreground">{t("stopped")}</p>}
-        {text && <AssistantMarkdown text={text} />}
-        {turn.drafts?.map((d) => (
-          <DraftCard
-            key={d.importId}
-            draft={d}
-            depots={cards.depots}
-            docked={cards.docked}
-            onLeave={cards.close}
-          />
-        ))}
         {working && (
           // The progress note is model output: plain text only, never Markdown.
           <p role="status" className="flex items-start gap-2 text-muted-foreground">
