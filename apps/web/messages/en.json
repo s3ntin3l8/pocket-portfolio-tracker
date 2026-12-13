@@ -3145,6 +3145,7 @@
     "viewHolding": "View holding",
     "openConnection": "Open connection",
     "dismissUntilChange": "Hide until the gap changes",
+    "gapChanged": "The gap changed, so it is shown again",
     "dismissedShowAgain": "{count} dismissed · Show again",
     "portfolioTag": "Portfolio"
   },

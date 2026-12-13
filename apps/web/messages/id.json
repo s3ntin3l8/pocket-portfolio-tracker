@@ -3145,6 +3145,7 @@
     "viewHolding": "Lihat kepemilikan",
     "openConnection": "Buka koneksi",
     "dismissUntilChange": "Sembunyikan sampai selisih berubah",
+    "gapChanged": "Selisih sudah berubah, jadi ditampilkan lagi",
     "dismissedShowAgain": "{count} disembunyikan · Tampilkan lagi",
     "portfolioTag": "Portofolio"
   },

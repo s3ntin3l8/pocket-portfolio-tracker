@@ -8,10 +8,11 @@ const api = vi.hoisted(() => ({
   undismissPortfolioAnomalies: vi.fn(),
   refresh: vi.fn(),
   failed: vi.fn(),
+  done: vi.fn(),
 }));
 vi.mock("@/lib/api", () => ({ useApiClient: () => api }));
 vi.mock("@/components/ui/save-toast", () => ({
-  useSaveToast: () => ({ failed: api.failed }),
+  useSaveToast: () => ({ failed: api.failed, done: api.done }),
 }));
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({ refresh: api.refresh }),
@@ -30,6 +31,7 @@ vi.mock("@/i18n/navigation", () => ({
   ),
 }));
 
+import { ApiError } from "@portfolio/api-client";
 import messages from "../messages/en.json";
 import { ReconciliationBanner } from "../src/components/transactions/activity-banners";
 import {
@@ -53,6 +55,7 @@ beforeEach(() => {
   api.undismissPortfolioAnomalies.mockReset().mockResolvedValue(undefined);
   api.refresh.mockReset();
   api.failed.mockReset();
+  api.done.mockReset();
 });
 
 // Minimal ICU-ish translator over the real EN messages: enough for `{name}` interpolation.
@@ -349,6 +352,18 @@ describe("ReconciliationBanner dismiss", () => {
     api.failed.mock.calls[0]![0]();
     await waitFor(() => expect(screen.queryByText("detail a")).toBeNull());
     expect(api.dismissPortfolioAnomalies).toHaveBeenCalledTimes(2);
+  });
+
+  it("says the gap changed, without a retry, when the figure moved", async () => {
+    api.dismissPortfolioAnomalies.mockRejectedValueOnce(new ApiError(409, "anomaly_changed"));
+    render(<ReconciliationBannerGroup items={[gap("a", "p1")]} groupTitle="Gaps" />);
+    fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+
+    await waitFor(() =>
+      expect(api.done).toHaveBeenCalledWith("The gap changed, so it is shown again"),
+    );
+    expect(api.failed).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Hide" })).toBeInTheDocument();
   });
 
   it("shows a stored dismissal as a count, and restores it", async () => {

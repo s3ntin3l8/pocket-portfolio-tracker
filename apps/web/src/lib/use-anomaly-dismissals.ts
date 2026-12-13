@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { PortfolioAnomalyRef } from "@portfolio/api-client";
+import { ApiError, type PortfolioAnomalyRef } from "@portfolio/api-client";
+import { useTranslations } from "next-intl";
 import { useSaveToast } from "@/components/ui/save-toast";
 import { useRouter } from "@/i18n/navigation";
 import { useApiClient } from "@/lib/api";
@@ -23,12 +24,14 @@ const rowId = (row: DismissableRow) => JSON.stringify([row.key, row.refs]);
 
 /**
  * Dismiss and restore portfolio-level anomaly rows: applied at once, stored server-side, and
- * rolled back with the save toast's error (and Retry) when the write fails.
+ * rolled back with the save toast's error (and Retry) when the write fails. A dismissal refused
+ * because the figure moved gets a plain message instead: retrying the old figure can't succeed.
  */
 export function useAnomalyDismissals<T extends DismissableRow>(rows: readonly T[]) {
   const api = useApiClient();
   const router = useRouter();
   const toast = useSaveToast();
+  const t = useTranslations("Anomalies");
   const [overrides, setOverrides] = useState<ReadonlyMap<string, boolean>>(new Map());
 
   // Once the server agrees, its answer is the truth again: a later change from another device
@@ -63,13 +66,14 @@ export function useAnomalyDismissals<T extends DismissableRow>(rows: readonly T[
             : api.undismissPortfolioAnomalies(portfolioId, items),
         ),
       );
-    } catch {
+    } catch (err) {
       setOverrides((prev) => {
         const next = new Map(prev);
         for (const row of targets) next.delete(rowId(row));
         return next;
       });
-      toast.failed(() => void save(targets, dismissed));
+      if (err instanceof ApiError && err.status === 409) toast.done(t("gapChanged"));
+      else toast.failed(() => void save(targets, dismissed));
     }
     // Also after a failure: a refused dismissal usually means the figure has moved.
     router.refresh();
