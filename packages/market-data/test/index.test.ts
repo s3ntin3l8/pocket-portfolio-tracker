@@ -150,6 +150,8 @@ describe("mapExchange", () => {
     expect(mapExchange("MTA")).toMatchObject({ market: "MIL", currency: "EUR" });
     expect(mapExchange("XMIL")).toMatchObject({ market: "MIL", currency: "EUR" });
     expect(mapExchange("MCE")).toMatchObject({ market: "MCE", currency: "EUR" }); // BME Madrid
+    expect(mapExchange("BME")).toMatchObject({ market: "MCE", currency: "EUR" });
+    expect(mapExchange("XMAD")).toMatchObject({ market: "MCE", currency: "EUR" });
     expect(mapExchange("STU")).toMatchObject({ market: "STU", currency: "EUR" }); // Börse Stuttgart
     expect(mapExchange("XSTU")).toMatchObject({ market: "STU", currency: "EUR" });
     expect(mapExchange("EBS")).toMatchObject({ market: "SWX", currency: "CHF" }); // SIX Swiss

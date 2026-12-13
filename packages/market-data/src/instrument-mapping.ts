@@ -61,6 +61,8 @@ const EXCHANGE_MAP: Record<string, MarketInfo> = {
   MTA: { market: "MIL", currency: "EUR" },
   XMIL: { market: "MIL", currency: "EUR" },
   MCE: { market: "MCE", currency: "EUR" }, // BME (Madrid)
+  BME: { market: "MCE", currency: "EUR" },
+  XMAD: { market: "MCE", currency: "EUR" },
   STU: { market: "STU", currency: "EUR" }, // Börse Stuttgart
   XSTU: { market: "STU", currency: "EUR" },
   EBS: { market: "SWX", currency: "CHF" }, // SIX Swiss Exchange

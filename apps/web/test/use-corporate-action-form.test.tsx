@@ -178,6 +178,10 @@ describe("useCorporateActionForm", () => {
       expect(result.current.query).toBe("AAA");
       expect(result.current.results).toEqual([A]);
       expect(result.current.info).toContain("AAA");
+
+      act(() => result.current.selectResult(A));
+      expect(result.current.selected).toBe(A);
+      expect(result.current.info).toBeNull();
     });
 
     it("selectDiscovered swallows lookup errors", async () => {

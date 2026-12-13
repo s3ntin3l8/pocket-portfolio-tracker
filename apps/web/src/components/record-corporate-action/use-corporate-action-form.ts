@@ -108,6 +108,7 @@ export function useCorporateActionForm({
     setSelected(i);
     setResults([]);
     setDiscovered([]);
+    setInfo(null);
   }
 
   /**
