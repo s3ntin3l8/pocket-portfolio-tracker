@@ -157,7 +157,12 @@ export default async function InstrumentPage({
         <div className="flex items-center gap-3">
           <BackLink href={backTarget} />
         </div>
-        <EmptyState icon={LineChart} title={t("notFound")} description={t("notFoundBody")} />
+        <EmptyState
+          headingLevel={2}
+          icon={LineChart}
+          title={t("notFound")}
+          description={t("notFoundBody")}
+        />
       </div>
     );
   }

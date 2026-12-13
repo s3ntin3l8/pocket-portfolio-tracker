@@ -195,6 +195,7 @@ export function DocumentsReport({
     return (
       <>
         <EmptyState
+          headingLevel={2}
           icon={FileText}
           title={t("emptyTitle")}
           description={t("emptyBody")}
