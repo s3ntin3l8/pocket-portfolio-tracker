@@ -9,11 +9,17 @@ function Harness({ value }: { value: string }) {
   return <textarea ref={ref} aria-label="Message" value={value} onChange={() => {}} />;
 }
 
-function mockBox(el: HTMLTextAreaElement, scrollHeight: number) {
+function mockBox(el: HTMLTextAreaElement, scrollHeight: number, clientHeight?: number) {
   Object.defineProperty(el, "scrollHeight", {
     configurable: true,
     get: () => scrollHeight,
   });
+  if (clientHeight !== undefined) {
+    Object.defineProperty(el, "clientHeight", {
+      configurable: true,
+      get: () => clientHeight,
+    });
+  }
 }
 
 describe("useAutogrowTextarea", () => {
@@ -166,10 +172,15 @@ describe("useAutogrowTextarea", () => {
     const { rerender } = render(<Harness value="" />);
     const el = screen.getByLabelText("Message") as HTMLTextAreaElement;
 
+    mockBox(el, 92, 92);
     rerender(<Harness value={"line 1\nline 2\nline 3"} />);
     expect(el.style.getPropertyValue("field-sizing")).toBe("content");
     expect(el.style.height).toBe("");
     expect(el.style.maxHeight).toBe("212px");
+    expect(el.style.overflowY).toBe("hidden");
+
+    mockBox(el, 740, 212);
+    rerender(<Harness value={Array.from({ length: 30 }, (_, i) => `line ${i + 1}`).join("\n")} />);
     expect(el.style.overflowY).toBe("auto");
   });
 });

@@ -426,7 +426,11 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
   const endRef = useRef<HTMLDivElement>(null);
   const pinnedRef = useRef(true);
 
-  useAutogrowTextarea(inputRef, draft);
+  useAutogrowTextarea(inputRef, draft, {
+    mobileMaxLines: 8,
+    desktopMaxLines: 10,
+    maxViewportRatio: 0.4,
+  });
 
   // Keep the newest content in view as the answer streams in.
   useEffect(() => {
@@ -661,7 +665,7 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
             placeholder={t("placeholder")}
             // Box corners (near a pill at one line, still a box when it grows), an inset
             // `line-strong` outline like every field; 16px on phones so iOS does not zoom.
-            className="min-h-hit flex-1 resize-none overflow-y-auto overscroll-contain touch-pan-y rounded-box bg-transparent px-4 py-2.5 text-base shadow-[inset_0_0_0_1px_var(--line-strong)] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:text-body"
+            className="min-h-hit flex-1 resize-none overscroll-contain touch-pan-y rounded-box bg-transparent px-4 py-2.5 text-base shadow-[inset_0_0_0_1px_var(--line-strong)] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:text-body"
           />
           {chat.streaming ? (
             <Button

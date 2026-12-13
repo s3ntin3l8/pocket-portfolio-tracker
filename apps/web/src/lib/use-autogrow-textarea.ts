@@ -67,7 +67,7 @@ export function useAutogrowTextarea(
     if (supportsFieldSizing()) {
       el.style.setProperty("field-sizing", "content");
       el.style.height = "";
-      el.style.overflowY = "auto";
+      el.style.overflowY = el.scrollHeight > el.clientHeight ? "auto" : "hidden";
       return;
     }
 
