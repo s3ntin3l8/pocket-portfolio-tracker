@@ -13,6 +13,7 @@ import { RecentImportsSection } from "@/components/recent-imports-section";
 import { PageHeader } from "@/components/page-header";
 import { PortfolioFormDialog } from "@/components/portfolio-form-dialog";
 import { Button } from "@/components/ui/button";
+import { redirect } from "@/i18n/navigation";
 import {
   loadImports,
   loadPortfolioList,
@@ -286,8 +287,18 @@ export default async function TransactionsPage({
     );
   }
 
+  // `?status=draft` with no draft left (the last one was just resolved, or a stale deep link):
+  // drop the filter here, so there is no empty frame. The table has the same rule in an effect,
+  // but it is not mounted when the filtered list has no rows. `page` goes with it (new row set).
+  if (statusFilter === "draft" && draftCount === 0) {
+    const query = Object.fromEntries(
+      Object.entries(sp ?? {}).filter(([key]) => key !== "status" && key !== "page"),
+    );
+    redirect({ href: { pathname: "/transactions", query }, locale });
+  }
+
   if (rows.length === 0) {
-    const hasActiveFilter = typeFilter || yearFilter || searchQuery;
+    const hasActiveFilter = typeFilter || yearFilter || searchQuery || statusFilter;
     // When a filter/search is active, fall through to the table — it shows its own
     // "No transactions match your search" message with the filter controls still visible.
     if (!hasActiveFilter) {
