@@ -145,7 +145,7 @@ describe("TrConnectFlow compact", () => {
   it("falls back to the full flow for every non-connected status", () => {
     renderTr({ ...TR_CONNECTED, status: "expired" });
     expect(screen.queryByRole("button", { name: "More options" })).toBeNull();
-    expect(screen.getByText(messages.TradeRepublic.expiredHint)).toBeTruthy();
+    expect(screen.getByRole("button", { name: messages.TradeRepublic.renew })).toBeTruthy();
   });
 });
 

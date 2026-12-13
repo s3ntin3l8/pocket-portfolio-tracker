@@ -2542,7 +2542,6 @@
       "confirm": "Hapus & impor ulang"
     },
     "disconnect": "Putuskan",
-    "expiredHint": "Sesi Anda kedaluwarsa. Hubungkan kembali untuk melanjutkan sinkronisasi.",
     "banner": {
       "action": "Perbarui",
       "dialogHintError": "Sinkronisasi Trade Republic terakhir gagal. Memperbarui memakai nomor telepon dan PIN yang tersimpan, jadi Anda hanya perlu konfirmasi di aplikasi Trade Republic.",
@@ -2558,7 +2557,7 @@
     },
     "renewHint": "Login Trade Republic Anda kedaluwarsa. Memperbarui memakai nomor telepon dan PIN yang tersimpan, jadi Anda hanya perlu konfirmasi di aplikasi Trade Republic.",
     "renew": "Perbarui login",
-    "useOtherCredentials": "Atau masukkan kredensial lain di bawah.",
+    "useOtherCredentials": "Gunakan kredensial lain",
     "renewNeedsWafToken": "Perpanjang dengan login tersimpan tidak berhasil. Masukkan nomor telepon dan PIN di bawah, lalu tempel aws-waf-token di bagian Lanjutan.",
     "error": "Terjadi kesalahan. Silakan coba lagi.",
     "boundElsewhere": "Akun Trade Republic ini terhubung ke portofolio lain. Menghubungkan di sini akan memindahkannya ke portofolio ini.",

@@ -696,11 +696,13 @@ describe("PortfolioFormDialog", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: m.edit }));
 
-    // The expired status resolves into the reconnect form with the expired hint…
+    // The expired status resolves into the renew action (the form is behind a disclosure)…
     await waitFor(() =>
-      expect(screen.getByLabelText(messages.TradeRepublic.phone)).toBeInTheDocument(),
+      expect(
+        screen.getByRole("button", { name: messages.TradeRepublic.renew }),
+      ).toBeInTheDocument(),
     );
-    expect(screen.getByText(messages.TradeRepublic.expiredHint)).toBeInTheDocument();
+    expect(screen.queryByLabelText(messages.TradeRepublic.phone)).not.toBeInTheDocument();
     // …and the loading placeholder is gone (not stuck).
     expect(screen.queryByText(m.trLoading)).not.toBeInTheDocument();
   });
