@@ -33,6 +33,7 @@ import {
   type ChatTurn,
   type ToolStep,
 } from "@/lib/assistant-chat";
+import { useAutogrowTextarea } from "@/lib/use-autogrow-textarea";
 import type { ComposerAttachments } from "@/lib/use-composer-attachments";
 import type { DepotLabel } from "@/components/assistant/use-depot-directory";
 import { Link } from "@/i18n/navigation";
@@ -421,12 +422,35 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
   const capability = status?.attachments;
   const attachmentsOn = capability?.enabled === true && att !== undefined;
   const fileInput = useRef<HTMLInputElement>(null);
+  const logScrollRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const pinnedRef = useRef(true);
+
+  useAutogrowTextarea(inputRef, draft);
 
   // Keep the newest content in view as the answer streams in.
   useEffect(() => {
+    pinnedRef.current = true;
     endRef.current?.scrollIntoView?.({ block: "end" });
   }, [chat.turns]);
+
+  // Keep the conversation pinned to the end when the composer grows and shrinks the log viewport.
+  useEffect(() => {
+    const scroller = logScrollRef.current;
+    if (!scroller || typeof ResizeObserver !== "function") return;
+    let lastHeight = scroller.clientHeight;
+    const ro = new ResizeObserver(() => {
+      const nextHeight = scroller.clientHeight;
+      if (nextHeight !== lastHeight) {
+        lastHeight = nextHeight;
+        if (pinnedRef.current) {
+          endRef.current?.scrollIntoView?.({ block: "end" });
+        }
+      }
+    });
+    ro.observe(scroller);
+    return () => ro.disconnect();
+  }, []);
 
   const submit = () => {
     if (!draft.trim() || chat.streaming) return;
@@ -468,7 +492,15 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <div
+        ref={logScrollRef}
+        onScroll={() => {
+          const el = logScrollRef.current;
+          if (!el) return;
+          pinnedRef.current = el.scrollHeight - el.scrollTop - el.clientHeight <= 16;
+        }}
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+      >
         <div
           role="log"
           aria-live="polite"
@@ -629,7 +661,7 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
             placeholder={t("placeholder")}
             // Box corners (near a pill at one line, still a box when it grows), an inset
             // `line-strong` outline like every field; 16px on phones so iOS does not zoom.
-            className="max-h-32 min-h-hit flex-1 resize-none rounded-box bg-transparent px-4 py-2.5 text-base shadow-[inset_0_0_0_1px_var(--line-strong)] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:text-body"
+            className="min-h-hit flex-1 resize-none overflow-y-auto overscroll-contain touch-pan-y rounded-box bg-transparent px-4 py-2.5 text-base shadow-[inset_0_0_0_1px_var(--line-strong)] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:text-body"
           />
           {chat.streaming ? (
             <Button
