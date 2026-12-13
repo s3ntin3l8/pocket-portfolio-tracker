@@ -80,7 +80,7 @@ export function BottomNav({ anomalyCount = 0 }: { anomalyCount?: number }) {
       aria-label={tA("primaryNav")}
       data-shell="chrome"
       className={cn(
-        "fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] pl-[max(0.25rem,env(safe-area-inset-left))] pr-[max(0.25rem,env(safe-area-inset-right))] tab:hidden",
+        "fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card pt-1 pb-[calc(0.25rem+var(--nav-safe-bottom))] pl-[max(0.25rem,env(safe-area-inset-left))] pr-[max(0.25rem,env(safe-area-inset-right))] tab:hidden",
         overlayOpen && "hidden",
       )}
     >

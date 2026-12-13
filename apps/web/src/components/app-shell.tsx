@@ -180,7 +180,7 @@ export function AppShell({
                     <main
                       id="main"
                       tabIndex={-1}
-                      className="@container focus:outline-none mx-auto w-full max-w-[1720px] flex-1 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-4 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] sm:pt-6 tab:pb-[max(1.5rem,env(safe-area-inset-bottom))]"
+                      className="@container focus:outline-none mx-auto w-full max-w-[1720px] flex-1 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-4 pb-[calc(var(--nav-safe-bottom)+5.5rem)] sm:pl-[max(1.5rem,env(safe-area-inset-left))] sm:pr-[max(1.5rem,env(safe-area-inset-right))] sm:pt-6 tab:pb-[max(1.5rem,env(safe-area-inset-bottom))]"
                     >
                       <InstallPrompt />
                       <RouteTransition scrollContainerRef={scrollContainerRef}>

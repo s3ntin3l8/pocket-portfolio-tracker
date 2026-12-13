@@ -117,15 +117,37 @@ describe("list/table breakpoint and bottom-bar clearance (audit G5)", () => {
   });
 
   it("the app shell's <main> reserves enough bottom padding to clear the bottom bar", () => {
-    // The phone bottom bar is 4rem tall (0.25rem + a 3.5rem cell + 0.25rem) plus the
-    // safe-area inset; <main> reserves 5.5rem plus the inset, so no list needs its own inset.
+    // The phone bottom bar is 4rem tall (0.25rem + a 3.5rem cell + 0.25rem) plus
+    // --nav-safe-bottom; <main> reserves 5.5rem plus the same, so no list needs its own inset.
     // The add button lives in the bar (no floating button above it).
     const shell = src("src/components/app-shell.tsx");
-    expect(shell).toContain("pb-[calc(env(safe-area-inset-bottom)+5.5rem)]");
+    expect(shell).toContain("pb-[calc(var(--nav-safe-bottom)+5.5rem)]");
     const bar = src("src/components/bottom-nav.tsx");
-    expect(bar).toContain("pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))]");
+    expect(bar).toContain("pt-1 pb-[calc(0.25rem+var(--nav-safe-bottom))]");
     expect(bar).toContain("min-h-14");
     expect(src("src/components/add-transaction-menu.tsx")).not.toContain("fixed bottom-");
+  });
+});
+
+describe("bottom bar safe-area share (#1559)", () => {
+  it("defines the token as the inset less 0.75rem, never negative", () => {
+    expect(src("src/app/globals.css")).toContain(
+      "--nav-safe-bottom: max(0px, calc(env(safe-area-inset-bottom) - 0.75rem));",
+    );
+  });
+
+  it("the bar and everything sitting on it use the same token", () => {
+    const uses: [string, string][] = [
+      ["src/components/bottom-nav.tsx", "pb-[calc(0.25rem+var(--nav-safe-bottom))]"],
+      ["src/components/app-shell.tsx", "pb-[calc(var(--nav-safe-bottom)+5.5rem)]"],
+      ["src/components/import-review.tsx", "bottom-[calc(4.0625rem+var(--nav-safe-bottom))]"],
+      ["src/app/globals.css", "--toast-offset-bottom: calc(var(--nav-safe-bottom) + 4.75rem);"],
+      [
+        "src/app/[locale]/(app)/layout.tsx",
+        'mobileOffset={{ bottom: "calc(var(--nav-safe-bottom) + 4.75rem)" }}',
+      ],
+    ];
+    for (const [file, expected] of uses) expect(src(file), file).toContain(expected);
   });
 });
 
@@ -199,7 +221,7 @@ describe("Table stickyHeader", () => {
     const css = src("src/app/globals.css");
     expect(css).toMatch(/--toast-offset-bottom:\s*24px/);
     expect(css).toMatch(
-      /@media \(width < 47\.5rem\)\s*\{\s*:root\s*\{\s*--toast-offset-bottom:\s*calc\(env\(safe-area-inset-bottom\) \+ 4\.75rem\)/,
+      /@media \(width < 47\.5rem\)\s*\{\s*:root\s*\{\s*--toast-offset-bottom:\s*calc\(var\(--nav-safe-bottom\) \+ 4\.75rem\)/,
     );
     expect(src("src/app/[locale]/(app)/layout.tsx")).toContain(
       'offset={{ bottom: "var(--toast-offset-bottom)" }}',

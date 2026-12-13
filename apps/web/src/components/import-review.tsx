@@ -409,7 +409,7 @@ export function ImportReview({
         </div>
       </section>
 
-      {/* Phones: the buttons in a bar above the bottom navigation (65px plus the safe area, see
+      {/* Phones: the buttons in a bar above the bottom navigation (65px plus --nav-safe-bottom, see
           bottom-nav.tsx), the selection's while there is one. */}
       <div
         data-testid="import-review-phone-bar"
@@ -417,7 +417,7 @@ export function ImportReview({
           selectedIds.length > 0 ? tr("batch.selected", { count: selectedIds.length }) : undefined
         }
         role={selectedIds.length > 0 ? "group" : undefined}
-        className="sticky bottom-[calc(4.0625rem+env(safe-area-inset-bottom))] z-20 -mx-4 flex gap-2 border-t border-line bg-card px-3.5 py-2 tab:hidden sm:-mx-6"
+        className="sticky bottom-[calc(4.0625rem+var(--nav-safe-bottom))] z-20 -mx-4 flex gap-2 border-t border-line bg-card px-3.5 py-2 tab:hidden sm:-mx-6"
       >
         {selectedIds.length > 0 ? (
           <SelectionActions
