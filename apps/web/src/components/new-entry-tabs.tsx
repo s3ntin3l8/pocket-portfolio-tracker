@@ -63,7 +63,8 @@ export function NewEntryTabs({
   const tca = useTranslations("CorpAction");
   const tb = useTranslations("ByHand");
   const { available: assistantAvailable } = useAssistant();
-  const [portfolioId, setPortfolioId] = useState(initialPortfolioId);
+  const [selectedDepot, setPortfolioId] = useState<string | null>(null);
+  const portfolioId = portfolios.find((p) => p.id === selectedDepot)?.id ?? initialPortfolioId;
   // The depot the form opened on came from the scope in view; once changed it is the user's.
   const fromScope = portfolioId === initialPortfolioId && portfolios.length > 1;
 

@@ -86,22 +86,28 @@ function renderWorkspace(
   extra: { onBusyChange?: (b: boolean) => void; initialFiles?: File[] } = {},
 ) {
   const close = vi.fn();
-  const utils = render(
+  const workspace = (portfolios = PORTFOLIOS, defaultPortfolioId = "p1") => (
     <NextIntlClientProvider locale="en" messages={messages}>
       <Dialog open>
         <AddOverlay flow="import" onFlowChange={vi.fn()} onClose={close}>
           <ImportWorkspace
             client={client}
-            portfolios={PORTFOLIOS}
-            defaultPortfolioId="p1"
+            portfolios={portfolios}
+            defaultPortfolioId={defaultPortfolioId}
             onBusyChange={extra.onBusyChange}
             initialFiles={extra.initialFiles}
           />
         </AddOverlay>
       </Dialog>
-    </NextIntlClientProvider>,
+    </NextIntlClientProvider>
   );
-  return { ...utils, close };
+  const utils = render(workspace());
+  return {
+    ...utils,
+    close,
+    refreshPortfolios: (portfolios: typeof PORTFOLIOS, defaultPortfolioId: string) =>
+      utils.rerender(workspace(portfolios, defaultPortfolioId)),
+  };
 }
 
 const png = (name: string) => new File(["x"], name, { type: "image/png" });
@@ -160,6 +166,20 @@ describe("ImportWorkspace, empty", () => {
 });
 
 describe("ImportWorkspace, the queue", () => {
+  it("uses the refreshed default to review a file after its selected depot is deleted", async () => {
+    const { refreshPortfolios } = renderWorkspace(makeClient({ "a.png": result("imp-a") }));
+    pick([png("a.png")]);
+    const picker = await screen.findByRole("button", { name: T.importInto });
+    fireEvent.keyDown(picker, { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: /Second depot/u }));
+
+    const newDefault = { ...PORTFOLIOS[0]!, id: "p3", name: "New default" };
+    refreshPortfolios([PORTFOLIOS[0]!, newDefault], newDefault.id);
+    expect(picker).toHaveTextContent(newDefault.name);
+    fireEvent.click(await screen.findByRole("button", { name: /^Review/u }));
+    expect(push).toHaveBeenCalledWith("/transactions/import/imp-a?portfolio=p3");
+  });
+
   it("lists each file with what happened and hands one file to its review page", async () => {
     const onBusyChange = vi.fn();
     const { close } = renderWorkspace(makeClient({ "a.png": result("imp-a") }), { onBusyChange });

@@ -136,6 +136,29 @@ export function useImportFlow({
   const [fileStatuses, setFileStatuses] = useState<FileStatus[]>([]);
   const [dragActive, setDragActive] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const latestTargets = useRef(portfolioByImport);
+  useEffect(() => {
+    latestTargets.current = portfolioByImport;
+  }, [portfolioByImport]);
+
+  // A refresh can remove a depot while the batch is in review. Update the targets used by
+  // both the pickers and confirmation.
+  const fallbackDepot = defaultPortfolioId ?? portfolios[0]?.id ?? "";
+  const missingTargets = [...portfolioByImport].filter(
+    ([, id]) => id !== fallbackDepot && !portfolios.some((p) => p.id === id),
+  );
+  if (missingTargets.length > 0) {
+    const targets = new Map(portfolioByImport);
+    const matches = new Set(matchedImports);
+    for (const [importId] of missingTargets) {
+      targets.set(importId, fallbackDepot);
+      matches.delete(importId);
+    }
+    setPortfolioByImport(targets);
+    setMatchedImports(matches);
+    setAccountMismatch(null);
+    setMismatchImportId("");
+  }
 
   const activeIndex = step === "parsing" || step === "report" ? 0 : STEPS.indexOf(step);
 
@@ -364,8 +387,9 @@ export function useImportFlow({
     for (const { importId: iid, filename, result } of outcomes) {
       newGroups.set(iid, filename);
       newIssueMap.set(iid, result.errors);
-      newPortfolioByImport.set(iid, portfolioFor(result));
-      if (result.matchedPortfolioId) newMatchedImports.add(iid);
+      const target = portfolioFor(result);
+      newPortfolioByImport.set(iid, target);
+      if (result.matchedPortfolioId === target) newMatchedImports.add(iid);
       for (let j = 0; j < result.drafts.length; j++) {
         mergedDrafts.push(withUid(result.drafts[j]!, iid, j));
       }
@@ -426,6 +450,7 @@ export function useImportFlow({
       setSubmitting(true);
       const mismatch = await preflightAccounts([{ importId, portfolioId }]);
       setSubmitting(false);
+      if (latestTargets.current !== portfolioByImport) return;
       if (mismatch) {
         setAccountMismatch(mismatch);
         setMismatchImportId(mismatch.importId);
@@ -459,6 +484,7 @@ export function useImportFlow({
       setSubmitting(true);
       const mismatch = await preflightAccounts(units);
       setSubmitting(false);
+      if (latestTargets.current !== portfolioByImport) return;
       if (mismatch) {
         setAccountMismatch(mismatch);
         setMismatchImportId(mismatch.importId);
