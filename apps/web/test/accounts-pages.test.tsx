@@ -405,6 +405,20 @@ describe("depot page sections", () => {
     );
   });
 
+  it("depot details form keeps every field cell top-aligned and spans the hint fields at desk", () => {
+    const { container } = intl(<DepotDetails portfolio={depot} holders={holders} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit details" }));
+    const grid = container.querySelector("form > div.grid");
+    expect(grid).not.toBeNull();
+    const cells = Array.from(grid!.children);
+    expect(cells).toHaveLength(8);
+    for (const cell of cells) {
+      expect(cell).toHaveClass("content-start");
+    }
+    expect(cells[6]).toHaveClass("desk:col-start-1", "desk:col-span-2");
+    expect(cells[7]).toHaveClass("desk:col-span-2");
+  });
+
   it("changedDetails compares nulls and empties alike", () => {
     const base = {
       brokerage: null,
