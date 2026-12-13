@@ -190,6 +190,7 @@ export default function AssistantHost({
       reset: () => {
         scopeOverride.current = null;
         setIntro(null);
+        setDraft("");
         clearAttachments();
         chat.reset();
       },

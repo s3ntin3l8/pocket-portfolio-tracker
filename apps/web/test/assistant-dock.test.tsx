@@ -215,7 +215,11 @@ describe("hand-off from another screen", () => {
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]!.scope).toBe(`p:${PORTFOLIO}`);
 
+    fireEvent.change(screen.getByLabelText("Message to the assistant"), {
+      target: { value: "Unsent draft\nline 2" },
+    });
     fireEvent.click(await screen.findByRole("button", { name: "New chat" }));
+    expect(screen.getByLabelText("Message to the assistant")).toHaveValue("");
     fireEvent.change(screen.getByLabelText("Message to the assistant"), {
       target: { value: "How is it going?" },
     });

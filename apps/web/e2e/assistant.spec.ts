@@ -123,6 +123,36 @@ test.describe("assistant panel", () => {
     expect(844 - (input.y + input.height)).toBeGreaterThanOrEqual(12);
   });
 
+  test("grows up to its cap and scrolls vertically on a phone when 20 lines are pasted", async ({
+    page,
+  }) => {
+    const viewport = { width: 390, height: 844 };
+    await page.setViewportSize(viewport);
+    await gotoReady(page);
+    const input = page.getByLabel("Message to the assistant");
+    const singleLineHeight = await input.evaluate((el) => el.clientHeight);
+    expect(singleLineHeight).toBe(44);
+
+    const twentyLines = Array.from({ length: 20 }, (_, i) => `Line ${i + 1}`).join("\n");
+    await input.fill(twentyLines);
+
+    await expect
+      .poll(async () => input.evaluate((el) => el.clientHeight))
+      .toBeGreaterThan(singleLineHeight);
+    const grownHeight = await input.evaluate((el) => el.clientHeight);
+    expect(grownHeight).toBeLessThanOrEqual(viewport.height * 0.4);
+
+    const b = await box(input);
+    const beforeScroll = await input.evaluate((el) => el.scrollTop);
+    const deltaY = beforeScroll > 0 ? -160 : 160;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.wheel(0, deltaY);
+    await expect.poll(async () => input.evaluate((el) => el.scrollTop)).not.toBe(beforeScroll);
+
+    await input.fill("");
+    await expect.poll(async () => input.evaluate((el) => el.clientHeight)).toBe(singleLineHeight);
+  });
+
   test("hands a drafted entry over from Add transaction without sending it", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(HOLDINGS);
