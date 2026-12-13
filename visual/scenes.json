@@ -405,6 +405,27 @@
       "viewports": ["phone"]
     },
     {
+      "name": "holdings-attention",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "target": "role=region[name=\"Needs attention\"]",
+      "viewports": ["phone"]
+    },
+    {
+      "name": "holdings-gain-explainer",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"How is this gain calculated?\"]"
+        },
+        {
+          "waitFor": "role=dialog[name=\"How the gain figures are calculated\"]"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
       "name": "tax",
       "serial": true,
       "path": "/en/tax",

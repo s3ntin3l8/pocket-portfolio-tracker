@@ -106,6 +106,26 @@ const SAFE_TOP_PADDED = {
   md: "max-md:pt-[calc(1.5rem+env(safe-area-inset-top))]",
   tab: "max-tab:pt-[calc(1.5rem+env(safe-area-inset-top))]",
 } as const;
+/**
+ * Left and right safe-area insets (a notched phone in landscape, about 47px a side). Not keyed
+ * by breakpoint: such a phone is wider than `md`, and the inset is 0 where there is no notch.
+ * {@link DIALOG_SAFE_SIDES} is for a scroll region, or a `p-0` dialog, whose children pad
+ * themselves by at least 0.875rem: it adds only what the inset exceeds that by. The other two
+ * are `max(own padding, inset)`, for the header and footer bars (`px-4`) and the unstructured
+ * `p-6` dialog; a caller's `p-0` overrides them.
+ */
+export const DIALOG_SAFE_SIDES =
+  "pl-[max(0px,calc(env(safe-area-inset-left)-0.875rem))] pr-[max(0px,calc(env(safe-area-inset-right)-0.875rem))]";
+const SAFE_SIDES_BAR =
+  "pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]";
+/** With the bottom: an unstructured dialog is its own scroll region. */
+const SAFE_EDGES_PADDED =
+  "pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] pb-[max(1.5rem,env(safe-area-inset-bottom))]";
+/** For the scrolling body of a dialog without a `footer`: its end clears the home indicator. */
+const SAFE_BOTTOM_BODY = {
+  md: "max-md:pb-[max(1rem,env(safe-area-inset-bottom))]",
+  tab: "max-tab:pb-[max(1rem,env(safe-area-inset-bottom))]",
+} as const;
 /** The floating close button's `top-4`, moved down by the inset. */
 const SAFE_TOP_CLOSE = {
   md: "max-md:top-[calc(1rem+env(safe-area-inset-top))]",
@@ -192,9 +212,19 @@ function DialogContent({
   const hasFooter = footer != null && footer !== false;
   const structured = Boolean(mobileHeader || hasFooter);
   const [footerEl, setFooterEl] = React.useState<HTMLDivElement | null>(null);
+  const breakpoint = panel ? "tab" : "md";
 
   const body = structured ? (
-    <div className={bodyClassName ?? "min-h-0 flex-1 overflow-y-auto"}>{children}</div>
+    <div
+      className={cn(
+        bodyClassName ?? "min-h-0 flex-1 overflow-y-auto",
+        fullScreenOnMobile && DIALOG_SAFE_SIDES,
+        // Not with `bodyClassName`: that content owns its scroll region and its own bottom.
+        fullScreenOnMobile && !hasFooter && !bodyClassName && SAFE_BOTTOM_BODY[breakpoint],
+      )}
+    >
+      {children}
+    </div>
   ) : (
     children
   );
@@ -232,7 +262,7 @@ function DialogContent({
                 "inset-0 h-full max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 shadow-none",
                 "tab:left-auto tab:w-[clamp(34rem,40vw,40rem)] tab:border-l tab:shadow-modal min-[1400px]:w-[min(50vw,54rem)]!",
                 DIALOG_SAFE_TOP.tab,
-                !structured && cn("p-6", SAFE_TOP_PADDED.tab),
+                !structured && cn("p-6", SAFE_TOP_PADDED.tab, SAFE_EDGES_PADDED),
               )
             : sheet
               ? cn(
@@ -246,7 +276,7 @@ function DialogContent({
                     "inset-0 h-full max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 shadow-none",
                     "md:left-auto md:w-[min(34rem,100%)] md:border-l md:shadow-lg",
                     DIALOG_SAFE_TOP.md,
-                    !structured && cn("p-6", SAFE_TOP_PADDED.md),
+                    !structured && cn("p-6", SAFE_TOP_PADDED.md, SAFE_EDGES_PADDED),
                   )
                 : fullScreenOnMobile
                   ? cn(
@@ -255,7 +285,7 @@ function DialogContent({
                       // Desktop: centered card at the size tier's width.
                       "md:inset-auto md:left-1/2 md:top-1/2 md:h-auto md:w-[calc(100%-2rem)] md:max-h-[88vh] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:border md:shadow-lg",
                       DIALOG_SAFE_TOP.md,
-                      !structured && cn("p-6", SAFE_TOP_PADDED.md),
+                      !structured && cn("p-6", SAFE_TOP_PADDED.md, SAFE_EDGES_PADDED),
                       SIZE_CLASS[size],
                     )
                   : cn(
@@ -274,7 +304,12 @@ function DialogContent({
       >
         {fullScreenOnMobile && <FullScreenOverlayMarker />}
         {fullScreenOnMobile && mobileHeader && (
-          <div className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3 md:hidden">
+          <div
+            className={cn(
+              "flex shrink-0 items-center gap-3 border-b border-border px-4 py-3 md:hidden",
+              SAFE_SIDES_BAR,
+            )}
+          >
             <DialogPrimitive.Close aria-label={tA("back")} className={BACK_BUTTON_CLASS}>
               <BackIcon />
             </DialogPrimitive.Close>
@@ -301,7 +336,10 @@ function DialogContent({
               // body above it stays sized to the full viewport, hiding the body's own
               // last content behind the footer (the exact bug this migration fixes on
               // the selection bar, finding 4).
-              fullScreenOnMobile && "max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+              fullScreenOnMobile && [
+                SAFE_SIDES_BAR,
+                "max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+              ],
             )}
           >
             {footer !== true && footer}
@@ -318,7 +356,7 @@ function DialogContent({
               // The mobile header's own back-chevron already closes — don't show both.
               fullScreenOnMobile && mobileHeader && "max-md:hidden",
               // Absolute, so the container's safe-area padding does not move it.
-              fullScreenOnMobile && SAFE_TOP_CLOSE[panel ? "tab" : "md"],
+              fullScreenOnMobile && SAFE_TOP_CLOSE[breakpoint],
             )}
           >
             <X className="size-4" />

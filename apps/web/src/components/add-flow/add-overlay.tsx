@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
+  DIALOG_SAFE_SIDES,
   DIALOG_SAFE_TOP,
   DialogContent,
   DialogDescription,
@@ -85,7 +86,11 @@ export function AddOverlay({
         if (!dismissible) e.preventDefault();
       }}
       onCloseAutoFocus={onCloseAutoFocus}
-      className={cn("flex flex-col gap-0 overflow-hidden p-0", DIALOG_SAFE_TOP.tab)}
+      className={cn(
+        "flex flex-col gap-0 overflow-hidden p-0",
+        DIALOG_SAFE_TOP.tab,
+        DIALOG_SAFE_SIDES,
+      )}
     >
       <AddShellProvider value={shell}>
         <SheetFooterChromeContext.Provider value={true}>
@@ -141,7 +146,7 @@ export function AddOverlay({
               <div
                 data-add-body
                 className={cn(
-                  "px-3.5 pb-6 pt-4 tab:px-6 tab:pt-[1.1rem]",
+                  "px-3.5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4 tab:px-6 tab:pt-[1.1rem]",
                   hasSide &&
                     "min-[1400px]:min-h-0 min-[1400px]:overflow-y-auto min-[1400px]:overscroll-contain",
                 )}

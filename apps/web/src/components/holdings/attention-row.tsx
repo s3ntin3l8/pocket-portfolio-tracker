@@ -24,16 +24,17 @@ export function AttentionRow({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line py-2 first:border-t-0",
+        // Phone: the text on the full row width, the controls under it. From `tab:`: one row.
+        "border-t border-line py-2 first:border-t-0 tab:flex tab:flex-wrap tab:items-center tab:justify-between tab:gap-x-3 tab:gap-y-2",
         className,
       )}
     >
-      <span className="min-w-0 flex-1">
+      <span className="block min-w-0 tab:flex-1">
         <span className="block font-medium">{title}</span>
         {detail && <span className="block text-body-sm text-muted-foreground">{detail}</span>}
       </span>
       {(action || dismiss) && (
-        <span className="flex shrink-0 items-center gap-1">
+        <span className="mt-2 flex shrink-0 items-center justify-end gap-1 tab:mt-0">
           {action && (
             <Button asChild variant="outline" size="sm">
               <ScopeLink href={action.href}>{action.label}</ScopeLink>

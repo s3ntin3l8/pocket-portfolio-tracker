@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { X } from "lucide-react";
 import { BACK_BUTTON_CLASS } from "@/components/back-button";
 import {
+  DIALOG_SAFE_SIDES,
   DIALOG_SAFE_TOP,
   Dialog,
   DialogContent,
@@ -174,7 +175,11 @@ export function ReportDetailOverlay({
         <DialogContent
           placement="side"
           hideClose
-          className={cn("flex flex-col gap-0 overflow-hidden p-0", DIALOG_SAFE_TOP.md)}
+          className={cn(
+            "flex flex-col gap-0 overflow-hidden p-0",
+            DIALOG_SAFE_TOP.md,
+            DIALOG_SAFE_SIDES,
+          )}
           data-report-detail={param}
           // The save toast is mounted outside the panel, but its Undo or Retry acts on what the
           // panel shows (a Gold plan's skipped installment): pressing it is not "outside".
@@ -201,7 +206,10 @@ export function ReportDetailOverlay({
           </div>
           <div
             data-slot="report-detail-body"
-            className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 md:px-6"
+            className={cn(
+              "flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 md:px-6",
+              !foot && "max-md:pb-[max(1rem,env(safe-area-inset-bottom))]",
+            )}
           >
             {last.body}
           </div>

@@ -13,7 +13,13 @@ import {
   X,
 } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
-import { DIALOG_SAFE_TOP, Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import {
+  DIALOG_SAFE_SIDES,
+  DIALOG_SAFE_TOP,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { InfoTip, Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -208,7 +214,7 @@ export function TransactionDetailSheet({
 
   const body = (
     <>
-      <div className="px-5 pb-7 pt-1.5">
+      <div className="px-5 pb-[max(1.75rem,env(safe-area-inset-bottom))] pt-1.5">
         <HeroAmount
           netAmount={netAmount}
           currency={tx.currency}
@@ -436,6 +442,7 @@ export function TransactionDetailSheet({
         className={cn(
           "flex flex-col gap-0 overflow-hidden p-0 focus:outline-none",
           DIALOG_SAFE_TOP.md,
+          DIALOG_SAFE_SIDES,
         )}
         // Focus the dialog, not its first button: that is "Actions", whose focus tooltip
         // would open with the sheet (and portals outside every landmark).
