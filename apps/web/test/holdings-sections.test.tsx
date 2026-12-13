@@ -34,6 +34,23 @@ const loaders = vi.hoisted(() => {
 });
 vi.mock("@/lib/server-api", () => loaders);
 
+const api = vi.hoisted(() => ({
+  dismissPortfolioAnomalies: vi.fn(),
+  undismissPortfolioAnomalies: vi.fn(),
+  refresh: vi.fn(),
+  failed: vi.fn(),
+}));
+vi.mock("@/lib/api", () => ({ useApiClient: () => api }));
+vi.mock("@/components/ui/save-toast", () => ({
+  useSaveToast: () => ({ failed: api.failed }),
+}));
+vi.mock("@/i18n/navigation", () => ({
+  useRouter: () => ({ refresh: api.refresh }),
+  Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
+    <a href={href}>{children}</a>
+  ),
+}));
+
 // Client children are out of scope — stub them with markers that expose the props we care about.
 const heroProps = vi.hoisted(() => ({ last: null as Record<string, unknown> | null }));
 vi.mock("@/components/holdings/hero-glance-card", () => ({
@@ -115,6 +132,9 @@ beforeEach(() => {
   loaders.getSelectedPortfolioId.mockResolvedValue("p1");
   loaders.loadAnomalies.mockResolvedValue([]);
   loaders.loadNetworthAnomalies.mockResolvedValue([]);
+  api.dismissPortfolioAnomalies.mockReset().mockResolvedValue(undefined);
+  api.undismissPortfolioAnomalies.mockReset().mockResolvedValue(undefined);
+  api.failed.mockReset();
 });
 
 describe("HoldingsHeroSection", () => {
@@ -228,16 +248,18 @@ describe("AttentionAnomalyRows", () => {
       {
         code: "reconciliation_gap",
         severity: "warning",
+        fingerprint: "fp",
         meta: { portfolioId: "p1", currency: "EUR" },
       },
       {
         code: "position_gap",
         severity: "warning",
+        fingerprint: "fp",
         meta: { portfolioId: "p2", isin: "X", instrumentId: "i1" },
       },
     ]);
     render(await rows({ kind: "all" }, 1));
-    const dismiss = screen.getAllByRole("button", { name: /^dismissForNow: / });
+    const dismiss = screen.getAllByRole("button", { name: /^dismissUntilChange: / });
     expect(dismiss).toHaveLength(2);
     // The primary action stays the row's only text button.
     expect(screen.getByRole("link", { name: "openConnection" })).toBeInTheDocument();
@@ -245,10 +267,15 @@ describe("AttentionAnomalyRows", () => {
     fireEvent.click(dismiss[0]!);
     expect(screen.queryByText("reconciliationTitle")).toBeNull();
     expect(screen.getByText("reconciliationPositionTitle")).toBeInTheDocument();
-    const restore = screen.getByRole("button", { name: "Show 1 dismissed item again" });
-    expect(restore).toHaveTextContent("1 dismissed");
+    expect(api.dismissPortfolioAnomalies).toHaveBeenCalledWith("p1", [
+      { code: "reconciliation_gap", fingerprint: "fp" },
+    ]);
+    const restore = screen.getByRole("button", { name: "1 dismissed · Show again" });
 
     fireEvent.click(restore);
+    expect(api.undismissPortfolioAnomalies).toHaveBeenCalledWith("p1", [
+      { code: "reconciliation_gap", fingerprint: "fp" },
+    ]);
     expect(screen.getByText("reconciliationTitle")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /dismissed/ })).toBeNull();
   });
@@ -258,42 +285,60 @@ describe("AttentionAnomalyRows", () => {
       {
         code: "reconciliation_gap",
         severity: "warning",
+        fingerprint: "fp",
         meta: { portfolioId: "p1", currency: "EUR" },
       },
       {
         code: "reconciliation_gap",
         severity: "warning",
+        fingerprint: "fp",
         meta: { portfolioId: "p2", currency: "IDR" },
       },
     ]);
     const { container } = render(await rows({ kind: "all" }));
     expect(screen.queryByText("Nothing needs attention.")).toBeNull();
-    for (const b of screen.getAllByRole("button", { name: /^dismissForNow: / })) fireEvent.click(b);
+    for (const b of screen.getAllByRole("button", { name: /^dismissUntilChange: / }))
+      fireEvent.click(b);
     expect(screen.queryByText("reconciliationTitle")).toBeNull();
     expect(container.querySelectorAll("a")).toHaveLength(0);
     expect(screen.getByText("Nothing needs attention.")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Show 2 dismissed items again" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "2 dismissed · Show again" })).toBeInTheDocument();
   });
 
   it("renders one row for a cash gap and its drift, and dismisses both together", async () => {
     const meta = { portfolioId: "p1", currency: "EUR", reported: "5", derived: "3", diff: "2" };
     loaders.loadNetworthAnomalies.mockResolvedValue([
-      { code: "reconciliation_gap", severity: "warning", meta },
+      { code: "reconciliation_gap", severity: "warning", fingerprint: "g", meta },
       {
         code: "reconciliation_drift",
         severity: "warning",
+        fingerprint: "fp",
         meta: { ...meta, driftSincePrev: "1" },
       },
     ]);
     render(await rows({ kind: "all" }));
     expect(screen.getAllByText("reconciliationTitle")).toHaveLength(1);
-    const dismiss = screen.getAllByRole("button", { name: /^dismissForNow: / });
+    const dismiss = screen.getAllByRole("button", { name: /^dismissUntilChange: / });
     expect(dismiss).toHaveLength(1);
     fireEvent.click(dismiss[0]!);
     expect(screen.queryByText("reconciliationTitle")).toBeNull();
-    expect(screen.getByRole("button", { name: "Show 1 dismissed item again" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "1 dismissed · Show again" })).toBeInTheDocument();
+  });
+
+  it("puts a row back when its dismissal fails", async () => {
+    api.dismissPortfolioAnomalies.mockRejectedValue(new Error("offline"));
+    loaders.loadNetworthAnomalies.mockResolvedValue([
+      {
+        code: "reconciliation_gap",
+        severity: "warning",
+        fingerprint: "fp",
+        meta: { portfolioId: "p1", currency: "EUR" },
+      },
+    ]);
+    render(await rows({ kind: "all" }));
+    fireEvent.click(screen.getByRole("button", { name: /^dismissUntilChange: / }));
+    expect(await screen.findByText("reconciliationTitle")).toBeInTheDocument();
+    expect(api.failed).toHaveBeenCalledOnce();
   });
 
   it("does not offer dismiss on the row-attached anomaly count", async () => {
@@ -301,7 +346,7 @@ describe("AttentionAnomalyRows", () => {
       { code: "oversell", severity: "error", transactionId: "t1" },
     ]);
     render(await rows({ kind: "all" }));
-    expect(screen.queryByRole("button", { name: /dismissForNow/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /dismissUntilChange/ })).toBeNull();
   });
 
   it("gives each reconciliation gap its own row with its one action", async () => {

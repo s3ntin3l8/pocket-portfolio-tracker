@@ -13,7 +13,7 @@ import {
  * The streamed part of the "Needs attention" box: the scope's data anomalies as rows (one row
  * for those that attach to a transaction, linking to Activity where they can be located; one per
  * broker reconciliation gap, linking to the holding or the connection, which the user can hide
- * for the visit: `DismissableAttentionRows`), then the empty line when nothing needs attention. `otherRows` counts the rows the page already rendered (the at-
+ * until it changes: `DismissableAttentionRows`), then the empty line when nothing needs attention. `otherRows` counts the rows the page already rendered (the at-
  * cost row); `phoneHiddenRows` the ones hidden on phones (the broker-login row, which the phone
  * shows as the alert strip at the top instead).
  *
@@ -58,12 +58,14 @@ export async function AttentionAnomalyRows({
         />
       )}
       <DismissableAttentionRows
-        items={standalone.map(({ key, title, detail, dismissLabel, action }) => ({
+        items={standalone.map(({ key, title, detail, dismissLabel, action, refs, dismissed }) => ({
           key,
           title,
           detail,
           dismissLabel,
           action,
+          refs,
+          dismissed,
         }))}
         otherRows={otherRows + (errors > 0 || warnings > 0 ? 1 : 0)}
         phoneHiddenRows={phoneHiddenRows}

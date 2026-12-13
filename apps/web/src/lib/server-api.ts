@@ -82,7 +82,7 @@ export const loadAnomalyBadge = cache(async (): Promise<{ count: number }> => {
   const effectiveScope =
     scope.kind === "holder" ? await resolveEffectiveScope(await listPortfoliosCached()) : scope;
   const anomalies = await loadScopeAnomalies(effectiveScope);
-  return { count: anomalies?.length ?? 0 };
+  return { count: anomalies?.filter((a) => !a.dismissed).length ?? 0 };
 });
 
 export type ContributionsView =
