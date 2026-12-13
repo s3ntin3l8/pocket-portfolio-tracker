@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { instruments, screenshotImports, transactions } from "@portfolio/db";
 import { buildApp } from "../../src/app.js";
 import { closeDb, getDb } from "../../src/db/client.js";
+import { lockDraftImport } from "../../src/routes/imports/helpers.js";
 import type { ParsedTransaction } from "@portfolio/schema";
 import type { ScreenshotParser } from "../../src/services/parsers/types.js";
 
@@ -372,5 +373,55 @@ describe("POST /imports/:importId/confirm — concurrent same-import status guar
       .from(transactions)
       .where(eq(transactions.importId, importId));
     expect(linkedRows).toHaveLength(1);
+  });
+});
+
+describe("lockDraftImport — deterministic in-transaction status guard", () => {
+  it("returns ok while draft, already_confirmed after flip to confirmed, not_draft after discard, and not_found when missing", async () => {
+    const t = await token("lock-draft-import-user");
+    const staged = await app.inject({
+      method: "POST",
+      url: "/imports/csv",
+      headers: auth(t),
+      payload: { content: CSV_A },
+    });
+    expect(staged.statusCode).toBe(201);
+    const importId = staged.json().importId as string;
+
+    const db = getDb();
+    const [imp] = await db
+      .select({ userId: screenshotImports.userId })
+      .from(screenshotImports)
+      .where(eq(screenshotImports.id, importId));
+    const userId = imp!.userId;
+
+    // 1. Still a draft → returns ok with parsedJson.
+    const draftResult = await db.transaction((tx) => lockDraftImport(tx, importId, userId));
+    expect(draftResult.kind).toBe("ok");
+    if (draftResult.kind === "ok") {
+      expect(draftResult.parsedJson).toBeTruthy();
+    }
+
+    // 2. Flipped to confirmed → returns not_draft / already_confirmed.
+    await db
+      .update(screenshotImports)
+      .set({ status: "confirmed" })
+      .where(eq(screenshotImports.id, importId));
+    const confirmedResult = await db.transaction((tx) => lockDraftImport(tx, importId, userId));
+    expect(confirmedResult).toEqual({ kind: "not_draft", error: "already_confirmed" });
+
+    // 3. Flipped to discarded → returns not_draft / not_draft.
+    await db
+      .update(screenshotImports)
+      .set({ status: "discarded" })
+      .where(eq(screenshotImports.id, importId));
+    const discardedResult = await db.transaction((tx) => lockDraftImport(tx, importId, userId));
+    expect(discardedResult).toEqual({ kind: "not_draft", error: "not_draft" });
+
+    // 4. Missing import (or wrong user) → returns not_found.
+    const missingResult = await db.transaction((tx) =>
+      lockDraftImport(tx, "00000000-0000-0000-0000-000000000000", userId),
+    );
+    expect(missingResult).toEqual({ kind: "not_found" });
   });
 });

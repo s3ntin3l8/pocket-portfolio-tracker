@@ -7,7 +7,7 @@ import {
   parsedTransactionSchema,
   transferNeedsCostBasis,
 } from "@portfolio/schema";
-import { accountMismatchVerdict } from "./helpers.js";
+import { accountMismatchVerdict, lockDraftImport } from "./helpers.js";
 import { ownedPortfolio } from "../helpers.js";
 import { enrichTransactionFromDrafts } from "../../services/enrichment.js";
 import {
@@ -248,24 +248,11 @@ export function registerConfirmImportRoute(app: FastifyInstance) {
       const txResult = await app.db.transaction(async (tx) => {
         // Re-read the import row FOR UPDATE inside the transaction so a concurrent
         // confirm or resolve-manual serialises here and cannot double-book the draft.
-        const [lockedImp] = await tx
-          .select({
-            status: screenshotImports.status,
-            parsedJson: screenshotImports.parsedJson,
-          })
-          .from(screenshotImports)
-          .where(and(eq(screenshotImports.id, imp.id), eq(screenshotImports.userId, id)))
-          .for("update");
-        if (!lockedImp) {
-          return { kind: "not_found" } satisfies TxResult;
+        const locked = await lockDraftImport(tx, imp.id, id);
+        if (locked.kind !== "ok") {
+          return locked satisfies TxResult;
         }
-        if (lockedImp.status !== "draft") {
-          return {
-            kind: "not_draft",
-            error: lockedImp.status === "confirmed" ? "already_confirmed" : "not_draft",
-          } satisfies TxResult;
-        }
-        const parsed = (lockedImp.parsedJson ?? {}) as {
+        const parsed = (locked.parsedJson ?? {}) as {
           drafts?: { externalId?: string | null }[];
           errors?: { eventId?: string; severity?: string }[];
           seenEventIds?: string[];

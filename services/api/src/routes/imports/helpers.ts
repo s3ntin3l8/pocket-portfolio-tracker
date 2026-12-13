@@ -1,6 +1,7 @@
-import { eq } from "drizzle-orm";
-import { portfolios } from "@portfolio/db";
+import { and, eq } from "drizzle-orm";
+import { portfolios, screenshotImports } from "@portfolio/db";
 import type { FastifyInstance } from "fastify";
+import type { DbOrTx } from "../../services/materialize-drafts/types.js";
 
 // Helpers shared by the import upload routes (imports.ts) and the confirm route
 // (confirm.ts) — account-number matching helpers. ownedPortfolio was moved to
@@ -90,4 +91,39 @@ export async function accountMismatchVerdict(
     return { kind: "no_match", detected: detected as string };
   }
   return null;
+}
+
+export type LockDraftImportResult =
+  | { kind: "ok"; parsedJson: unknown }
+  | { kind: "not_found" }
+  | { kind: "not_draft"; error: "already_confirmed" | "not_draft" };
+
+/**
+ * Re-read and row-lock (`FOR UPDATE`) a `screenshot_imports` row inside a write
+ * transaction so concurrent confirm / resolve-manual calls serialise and cannot
+ * double-book the import's drafts.
+ */
+export async function lockDraftImport(
+  tx: DbOrTx,
+  importId: string,
+  userId: string,
+): Promise<LockDraftImportResult> {
+  const [lockedImp] = await tx
+    .select({
+      status: screenshotImports.status,
+      parsedJson: screenshotImports.parsedJson,
+    })
+    .from(screenshotImports)
+    .where(and(eq(screenshotImports.id, importId), eq(screenshotImports.userId, userId)))
+    .for("update");
+  if (!lockedImp) {
+    return { kind: "not_found" };
+  }
+  if (lockedImp.status !== "draft") {
+    return {
+      kind: "not_draft",
+      error: lockedImp.status === "confirmed" ? "already_confirmed" : "not_draft",
+    };
+  }
+  return { kind: "ok", parsedJson: lockedImp.parsedJson };
 }
