@@ -309,6 +309,7 @@ export default async function TransactionsPage({
           <div className="space-y-5">
             {heading}
             <EmptyState
+              headingLevel={2}
               icon={Receipt}
               title={te("noPortfolioTitle")}
               description={te("noPortfolioBody")}
@@ -331,6 +332,7 @@ export default async function TransactionsPage({
         <div className="space-y-5">
           {heading}
           <EmptyState
+            headingLevel={2}
             icon={Receipt}
             title={te("noTransactionsTitle")}
             description={te("noTransactionsBody")}

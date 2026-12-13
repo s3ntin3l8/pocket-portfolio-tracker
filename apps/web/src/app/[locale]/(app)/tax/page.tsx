@@ -121,6 +121,7 @@ export default async function TaxPage({
     const te = await getTranslations("Empty");
     return frame(
       <EmptyState
+        headingLevel={2}
         icon={Receipt}
         title={regime === "ID" ? te("noPortfolioTitle") : t("empty.title")}
         description={regime === "ID" ? te("noPortfolioBody") : t("empty.description")}

@@ -128,6 +128,7 @@ export function AccountsPageView({
       <AttentionStrip items={model.attention} origin={origin} openSheet={openSheet} />
       {holders.length === 0 && depotCount === 0 ? (
         <EmptyState
+          headingLevel={2}
           icon={Users}
           title={t("emptyTitle")}
           description={t("emptyBody")}
