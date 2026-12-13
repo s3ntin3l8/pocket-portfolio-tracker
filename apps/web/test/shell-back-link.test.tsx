@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { AppShell } from "../src/components/app-shell";
 import { BackLink } from "../src/components/back-button";
+
+const url = vi.hoisted(() => ({ search: "" }));
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useSearchParams: () => new URLSearchParams(url.search),
+}));
 
 vi.mock("next-intl", () => ({
   useTranslations: () => (key: string) => key,
@@ -63,6 +69,7 @@ function intersect(isIntersecting: boolean, height = 44) {
 
 beforeEach(() => {
   MockObserver.live.clear();
+  url.search = "";
   vi.stubGlobal("IntersectionObserver", MockObserver);
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -106,6 +113,37 @@ describe("the top bar's back control", () => {
     intersect(true);
     expect(barLink()).toBeNull();
     expect(pageLink()).not.toHaveAttribute("inert");
+  });
+
+  it("keeps the URL's scope, like the page's own link", () => {
+    url.search = "scope=p:abc";
+    render(shell(<BackLink href="/reports" />));
+    intersect(false);
+    expect(pageLink().getAttribute("href")).toContain("scope=");
+    expect(barLink()).toHaveAttribute("href", pageLink().getAttribute("href"));
+  });
+
+  it("stands in for the first control in the document, not the last to register", () => {
+    const second = <BackLink key="second" href="/second" />;
+    const { rerender } = render(shell([second]));
+    rerender(shell([<BackLink key="first" href="/first" />, second]));
+    intersect(false);
+    expect(barLink()).toHaveAttribute("href", "/first");
+  });
+
+  it("observes afresh on resize and follows the newest observer", () => {
+    render(shell(<BackLink href="/reports" />));
+    const [first] = MockObserver.live;
+    intersect(false);
+    Object.defineProperty(document.querySelector("header")!, "offsetHeight", { value: 96 });
+    fireEvent(window, new Event("resize"));
+    const [next] = MockObserver.live;
+    expect(MockObserver.live.size).toBe(1);
+    expect(next).not.toBe(first);
+    expect(next!.options?.rootMargin).toBe("-96px 0px 0px 0px");
+    // The layout stopped drawing the control (a breakpoint crossed): no stand-in any more.
+    intersect(false, 0);
+    expect(barLink()).toBeNull();
   });
 
   it("stays away for a control the layout does not draw", () => {

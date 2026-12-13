@@ -18,6 +18,8 @@ import { ScopeLink } from "@/components/scope-link";
  * (`ShellBackLink`). Outside the shell there is no provider and `BackLink` is a plain link.
  */
 export interface BackTarget {
+  /** The page's own control, which orders several targets. */
+  element: Element;
   href: string;
   label: string;
   /** The page's own control is scrolled out of view. */
@@ -63,7 +65,14 @@ export function BackTargetProvider({
     () => ({ register, scrollerRef, headerRef }),
     [register, scrollerRef, headerRef],
   );
-  const away = [...targets.values()].reverse().find((t) => t.away) ?? null;
+  // With several controls away, the first in document order (the page's leading one) wins,
+  // whichever of them registered first.
+  const away =
+    [...targets.values()]
+      .filter((t) => t.away)
+      .sort((a, b) =>
+        a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+      )[0] ?? null;
 
   return (
     <RegistryContext.Provider value={registry}>
@@ -139,8 +148,9 @@ export function BackTargetLink({
   }, [registry]);
 
   useEffect(() => {
-    if (!registry) return;
-    return registry.register(id, { href, label, away, takeFocus });
+    const element = ref.current;
+    if (!registry || !element) return;
+    return registry.register(id, { element, href, label, away, takeFocus });
   }, [registry, id, href, label, away, takeFocus]);
 
   useEffect(() => {

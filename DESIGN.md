@@ -625,6 +625,11 @@ One toast for every save (`useSaveToast`), on the shared toaster, bottom centre.
   from a 1200px window without the dock all of them fit. More also holds sign-out and the
   version, so it is always present. The scope picker is the one item that truncates. On phones
   its sheet rows are in the body size.
+- **Scrolled-away back control (every width):** while a second-level page's own back control is
+  scrolled out of view, the bar carries the same control in the wordmark's place. The wordmark
+  turns invisible but keeps its box, so nothing in the bar moves or resizes, and focus moves
+  with the control; the page's one is inert meanwhile. No slide. A back control the layout does
+  not draw at a width gets no stand-in.
 - **Phone:** bottom bar of icon plus label: the five destinations around the central add
   button, each a plain link; Settings carries a gear. The current destination is ink and
   heavier, the others muted. Admin, sign-out and the version are on the Settings page; Settings
