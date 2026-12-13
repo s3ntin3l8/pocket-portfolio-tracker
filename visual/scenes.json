@@ -13,7 +13,7 @@
   "cacheKeyFiles": ["package-lock.json", ".github/visual-setup.sh"],
   "baseHarness": ["scripts/demo"],
   "clock": "2026-10-15T10:00:00Z",
-  "workers": 3,
+  "workers": 8,
   "scenes": [
     {
       "name": "holdings",
@@ -684,6 +684,7 @@
     },
     {
       "name": "settings",
+      "serial": true,
       "path": "/en/settings",
       "tags": ["check", "audit"]
     },
@@ -833,26 +834,31 @@
     },
     {
       "name": "settings-preferences",
+      "serial": true,
       "path": "/en/settings/preferences",
       "tags": ["check", "audit"]
     },
     {
       "name": "settings-investing",
+      "serial": true,
       "path": "/en/settings/investing",
       "tags": ["check", "audit"]
     },
     {
       "name": "settings-assistant",
+      "serial": true,
       "path": "/en/settings/assistant",
       "tags": ["check", "audit"]
     },
     {
       "name": "settings-maintenance",
+      "serial": true,
       "path": "/en/settings/maintenance",
       "tags": ["check", "audit"]
     },
     {
       "name": "settings-revoke-token",
+      "serial": true,
       "path": "/en/settings/assistant",
       "tags": ["check", "audit"],
       "steps": [
@@ -866,6 +872,7 @@
     },
     {
       "name": "settings-about-more",
+      "serial": true,
       "path": "/en/settings",
       "tags": ["check", "audit"],
       "viewports": ["desktop"],
@@ -880,16 +887,31 @@
     },
     {
       "name": "admin",
+      "serial": true,
+      "mask": [
+        "div:has(> ul[aria-label^='Last and next run'])",
+        "div:has(> ul[aria-label^='Jalan terakhir'])"
+      ],
       "path": "/en/admin",
       "tags": ["check", "audit"]
     },
     {
       "name": "admin-id",
+      "serial": true,
+      "mask": [
+        "div:has(> ul[aria-label^='Last and next run'])",
+        "div:has(> ul[aria-label^='Jalan terakhir'])"
+      ],
       "path": "/id/admin",
       "tags": ["check", "audit"]
     },
     {
       "name": "admin-jobs-all",
+      "serial": true,
+      "mask": [
+        "div:has(> ul[aria-label^='Last and next run'])",
+        "div:has(> ul[aria-label^='Jalan terakhir'])"
+      ],
       "path": "/en/admin",
       "tags": ["check", "audit"],
       "steps": [
@@ -936,6 +958,7 @@
     },
     {
       "name": "admin-storage",
+      "serial": true,
       "path": "/en/admin/storage",
       "tags": ["check", "audit"],
       "viewports": ["phone"]
@@ -948,6 +971,11 @@
     },
     {
       "name": "admin-add-user",
+      "serial": true,
+      "mask": [
+        "div:has(> ul[aria-label^='Last and next run'])",
+        "div:has(> ul[aria-label^='Jalan terakhir'])"
+      ],
       "path": "/en/admin",
       "tags": ["check", "audit"],
       "steps": [
@@ -991,11 +1019,13 @@
     },
     {
       "name": "settings-id",
+      "serial": true,
       "path": "/id/settings",
       "tags": ["check", "audit"]
     },
     {
       "name": "settings-preferences-id",
+      "serial": true,
       "path": "/id/settings/preferences",
       "tags": ["check", "audit"]
     },
