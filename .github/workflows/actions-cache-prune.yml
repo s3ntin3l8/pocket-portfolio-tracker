@@ -1,0 +1,35 @@
+name: Actions cache prune
+
+# Keeps the repository under GitHub's 10 GB Actions-cache limit, past which it evicts least-recently-used
+# entries, the visual check's base renders included (#1569).
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  # A closed pull request's caches can never be restored again. Every such run also applies the other rules.
+  pull_request:
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: "Only log what would be deleted"
+        type: boolean
+        default: true
+
+jobs:
+  prune:
+    # A fork's or Dependabot's closed-PR run gets a read-only token; a later run covers its caches.
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]')
+    permissions:
+      actions: write
+      pull-requests: read
+    uses: s3ntin3l8/.github/.github/workflows/actions-cache-prune.yml@main
+    with:
+      # turbo- and nextjs- are saved once per commit and restored by prefix, so only the newest of each ref is
+      # ever read. Other prefixes are left to the closed-PR and age rules; never trim buildkit-blob (image layers).
+      prune-prefixes: |
+        turbo-
+        nextjs-
+      keep: 1
+      # GitHub itself drops entries unused for 7 days, so a longer window would keep nothing longer.
+      max-age-days: 7
+      dry-run: ${{ inputs.dry-run || false }}
