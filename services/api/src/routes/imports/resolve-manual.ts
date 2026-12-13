@@ -4,11 +4,13 @@ import { and, eq, isNull } from "drizzle-orm";
 import { portfolios, screenshotImports, transactions } from "@portfolio/db";
 import { bumpImportListVersion } from "../../lib/derivation-cache.js";
 import { AI_PARSER } from "../../services/parsers/ai-parser.js";
+import { lockDraftImport } from "./helpers.js";
 
 const bodySchema = z.object({ transactionId: z.string().uuid() });
 
 /** Thrown inside the db transaction so a lost race rolls the status flip back. */
 class Conflict extends Error {}
+class NotFound extends Error {}
 
 /**
  * `POST /imports/:importId/resolve-manual` — close an assistant draft the user added through
@@ -71,21 +73,30 @@ export function registerResolveManualRoute(app: FastifyInstance) {
 
       try {
         await app.db.transaction(async (tx) => {
-          // Conditional updates, not the reads above, make a repeated or concurrent call safe.
-          const flipped = await tx
+          // Re-read the import row FOR UPDATE inside the transaction so a concurrent
+          // confirm or resolve-manual serialises here and sees the updated status.
+          const locked = await lockDraftImport(tx, imp.id, userId);
+          if (locked.kind === "not_found") throw new NotFound("import_not_found");
+          if (locked.kind === "not_draft") throw new Conflict(locked.error);
+          await tx
             .update(screenshotImports)
             .set({ status: "confirmed", portfolioId: row.portfolioId })
-            .where(and(eq(screenshotImports.id, imp.id), eq(screenshotImports.status, "draft")))
-            .returning({ id: screenshotImports.id });
-          if (flipped.length === 0) throw new Conflict("already_confirmed");
+            .where(eq(screenshotImports.id, imp.id));
           const linked = await tx
             .update(transactions)
             .set({ importId: imp.id })
-            .where(and(eq(transactions.id, transactionId), isNull(transactions.importId)))
+            .where(
+              and(
+                eq(transactions.id, transactionId),
+                isNull(transactions.importId),
+                eq(transactions.status, "normal"),
+              ),
+            )
             .returning({ id: transactions.id });
           if (linked.length === 0) throw new Conflict("transaction_not_linkable");
         });
       } catch (err) {
+        if (err instanceof NotFound) return reply.code(404).send({ error: err.message });
         if (err instanceof Conflict) return reply.code(409).send({ error: err.message });
         throw err;
       }

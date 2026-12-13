@@ -7,7 +7,7 @@ import {
   parsedTransactionSchema,
   transferNeedsCostBasis,
 } from "@portfolio/schema";
-import { accountMismatchVerdict } from "./helpers.js";
+import { accountMismatchVerdict, lockDraftImport } from "./helpers.js";
 import { ownedPortfolio } from "../helpers.js";
 import { enrichTransactionFromDrafts } from "../../services/enrichment.js";
 import {
@@ -73,8 +73,10 @@ export function registerConfirmImportRoute(app: FastifyInstance) {
       if (!imp) {
         return reply.code(404).send({ error: "import_not_found" });
       }
-      if (imp.status === "confirmed") {
-        return reply.code(409).send({ error: "already_confirmed" });
+      if (imp.status !== "draft") {
+        return reply
+          .code(409)
+          .send({ error: imp.status === "confirmed" ? "already_confirmed" : "not_draft" });
       }
 
       const confirmBody = confirmBodySchema.parse(request.body);
@@ -219,11 +221,6 @@ export function registerConfirmImportRoute(app: FastifyInstance) {
       // matches and returns 409 unless the caller already acknowledged.
 
       // Pass 2 — write the transactions and reconcile the import atomically.
-      const parsed = (imp.parsedJson ?? {}) as {
-        drafts?: { externalId?: string | null }[];
-        errors?: { eventId?: string; severity?: string }[];
-        seenEventIds?: string[];
-      };
       let attempted = 0;
       let skipped = 0;
       let finalStatus: "draft" | "confirmed" = "draft";
@@ -240,8 +237,27 @@ export function registerConfirmImportRoute(app: FastifyInstance) {
             plainDuplicates: Array<{ draftIndex: number; matched: CommittedCandidate }>;
             pendingDuplicates: Array<{ draftIndex: number; matched: CommittedCandidate }>;
             enrichmentMatches: Array<{ draftIndex: number; matchedTransactionId: string }>;
+          }
+        | {
+            kind: "not_found";
+          }
+        | {
+            kind: "not_draft";
+            error: "already_confirmed" | "not_draft";
           };
       const txResult = await app.db.transaction(async (tx) => {
+        // Re-read the import row FOR UPDATE inside the transaction so a concurrent
+        // confirm or resolve-manual serialises here and cannot double-book the draft.
+        const locked = await lockDraftImport(tx, imp.id, id);
+        if (locked.kind !== "ok") {
+          return locked satisfies TxResult;
+        }
+        const parsed = (locked.parsedJson ?? {}) as {
+          drafts?: { externalId?: string | null }[];
+          errors?: { eventId?: string; severity?: string }[];
+          seenEventIds?: string[];
+        };
+
         // Row-level lock on the portfolio itself so a concurrent confirm of an
         // overlapping source serialises behind us (#B11). The second confirm
         // blocks on FOR UPDATE, then sees our commit (or our classification)
@@ -449,6 +465,12 @@ export function registerConfirmImportRoute(app: FastifyInstance) {
         } satisfies TxResult;
       });
 
+      if (txResult.kind === "not_found") {
+        return reply.code(404).send({ error: "import_not_found" });
+      }
+      if (txResult.kind === "not_draft") {
+        return reply.code(409).send({ error: txResult.error });
+      }
       if (txResult.kind === "duplicate") {
         const isoDay = (v: Date | string) =>
           (v instanceof Date ? v.toISOString() : new Date(v).toISOString()).slice(0, 10);
