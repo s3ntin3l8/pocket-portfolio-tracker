@@ -74,6 +74,32 @@ function removeEmptyDepot(page, origin, key) {
   return emptyDepotRemoved.get(key);
 }
 
+// Dismissing a reconciliation gap is stored per user, so every other scene restores what the
+// dismissal scene hid, once per demo (the scene is `"serial": true`, like the empty depot's).
+const DISMISS_SCENES = new Set(["activity-reconciliation-dismissed"]);
+const dismissalsRestored = new Map();
+
+function restoreDismissals(page, origin, key) {
+  if (!dismissalsRestored.has(key)) {
+    const restore = (async () => {
+      const res = await page.request.fetch(`${origin}/api/backend/networth/anomalies`);
+      if (!res.ok()) throw new Error(`GET /networth/anomalies failed with HTTP ${res.status()}`);
+      for (const a of (await res.json()).anomalies) {
+        if (!a.dismissed) continue;
+        const url = `${origin}/api/backend/portfolios/${a.meta.portfolioId}/anomalies/dismiss`;
+        const del = await page.request.fetch(url, {
+          method: "DELETE",
+          data: { items: [{ code: a.code, fingerprint: a.fingerprint }] },
+        });
+        if (!del.ok()) throw new Error(`restoring an anomaly failed with HTTP ${del.status()}`);
+      }
+    })();
+    restore.catch(() => dismissalsRestored.delete(key));
+    dismissalsRestored.set(key, restore);
+  }
+  return dismissalsRestored.get(key);
+}
+
 // Scenes have no upload step, so the paperclip's file chooser is answered here: the scene clicks it,
 // this hands the chooser a tiny PNG. The scripted chat provider ignores the bytes.
 const PNG_1X1 = Buffer.from(
@@ -253,6 +279,10 @@ export async function beforeScene({ context, page, scene, cfg, host }) {
   } else {
     await removeEmptyDepot(page, origin, `${cookie.value}${origin}`);
   }
+
+  await restoreDismissals(page, origin, `${cookie.value}${origin}`);
+  // The scene after this one restores what it hides.
+  if (DISMISS_SCENES.has(scene.name)) dismissalsRestored.delete(`${cookie.value}${origin}`);
 
   // Before every scene, the queue scenes' own included: each starts from no queue drafts.
   await removeQueueDrafts(page, origin, `${cookie.value}${origin}`);
