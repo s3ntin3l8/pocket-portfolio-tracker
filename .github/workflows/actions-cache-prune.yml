@@ -30,4 +30,6 @@ jobs:
         turbo-
         nextjs-
       keep: 1
+      # GitHub itself drops entries unused for 7 days, so a longer window would keep nothing longer.
+      max-age-days: 7
       dry-run: ${{ inputs.dry-run || false }}

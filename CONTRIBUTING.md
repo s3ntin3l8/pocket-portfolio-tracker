@@ -180,7 +180,8 @@ before adopting).
 The Actions cache is limited to 10 GB per repository. Turbo's key is per commit with a restore-key
 fallback, so without a bound each entry carries every earlier build's artifacts: `cacheMaxSize` in
 `turbo.json` caps the local cache (CI's and your own). `actions-cache-prune.yml` (weekly, and when a PR
-closes) drops closed PRs' and unused entries and keeps the newest `turbo-` and `nextjs-` entry per ref;
+closes) drops closed PRs' entries and any not restored for 7 days (visual-check base renders
+included; GitHub evicts those itself), and keeps the newest `turbo-` and `nextjs-` entry per ref;
 dispatch it with `dry-run` ticked to see what it would delete.
 Caller jobs invoking reusable workflows with write scopes **must declare a
 `permissions:` block** or the run fails at startup. `codeql`, `dependency-review`,
