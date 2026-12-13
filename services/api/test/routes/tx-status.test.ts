@@ -556,6 +556,160 @@ describe("transaction status (archived / cash_neutral)", () => {
     expect(bList.json().filter((r: { importId: string }) => r.importId === imp.id)).toHaveLength(2);
   });
 
+  it("resyncs screenshotImports.portfolioId on row-level reassign only when no row stays behind", async () => {
+    const { t, portfolioId: a } = await setup();
+    const b = await newPortfolio(t, "DestRowSync");
+    const csv = [
+      "date,action,assetClass,ticker,name,quantity,unit,price,fees,currency",
+      "2026-03-04,buy,equity,ACME,Acme Corp,3,shares,12,0,EUR",
+      "2026-03-05,buy,equity,ACME,Acme Corp,4,shares,13,0,EUR",
+    ].join("\n");
+    const imp = await app.inject({
+      method: "POST",
+      url: "/imports/csv",
+      headers: auth(t),
+      payload: { content: csv },
+    });
+    expect(imp.statusCode).toBe(201);
+    const { importId, drafts } = imp.json() as { importId: string; drafts: unknown[] };
+
+    const confirm = await app.inject({
+      method: "POST",
+      url: `/imports/${importId}/confirm`,
+      headers: auth(t),
+      payload: { portfolioId: a, transactions: drafts },
+    });
+    expect(confirm.statusCode).toBe(201);
+
+    const aRows = (
+      await app.inject({
+        method: "GET",
+        url: `/portfolios/${a}/transactions?all=1`,
+        headers: auth(t),
+      })
+    ).json() as Array<{ id: string; importId: string }>;
+    const impRows = aRows.filter((r) => r.importId === importId);
+    expect(impRows).toHaveLength(2);
+
+    // Prime GET /imports and GET /imports/:importId caches before moving rows.
+    expect(
+      (
+        (await app.inject({ method: "GET", url: "/imports", headers: auth(t) })).json() as Array<{
+          id: string;
+          portfolioId: string | null;
+        }>
+      ).find((r) => r.id === importId)?.portfolioId,
+    ).toBe(a);
+    expect(
+      (await app.inject({ method: "GET", url: `/imports/${importId}`, headers: auth(t) })).json()
+        .portfolioId,
+    ).toBe(a);
+
+    // Moving only one of the two rows keeps the import record on A.
+    const moveFirst = await app.inject({
+      method: "POST",
+      url: `/portfolios/${a}/transactions/reassign`,
+      headers: auth(t),
+      payload: { ids: [impRows[0]!.id], targetPortfolioId: b },
+    });
+    expect(moveFirst.statusCode).toBe(200);
+    expect(moveFirst.json()).toMatchObject({ moved: 1, skippedConflicts: 0, skippedLoans: 0 });
+    expect(
+      (await app.inject({ method: "GET", url: `/imports/${importId}`, headers: auth(t) })).json()
+        .portfolioId,
+    ).toBe(a);
+
+    // Moving the remaining row puts all rows in B, so the import record (and cached list) moves to B.
+    const moveSecond = await app.inject({
+      method: "POST",
+      url: `/portfolios/${a}/transactions/reassign`,
+      headers: auth(t),
+      payload: { ids: [impRows[1]!.id], targetPortfolioId: b },
+    });
+    expect(moveSecond.statusCode).toBe(200);
+    expect(moveSecond.json()).toMatchObject({ moved: 1, skippedConflicts: 0, skippedLoans: 0 });
+    expect(
+      (
+        (await app.inject({ method: "GET", url: "/imports", headers: auth(t) })).json() as Array<{
+          id: string;
+          portfolioId: string | null;
+        }>
+      ).find((r) => r.id === importId)?.portfolioId,
+    ).toBe(b);
+    expect(
+      (await app.inject({ method: "GET", url: `/imports/${importId}`, headers: auth(t) })).json()
+        .portfolioId,
+    ).toBe(b);
+  });
+
+  it("keeps screenshotImports.portfolioId on source when import reassign skips a conflict", async () => {
+    const { t, portfolioId: a } = await setup();
+    const b = await newPortfolio(t, "DestPartialConflict");
+    const csv = [
+      "date,action,assetClass,ticker,name,quantity,unit,price,fees,currency",
+      "2026-03-06,buy,equity,ACME,Acme Corp,3,shares,12,0,EUR",
+      "2026-03-07,buy,equity,ACME,Acme Corp,4,shares,13,0,EUR",
+    ].join("\n");
+
+    // Seed one of the two rows in B via its own import so it shares (source, externalId).
+    const seedCsv = [
+      "date,action,assetClass,ticker,name,quantity,unit,price,fees,currency",
+      "2026-03-06,buy,equity,ACME,Acme Corp,3,shares,12,0,EUR",
+    ].join("\n");
+    const impB = await app.inject({
+      method: "POST",
+      url: "/imports/csv",
+      headers: auth(t),
+      payload: { content: seedCsv },
+    });
+    expect(impB.statusCode).toBe(201);
+    const { importId: importIdB, drafts: draftsB } = impB.json() as {
+      importId: string;
+      drafts: unknown[];
+    };
+    const confirmB = await app.inject({
+      method: "POST",
+      url: `/imports/${importIdB}/confirm`,
+      headers: auth(t),
+      payload: { portfolioId: b, transactions: draftsB },
+    });
+    expect(confirmB.statusCode).toBe(201);
+
+    const impA = await app.inject({
+      method: "POST",
+      url: "/imports/csv",
+      headers: auth(t),
+      payload: { content: csv },
+    });
+    expect(impA.statusCode).toBe(201);
+    const { importId: importIdA, drafts: draftsA } = impA.json() as {
+      importId: string;
+      drafts: unknown[];
+    };
+    const confirmA = await app.inject({
+      method: "POST",
+      url: `/imports/${importIdA}/confirm`,
+      headers: auth(t),
+      payload: { portfolioId: a, transactions: draftsA },
+    });
+    expect(confirmA.statusCode).toBe(201);
+
+    const reassign = await app.inject({
+      method: "POST",
+      url: `/imports/${importIdA}/reassign`,
+      headers: auth(t),
+      payload: { targetPortfolioId: b },
+    });
+    expect(reassign.statusCode).toBe(200);
+    expect(reassign.json()).toMatchObject({ moved: 1, skippedConflicts: 1, skippedLoans: 0 });
+
+    // One row of importIdA remains in A, so the import record stays on A.
+    expect(
+      (await app.inject({ method: "GET", url: `/imports/${importIdA}`, headers: auth(t) })).json()
+        .portfolioId,
+    ).toBe(a);
+  });
+
   it("moves screenshotImports.portfolioId on reassign (even when cached) and undo removes from target", async () => {
     const { t, portfolioId: a } = await setup();
     const b = await newPortfolio(t, "DestCache");

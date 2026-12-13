@@ -13,7 +13,7 @@
  * Returns the rows actually moved plus the `(portfolioId, day)` pairs the caller must
  * recompute — BOTH the source and the target change on each affected day.
  */
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { toDateKey } from "@portfolio/core";
 import { screenshotImports, transactions } from "@portfolio/db";
 import type { DB } from "../db/client.js";
@@ -51,6 +51,7 @@ export async function reassignTransactions(
     .select({
       id: transactions.id,
       portfolioId: transactions.portfolioId,
+      importId: transactions.importId,
       source: transactions.source,
       externalId: transactions.externalId,
       executedAt: transactions.executedAt,
@@ -77,8 +78,13 @@ export async function reassignTransactions(
   );
   const skippedConflicts = movable.length - toMove.length;
 
-  const shouldUpdateImport =
-    "importId" in args && (toMove.length > 0 || (skippedConflicts === 0 && skippedLoans === 0));
+  // Only flip the import record when no row of that import stays behind in another depot
+  // (skipped conflicts/loans keep a row in the source depot, leaving the import split).
+  const shouldUpdateImport = "importId" in args && skippedConflicts === 0 && skippedLoans === 0;
+  const affectedImportIds =
+    "rowIds" in args
+      ? [...new Set(toMove.map((r) => r.importId).filter((id): id is string => Boolean(id)))]
+      : [];
 
   if (toMove.length > 0 || shouldUpdateImport) {
     await db.transaction(async (tx) => {
@@ -98,6 +104,25 @@ export async function reassignTransactions(
           .update(screenshotImports)
           .set({ portfolioId: toPortfolioId })
           .where(eq(screenshotImports.id, args.importId));
+      } else if (affectedImportIds.length > 0) {
+        // Resync imports touched by a per-row move only when none of their rows remain elsewhere.
+        const remainingElsewhere = await tx
+          .selectDistinct({ importId: transactions.importId })
+          .from(transactions)
+          .where(
+            and(
+              inArray(transactions.importId, affectedImportIds),
+              ne(transactions.portfolioId, toPortfolioId),
+            ),
+          );
+        const stillSplit = new Set(remainingElsewhere.map((r) => r.importId));
+        const completedImports = affectedImportIds.filter((id) => !stillSplit.has(id));
+        if (completedImports.length > 0) {
+          await tx
+            .update(screenshotImports)
+            .set({ portfolioId: toPortfolioId })
+            .where(inArray(screenshotImports.id, completedImports));
+        }
       }
     });
   }
