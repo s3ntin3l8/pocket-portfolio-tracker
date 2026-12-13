@@ -54,6 +54,12 @@ export function ImportFilesTable({
   const t = useTranslations("Import");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const multiPortfolio = portfolios.length > 1;
+  const showDepotColumn =
+    multiPortfolio ||
+    groups.some(({ importId }) => {
+      const target = portfolioByImport.get(importId);
+      return target && !portfolios.some((p) => p.id === target);
+    });
 
   const COLS: ColDef<{ importId: string; filename: string }>[] = [
     { key: "file", get: (g) => g.filename, type: "text" },
@@ -126,7 +132,7 @@ export function ImportFilesTable({
               >
                 {t("confirmPortfolio.fileColumn")}
               </SortableTableHead>
-              {multiPortfolio && <TableHead>{t("confirmPortfolio.importInto")}</TableHead>}
+              {showDepotColumn && <TableHead>{t("confirmPortfolio.importInto")}</TableHead>}
               <SortableTableHead
                 colKey="count"
                 sortKey={sortKey}
@@ -170,12 +176,13 @@ export function ImportFilesTable({
                       </div>
                     </div>
                   </TableCell>
-                  {multiPortfolio && (
+                  {showDepotColumn && (
                     <TableCell>
                       <PortfolioPicker
                         ariaLabel={t("confirmPortfolio.importInto")}
                         portfolios={portfolios}
                         value={portfolioByImport.get(g.importId) ?? portfolios[0]?.id ?? ""}
+                        missingSelectionLabel={t("confirmPortfolio.unknownDepot")}
                         onChange={(pid) => onPortfolioChange(g.importId, pid)}
                         triggerClassName="h-8 w-full text-xs"
                       />

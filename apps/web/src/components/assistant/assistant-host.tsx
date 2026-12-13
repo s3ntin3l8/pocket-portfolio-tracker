@@ -175,11 +175,14 @@ export default function AssistantHost({
     [sourceHistory],
   );
 
-  // Depot names for the intro's "About" line and the draft cards, read once when first needed.
-  const depots = useDepotDirectory(
-    client,
-    intro !== null || chat.turns.some((t) => t.drafts?.length),
+  const depotIds = chat.turns.flatMap(
+    (turn) =>
+      turn.drafts?.flatMap((d) =>
+        d.status !== "deleted" && d.portfolioId ? [d.portfolioId] : [],
+      ) ?? [],
   );
+  if (intro?.portfolioId) depotIds.push(intro.portfolioId);
+  const depots = useDepotDirectory(client, depotIds);
 
   const state: AssistantPanelState = {
     chat: {

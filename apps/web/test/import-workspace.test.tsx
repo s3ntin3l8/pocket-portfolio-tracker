@@ -26,8 +26,16 @@ vi.mock("@/lib/api", () => ({ useApiClient: () => api }));
 
 // The inline review is the existing `ReviewStep`, tested on its own.
 vi.mock("@/components/import-flow/flow-review", () => ({
-  FlowReview: ({ flow }: { flow: { drafts: unknown[]; groups: Map<string, string> } }) => (
-    <div data-testid="flow-review">
+  FlowReview: ({
+    flow,
+  }: {
+    flow: {
+      drafts: unknown[];
+      groups: Map<string, string>;
+      portfolioByImport: Map<string, string>;
+    };
+  }) => (
+    <div data-testid="flow-review" data-targets={[...flow.portfolioByImport.values()].join(",")}>
       {flow.drafts.length} drafts from {flow.groups.size} files
     </div>
   ),
@@ -86,22 +94,28 @@ function renderWorkspace(
   extra: { onBusyChange?: (b: boolean) => void; initialFiles?: File[] } = {},
 ) {
   const close = vi.fn();
-  const utils = render(
+  const workspace = (portfolios = PORTFOLIOS, defaultPortfolioId = "p1") => (
     <NextIntlClientProvider locale="en" messages={messages}>
       <Dialog open>
         <AddOverlay flow="import" onFlowChange={vi.fn()} onClose={close}>
           <ImportWorkspace
             client={client}
-            portfolios={PORTFOLIOS}
-            defaultPortfolioId="p1"
+            portfolios={portfolios}
+            defaultPortfolioId={defaultPortfolioId}
             onBusyChange={extra.onBusyChange}
             initialFiles={extra.initialFiles}
           />
         </AddOverlay>
       </Dialog>
-    </NextIntlClientProvider>,
+    </NextIntlClientProvider>
   );
-  return { ...utils, close };
+  const utils = render(workspace());
+  return {
+    ...utils,
+    close,
+    refreshPortfolios: (portfolios: typeof PORTFOLIOS, defaultPortfolioId: string) =>
+      utils.rerender(workspace(portfolios, defaultPortfolioId)),
+  };
 }
 
 const png = (name: string) => new File(["x"], name, { type: "image/png" });
@@ -160,6 +174,20 @@ describe("ImportWorkspace, empty", () => {
 });
 
 describe("ImportWorkspace, the queue", () => {
+  it("uses the refreshed default to review a file after its selected depot is deleted", async () => {
+    const { refreshPortfolios } = renderWorkspace(makeClient({ "a.png": result("imp-a") }));
+    pick([png("a.png")]);
+    const picker = await screen.findByRole("button", { name: T.importInto });
+    fireEvent.keyDown(picker, { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: /Second depot/u }));
+
+    const newDefault = { ...PORTFOLIOS[0]!, id: "p3", name: "New default" };
+    refreshPortfolios([PORTFOLIOS[0]!, newDefault], newDefault.id);
+    expect(picker).toHaveTextContent(newDefault.name);
+    fireEvent.click(await screen.findByRole("button", { name: /^Review/u }));
+    expect(push).toHaveBeenCalledWith("/transactions/import/imp-a?portfolio=p3");
+  });
+
   it("lists each file with what happened and hands one file to its review page", async () => {
     const onBusyChange = vi.fn();
     const { close } = renderWorkspace(makeClient({ "a.png": result("imp-a") }), { onBusyChange });
@@ -192,12 +220,12 @@ describe("ImportWorkspace, the queue", () => {
     expect(push).toHaveBeenCalledWith("/transactions/import/imp-b?portfolio=p2");
   });
 
-  it("reviews a batch of several files in the overlay's inline review", async () => {
+  it("reviews a batch inline and keeps a server match missing from the depot list", async () => {
     const onBusyChange = vi.fn();
     renderWorkspace(
       makeClient({
         "a.png": result("imp-a"),
-        "b.png": result("imp-b", { drafts: [DRAFT, DRAFT] }),
+        "b.png": result("imp-b", { drafts: [DRAFT, DRAFT], matchedPortfolioId: "p3" }),
       }),
       { onBusyChange },
     );
@@ -207,6 +235,7 @@ describe("ImportWorkspace, the queue", () => {
     fireEvent.click(review);
     expect(push).not.toHaveBeenCalled();
     expect(screen.getByTestId("flow-review")).toHaveTextContent("3 drafts from 2 files");
+    expect(screen.getByTestId("flow-review")).toHaveAttribute("data-targets", "p1,p3");
     // Reviewing keeps Escape from closing the overlay.
     expect(onBusyChange).toHaveBeenLastCalledWith(true);
   });

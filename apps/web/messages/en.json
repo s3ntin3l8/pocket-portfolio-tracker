@@ -1488,6 +1488,7 @@
       "providerAuth": "The {provider} parser rejected its API key. Check the provider settings.",
       "providerDown": "The {provider} parser is temporarily unavailable. Try again shortly.",
       "portfolioRequired": "Choose a portfolio to import into.",
+      "targetChanged": "The destination depot changed. Review it and confirm again.",
       "reportSaveFailed": "That looked like a report, but saving it to your tax-reports inbox failed. Please try again."
     },
     "report": {
@@ -1514,6 +1515,7 @@
       "importInto": "Import into",
       "countColumn": "Transactions",
       "autoDetected": "Auto-detected",
+      "unknownDepot": "Depot name unavailable",
       "selectAll": "Select all files",
       "selectFile": "Select {file}",
       "selectedCount": "{count, plural, one {# file selected} other {# files selected}}",

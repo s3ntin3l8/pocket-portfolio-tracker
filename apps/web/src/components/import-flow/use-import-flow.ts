@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { toast } from "sonner";
@@ -136,6 +136,36 @@ export function useImportFlow({
   const [fileStatuses, setFileStatuses] = useState<FileStatus[]>([]);
   const [dragActive, setDragActive] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const latestTargets = useRef(portfolioByImport);
+  useLayoutEffect(() => {
+    latestTargets.current = portfolioByImport;
+  }, [portfolioByImport]);
+
+  const [knownDepotIds, setKnownDepotIds] = useState<Set<string>>(() => new Set());
+  const depotIds = portfolios.map((p) => p.id);
+  if (depotIds.some((id) => !knownDepotIds.has(id))) {
+    setKnownDepotIds(new Set([...knownDepotIds, ...depotIds]));
+  }
+
+  // Only a previously listed depot can be treated as removed. A new match from the server
+  // may refer to a depot this client has yet to load.
+  const defaultPid =
+    portfolios.find((p) => p.id === defaultPortfolioId)?.id ?? portfolios[0]?.id ?? "";
+  const missingTargets = [...portfolioByImport].filter(
+    ([, id]) => knownDepotIds.has(id) && !depotIds.includes(id),
+  );
+  if (missingTargets.length > 0) {
+    const targets = new Map(portfolioByImport);
+    const matches = new Set(matchedImports);
+    for (const [importId] of missingTargets) {
+      targets.set(importId, defaultPid);
+      matches.delete(importId);
+    }
+    setPortfolioByImport(targets);
+    setMatchedImports(matches);
+    setAccountMismatch(null);
+    setMismatchImportId("");
+  }
 
   const activeIndex = step === "parsing" || step === "report" ? 0 : STEPS.indexOf(step);
 
@@ -190,8 +220,6 @@ export function useImportFlow({
     setSavedReports([]);
     setFileStatuses([]);
     setStep("parsing");
-
-    const defaultPid = defaultPortfolioId ?? portfolios[0]?.id ?? "";
 
     if (files.length === 1) {
       const file = files[0]!;
@@ -364,8 +392,9 @@ export function useImportFlow({
     for (const { importId: iid, filename, result } of outcomes) {
       newGroups.set(iid, filename);
       newIssueMap.set(iid, result.errors);
-      newPortfolioByImport.set(iid, portfolioFor(result));
-      if (result.matchedPortfolioId) newMatchedImports.add(iid);
+      const target = portfolioFor(result);
+      newPortfolioByImport.set(iid, target);
+      if (result.matchedPortfolioId === target) newMatchedImports.add(iid);
       for (let j = 0; j < result.drafts.length; j++) {
         mergedDrafts.push(withUid(result.drafts[j]!, iid, j));
       }
@@ -421,11 +450,16 @@ export function useImportFlow({
   }
 
   async function submitConfirm(acknowledge = false) {
+    setError(null);
     const portfolioId = portfolioByImport.get(importId);
     if (!acknowledge && portfolioId) {
       setSubmitting(true);
       const mismatch = await preflightAccounts([{ importId, portfolioId }]);
       setSubmitting(false);
+      if (latestTargets.current !== portfolioByImport) {
+        setError(t("errors.targetChanged"));
+        return;
+      }
       if (mismatch) {
         setAccountMismatch(mismatch);
         setMismatchImportId(mismatch.importId);
@@ -459,6 +493,10 @@ export function useImportFlow({
       setSubmitting(true);
       const mismatch = await preflightAccounts(units);
       setSubmitting(false);
+      if (latestTargets.current !== portfolioByImport) {
+        setError(t("errors.targetChanged"));
+        return;
+      }
       if (mismatch) {
         setAccountMismatch(mismatch);
         setMismatchImportId(mismatch.importId);

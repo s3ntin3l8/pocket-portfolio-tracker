@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ApiClient } from "@portfolio/api-client";
 import { depotCodesById } from "@/components/transactions-table/row-parts";
 import type { DepotCode } from "@/lib/holdings-map/depot-code";
@@ -12,31 +12,39 @@ export interface DepotLabel {
 }
 
 /**
- * The caller's depots by id, read once (`GET /portfolios`) the first time `needed` turns true:
- * the add intro's "About" line and a draft card's depot. `null` until loaded or when the read
- * fails, in which case those lines simply leave the depot out.
+ * The caller's depots by id, loaded when the intro or a draft first names a depot.
+ * An id missing from that directory can trigger one refresh, even if it stays missing.
  */
 export function useDepotDirectory(
   client: Pick<ApiClient, "listPortfolios">,
-  needed: boolean,
+  depotIds: readonly string[],
 ): Map<string, DepotLabel> | null {
-  const [depots, setDepots] = useState<Map<string, DepotLabel> | null>(null);
-  const [asked, setAsked] = useState(false);
-  if (needed && !asked) setAsked(true);
+  // Keep the completion of the initial read distinct from its result, even on failure.
+  const [directory, setDirectory] = useState<{ depots: Map<string, DepotLabel> | null }>();
+  const requestedIds = useRef(new Set<string>());
+  const loading = useRef(false);
   useEffect(() => {
-    if (!asked) return;
-    let alive = true;
-    client
-      .listPortfolios()
-      .then((list) => {
-        if (!alive) return;
+    if (loading.current || depotIds.length === 0) return;
+    const missing = depotIds.filter(
+      (id) => !directory?.depots?.has(id) && !requestedIds.current.has(id),
+    );
+    if (directory) {
+      if (missing.length === 0) return;
+      for (const id of missing) requestedIds.current.add(id);
+    }
+    loading.current = true;
+    void (async () => {
+      let depots = directory?.depots ?? null;
+      try {
+        const list = await client.listPortfolios();
         const codes = depotCodesById(list);
-        setDepots(new Map(list.map((p) => [p.id, { name: p.name, code: codes.get(p.id) }])));
-      })
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, [client, asked]);
-  return depots;
+        depots = new Map(list.map((p) => [p.id, { name: p.name, code: codes.get(p.id) }]));
+      } catch {
+        // Keep the labels already loaded.
+      }
+      loading.current = false;
+      setDirectory({ depots });
+    })();
+  }, [client, depotIds, directory]);
+  return directory?.depots ?? null;
 }

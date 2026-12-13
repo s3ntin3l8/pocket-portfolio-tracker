@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import { useSheetFooterChrome } from "@/components/ui/sheet";
 import { ShellAddProvider, useOpenShellAdd, useOpenShellFlow } from "@/components/shell-add";
+import { PortfolioPicker } from "@/components/portfolio-picker";
 
 const T = messages.AddFlow;
 
@@ -54,13 +55,23 @@ vi.mock("@/lib/api", () => ({
 // Stub the heavy flows: the tests assert which body the overlay mounts and with what.
 vi.mock("@/components/import-flow-client", () => ({
   ImportFlowClient: ({
+    portfolios,
+    defaultPortfolioId,
     shared,
     onBusyChange,
   }: {
+    portfolios: P[];
+    defaultPortfolioId: string;
     shared?: boolean;
     onBusyChange?: (busy: boolean) => void;
   }) => (
     <div data-testid="import-flow" data-shared={String(!!shared)}>
+      <PortfolioPicker
+        portfolios={portfolios}
+        value={defaultPortfolioId}
+        onChange={() => {}}
+        ariaLabel="Import into"
+      />
       {/* Stands in for a file being read. */}
       <button type="button" onClick={() => onBusyChange?.(true)}>
         start-reading
@@ -135,6 +146,16 @@ const pageAdd = () =>
     .find((b) => !b.className.includes("tab:inline-flex"))!;
 const search = () => new URLSearchParams(window.location.search);
 const MAIN: P = { id: "p1", name: "Main depot", brokerage: null, accountHolder: null };
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/en/transactions");
@@ -390,6 +411,88 @@ describe("the overlay", () => {
   });
 });
 
+describe("refreshing the Add depot list", () => {
+  const second = { ...MAIN, id: "p2", name: "Second depot" };
+  const third = { ...MAIN, id: "p3", name: "New depot" };
+
+  function openImport() {
+    fireEvent.click(plus());
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "i" });
+  }
+
+  async function closeImport() {
+    fireEvent.click(screen.getByRole("button", { name: messages.A11y.close }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  }
+
+  async function expectChoices(names: string[]) {
+    const picker = await screen.findByRole("button", { name: "Import into" });
+    fireEvent.keyDown(picker, { key: "Enter" });
+    const menu = screen.getByRole("menu");
+    const options = within(menu).getAllByRole("menuitem");
+    expect(options.map((option) => option.textContent)).toEqual(names);
+    fireEvent.keyDown(menu, { key: "Escape" });
+  }
+
+  it("offers a newly created depot when reopening Import", async () => {
+    listPortfolios.mockResolvedValue([MAIN, second]);
+    renderShell();
+    openImport();
+    await expectChoices([MAIN.name, second.name]);
+    await closeImport();
+
+    listPortfolios.mockResolvedValue([MAIN, second, third]);
+    openImport();
+    await act(async () => {});
+    expect(listPortfolios).toHaveBeenCalledTimes(2);
+    await expectChoices([MAIN.name, second.name, third.name]);
+  });
+
+  it("keeps the previous choices while a refresh is pending and after it fails", async () => {
+    listPortfolios.mockResolvedValue([MAIN, second]);
+    renderShell();
+    openImport();
+    await expectChoices([MAIN.name, second.name]);
+    await closeImport();
+
+    const refresh = deferred<P[]>();
+    listPortfolios.mockReturnValue(refresh.promise);
+    openImport();
+    expect(listPortfolios).toHaveBeenCalledTimes(2);
+    await expectChoices([MAIN.name, second.name]);
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    try {
+      await act(async () => {
+        refresh.reject(new Error("offline"));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.removeListener("unhandledRejection", unhandled);
+    }
+    await expectChoices([MAIN.name, second.name]);
+  });
+
+  it("keeps the reopened flow's renamed depots and default when the older opening finishes last", async () => {
+    const oldList = deferred<P[]>();
+    document.cookie = "pf=p1; path=/";
+    listPortfolios
+      .mockReturnValueOnce(oldList.promise)
+      .mockResolvedValue([{ ...second, name: "Renamed depot" }, third]);
+    renderShell();
+    openImport();
+    await closeImport();
+    openImport();
+
+    const picker = await screen.findByRole("button", { name: "Import into" });
+    expect(picker).toHaveTextContent("Renamed depot");
+    await act(async () => oldList.resolve([MAIN, second]));
+    await expectChoices(["Renamed depot", third.name]);
+    expect(picker).toHaveTextContent("Renamed depot");
+  });
+});
+
 describe("URL entry points (shell instance only)", () => {
   it.each([
     ["add=manual", T.title.manual],
@@ -512,6 +615,22 @@ describe("URL entry points (shell instance only)", () => {
       });
     });
 
+    it("does not replace a newer flow when an older harvest summary finishes", async () => {
+      const summary = deferred<{ holdings: [] }>();
+      getInstrument.mockResolvedValue(NVDA);
+      getSummary.mockReturnValue(summary.promise);
+      window.history.replaceState(null, "", "/en/tax?harvestInstrument=i1");
+      renderShell();
+      await waitFor(() => expect(getSummary).toHaveBeenCalledWith("p1"));
+
+      fireEvent.click(plus());
+      fireEvent.keyDown(screen.getByRole("menu"), { key: "i" });
+      await screen.findByTestId("import-flow");
+      await act(async () => summary.resolve({ holdings: [] }));
+
+      expect(screen.getByRole("dialog", { name: T.title.import })).toBeVisible();
+    });
+
     it("still opens By hand without a prefill when the lookup fails", async () => {
       getInstrument.mockRejectedValue(new Error("not found"));
       getSummary.mockResolvedValue({ holdings: [] });
@@ -587,6 +706,35 @@ describe("Describe to the assistant", () => {
         intent: "add",
       }),
     );
+  });
+
+  it("uses the refreshed scope default for the hand-off", async () => {
+    const latest = { ...MAIN, id: "p2", name: "New depot" };
+    document.cookie = "pf=p2; path=/";
+    listPortfolios.mockResolvedValueOnce([MAIN]).mockResolvedValueOnce([MAIN, latest]);
+    renderShell();
+    fireEvent.click(plus());
+    await act(async () => {});
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "d" });
+    await waitFor(() =>
+      expect(assistantMock.open).toHaveBeenCalledWith({
+        prefill: "Record this in New depot: ",
+        scope: "p:p2",
+        intent: "add",
+      }),
+    );
+  });
+
+  it("drops the hand-off if the Add menu is dismissed during its refresh", async () => {
+    const refresh = deferred<P[]>();
+    listPortfolios.mockReturnValueOnce(refresh.promise);
+    renderShell();
+    fireEvent.click(plus());
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "d" });
+    fireEvent.click(plus());
+    expect(screen.queryByRole("menu")).toBeNull();
+    await act(async () => refresh.resolve([MAIN]));
+    expect(assistantMock.open).not.toHaveBeenCalled();
   });
 
   it("the By hand form's link hands off too and closes the overlay", async () => {
