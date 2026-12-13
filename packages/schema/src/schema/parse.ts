@@ -204,9 +204,9 @@ export interface ProposeTransactionsResult {
   portfolioId: string | null;
   /** The drafts were written as `draft` transactions and wait in Activity (not booked). */
   materialized: boolean;
-  /** Those transactions; empty when not `materialized`. */
+  /** Those still waiting or booked; empty when not `materialized` or all were discarded. */
   transactionIds: string[];
-  /** Web path where the user confirms: Activity's drafts when `materialized`, else the review page. */
+  /** Web path: Activity when `materialized` (drafts filter while one waits), else the review page. */
   reviewPath: string;
   /** Absolute link to it, when the server knows the web origin (`PUBLIC_WEB_URL`). */
   reviewUrl?: string;

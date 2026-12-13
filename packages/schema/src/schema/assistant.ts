@@ -51,9 +51,9 @@ export const assistantDraftSummarySchema = z.looseObject({
    * while they live in the import alone, and `status` then comes from the import.
    */
   materialized: z.boolean(),
-  /** The one ledger row, when the import has exactly one. */
+  /** The one ledger row, when exactly one waits or is booked (discarded rows don't count). */
   transactionId: z.string().optional(),
-  /** Web path: Activity's drafts when `materialized`, else the import review screen. */
+  /** Web path: Activity when `materialized` (drafts filter while one waits), else the review screen. */
   reviewPath: z.string(),
   /** The first {@link ASSISTANT_DRAFT_MAX_ITEMS} drafts, in import order. */
   items: z.array(assistantDraftItemSchema).max(ASSISTANT_DRAFT_MAX_ITEMS),
