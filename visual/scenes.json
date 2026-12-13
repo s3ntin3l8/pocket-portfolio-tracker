@@ -755,6 +755,24 @@
       ]
     },
     {
+      "name": "accounts-depot-scrolled",
+      "path": "/en/accounts/depot/a9965551-4128-430a-a219-a1bbc59d5e94",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "hover": "role=button[name=\"Delete portfolio\"]"
+        },
+        {
+          "waitFor": "header [data-shell-back]"
+        },
+        {
+          "waitFor": "main a[inert]"
+        }
+      ],
+      "fullPage": false,
+      "viewports": ["phone", "desktop"]
+    },
+    {
       "name": "accounts-holder",
       "path": "/en/accounts/holder/6920ec80-a8e9-492c-ba9d-dd4db1e7859b",
       "tags": ["check", "audit"]
