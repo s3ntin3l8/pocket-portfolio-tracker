@@ -7,6 +7,7 @@ import {
   instruments,
   transactions,
   dismissedAnomalies,
+  dismissedPortfolioAnomalies,
   trConnections,
   ibkrConnections,
   userPreferences,
@@ -35,6 +36,7 @@ import {
 } from "../../../services/fx.js";
 import { groupUnmappedEvents } from "../../../services/pytr/unmapped.js";
 import { anomaliesCache } from "./caches.js";
+import { markDismissed, type ListedAnomaly } from "../../../services/anomaly-dismissal.js";
 
 export function yearRange(year: number): { start: Date; end: Date } {
   return {
@@ -222,12 +224,23 @@ async function attachPositionGapInstruments(app: FastifyInstance, anomalies: Ano
   }
 }
 
+/** The portfolio-level dismissals of one (already ownership-checked) portfolio. */
+export function loadPortfolioDismissals(app: FastifyInstance, portfolioId: string) {
+  return app.db
+    .select({
+      code: dismissedPortfolioAnomalies.code,
+      fingerprint: dismissedPortfolioAnomalies.fingerprint,
+    })
+    .from(dismissedPortfolioAnomalies)
+    .where(eq(dismissedPortfolioAnomalies.portfolioId, portfolioId));
+}
+
 export async function computePortfolioAnomalies(
   app: FastifyInstance,
   portfolio: { id: string; cashCounted: boolean; allowNegativeCash: boolean },
-): Promise<Anomaly[]> {
+): Promise<ListedAnomaly[]> {
   const { filtered } = await withDerivationCache(anomaliesCache, portfolio.id, async () => {
-    const [rows, trConn, ibkrConn, dismissed, pytrImports] = await Promise.all([
+    const [rows, trConn, ibkrConn, dismissed, dismissedPortfolio, pytrImports] = await Promise.all([
       app.db.select().from(transactions).where(eq(transactions.portfolioId, portfolio.id)),
       app.db
         .select({ lastReconciliation: trConnections.lastReconciliation })
@@ -251,6 +264,7 @@ export async function computePortfolioAnomalies(
         })
         .from(dismissedAnomalies)
         .where(eq(dismissedAnomalies.portfolioId, portfolio.id)),
+      loadPortfolioDismissals(app, portfolio.id),
       // Events the TR mapper could not classify live in the anchor import's errors; they mean
       // shares or cash missing from the ledger, so they surface as a warning here.
       app.db
@@ -311,7 +325,7 @@ export async function computePortfolioAnomalies(
     const filtered = anomalies.filter(
       (a) => !(a.transactionId && dismissedSet.has(`${a.transactionId}:${a.code}`)),
     );
-    return { filtered };
+    return { filtered: markDismissed(filtered, dismissedPortfolio) };
   });
   return filtered;
 }

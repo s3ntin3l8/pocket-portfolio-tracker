@@ -743,6 +743,13 @@
       "when": 1796887913214,
       "tag": "0105_aromatic_skin",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1797156717046,
+      "tag": "0106_bored_captain_cross",
+      "breakpoints": true
     }
   ]
 }

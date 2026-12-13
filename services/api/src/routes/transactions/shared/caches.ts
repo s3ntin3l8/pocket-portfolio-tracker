@@ -1,9 +1,10 @@
 import { createStore, type CacheEntry } from "../../../lib/derivation-cache.js";
-import type { Anomaly, ContributionStats, SparplanStats, TradeLog } from "@portfolio/core";
+import type { ListedAnomaly } from "../../../services/anomaly-dismissal.js";
+import type { ContributionStats, SparplanStats, TradeLog } from "@portfolio/core";
 
 export type { CacheEntry };
 
-export const anomaliesCache = createStore<{ filtered: Anomaly[] }>();
+export const anomaliesCache = createStore<{ filtered: ListedAnomaly[] }>();
 export const transactionsCache = createStore<{
   rows: unknown[];
   total: number;
