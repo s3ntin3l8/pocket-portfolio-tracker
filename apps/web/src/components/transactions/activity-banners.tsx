@@ -26,7 +26,7 @@ export function ReconciliationBanner({
   action?: { href: string; label: string };
   /** Accessible name for the dismiss button — this component takes pre-resolved
    *  strings (no `useTranslations` here, so it stays usable from a server component),
-   *  so callers must pass their own `Anomalies.dismiss` translation. */
+   *  so callers must pass their own `Anomalies.dismissUntilChange` translation. */
   dismissLabel?: string;
   onDismiss?: () => void;
 }) {

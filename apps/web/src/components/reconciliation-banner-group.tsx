@@ -46,7 +46,7 @@ export function ReconciliationBannerGroup({
           dismissLabel={first.dismissLabel}
           action={first.action}
           rows={rest.map((r) => ({ key: r.key, detail: r.detail, action: r.action }))}
-          onDismiss={first.refs.length > 0 ? () => dismiss(active) : undefined}
+          onDismiss={active.some((v) => v.refs.length > 0) ? () => dismiss(active) : undefined}
         />
       )}
       {dismissed.length > 0 && (
