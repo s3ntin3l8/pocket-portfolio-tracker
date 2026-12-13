@@ -31,8 +31,9 @@ const isSummary = (d: AssistantStoredDraft): d is AssistantDraftSummary => d.sta
  * The assistant's draft card (STRUCTURE-add §E "Draft", docs/assistant.md › "Draft card"): what
  * `propose_transactions` saved, read from the stored import, never from the model's text. A
  * draft still waiting shows its first item(s), the depot, the duplicate check and two ways on:
- * **Review draft** (the import's review page) and **Edit by hand** (one draft only: the "+"
- * overlay's By hand flow with `?draft=<importId>`, which By hand prefills from). Once booked, discarded or gone it only says so.
+ * **Review draft** (`reviewPath`: Activity's drafts, or the import's review page) and **Edit by
+ * hand** (one draft that is not in the ledger yet: the "+" overlay's By hand flow with
+ * `?draft=<importId>`, which By hand prefills from). Once booked, discarded or gone it only says so.
  *
  * Amounts are the stored decimal strings, formatted, never recomputed (a missing total stays
  * missing). `name` and `symbol` come from the model's proposal and render as text only.
@@ -137,7 +138,8 @@ export function DraftCard({
             >
               {t("draftCard.review")}
             </Button>
-            {count === 1 && (
+            {/* A draft already in the ledger is edited in Activity: By hand would add it twice. */}
+            {count === 1 && !summary.materialized && (
               <Button
                 type="button"
                 variant="outline"

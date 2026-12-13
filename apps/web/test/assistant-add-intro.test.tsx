@@ -29,6 +29,7 @@ const DRAFT: AssistantDraftSummary = {
   portfolioId: PORTFOLIO,
   draftCount: 1,
   likelyDuplicates: 0,
+  materialized: false,
   reviewPath: "/transactions/import/imp-1",
   items: [
     {
@@ -254,6 +255,20 @@ describe("the draft card", () => {
 
     fireEvent.click(within(card).getByRole("button", { name: A.draftCard.editByHand }));
     expect(openFlow).toHaveBeenCalledWith("manual", { draft: "imp-1" });
+  });
+
+  it("offers no Edit by hand for a draft already in the ledger; Review goes to Activity", async () => {
+    const reviewPath = `/transactions?scope=p:${PORTFOLIO}&status=draft`;
+    const draft = { ...DRAFT, materialized: true, transactionId: "tx-1", reviewPath };
+    script = [
+      { type: "tool_call", id: "t1", name: "propose_transactions", input: {} },
+      { type: "tool_result", id: "t1", name: "propose_transactions", ok: true, draft },
+      { type: "done", rounds: 2 },
+    ];
+    const card = await sendDraftQuestion();
+    expect(within(card).queryByRole("button", { name: A.draftCard.editByHand })).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: A.draftCard.review }));
+    expect(push).toHaveBeenCalledWith(reviewPath);
   });
 
   it("lists several drafts compactly with +N more, depot left to review, and no Edit by hand", async () => {

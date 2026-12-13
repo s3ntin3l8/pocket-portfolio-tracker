@@ -1040,6 +1040,8 @@ describe("propose_transactions (draft-only write tool)", () => {
       alreadyConfirmed: false,
       likelyDuplicates: 0,
       portfolioId: null,
+      materialized: false,
+      transactionIds: [],
       reviewPath: "/transactions/import/imp1",
     };
     const propose = (api: ApiClient) =>
@@ -1047,7 +1049,15 @@ describe("propose_transactions (draft-only write tool)", () => {
 
     const out = (await propose(stub(created)).handler(proposal)) as Record<string, unknown>;
     expect(out).toMatchObject({ importId: "imp1", reviewPath: "/transactions/import/imp1" });
-    expect(String(out.note)).toMatch(/still has to review and confirm/);
+    expect(String(out.note)).toMatch(/waits on the review page and is not booked/);
+    const written = (await propose(stub({ ...created, materialized: true })).handler(
+      proposal,
+    )) as Record<string, unknown>;
+    expect(String(written.note)).toMatch(/waits in Activity and is not booked/);
+    const gone = (await propose(stub({ ...created, alreadyDiscarded: true })).handler(
+      proposal,
+    )) as Record<string, unknown>;
+    expect(String(gone.note)).toMatch(/discarded earlier; nothing new/);
 
     const again = (await propose(stub({ ...created, alreadyExists: true })).handler(
       proposal,

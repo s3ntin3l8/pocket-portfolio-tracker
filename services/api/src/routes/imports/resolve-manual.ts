@@ -3,7 +3,7 @@ import { z } from "zod";
 import { and, eq, isNull } from "drizzle-orm";
 import { portfolios, screenshotImports, transactions } from "@portfolio/db";
 import { bumpImportListVersion } from "../../lib/derivation-cache.js";
-import { AI_PARSER } from "./propose.js";
+import { AI_PARSER } from "../../services/parsers/ai-parser.js";
 
 const bodySchema = z.object({ transactionId: z.string().uuid() });
 

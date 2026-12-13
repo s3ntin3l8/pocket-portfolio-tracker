@@ -1,14 +1,15 @@
 /**
- * AI-assisted entry: `POST /imports/propose` creates DRAFT imports only. Covers the auth/scope
- * gate, validation, dedup (file-level and cross-source), the confirm gates, and that nothing
- * is committed until the user confirms.
+ * AI-assisted entry: `POST /imports/propose` never books anything. Covers the auth/scope gate,
+ * validation, dedup (file-level and cross-source), the confirm gates, writing the drafts into the
+ * ledger when the depot is known, and that nothing counts until the user confirms.
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
 import { eq } from "drizzle-orm";
-import { screenshotImports, transactions } from "@portfolio/db";
+import { screenshotImports, transactions, users } from "@portfolio/db";
 import { buildApp } from "../../src/app.js";
 import { closeDb, getDb } from "../../src/db/client.js";
+import { loadDraftSummaries } from "../../src/services/chat/draft-summary.js";
 import { classifyMatchByParser, parserToTxSource } from "../../src/services/parsers/dedup.js";
 
 const ISSUER = "https://auth.test/application/o/portfolio/";
@@ -19,6 +20,9 @@ let privateKey: CryptoKey;
 let owner: string;
 let other: string;
 let portfolioId: string;
+/** A user with two depots: a proposal naming none stays an import draft, for the review page. */
+let chooser: string;
+let chooserDepot: string;
 
 async function jwt(sub: string) {
   return new SignJWT({ email: `${sub}@example.com` })
@@ -74,6 +78,9 @@ beforeAll(async () => {
     ).json().id as string;
   portfolioId = await mk(owner, "Owner Depot");
   await mk(other, "Other Depot");
+  chooser = await jwt("propose-chooser");
+  chooserDepot = await mk(chooser, "Chooser A");
+  await mk(chooser, "Chooser B");
 });
 afterAll(async () => {
   await app.close();
@@ -163,11 +170,10 @@ describe("validation", () => {
   });
 });
 
-describe("a proposal is a draft import — nothing is committed", () => {
+describe("a proposal is a draft — nothing is booked", () => {
   const SELL = { ...BUY, action: "sell", quantity: "40", price: "9700", description: "proposal A" };
 
   it("stores drafts with server-set confidence and ids, and books nothing", async () => {
-    const before = (await rows()).length;
     const res = await propose(owner, { portfolioId, transactions: [SELL] });
     expect(res.statusCode).toBe(201);
     const out = res.json();
@@ -177,17 +183,17 @@ describe("a proposal is a draft import — nothing is committed", () => {
       alreadyConfirmed: false,
       likelyDuplicates: 0,
       portfolioId,
-      reviewPath: `/transactions/import/${out.importId}`,
+      materialized: true,
+      reviewPath: `/transactions?scope=p:${portfolioId}&status=draft`,
       // PUBLIC_WEB_URL (trailing slash tolerated) turns the path into a link external clients can open.
-      reviewUrl: `https://pocket.example.test/transactions/import/${out.importId}`,
+      reviewUrl: `https://pocket.example.test/transactions?scope=p:${portfolioId}&status=draft`,
     });
-
-    expect((await rows()).length).toBe(before);
+    expect(out.transactionIds).toHaveLength(1);
     const [imp] = await getDb()
       .select()
       .from(screenshotImports)
       .where(eq(screenshotImports.id, out.importId));
-    expect(imp).toMatchObject({ status: "draft", parser: "ai", portfolioId });
+    expect(imp).toMatchObject({ status: "confirmed", parser: "ai", portfolioId });
     const draft = (imp!.parsedJson as { drafts: Record<string, unknown>[] }).drafts[0]!;
     expect(draft.confidence).toBe(0.5);
     expect(String(draft.externalId)).toMatch(/^ai:/);
@@ -199,7 +205,7 @@ describe("a proposal is a draft import — nothing is committed", () => {
       headers: auth(owner),
     });
     expect(got.statusCode).toBe(200);
-    expect(got.json().status).toBe("draft");
+    expect(got.json().status).toBe("confirmed");
   });
 
   it("is idempotent: the same proposal is the same import", async () => {
@@ -224,8 +230,7 @@ describe("a proposal is a draft import — nothing is committed", () => {
   });
 
   it("flags a missing cost basis on an inbound transfer, and confirm refuses it", async () => {
-    const res = await propose(owner, {
-      portfolioId,
+    const res = await propose(chooser, {
       transactions: [{ ...BUY, action: "transfer_in", price: "0", description: "depot transfer" }],
     });
     const { importId } = res.json();
@@ -238,8 +243,8 @@ describe("a proposal is a draft import — nothing is committed", () => {
     const confirm = await app.inject({
       method: "POST",
       url: `/imports/${importId}/confirm`,
-      headers: auth(owner),
-      payload: { portfolioId, transactions: drafts },
+      headers: auth(chooser),
+      payload: { portfolioId: chooserDepot, transactions: drafts },
     });
     expect(confirm.statusCode).toBe(400);
     expect(confirm.json().error).toBe("transfer_cost_basis_required");
@@ -249,12 +254,11 @@ describe("a proposal is a draft import — nothing is committed", () => {
 describe("confirming a proposal", () => {
   it("books it as a manual entry, then reports the same proposal as already confirmed", async () => {
     const body = {
-      portfolioId,
       transactions: [
         { ...BUY, ticker: "TLKM", name: "Telkom Indonesia", description: "confirm me" },
       ],
     };
-    const { importId } = (await propose(owner, body)).json();
+    const { importId } = (await propose(chooser, body)).json();
     const [imp] = await getDb()
       .select()
       .from(screenshotImports)
@@ -264,17 +268,17 @@ describe("confirming a proposal", () => {
     const confirm = await app.inject({
       method: "POST",
       url: `/imports/${importId}/confirm`,
-      headers: auth(owner),
-      payload: { portfolioId, transactions: drafts },
+      headers: auth(chooser),
+      payload: { portfolioId: chooserDepot, transactions: drafts },
     });
     expect(confirm.statusCode).toBe(201);
     expect(confirm.json().confirmed).toBe(1);
 
-    const booked = (await rows()).filter((t) => t.source === "manual");
+    const booked = (await rows()).filter((t) => t.portfolioId === chooserDepot);
     expect(booked).toHaveLength(1);
     expect(String(booked[0]!.externalId)).toMatch(/^ai:/);
 
-    const again = await propose(owner, body);
+    const again = await propose(chooser, body);
     expect(again.json()).toMatchObject({ importId, alreadyConfirmed: true, alreadyExists: false });
   });
 
@@ -343,5 +347,226 @@ describe("source mapping", () => {
     for (const matched of ["csv", "pdf", "pytr", "ibkr", "manual", "screenshot"]) {
       expect(classifyMatchByParser("ai", matched, false)).toBe("duplicate");
     }
+  });
+});
+
+describe("a known depot: the drafts are written into the ledger", () => {
+  /** A fresh user with `depots` depots, so duplicates and summaries don't cross tests. */
+  async function setup(sub: string, depots = 1) {
+    const token = await jwt(sub);
+    const ids: string[] = [];
+    for (let i = 0; i < depots; i++) {
+      const res = await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers: auth(token),
+        payload: { name: `Depot ${i}`, baseCurrency: "IDR" },
+      });
+      ids.push(res.json().id as string);
+    }
+    return { token, depot: ids[0]! };
+  }
+  const get = (token: string, url: string) =>
+    app.inject({ method: "GET", url, headers: auth(token) });
+  const resolve = (token: string, depot: string, ids: string[], action: "confirm" | "discard") =>
+    app.inject({
+      method: "POST",
+      url: `/portfolios/${depot}/transactions/resolve-drafts`,
+      headers: auth(token),
+      payload: { ids, action },
+    });
+  const rowsOf = async (importId: string) =>
+    getDb().select().from(transactions).where(eq(transactions.importId, importId));
+  async function card(sub: string, importId: string) {
+    const [user] = await getDb().select().from(users).where(eq(users.authSub, sub));
+    return (await loadDraftSummaries(getDb(), user!.id, [importId])).get(importId)!;
+  }
+
+  it("lists them as marked drafts in Activity and counts them toward nothing", async () => {
+    const { token, depot } = await setup("mat-list");
+    const booked = (await propose(token, { transactions: [BUY] })).json();
+    expect((await resolve(token, depot, booked.transactionIds, "confirm")).statusCode).toBe(200);
+    const typed = await app.inject({
+      method: "POST",
+      url: `/portfolios/${depot}/transactions`,
+      headers: auth(token),
+      payload: {
+        type: "fee",
+        quantity: "1",
+        price: "1000",
+        currency: "IDR",
+        executedAt: "2026-01-02",
+      },
+    });
+    expect(typed.statusCode).toBe(201);
+
+    const summaryBefore = (await get(token, `/portfolios/${depot}/summary`)).body;
+    // Warm the list cache, so the proposal has to clear it.
+    await get(token, `/portfolios/${depot}/transactions?status=draft&page=1`);
+
+    const res = await propose(token, {
+      portfolioId: depot,
+      transactions: [{ ...BUY, quantity: "7", executedAt: "2026-02-03" }],
+    });
+    expect(res.statusCode).toBe(201);
+    const out = res.json();
+    expect(out).toMatchObject({ materialized: true, portfolioId: depot });
+
+    const list = (await get(token, `/portfolios/${depot}/transactions?status=draft&page=1`)).json();
+    expect(list.rows).toHaveLength(1);
+    expect(list.rows[0]).toMatchObject({
+      id: out.transactionIds[0],
+      source: "manual",
+      status: "draft",
+      importId: out.importId,
+      viaAssistant: true,
+    });
+    const all = (await get(token, `/networth/transactions?page=1`)).json().rows as {
+      id: string;
+      type: string;
+      viaAssistant?: boolean;
+    }[];
+    expect(all.find((r) => r.id === out.transactionIds[0])!.viaAssistant).toBe(true);
+    expect(all.find((r) => r.type === "fee")).not.toHaveProperty("viaAssistant");
+
+    expect((await get(token, `/portfolios/${depot}/summary`)).body).toBe(summaryBefore);
+  });
+
+  it("keeps the import draft when no depot is known", async () => {
+    const { token } = await setup("mat-two", 2);
+    const out = (await propose(token, { transactions: [BUY] })).json();
+    expect(out).toMatchObject({
+      materialized: false,
+      transactionIds: [],
+      portfolioId: null,
+      reviewPath: `/transactions/import/${out.importId}`,
+    });
+    expect(await rowsOf(out.importId)).toHaveLength(0);
+    expect((await get(token, `/imports/${out.importId}`)).json().status).toBe("draft");
+    expect(await card("mat-two", out.importId)).toMatchObject({
+      status: "draft",
+      materialized: false,
+      reviewPath: `/transactions/import/${out.importId}`,
+    });
+  });
+
+  it("writes nothing for a duplicate of a booked or a waiting row", async () => {
+    const { token, depot } = await setup("mat-dup");
+    const first = (await propose(token, { portfolioId: depot, transactions: [BUY] })).json();
+    // A different proposal (other text) of the same trade, while it still waits.
+    const again = { portfolioId: depot, transactions: [{ ...BUY, description: "again" }] };
+    const waiting = (await propose(token, again)).json();
+    expect(waiting).toMatchObject({ materialized: false, transactionIds: [] });
+
+    await resolve(token, depot, first.transactionIds, "confirm");
+    const dup = (
+      await propose(token, {
+        portfolioId: depot,
+        transactions: [{ ...BUY, description: "and again" }],
+      })
+    ).json();
+    expect(dup).toMatchObject({ materialized: false, transactionIds: [], likelyDuplicates: 1 });
+    expect(await rowsOf(dup.importId)).toHaveLength(0);
+    expect((await get(token, `/imports/${dup.importId}`)).json().status).toBe("draft");
+  });
+
+  it("writes nothing when the write itself finds a waiting row that matches", async () => {
+    const { token, depot } = await setup("mat-pending");
+    await propose(token, { portfolioId: depot, transactions: [BUY] });
+    // Other fees: a new content id and no booked match, so only the write's own check sees it.
+    const out = (
+      await propose(token, { portfolioId: depot, transactions: [{ ...BUY, fees: "5" }] })
+    ).json();
+    expect(out).toMatchObject({ materialized: false, transactionIds: [], likelyDuplicates: 0 });
+    expect(await rowsOf(out.importId)).toHaveLength(0);
+    expect((await get(token, `/imports/${out.importId}`)).json().status).toBe("draft");
+  });
+
+  it("never writes twice, and reports where the first one stands", async () => {
+    const { token, depot } = await setup("mat-twice");
+    const body = { portfolioId: depot, transactions: [BUY] };
+    const first = (await propose(token, body)).json();
+    const second = await propose(token, body);
+    expect(second.statusCode).toBe(200);
+    expect(second.json()).toMatchObject({
+      alreadyExists: true,
+      alreadyConfirmed: false,
+      materialized: true,
+      transactionIds: first.transactionIds,
+      reviewPath: first.reviewPath,
+    });
+    expect(await rowsOf(first.importId)).toHaveLength(1);
+    expect(await card("mat-twice", first.importId)).toMatchObject({
+      status: "draft",
+      materialized: true,
+      transactionId: first.transactionIds[0],
+      portfolioId: depot,
+      reviewPath: first.reviewPath,
+    });
+
+    await resolve(token, depot, first.transactionIds, "confirm");
+    expect((await propose(token, body)).json()).toMatchObject({
+      alreadyExists: false,
+      alreadyConfirmed: true,
+      // No drafts filter: it would show an empty list now.
+      reviewPath: `/transactions?scope=p:${depot}`,
+    });
+    expect(await card("mat-twice", first.importId)).toMatchObject({
+      status: "confirmed",
+      reviewPath: `/transactions?scope=p:${depot}`,
+    });
+
+    // Deleted: nothing is left, so the same words make a new draft.
+    const del = await app.inject({
+      method: "DELETE",
+      url: `/portfolios/${depot}/transactions/${first.transactionIds[0]}`,
+      headers: auth(token),
+    });
+    expect(del.statusCode).toBeLessThan(300);
+    expect((await card("mat-twice", first.importId)).status).toBe("discarded");
+    const fresh = (await propose(token, body)).json();
+    expect(fresh.importId).not.toBe(first.importId);
+    expect(fresh.materialized).toBe(true);
+  });
+
+  it("reports a discarded draft as neither waiting nor booked, and leaves a re-used id to the user", async () => {
+    const { token, depot } = await setup("mat-discard");
+    const body = { portfolioId: depot, transactions: [BUY] };
+    const first = (await propose(token, body)).json();
+    await resolve(token, depot, first.transactionIds, "discard");
+    const discarded = await card("mat-discard", first.importId);
+    expect(discarded.status).toBe("discarded");
+    expect(discarded).not.toHaveProperty("transactionId");
+    expect((await propose(token, body)).json()).toMatchObject({
+      alreadyExists: false,
+      alreadyConfirmed: false,
+      alreadyDiscarded: true,
+      transactionIds: [],
+    });
+
+    // The archived row holds the same content id: an insert would drop that line silently.
+    const more = (
+      await propose(token, {
+        portfolioId: depot,
+        transactions: [BUY, { ...BUY, quantity: "3", executedAt: "2026-03-01" }],
+      })
+    ).json();
+    expect(more).toMatchObject({ materialized: false, transactionIds: [] });
+    expect((await get(token, `/imports/${more.importId}`)).json().status).toBe("draft");
+  });
+
+  it("writes a price-0 transfer_in as a draft that still cannot be confirmed", async () => {
+    const { token, depot } = await setup("mat-transfer");
+    const out = (
+      await propose(token, {
+        portfolioId: depot,
+        transactions: [{ ...BUY, action: "transfer_in", price: "0" }],
+      })
+    ).json();
+    expect(out.materialized).toBe(true);
+    const res = await resolve(token, depot, out.transactionIds, "confirm");
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toBe("transfer_cost_basis_required");
+    expect((await rowsOf(out.importId))[0]!.status).toBe("draft");
   });
 });
