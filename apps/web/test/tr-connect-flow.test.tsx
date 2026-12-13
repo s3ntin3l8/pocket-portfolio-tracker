@@ -307,6 +307,49 @@ describe("TrConnectFlow", () => {
     ).toBeNull();
   });
 
+  describe("wide (the depot page card)", () => {
+    function renderWide(initial: TrConnection) {
+      const { container } = render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <TrConnectFlow
+            client={makeClient()}
+            portfolioId="p1"
+            cashCounted={false}
+            initial={initial}
+            wide
+          />
+        </NextIntlClientProvider>,
+      );
+      return container.firstElementChild as HTMLElement;
+    }
+
+    it("puts the renew explanation beside its action at desk", () => {
+      const root = renderWide(EXPIRED);
+      expect(root).toHaveClass("desk:max-w-none");
+      expect(root.firstElementChild).toHaveClass("desk:grid", "desk:grid-cols-2");
+      fireEvent.click(disclosure());
+      expect(screen.getByLabelText("PIN").closest("form")).not.toHaveClass("desk:max-w-2xl");
+    });
+
+    it("caps the form of a never-connected depot, with no two-column wrapper", () => {
+      const root = renderWide(DISCONNECTED);
+      expect(root).toHaveClass("desk:max-w-none");
+      expect(root.firstElementChild).not.toHaveClass("desk:grid");
+      expect(screen.getByLabelText("PIN").closest("form")).toHaveClass("desk:max-w-2xl");
+    });
+
+    it("keeps the connected body at a readable width", () => {
+      const root = renderWide(CONNECTED);
+      expect(root.firstElementChild).toHaveClass("desk:max-w-2xl");
+    });
+
+    it("leaves the narrow layout alone without the prop", () => {
+      renderFlow(makeClient(), EXPIRED);
+      const renewButton = screen.getByRole("button", { name: /Renew login/ });
+      expect(renewButton.closest(".max-w-md")).not.toHaveClass("desk:max-w-none");
+    });
+  });
+
   it("renews an expired login in one tap with no credentials typed", async () => {
     const client = makeClient();
     const onChanged = renderFlow(client, {

@@ -535,7 +535,8 @@ export function TrConnectFlow({
       )}
 
       {phase === "connected" && !(compact && initial.status === "connected") && (
-        <div className="space-y-4">
+        // Right after a renew on a wide card: the prose and its buttons keep a readable width.
+        <div className={cn("space-y-4", wide && "desk:max-w-2xl")}>
           <p className="text-body-sm text-muted-foreground">{t("connectedHint")}</p>
 
           <ReconcileSummary recon={initial.lastReconciliation} namespace="TradeRepublic" />

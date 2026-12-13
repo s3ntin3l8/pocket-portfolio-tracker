@@ -359,6 +359,23 @@ describe("44px hit areas (#1379)", () => {
     expect(advanced).toHaveClass("pointer-coarse:inline-flex", "pointer-coarse:min-h-hit");
     unmount();
 
+    const expired = render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <TrConnectFlow
+          client={client}
+          portfolioId="p1"
+          cashCounted={false}
+          initial={{ ...base, portfolioId: "p1", status: "expired" }}
+        />
+      </NextIntlClientProvider>,
+    );
+    const otherCredentials = screen.getByRole("button", {
+      name: messages.TradeRepublic.useOtherCredentials,
+    });
+    expectTextHit(otherCredentials);
+    expect(otherCredentials).toHaveClass("pointer-coarse:inline-flex", "pointer-coarse:min-h-hit");
+    expired.unmount();
+
     render(
       <NextIntlClientProvider locale="en" messages={messages}>
         <TrConnectFlow
