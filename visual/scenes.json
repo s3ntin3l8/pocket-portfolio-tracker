@@ -1340,6 +1340,28 @@
       "viewports": ["phone"]
     },
     {
+      "name": "assistant-draft-card-long",
+      "serial": true,
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"Open the assistant\"]"
+        },
+        {
+          "fill": "role=textbox[name=\"Message to the assistant\"]",
+          "value": "Record a batch of long-named funds"
+        },
+        {
+          "click": "role=button[name=\"Send\"]"
+        },
+        {
+          "waitFor": "role=group[name=\"Draft\"] >> role=button[name=\"Review draft\"]"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
       "name": "settings-kit",
       "path": "/en/dev/settings-kit",
       "tags": ["check", "audit"],

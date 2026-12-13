@@ -241,6 +241,8 @@ describe("the draft card", () => {
       { type: "done", rounds: 2 },
     ];
     const card = await sendDraftQuestion();
+    expect(card).toHaveClass("grid-cols-[minmax(0,1fr)]");
+    expect(card.querySelector(".grid.gap-0\\.5")).toHaveClass("grid-cols-[minmax(0,1fr)]");
     expect(card).toHaveTextContent("Draft · 1 transaction");
     expect(card).toHaveTextContent(A.draftCard.notAdded);
     expect(card).toHaveTextContent("Buy · VWCE");
@@ -301,6 +303,8 @@ describe("the draft card", () => {
       { type: "done", rounds: 1 },
     ];
     const card = await sendDraftQuestion();
+    expect(card).toHaveClass("grid-cols-[minmax(0,1fr)]");
+    expect(within(card).getByRole("list")).toHaveClass("grid-cols-[minmax(0,1fr)]");
     expect(card).toHaveTextContent("Draft · 12 transactions");
     expect(within(card).getAllByRole("listitem")).toHaveLength(4);
     expect(card).toHaveTextContent("Buy · S0 · 14 Oct · likely duplicate");
