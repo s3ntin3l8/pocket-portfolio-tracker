@@ -196,6 +196,20 @@ describe("DialogContent", () => {
     });
   });
 
+  // The p-0 overlays render their own bodies, so the primitive's bottom padding never reaches them.
+  it.each([
+    ["add-flow/add-overlay.tsx", /pb-\[max\(1\.5rem,env\(safe-area-inset-bottom\)\)\]/],
+    ["transaction-detail-sheet.tsx", /pb-\[max\(1\.75rem,env\(safe-area-inset-bottom\)\)\]/],
+    // Only without a footer: a `foot` bar below the body pads itself.
+    [
+      "reports/frame/report-detail.tsx",
+      /!foot && "max-md:pb-\[max\(1rem,env\(safe-area-inset-bottom\)\)\]"/,
+    ],
+  ])("%s pads its own body's end clear of the home indicator", (file, padding) => {
+    const source = readFileSync(join(__dirname, "../src/components", file), "utf8");
+    expect(source).toMatch(padding);
+  });
+
   describe("side safe areas", () => {
     const BAR = [
       "pl-[max(1rem,env(safe-area-inset-left))]",
