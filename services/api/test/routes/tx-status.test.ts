@@ -556,6 +556,91 @@ describe("transaction status (archived / cash_neutral)", () => {
     expect(bList.json().filter((r: { importId: string }) => r.importId === imp.id)).toHaveLength(2);
   });
 
+  it("moves screenshotImports.portfolioId on reassign (even when cached) and undo removes from target", async () => {
+    const { t, portfolioId: a } = await setup();
+    const b = await newPortfolio(t, "DestCache");
+    const csv = [
+      "date,action,assetClass,ticker,name,quantity,unit,price,fees,currency",
+      "2026-03-02,buy,equity,ACME,Acme Corp,3,shares,12,0,EUR",
+    ].join("\n");
+    const imp = await app.inject({
+      method: "POST",
+      url: "/imports/csv",
+      headers: auth(t),
+      payload: { content: csv },
+    });
+    expect(imp.statusCode).toBe(201);
+    const { importId, drafts } = imp.json() as { importId: string; drafts: unknown[] };
+
+    const confirm = await app.inject({
+      method: "POST",
+      url: `/imports/${importId}/confirm`,
+      headers: auth(t),
+      payload: { portfolioId: a, transactions: drafts },
+    });
+    expect(confirm.statusCode).toBe(201);
+
+    // Prime both GET /imports and GET /imports/:importId caches before reassigning.
+    const listBefore = await app.inject({ method: "GET", url: "/imports", headers: auth(t) });
+    expect(listBefore.statusCode).toBe(200);
+    expect(
+      (listBefore.json() as Array<{ id: string; portfolioId: string | null }>).find(
+        (r) => r.id === importId,
+      )?.portfolioId,
+    ).toBe(a);
+
+    const detailBefore = await app.inject({
+      method: "GET",
+      url: `/imports/${importId}`,
+      headers: auth(t),
+    });
+    expect(detailBefore.statusCode).toBe(200);
+    expect(detailBefore.json().portfolioId).toBe(a);
+
+    const reassign = await app.inject({
+      method: "POST",
+      url: `/imports/${importId}/reassign`,
+      headers: auth(t),
+      payload: { targetPortfolioId: b },
+    });
+    expect(reassign.statusCode).toBe(200);
+    expect(reassign.json()).toMatchObject({ moved: 1, skippedConflicts: 0, skippedLoans: 0 });
+
+    const listAfter = await app.inject({ method: "GET", url: "/imports", headers: auth(t) });
+    expect(listAfter.statusCode).toBe(200);
+    expect(
+      (listAfter.json() as Array<{ id: string; portfolioId: string | null }>).find(
+        (r) => r.id === importId,
+      )?.portfolioId,
+    ).toBe(b);
+
+    const detailAfter = await app.inject({
+      method: "GET",
+      url: `/imports/${importId}`,
+      headers: auth(t),
+    });
+    expect(detailAfter.statusCode).toBe(200);
+    expect(detailAfter.json().portfolioId).toBe(b);
+
+    // Undo after reassign removes the transactions from depot B.
+    const undo = await app.inject({
+      method: "DELETE",
+      url: `/imports/${importId}`,
+      headers: auth(t),
+    });
+    expect(undo.statusCode).toBe(200);
+    expect(undo.json()).toEqual({ removed: 1 });
+
+    const bList = await app.inject({
+      method: "GET",
+      url: `/portfolios/${b}/transactions?all=1`,
+      headers: auth(t),
+    });
+    expect(bList.json().filter((r: { importId: string }) => r.importId === importId)).toHaveLength(
+      0,
+    );
+  });
+
   it("reassign returns 404 when the target portfolio isn't owned, and for an unknown import", async () => {
     const { t, portfolioId: a, addBuy } = await setup();
     const txId = await addBuy("1", "10");

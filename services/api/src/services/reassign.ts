@@ -15,7 +15,7 @@
  */
 import { and, eq, inArray } from "drizzle-orm";
 import { toDateKey } from "@portfolio/core";
-import { transactions } from "@portfolio/db";
+import { screenshotImports, transactions } from "@portfolio/db";
 import type { DB } from "../db/client.js";
 
 export interface ReassignResult {
@@ -77,16 +77,29 @@ export async function reassignTransactions(
   );
   const skippedConflicts = movable.length - toMove.length;
 
-  if (toMove.length > 0) {
-    await db
-      .update(transactions)
-      .set({ portfolioId: toPortfolioId })
-      .where(
-        inArray(
-          transactions.id,
-          toMove.map((r) => r.id),
-        ),
-      );
+  const shouldUpdateImport =
+    "importId" in args && (toMove.length > 0 || (skippedConflicts === 0 && skippedLoans === 0));
+
+  if (toMove.length > 0 || shouldUpdateImport) {
+    await db.transaction(async (tx) => {
+      if (toMove.length > 0) {
+        await tx
+          .update(transactions)
+          .set({ portfolioId: toPortfolioId })
+          .where(
+            inArray(
+              transactions.id,
+              toMove.map((r) => r.id),
+            ),
+          );
+      }
+      if (shouldUpdateImport) {
+        await tx
+          .update(screenshotImports)
+          .set({ portfolioId: toPortfolioId })
+          .where(eq(screenshotImports.id, args.importId));
+      }
+    });
   }
 
   // Both the source and the target change on each affected day.
