@@ -414,7 +414,8 @@ async function seedDraftImport(
   ];
   const errors = [
     {
-      message: "Unmapped event type: SSP_CORPORATE_ACTION_INSTRUMENT",
+      message:
+        "Unmapped event type: SSP_CORPORATE_ACTION_INSTRUMENT (no mapping yet, event kept for review)",
       severity: "attention",
       code: "unmapped_event_type",
       eventId: "demo-corporate-action",

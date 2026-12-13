@@ -265,6 +265,35 @@ describe("AttentionStrip", () => {
     ).toEqual(["#market", "/admin/market"]);
   });
 
+  it("keeps a long debug block inside its card", () => {
+    const message = `unmapped event type: ${"SSP_CORPORATE_ACTION_".repeat(5)}`;
+    expect(message.length).toBeGreaterThan(80);
+    const [user] = data().unmapped;
+    const { container } = renderIntl(
+      <WithFmt>
+        {(fmt) => (
+          <AttentionStrip
+            health={[]}
+            runs={null}
+            fmt={fmt}
+            schedulerAvailable
+            unmapped={[{ ...user!, types: [{ ...user!.types[0]!, message }] }]}
+            providers={[]}
+            encryptionEnabled
+          />
+        )}
+      </WithFmt>,
+    );
+    const pre = container.querySelector("pre")!;
+    expect(pre.textContent).toContain(message);
+    expect(pre).toHaveClass("whitespace-pre-wrap", "break-words", "font-mono");
+    // A grid track is as wide as its content unless told otherwise, so every grid above the
+    // block needs a shrinkable column.
+    for (let el = pre.parentElement; el && el !== container; el = el.parentElement) {
+      if (el.classList.contains("grid")) expect(el).toHaveClass("grid-cols-1");
+    }
+  });
+
   it("renders nothing when all is well", () => {
     const { container } = renderIntl(
       <WithFmt>

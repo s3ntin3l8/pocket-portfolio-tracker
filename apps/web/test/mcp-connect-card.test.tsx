@@ -24,6 +24,14 @@ describe("McpConnectCard", () => {
     expect(screen.getByText(/never shared/)).toBeInTheDocument();
   });
 
+  it("may shrink inside the dialog's grid, so long lines scroll inside their block", () => {
+    const { container } = renderCard();
+    expect(container.firstElementChild).toHaveClass("min-w-0");
+    for (const pre of container.querySelectorAll("pre")) {
+      expect(pre).toHaveClass("overflow-x-auto");
+    }
+  });
+
   it("renders a valid Claude Desktop config with the pinned bridge", () => {
     const { container } = renderCard();
     const json = [...container.querySelectorAll("code")]
