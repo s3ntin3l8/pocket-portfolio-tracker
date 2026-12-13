@@ -8,6 +8,7 @@ import { CONFIRMED_TX_STATUSES } from "./import-policy.js";
  * record says `confirmed`, so only its rows can tell whether the user has confirmed them.
  */
 export interface ImportRows {
+  /** The rows that wait or count; a discarded (archived) row is left out. */
   ids: string[];
   /** A row still waits for the user's confirmation. */
   hasDraft: boolean;
@@ -37,23 +38,31 @@ export async function loadImportRows(
   const byImport = Map.groupBy(rows, (r) => r.importId!);
   for (const [importId, list] of byImport) {
     const drafts = list.filter((r) => r.status === "draft");
+    const booked = list.filter((r) =>
+      (CONFIRMED_TX_STATUSES as readonly string[]).includes(r.status),
+    );
     const depots = new Set((drafts.length ? drafts : list).map((r) => r.portfolioId));
     out.set(importId, {
-      ids: list.map((r) => r.id),
+      ids: list.filter((r) => drafts.includes(r) || booked.includes(r)).map((r) => r.id),
       hasDraft: drafts.length > 0,
-      hasBooked: list.some((r) => (CONFIRMED_TX_STATUSES as readonly string[]).includes(r.status)),
+      hasBooked: booked.length > 0,
       portfolioId: depots.size === 1 ? [...depots][0]! : null,
     });
   }
   return out;
 }
 
-/** Web path where an import's drafts are waiting: Activity once written, else its review page. */
+/**
+ * Web path to an import's drafts: Activity once written (its drafts filter only while one still
+ * waits, else the list would be empty), else the import's review page.
+ */
 export function draftReviewPath(
   importId: string,
   materialized: boolean,
   portfolioId: string | null,
+  waiting = true,
 ): string {
   if (!materialized) return `/transactions/import/${importId}`;
-  return `/transactions?scope=${portfolioId ? `p:${portfolioId}` : "all"}&status=draft`;
+  const scope = `/transactions?scope=${portfolioId ? `p:${portfolioId}` : "all"}`;
+  return waiting ? `${scope}&status=draft` : scope;
 }

@@ -508,8 +508,13 @@ describe("a known depot: the drafts are written into the ledger", () => {
     expect((await propose(token, body)).json()).toMatchObject({
       alreadyExists: false,
       alreadyConfirmed: true,
+      // No drafts filter: it would show an empty list now.
+      reviewPath: `/transactions?scope=p:${depot}`,
     });
-    expect((await card("mat-twice", first.importId)).status).toBe("confirmed");
+    expect(await card("mat-twice", first.importId)).toMatchObject({
+      status: "confirmed",
+      reviewPath: `/transactions?scope=p:${depot}`,
+    });
 
     // Deleted: nothing is left, so the same words make a new draft.
     const del = await app.inject({
@@ -529,11 +534,14 @@ describe("a known depot: the drafts are written into the ledger", () => {
     const body = { portfolioId: depot, transactions: [BUY] };
     const first = (await propose(token, body)).json();
     await resolve(token, depot, first.transactionIds, "discard");
-    expect((await card("mat-discard", first.importId)).status).toBe("discarded");
+    const discarded = await card("mat-discard", first.importId);
+    expect(discarded.status).toBe("discarded");
+    expect(discarded).not.toHaveProperty("transactionId");
     expect((await propose(token, body)).json()).toMatchObject({
       alreadyExists: false,
       alreadyConfirmed: false,
       alreadyDiscarded: true,
+      transactionIds: [],
     });
 
     // The archived row holds the same content id: an insert would drop that line silently.

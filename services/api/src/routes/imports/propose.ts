@@ -125,7 +125,7 @@ export function registerProposeRoute(app: FastifyInstance) {
       const rows = (await loadImportRows(app.db, [reuse.id])).get(reuse.id);
       const waiting = reuse.status === "draft" || Boolean(rows?.hasDraft);
       const depot = rows ? rows.portfolioId : (reuse.portfolioId ?? portfolioId);
-      const path = draftReviewPath(reuse.id, Boolean(rows), depot);
+      const path = draftReviewPath(reuse.id, Boolean(rows), depot, waiting);
       return reply.code(200).send({
         importId: reuse.id,
         draftCount: body.data.transactions.length,

@@ -91,8 +91,8 @@ proposal as a card next to the answer (typed as `AssistantDraftSummary` in `@por
     "draftCount": 2,                 // all drafts in the import
     "likelyDuplicates": 0,           // drafts flagged as a likely duplicate of a recorded transaction
     "materialized": true,            // the drafts are transactions in the ledger (see below)
-    "transactionId": "<uuid>",       // only when the import has exactly one such row
-    "reviewPath": "/transactions?scope=p:<uuid>&status=draft", // else /transactions/import/<uuid>
+    "transactionId": "<uuid>",       // only when exactly one of its rows waits or is booked
+    "reviewPath": "/transactions?scope=p:<uuid>&status=draft", // unfiltered once none waits; else /transactions/import/<uuid>
     "items": [                       // the first 10 drafts, in import order
       {
         "type": "buy",

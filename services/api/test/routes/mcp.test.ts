@@ -294,6 +294,11 @@ describe("POST /mcp", () => {
         },
       ],
     };
+    const depots = await app.inject({ method: "GET", url: "/portfolios", headers: auth(owner) });
+    const draftsUrl = `/portfolios/${depots.json()[0].id}/transactions?status=draft&page=1`;
+    const listDrafts = () => app.inject({ method: "GET", url: draftsUrl, headers: auth(owner) });
+    // Primes the list cache, so the write has to drop the answer it holds.
+    expect((await listDrafts()).statusCode).toBe(200);
     const made = await callTool(writePat, "propose_transactions", args);
     expect(made.isError).toBe(false);
     expect(made.data).toMatchObject({ draftCount: 1, alreadyConfirmed: false });
@@ -304,11 +309,8 @@ describe("POST /mcp", () => {
     );
     expect(String(made.data.note)).toMatch(/waits in Activity.*not booked/);
     // /mcp is a read-scoped route, yet the write through it must not leave a stale list.
-    const listed = await app.inject({
-      method: "GET",
-      url: `/portfolios/${made.data.portfolioId}/transactions?status=draft&page=1`,
-      headers: auth(owner),
-    });
+    expect(made.data.transactionIds).toHaveLength(1);
+    const listed = await listDrafts();
     expect(listed.json().rows.map((r: { id: string }) => r.id)).toEqual(
       expect.arrayContaining(made.data.transactionIds),
     );

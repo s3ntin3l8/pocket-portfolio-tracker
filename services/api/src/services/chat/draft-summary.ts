@@ -187,6 +187,7 @@ export async function loadDraftSummaries(
         r.id,
         state.materialized,
         written ? written.portfolioId : portfolioId,
+        status.data === "draft",
       ),
       items: drafts.slice(0, ASSISTANT_DRAFT_MAX_ITEMS).map((d) => item(d, byIsin, byWkn)),
     });

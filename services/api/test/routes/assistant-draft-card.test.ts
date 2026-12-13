@@ -462,7 +462,7 @@ describe("replaying a stored conversation", () => {
       portfolioId: chosen,
       materialized: true,
       transactionId: added.json().id,
-      reviewPath: `/transactions?scope=p:${chosen}&status=draft`,
+      reviewPath: `/transactions?scope=p:${chosen}`,
     };
     const replayed = (await replay(token, conversationId)).json();
     assistantConversationResponseSchema.parse(replayed);

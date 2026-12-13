@@ -175,6 +175,9 @@ pasted broker email or contract note and it extracts the trades and calls the to
   screen, which applies every gate (account mismatch, inbound-transfer cost basis, cross-source duplicate
   acknowledgement).
 
+A repeat of a proposal whose rows no longer wait answers with the unfiltered `/transactions?scope=p:<id>`, and
+`transactionIds` leaves discarded rows out.
+
 The result also carries `reviewUrl` when `PUBLIC_WEB_URL` is set; the model hands you that link.
 
 - **Which portfolio (2026-07-28 clients):** when the call names no `portfolioId`, the client declared form
