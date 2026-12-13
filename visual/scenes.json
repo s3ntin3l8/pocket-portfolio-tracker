@@ -894,7 +894,7 @@
       "tags": ["check", "audit"],
       "steps": [
         {
-          "click": "text=1 unmapped Trade Republic event type"
+          "click": "text=/unmapped Trade Republic event type/"
         },
         {
           "click": "text=Debug details"
@@ -910,7 +910,7 @@
       "tags": ["check", "audit"],
       "steps": [
         {
-          "click": "text=1 jenis transaksi Trade Republic belum terpetakan"
+          "click": "text=/jenis transaksi Trade Republic belum terpetakan/"
         },
         {
           "click": "text=Detail debug"
