@@ -241,8 +241,9 @@ export function displayText(turn: ChatTurn): string {
 }
 
 /**
- * What an assistant turn shows, top to bottom. A live turn keeps the arrival order, so nothing
- * on screen moves down when more arrives; a reopened one has no order: its text, then its cards.
+ * The text blocks and draft cards of an assistant turn, top to bottom. A live turn keeps their
+ * arrival order, so a later part never pushes down an earlier one (the step chips above them are
+ * not parts); a reopened turn has no order: its text, then its cards.
  */
 export function turnParts(turn: ChatTurn): TurnPart[] {
   if (turn.parts) return turn.streaming ? withText(turn.parts, turn.streaming) : turn.parts;
