@@ -1,12 +1,26 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
 import { eq } from "drizzle-orm";
 import { instruments, screenshotImports, transactions } from "@portfolio/db";
 import { buildApp } from "../../src/app.js";
 import { closeDb, getDb } from "../../src/db/client.js";
-import { lockDraftImport } from "../../src/routes/imports/helpers.js";
+import { lockDraftImport, type LockDraftImportResult } from "../../src/routes/imports/helpers.js";
+import type * as HelpersModule from "../../src/routes/imports/helpers.js";
 import type { ParsedTransaction } from "@portfolio/schema";
 import type { ScreenshotParser } from "../../src/services/parsers/types.js";
+
+const lockOverride = vi.hoisted(() => ({
+  fn: null as null | (() => Promise<LockDraftImportResult>),
+}));
+
+vi.mock("../../src/routes/imports/helpers.js", async (orig) => {
+  const actual = await orig<typeof HelpersModule>();
+  return {
+    ...actual,
+    lockDraftImport: (...args: Parameters<typeof actual.lockDraftImport>) =>
+      lockOverride.fn ? lockOverride.fn() : actual.lockDraftImport(...args),
+  };
+});
 
 const ISSUER = "https://auth.test/application/o/portfolio/";
 const AUDIENCE = "portfolio-tracker";
@@ -402,7 +416,22 @@ describe("lockDraftImport — deterministic in-transaction status guard", () => 
       expect(draftResult.parsedJson).toBeTruthy();
     }
 
-    // 2. Flipped to confirmed → returns not_draft / already_confirmed.
+    // 2. Wrong user while still a draft → returns not_found (enforces userId scope).
+    const otherToken = await token("lock-draft-import-other-user");
+    const otherPortfolio = await app.inject({
+      method: "POST",
+      url: "/portfolios",
+      headers: auth(otherToken),
+      payload: { name: "OtherUserDepot", baseCurrency: "EUR" },
+    });
+    expect(otherPortfolio.statusCode).toBe(201);
+    const otherUserId = otherPortfolio.json().userId as string;
+    const wrongUserResult = await db.transaction((tx) =>
+      lockDraftImport(tx, importId, otherUserId),
+    );
+    expect(wrongUserResult).toEqual({ kind: "not_found" });
+
+    // 3. Flipped to confirmed → returns not_draft / already_confirmed.
     await db
       .update(screenshotImports)
       .set({ status: "confirmed" })
@@ -410,7 +439,7 @@ describe("lockDraftImport — deterministic in-transaction status guard", () => 
     const confirmedResult = await db.transaction((tx) => lockDraftImport(tx, importId, userId));
     expect(confirmedResult).toEqual({ kind: "not_draft", error: "already_confirmed" });
 
-    // 3. Flipped to discarded → returns not_draft / not_draft.
+    // 4. Flipped to discarded → returns not_draft / not_draft.
     await db
       .update(screenshotImports)
       .set({ status: "discarded" })
@@ -418,10 +447,134 @@ describe("lockDraftImport — deterministic in-transaction status guard", () => 
     const discardedResult = await db.transaction((tx) => lockDraftImport(tx, importId, userId));
     expect(discardedResult).toEqual({ kind: "not_draft", error: "not_draft" });
 
-    // 4. Missing import (or wrong user) → returns not_found.
+    // 5. Missing import → returns not_found.
     const missingResult = await db.transaction((tx) =>
       lockDraftImport(tx, "00000000-0000-0000-0000-000000000000", userId),
     );
     expect(missingResult).toEqual({ kind: "not_found" });
+  });
+
+  it("confirm returns 409 already_confirmed and writes zero transactions when lockDraftImport rejects inside tx", async () => {
+    const t = await token("confirm-lock-wiring-user");
+    const portfolioRes = await app.inject({
+      method: "POST",
+      url: "/portfolios",
+      headers: auth(t),
+      payload: { name: "WiringDepot", baseCurrency: "EUR" },
+    });
+    expect(portfolioRes.statusCode).toBe(201);
+    const portfolioId = portfolioRes.json().id as string;
+
+    const staged = await app.inject({
+      method: "POST",
+      url: "/imports/csv",
+      headers: auth(t),
+      payload: { content: CSV_A },
+    });
+    expect(staged.statusCode).toBe(201);
+    const { importId, drafts } = staged.json() as {
+      importId: string;
+      drafts: ParsedTransaction[];
+    };
+
+    lockOverride.fn = async () => ({ kind: "not_draft", error: "already_confirmed" });
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url: `/imports/${importId}/confirm`,
+        headers: auth(t),
+        payload: { portfolioId, transactions: drafts },
+      });
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error).toBe("already_confirmed");
+    } finally {
+      lockOverride.fn = null;
+    }
+
+    const written = await getDb()
+      .select()
+      .from(transactions)
+      .where(eq(transactions.importId, importId));
+    expect(written).toHaveLength(0);
+  });
+
+  it("resolve-manual returns 409 already_confirmed and links zero transactions when lockDraftImport rejects inside tx", async () => {
+    const t = await token("resolve-manual-lock-wiring-user");
+    const portfolioRes = await app.inject({
+      method: "POST",
+      url: "/portfolios",
+      headers: auth(t),
+      payload: { name: "ResolveWiringDepot", baseCurrency: "EUR" },
+    });
+    expect(portfolioRes.statusCode).toBe(201);
+    const portfolioId = portfolioRes.json().id as string;
+
+    const [inst] = await getDb()
+      .insert(instruments)
+      .values({
+        symbol: "WIRE",
+        market: "XETRA",
+        assetClass: "equity",
+        currency: "EUR",
+        name: "Wiring AG",
+        isin: "DE000WIRE0001",
+      })
+      .returning();
+
+    const proposed = await app.inject({
+      method: "POST",
+      url: "/imports/propose",
+      headers: auth(t),
+      payload: {
+        transactions: [
+          {
+            action: "buy",
+            isin: "DE000WIRE0001",
+            quantity: "2",
+            price: "50.00",
+            currency: "EUR",
+            executedAt: "2026-03-04",
+          },
+        ],
+      },
+    });
+    expect(proposed.statusCode).toBe(201);
+    const importId = proposed.json().importId as string;
+
+    const byHand = await app.inject({
+      method: "POST",
+      url: `/portfolios/${portfolioId}/transactions`,
+      headers: auth(t),
+      payload: {
+        type: "buy",
+        instrumentId: inst!.id,
+        quantity: "2",
+        price: "50.00",
+        currency: "EUR",
+        executedAt: "2026-03-04T00:00:00.000Z",
+      },
+    });
+    expect(byHand.statusCode).toBe(201);
+    const transactionId = byHand.json().id as string;
+
+    lockOverride.fn = async () => ({ kind: "not_draft", error: "already_confirmed" });
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url: `/imports/${importId}/resolve-manual`,
+        headers: auth(t),
+        payload: { transactionId },
+      });
+      expect(res.statusCode).toBe(409);
+      expect(res.json().error).toBe("already_confirmed");
+    } finally {
+      lockOverride.fn = null;
+    }
+
+    const [handRow] = await getDb()
+      .select({ importId: transactions.importId })
+      .from(transactions)
+      .where(eq(transactions.id, transactionId));
+    expect(handRow?.importId).toBeNull();
   });
 });

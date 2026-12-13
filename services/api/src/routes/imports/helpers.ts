@@ -3,9 +3,9 @@ import { portfolios, screenshotImports } from "@portfolio/db";
 import type { FastifyInstance } from "fastify";
 import type { DbOrTx } from "../../services/materialize-drafts/types.js";
 
-// Helpers shared by the import upload routes (imports.ts) and the confirm route
-// (confirm.ts) — account-number matching helpers. ownedPortfolio was moved to
-// routes/helpers.ts.
+// Helpers shared by the import upload, confirm, and resolve-manual routes
+// (imports.ts, confirm.ts, resolve-manual.ts) — account-number matching and the
+// in-transaction draft lock guard. ownedPortfolio was moved to routes/helpers.ts.
 
 /**
  * Normalize an account number for comparison: strip non-alphanumerics, lowercase.
