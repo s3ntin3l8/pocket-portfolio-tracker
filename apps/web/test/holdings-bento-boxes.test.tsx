@@ -275,4 +275,24 @@ describe("AttentionRow", () => {
       "/holdings?filter=at-cost#positions",
     );
   });
+
+  // Phone: the title has the whole row; the controls sit under the text, not beside it.
+  it("is a flex row only from tab:, so the controls wrap under the title on a phone", () => {
+    wrap(
+      <AttentionRow
+        title="Cash doesn't reconcile"
+        action={{ href: "/settings", label: "Review" }}
+        dismiss={<button type="button">Hide</button>}
+      />,
+    );
+    const title = screen.getByText("Cash doesn't reconcile");
+    const controls = screen.getByRole("button", { name: "Hide" }).parentElement!;
+    const row = controls.parentElement!;
+    expect(title.parentElement!.parentElement).toBe(row);
+    const classes = row.className.split(" ");
+    expect(classes).toContain("tab:flex");
+    expect(classes).not.toContain("flex");
+    expect(title.parentElement!.className.split(" ")).toContain("block");
+    expect(controls).toContainElement(screen.getByRole("link", { name: "Review" }));
+  });
 });

@@ -45,12 +45,23 @@ export function GainExplainer({ gain }: { gain: GainSummary }) {
           {t("explainerTrigger")}
         </button>
       </DialogTrigger>
-      <DialogContent size="md" fullScreenOnMobile={false}>
-        <DialogHeader>
+      {/* The title row (with the close button) and the assistant button stay put; only the
+          middle scrolls, so neither end of the card is ever out of reach. */}
+      <DialogContent
+        size="md"
+        fullScreenOnMobile={false}
+        className="flex max-h-[88dvh] flex-col gap-0 overflow-hidden p-0"
+      >
+        <DialogHeader className="shrink-0 border-b border-line py-4 pl-6 pr-12">
           <DialogTitle>{t("explainerTitle")}</DialogTitle>
-          <DialogDescription>{t("explainerIntro")}</DialogDescription>
         </DialogHeader>
-        <GainExplainerBody gain={gain} />
+        <div data-slot="gain-explainer-body" className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+          <div className="flex flex-col gap-4">
+            <DialogDescription>{t("explainerIntro")}</DialogDescription>
+            <GainExplainerText gain={gain} />
+          </div>
+        </div>
+        <AskAssistantButton className="mx-6 my-4 shrink-0" />
       </DialogContent>
     </Dialog>
   );
@@ -58,13 +69,41 @@ export function GainExplainer({ gain }: { gain: GainSummary }) {
 
 /**
  * The explainer's content: every {@link GainSummary} field with its definition, the two bases
- * and this scope's boundary. Rendered by the dialog above and by Reports › Savings' `?explain=1`
- * side overlay (both are Radix dialogs, so the assistant hand-off's `DialogClose` closes either).
+ * and this scope's boundary, then the assistant hand-off. Rendered by Reports › Savings'
+ * `?explain=1` side overlay; the dialog above composes the same two parts around its own scroller.
  */
 export function GainExplainerBody({ gain }: { gain: GainSummary }) {
-  const t = useTranslations("Gain");
-  const tAssistant = useTranslations("Assistant");
+  return (
+    <>
+      <GainExplainerText gain={gain} />
+      <AskAssistantButton className="self-start" />
+    </>
+  );
+}
+
+/** Closes the surrounding Radix dialog, then hands the question to the assistant panel. */
+function AskAssistantButton({ className }: { className: string }) {
+  const t = useTranslations("Assistant");
   const assistant = useAssistant();
+  if (!assistant.available) return null;
+  return (
+    <DialogClose asChild>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className={className}
+        onClick={() => assistant.open(t("explainGainPrompt"))}
+      >
+        <Sparkles />
+        {t("explainGain")}
+      </Button>
+    </DialogClose>
+  );
+}
+
+function GainExplainerText({ gain }: { gain: GainSummary }) {
+  const t = useTranslations("Gain");
   const locale = useLocale();
   const boundaryNote =
     gain.boundary === "inside"
@@ -93,21 +132,6 @@ export function GainExplainerBody({ gain }: { gain: GainSummary }) {
       <p className="text-xs text-text-2">{t("holdingsGainLine")}</p>
       <p className="text-xs text-text-2">{t("savingsGainLine")}</p>
       <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-text-2">{boundaryNote}</p>
-      {assistant.available && (
-        // Closes this explainer, then hands the question to the assistant panel.
-        <DialogClose asChild>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="self-start"
-            onClick={() => assistant.open(tAssistant("explainGainPrompt"))}
-          >
-            <Sparkles />
-            {tAssistant("explainGain")}
-          </Button>
-        </DialogClose>
-      )}
     </>
   );
 }

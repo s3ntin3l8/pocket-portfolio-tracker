@@ -5,7 +5,13 @@ import { render as rtlRender, cleanup, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
-import { DIALOG_SAFE_TOP, Dialog, DialogContent, DialogTitle } from "../src/components/ui/dialog";
+import {
+  DIALOG_SAFE_SIDES,
+  DIALOG_SAFE_TOP,
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "../src/components/ui/dialog";
 import { useSheetFooter, useSheetFooterChrome } from "../src/components/ui/sheet";
 import {
   FullScreenOverlayProvider,
@@ -101,6 +107,7 @@ describe("DialogContent", () => {
       const source = readFileSync(join(__dirname, "../src/components", file), "utf8");
       expect(source).toContain("overflow-hidden p-0");
       expect(source).toContain(token);
+      expect(source).toMatch(new RegExp(`${token},\\s+DIALOG_SAFE_SIDES`));
     });
 
     it("follows the panel's own breakpoint", () => {
@@ -131,6 +138,116 @@ describe("DialogContent", () => {
       const close = screen.getByRole("button", { name: "Close" });
       expect(close.className).toContain("top-4");
       expect(close.className).not.toContain("safe-area-inset-top");
+    });
+  });
+
+  describe("bottom safe area", () => {
+    const BODY = "max-md:pb-[max(1rem,env(safe-area-inset-bottom))]";
+    const PADDED = "pb-[max(1.5rem,env(safe-area-inset-bottom))]";
+    const open = (props: React.ComponentProps<typeof DialogContent>) => {
+      render(
+        <Dialog open>
+          <DialogContent data-testid="content" {...props}>
+            <DialogTitle>Title</DialogTitle>
+            <span data-testid="child" />
+          </DialogContent>
+        </Dialog>,
+      );
+      return {
+        content: screen.getByTestId("content").className.split(" "),
+        body: screen.getByTestId("child").parentElement!.className.split(" "),
+      };
+    };
+
+    it("pads the scrolling body of a full-screen dialog without a footer", () => {
+      expect(open({ mobileHeader: { title: "T" } }).body).toContain(BODY);
+    });
+
+    it("follows the panel's breakpoint", () => {
+      expect(open({ placement: "panel", mobileHeader: { title: "T" } }).body).toContain(
+        "max-tab:pb-[max(1rem,env(safe-area-inset-bottom))]",
+      );
+    });
+
+    it("pads an unstructured full-screen dialog, which scrolls itself", () => {
+      expect(open({}).content).toContain(PADDED);
+    });
+
+    it("leaves a dialog with a footer to its footer bar", () => {
+      const { content, body } = open({ mobileHeader: { title: "T" }, footer: <span>f</span> });
+      expect([...content, ...body].join(" ")).not.toContain("pb-[");
+    });
+
+    it("leaves a body that owns its scroll region alone", () => {
+      expect(
+        open({ mobileHeader: { title: "T" }, bodyClassName: "flex" }).body.join(" "),
+      ).not.toContain("pb-[");
+    });
+
+    it.each([
+      ["a centered confirm", { fullScreenOnMobile: false }],
+      ["a bottom sheet", { placement: "sheet" as const }],
+    ])("leaves %s alone", (_name, props) => {
+      expect(open(props).content.join(" ")).not.toContain("safe-area-inset");
+    });
+
+    it("gives way to a caller's p-0", () => {
+      expect(open({ className: "p-0" }).content.join(" ")).not.toMatch(/(^| )p[lrb]-\[/);
+    });
+  });
+
+  describe("side safe areas", () => {
+    const BAR = [
+      "pl-[max(1rem,env(safe-area-inset-left))]",
+      "pr-[max(1rem,env(safe-area-inset-right))]",
+    ];
+
+    it("pads the header, body and footer of a full-screen dialog", () => {
+      render(
+        <Dialog open>
+          <DialogContent mobileHeader={{ title: "Head" }} footer={<span>f</span>}>
+            <DialogTitle className="sr-only">T</DialogTitle>
+            <span data-testid="child" />
+          </DialogContent>
+        </Dialog>,
+      );
+      const header = screen.getByRole("heading", { level: 1 }).parentElement!;
+      const footer = document.querySelector('[data-slot="dialog-footer"]')!;
+      for (const bar of [header, footer]) {
+        expect(bar.className.split(" ")).toEqual(expect.arrayContaining(BAR));
+      }
+      expect(screen.getByTestId("child").parentElement!.className.split(" ")).toEqual(
+        expect.arrayContaining(DIALOG_SAFE_SIDES.split(" ")),
+      );
+    });
+
+    it("pads an unstructured full-screen dialog by its own padding or the inset", () => {
+      render(
+        <Dialog open>
+          <DialogContent data-testid="content">
+            <DialogTitle>T</DialogTitle>
+          </DialogContent>
+        </Dialog>,
+      );
+      expect(screen.getByTestId("content").className.split(" ")).toEqual(
+        expect.arrayContaining([
+          "pl-[max(1.5rem,env(safe-area-inset-left))]",
+          "pr-[max(1.5rem,env(safe-area-inset-right))]",
+        ]),
+      );
+    });
+
+    it("leaves a centered confirm's footer alone", () => {
+      render(
+        <Dialog open>
+          <DialogContent fullScreenOnMobile={false} footer={<span>f</span>}>
+            <DialogTitle>T</DialogTitle>
+          </DialogContent>
+        </Dialog>,
+      );
+      expect(document.querySelector('[data-slot="dialog-footer"]')!.className).not.toContain(
+        "safe-area-inset",
+      );
     });
   });
 
@@ -240,7 +357,7 @@ describe("DialogContent", () => {
       </Dialog>,
     );
     const wrapper = screen.getByTestId("child").parentElement!;
-    expect(wrapper.className).toBe("flex min-h-0 flex-1 flex-col");
+    expect(wrapper.className).toBe(`flex min-h-0 flex-1 flex-col ${DIALOG_SAFE_SIDES}`);
   });
 
   it("provides SheetFooterContext to children when a footer is given", () => {

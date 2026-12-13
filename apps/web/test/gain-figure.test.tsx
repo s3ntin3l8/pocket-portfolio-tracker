@@ -92,3 +92,16 @@ describe("formatNetWorth (one formatter for hero + sidebar)", () => {
     expect(formatNetWorth("1050000.4", "IDR", "en")).toBe(formatNetWorth(1050000.4, "IDR", "en"));
   });
 });
+
+describe("GainExplainer layout on a short screen", () => {
+  it("keeps the title and close button outside the scrolling element", () => {
+    render(wrap(<GainExplainer gain={gain} />));
+    fireEvent.click(screen.getByRole("button", { name: "How is this gain calculated?" }));
+    const scroller = document.querySelector('[data-slot="gain-explainer-body"]')!;
+    expect(scroller.className).toContain("overflow-y-auto");
+    expect(scroller).toContainElement(screen.getByText("Net contributed"));
+    expect(scroller).not.toContainElement(screen.getByText("How the gain figures are calculated"));
+    expect(scroller).not.toContainElement(screen.getByRole("button", { name: "Close" }));
+    expect(screen.getByRole("dialog").className.split(" ")).toContain("overflow-hidden");
+  });
+});
