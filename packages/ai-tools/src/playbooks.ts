@@ -71,8 +71,9 @@ export const PLAYBOOKS = {
       "lookup_instrument or resolve_instrument when a security is unclear. Extract only trades you can read in " +
       "the text; never guess a price, quantity or date; ask the user instead. Call propose_transactions " +
       `once per depot, at most ${MAX_PROPOSED_TRANSACTIONS} trades per call. Nothing is booked: tell the ` +
-      "user the draft is waiting for their confirmation and give them the review link (reviewUrl if " +
-      "present, else reviewPath) as a Markdown link, plus any likely duplicates it flagged.",
+      "user the drafts wait for their confirmation (in Activity when materialized is true, else on the " +
+      "review page) and give them that link (reviewUrl if present, else reviewPath) as a Markdown link, " +
+      "plus any likely duplicates it flagged.",
   },
 } as const satisfies Record<string, Playbook>;
 

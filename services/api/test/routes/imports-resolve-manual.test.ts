@@ -54,6 +54,20 @@ async function propose(body: Record<string, unknown> = {}, token = alice) {
   return res.json().importId as string;
 }
 
+/**
+ * A draft that names a depot but is not in the ledger (as after a duplicate, or a failed write):
+ * a proposal with a known depot writes its rows, so they are taken out again.
+ */
+async function proposeNaming(portfolioId: string) {
+  const importId = await propose({ portfolioId });
+  await getDb().delete(transactions).where(eq(transactions.importId, importId));
+  await getDb()
+    .update(screenshotImports)
+    .set({ status: "draft" })
+    .where(eq(screenshotImports.id, importId));
+  return importId;
+}
+
 async function addByHand(portfolioId = depot, token = alice) {
   const res = await app.inject({
     method: "POST",
@@ -279,7 +293,7 @@ describe("POST /imports/:importId/resolve-manual", () => {
   });
 
   it("moves the import to the depot of a transaction added to another depot", async () => {
-    const importId = await propose({ portfolioId: depot });
+    const importId = await proposeNaming(depot);
     const get = (url: string) => app.inject({ method: "GET", url, headers: auth(alice) });
     // Prime the cached list and detail, so the old depot would show if they stayed stale.
     expect((await get("/imports")).json()[0].portfolioId).toBe(depot);
@@ -329,7 +343,7 @@ describe("POST /imports/:importId/resolve-manual", () => {
   });
 
   it("treats the same content proposed for the new depot as a new draft", async () => {
-    const importId = await propose({ portfolioId: depot });
+    const importId = await proposeNaming(depot);
     expect((await resolve(importId, await addByHand(otherDepot))).statusCode).toBe(200);
     // The content hash covers the depot the proposal names, so this is not the moved import.
     const again = await app.inject({
@@ -341,6 +355,8 @@ describe("POST /imports/:importId/resolve-manual", () => {
     expect(again.statusCode).toBe(201);
     expect(again.json().importId).not.toBe(importId);
     expect(again.json().alreadyConfirmed).toBeFalsy();
+    // The hand-added transaction is there now: a likely duplicate, so it stays an import draft.
+    expect(again.json()).toMatchObject({ materialized: false, likelyDuplicates: 1 });
     expect(await importRow(again.json().importId)).toMatchObject({
       status: "draft",
       portfolioId: otherDepot,
@@ -352,7 +368,7 @@ describe("POST /imports/:importId/resolve-manual", () => {
   });
 
   it("answers 404 for another user's depot when the draft names one", async () => {
-    const importId = await propose({ portfolioId: depot });
+    const importId = await proposeNaming(depot);
     await expectRefused(
       await resolve(importId, await addByHand(bobDepot, bob)),
       404,

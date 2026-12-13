@@ -185,7 +185,9 @@ describe("propose_transactions asks which portfolio (2026-07-28 elicitation)", (
       .from(screenshotImports)
       .where(eq(screenshotImports.id, out.data.importId));
     expect(imp!.portfolioId).toBe(depotB);
-    expect(imp!.status).toBe("draft");
+    // The depot is known, so the drafts are written there (still unconfirmed).
+    expect(out.data).toMatchObject({ materialized: true });
+    expect(out.data.transactionIds).toHaveLength(1);
   });
 
   it("decline: an unassigned draft, as before", async () => {

@@ -2,7 +2,7 @@
 
 Pocket exposes a [Model Context Protocol](https://modelcontextprotocol.io) endpoint so an AI
 assistant (Claude Code, Claude Desktop, any MCP client) can read and explain your portfolio. It is read-only,
-except that a **write-scoped** credential also gets `propose_transactions`, which only ever creates a draft import for you
+except that a **write-scoped** credential also gets `propose_transactions`, which only ever creates drafts for you
 to confirm (see `docs/assistant.md`).
 
 - **Endpoint:** `POST /mcp` on the API (Streamable HTTP, stateless, JSON responses). `GET`/`DELETE` answer 405.
@@ -60,7 +60,7 @@ glossary rules), served from memory, so nothing is read from disk:
 | `monthly-review`   | Net worth, monthly change, income and biggest movers, with gain bases and at-cost/FX caveats. |
 | `tax-year-check`   | FSA usage per holder and depot, realized gains, Vorabpauschale terms. Not tax advice.         |
 | `rebalancing-plan` | Drift per bucket against the targets; the buy-only split for fresh cash.                      |
-| `import-from-text` | Pasted trade text → `propose_transactions` → a draft import and its review link.              |
+| `import-from-text` | Pasted trade text → `propose_transactions` → drafts to confirm and their link.                |
 
 - **Where they show up:** in Claude Code as `/<server>:<skill>` (e.g. `/pocket:monthly-review`) and under `/skills`.
   Claude asks before a skill runs (unless an allow rule covers it) and asks again after the skill text changes.
@@ -163,10 +163,19 @@ The in-app chat uses the same tools: see [`assistant.md`](assistant.md).
 ## Draft-only write tool
 
 A **write-scoped** token is also offered `propose_transactions` (a read-scoped token never sees it). Give the model a
-pasted broker email or contract note and it extracts the trades and calls the tool, which creates a **draft import**
-(`POST /imports/propose`): **nothing is booked**. The tool result carries `reviewPath` (and `reviewUrl` when
-`PUBLIC_WEB_URL` is set) — the model hands you that link and you confirm in the normal import review screen, which
-applies every existing gate (account mismatch, inbound-transfer cost basis, cross-source duplicate acknowledgement).
+pasted broker email or contract note and it extracts the trades and calls the tool (`POST /imports/propose`):
+**nothing is booked**. What it creates depends on what the server knows:
+
+- **A known depot** (the call's `portfolioId`, else your only one) and no likely duplicate: the drafts are written as
+  `status: "draft"` transactions and wait in Activity (`materialized: true`, `transactionIds`, `reviewPath` =
+  `/transactions?scope=p:<id>&status=draft`). Confirming there applies the draft gates (an inbound transfer needs its
+  cost basis).
+- **Otherwise** (no depot, a likely duplicate, a row already holding the same content id, or a failed write): a
+  **draft import** only (`materialized: false`, `reviewPath` = its review page), confirmed in the normal import review
+  screen, which applies every gate (account mismatch, inbound-transfer cost basis, cross-source duplicate
+  acknowledgement).
+
+The result also carries `reviewUrl` when `PUBLIC_WEB_URL` is set; the model hands you that link.
 
 - **Which portfolio (2026-07-28 clients):** when the call names no `portfolioId`, the client declared form
   elicitation, and the user has two or more portfolios, the server first asks the user to pick one (an
@@ -183,8 +192,10 @@ applies every existing gate (account mismatch, inbound-transfer cost basis, cros
 - A proposal carries only trade fields (`action`, instrument identifiers, `quantity`, `price`, `fees`, `currency`,
   `executedAt`, …), at most 100 per call. Fields that steer the import — `externalId`, `taxComponents`, `confidence`,
   `attention` — are rejected; the server sets them. Confidence is a fixed 0.5.
-- Dedup: the same proposal is the same import (`alreadyExists` / `alreadyConfirmed`); drafts that match something
-  already booked are flagged as likely duplicates, and confirm blocks them until acknowledged. A proposal counts as a
+- Dedup: the same proposal is the same import and never writes twice (`alreadyExists` while a draft still waits,
+  `alreadyConfirmed` once none does and one is booked, `alreadyDiscarded` when you discarded them); drafts that match
+  something already booked are flagged as likely duplicates, stay an import draft, and confirm blocks them until
+  acknowledged. A proposal counts as a
   **manual** entry (parser `ai`, source `manual`), never as a document, so it can only ever be a _duplicate_ of a
   committed row from another source, never an _enrichment_ of it.
 - Not covered: corporate actions (see [#969](https://github.com/s3ntin3l8/pocket-portfolio-tracker/issues/969)).

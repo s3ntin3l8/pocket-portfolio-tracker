@@ -193,14 +193,20 @@ export type ProposeTransactionsBody = z.infer<typeof proposeTransactionsBodySche
 export interface ProposeTransactionsResult {
   importId: string;
   draftCount: number;
-  /** This exact proposal already exists as a draft import. */
+  /** This exact proposal is already waiting for confirmation. */
   alreadyExists: boolean;
   /** This exact proposal was already confirmed. */
   alreadyConfirmed: boolean;
+  /** A repeat of drafts the user has since discarded: nothing waits and nothing was written. */
+  alreadyDiscarded?: true;
   /** Drafts that look like a transaction already committed to the target portfolio. */
   likelyDuplicates: number;
   portfolioId: string | null;
-  /** Web path of the review screen where the user confirms the drafts. */
+  /** The drafts were written as `draft` transactions and wait in Activity (not booked). */
+  materialized: boolean;
+  /** Those transactions; empty when not `materialized`. */
+  transactionIds: string[];
+  /** Web path where the user confirms: Activity's drafts when `materialized`, else the review page. */
   reviewPath: string;
   /** Absolute link to it, when the server knows the web origin (`PUBLIC_WEB_URL`). */
   reviewUrl?: string;

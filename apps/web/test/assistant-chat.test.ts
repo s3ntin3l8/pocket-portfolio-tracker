@@ -241,6 +241,7 @@ describe("draft summaries on a turn", () => {
     portfolioId: null,
     draftCount: 1,
     likelyDuplicates: 0,
+    materialized: false,
     reviewPath: `/transactions/import/${importId}`,
     items: [],
   });

@@ -1,7 +1,7 @@
 import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 import { Decimal } from "decimal.js";
 import { and, eq, inArray } from "drizzle-orm";
-import { documents, transactionSources, transactions } from "@portfolio/db";
+import { documents, screenshotImports, transactionSources, transactions } from "@portfolio/db";
 import { buildShareTimelines, sharesHeldAt, toDateKey } from "@portfolio/core";
 import { logTiming } from "../../lib/timing.js";
 import { getFxRatesForDates, recordFxMissing } from "../../services/fx.js";
@@ -12,6 +12,17 @@ import {
   txFlagsFromSourcesRows,
 } from "../../services/enrichment.js";
 import { corporateActionsFor, instrumentMeta } from "./shared.js";
+import { AI_PARSER } from "../../services/parsers/ai-parser.js";
+
+/** Which of these imports the assistant proposed (`parser: "ai"`): their rows carry `viaAssistant`. */
+async function assistantImportIds(app: FastifyInstance, importIds: string[]): Promise<Set<string>> {
+  if (importIds.length === 0) return new Set();
+  const rows = await app.db
+    .select({ id: screenshotImports.id })
+    .from(screenshotImports)
+    .where(and(inArray(screenshotImports.id, importIds), eq(screenshotImports.parser, AI_PARSER)));
+  return new Set(rows.map((r) => r.id));
+}
 
 export async function deriveIncomeShares(
   app: FastifyInstance,
@@ -201,6 +212,7 @@ export async function enrichRows(
   const tE = performance.now();
 
   const incomeSharesPatch = await deriveIncomeShares(app, new Map([[portfolioId, rows]]));
+  const viaAssistant = await assistantImportIds(app, allImportIds);
 
   const responseRows = rows.map((r) => {
     let displayRate: string | undefined;
@@ -229,6 +241,7 @@ export async function enrichRows(
       ...(incomeSharesPatch.get(r.id) ?? {}),
       ...(displayRate ? { displayCurrency: convertTo, displayRate } : {}),
       ...(fxMissing ? { fxMissing: true } : {}),
+      ...(r.importId && viaAssistant.has(r.importId) ? { viaAssistant: true as const } : {}),
     };
   });
 
@@ -343,6 +356,7 @@ export async function enrichAggregateRows(
     rowsByPortfolio.set(r.portfolioId, list);
   }
   const incomeSharesPatch = await deriveIncomeShares(app, rowsByPortfolio);
+  const viaAssistant = await assistantImportIds(app, allImportIds);
 
   return rows.map((r) => ({
     ...r,
@@ -356,5 +370,6 @@ export async function enrichAggregateRows(
       txIdsWithDocs.has(r.id) || (r.importId != null && importIdsWithDocs.has(r.importId)),
     portfolioName: nameById.get(r.portfolioId) ?? "",
     ...(incomeSharesPatch.get(r.id) ?? {}),
+    ...(r.importId && viaAssistant.has(r.importId) ? { viaAssistant: true as const } : {}),
   }));
 }

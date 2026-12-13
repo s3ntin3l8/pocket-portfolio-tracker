@@ -86,11 +86,13 @@ proposal as a card next to the answer (typed as `AssistantDraftSummary` in `@por
   "id": "t1", "name": "propose_transactions", "ok": true,
   "draft": {
     "importId": "<uuid>",
-    "status": "draft",               // draft | confirmed | discarded — where the import stands now
+    "status": "draft",               // draft | confirmed | discarded — where the proposal stands now
     "portfolioId": "<uuid>" | null,  // the import's depot now, else your only depot; null = picked in review
     "draftCount": 2,                 // all drafts in the import
     "likelyDuplicates": 0,           // drafts flagged as a likely duplicate of a recorded transaction
-    "reviewPath": "/transactions/import/<uuid>",
+    "materialized": true,            // the drafts are transactions in the ledger (see below)
+    "transactionId": "<uuid>",       // only when the import has exactly one such row
+    "reviewPath": "/transactions?scope=p:<uuid>&status=draft", // else /transactions/import/<uuid>
     "items": [                       // the first 10 drafts, in import order
       {
         "type": "buy",
@@ -109,10 +111,19 @@ proposal as a card next to the answer (typed as `AssistantDraftSummary` in `@por
 }
 ```
 
+- **Where the drafts wait.** When the depot is known (the call's `portfolioId`, else your only one) and nothing needs
+  your decision, `propose_transactions` also writes them as `status: "draft"` transactions (parser `ai`, source
+  `manual`): they show in Activity, marked (`viaAssistant: true` on the list rows), count toward nothing, and you
+  confirm them there with the usual gates. The import is then `confirmed`, so `status` is read from its rows: `draft`
+  while any row is a draft, `confirmed` when none is and one is booked, `discarded` when none is left (deleted, or
+  discarded, which archives it). Without a depot, with a likely duplicate, or with a row already holding the same
+  content id (a discarded earlier proposal), nothing is written (`materialized: false`) and you review the import. So
+  too if writing fails. A repeat of the same proposal never writes again.
 - **Built from the stored import**, owner-scoped, not from the model's words, so it shows exactly what the review screen
   will. Money is the stored decimal strings, never recomputed. The draft's free-text `description` is left out, and
   nothing of an attachment (its name or bytes) is in it.
-- **Read-only lookup:** instruments are only matched; nothing is created, healed or fetched (that happens on confirm).
+- **Read-only lookup:** the card only matches instruments; it creates, heals and fetches nothing. (Writing draft rows
+  resolves instruments like any import.)
 - **Nothing new for a read-scoped credential:** `propose_transactions` is offered to write-scoped credentials only, so
   a read-only token never gets a card; and the card is built only from data its owner can already read (the import
   via `GET /imports/:importId`, instruments, their own depots).
@@ -123,7 +134,8 @@ Error codes: `provider_error` (+ `status`), `provider_unreachable`, `provider_ba
 `too_many_tool_rounds`, `chat_failed`. Before the stream starts: `400 invalid_request`, `401`, `429`,
 `503 chat_not_configured`, `429 assistant_rate_limited`.
 
-**Added by hand.** The card offers **Edit by hand** for a one-transaction draft. After the user saves that
+**Added by hand.** The card offers **Edit by hand** for a one-transaction draft that is not in the ledger
+(`materialized: false`; a ledger draft is edited in Activity, where adding it by hand would book it twice). After the user saves that
 transaction through the form (`POST /portfolios/:id/transactions`), the client closes the draft with
 `POST /imports/:importId/resolve-manual { transactionId }`, instead of discarding it. It answers
 `{ importId, status: "confirmed", transactionId, portfolioId }`. Nothing is written from the draft: the import
@@ -241,8 +253,8 @@ turn is appended to a stored conversation so it can be reopened on any device (*
 ## Attachments (opt-in)
 
 A fallback for when an import parser can't read a document (an unusual screenshot or PDF): attach it to a chat and the
-chat model reads it and calls `propose_transactions`. Imports stay the primary path (same drafts, dedup and review
-page); this does not replace the parsers.
+chat model reads it and calls `propose_transactions`. Imports stay the primary path (same drafts, dedup and
+confirm gates); this does not replace the parsers.
 
 **Privacy is the point of the design.** Everything else the assistant sends is tool output, which never contains
 account numbers, IBANs or names. An attached document goes to the chat provider **as it is, unredacted**. Hence:
@@ -351,7 +363,7 @@ text first, then the cards:
 - while it is a draft: one transaction drawn in full (type · symbol, name, the stated total, quantity × price + fees,
   date), or for several a compact list of three and "+N more"; the depot (code strip + name, or "Depot chosen in
   review" when `portfolioId` is null) and the duplicate check; **Review draft** opens `reviewPath`, and **Edit by
-  hand** (one draft only) opens the "+" overlay's By hand flow with `?add=manual&draft=<importId>`;
+  hand** (one draft only, not yet in the ledger) opens the "+" overlay's By hand flow with `?add=manual&draft=<importId>`;
 - once added, discarded or gone it has no buttons (an added one links to Activity).
 
 A card holds what the import said when it was proposed. When By hand closes the import, it announces the id

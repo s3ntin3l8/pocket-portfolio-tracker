@@ -11,7 +11,7 @@ import { decimalOut } from "./responses.js";
 /** At most this many drafts are summarised in `items`; `draftCount` is always the full count. */
 export const ASSISTANT_DRAFT_MAX_ITEMS = 10;
 
-/** Where the import stands now: still waiting for review, booked, or thrown away. */
+/** Where the proposal stands now: still waiting for review, booked, or thrown away. */
 export const assistantDraftStatusSchema = z.enum(["draft", "confirmed", "discarded"]);
 
 export const assistantDraftItemSchema = z.looseObject({
@@ -46,7 +46,14 @@ export const assistantDraftSummarySchema = z.looseObject({
   portfolioId: z.string().nullable(),
   draftCount: z.number().int(),
   likelyDuplicates: z.number().int(),
-  /** Web path of the import review screen. */
+  /**
+   * The drafts are transactions in the ledger (waiting in Activity, or resolved there); false
+   * while they live in the import alone, and `status` then comes from the import.
+   */
+  materialized: z.boolean(),
+  /** The one ledger row, when the import has exactly one. */
+  transactionId: z.string().optional(),
+  /** Web path: Activity's drafts when `materialized`, else the import review screen. */
   reviewPath: z.string(),
   /** The first {@link ASSISTANT_DRAFT_MAX_ITEMS} drafts, in import order. */
   items: z.array(assistantDraftItemSchema).max(ASSISTANT_DRAFT_MAX_ITEMS),

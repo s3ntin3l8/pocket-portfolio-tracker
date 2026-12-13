@@ -45,10 +45,6 @@ async function seedDepot(page: Page, depot: Depot, drafts: number): Promise<stri
   expect(proposed.ok(), await proposed.text()).toBe(true);
   const { importId } = (await proposed.json()) as { importId: string };
   depot.importId = importId;
-  const materialized = await page.request.post(`${API}/imports/${importId}/materialize`, {
-    data: { portfolioId: id },
-  });
-  expect(materialized.ok(), await materialized.text()).toBe(true);
   return id;
 }
 
