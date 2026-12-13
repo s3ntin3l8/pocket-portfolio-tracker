@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { toast } from "sonner";
@@ -137,21 +137,28 @@ export function useImportFlow({
   const [dragActive, setDragActive] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const latestTargets = useRef(portfolioByImport);
-  useEffect(() => {
+  useLayoutEffect(() => {
     latestTargets.current = portfolioByImport;
   }, [portfolioByImport]);
 
-  // A refresh can remove a depot while the batch is in review. Update the targets used by
-  // both the pickers and confirmation.
-  const fallbackDepot = defaultPortfolioId ?? portfolios[0]?.id ?? "";
+  const [knownDepotIds, setKnownDepotIds] = useState<Set<string>>(() => new Set());
+  const depotIds = portfolios.map((p) => p.id);
+  if (depotIds.some((id) => !knownDepotIds.has(id))) {
+    setKnownDepotIds(new Set([...knownDepotIds, ...depotIds]));
+  }
+
+  // Only a previously listed depot can be treated as removed. A new match from the server
+  // may refer to a depot this client has yet to load.
+  const defaultPid =
+    portfolios.find((p) => p.id === defaultPortfolioId)?.id ?? portfolios[0]?.id ?? "";
   const missingTargets = [...portfolioByImport].filter(
-    ([, id]) => id !== fallbackDepot && !portfolios.some((p) => p.id === id),
+    ([, id]) => knownDepotIds.has(id) && !depotIds.includes(id),
   );
   if (missingTargets.length > 0) {
     const targets = new Map(portfolioByImport);
     const matches = new Set(matchedImports);
     for (const [importId] of missingTargets) {
-      targets.set(importId, fallbackDepot);
+      targets.set(importId, defaultPid);
       matches.delete(importId);
     }
     setPortfolioByImport(targets);
@@ -213,8 +220,6 @@ export function useImportFlow({
     setSavedReports([]);
     setFileStatuses([]);
     setStep("parsing");
-
-    const defaultPid = defaultPortfolioId ?? portfolios[0]?.id ?? "";
 
     if (files.length === 1) {
       const file = files[0]!;
@@ -445,12 +450,16 @@ export function useImportFlow({
   }
 
   async function submitConfirm(acknowledge = false) {
+    setError(null);
     const portfolioId = portfolioByImport.get(importId);
     if (!acknowledge && portfolioId) {
       setSubmitting(true);
       const mismatch = await preflightAccounts([{ importId, portfolioId }]);
       setSubmitting(false);
-      if (latestTargets.current !== portfolioByImport) return;
+      if (latestTargets.current !== portfolioByImport) {
+        setError(t("errors.targetChanged"));
+        return;
+      }
       if (mismatch) {
         setAccountMismatch(mismatch);
         setMismatchImportId(mismatch.importId);
@@ -484,7 +493,10 @@ export function useImportFlow({
       setSubmitting(true);
       const mismatch = await preflightAccounts(units);
       setSubmitting(false);
-      if (latestTargets.current !== portfolioByImport) return;
+      if (latestTargets.current !== portfolioByImport) {
+        setError(t("errors.targetChanged"));
+        return;
+      }
       if (mismatch) {
         setAccountMismatch(mismatch);
         setMismatchImportId(mismatch.importId);

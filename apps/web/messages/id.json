@@ -1488,6 +1488,7 @@
       "providerAuth": "Pembaca {provider} menolak kunci API-nya. Periksa pengaturan provider.",
       "providerDown": "Pembaca {provider} sementara tidak tersedia. Coba lagi sebentar.",
       "portfolioRequired": "Pilih portofolio tujuan impor.",
+      "targetChanged": "Depot tujuan berubah. Tinjau kembali lalu konfirmasi ulang.",
       "reportSaveFailed": "Berkas itu tampak seperti laporan, tetapi gagal disimpan ke kotak masuk laporan pajak Anda. Silakan coba lagi."
     },
     "report": {
@@ -1514,6 +1515,7 @@
       "importInto": "Impor ke",
       "countColumn": "Transaksi",
       "autoDetected": "Terdeteksi otomatis",
+      "unknownDepot": "Nama depot tidak tersedia",
       "selectAll": "Pilih semua berkas",
       "selectFile": "Pilih {file}",
       "selectedCount": "{count, plural, one {# berkas dipilih} other {# berkas dipilih}}",

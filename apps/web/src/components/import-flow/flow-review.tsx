@@ -19,6 +19,7 @@ export function FlowReview({
 }) {
   return (
     <ReviewStep
+      error={flow.error}
       accountMismatch={flow.accountMismatch}
       mismatchImportId={flow.mismatchImportId}
       submitting={flow.submitting}

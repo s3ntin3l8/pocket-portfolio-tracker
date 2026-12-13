@@ -26,8 +26,16 @@ vi.mock("@/lib/api", () => ({ useApiClient: () => api }));
 
 // The inline review is the existing `ReviewStep`, tested on its own.
 vi.mock("@/components/import-flow/flow-review", () => ({
-  FlowReview: ({ flow }: { flow: { drafts: unknown[]; groups: Map<string, string> } }) => (
-    <div data-testid="flow-review">
+  FlowReview: ({
+    flow,
+  }: {
+    flow: {
+      drafts: unknown[];
+      groups: Map<string, string>;
+      portfolioByImport: Map<string, string>;
+    };
+  }) => (
+    <div data-testid="flow-review" data-targets={[...flow.portfolioByImport.values()].join(",")}>
       {flow.drafts.length} drafts from {flow.groups.size} files
     </div>
   ),
@@ -212,12 +220,12 @@ describe("ImportWorkspace, the queue", () => {
     expect(push).toHaveBeenCalledWith("/transactions/import/imp-b?portfolio=p2");
   });
 
-  it("reviews a batch of several files in the overlay's inline review", async () => {
+  it("reviews a batch inline and keeps a server match missing from the depot list", async () => {
     const onBusyChange = vi.fn();
     renderWorkspace(
       makeClient({
         "a.png": result("imp-a"),
-        "b.png": result("imp-b", { drafts: [DRAFT, DRAFT] }),
+        "b.png": result("imp-b", { drafts: [DRAFT, DRAFT], matchedPortfolioId: "p3" }),
       }),
       { onBusyChange },
     );
@@ -227,6 +235,7 @@ describe("ImportWorkspace, the queue", () => {
     fireEvent.click(review);
     expect(push).not.toHaveBeenCalled();
     expect(screen.getByTestId("flow-review")).toHaveTextContent("3 drafts from 2 files");
+    expect(screen.getByTestId("flow-review")).toHaveAttribute("data-targets", "p1,p3");
     // Reviewing keeps Escape from closing the overlay.
     expect(onBusyChange).toHaveBeenLastCalledWith(true);
   });

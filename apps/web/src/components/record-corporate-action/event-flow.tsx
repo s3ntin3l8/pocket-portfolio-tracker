@@ -29,7 +29,9 @@ export function EventFlow({
   const [selectedDepot, setPortfolioId] = useState<string | null>(null);
   const portfolioId =
     portfolios.find((p) => p.id === selectedDepot)?.id ??
-    (defaultPortfolioId || portfolios[0]?.id || "");
+    portfolios.find((p) => p.id === defaultPortfolioId)?.id ??
+    portfolios[0]?.id ??
+    "";
   const depotCodes = useMemo(() => {
     const out = new Map<string, DepotCode>();
     for (const p of portfolios) if (p.depotCode) out.set(p.id, p.depotCode);

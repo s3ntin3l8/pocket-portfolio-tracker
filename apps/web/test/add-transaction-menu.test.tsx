@@ -444,7 +444,7 @@ describe("refreshing the Add depot list", () => {
     listPortfolios.mockResolvedValue([MAIN, second, third]);
     openImport();
     await act(async () => {});
-    expect(listPortfolios).toHaveBeenCalledTimes(4);
+    expect(listPortfolios).toHaveBeenCalledTimes(2);
     await expectChoices([MAIN.name, second.name, third.name]);
   });
 
@@ -458,18 +458,31 @@ describe("refreshing the Add depot list", () => {
     const refresh = deferred<P[]>();
     listPortfolios.mockReturnValue(refresh.promise);
     openImport();
+    expect(listPortfolios).toHaveBeenCalledTimes(2);
     await expectChoices([MAIN.name, second.name]);
-    await act(async () => refresh.reject(new Error("offline")));
+    const unhandled = vi.fn();
+    process.on("unhandledRejection", unhandled);
+    try {
+      await act(async () => {
+        refresh.reject(new Error("offline"));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.removeListener("unhandledRejection", unhandled);
+    }
     await expectChoices([MAIN.name, second.name]);
   });
 
-  it("keeps the flow's renamed depots and default when the menu's older request finishes last", async () => {
+  it("keeps the reopened flow's renamed depots and default when the older opening finishes last", async () => {
     const oldList = deferred<P[]>();
     document.cookie = "pf=p1; path=/";
     listPortfolios
       .mockReturnValueOnce(oldList.promise)
       .mockResolvedValue([{ ...second, name: "Renamed depot" }, third]);
     renderShell();
+    openImport();
+    await closeImport();
     openImport();
 
     const picker = await screen.findByRole("button", { name: "Import into" });
@@ -701,6 +714,7 @@ describe("Describe to the assistant", () => {
     listPortfolios.mockResolvedValueOnce([MAIN]).mockResolvedValueOnce([MAIN, latest]);
     renderShell();
     fireEvent.click(plus());
+    await act(async () => {});
     fireEvent.keyDown(screen.getByRole("menu"), { key: "d" });
     await waitFor(() =>
       expect(assistantMock.open).toHaveBeenCalledWith({
@@ -713,7 +727,7 @@ describe("Describe to the assistant", () => {
 
   it("drops the hand-off if the Add menu is dismissed during its refresh", async () => {
     const refresh = deferred<P[]>();
-    listPortfolios.mockResolvedValueOnce([MAIN]).mockReturnValueOnce(refresh.promise);
+    listPortfolios.mockReturnValueOnce(refresh.promise);
     renderShell();
     fireEvent.click(plus());
     fireEvent.keyDown(screen.getByRole("menu"), { key: "d" });

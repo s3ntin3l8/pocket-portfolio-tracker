@@ -113,6 +113,7 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
   // Keep the last successful list available to async callers and for scope-based defaults.
   const fetchedRef = useRef<(ImportTargetPortfolio & { accountHolderId?: string | null })[]>([]);
   const portfolioRequest = useRef(0);
+  const pendingMenuRefresh = useRef<Promise<ImportTargetPortfolio[] | null> | null>(null);
   const plusRef = useRef<HTMLButtonElement>(null);
   /** Bumped by every deep link; a harvest lookup still in flight opens only if it is the latest. */
   const deepLinkRequest = useRef(0);
@@ -145,6 +146,7 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
   const loadPortfolios = useCallback(async (): Promise<ImportTargetPortfolio[] | null> => {
     // Whichever open started most recently owns the list and the default.
     const request = ++portfolioRequest.current;
+    pendingMenuRefresh.current = null;
     setDefaultPortfolioId(currentDefaultPortfolioId());
     try {
       const fetched = await api.listPortfolios();
@@ -209,7 +211,13 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
       setMenuOpen(false);
       return;
     }
-    if (hasPortfolios) void loadPortfolios();
+    if (hasPortfolios) {
+      const refresh = loadPortfolios();
+      pendingMenuRefresh.current = refresh;
+      void refresh.then(() => {
+        if (pendingMenuRefresh.current === refresh) pendingMenuRefresh.current = null;
+      });
+    }
     returnFocusRef.current = el;
     // From `tab:` the menu hangs off its trigger; below it (the bottom bar's "+", a page's Add
     // button on a phone) it is the sheet that rises from the bottom bar.
@@ -354,8 +362,15 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
     );
   }
 
+  function loadPortfoliosFromMenu() {
+    // A row chosen while this menu's refresh is pending can use the same request.
+    const pending = pendingMenuRefresh.current;
+    pendingMenuRefresh.current = null;
+    return pending ?? loadPortfolios();
+  }
+
   async function describeToAssistant() {
-    const list = await loadPortfolios();
+    const list = await loadPortfoliosFromMenu();
     if (list === null || !menuVisible.current) return;
     const target = list.find((p) => p.id === currentDefaultPortfolioId()) ?? list[0];
     if (target) handOffToAssistant(target);
@@ -366,8 +381,8 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
   function choose(flow: AddFlow) {
     if (view === "menu") {
       setView(flow);
-      void loadPortfolios();
-    } else openFlow(flow, { returnFocus: anchorRef.current });
+    } else openFlow(flow, { returnFocus: anchorRef.current, refresh: false });
+    void loadPortfoliosFromMenu();
   }
 
   /** A link row: the sheet closes into a navigation, so its marker is not popped (which would

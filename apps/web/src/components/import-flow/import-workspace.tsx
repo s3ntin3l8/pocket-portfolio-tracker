@@ -223,7 +223,7 @@ export function ImportWorkspace({
       );
       return;
     }
-    flow.loadOutcomes(queue.outcomes(), depotFor);
+    flow.loadOutcomes(queue.outcomes(), (result) => result.matchedPortfolioId ?? target);
   }
 
   const line = [
