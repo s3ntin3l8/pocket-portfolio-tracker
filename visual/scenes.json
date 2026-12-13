@@ -1272,6 +1272,74 @@
       "viewports": ["desktop", "phone"]
     },
     {
+      "name": "assistant-draft-card-added",
+      "serial": true,
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"Open the assistant\"]"
+        },
+        {
+          "fill": "role=textbox[name=\"Message to the assistant\"]",
+          "value": "Bought 10 VWCE at €128.44 today"
+        },
+        {
+          "click": "role=button[name=\"Send\"]"
+        },
+        {
+          "waitFor": "role=group[name=\"Draft\"] >> role=button[name=\"Review draft\"]"
+        },
+        {
+          "click": "role=group[name=\"Draft\"] >> role=button[name=\"Review draft\"]"
+        },
+        {
+          "click": "role=button[name=\"Confirm\"] >> visible=true >> nth=0"
+        },
+        {
+          "waitFor": "role=group[name=\"Draft\"] >> role=button[name=\"See it in Activity\"]"
+        }
+      ],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "assistant-draft-card-added-phone",
+      "serial": true,
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"Open the assistant\"]"
+        },
+        {
+          "fill": "role=textbox[name=\"Message to the assistant\"]",
+          "value": "Bought 10 VWCE at €128.44 today"
+        },
+        {
+          "click": "role=button[name=\"Send\"]"
+        },
+        {
+          "waitFor": "role=group[name=\"Draft\"] >> role=button[name=\"Review draft\"]"
+        },
+        {
+          "click": "role=group[name=\"Draft\"] >> role=button[name=\"Review draft\"]"
+        },
+        {
+          "click": "role=button[name=\"Confirm\"] >> visible=true >> nth=0"
+        },
+        {
+          "waitFor": "role=heading[name=\"Activity\"]"
+        },
+        {
+          "click": "role=button[name=\"Open the assistant\"]"
+        },
+        {
+          "waitFor": "role=group[name=\"Draft\"] >> role=button[name=\"See it in Activity\"]"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
       "name": "settings-kit",
       "path": "/en/dev/settings-kit",
       "tags": ["check", "audit"],

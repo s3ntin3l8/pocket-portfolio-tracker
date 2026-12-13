@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import type { ApiClient } from "@portfolio/api-client";
+import { announceImportChanged } from "@/lib/import-events";
 
 export function useImportActions(api: ApiClient, router: { refresh: () => void }) {
   const t = useTranslations("ImportHistory");
@@ -19,6 +20,7 @@ export function useImportActions(api: ApiClient, router: { refresh: () => void }
     setActionError(null);
     try {
       await api.discardImport(id);
+      announceImportChanged(id);
       router.refresh();
     } catch {
       setActionError(t("actionError"));
@@ -32,6 +34,7 @@ export function useImportActions(api: ApiClient, router: { refresh: () => void }
     setActionError(null);
     try {
       await api.deleteImport(id);
+      announceImportChanged(id);
       router.refresh();
     } catch {
       setActionError(t("actionError"));
@@ -46,6 +49,7 @@ export function useImportActions(api: ApiClient, router: { refresh: () => void }
     setActionError(null);
     try {
       await api.clearImport(id);
+      announceImportChanged(id);
       router.refresh();
     } catch {
       setActionError(t("actionError"));

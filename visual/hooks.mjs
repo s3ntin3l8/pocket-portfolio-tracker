@@ -154,12 +154,18 @@ const QUEUE_FILES = [
   },
 ];
 const QUEUE_SCENES = new Set(["add-import-queue", "add-import-queue-phone"]);
+const AI_IMPORT_SCENES = new Set([
+  "assistant-draft-card",
+  "assistant-draft-card-added",
+  "assistant-draft-card-added-phone",
+]);
 // Scenes whose steps pick from a list inside the add overlay: Playwright scrolls the pick into view
 // and the list then collapses, so the overlay's body lands a pixel or two apart between captures.
 // They settle with its scroll containers back at the top. So does the open search list: filling the
 // field scrolls it into view while the results are still arriving.
 const SCROLL_TOP_SCENES = new Set(["add-event-search", "add-manual-filled", "add-manual-search"]);
 const queueDraftsRemoved = new Map();
+const aiImportsRemoved = new Map();
 // Scenes shot signed out: the landing / sign-in page (`/en`) sends a signed-in visitor on to
 // Holdings, so it gets no session cookie and no per-user setup, only the route warm-up.
 const SIGNED_OUT_SCENES = new Set(["home"]);
@@ -184,6 +190,37 @@ function removeQueueDrafts(page, origin, key) {
   return queueDraftsRemoved.get(key);
 }
 
+function removeAiImports(page, origin, key) {
+  if (!aiImportsRemoved.has(key)) {
+    const removal = (async () => {
+      const res = await page.request.fetch(`${origin}/api/backend/imports`);
+      if (!res.ok()) throw new Error(`GET /imports failed with HTTP ${res.status()}`);
+      for (const imp of await res.json()) {
+        if (imp.parser !== "ai") continue;
+        if (imp.status === "confirmed") {
+          const del = await page.request.fetch(`${origin}/api/backend/imports/${imp.id}`, {
+            method: "DELETE",
+          });
+          if (!del.ok()) throw new Error(`undoing an ai import failed with HTTP ${del.status()}`);
+        } else if (imp.status === "draft") {
+          const disc = await page.request.fetch(`${origin}/api/backend/imports/${imp.id}/discard`, {
+            method: "POST",
+          });
+          if (!disc.ok())
+            throw new Error(`discarding an ai import failed with HTTP ${disc.status()}`);
+        }
+        const clr = await page.request.fetch(`${origin}/api/backend/imports/${imp.id}/clear`, {
+          method: "DELETE",
+        });
+        if (!clr.ok()) throw new Error(`clearing an ai import failed with HTTP ${clr.status()}`);
+      }
+    })();
+    removal.catch(() => aiImportsRemoved.delete(key));
+    aiImportsRemoved.set(key, removal);
+  }
+  return aiImportsRemoved.get(key);
+}
+
 // The one question of the saved-chats scene, answered by the demo's scripted chat provider
 // (services/api/src/services/chat/demo-stub.ts). Stored under the frozen DEMO_NOW clock.
 const SAVED_CHAT_QUESTION = "How is my portfolio doing?";
@@ -206,6 +243,8 @@ const END_PREFIX = {
   "instrument-bond": "/en/instruments/",
   "instrument-income": "/en/instruments/",
   "settings-portfolio-edit": "/en/settings/portfolios/",
+  "assistant-draft-card-added": "/en/transactions",
+  "assistant-draft-card-added-phone": "/en/transactions",
 };
 
 // The same endpoints the app's own settings controls write, reached through the web app's proxy.
@@ -289,6 +328,11 @@ export async function beforeScene({ context, page, scene, cfg, host }) {
   if (QUEUE_SCENES.has(scene.name)) {
     queueDraftsRemoved.delete(`${cookie.value}${origin}`);
     page.on("filechooser", (chooser) => chooser.setFiles(QUEUE_FILES));
+  }
+
+  await removeAiImports(page, origin, `${cookie.value}${origin}`);
+  if (AI_IMPORT_SCENES.has(scene.name)) {
+    aiImportsRemoved.delete(`${cookie.value}${origin}`);
   }
 
   if (LOOKUP_STUBS[scene.name]) {
