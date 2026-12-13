@@ -405,6 +405,13 @@
       "viewports": ["phone"]
     },
     {
+      "name": "holdings-attention",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "target": "role=region[name=\"Needs attention\"]",
+      "viewports": ["phone"]
+    },
+    {
       "name": "holdings-gain-explainer",
       "path": "/en/holdings",
       "tags": ["check", "audit"],

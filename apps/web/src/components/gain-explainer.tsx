@@ -55,7 +55,12 @@ export function GainExplainer({ gain }: { gain: GainSummary }) {
         <DialogHeader className="shrink-0 border-b border-line py-4 pl-6 pr-12">
           <DialogTitle>{t("explainerTitle")}</DialogTitle>
         </DialogHeader>
-        <div data-slot="gain-explainer-body" className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+        {/* Focusable, so a keyboard can scroll it: nothing inside takes focus. */}
+        <div
+          tabIndex={0}
+          data-slot="gain-explainer-body"
+          className="min-h-0 flex-1 overflow-y-auto px-6 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+        >
           <div className="flex flex-col gap-4">
             <DialogDescription>{t("explainerIntro")}</DialogDescription>
             <GainExplainerText gain={gain} />

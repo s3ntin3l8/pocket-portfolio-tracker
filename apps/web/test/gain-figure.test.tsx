@@ -99,6 +99,7 @@ describe("GainExplainer layout on a short screen", () => {
     fireEvent.click(screen.getByRole("button", { name: "How is this gain calculated?" }));
     const scroller = document.querySelector('[data-slot="gain-explainer-body"]')!;
     expect(scroller.className).toContain("overflow-y-auto");
+    expect(scroller).toHaveAttribute("tabindex", "0");
     expect(scroller).toContainElement(screen.getByText("Net contributed"));
     expect(scroller).not.toContainElement(screen.getByText("How the gain figures are calculated"));
     expect(scroller).not.toContainElement(screen.getByRole("button", { name: "Close" }));
