@@ -66,6 +66,9 @@ const SEED_EMAIL = normalizeEmail(process.env.SEED_DEMO_EMAIL || "demo@pocket.in
 const SEED_PASSWORD = process.env.SEED_DEMO_PASSWORD || "";
 const DEMO_AUTH_SUB = SEED_PASSWORD ? `local|${SEED_EMAIL}` : "demo|pocket";
 
+/** A fund with no ticker: its whole name is its symbol (see `seedDemo`). */
+const LONG_SYMBOL_FUND = "Reksa Dana Pasar Uang Nusantara Likuid Syariah";
+
 // --- date/number helpers --------------------------------------------------
 
 const NOW = new Date();
@@ -751,6 +754,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     "MSFT",
     "XAUIDR",
     "RDSAHAM",
+    LONG_SYMBOL_FUND,
     // The gold purchase plans' instruments (one per contract, as the import keys them).
     "G24:DEMO-0117",
     "G24:DEMO-0042",
@@ -776,6 +780,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     msft,
     xau,
     rdSaham,
+    longFund,
   ] = await db
     .insert(instruments)
     .values([
@@ -964,6 +969,17 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         currency: "IDR",
         name: "Reksa Dana Saham Nusantara",
         displayName: "Reksa Dana Saham Nusantara",
+      },
+      {
+        // A fund with no ticker or ISIN, stored under its full name as the symbol (as an
+        // import does), so Activity has a row whose symbol does not fit a phone (#1575).
+        symbol: LONG_SYMBOL_FUND,
+        market: "IDX",
+        assetClass: "mutual_fund",
+        unit: "units",
+        currency: "IDR",
+        name: LONG_SYMBOL_FUND,
+        displayName: LONG_SYMBOL_FUND,
       },
     ])
     .returning();
@@ -2171,6 +2187,23 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       },
     );
   }
+  // The long-named money market fund (see its instrument above): bought and redeemed the
+  // same day at one price, so it adds two Activity rows and no holding, value or gain.
+  for (const [type, hour] of [
+    ["buy", 9],
+    ["sell", 11],
+  ] as const) {
+    txRows.push({
+      portfolioId: mfPortfolio.id,
+      instrumentId: longFund.id,
+      type,
+      quantity: "100",
+      price: "1500",
+      fees: "0",
+      currency: "IDR",
+      executedAt: daysAgo(40, hour),
+    });
+  }
   // Reksa dana dividends (annual distributions)
   txRows.push(
     {
@@ -2620,6 +2653,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
     { instrumentId: msft.id, price: "412.30", previousClose: "408.60", currency: "USD", asOf },
     { instrumentId: xau.id, price: "1520000", previousClose: "1510000", currency: "IDR", asOf },
     { instrumentId: rdSaham.id, price: "1850", previousClose: "1842", currency: "IDR", asOf },
+    { instrumentId: longFund.id, price: "1500", previousClose: "1500", currency: "IDR", asOf },
     ...basket.map((inst) => {
       const [, , price, previousClose] = US_BASKET.find(([symbol]) => symbol === inst.symbol)!;
       return { instrumentId: inst.id, price, previousClose, currency: "USD", asOf };
