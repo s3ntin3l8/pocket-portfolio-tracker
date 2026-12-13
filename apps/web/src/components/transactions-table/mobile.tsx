@@ -5,7 +5,7 @@ import { cn, formatMoney } from "@/lib/utils";
 import { onActivateKey } from "@/lib/a11y";
 import type { DepotCode as DepotCodeValue } from "@/lib/holdings-map/depot-code";
 import { TxRow, KIND_ICON } from "./types";
-import { TypeIconChip, SourceChips, txNetAmount, rowPerShareDisplay } from "./utils";
+import { TypeIconChip, SourceChips, isLongSymbol, txNetAmount, rowPerShareDisplay } from "./utils";
 import { DepotName, TxFlags } from "./row-parts";
 import { SOURCE_CHIP } from "./desktop";
 import type { Anomaly } from "@portfolio/api-client";
@@ -100,6 +100,8 @@ export function MobileView({
                   : null;
             const date = dayFmt.format(new Date(tx.executedAt));
             const name = tx.instrument?.displayName ?? tx.instrument?.name ?? t("cashLabel");
+            const symbol = tx.instrument?.symbol;
+            const longSymbol = isLongSymbol(symbol);
             return (
               <div
                 key={tx.id}
@@ -129,15 +131,23 @@ export function MobileView({
                 <TypeIconChip type={tx.type} kind={tx.kind} />
                 <div className="min-w-0 flex-1">
                   <div className="flex min-w-0 items-center gap-2">
-                    {/* Only the type label gives way on a narrow phone: the symbol, the
-                        flags and the amount always show whole. */}
+                    {/* The amount and the flags always show whole. On a narrow phone the type
+                        label gives way to a ticker-length symbol; a longer one (a fund stored
+                        under its full name) truncates instead and the type label stays. */}
                     <span className="flex min-w-0 flex-1 items-center gap-1.5 text-body font-medium">
-                      <span className="min-w-0 truncate">
+                      <span
+                        data-part="type"
+                        className={longSymbol ? "max-w-full shrink-0 truncate" : "min-w-0 truncate"}
+                      >
                         {tx.kind && KIND_ICON[tx.kind] ? tt(tx.kind) : tt(tx.type)}
                       </span>
-                      {tx.instrument?.symbol && (
-                        <span data-part="symbol" className="shrink-0 whitespace-nowrap">
-                          · {tx.instrument.symbol}
+                      {symbol && (
+                        <span
+                          data-part="symbol"
+                          title={longSymbol ? symbol : undefined}
+                          className={longSymbol ? "min-w-0 truncate" : "shrink-0 whitespace-nowrap"}
+                        >
+                          · {symbol}
                         </span>
                       )}
                       <TxFlags tx={tx} anomaly={anomalyByTxId.get(tx.id)} only="markers" />

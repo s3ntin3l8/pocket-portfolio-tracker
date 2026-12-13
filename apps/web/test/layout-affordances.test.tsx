@@ -13,7 +13,9 @@ import {
   TABLE_VALUE,
   TABLE_VALUE_STRONG,
 } from "../src/components/ui/table";
+import { DesktopTable } from "../src/components/transactions-table/desktop";
 import { MobileView } from "../src/components/transactions-table/mobile";
+import type { TxRow } from "../src/components/transactions-table/types";
 import { TOOLBAR_FILTERS } from "../src/components/table-toolbar";
 import { authViaKey } from "../src/lib/auth-label";
 
@@ -263,5 +265,129 @@ describe("table layout switch", () => {
       expect(code, f).toContain("<TaxTable");
       expect(code, f).not.toMatch(/min-w-\[\d+px\]/);
     }
+  });
+});
+
+describe("a long instrument symbol in Activity's phone rows (#1575)", () => {
+  function row(symbol: string) {
+    const tx = {
+      id: "t1",
+      portfolioId: "p1",
+      instrumentId: "i1",
+      type: "savings_plan",
+      quantity: "1",
+      price: "1500",
+      currency: "IDR",
+      fees: "0",
+      executedAt: "2026-09-01T10:00:00Z",
+      instrument: { symbol, name: symbol, displayName: symbol },
+    } as unknown as TxRow;
+    const { container } = wrap(
+      <MobileView
+        rows={[tx]}
+        monthFmt={new Intl.DateTimeFormat("en", { month: "long", year: "numeric" })}
+        groupByMonth
+        showPortfolio={false}
+        selectionMode={false}
+        selected={new Set()}
+        anomalyByTxId={new Map()}
+        longPressHandlers={() => ({
+          onPointerDown: () => {},
+          onPointerUp: () => {},
+          onPointerLeave: () => {},
+          onPointerMove: () => {},
+        })}
+        onRowActivate={() => {}}
+        hasActiveFilter={false}
+        showEmpty={false}
+      />,
+    );
+    const part = (name: string) => container.querySelector(`[data-part="${name}"]`)!;
+    return { type: part("type"), symbol: part("symbol"), amount: part("amount") };
+  }
+
+  it.each([11, 30])("truncates a %i-character symbol and keeps the type label whole", (length) => {
+    const long = "X".repeat(length);
+    const parts = row(long);
+    expect(parts.symbol).toHaveClass("min-w-0", "truncate");
+    expect(parts.symbol).not.toHaveClass("shrink-0");
+    expect(parts.symbol).toHaveAttribute("title", long);
+    expect(parts.symbol).toHaveTextContent(long);
+    expect(parts.type).toHaveClass("shrink-0");
+    // Capped at the row: a label wider than the space left must not reach the amount.
+    expect(parts.type).toHaveClass("max-w-full");
+    expect(parts.amount).toHaveClass("shrink-0", "whitespace-nowrap");
+  });
+
+  it.each(["VWCE", "X".repeat(10)])("shows %s whole and lets the type label give way", (short) => {
+    const parts = row(short);
+    expect(parts.symbol).toHaveClass("shrink-0", "whitespace-nowrap");
+    expect(parts.symbol).not.toHaveClass("truncate");
+    expect(parts.symbol).not.toHaveAttribute("title");
+    expect(parts.type).toHaveClass("min-w-0", "truncate");
+    expect(parts.type).not.toHaveClass("shrink-0");
+  });
+});
+
+describe("a long instrument symbol in Activity's desktop table (#1575)", () => {
+  function row(symbol: string) {
+    const tx = {
+      id: "t1",
+      portfolioId: "p1",
+      instrumentId: "i1",
+      type: "savings_plan",
+      quantity: "1",
+      price: "1500",
+      fees: "0",
+      currency: "IDR",
+      executedAt: "2026-09-01T10:00:00Z",
+      instrument: { symbol, name: "A fund", displayName: "A fund" },
+    } as unknown as TxRow;
+    const noop = () => {};
+    const { getByRole } = wrap(
+      <DesktopTable
+        rows={[tx]}
+        monthFmt={new Intl.DateTimeFormat("en", { month: "long", year: "numeric" })}
+        groupByMonth={false}
+        colSpan={8}
+        showPortfolio={false}
+        selectionMode={false}
+        selected={new Set()}
+        anomalyByTxId={new Map()}
+        sortKey={null}
+        sortDir="desc"
+        onToggleSort={noop}
+        longPressHandlers={() => ({
+          onPointerDown: noop,
+          onPointerUp: noop,
+          onPointerLeave: noop,
+          onPointerMove: noop,
+        })}
+        onRowActivate={noop}
+        onToggle={noop}
+        onToggleAll={noop}
+        selectState={false}
+        hasActiveFilter={false}
+        showEmpty={false}
+      />,
+    );
+    const label = getByRole("link", { name: symbol }).parentElement!;
+    return { label, column: label.parentElement!.parentElement!.parentElement! };
+  }
+
+  it("keeps a long symbol from setting the column width", () => {
+    const long = "X".repeat(40);
+    const { label, column } = row(long);
+    expect(label).toHaveClass("truncate");
+    expect(label).toHaveAttribute("title", long);
+    expect(column).toHaveClass("min-w-48", "flex-1");
+    expect(column.firstElementChild).toHaveClass("w-0", "min-w-full");
+  });
+
+  it("leaves a ticker row as it was", () => {
+    const { label, column } = row("VWCE");
+    expect(label).not.toHaveAttribute("title");
+    expect(column).toHaveClass("min-w-0");
+    expect(column).not.toHaveClass("flex-1");
   });
 });

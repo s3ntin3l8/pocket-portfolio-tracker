@@ -57,6 +57,17 @@ export function TypeIconChip({
   );
 }
 
+/** The longest symbol a ledger row always shows whole (tickers, not fund names). */
+const MAX_WHOLE_SYMBOL = 10;
+
+/**
+ * A symbol a row may truncate. An instrument without a ticker or ISIN is stored under its full
+ * name, which does not fit a row.
+ */
+export function isLongSymbol(symbol: string | null | undefined): boolean {
+  return (symbol?.length ?? 0) > MAX_WHOLE_SYMBOL;
+}
+
 export function txNetAmount(tx: TxRow): number {
   const status = tx.status === "draft" ? "normal" : tx.status;
   return cashFlow({

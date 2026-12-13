@@ -21,6 +21,7 @@ import { TxRow, KIND_ICON } from "./types";
 import {
   SourceChips,
   TypeIconChip,
+  isLongSymbol,
   txNetAmount,
   rowQuantityDisplay,
   rowPerShareDisplay,
@@ -205,6 +206,8 @@ export function DesktopTable({
             const isSelected = selected.has(tx.id);
             const anomaly = anomalyByTxId.get(tx.id);
             const status = tx.status ?? "normal";
+            const symbol = tx.instrument?.symbol;
+            const longSymbol = isLongSymbol(symbol);
             const monthKey = tx.executedAt.slice(0, 7);
             const showBand =
               groupByMonth && (i === 0 || rows[i - 1].executedAt.slice(0, 7) !== monthKey);
@@ -247,27 +250,35 @@ export function DesktopTable({
                   <TableCell>
                     <div className="flex min-w-0 items-center gap-3">
                       <TypeIconChip type={tx.type} kind={tx.kind} />
-                      <div className="min-w-0">
-                        <div className="flex min-w-0 items-center gap-[7px]">
-                          <span className="truncate text-body font-medium">
-                            {tx.kind && KIND_ICON[tx.kind] ? tt(tx.kind) : tt(tx.type)}
-                            {tx.instrument?.symbol ? " · " : ""}
-                            {tx.instrumentId && tx.instrument?.symbol ? (
-                              <ScopeLink
-                                href={`/instruments/${tx.instrumentId}`}
-                                onClick={(e) => e.stopPropagation()}
-                                className="hover:underline"
-                              >
-                                {tx.instrument.symbol}
-                              </ScopeLink>
-                            ) : (
-                              (tx.instrument?.symbol ?? "")
-                            )}
-                          </span>
-                          <TxFlags tx={tx} anomaly={anomaly} />
-                        </div>
-                        <div className="truncate text-body-sm text-muted-foreground">
-                          {tx.instrument?.displayName ?? tx.instrument?.name ?? t("cashLabel")}
+                      {/* A long symbol (and the name under it) must not set the column's
+                          width, or the table outgrows its box and the amount scrolls away: the
+                          text takes what the other rows leave, never under 12rem. */}
+                      <div className={longSymbol ? "min-w-48 flex-1" : "min-w-0"}>
+                        <div className={longSymbol ? "w-0 min-w-full" : undefined}>
+                          <div className="flex min-w-0 items-center gap-[7px]">
+                            <span
+                              className="truncate text-body font-medium"
+                              title={longSymbol ? (symbol ?? undefined) : undefined}
+                            >
+                              {tx.kind && KIND_ICON[tx.kind] ? tt(tx.kind) : tt(tx.type)}
+                              {tx.instrument?.symbol ? " · " : ""}
+                              {tx.instrumentId && tx.instrument?.symbol ? (
+                                <ScopeLink
+                                  href={`/instruments/${tx.instrumentId}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="hover:underline"
+                                >
+                                  {tx.instrument.symbol}
+                                </ScopeLink>
+                              ) : (
+                                (tx.instrument?.symbol ?? "")
+                              )}
+                            </span>
+                            <TxFlags tx={tx} anomaly={anomaly} />
+                          </div>
+                          <div className="truncate text-body-sm text-muted-foreground">
+                            {tx.instrument?.displayName ?? tx.instrument?.name ?? t("cashLabel")}
+                          </div>
                         </div>
                       </div>
                     </div>
