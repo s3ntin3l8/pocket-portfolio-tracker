@@ -100,7 +100,7 @@ export default async function AppLayout({
         richColors
         position="bottom-right"
         offset={{ bottom: "var(--toast-offset-bottom)" }}
-        mobileOffset={{ bottom: "calc(env(safe-area-inset-bottom) + 4.75rem)" }}
+        mobileOffset={{ bottom: "calc(var(--nav-safe-bottom) + 4.75rem)" }}
       />
       <PwaUpdater />
       <ImportTasksProvider>

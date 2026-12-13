@@ -116,7 +116,7 @@ describe("BottomNav", () => {
   it("is a phone-only, safe-area aware bar with instant press feedback", () => {
     renderNav();
     expect(nav().className).toContain("tab:hidden");
-    expect(nav().className).toContain("env(safe-area-inset-bottom)");
+    expect(nav().className).toContain("var(--nav-safe-bottom)");
     expect(nav().className).toContain("env(safe-area-inset-left)");
     const tab = screen.getByText("Holdings").closest("a")!;
     expect(tab.className).toContain("active:scale-95");

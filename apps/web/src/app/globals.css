@@ -902,9 +902,15 @@
    `(app)` layout); from 760px they sit sonner's default 24px from the bottom. */
 :root {
   --toast-offset-bottom: 24px;
+  /* The bottom bar's share of the bottom safe-area inset. Less than the full inset because the
+     home indicator only occupies about the lowest 13px of the 34px iPhones report; padding by
+     all of it leaves an empty band under the labels. 0 where there is no inset. The bar and
+     everything that sits on top of it use this; surfaces reaching the screen edge themselves
+     (sheets, dialogs, the selection bar) keep the full inset. */
+  --nav-safe-bottom: max(0px, calc(env(safe-area-inset-bottom) - 0.75rem));
 }
 @media (width < 47.5rem) {
   :root {
-    --toast-offset-bottom: calc(env(safe-area-inset-bottom) + 4.75rem);
+    --toast-offset-bottom: calc(var(--nav-safe-bottom) + 4.75rem);
   }
 }
