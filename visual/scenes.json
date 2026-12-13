@@ -728,6 +728,19 @@
       "tags": ["check", "audit"]
     },
     {
+      "name": "accounts-depot-tr-credentials",
+      "path": "/en/accounts/depot/a9965551-4128-430a-a219-a1bbc59d5e94",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"Use different credentials\"]"
+        },
+        {
+          "waitFor": "role=button[name=\"Connect\"]"
+        }
+      ]
+    },
+    {
       "name": "accounts-depot-ibkr",
       "path": "/en/accounts/depot/3e5d0181-bfb2-4706-bba8-611354027fdb",
       "tags": ["check", "audit"]
@@ -790,6 +803,12 @@
       "path": "/en/accounts/depot/a9965551-4128-430a-a219-a1bbc59d5e94",
       "tags": ["check", "audit"],
       "steps": [
+        {
+          "click": "role=button[name=\"Edit details\"]"
+        },
+        {
+          "waitFor": "role=button[name=\"Save changes\"]"
+        },
         {
           "hover": "role=button[name=\"Delete portfolio\"]"
         },

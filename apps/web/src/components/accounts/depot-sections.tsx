@@ -87,6 +87,7 @@ export function DepotConnection({
     return (
       <div id="connection" className="scroll-mt-24">
         <TrConnectionSection
+          wide
           trConnection={tr}
           effectivePortfolio={{ id: portfolio.id }}
           cashCounted={portfolio.cashCounted}

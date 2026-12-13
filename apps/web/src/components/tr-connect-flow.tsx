@@ -3,7 +3,7 @@
 import { TEXT_HIT_AREA } from "@/lib/a11y";
 import { cn } from "@/lib/utils";
 import { ErrorBanner } from "@/components/ui/error-banner";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { KeyRound, RefreshCw, Plug, Smartphone, Unplug } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
@@ -57,6 +57,7 @@ export function TrConnectFlow({
   initial,
   onChanged,
   compact = false,
+  wide = false,
 }: {
   client: TrConnectClient;
   /**
@@ -75,6 +76,9 @@ export function TrConnectFlow({
   /** Collapse the connected state to a single row (last sync, Sync, ⋯ menu). Every other
    *  status keeps the full flow. */
   compact?: boolean;
+  /** Use the whole width of a wide card at `desk` (the depot page): the renew explanation
+   *  beside its action. Dialogs, panels and onboarding leave it off and stay narrow. */
+  wide?: boolean;
 }) {
   const t = useTranslations("TradeRepublic");
   const [phase, setPhase] = useState<Phase>(phaseFor(initial.status, initial.pairingMethod));
@@ -91,10 +95,12 @@ export function TrConnectFlow({
   // True while the pairing in flight is a renew: backing out must keep the saved credentials.
   const [renewing, setRenewing] = useState(false);
 
-  const expired = initial.status === "expired";
   // A connection that stopped working keeps its stored credentials: offer the one-tap renew
-  // before the full form.
+  // alone, with the full form behind a disclosure.
   const renewable = initial.status === "expired" || initial.status === "error";
+  const [otherCredentials, setOtherCredentials] = useState(false);
+  const showForm = !renewable || otherCredentials;
+  const formId = useId();
 
   // Map the API's machine-readable error code (e.g. `pytr_not_available`) to a specific
   // translated message, falling back to the generic one for unknown / non-API errors.
@@ -159,6 +165,7 @@ export function TrConnectFlow({
         // The stored phone + PIN can't start a login on their own (an account that only gets
         // through with a pasted WAF token): retrying Renew never helps, so point at the form.
         if (apiErrorCode(err) === "tr_pairing_failed") {
+          setOtherCredentials(true);
           setShowAdvanced(true);
           setError(t("renewNeedsWafToken"));
           return;
@@ -304,71 +311,112 @@ export function TrConnectFlow({
       setReprocessDone(true);
     });
 
+  const textButton = cn(
+    TEXT_HIT_AREA,
+    "text-body-sm text-muted-foreground underline pointer-coarse:inline-flex pointer-coarse:min-h-hit pointer-coarse:items-center",
+  );
+  // The pairing phases are a short exchange and stay a narrow column everywhere.
+  const fullWidth = wide && (phase === "form" || phase === "connected");
+
   return (
-    <div className="max-w-md space-y-4">
+    <div className={cn("max-w-md space-y-4", fullWidth && "desk:max-w-none")}>
       {error && <ErrorBanner>{error}</ErrorBanner>}
 
       {phase === "form" && (
-        <form onSubmit={connect} className="space-y-4">
-          {expired && <p className="text-body-sm text-muted-foreground">{t("expiredHint")}</p>}
+        <div
+          className={cn(
+            "space-y-4",
+            wide && renewable && "desk:grid desk:grid-cols-2 desk:gap-6 desk:space-y-0",
+          )}
+        >
           {renewable && (
-            <div className="space-y-2 rounded-tile p-3 shadow-[inset_0_0_0_1px_var(--line-strong)]">
+            <div className="space-y-2">
               {initial.status === "error" && initial.lastError && (
                 <p className="text-body-sm text-muted-foreground">{initial.lastError}</p>
               )}
               <p className="text-body-sm text-muted-foreground">{t("renewHint")}</p>
-              <Button type="button" onClick={renew} disabled={busy}>
-                {busy ? <Spinner size="sm" /> : <RefreshCw className="size-4" />}
-                {t("renew")}
-              </Button>
-              <p className="text-body-sm text-muted-foreground">{t("useOtherCredentials")}</p>
             </div>
           )}
-          <div className="space-y-1.5">
-            <Label htmlFor="tr-phone">{t("phone")}</Label>
-            <Input
-              id="tr-phone"
-              type="tel"
-              placeholder="+49…"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="tr-pin">{t("pin")}</Label>
-            <Input
-              id="tr-pin"
-              type="password"
-              inputMode="numeric"
-              value={pin}
-              onChange={(e) => setPin(e.target.value)}
-            />
-          </div>
-          <button
-            type="button"
-            className={cn(
-              TEXT_HIT_AREA,
-              "text-body-sm text-muted-foreground underline pointer-coarse:inline-flex pointer-coarse:min-h-hit pointer-coarse:items-center",
+          <div className={cn("space-y-4", wide && renewable && "desk:max-w-md")}>
+            {renewable && (
+              <div className="flex flex-col items-start gap-3">
+                <Button type="button" onClick={renew} disabled={busy}>
+                  {busy ? <Spinner size="sm" /> : <RefreshCw className="size-4" />}
+                  {t("renew")}
+                </Button>
+                <button
+                  type="button"
+                  className={textButton}
+                  aria-expanded={otherCredentials}
+                  aria-controls={otherCredentials ? formId : undefined}
+                  onClick={() => setOtherCredentials((v) => !v)}
+                >
+                  {t("useOtherCredentials")}
+                </button>
+              </div>
             )}
-            onClick={() => setShowAdvanced((v) => !v)}
-          >
-            {t("advanced")}
-          </button>
-          {showAdvanced && (
-            <div className="space-y-1.5">
-              <Label htmlFor="tr-waf">{t("wafToken")}</Label>
-              <Input id="tr-waf" value={wafToken} onChange={(e) => setWafToken(e.target.value)} />
-              <p className="text-body-sm text-muted-foreground">{t("wafTokenHint")}</p>
-            </div>
-          )}
+            {showForm && (
+              <form
+                id={formId}
+                onSubmit={connect}
+                className={cn("space-y-4", wide && !renewable && "desk:max-w-2xl")}
+              >
+                <div
+                  className={cn(
+                    "space-y-4",
+                    wide && !renewable && "desk:grid desk:grid-cols-2 desk:gap-4 desk:space-y-0",
+                  )}
+                >
+                  <div className="space-y-1.5">
+                    <Label htmlFor="tr-phone">{t("phone")}</Label>
+                    <Input
+                      id="tr-phone"
+                      type="tel"
+                      placeholder="+49…"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="tr-pin">{t("pin")}</Label>
+                    <Input
+                      id="tr-pin"
+                      type="password"
+                      inputMode="numeric"
+                      value={pin}
+                      onChange={(e) => setPin(e.target.value)}
+                    />
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={textButton}
+                  onClick={() => setShowAdvanced((v) => !v)}
+                >
+                  {t("advanced")}
+                </button>
+                {showAdvanced && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="tr-waf">{t("wafToken")}</Label>
+                    <Input
+                      id="tr-waf"
+                      value={wafToken}
+                      onChange={(e) => setWafToken(e.target.value)}
+                    />
+                    <p className="text-body-sm text-muted-foreground">{t("wafTokenHint")}</p>
+                  </div>
+                )}
 
-          <div className="flex justify-end">
-            <Button type="submit" disabled={busy || !phone || !pin || !portfolioId}>
-              {busy ? <Spinner size="sm" /> : <Plug className="size-4" />}
-              {t("connect")}
-            </Button>
+                <div className="flex justify-end">
+                  <Button type="submit" disabled={busy || !phone || !pin || !portfolioId}>
+                    {busy ? <Spinner size="sm" /> : <Plug className="size-4" />}
+                    {t("connect")}
+                  </Button>
+                </div>
+              </form>
+            )}
           </div>
-        </form>
+        </div>
       )}
 
       {phase === "code" && (
@@ -487,7 +535,8 @@ export function TrConnectFlow({
       )}
 
       {phase === "connected" && !(compact && initial.status === "connected") && (
-        <div className="space-y-4">
+        // Right after a renew on a wide card: the prose and its buttons keep a readable width.
+        <div className={cn("space-y-4", wide && "desk:max-w-2xl")}>
           <p className="text-body-sm text-muted-foreground">{t("connectedHint")}</p>
 
           <ReconcileSummary recon={initial.lastReconciliation} namespace="TradeRepublic" />
