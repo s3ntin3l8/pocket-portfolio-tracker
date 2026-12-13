@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, act, cleanup } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { ApiError } from "@portfolio/api-client";
+import { onImportChanged } from "@/lib/import-events";
 import { ImportTasksProvider, useImportTasks } from "../src/components/import-tasks-provider";
 import type { ImportClient, ImportTask } from "../src/components/import-flow/types";
 import messages from "../messages/en.json";
@@ -429,5 +430,30 @@ describe("ImportTasksProvider", () => {
     await waitFor(() => expect(h.success).toHaveBeenCalled());
     expect(confirmImport).toHaveBeenCalledWith("imp-c", [], [], "p1", false, undefined, undefined);
     expect(h.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("announces import changes after background confirm and materialize succeed", async () => {
+    const changed = vi.fn();
+    const unsub = onImportChanged(changed);
+    try {
+      h.client = makeClient();
+      renderRunner(materializeTask());
+      await waitFor(() => expect(changed).toHaveBeenCalledWith("imp1"));
+
+      cleanup();
+      changed.mockClear();
+      renderRunner({
+        kind: "confirm",
+        label: "contract.pdf",
+        acknowledge: false,
+        importId: "imp-c",
+        drafts: [],
+        contracts: [],
+        portfolioId: "p1",
+      });
+      await waitFor(() => expect(changed).toHaveBeenCalledWith("imp-c"));
+    } finally {
+      unsub();
+    }
   });
 });
