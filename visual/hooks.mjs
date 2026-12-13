@@ -158,6 +158,7 @@ const AI_IMPORT_SCENES = new Set([
   "assistant-draft-card",
   "assistant-draft-card-added",
   "assistant-draft-card-added-phone",
+  "assistant-draft-card-long",
 ]);
 // Scenes whose steps pick from a list inside the add overlay: Playwright scrolls the pick into view
 // and the list then collapses, so the overlay's body lands a pixel or two apart between captures.

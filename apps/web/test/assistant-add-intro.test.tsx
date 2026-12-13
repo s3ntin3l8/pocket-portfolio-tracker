@@ -243,6 +243,7 @@ describe("the draft card", () => {
     const card = await sendDraftQuestion();
     expect(card).toHaveClass("grid-cols-[minmax(0,1fr)]");
     expect(card.querySelector(".grid.gap-0\\.5")).toHaveClass("grid-cols-[minmax(0,1fr)]");
+    expect(card.querySelector(".grid.min-w-0.flex-1")).toHaveClass("grid-cols-[minmax(0,1fr)]");
     expect(card).toHaveTextContent("Draft · 1 transaction");
     expect(card).toHaveTextContent(A.draftCard.notAdded);
     expect(card).toHaveTextContent("Buy · VWCE");
