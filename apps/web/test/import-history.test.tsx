@@ -856,4 +856,51 @@ describe("ImportHistory", () => {
       unsub();
     }
   });
+
+  it("announces import changes for every id in bulk delete and clear all discarded", async () => {
+    const changed = vi.fn();
+    const unsub = onImportChanged(changed);
+    try {
+      const mk = (id: string, status: ImportRecord["status"]): ImportRecord => ({
+        id,
+        portfolioId: "p1",
+        parser: "csv",
+        status,
+        confidence: null,
+        count: 1,
+        createdAt: "2026-06-08T10:00:00.000Z",
+        batchId: null,
+        document: null,
+        originalFilename: null,
+      });
+      render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <ImportHistory
+            items={[
+              mk("d1", "draft"),
+              mk("d2", "draft"),
+              mk("disc1", "discarded"),
+              mk("disc2", "discarded"),
+            ]}
+            portfolios={PORTFOLIOS}
+          />
+        </NextIntlClientProvider>,
+      );
+
+      fireEvent.click(desktop().getByRole("button", { name: m.selectRows }));
+      fireEvent.click(desktop().getByLabelText(m.selectAll));
+      fireEvent.click(screen.getByRole("button", { name: m.deleteSelected }));
+      await waitFor(() => expect(bulkDeleteImports).toHaveBeenCalledTimes(1));
+      expect(changed).toHaveBeenCalledWith("d1");
+      expect(changed).toHaveBeenCalledWith("d2");
+
+      changed.mockClear();
+      fireEvent.click(screen.getByRole("button", { name: m.clearAll }));
+      await waitFor(() => expect(bulkClearImports).toHaveBeenCalledWith(["disc1", "disc2"]));
+      expect(changed).toHaveBeenCalledWith("disc1");
+      expect(changed).toHaveBeenCalledWith("disc2");
+    } finally {
+      unsub();
+    }
+  });
 });
