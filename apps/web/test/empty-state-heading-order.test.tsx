@@ -174,12 +174,10 @@ import InstrumentPage from "../src/app/[locale]/(app)/instruments/[id]/page";
 import { AccountsPageView } from "../src/components/accounts/accounts-page-view";
 import { DocumentsReport } from "../src/components/reports/documents/documents-report";
 
-function assertHeadingOrder(container: HTMLElement, emptyTitle: string, expectH1 = true) {
+function assertHeadingOrder(container: HTMLElement, emptyTitle: string) {
   const headings = Array.from(container.querySelectorAll("h1, h2, h3, h4, h5, h6"));
   const levels = headings.map((h) => Number(h.tagName.slice(1)));
-  if (expectH1) {
-    expect(levels[0]).toBe(1);
-  }
+  expect(levels[0]).toBe(1);
   for (let i = 1; i < levels.length; i++) {
     expect(levels[i]! - levels[i - 1]!).toBeLessThanOrEqual(1);
   }
@@ -287,7 +285,7 @@ describe("empty state heading order under page h1", () => {
     assertHeadingOrder(container, messages.TaxReports.emptyTitle);
   });
 
-  it("Instrument (/instruments/[id]) not-found empty state renders h2", async () => {
+  it("Instrument (/instruments/[id]) not-found empty state renders h2 under h1", async () => {
     const ui = await InstrumentPage({
       params: Promise.resolve({ locale: "en", id: "missing" }),
       searchParams: Promise.resolve({}),
@@ -297,6 +295,6 @@ describe("empty state heading order under page h1", () => {
         {ui}
       </NextIntlClientProvider>,
     );
-    assertHeadingOrder(container, messages.Instrument.notFound, false);
+    assertHeadingOrder(container, messages.Instrument.notFound);
   });
 });

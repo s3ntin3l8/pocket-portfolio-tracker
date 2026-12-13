@@ -5,6 +5,7 @@ import { LineChart } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { DataState } from "@/components/data-state";
 import { BackLink } from "@/components/back-button";
+import { PageHeader } from "@/components/page-header";
 import { retryAfterOf } from "@/lib/data-status";
 import { InstrumentFundamentalsCard } from "@/components/instrument-fundamentals-card";
 import { InstrumentManualPriceCard } from "@/components/instrument-manual-price-card";
@@ -154,9 +155,7 @@ export default async function InstrumentPage({
   if (instrumentResult.status === "not_found") {
     return (
       <div className="space-y-6">
-        <div className="flex items-center gap-3">
-          <BackLink href={backTarget} />
-        </div>
+        <PageHeader title={t("notFound")} titleHidden backHref={backTarget} />
         <EmptyState
           headingLevel={2}
           icon={LineChart}

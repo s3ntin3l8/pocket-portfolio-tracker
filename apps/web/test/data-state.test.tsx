@@ -45,16 +45,16 @@ describe("DataState", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("renders h2 by default across failure states and accepts headingLevel={3}", () => {
+  it("renders h2 across failure states", () => {
     const { unmount } = renderState({ status: "unavailable" });
     expect(
       screen.getByRole("heading", { level: 2, name: messages.Empty.unavailableTitle }),
     ).toBeInTheDocument();
     unmount();
 
-    renderState({ status: "unauthorized", headingLevel: 3 });
+    renderState({ status: "unauthorized" });
     expect(
-      screen.getByRole("heading", { level: 3, name: messages.DataState.unauthorizedTitle }),
+      screen.getByRole("heading", { level: 2, name: messages.DataState.unauthorizedTitle }),
     ).toBeInTheDocument();
   });
 

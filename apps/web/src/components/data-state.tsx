@@ -12,8 +12,6 @@ type EmptyCopy = { title: string; description: string; action?: React.ReactNode 
 
 export type DataStateProps = {
   retryAfter?: number | null;
-  /** The title's level: 2 where the state sits directly under the page's h1 (the default). */
-  headingLevel?: 2 | 3;
 } & (
   | {
       status: "empty";
@@ -43,7 +41,7 @@ export type DataStateProps = {
  * server page can pass its `LucideIcon` straight through.
  */
 export function DataState(props: DataStateProps) {
-  const { status, retryAfter, headingLevel = 2 } = props;
+  const { status, retryAfter } = props;
   const t = useTranslations("DataState");
 
   if (props.status === "empty") {
@@ -51,7 +49,7 @@ export function DataState(props: DataStateProps) {
     return (
       <EmptyState
         icon={icon}
-        headingLevel={headingLevel}
+        headingLevel={2}
         title={empty.title}
         description={empty.description}
         action={empty.action}
@@ -63,7 +61,7 @@ export function DataState(props: DataStateProps) {
     return (
       <EmptyState
         icon={LockKeyhole}
-        headingLevel={headingLevel}
+        headingLevel={2}
         title={t("unauthorizedTitle")}
         description={t("unauthorizedBody")}
         action={
@@ -82,7 +80,7 @@ export function DataState(props: DataStateProps) {
     return (
       <EmptyState
         icon={Clock}
-        headingLevel={headingLevel}
+        headingLevel={2}
         title={t("rateLimitedTitle")}
         description={
           retryAfter ? t("rateLimitedBody", { seconds: retryAfter }) : t("rateLimitedBodyNoTime")
@@ -95,7 +93,7 @@ export function DataState(props: DataStateProps) {
   return (
     <EmptyState
       icon={ServerCrash}
-      headingLevel={headingLevel}
+      headingLevel={2}
       title={t("unavailableTitle")}
       description={t("unavailableBody")}
       action={
