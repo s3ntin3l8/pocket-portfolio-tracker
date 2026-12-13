@@ -131,7 +131,7 @@ export function useCorporateActionForm({
         setQuery("");
       } else {
         setQuery(found.symbol);
-        setResults([]);
+        setResults(matches);
         setDiscovered([]);
         setInfo(t("notInPortfolios", { symbol: found.symbol }));
       }

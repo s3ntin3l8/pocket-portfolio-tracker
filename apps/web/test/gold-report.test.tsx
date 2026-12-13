@@ -308,6 +308,7 @@ describe("plan overlays", () => {
     at("?payoff=l1");
     wrap(<GoldReportView data={report()} />);
     const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/Galeri 24/)).toBeInTheDocument();
     expect(within(dialog).getByText("Principal still open")).toBeInTheDocument();
     // Margin not yet paid: the three open installments' margin, from the schedule.
     expect(within(dialog).getByText(/375,000/)).toBeInTheDocument();

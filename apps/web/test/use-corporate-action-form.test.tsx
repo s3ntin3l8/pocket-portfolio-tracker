@@ -176,6 +176,7 @@ describe("useCorporateActionForm", () => {
       await act(() => result.current.selectDiscovered(milan));
       expect(result.current.selected).toBeNull();
       expect(result.current.query).toBe("AAA");
+      expect(result.current.results).toEqual([A]);
       expect(result.current.info).toContain("AAA");
     });
 
