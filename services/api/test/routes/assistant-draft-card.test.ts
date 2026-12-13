@@ -409,7 +409,7 @@ describe("replaying a stored conversation", () => {
       ids.push(res.json().id as string);
     }
     await prefs(token, { assistantSaveHistory: true });
-    return { token, chosen: ids[1]! };
+    return { token, named: ids[0]!, chosen: ids[1]! };
   };
 
   it("reports a draft added by hand as confirmed, on replay and on a live re-proposal", async () => {
@@ -472,6 +472,87 @@ describe("replaying a stored conversation", () => {
     const [again] = toolResults(parseSse((await chat(token, ask("Record it again"))).body));
     expect(assistantToolResultEventSchema.parse(again!.data)).toBeTruthy();
     expect(again!.data.draft).toEqual(closed);
+  });
+
+  it("reports the new depot on replay after reassigning a materialized ai import", async () => {
+    const { token, named, chosen } = await chooser("card-dave");
+    const one = proposal({
+      portfolioId: named,
+      transactions: [
+        {
+          action: "buy",
+          isin: "DE000CARD0001",
+          quantity: "3",
+          price: "101.25",
+          currency: "EUR",
+          executedAt: "2026-03-04",
+        },
+      ],
+    });
+    turns = [toolTurn("propose_transactions", one), endTurn("Staged in Named Depot.")];
+    const events = parseSse((await chat(token, ask("Record this trade"))).body);
+    const live = toolResults(events)[0]!.data.draft;
+    expect(live).toMatchObject({ materialized: true, portfolioId: named });
+    const conversationId = events.find((e) => e.event === "conversation")!.data.id as string;
+
+    const reassign = await app.inject({
+      method: "POST",
+      url: `/imports/${live.importId}/reassign`,
+      headers: auth(token),
+      payload: { targetPortfolioId: chosen },
+    });
+    expect(reassign.statusCode).toBe(200);
+    expect(reassign.json().moved).toBe(1);
+
+    const replayed = (await replay(token, conversationId)).json();
+    assistantConversationResponseSchema.parse(replayed);
+    expect(replayed.messages[1].drafts).toEqual([
+      {
+        ...live,
+        portfolioId: chosen,
+        reviewPath: `/transactions?scope=p:${chosen}&status=draft`,
+      },
+    ]);
+  });
+
+  it("reports the new depot on replay after reassigning an unmaterialized ai import", async () => {
+    const { token, chosen } = await chooser("card-eve");
+    const one = proposal({
+      transactions: [
+        {
+          action: "buy",
+          isin: "DE000CARD0001",
+          quantity: "3",
+          price: "101.25",
+          currency: "EUR",
+          executedAt: "2026-03-04",
+        },
+      ],
+    });
+    turns = [toolTurn("propose_transactions", one), endTurn("Draft waiting for review.")];
+    const events = parseSse((await chat(token, ask("Record this trade"))).body);
+    const live = toolResults(events)[0]!.data.draft;
+    expect(live).toMatchObject({ materialized: false, portfolioId: null });
+    const conversationId = events.find((e) => e.event === "conversation")!.data.id as string;
+
+    const reassign = await app.inject({
+      method: "POST",
+      url: `/imports/${live.importId}/reassign`,
+      headers: auth(token),
+      payload: { targetPortfolioId: chosen },
+    });
+    expect(reassign.statusCode).toBe(200);
+    expect(reassign.json()).toMatchObject({ moved: 0, skippedConflicts: 0, skippedLoans: 0 });
+
+    const replayed = (await replay(token, conversationId)).json();
+    assistantConversationResponseSchema.parse(replayed);
+    expect(replayed.messages[1].drafts).toEqual([
+      {
+        ...live,
+        portfolioId: chosen,
+        reviewPath: `/transactions/import/${live.importId}`,
+      },
+    ]);
   });
 
   it("keeps messages without drafts as plain text and leaks nothing to another user", async () => {

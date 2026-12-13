@@ -994,8 +994,8 @@ export function createTools(client: ApiClient, opts: CreateToolsOptions = {}): A
     title: "Explain import duplicate flags",
     description:
       "For a draft import (id from the review link), list which drafts were flagged as likely duplicates " +
-      "of already-booked transactions in the import's target portfolio, with the matching transaction's " +
-      "source and date, and explain the flag. kind 'enrichment' = same trade from a different source and " +
+      "of already-booked transactions against the depot named when the draft was proposed, with the matching " +
+      "transaction's source and date, and explain the flag. kind 'enrichment' = same trade from a different source and " +
       "this import adds a document or tax detail, so confirming enriches the existing transaction. kind " +
       "'duplicate' = same source or nothing new, so it is held back from 'Confirm all'. If the import " +
       "has no target portfolio yet, nothing was checked: the user picks one in the review screen. Nothing " +

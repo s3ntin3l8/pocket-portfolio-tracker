@@ -10,6 +10,7 @@ import {
 import { transactionInputSchema } from "@portfolio/schema";
 import { toDateKey } from "@portfolio/core";
 import { enqueueRecompute } from "../../services/scheduler.js";
+import { bumpImportListVersion } from "../../lib/derivation-cache.js";
 import { reassignTransactions } from "../../services/reassign.js";
 import { mergeTransactions, previewMerge, MergeBlockedError } from "../../services/merge.js";
 import { deleteReceiptsForTransactions } from "../../storage/receipts.js";
@@ -505,6 +506,7 @@ export function registerCrudRoutes(app: FastifyInstance) {
         fromPortfolioId: portfolioId,
         toPortfolioId: targetPortfolioId,
       });
+      if (res.moved > 0) bumpImportListVersion(id);
       for (const { portfolioId: pid, day } of res.recompute) await enqueueRecompute(pid, day);
 
       return {
