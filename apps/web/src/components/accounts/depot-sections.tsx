@@ -456,6 +456,7 @@ export function DepotDetails({
                 ))}
               </Select>
             </div>
+            {/* Force the two hint-bearing fields onto their own desk row (col-start-1 keeps Country out of row 2) so their hints do not set the row height beside IBAN/Base currency. */}
             <div className="grid content-start gap-1.5 desk:col-start-1 desk:col-span-2">
               <CountrySelect
                 id={`${uid}-country`}
