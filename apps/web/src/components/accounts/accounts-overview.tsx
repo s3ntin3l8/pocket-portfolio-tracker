@@ -8,6 +8,7 @@ import {
   PencilLine,
   Plus,
   TriangleAlert,
+  Unlink2,
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { BentoBox, ShareBar, ShareSwatch } from "@/components/holdings/bento-box";
@@ -155,7 +156,7 @@ const STATE_ICON = {
   importOnly: FileText,
   manualOnly: PencilLine,
   mixed: FileText,
-  notConnected: FileText,
+  notConnected: Unlink2,
 } as const;
 
 function DepotRowLink({

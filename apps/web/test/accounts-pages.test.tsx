@@ -130,6 +130,7 @@ const portfolios = [
     sourceCounts: sources({ manual: 1, pdf: 1 }),
   }),
   pf("4", { name: "Loose", sourceCounts: sources({ manual: 3 }) }),
+  pf("5", { accountHolderId: "k", accountHolder: "Kid", sourceCounts: sources({ pytr: 2 }) }),
 ];
 const model = buildAccountsModel({
   portfolios,
@@ -210,7 +211,7 @@ describe("AccountsPageView", () => {
   it("shows people with totals and their depots, and a quiet No owner group", () => {
     view();
     expect(screen.getByRole("heading", { name: "Accounts", level: 1 })).toBeInTheDocument();
-    expect(screen.getByText("2 people · 4 depots")).toBeInTheDocument();
+    expect(screen.getByText("2 people · 5 depots")).toBeInTheDocument();
     expect(screen.getByText("€1,000.00")).toBeInTheDocument();
     expect(screen.getByText("90% of household")).toBeInTheDocument();
     // The row is named by what it shows (name first), so the name contains the visible text.
@@ -233,6 +234,9 @@ describe("AccountsPageView", () => {
     expect(
       within(screen.getByRole("link", { name: /Loose/ })).getByText("Entered by hand"),
     ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("link", { name: /Depot 5/ })).getByText("Not connected"),
+    ).toBeInTheDocument();
 
     const updatesHeading = screen.getByRole("heading", { name: "How the depots update" });
     const updatesList = updatesHeading.nextElementSibling as HTMLElement;
@@ -240,6 +244,7 @@ describe("AccountsPageView", () => {
     expect(within(updatesList).getByText("Import only")).toBeInTheDocument();
     expect(within(updatesList).getByText("Entered by hand")).toBeInTheDocument();
     expect(within(updatesList).getByText("Imports and by hand")).toBeInTheDocument();
+    expect(within(updatesList).getByText("Not connected")).toBeInTheDocument();
     expect(within(updatesList).queryByText("Synced automatically")).not.toBeInTheDocument();
     expect(within(updatesList).queryByText("Awaiting approval")).not.toBeInTheDocument();
   });

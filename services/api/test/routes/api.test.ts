@@ -221,6 +221,26 @@ describe("auth + portfolios + transactions", () => {
         source: "pdf",
       },
       {
+        portfolioId,
+        instrumentId: bbri.id,
+        type: "buy",
+        quantity: "1",
+        price: "5000",
+        currency: "IDR",
+        executedAt: new Date("2026-02-12T04:00:00.000Z"),
+        source: "pytr",
+      },
+      {
+        portfolioId,
+        instrumentId: bbri.id,
+        type: "buy",
+        quantity: "1",
+        price: "5000",
+        currency: "IDR",
+        executedAt: new Date("2026-02-12T05:00:00.000Z"),
+        source: "ibkr",
+      },
+      {
         portfolioId: otherPortfolioId,
         instrumentId: bbri.id,
         type: "buy",
@@ -235,8 +255,8 @@ describe("auth + portfolios + transactions", () => {
     const after = await app.inject({ method: "GET", url: "/portfolios", headers: auth(t) });
     expect(after.json()[0]).toMatchObject({
       id: portfolioId,
-      transactionCount: 4,
-      sourceCounts: { screenshot: 0, csv: 1, manual: 2, pytr: 0, pdf: 1, ibkr: 0 },
+      transactionCount: 6,
+      sourceCounts: { screenshot: 0, csv: 1, manual: 2, pytr: 1, pdf: 1, ibkr: 1 },
     });
   });
 
