@@ -112,6 +112,14 @@ function portfolioIdByName(content: string, name: string | null): string | undef
   }
 }
 
+/**
+ * The portfolio id in the request context ("- The user is currently viewing: portfolio <id>."),
+ * when the conversation is pinned to one depot via the assistant's depot chip.
+ */
+function contextPortfolioId(context: string | undefined): string | undefined {
+  return /currently viewing: portfolio ([^\s.]+)/.exec(context ?? "")?.[1];
+}
+
 function lastUserText(messages: ChatMessage[]): string {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i]!;
@@ -149,9 +157,11 @@ export function createDemoChatProvider({
     const question = lastUserText(req.messages);
     if (last?.role === "tool") {
       const result = last.results[0];
-      // The draft script's second step: propose the fixed buy for the depot the starter named.
+      // The draft script's second step: propose the fixed buy for the depot the starter or context named.
       if (result?.name === "list_portfolios" && question.endsWith(DRAFT_EXAMPLE)) {
-        const portfolioId = portfolioIdByName(result.content, starterDepot(question));
+        const portfolioId =
+          portfolioIdByName(result.content, starterDepot(question)) ??
+          contextPortfolioId(req.context);
         return {
           text: "",
           toolCalls: [

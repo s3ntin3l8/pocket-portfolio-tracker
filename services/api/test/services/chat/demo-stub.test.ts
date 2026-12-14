@@ -111,12 +111,13 @@ describe("demo chat stub draft script", () => {
     ];
   }
 
-  async function run(question: string) {
+  async function run(question: string, context?: string) {
     const proposed: unknown[] = [];
     const events: ChatEvent[] = [];
     await runChat({
       provider: createDemoChatProvider(),
       system: "",
+      context,
       history: [{ role: "user", content: question }],
       tools: tools(proposed),
       emit: (e) => events.push(e),
@@ -142,6 +143,14 @@ describe("demo chat stub draft script", () => {
   it("reads the depot from the attachments starter too", async () => {
     const { proposed } = await run(
       `Record this in Main Depot — Equities — paste the text or attach a statement: ${DRAFT_EXAMPLE}`,
+    );
+    expect(proposed).toEqual([{ portfolioId: PORTFOLIO_ID, transactions: [DRAFT_TRADE] }]);
+  });
+
+  it("reads the depot from the request context when there is no starter", async () => {
+    const { proposed } = await run(
+      DRAFT_EXAMPLE,
+      `- The user is currently viewing: portfolio ${PORTFOLIO_ID}.`,
     );
     expect(proposed).toEqual([{ portfolioId: PORTFOLIO_ID, transactions: [DRAFT_TRADE] }]);
   });
