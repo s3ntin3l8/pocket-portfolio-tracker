@@ -5,10 +5,16 @@ import type { ApiClient } from "@portfolio/api-client";
 import { depotCodesById } from "@/components/transactions-table/row-parts";
 import type { DepotCode } from "@/lib/holdings-map/depot-code";
 
-/** A depot as the assistant names it: its code strip and its name. */
+/** A depot as the assistant names it: its code strip, its name, and (when multiple holders exist) its owner. */
 export interface DepotLabel {
   name: string;
   code?: DepotCode;
+  owner?: string;
+}
+
+/** Formats a depot's display name as "depot · owner" when an owner is present. */
+export function formatDepotLabel(depot: Pick<DepotLabel, "name" | "owner">): string {
+  return [depot.name, depot.owner].filter(Boolean).join(" · ");
 }
 
 /**
@@ -16,7 +22,7 @@ export interface DepotLabel {
  * An id missing from that directory can trigger one refresh, even if it stays missing.
  */
 export function useDepotDirectory(
-  client: Pick<ApiClient, "listPortfolios">,
+  client: Pick<ApiClient, "listPortfolios"> & Partial<Pick<ApiClient, "listAccountHolders">>,
   depotIds: readonly string[],
 ): Map<string, DepotLabel> | null {
   // Keep the completion of the initial read distinct from its result, even on failure.
@@ -36,9 +42,25 @@ export function useDepotDirectory(
     void (async () => {
       let depots = directory?.depots ?? null;
       try {
-        const list = await client.listPortfolios();
+        const [list, holders] = await Promise.all([
+          client.listPortfolios(),
+          client.listAccountHolders?.().catch(() => null) ?? Promise.resolve(null),
+        ]);
         const codes = depotCodesById(list);
-        depots = new Map(list.map((p) => [p.id, { name: p.name, code: codes.get(p.id) }]));
+        const holderNames = holders ? new Map(holders.map((h) => [h.id, h.name])) : null;
+        const multipleHolders = holderNames
+          ? holderNames.size > 1
+          : new Set(list.map((p) => p.accountHolderId).filter((id): id is string => id !== null))
+              .size > 1;
+        depots = new Map(
+          list.map((p) => {
+            const owner =
+              multipleHolders && p.accountHolderId
+                ? holderNames?.get(p.accountHolderId) || p.accountHolder || undefined
+                : undefined;
+            return [p.id, { name: p.name, code: codes.get(p.id), owner }];
+          }),
+        );
       } catch {
         // Keep the labels already loaded.
       }

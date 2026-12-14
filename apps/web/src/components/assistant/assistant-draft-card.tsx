@@ -13,7 +13,7 @@ import { useOpenShellFlow } from "@/components/shell-add";
 import { useRouter } from "@/i18n/navigation";
 import { suppressNextHistoryBack } from "@/lib/back-to-close-stack";
 import { formatMoney } from "@/lib/utils";
-import type { DepotLabel } from "@/components/assistant/use-depot-directory";
+import { formatDepotLabel, type DepotLabel } from "@/components/assistant/use-depot-directory";
 
 /** More than one draft: this many rows in the compact list, then "+N more". */
 const COMPACT_ROWS = 3;
@@ -114,7 +114,7 @@ export function DraftCard({
             {summary.portfolioId === null ? (
               <span className="text-muted-foreground">{t("draftCard.depotInReview")}</span>
             ) : depot ? (
-              <DepotName name={depot.name} code={depot.code} className="font-medium" />
+              <DepotName name={formatDepotLabel(depot)} code={depot.code} className="font-medium" />
             ) : null}
             {(summary.portfolioId === null || depot) && (
               <span aria-hidden className="text-muted-foreground">
