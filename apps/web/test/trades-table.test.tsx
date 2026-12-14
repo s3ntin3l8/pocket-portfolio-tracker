@@ -573,13 +573,9 @@ describe("TradesTable", () => {
       fireEvent.click(screen.getByRole("menuitem", { name: "2024" }));
       expect(window.location.search).toBe("?year=2024");
       expect(window.history.pushState).not.toHaveBeenCalled();
-      // `null` state: Next's patched replaceState skips a write that carries its own state
-      // marker, and then useSearchParams would never see the year.
-      expect(window.history.replaceState).toHaveBeenLastCalledWith(
-        null,
-        "",
-        "/en/trades?year=2024",
-      );
+      // `syncUrlParams` / `replaceUrlParam` strips Next's own state keys while keeping custom
+      // state, so `useSearchParams` follows the write.
+      expect(window.history.replaceState).toHaveBeenLastCalledWith({}, "", "/en/trades?year=2024");
       expect(screen.queryByText("TLKM")).toBeNull();
     });
   });

@@ -167,7 +167,7 @@ export function JumpPills({
     // The section's scroll-margin puts its top 16px below the pinned row.
     section.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
     section.focus({ preventScroll: true });
-    // The hash is view state, not a history step.
+    // The hash is view state, not a history step; useSearchParams is not involved.
     window.history.replaceState(window.history.state, "", `#${id}`);
   };
 

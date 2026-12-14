@@ -31,9 +31,9 @@ import {
   clampNumber,
   parseProjectionView,
   projectScenarios,
-  projectionHref,
   yearsToTarget,
 } from "@/lib/reports/savings";
+import { syncUrlParams } from "@/lib/url-state";
 import { toneOf } from "@/lib/tone";
 import { cn, formatMoney, formatPercent, formatSignedMoney } from "@/lib/utils";
 import { ProjectionSettings } from "./projection-settings";
@@ -144,12 +144,12 @@ export function SavingsReport({
     [c.currentValue, c.netContributed, monthly, ratePct, years],
   );
 
-  // A view-state write read back through `useSearchParams`: `null` state (#1447), no history
-  // entry, never a toast.
+  // A view-state write read back through `useSearchParams`: shallow, no history entry, never a
+  // toast.
   useEffect(() => {
-    const next = projectionHref(window.location.href, on, years);
-    const here = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    if (next !== here) window.history.replaceState(null, "", next);
+    syncUrlParams(
+      on ? { projection: "1", years: String(years) } : { projection: null, years: null },
+    );
   }, [on, years]);
 
   const showProjection = () => {

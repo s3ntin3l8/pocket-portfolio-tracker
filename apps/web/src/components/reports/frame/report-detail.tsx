@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
+import { replaceUrlParam } from "@/lib/url-state";
 import * as React from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -26,10 +27,11 @@ import {
  * - Closing (×, Esc, the scrim) after such an open goes back over that entry, so the page entry
  *   below stays clean and a reload does not reopen the detail.
  * - Arriving on a deep link (no entry of ours to go back over), closing removes the param in
- *   place (`replaceState`); Back then leaves the page as usual.
+ *   place (`replaceUrlParam`); Back then leaves the page as usual.
  * - A link inside the overlay to another route is an ordinary navigation: nothing is popped.
- * Both history writes pass `null` state, as Next's shallow-routing docs do: passing the old
- * state through would let a later `router.refresh()` restore the old URL.
+ * `open` passes `null` state to `pushState`, as Next's shallow-routing docs do: passing the old
+ * state through would let a later `router.refresh()` restore the old URL. `close` delegates to
+ * `replaceUrlParam` so Next follows the write without dropping any custom history state.
  */
 
 /** Per param, the URL of the entry this module pushed for it (absent: none, or it was left),
@@ -77,10 +79,7 @@ export function useReportDetail(param: string) {
       window.history.back();
       return;
     }
-    const next =
-      hrefWithParam(window.location.pathname, window.location.search, param, null) +
-      window.location.hash;
-    if (next !== currentHref()) window.history.replaceState(null, "", next);
+    replaceUrlParam(param, null);
   }, [param]);
 
   return { value, open, close };

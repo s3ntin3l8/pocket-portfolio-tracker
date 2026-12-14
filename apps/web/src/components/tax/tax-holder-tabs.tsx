@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { SEGMENTED, SEGMENT_ITEM } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
+import { replaceUrlParam } from "@/lib/url-state";
 
 /**
  * One account holder's sections at a time (the agreed sketch): a switch in the page header
@@ -43,11 +44,8 @@ export function TaxHolderTabs({
   const active = holders.some((h) => h.id === chosen) ? chosen : (holders[0]?.id ?? null);
   const setActive = (id: string) => {
     if (!param) return setLocal(id);
-    // View state: a shallow write with no history entry. `null` state, not Next's own, so
-    // `useSearchParams` follows the write (#1447).
-    const url = new URL(window.location.href);
-    url.searchParams.set(param, id);
-    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    // View state: a shallow write with no history entry.
+    replaceUrlParam(param, id);
   };
   return <Ctx.Provider value={{ active, setActive }}>{children}</Ctx.Provider>;
 }

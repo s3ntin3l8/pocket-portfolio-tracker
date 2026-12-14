@@ -16,6 +16,7 @@ import {
 import { SortableTableHead } from "@/components/ui/sortable-table-head";
 import { TradeDetailOverlay } from "@/components/trade-detail";
 import { formatMoney, formatSignedMoney, cn } from "@/lib/utils";
+import { replaceUrlParam } from "@/lib/url-state";
 import { useTableSort } from "@/lib/table-sort";
 import { type StatusFilter, type PnlFilter, COLS, tradeDetailKeys } from "./trades-table/constants";
 import { FilterBar } from "./trades-table/filter-bar";
@@ -40,14 +41,8 @@ export function TradesTable({ trades, currency, totals }: TradesTableProps) {
   // year sheet can link straight to one year's trades.
   const yearParam = searchParams.get("year");
   const yearFilter = yearParam && /^\d{4}$/.test(yearParam) ? yearParam : null;
-  // `null` history state: Next folds the write into its router, so `useSearchParams` (and the
-  // cost-method switch, which builds its link from it) see the new year. Passing the current
-  // state through would carry Next's own marker and the router would ignore the change.
   const setYearFilter = (year: string | null) => {
-    const url = new URL(window.location.href);
-    if (year === null) url.searchParams.delete("year");
-    else url.searchParams.set("year", year);
-    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    replaceUrlParam("year", year);
   };
   const detailKeys = useMemo(() => tradeDetailKeys(trades), [trades]);
   const [pnlFilter, setPnlFilter] = useState<PnlFilter>("all");
