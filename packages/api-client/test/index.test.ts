@@ -409,6 +409,12 @@ describe("createApiClient request methods", () => {
       url: "/me",
       body: { name: "B" },
     },
+    {
+      name: "getHoldingsIndex",
+      call: (c) => c.getHoldingsIndex(),
+      method: "GET",
+      url: "/holdings/index",
+    },
     { name: "getNetWorth", call: (c) => c.getNetWorth(), method: "GET", url: "/networth" },
     {
       name: "getNetWorth total_paid",

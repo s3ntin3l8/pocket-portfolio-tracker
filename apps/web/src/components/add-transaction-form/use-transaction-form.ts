@@ -48,7 +48,7 @@ export type AddTransactionClient = Pick<
   // The context around the form (what the depot holds, the last price, the rate into the
   // display currency, what every depot holds for the search). Optional: without them the form
   // still works, the context just stays quiet.
-  Partial<Pick<ApiClient, "getSummary" | "getQuote" | "getFxRate" | "getNetWorth">>;
+  Partial<Pick<ApiClient, "getSummary" | "getQuote" | "getFxRate" | "getHoldingsIndex">>;
 
 /** Today in the browser's own calendar, `YYYY-MM-DD` (what the date field holds). */
 export function localToday(now = new Date()): string {

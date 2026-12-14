@@ -27,6 +27,7 @@ import type {
 
 import {
   netWorthResponseSchema,
+  holdingsIndexResponseSchema,
   taxYearSummaryResponseSchema,
   feesResponseSchema,
   yearLedgerResponseSchema,
@@ -1731,6 +1732,11 @@ export interface NetWorthPortfolio {
   /** This depot's cash in the display currency; a currency with no FX rate is absent. */
   cashDisplay: Record<string, string>;
   holdings: DepotHolding[];
+}
+
+/** Per-instrument list of portfolio ids that currently hold an open quantity. */
+export interface HoldingsIndex {
+  byInstrument: Record<string, string[]>;
 }
 
 /** Net worth aggregated across all of a user's portfolios. */
@@ -3480,6 +3486,11 @@ export function createApiClient(config: ApiClientConfig) {
       request<{ reset: boolean }>(
         "POST",
         `/admin/users/${encodeURIComponent(id)}/reset-onboarding`,
+      ),
+
+    getHoldingsIndex: (opts?: RequestOptions) =>
+      request<HoldingsIndex>("GET", "/holdings/index", undefined, opts).then((d) =>
+        validated(holdingsIndexResponseSchema, "/holdings/index", d),
       ),
 
     getNetWorth: (

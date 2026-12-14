@@ -622,3 +622,8 @@ export type TaxYearSummaryResponse = z.infer<typeof taxYearSummaryResponseSchema
 export type FeesResponse = z.infer<typeof feesResponseSchema>;
 export type YearLedgerResponse = z.infer<typeof yearLedgerResponseSchema>;
 export type AdminJobRunsResponse = z.infer<typeof adminJobRunsResponseSchema>;
+
+export const holdingsIndexResponseSchema = z.looseObject({
+  byInstrument: z.record(z.string(), z.array(z.string())),
+});
+export type HoldingsIndexResponse = z.infer<typeof holdingsIndexResponseSchema>;
