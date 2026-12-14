@@ -9,12 +9,14 @@ import {
   benchmarkPrices,
   documents,
   fxRates,
+  instruments,
   lastPrices,
   portfolios,
   portfolioSnapshots,
+  transactions,
   users,
 } from "@portfolio/db";
-import { toDateKey } from "@portfolio/core";
+import { detectSparplans, toDateKey, type CoreTransaction } from "@portfolio/core";
 import type { MarketDataService } from "@portfolio/market-data";
 import type { FastifyBaseLogger } from "fastify";
 import { ensureDb, getDb, closeDb } from "../../src/db/client.js";
@@ -841,4 +843,102 @@ describe("getFxProvider — FX_PROVIDER=none", () => {
     expect(live.getFxProvider()).not.toBeNull();
     vi.unstubAllEnvs();
   });
+});
+
+describe("seedDemo — savings plan status stability across dates", () => {
+  afterEach(async () => {
+    await getDb().delete(users).where(eq(users.email, "seed-demo-admin-test@example.com"));
+    await closeDb();
+  });
+
+  it("keeps the same active/stopped savings plans and cadences across all months and boundary dates", async () => {
+    await ensureDb();
+    const db = getDb();
+
+    // Sample Jan–Mar boundary dates (1st, 2nd, 9th–12th flip window, 15th, 28th, month-end)
+    // plus 1st and 10th of Apr–Dec 2026: exercises January's `kidCount === 1`, the 28-day
+    // February boundary (Mar 1–2), and every month's Kinderdepot / 3-buy heuristic transition
+    // including the 9th–12th flip window.
+    const sampleDates: Date[] = [];
+    for (let month = 0; month < 12; month++) {
+      const lastDay = new Date(Date.UTC(2026, month + 1, 0)).getUTCDate();
+      const days = month < 3 ? [...new Set([1, 2, 9, 10, 11, 12, 15, 28, lastDay])] : [1, 10];
+      for (const day of days) {
+        sampleDates.push(new Date(Date.UTC(2026, month, day, 12, 0, 0)));
+      }
+    }
+    let baseline: Map<string, string> | null = null;
+
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      for (const now of sampleDates) {
+        vi.setSystemTime(now);
+        await seedDemo(undefined, now);
+
+        const [user] = await db
+          .select({ id: users.id })
+          .from(users)
+          .where(eq(users.email, "seed-demo-admin-test@example.com"));
+        const userPortfolios = await db
+          .select({
+            id: portfolios.id,
+            name: portfolios.name,
+            baseCurrency: portfolios.baseCurrency,
+          })
+          .from(portfolios)
+          .where(eq(portfolios.userId, user!.id));
+        const allInsts = await db
+          .select({ id: instruments.id, symbol: instruments.symbol })
+          .from(instruments);
+        const symbolById = new Map(allInsts.map((i) => [i.id, i.symbol]));
+
+        const dayPlans = new Map<string, string>();
+        for (const p of userPortfolios) {
+          const rows = await db
+            .select()
+            .from(transactions)
+            .where(eq(transactions.portfolioId, p.id));
+          const txns = rows.map(
+            (r) =>
+              ({
+                ...r,
+                executedAt: new Date(r.executedAt),
+              }) as CoreTransaction,
+          );
+          const stats = detectSparplans({
+            txns,
+            displayCurrency: p.baseCurrency,
+            fx: () => "1",
+            now,
+          });
+          for (const plan of stats.plans) {
+            const sym = symbolById.get(plan.instrumentId) ?? plan.instrumentId;
+            dayPlans.set(`${p.name}:${sym}`, `${plan.status}@${plan.cadenceMonths}m`);
+          }
+        }
+
+        if (baseline === null) {
+          baseline = dayPlans;
+          expect([...baseline.keys()].sort()).toEqual([
+            "Bibit Reksa Dana:RDSAHAM",
+            "Pegadaian Gold:XAUIDR",
+            "Stockbit — IDX Equities:BBCA",
+            "Stockbit — IDX Equities:BYON",
+            "Trade Republic Kinderdepot:VWCE",
+            "Trade Republic:VWCE",
+          ]);
+          expect(baseline.get("Stockbit — IDX Equities:BBCA")).toMatch(/^stopped@/);
+          for (const [key, val] of baseline) {
+            if (key !== "Stockbit — IDX Equities:BBCA") {
+              expect(val, `${key} should be active`).toMatch(/^active@/);
+            }
+          }
+        } else {
+          expect(dayPlans, `plan set drifted on ${toDateKey(now)}`).toEqual(baseline);
+        }
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 180_000);
 });
