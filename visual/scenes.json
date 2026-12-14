@@ -1267,6 +1267,41 @@
         },
         {
           "waitFor": "role=heading[name=\"Describe a transaction\"]"
+        },
+        {
+          "waitFor": "role=button[name=/^Into:/]"
+        }
+      ],
+      "viewports": ["desktop", "phone"]
+    },
+    {
+      "name": "assistant-add-existing",
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"Open the assistant\"]"
+        },
+        {
+          "click": "role=button[name=\"How is my portfolio doing?\"]"
+        },
+        {
+          "waitFor": "text=This is a demo answer"
+        },
+        {
+          "press": "Escape"
+        },
+        {
+          "click": "role=button[name=\"Add transaction\"] >> visible=true >> nth=0"
+        },
+        {
+          "click": "role=menuitem[name=/Describe to the assistant/]"
+        },
+        {
+          "waitFor": "role=group[name=\"Examples\"]"
+        },
+        {
+          "waitFor": "role=button[name=/^Into:/]"
         }
       ],
       "viewports": ["desktop", "phone"]

@@ -339,18 +339,22 @@ Entry points (all hidden unless `GET /assistant/status` reports `available`; if 
 - **Ask the assistant to explain** in the gain explainer — closes the explainer, opens the panel and sends a seeded
   question. If an answer is already streaming, the question waits for it to finish instead of being dropped;
 - **Describe to the assistant** in _Add transaction_ (the "+" menu, and the link in By hand) — closes the overlay and
-  opens the panel with a starter text for the selected portfolio typed into the composer (**not sent**), and the
-  conversation scoped to that portfolio (`p:<id>`, dropped on New chat or when the panel closes). The assistant then
-  records it through `propose_transactions`, which only ever creates a draft to review; nothing is booked from the
-  chat. `useAssistant().open()` takes a string (a question, sent straight away) or
-  `{ question?, prefill?, scope?, intent? }`.
+  opens the panel with `intent: "add"`, leaving the composer as the user had it (**never prefilled or sent**). A
+  portfolio scope, a holder scope with one depot, or a user with one depot pins the conversation to that depot
+  (`p:<id>`); otherwise no `scope` is passed and the depot chip asks the user to choose one. The assistant then records
+  it through `propose_transactions`, which only ever creates a draft to review; nothing is booked from the chat.
+  `useAssistant().open()` takes a string (a question, sent straight away) or `{ question?, prefill?, scope?, intent? }`.
 
-**The add intro.** Opened with `intent: "add"` (only those two entry points; never the plain Assistant button), an
-empty chat shows "Describe a transaction" instead of the question suggestions: the depot it is about (code strip and
-name, from the `p:` scope), one line on what happens (you review a draft before anything is added), three example
-chips that only put text after the starter in the composer (never send), the provider disclosure and attachments
-hint as usual, and "Rather fill in a form? **Add by hand**", which opens the "+" overlay's By hand flow. The intro is
-gone once a message is sent, on New chat, when a saved chat is opened and when the panel closes.
+**The add intro and chips.** Opened with `intent: "add"` (only those two entry points; never the plain Assistant
+button), a depot chip ("Into" plus `PortfolioPicker`) sits above the composer while the add intent is active so the
+user can see or change the pinned depot (`scopeOverride` `p:<id>`). An empty chat shows "Describe a transaction" instead
+of the question suggestions: one line on what happens (you review a draft before anything is added), example chips
+(including the attachment prompt when attachments are enabled, which also opens the file chooser when no file is
+attached yet) that only fill the composer (never send), the provider disclosure and attachments hint as usual, and
+"Rather fill in a form? **Add by hand**", which opens the "+" overlay's By hand flow. When the chat already has turns,
+the same example chips appear as a compact wrapping row above the depot chip, and general question suggestions are never
+shown while the add intent is active. Both the depot chip and the add chips go away on New chat, when a saved chat is
+opened, and when the panel closes.
 
 **The draft card.** Every [draft summary](#draft-card) a turn produced (live from `tool_result.draft`, or replayed from
 a saved chat's `drafts`) renders as a card with that answer, one per import (a repeat proposal of the same import

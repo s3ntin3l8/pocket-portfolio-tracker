@@ -24,8 +24,10 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { AssistantMarkdown } from "@/components/assistant/assistant-markdown";
 import { suppressNextHistoryBack } from "@/lib/back-to-close-stack";
-import { AssistantAddIntro } from "@/components/assistant/assistant-add-intro";
+import { AddExampleChips, AssistantAddIntro } from "@/components/assistant/assistant-add-intro";
 import { DraftCard } from "@/components/assistant/assistant-draft-card";
+import { PortfolioPicker, type PickablePortfolio } from "@/components/portfolio-picker";
+import type { DepotCode } from "@/lib/holdings-map/depot-code";
 import {
   MAX_MESSAGE_CHARS,
   displayText,
@@ -318,12 +320,16 @@ export interface AssistantPanelState {
   inputRef: RefObject<HTMLTextAreaElement | null>;
   /** Files waiting in the composer. Absent = the panel has no attachment control. */
   attachments?: ComposerAttachments;
-  /** Opened to record a transaction: an empty chat shows "Describe a transaction". `starter`
-   *  is the composer's starter text the example chips build on; `portfolioId` the depot it is
-   *  about. */
-  intro?: { starter: string; portfolioId: string | null } | null;
+  /** Opened to record a transaction: `portfolioId` is the pinned depot, or null until chosen. */
+  intro?: { portfolioId: string | null } | null;
   /** The caller's depots by id (names and codes), once loaded. */
   depots?: Map<string, DepotLabel> | null;
+  /** The caller's depots for the add-intent depot chip. */
+  portfolios?: PickablePortfolio[];
+  /** Depot codes for the add-intent depot chip. */
+  depotCodes?: Map<string, DepotCode>;
+  /** Change the pinned depot while the add intent is active. */
+  onSelectDepot?: (portfolioId: string) => void;
   /** The panel is the desktop dock (the page stays usable beside it), not the phone page. */
   docked?: boolean;
   /** Close the panel (the conversation is kept). */
@@ -494,6 +500,14 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
   const suggestionLabel = (key: string) =>
     t.has(`suggestions.${key}`) ? t(`suggestions.${key}`) : key;
 
+  const fillExample = (text: string, openFiles = false) => {
+    setDraft(text);
+    inputRef.current?.focus();
+    if (openFiles && attachmentsOn && att.files.length === 0) {
+      fileInput.current?.click();
+    }
+  };
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div
@@ -520,11 +534,9 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
             />
           ) : chat.turns.length === 0 && state.intro ? (
             <AssistantAddIntro
-              depot={
-                state.intro.portfolioId ? state.depots?.get(state.intro.portfolioId) : undefined
-              }
               disclosure={disclosure}
               attachHint={attachHint}
+              attachmentsEnabled={attachmentsOn}
               onLeave={
                 state.docked
                   ? undefined
@@ -533,10 +545,7 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
                       state.close?.();
                     }
               }
-              onExample={(example) => {
-                setDraft(`${state.intro?.starter ?? ""}${example}`);
-                inputRef.current?.focus();
-              }}
+              onExample={fillExample}
             />
           ) : chat.turns.length === 0 ? (
             <div className="space-y-3">
@@ -577,6 +586,27 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
         </p>
       )}
       <div className="shrink-0 border-t border-line bg-card px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:px-5">
+        {state.intro && !showHistory && (
+          <div className="mb-2 space-y-2">
+            {chat.turns.length > 0 && (
+              <AddExampleChips compact attachmentsEnabled={attachmentsOn} onExample={fillExample} />
+            )}
+            {state.portfolios && state.portfolios.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-body-sm text-muted-foreground">{t("addIntro.into")}</span>
+                <PortfolioPicker
+                  portfolios={state.portfolios}
+                  value={state.intro.portfolioId ?? ""}
+                  onChange={(id) => state.onSelectDepot?.(id)}
+                  ariaLabel={t("addIntro.into")}
+                  placeholder={t("addIntro.chooseDepot")}
+                  depotCodes={state.depotCodes?.size ? state.depotCodes : undefined}
+                  triggerClassName="h-auto min-h-hit max-w-full rounded-pill bg-muted py-1.5 pl-3 pr-3 text-body-sm font-medium shadow-none"
+                />
+              </div>
+            )}
+          </div>
+        )}
         {attachmentsOn && att.files.length > 0 && (
           <div className="mb-2 space-y-1.5">
             {att.warningOpen && (

@@ -3,71 +3,84 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { DepotName } from "@/components/transactions-table/row-parts";
 import { useOpenShellFlow } from "@/components/shell-add";
-import { formatDepotLabel, type DepotLabel } from "@/components/assistant/use-depot-directory";
+import { cn } from "@/lib/utils";
 
 const EXAMPLES = ["example.buy", "example.dividend", "example.sell"] as const;
 
 /**
+ * The add-intent example chips (also shown as a compact row above the depot chip when the
+ * conversation already has turns). Clicking one fills the composer and never sends; the
+ * attachment prompt also opens the file chooser when no file is attached yet.
+ */
+export function AddExampleChips({
+  attachmentsEnabled,
+  compact = false,
+  onExample,
+}: {
+  attachmentsEnabled?: boolean;
+  compact?: boolean;
+  onExample: (text: string, openFiles?: boolean) => void;
+}) {
+  const t = useTranslations("Assistant");
+  const tx = useTranslations("Assistant.addIntro");
+  const keys = attachmentsEnabled ? (["example.attach", ...EXAMPLES] as const) : EXAMPLES;
+  return (
+    <div
+      role="group"
+      aria-label={t("addIntro.examples")}
+      className={compact ? "flex flex-wrap gap-1.5" : "grid justify-items-start gap-2"}
+    >
+      {keys.map((key) => (
+        <Button
+          key={key}
+          type="button"
+          variant="outline"
+          size="sm"
+          // A sentence to finish, not a command: sentence case, wraps rather than clips.
+          className={cn(
+            "h-auto max-w-full whitespace-normal text-left font-normal normal-case tracking-normal",
+            compact ? "py-1.5 text-body-sm" : "py-2.5 text-body",
+          )}
+          onClick={() => onExample(tx(key), key === "example.attach")}
+        >
+          {tx(key)}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+/**
  * The empty chat when the assistant was opened to record a transaction (the "+" menu's
- * "Describe to the assistant", By hand's link; STRUCTURE-add §E): what it is about, what to do,
- * three examples that only fill the composer (never send), the standing disclosure, and the way
- * back to the form. The plain Assistant button never shows this.
+ * "Describe to the assistant", By hand's link; STRUCTURE-add §E): what to do, examples that
+ * only fill the composer (never send), the standing disclosure, and the way back to the form.
+ * The plain Assistant button never shows this.
  */
 export function AssistantAddIntro({
-  depot,
   disclosure,
   attachHint,
+  attachmentsEnabled,
   onExample,
   onLeave,
 }: {
-  /** The depot the chat is about (the hand-off's scope), once known. */
-  depot?: DepotLabel;
   disclosure: string;
   /** The "turn on attachments in Settings" line, when it applies. */
   attachHint?: ReactNode;
-  /** Put an example in the composer. */
-  onExample: (text: string) => void;
+  /** Whether the attachment prompt chip should be offered. */
+  attachmentsEnabled?: boolean;
+  /** Put an example in the composer (and optionally open the file chooser). */
+  onExample: (text: string, openFiles?: boolean) => void;
   /** Leave the phone page before the form opens over it (unset when docked). */
   onLeave?: () => void;
 }) {
   const t = useTranslations("Assistant");
-  const tx = useTranslations("Assistant.addIntro");
   const openFlow = useOpenShellFlow();
   return (
     <div className="space-y-3">
-      {depot && (
-        <p className="flex items-center gap-2 text-body-sm text-muted-foreground">
-          {t("addIntro.about")}
-          <DepotName
-            name={formatDepotLabel(depot)}
-            code={depot.code}
-            className="font-medium text-foreground"
-          />
-        </p>
-      )}
       <h3 className="text-lg font-medium leading-7">{t("addIntro.title")}</h3>
       <p className="text-body">{t("addIntro.body")}</p>
-      <div
-        role="group"
-        aria-label={t("addIntro.examples")}
-        className="grid justify-items-start gap-2"
-      >
-        {EXAMPLES.map((key) => (
-          <Button
-            key={key}
-            type="button"
-            variant="outline"
-            size="sm"
-            // A sentence to finish, not a command: sentence case, wraps rather than clips.
-            className="h-auto max-w-full whitespace-normal py-2.5 text-left text-body font-normal normal-case tracking-normal"
-            onClick={() => onExample(tx(key))}
-          >
-            {tx(key)}
-          </Button>
-        ))}
-      </div>
+      <AddExampleChips attachmentsEnabled={attachmentsEnabled} onExample={onExample} />
       <p className="text-body-sm text-muted-foreground">{disclosure}</p>
       {attachHint}
       <p className="text-body-sm">

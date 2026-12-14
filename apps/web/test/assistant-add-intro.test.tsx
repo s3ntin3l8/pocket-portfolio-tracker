@@ -68,7 +68,10 @@ const client = {
   listPortfolios: vi.fn(
     async (): Promise<
       { id: string; name: string; accountHolderId: string | null; country: string }[]
-    > => [{ id: PORTFOLIO, name: "Main depot", accountHolderId: null, country: "DE" }],
+    > => [
+      { id: PORTFOLIO, name: "Main depot", accountHolderId: null, country: "DE" },
+      { id: PORTFOLIO_2, name: "Savings depot", accountHolderId: null, country: "DE" },
+    ],
   ),
   listAccountHolders: vi.fn(async () => [] as { id: string; name: string }[]),
   listAssistantConversations: vi.fn(async () => ({
@@ -165,6 +168,7 @@ beforeEach(() => {
   status = { available: true, provider: "demo", label: "Demo", local: true };
   client.listPortfolios.mockImplementation(async () => [
     { id: PORTFOLIO, name: "Main depot", accountHolderId: null, country: "DE" },
+    { id: PORTFOLIO_2, name: "Savings depot", accountHolderId: null, country: "DE" },
   ]);
   client.listAccountHolders.mockImplementation(async () => []);
   client.streamAssistantChat.mockClear();
@@ -175,29 +179,133 @@ beforeEach(() => {
 });
 
 const openButton = () => screen.findByRole("button", { name: "Open the assistant" });
-async function openFromAdd() {
+async function openFromAdd(scope: string | null = `p:${PORTFOLIO}`) {
   render(<Shell />);
   await openButton();
-  act(() => captured.current!.open({ prefill: STARTER, scope: `p:${PORTFOLIO}`, intent: "add" }));
+  act(() => captured.current!.open({ ...(scope ? { scope } : {}), intent: "add" }));
   return screen.findByLabelText(A.inputLabel);
 }
 
 describe("the add intro", () => {
-  it("shows Describe a transaction, about the hand-off's depot, instead of the suggestions", async () => {
-    await openFromAdd();
+  it("shows Describe a transaction and the depot chip above the composer, with an empty field", async () => {
+    const input = await openFromAdd();
     expect(await screen.findByText(A.addIntro.title)).toBeInTheDocument();
     expect(screen.queryByText(A.emptyHint)).toBeNull();
-    expect(await screen.findByText("Main depot")).toBeInTheDocument();
-    expect(screen.getByText(A.addIntro.about)).toBeInTheDocument();
+    expect(input).toHaveValue("");
+    expect(await screen.findByRole("button", { name: /^Into: Main depot/ })).toBeInTheDocument();
+    expect(screen.getByText(A.addIntro.into)).toBeInTheDocument();
   });
 
-  it("fills the composer from an example chip after the starter, and never sends", async () => {
+  it("shows Choose a depot on the depot chip when opened without a scope", async () => {
+    await openFromAdd(null);
+    expect(await screen.findByRole("button", { name: "Into: Choose a depot" })).toBeInTheDocument();
+  });
+
+  it("keeps the message field empty across close and reopen with add intent", async () => {
+    render(<Shell />);
+    const toggle = await openButton();
+    act(() => captured.current!.open({ intent: "add", scope: `p:${PORTFOLIO}` }));
+    const input = await screen.findByLabelText(A.inputLabel);
+    expect(input).toHaveValue("");
+    expect(await screen.findByRole("button", { name: /^Into: Main depot/ })).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
+
+    act(() => captured.current!.open({ intent: "add", scope: `p:${PORTFOLIO}` }));
+    expect(await screen.findByLabelText(A.inputLabel)).toHaveValue("");
+    expect(await screen.findByRole("button", { name: /^Into: Main depot/ })).toBeInTheDocument();
+  });
+
+  it("preserves text typed before a second open with add intent", async () => {
+    render(<Shell />);
+    const toggle = await openButton();
+    act(() => captured.current!.open({ intent: "add", scope: `p:${PORTFOLIO}` }));
+    const input = await screen.findByLabelText(A.inputLabel);
+    fireEvent.change(input, { target: { value: "Bought 5 AAPL" } });
+
+    fireEvent.click(toggle);
+    await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
+
+    act(() => captured.current!.open({ intent: "add", scope: `p:${PORTFOLIO}` }));
+    expect(await screen.findByLabelText(A.inputLabel)).toHaveValue("Bought 5 AAPL");
+  });
+
+  it("fills the composer from an example chip and never sends", async () => {
     const input = await openFromAdd();
     const examples = screen.getByRole("group", { name: A.addIntro.examples });
     fireEvent.click(within(examples).getByRole("button", { name: A.addIntro.example.dividend }));
-    expect(input).toHaveValue(`${STARTER}${A.addIntro.example.dividend}`);
+    expect(input).toHaveValue(A.addIntro.example.dividend);
     expect(input).toHaveFocus();
     expect(client.streamAssistantChat).not.toHaveBeenCalled();
+  });
+
+  it("shows the attachment chip when attachments are enabled and opens the file chooser once", async () => {
+    status = {
+      available: true,
+      provider: "demo",
+      label: "Demo",
+      local: true,
+      attachments: { enabled: true, images: "yes", pdf: true, optedIn: true },
+    };
+    const input = await openFromAdd();
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const clickSpy = vi.spyOn(fileInput, "click").mockImplementation(() => {});
+
+    const examples = screen.getByRole("group", { name: A.addIntro.examples });
+    fireEvent.click(within(examples).getByRole("button", { name: A.addIntro.example.attach }));
+    expect(input).toHaveValue(A.addIntro.example.attach);
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(client.streamAssistantChat).not.toHaveBeenCalled();
+
+    // Once a file is attached, clicking the chip again does not re-open the file chooser.
+    const file = new File(["hello"], "statement.pdf", { type: "application/pdf" });
+    fireEvent.change(fileInput, { target: { files: [file] } });
+    await screen.findByText("statement.pdf");
+    fireEvent.click(within(examples).getByRole("button", { name: A.addIntro.example.attach }));
+    expect(clickSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the compact chip row above the depot chip when the chat already has turns", async () => {
+    script = [
+      { type: "message", text: "Hello!" },
+      { type: "done", rounds: 1 },
+    ];
+    render(<Shell />);
+    await openButton();
+    act(() => captured.current!.open("How is my portfolio doing?"));
+    expect(await screen.findByText("Hello!")).toBeInTheDocument();
+
+    act(() => captured.current!.open({ intent: "add", scope: `p:${PORTFOLIO}` }));
+    const examples = await screen.findByRole("group", { name: A.addIntro.examples });
+    expect(examples).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: A.suggestions.overview })).toBeNull();
+    expect(await screen.findByRole("button", { name: /^Into: Main depot/ })).toBeInTheDocument();
+
+    const input = screen.getByLabelText(A.inputLabel);
+    fireEvent.click(within(examples).getByRole("button", { name: A.addIntro.example.buy }));
+    expect(input).toHaveValue(A.addIntro.example.buy);
+    expect(client.streamAssistantChat).toHaveBeenCalledTimes(1);
+  });
+
+  it("updates the next send's scope when the depot chip is changed", async () => {
+    script = [
+      { type: "message", text: "Recorded." },
+      { type: "done", rounds: 1 },
+    ];
+    const input = await openFromAdd();
+    const picker = await screen.findByRole("button", { name: /^Into: Main depot/ });
+    fireEvent.pointerDown(picker, { button: 0, ctrlKey: false });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Savings depot/ }));
+    expect(await screen.findByRole("button", { name: /^Into: Savings depot/ })).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: "Bought 10 VWCE" } });
+    fireEvent.click(screen.getByRole("button", { name: A.send }));
+    await waitFor(() => expect(client.streamAssistantChat).toHaveBeenCalledTimes(1));
+    expect(client.streamAssistantChat).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: `p:${PORTFOLIO_2}` }),
+      expect.anything(),
+    );
   });
 
   it("opens By hand from 'Rather fill in a form?'", async () => {
@@ -223,7 +331,7 @@ describe("the add intro", () => {
     expect(await screen.findByText(A.emptyHint)).toBeInTheDocument();
     expect(screen.queryByText(A.addIntro.title)).toBeNull();
 
-    act(() => captured.current!.open({ prefill: STARTER, scope: `p:${PORTFOLIO}`, intent: "add" }));
+    act(() => captured.current!.open({ scope: `p:${PORTFOLIO}`, intent: "add" }));
     expect(await screen.findByText(A.addIntro.title)).toBeInTheDocument();
     fireEvent.click(toggle); // close
     await waitFor(() => expect(screen.queryByRole("complementary")).toBeNull());
@@ -232,11 +340,16 @@ describe("the add intro", () => {
     expect(screen.queryByText(A.addIntro.title)).toBeNull();
   });
 
-  it("is not shown for a prefill without the add intent", async () => {
+  it("is not shown for a prefill without the add intent, and does not duplicate prefill", async () => {
     render(<Shell />);
     await openButton();
     act(() => captured.current!.open({ prefill: STARTER }));
     expect(await screen.findByText(A.emptyHint)).toBeInTheDocument();
+    const input = screen.getByLabelText(A.inputLabel);
+    expect(input).toHaveValue(STARTER);
+
+    act(() => captured.current!.open({ prefill: STARTER }));
+    expect(input).toHaveValue(STARTER);
   });
 });
 
@@ -603,7 +716,7 @@ describe("a draft card whose import is closed elsewhere", () => {
 });
 
 describe("depot owner next to depot names", () => {
-  it("shows the right owner on the intro and draft card for two same-named depots, as plain text", async () => {
+  it("shows the right owner on the draft card for two same-named depots, as plain text", async () => {
     client.listAccountHolders.mockResolvedValue([
       { id: "h1", name: "<b>Alice</b>" },
       { id: "h2", name: "Bob" },
@@ -625,17 +738,13 @@ describe("depot owner next to depot names", () => {
     ];
 
     const input = await openFromAdd();
-    expect(await screen.findByText("Main depot · <b>Alice</b>")).toBeInTheDocument();
-    expect(screen.queryByText(/Bob/)).toBeNull();
-    expect(document.querySelector("p b")).toBeNull();
-
     fireEvent.change(input, { target: { value: `${STARTER}bought 10 VWCE` } });
     fireEvent.click(screen.getByRole("button", { name: A.send }));
     const card = await screen.findByRole("group", { name: A.draftCard.label });
     expect(await within(card).findByText("Main depot · Bob")).toBeInTheDocument();
   });
 
-  it("omits the owner on both the intro and draft card when there is one account holder", async () => {
+  it("omits the owner on the draft card when there is one account holder", async () => {
     client.listAccountHolders.mockResolvedValue([{ id: "h1", name: "Alice" }]);
     client.listPortfolios.mockResolvedValue([
       { id: PORTFOLIO, name: "Main depot", accountHolderId: "h1", country: "DE" },
@@ -647,9 +756,6 @@ describe("depot owner next to depot names", () => {
     ];
 
     const input = await openFromAdd();
-    expect(await screen.findByText("Main depot")).toBeInTheDocument();
-    expect(screen.queryByText(/Alice/)).toBeNull();
-
     fireEvent.change(input, { target: { value: `${STARTER}bought 10 VWCE` } });
     fireEvent.click(screen.getByRole("button", { name: A.send }));
     const card = await screen.findByRole("group", { name: A.draftCard.label });
@@ -680,10 +786,9 @@ describe("depot owner next to depot names", () => {
 
     render(<Shell locale="id" msgs={idMessages} />);
     await screen.findByRole("button", { name: idMessages.Assistant.open });
-    act(() => captured.current!.open({ prefill: STARTER, scope: `p:${PORTFOLIO}`, intent: "add" }));
+    act(() => captured.current!.open({ scope: `p:${PORTFOLIO}`, intent: "add" }));
     const input = await screen.findByLabelText(idMessages.Assistant.inputLabel);
-    expect(await screen.findByText(idMessages.Assistant.addIntro.about)).toBeInTheDocument();
-    expect(await screen.findByText("Main depot · Alice")).toBeInTheDocument();
+    expect(await screen.findByText(idMessages.Assistant.addIntro.into)).toBeInTheDocument();
 
     fireEvent.change(input, { target: { value: `${STARTER}beli 10 VWCE` } });
     fireEvent.click(screen.getByRole("button", { name: idMessages.Assistant.send }));

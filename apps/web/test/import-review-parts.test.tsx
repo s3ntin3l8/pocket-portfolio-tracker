@@ -161,4 +161,20 @@ describe("PortfolioPicker", () => {
     expect(trigger).toHaveTextContent("Trade Republic · Sample Investor");
     expect(container.querySelectorAll("[data-token]")).toHaveLength(3);
   });
+
+  it("shows placeholder when value is empty and placeholder is provided", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <PortfolioPicker
+          portfolios={portfolios}
+          value=""
+          onChange={vi.fn()}
+          ariaLabel="Into"
+          placeholder="Choose a depot"
+        />
+      </NextIntlClientProvider>,
+    );
+    const trigger = screen.getByRole("button", { name: "Into: Choose a depot" });
+    expect(trigger).toHaveTextContent("Choose a depot");
+  });
 });

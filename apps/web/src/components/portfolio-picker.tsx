@@ -60,6 +60,7 @@ export function PortfolioPicker({
   triggerClassName,
   depotCodes,
   missingSelectionLabel,
+  placeholder,
 }: {
   portfolios: PickablePortfolio[];
   value: string;
@@ -71,14 +72,21 @@ export function PortfolioPicker({
   depotCodes?: Map<string, DepotCodeValue>;
   /** Show this label when a selected id is still missing from the list. */
   missingSelectionLabel?: string;
+  /** Show this label when `value` is empty instead of falling back to the first portfolio. */
+  placeholder?: string;
 }) {
   const locale = useLocale();
   const tDepot = useTranslations("DepotCode");
   const coded = (p: PickablePortfolio) => codedPickerLabel(p, locale, tDepot("noCountry"));
   const listedSelection = portfolios.find((p) => p.id === value);
   const missingLabel = value && !listedSelection ? missingSelectionLabel : undefined;
-  const selected = listedSelection ?? (missingLabel === undefined ? portfolios[0] : undefined);
-  const selectionLabel = selected ? (depotCodes ? coded(selected) : selected.name) : missingLabel;
+  const selected =
+    listedSelection ?? (missingLabel === undefined && !placeholder ? portfolios[0] : undefined);
+  const selectionLabel = selected
+    ? depotCodes
+      ? coded(selected)
+      : selected.name
+    : (missingLabel ?? placeholder);
   const mark = (p: PickablePortfolio, className: string) => {
     const code = depotCodes?.get(p.id);
     return code ? (
@@ -93,7 +101,7 @@ export function PortfolioPicker({
       <DropdownMenuTrigger
         // Include the full coded label or the missing selection message in the accessible name.
         aria-label={
-          ariaLabel && selectionLabel && (depotCodes || missingLabel)
+          ariaLabel && selectionLabel && (depotCodes || missingLabel || (!selected && placeholder))
             ? `${ariaLabel}: ${selectionLabel}`
             : ariaLabel
         }
