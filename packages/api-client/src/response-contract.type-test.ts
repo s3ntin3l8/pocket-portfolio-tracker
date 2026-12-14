@@ -7,6 +7,7 @@
  */
 import type {
   NetWorthResponse,
+  HoldingsIndexResponse,
   PortfolioSummaryResponse,
   PaginatedTransactionsResponse,
   PaginatedNetworthTransactionsResponse,
@@ -18,6 +19,7 @@ import type {
 import type {
   AdminJobRunsResponse,
   FeesReport,
+  HoldingsIndex,
   NetWorth,
   PortfolioSummary,
   TaxYearSummaryEntry,
@@ -29,6 +31,7 @@ type Assignable<From extends To, To> = [From, To];
 
 // Re-assert on the exported shapes so a drift fails `tsc --noEmit`, not just a test run.
 export type _NetWorth = Assignable<NetWorthResponse, NetWorth>;
+export type _HoldingsIndex = Assignable<HoldingsIndexResponse, HoldingsIndex>;
 export type _Summary = Assignable<PortfolioSummaryResponse, PortfolioSummary>;
 export type _Rows = Assignable<PaginatedTransactionsResponse["rows"][number], Transaction>;
 // The client types networth rows as `Transaction`, but that endpoint doesn't send the

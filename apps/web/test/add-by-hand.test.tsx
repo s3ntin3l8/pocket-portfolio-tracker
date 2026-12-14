@@ -28,6 +28,9 @@ vi.mock("@/i18n/navigation", () => ({
 vi.mock("@/lib/api", () => ({ useApiClient: () => api.current }));
 
 import { AddTransaction } from "../src/components/add-transaction";
+import { EditTransaction } from "../src/components/edit-transaction";
+import { EditTransactionSheet } from "../src/components/edit-transaction-sheet";
+import type { TxRow } from "../src/components/transactions-table";
 
 const tb = messages.ByHand;
 const m = messages.Manage.tx;
@@ -221,20 +224,15 @@ describe("instrument search results", () => {
   });
 
   it("lists a match held in another depot under In your depots, naming the depot", async () => {
+    const getNetWorth = vi.fn();
     const client = makeClient({
       searchInstruments: vi.fn(async () => [VWCE]),
       getSummary: vi.fn(async () => ({ displayCurrency: "EUR", holdings: [] })) as never,
-      getNetWorth: vi.fn(async () => ({
-        byPortfolio: [
-          { portfolioId: "p1", name: "Main", holdings: [] },
-          {
-            portfolioId: "p2",
-            name: "Kids",
-            holdings: [{ instrumentId: "i9", quantity: "3" }],
-          },
-        ],
-      })) as never,
-    });
+      getHoldingsIndex: vi.fn(async () => ({
+        byInstrument: { i9: ["p2"] },
+      })),
+      getNetWorth,
+    } as Partial<AddTransactionClient>);
     render(
       wrap(
         <AddTransactionForm
@@ -250,7 +248,6 @@ describe("instrument search results", () => {
     );
     fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "vwce" } });
     const held = await screen.findByRole("group", { name: tb.inYourDepots });
-    // The form's own depot list names it; the net worth's name is the fallback.
     expect(within(held).getByRole("button")).toHaveTextContent(
       /VWCE.*Kids depot.*Xetra · IE00BK5BQT80.*EUR/u,
     );
@@ -259,12 +256,13 @@ describe("instrument search results", () => {
       within(held).getByRole("button", { name: /Kids depot Sample Child Xetra/u }),
     ).toBeVisible();
 
-    // Picking clears the search; the next search asks no second time.
+    // Picking clears the search; the next search asks no second time, and never calls /networth.
     fireEvent.click(within(held).getByRole("button"));
     fireEvent.click(screen.getByRole("button", { name: /Change instrument/u }));
     fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "vw" } });
     await screen.findByRole("group", { name: tb.inYourDepots });
-    expect(client.getNetWorth).toHaveBeenCalledTimes(1);
+    expect(client.getHoldingsIndex).toHaveBeenCalledTimes(1);
+    expect(getNetWorth).not.toHaveBeenCalled();
   });
 
   it("names the current depot first when it and another hold the match", async () => {
@@ -274,14 +272,23 @@ describe("instrument search results", () => {
         displayCurrency: "EUR",
         holdings: [{ instrumentId: "i9", quantity: "1" }],
       })) as never,
-      getNetWorth: vi.fn(async () => ({
-        byPortfolio: [
-          { portfolioId: "p2", name: "Kids", holdings: [{ instrumentId: "i9", quantity: "3" }] },
-          { portfolioId: "p1", name: "Main", holdings: [{ instrumentId: "i9", quantity: "1" }] },
-        ],
-      })) as never,
+      getHoldingsIndex: vi.fn(async () => ({
+        byInstrument: { i9: ["p2", "p1"] },
+      })),
     });
-    render(wrap(<AddTransactionForm client={client} portfolioId="p1" />));
+    render(
+      wrap(
+        <AddTransactionForm
+          client={client}
+          portfolioId="p1"
+          portfolios={[
+            { id: "p1", name: "Main", brokerage: null, accountHolder: null },
+            { id: "p2", name: "Kids", brokerage: null, accountHolder: null },
+          ]}
+          onPortfolioChange={() => {}}
+        />,
+      ),
+    );
     fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "vwce" } });
     const held = await screen.findByRole("group", { name: tb.inYourDepots });
     await waitFor(() =>
@@ -289,15 +296,15 @@ describe("instrument search results", () => {
     );
   });
 
-  it("falls back to the current depot when the net worth fails", async () => {
+  it("falls back to the current depot when the holdings index fails", async () => {
     const client = makeClient({
       getSummary: vi.fn(async () => ({
         displayCurrency: "EUR",
         holdings: [{ instrumentId: "i1", quantity: "2" }],
       })) as never,
-      getNetWorth: vi.fn(async () => {
+      getHoldingsIndex: vi.fn(async () => {
         throw new Error("down");
-      }) as never,
+      }),
     });
     render(wrap(<AddTransactionForm client={client} portfolioId="p1" />));
     fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "bbca" } });
@@ -305,6 +312,156 @@ describe("instrument search results", () => {
     expect(within(held).getByRole("button")).toHaveTextContent(
       new RegExp(`BBCA.*${tb.thisDepot}.*Jakarta`, "u"),
     );
+  });
+
+  it("never labels a foreign depot as This depot when portfolios is omitted", async () => {
+    const client = makeClient({
+      searchInstruments: vi.fn(async () => [VWCE]),
+      getSummary: vi.fn(async () => ({ displayCurrency: "EUR", holdings: [] })) as never,
+      getHoldingsIndex: vi.fn(async () => ({
+        byInstrument: { i9: ["p2"] },
+      })),
+    });
+    render(wrap(<AddTransactionForm client={client} portfolioId="p1" />));
+    fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "vwce" } });
+    const held = await screen.findByRole("group", { name: tb.inYourDepots });
+    expect(within(held).getByRole("button")).not.toHaveTextContent(tb.thisDepot);
+    expect(within(held).getByRole("button")).not.toHaveTextContent(/·\s*Xetra/u);
+  });
+
+  it("EditTransaction forwards portfolios so held rows name foreign depots", async () => {
+    api.current = makeClient({
+      searchInstruments: vi.fn(async () => [VWCE]),
+      getSummary: vi.fn(async () => ({ displayCurrency: "EUR", holdings: [] })) as never,
+      getHoldingsIndex: vi.fn(async () => ({
+        byInstrument: { i9: ["p2"] },
+      })),
+    });
+    render(
+      wrap(
+        <EditTransaction
+          portfolioId="p1"
+          txId="tx-1"
+          portfolios={[
+            { id: "p1", name: "Main", brokerage: null, accountHolder: null },
+            { id: "p2", name: "Kids depot", brokerage: null, accountHolder: null },
+          ]}
+          initial={{
+            type: "buy",
+            instrumentId: "i1",
+            instrument: {
+              symbol: "BBCA",
+              name: "Bank Central Asia",
+              assetClass: "equity",
+              unit: "shares",
+            },
+            quantity: "1",
+            price: "100",
+            fees: "0",
+            tax: "0",
+            fxRate: null,
+            currency: "IDR",
+            executedAt: "2026-02-01T00:00:00.000Z",
+          }}
+        />,
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Change instrument/u }));
+    fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "vwce" } });
+    const held = await screen.findByRole("group", { name: tb.inYourDepots });
+    expect(within(held).getByRole("button")).toHaveTextContent(/VWCE.*Kids depot.*Xetra/u);
+  });
+
+  it("EditTransactionSheet forwards portfolios so held rows name foreign depots", async () => {
+    api.current = makeClient({
+      searchInstruments: vi.fn(async () => [VWCE]),
+      getSummary: vi.fn(async () => ({ displayCurrency: "EUR", holdings: [] })) as never,
+      getHoldingsIndex: vi.fn(async () => ({
+        byInstrument: { i9: ["p2"] },
+      })),
+    });
+    const tx: TxRow = {
+      id: "tx-1",
+      portfolioId: "p1",
+      type: "buy",
+      quantity: "1",
+      price: "100",
+      fees: "0",
+      tax: "0",
+      fxRate: null,
+      currency: "IDR",
+      executedAt: "2026-02-01T00:00:00.000Z",
+      source: "manual",
+      instrumentId: "i1",
+      instrument: {
+        symbol: "BBCA",
+        name: "Bank Central Asia",
+        assetClass: "equity",
+        unit: "shares",
+      },
+    };
+    render(
+      wrap(
+        <EditTransactionSheet
+          tx={tx}
+          open
+          onOpenChange={() => {}}
+          portfolios={[
+            { id: "p1", name: "Main", brokerage: null, accountHolder: null },
+            { id: "p2", name: "Kids depot", brokerage: null, accountHolder: null },
+          ]}
+        />,
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Change instrument/u }));
+    fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "vwce" } });
+    const held = await screen.findByRole("group", { name: tb.inYourDepots });
+    expect(within(held).getByRole("button")).toHaveTextContent(/VWCE.*Kids depot.*Xetra/u);
+  });
+
+  it("names a foreign depot on edit when portfolios is passed", async () => {
+    const client = makeClient({
+      searchInstruments: vi.fn(async () => [VWCE]),
+      getSummary: vi.fn(async () => ({ displayCurrency: "EUR", holdings: [] })) as never,
+      getHoldingsIndex: vi.fn(async () => ({
+        byInstrument: { i9: ["p2"] },
+      })),
+    });
+    render(
+      wrap(
+        <AddTransactionForm
+          client={client}
+          portfolioId="p1"
+          transactionId="tx-1"
+          portfolios={[
+            { id: "p1", name: "Main", brokerage: null, accountHolder: null },
+            { id: "p2", name: "Kids depot", brokerage: null, accountHolder: null },
+          ]}
+          initial={{
+            type: "buy",
+            instrumentId: "i1",
+            instrument: {
+              symbol: "BBCA",
+              name: "Bank Central Asia",
+              assetClass: "equity",
+              unit: "shares",
+            },
+            quantity: "1",
+            price: "100",
+            fees: "0",
+            tax: "0",
+            fxRate: null,
+            currency: "IDR",
+            executedAt: "2026-02-01T00:00:00.000Z",
+          }}
+        />,
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Change instrument/u }));
+    fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "vwce" } });
+    const held = await screen.findByRole("group", { name: tb.inYourDepots });
+    expect(within(held).getByRole("button")).toHaveTextContent(/VWCE.*Kids depot.*Xetra/u);
+    expect(within(held).getByRole("button")).not.toHaveTextContent(tb.thisDepot);
   });
 });
 

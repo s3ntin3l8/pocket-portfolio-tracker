@@ -8,6 +8,8 @@ import { anomalyLabel, cn, type AnomalyTranslator } from "@/lib/utils";
 import { depotCode, type DepotCodePortfolio } from "@/lib/holdings-map/depot-code";
 import type { DepotCode as DepotCodeValue } from "@/lib/holdings-map/depot-code";
 import type { Anomaly } from "@portfolio/api-client";
+import type { DepotOption } from "@/components/add-transaction-form/depot-field";
+import type { PickablePortfolio } from "@/components/portfolio-picker";
 import type { TxRow } from "./types";
 
 /** A tag on a row: an outlined pill (Draft, Archived, Cash-neutral). */
@@ -84,6 +86,22 @@ export function depotCodesById(portfolios: readonly CodedPortfolio[]): Map<strin
   if (coded.length !== portfolios.length) return out;
   for (const p of coded) out.set(p.id, depotCode(p, coded));
   return out;
+}
+
+/** Build `DepotOption[]` with stable depot codes from a portfolio list. */
+export function depotOptionsFor(
+  portfolios: readonly (PickablePortfolio & CodedPortfolio)[],
+): (DepotOption & Pick<CodedPortfolio, "accountHolderId">)[] {
+  const codes = depotCodesById(portfolios);
+  return portfolios.map((p) => ({
+    id: p.id,
+    name: p.name,
+    brokerage: p.brokerage,
+    accountHolder: p.accountHolder,
+    accountHolderId: p.accountHolderId,
+    country: p.country,
+    depotCode: codes.get(p.id),
+  }));
 }
 
 /** A depot named in a row: its code, then its name (DESIGN.md "The Blocks Only Rule"). */

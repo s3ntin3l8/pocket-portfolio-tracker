@@ -9,7 +9,7 @@ export interface FormContext {
   /** The display currency (`/portfolios/:id/summary`); null until loaded or without a client. */
   displayCurrency: string | null;
   /** The depots that hold each instrument (the search's "In your depots" group): every depot
-   *  once the net worth has answered, until then (or without it) only the current one. */
+   *  once the holdings index has answered, until then (or without it) only the current one. */
   heldIn: HeldIn;
   /** What the depot holds of the picked instrument; null when unknown, "0" when none. */
   held: string | null;
@@ -44,7 +44,7 @@ export function useFormContext({
   date: string;
   /** Only look the rate up once there is an amount to convert. */
   wantFx: boolean;
-  /** Look up what every depot holds (one `/networth` call) once a search starts. */
+  /** Look up what every depot holds (one `/holdings/index` call) once a search starts. */
   wantHeld?: boolean;
 }): FormContext {
   const [summary, setSummary] = useState<{
@@ -59,35 +59,34 @@ export function useFormContext({
   } | null>(null);
   const [fx, setFx] = useState<{ key: string; rate: string | null } | null>(null);
   const [allHeld, setAllHeld] = useState<Map<string, HoldingDepot[]> | null>(null);
-  const getNetWorth = client.getNetWorth;
+  const getHoldingsIndex = client.getHoldingsIndex;
   // Asked once per form, on the first search: picking a result or adding another clears the
   // query, and that must neither drop an answer in flight nor ask again.
   const [askHeld, setAskHeld] = useState(false);
-  if (wantHeld && getNetWorth && !askHeld) setAskHeld(true);
+  if (wantHeld && getHoldingsIndex && !askHeld) setAskHeld(true);
 
   // Every depot's holdings: the search lists a match held in any depot.
   useEffect(() => {
-    if (!askHeld || !getNetWorth) return;
+    if (!askHeld || !getHoldingsIndex) return;
     let live = true;
-    getNetWorth()
-      .then((nw) => {
+    getHoldingsIndex()
+      .then((res) => {
         if (!live) return;
         const map = new Map<string, HoldingDepot[]>();
-        for (const p of nw.byPortfolio ?? [])
-          for (const h of p.holdings)
-            if (Number(h.quantity) !== 0) {
-              const depots = map.get(h.instrumentId) ?? [];
-              if (!depots.some((d) => d.id === p.portfolioId))
-                depots.push({ id: p.portfolioId, name: p.name });
-              map.set(h.instrumentId, depots);
-            }
+        for (const [instrumentId, portfolioIds] of Object.entries(res.byInstrument)) {
+          if (portfolioIds.length === 0) continue;
+          map.set(
+            instrumentId,
+            portfolioIds.map((id) => ({ id })),
+          );
+        }
         setAllHeld(map);
       })
       .catch(() => {});
     return () => {
       live = false;
     };
-  }, [getNetWorth, askHeld]);
+  }, [getHoldingsIndex, askHeld]);
 
   useEffect(() => {
     if (!client.getSummary || !portfolioId) return;
@@ -193,8 +192,8 @@ const EMPTY: HeldIn = new Map();
 
 /**
  * The depots holding each instrument. The current depot's own summary decides for the current
- * depot (it loads first and is the one being added to); the net worth adds every other depot.
- * A depot's name comes from the net worth; the form names depots from its own list first.
+ * depot (it loads first and is the one being added to); the holdings index adds every other
+ * depot. The form names depots from its own `portfolios` list.
  */
 export function heldInFor(
   all: ReadonlyMap<string, readonly HoldingDepot[]> | null,
@@ -203,13 +202,10 @@ export function heldInFor(
 ): HeldIn {
   if (!all && !own) return EMPTY;
   const map = new Map<string, HoldingDepot[]>();
-  let ownName = "";
   for (const [id, depots] of all ?? []) {
-    for (const d of depots) if (d.id === portfolioId) ownName = d.name;
     const others = own ? depots.filter((d) => d.id !== portfolioId) : depots;
     if (others.length) map.set(id, [...others]);
   }
-  for (const id of own?.keys() ?? [])
-    map.set(id, [{ id: portfolioId, name: ownName }, ...(map.get(id) ?? [])]);
+  for (const id of own?.keys() ?? []) map.set(id, [{ id: portfolioId }, ...(map.get(id) ?? [])]);
   return map;
 }

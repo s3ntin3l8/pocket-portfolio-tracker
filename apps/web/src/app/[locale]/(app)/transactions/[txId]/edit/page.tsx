@@ -5,6 +5,7 @@ import { Wallet } from "lucide-react";
 import { EditTransaction } from "@/components/edit-transaction";
 import { PageHeader } from "@/components/page-header";
 import { loadTransactionsAcrossPortfolios } from "@/lib/server-api";
+import { listPortfoliosCached } from "@/lib/server-api/_shared";
 
 export default async function EditTransactionPage({
   params,
@@ -17,7 +18,10 @@ export default async function EditTransactionPage({
   const te = await getTranslations("Empty");
 
   // Resolve across all portfolios so an aggregate-view row edits regardless of scope.
-  const result = await loadTransactionsAcrossPortfolios(txId);
+  const [result, portfolios] = await Promise.all([
+    loadTransactionsAcrossPortfolios(txId),
+    listPortfoliosCached().catch(() => []),
+  ]);
 
   const header = (title: string, subtitle: string) => (
     <PageHeader
@@ -51,6 +55,7 @@ export default async function EditTransactionPage({
       {header(t("tx.editTitle"), t("tx.subtitle"))}
       <EditTransaction
         portfolioId={tx.portfolioId}
+        portfolios={portfolios}
         txId={tx.id}
         initial={{
           type: tx.type,

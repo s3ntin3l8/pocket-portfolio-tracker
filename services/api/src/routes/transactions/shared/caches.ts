@@ -37,3 +37,7 @@ export const networthTransactionsCache = createStore<{
   total: number;
   summary?: { totalInvested: string; totalProceeds: string; totalIncome: string };
 }>();
+export const holdingsIndexCache = createStore<{
+  byInstrument: Record<string, string[]>;
+  portfolioCount: number;
+}>();

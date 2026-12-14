@@ -129,6 +129,13 @@ describe("validateResponses", () => {
     expect(err.body).toMatch(/netWorth/);
   });
 
+  it("validates /holdings/index", async () => {
+    const index = { byInstrument: { i1: ["p1", "p2"] } };
+    await expect(clientFor(index, true).getHoldingsIndex()).resolves.toBe(index);
+    const err = await rejection(clientFor({ byInstrument: { i1: "p1" } }, true).getHoldingsIndex());
+    expect(err.body).toMatch(/invalid_response: \/holdings\/index — byInstrument/);
+  });
+
   it("validates the portfolio summary", async () => {
     await expect(clientFor(valuation, true).getSummary("p1")).resolves.toBeTruthy();
     const err = await rejection(clientFor({ ...valuation, holdings: "x" }, true).getSummary("p1"));

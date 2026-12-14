@@ -47,6 +47,7 @@ export function ResultRow({
   isin,
   depots,
   depotOptions,
+  portfolioId,
   thisDepot,
   onPick,
 }: {
@@ -54,6 +55,7 @@ export function ResultRow({
   isin?: string | null;
   depots?: readonly HoldingDepot[];
   depotOptions?: readonly DepotOption[];
+  portfolioId?: string;
   thisDepot?: string;
   onPick: () => void;
 }) {
@@ -80,7 +82,12 @@ export function ResultRow({
           <span className="flex min-w-0 items-center gap-3 text-xs leading-5 text-muted-foreground">
             <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
               {depots && depots.length > 0 && (
-                <Depots depots={depots} options={depotOptions} thisDepot={thisDepot} />
+                <Depots
+                  depots={depots}
+                  options={depotOptions}
+                  portfolioId={portfolioId}
+                  thisDepot={thisDepot}
+                />
               )}{" "}
               {/* A provider may not name the exchange: no label then, and no dot after it. */}
               {item.market && (
@@ -105,10 +112,12 @@ export function ResultRow({
 function Depots({
   depots,
   options,
+  portfolioId,
   thisDepot,
 }: {
   depots: readonly HoldingDepot[];
   options?: readonly DepotOption[];
+  portfolioId?: string;
   thisDepot?: string;
 }) {
   const [first, ...rest] = depots.map((d) => {
@@ -116,10 +125,11 @@ function Depots({
     return {
       id: d.id,
       option,
-      name: option?.name || d.name || thisDepot || "",
+      name: option?.name || (d.id === portfolioId ? thisDepot : undefined) || "",
       holder: option?.accountHolder,
     };
   });
+  if (!first.name) return null;
   const marks = rest.length <= MAX_MARKS && rest.every((d) => d.option?.depotCode);
   const long = first.name.length > NAME_CH;
   const mark = (option: DepotOption) => (
@@ -138,12 +148,15 @@ function Depots({
       </span>{" "}
       {/* Whose depot: the mark shows it, a screen reader hears it. */}
       {first.holder && <span className="sr-only">{first.holder}</span>}{" "}
-      {rest.map((d) => (
-        <Fragment key={d.id}>
-          {marks && d.option && mark(d.option)}
-          <span className="sr-only">{[d.name, d.holder].filter(Boolean).join(" ")}</span>{" "}
-        </Fragment>
-      ))}
+      {rest.map((d) => {
+        const srText = [d.name, d.holder].filter(Boolean).join(" ");
+        return (
+          <Fragment key={d.id}>
+            {marks && d.option && mark(d.option)}
+            {srText && <span className="sr-only">{srText}</span>}{" "}
+          </Fragment>
+        );
+      })}
       {!marks && rest.length > 0 && (
         <span aria-hidden className="shrink-0">
           +{rest.length}

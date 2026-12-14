@@ -34,7 +34,7 @@ import { DesktopTable } from "./transactions-table/desktop";
 import { selectAllState } from "@/lib/select-all-state";
 import { MobileView } from "./transactions-table/mobile";
 import { ActivitySummary, activitySummaryModel } from "./transactions-table/summary";
-import { depotCodesById, type CodedPortfolio } from "./transactions-table/row-parts";
+import { depotOptionsFor, type CodedPortfolio } from "./transactions-table/row-parts";
 import { LoadMoreSection } from "./transactions-table/load-more";
 import {
   useAnomalyMap,
@@ -269,7 +269,11 @@ export function TransactionsTable({
     [activeBannerMode, allBanner, incomeBanner, tradeBanner, tBanner],
   );
 
-  const depotCodes = useMemo(() => depotCodesById(portfolios), [portfolios]);
+  const depotOptions = useMemo(() => depotOptionsFor(portfolios), [portfolios]);
+  const depotCodes = useMemo(
+    () => new Map(depotOptions.flatMap((d) => (d.depotCode ? [[d.id, d.depotCode] as const] : []))),
+    [depotOptions],
+  );
 
   const yearOptions = useMemo(
     () =>
@@ -610,6 +614,7 @@ export function TransactionsTable({
 
       <EditTransactionSheet
         tx={editTx}
+        portfolios={depotOptions}
         open={!!editTx}
         onOpenChange={(o) => {
           if (!o) setEditTx(null);

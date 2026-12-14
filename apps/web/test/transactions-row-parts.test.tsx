@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
-import { depotCodesById, DepotName, TxFlags } from "../src/components/transactions-table/row-parts";
+import {
+  depotCodesById,
+  DepotName,
+  depotOptionsFor,
+  TxFlags,
+} from "../src/components/transactions-table/row-parts";
 import { groupRowsByMonth } from "../src/components/transactions-table/mobile";
 import { depotCode } from "../src/lib/holdings-map/depot-code";
 import type { TxRow } from "../src/components/transactions-table";
@@ -26,6 +31,32 @@ describe("depotCodesById", () => {
   it("is empty when the list lacks the code fields (an embed with pickable portfolios)", () => {
     expect(depotCodesById([{ id: "p1" }, { id: "p2" }]).size).toBe(0);
     expect(depotCodesById([...FULL, { id: "p9" }]).size).toBe(0);
+  });
+});
+
+describe("depotOptionsFor", () => {
+  it("preserves all portfolio option fields and attaches a depotCode", () => {
+    const input = [
+      {
+        id: "p1",
+        name: "Main",
+        brokerage: null,
+        accountHolder: "Alex",
+        accountHolderId: "h1",
+        country: "DE",
+      },
+    ];
+    const [option] = depotOptionsFor(input);
+    expect(option).toEqual({
+      id: "p1",
+      name: "Main",
+      brokerage: null,
+      accountHolder: "Alex",
+      accountHolderId: "h1",
+      country: "DE",
+      depotCode: depotCode(input[0]!, input),
+    });
+    expect(option!.depotCode).toBeDefined();
   });
 });
 

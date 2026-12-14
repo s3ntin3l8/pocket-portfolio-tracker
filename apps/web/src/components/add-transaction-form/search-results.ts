@@ -1,9 +1,8 @@
 import type { Instrument, InstrumentSearchResult } from "@portfolio/api-client";
 
-/** A depot that holds an instrument, as the search's "In your depots" group names it. */
+/** A depot that holds an instrument, as the search's "In your depots" group identifies it. */
 export interface HoldingDepot {
   id: string;
-  name: string;
 }
 
 /** Which depots hold each saved instrument (quantity ≠ 0), keyed by instrument id. */

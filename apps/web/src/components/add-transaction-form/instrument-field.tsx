@@ -155,6 +155,7 @@ export function InstrumentField({
         isin={row.instrument.isin}
         depots={row.kind === "held" ? row.depots : undefined}
         depotOptions={depots}
+        portfolioId={portfolioId}
         thisDepot={tx("thisDepot")}
         onPick={() => onSelectSaved(row.instrument)}
       />
