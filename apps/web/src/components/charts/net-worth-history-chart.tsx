@@ -105,8 +105,8 @@ export function NetWorthHistoryChart({
   // (and never on a failed one), so the hero emission is gated on the two agreeing.
   const [dataFor, setDataFor] = useState<ChartRange>(initialRange ?? "1y");
 
-  // If the server re-renders with a different range/series (e.g. a non-scope URL change),
-  // adopt it. Skipped on mount; chip picks never change `initialRange` (shallow write).
+  // If the server re-renders with a different range/series (e.g. a non-scope URL change or
+  // refresh), adopt it. Skipped on mount and whenever `initialRange` is unchanged (`seededRange` guard).
   const seededRange = useRef(initialRange);
   useEffect(() => {
     if (seededRange.current === initialRange) return;

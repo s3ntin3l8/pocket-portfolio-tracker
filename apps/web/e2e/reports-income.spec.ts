@@ -140,7 +140,11 @@ test("the timeline's grouping is URL state", async ({ page }) => {
   await dateRadio.dispatchEvent("click");
   await expect(dateRadio).toHaveAttribute("aria-checked", "true");
   await expect(page).not.toHaveURL(/group=/);
+  const markerId = await page.evaluate(
+    () => (window.history.state as { backToCloseMarkerId?: string } | null)?.backToCloseMarkerId,
+  );
+  expect(markerId).toBeTruthy();
   await page.goBack();
   await expect(palette).toBeHidden();
-  await expect(page).toHaveURL(/\/en\/income/);
+  await expect(page).toHaveURL(/\/en\/income\?group=instrument$/);
 });
