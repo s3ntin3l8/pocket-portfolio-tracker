@@ -162,8 +162,9 @@ test.describe("assistant panel", () => {
 
     const input = page.getByLabel("Message to the assistant");
     await expect(input).toBeVisible();
-    await expect(input).toHaveValue(/^Record this in .+: $/);
+    await expect(input).toHaveValue("");
     await expect(input).toBeFocused();
+    await expect(page.getByRole("button", { name: "Into: Choose a depot" })).toBeVisible();
     // Nothing was sent: the add intro is showing, not the question suggestions.
     await expect(page.getByRole("heading", { name: "Describe a transaction" })).toBeVisible();
     await expect(page.getByText("Ask a question about your portfolio")).toHaveCount(0);
@@ -181,10 +182,14 @@ test.describe("assistant panel", () => {
     };
     const before = new Set(await importIds());
 
+    // Pick a depot in the Into chip so the proposal writes a ledger draft directly.
+    await page.getByRole("button", { name: "Into: Choose a depot" }).click();
+    await page.getByRole("menuitem").first().click();
+
     // The chip only fills the composer; Send is the user's.
     await page.getByRole("button", { name: "Bought 10 VWCE at €128.44 today" }).click();
     const input = page.getByLabel("Message to the assistant");
-    await expect(input).toHaveValue(/^Record this in .+: Bought 10 VWCE at €128\.44 today$/);
+    await expect(input).toHaveValue("Bought 10 VWCE at €128.44 today");
     await page.getByRole("button", { name: "Send" }).click();
 
     const card = page.getByRole("group", { name: "Draft" });
@@ -287,7 +292,8 @@ test.describe("assistant panel", () => {
       await link.click();
       await expect(page.getByLabel("Message to the assistant")).toBeVisible({ timeout: 1000 });
     }).toPass({ timeout: 20_000 });
-    await expect(page.getByLabel("Message to the assistant")).toHaveValue(/^Record this in .+: $/);
+    await expect(page.getByLabel("Message to the assistant")).toHaveValue("");
+    await expect(page.getByRole("button", { name: /^Into: (?!Choose a depot).+/ })).toBeVisible();
     await expect(dialog).toBeHidden();
   });
 });

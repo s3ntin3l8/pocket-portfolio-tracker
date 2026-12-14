@@ -3744,15 +3744,15 @@
     "collapse": "Narrow the assistant",
     "close": "Close the assistant",
     "handOff": "Describe it to the assistant",
-    "handOffPrefill": "Record this in {portfolio}: ",
-    "handOffPrefillAttach": "Record this in {portfolio} — paste the text or attach a statement: ",
     "handOffDesc": "Paste a broker email or details; you review the draft it creates.",
     "addIntro": {
-      "about": "About",
+      "into": "Into",
+      "chooseDepot": "Choose a depot",
       "title": "Describe a transaction",
       "body": "Paste a broker email or describe the trade; you review the draft before anything is added.",
       "examples": "Examples",
       "example": {
+        "attach": "Import the transactions from these screenshots or statement",
         "buy": "Bought 10 VWCE at €128.44 today",
         "dividend": "MSFT dividend, $4.23 after tax",
         "sell": "Sold 2 MSFT at $412.30, $1 fee"

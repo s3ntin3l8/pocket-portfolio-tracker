@@ -1,7 +1,10 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AccountHolder, Portfolio } from "@portfolio/api-client";
-import { formatDepotLabel, useDepotDirectory } from "@/components/assistant/use-depot-directory";
+import {
+  formatDepotLabel,
+  useDepotDirectoryData,
+} from "@/components/assistant/use-depot-directory";
 
 const MAIN: Portfolio = {
   id: "p1",
@@ -39,16 +42,19 @@ function holder(id: string, name: string): AccountHolder {
   };
 }
 
-describe("useDepotDirectory", () => {
+describe("useDepotDirectoryData", () => {
   it("resolves the name of an unknown depot named by a draft", async () => {
     const listPortfolios = vi
       .fn<() => Promise<Portfolio[]>>()
       .mockResolvedValueOnce([MAIN])
       .mockResolvedValueOnce([MAIN, NEW_DEPOT]);
     const client = { listPortfolios };
-    const { result, rerender } = renderHook(({ ids }) => useDepotDirectory(client, ids), {
-      initialProps: { ids: [MAIN.id] },
-    });
+    const { result, rerender } = renderHook(
+      ({ ids }) => useDepotDirectoryData(client, ids).depots,
+      {
+        initialProps: { ids: [MAIN.id] },
+      },
+    );
 
     await waitFor(() => expect(result.current?.get(MAIN.id)?.name).toBe(MAIN.name));
     rerender({ ids: [MAIN.id, NEW_DEPOT.id] });
@@ -62,9 +68,12 @@ describe("useDepotDirectory", () => {
       .mockResolvedValueOnce([MAIN])
       .mockRejectedValueOnce(new Error("offline"));
     const client = { listPortfolios };
-    const { result, rerender } = renderHook(({ ids }) => useDepotDirectory(client, ids), {
-      initialProps: { ids: [MAIN.id] },
-    });
+    const { result, rerender } = renderHook(
+      ({ ids }) => useDepotDirectoryData(client, ids).depots,
+      {
+        initialProps: { ids: [MAIN.id] },
+      },
+    );
 
     await waitFor(() => expect(result.current?.has(MAIN.id)).toBe(true));
     await act(async () => rerender({ ids: [NEW_DEPOT.id] }));
@@ -84,7 +93,9 @@ describe("useDepotDirectory", () => {
       listPortfolios: vi.fn(async () => [p1, p2]),
       listAccountHolders: vi.fn(async () => [h1, h2]),
     };
-    const { result: multiResult } = renderHook(() => useDepotDirectory(multi, [p1.id, p2.id]));
+    const { result: multiResult } = renderHook(
+      () => useDepotDirectoryData(multi, [p1.id, p2.id]).depots,
+    );
     await waitFor(() => expect(multiResult.current?.get(p1.id)?.owner).toBe("Alice"));
     expect(formatDepotLabel(multiResult.current!.get(p1.id)!)).toBe("Main depot · Alice");
     expect(formatDepotLabel(multiResult.current!.get(p2.id)!)).toBe("Main depot · Bob");
@@ -93,7 +104,9 @@ describe("useDepotDirectory", () => {
       listPortfolios: vi.fn(async () => [p1]),
       listAccountHolders: vi.fn(async () => [h1]),
     };
-    const { result: singleResult } = renderHook(() => useDepotDirectory(single, [p1.id]));
+    const { result: singleResult } = renderHook(
+      () => useDepotDirectoryData(single, [p1.id]).depots,
+    );
     await waitFor(() => expect(singleResult.current?.get(p1.id)?.name).toBe("Main depot"));
     expect(singleResult.current?.get(p1.id)?.owner).toBeUndefined();
     expect(formatDepotLabel(singleResult.current!.get(p1.id)!)).toBe("Main depot");
@@ -108,7 +121,7 @@ describe("useDepotDirectory", () => {
         throw new Error("unavailable");
       }),
     };
-    const { result } = renderHook(() => useDepotDirectory(client, [p1.id, p2.id]));
+    const { result } = renderHook(() => useDepotDirectoryData(client, [p1.id, p2.id]).depots);
     await waitFor(() => expect(result.current?.get(p1.id)?.owner).toBe("Alice"));
     expect(result.current?.get(p2.id)?.owner).toBe("Bob");
   });
@@ -126,7 +139,7 @@ describe("useDepotDirectory", () => {
       listPortfolios: vi.fn(async () => [p1, p2]),
       listAccountHolders: vi.fn(() => holdersPromise),
     };
-    const { result } = renderHook(() => useDepotDirectory(client, [p1.id, p2.id]));
+    const { result } = renderHook(() => useDepotDirectoryData(client, [p1.id, p2.id]).depots);
 
     await waitFor(() => expect(result.current?.get(p1.id)?.name).toBe("Main depot"));
     expect(result.current?.get(p1.id)?.owner).toBeUndefined();
@@ -134,5 +147,31 @@ describe("useDepotDirectory", () => {
     await act(async () => resolveHolders([h1, h2]));
     await waitFor(() => expect(result.current?.get(p1.id)?.owner).toBe("Alice"));
     expect(result.current?.get(p2.id)?.owner).toBe("Bob");
+  });
+
+  it("retries a failed eager read when eager is toggled off and back on", async () => {
+    const listPortfolios = vi
+      .fn<() => Promise<Portfolio[]>>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce([MAIN]);
+    const client = { listPortfolios };
+    const { result, rerender } = renderHook(
+      ({ eager }) => useDepotDirectoryData(client, [], eager),
+      { initialProps: { eager: true } },
+    );
+
+    await waitFor(() => expect(listPortfolios).toHaveBeenCalledTimes(1));
+    expect(result.current.portfolios).toEqual([]);
+
+    // Staying eager does not retry in a loop.
+    await act(async () => rerender({ eager: true }));
+    expect(listPortfolios).toHaveBeenCalledTimes(1);
+
+    // Closing and reopening retries and caches the loaded directory.
+    await act(async () => rerender({ eager: false }));
+    await act(async () => rerender({ eager: true }));
+    await waitFor(() => expect(result.current.portfolios).toHaveLength(1));
+    expect(result.current.portfolios[0]?.name).toBe(MAIN.name);
+    expect(listPortfolios).toHaveBeenCalledTimes(2);
   });
 });

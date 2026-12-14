@@ -24,8 +24,11 @@ import { syncUrlParams } from "@/lib/url-state";
 import { suppressNextHistoryBack } from "@/lib/back-to-close-stack";
 import { useOpenShellAdd, useRegisterShellAdd, useRegisterShellFlow } from "@/components/shell-add";
 import {
+  pickAssistantPortfolioId,
   pickDefaultPortfolioId,
   effectiveScopeValue,
+  readSelectedScope,
+  resolveScope,
   SCOPE_PARAM,
 } from "@/lib/portfolio-selection";
 import type { ImportTargetPortfolio } from "@/components/import-flow/types";
@@ -90,7 +93,6 @@ function AddTrigger() {
 function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfolios: boolean }) {
   const tm = useTranslations("Manage");
   const t = useTranslations("AddFlow");
-  const ta = useTranslations("Assistant");
   const assistant = useAssistant();
   const api = useApiClient();
   const searchParams = useSearchParams();
@@ -343,19 +345,14 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [harvestInstrumentParam, entryParam]);
 
-  /** Close everything and open the assistant's dock, composer prefilled, not sent. */
-  function handOffToAssistant(portfolio: { id: string; name: string }) {
+  /** Close everything and open the assistant's dock in add mode, leaving the composer untouched. */
+  function handOffToAssistant(portfolio?: { id: string; name?: string }) {
     handingOff.current = true;
     close();
     // After the close has committed, so the assistant (not this dialog) ends up focused.
     requestAnimationFrame(() =>
       assistant.open({
-        // With attachments on, the starter also invites a statement or screenshot.
-        prefill: ta(
-          assistant.status?.attachments?.enabled ? "handOffPrefillAttach" : "handOffPrefill",
-          { portfolio: portfolio.name },
-        ),
-        scope: `p:${portfolio.id}`,
+        ...(portfolio ? { scope: `p:${portfolio.id}` } : {}),
         // The dock opens on "Describe a transaction" rather than the general suggestions.
         intent: "add",
       }),
@@ -372,8 +369,13 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
   async function describeToAssistant() {
     const list = await loadPortfoliosFromMenu();
     if (list === null || !menuVisible.current) return;
-    const target = list.find((p) => p.id === currentDefaultPortfolioId()) ?? list[0];
-    if (target) handOffToAssistant(target);
+    const scope = resolveScope({
+      param: new URLSearchParams(window.location.search).get(SCOPE_PARAM),
+      cookie: readSelectedScope(document.cookie),
+    });
+    const targetId = pickAssistantPortfolioId(fetchedRef.current, scope);
+    const target = targetId ? list.find((p) => p.id === targetId) : undefined;
+    handOffToAssistant(target);
   }
 
   /** A menu row chose a flow: the phone sheet turns into the overlay (one dialog, one history

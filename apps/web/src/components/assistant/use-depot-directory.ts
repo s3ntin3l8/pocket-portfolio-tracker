@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { AccountHolder, ApiClient, Portfolio } from "@portfolio/api-client";
+import type { PickablePortfolio } from "@/components/portfolio-picker";
 import { depotCodesById } from "@/components/transactions-table/row-parts";
 import type { DepotCode } from "@/lib/holdings-map/depot-code";
 
@@ -38,47 +39,88 @@ function withOwners(
   );
 }
 
+export interface DepotDirectoryData {
+  depots: Map<string, DepotLabel> | null;
+  portfolios: PickablePortfolio[];
+  codes: Map<string, DepotCode>;
+}
+
+const EMPTY_CODES = new Map<string, DepotCode>();
+const EMPTY_PORTFOLIOS: PickablePortfolio[] = [];
+
 /**
- * The caller's depots by id, loaded when the intro or a draft first names a depot.
- * An id missing from that directory can trigger one refresh, even if it stays missing.
+ * The caller's depots (labels, codes, and picker list), loaded when the add intent or a draft
+ * first needs them. An id missing from that directory can trigger one refresh, even if it stays
+ * missing.
  */
-export function useDepotDirectory(
+export function useDepotDirectoryData(
   client: Pick<ApiClient, "listPortfolios"> & Partial<Pick<ApiClient, "listAccountHolders">>,
   depotIds: readonly string[],
-): Map<string, DepotLabel> | null {
-  // Keep the completion of the initial read distinct from its result, even on failure.
-  const [directory, setDirectory] = useState<{ depots: Map<string, DepotLabel> | null }>();
+  eager = false,
+): DepotDirectoryData {
+  const [directory, setDirectory] = useState<DepotDirectoryData>();
   const requestedIds = useRef(new Set<string>());
+  const eagerFailed = useRef(false);
+  const prevEager = useRef(eager);
   const loading = useRef(false);
   useEffect(() => {
-    if (loading.current || depotIds.length === 0) return;
+    if (eager && !prevEager.current) {
+      eagerFailed.current = false;
+      if (!directory) requestedIds.current.clear();
+    }
+    prevEager.current = eager;
+
+    if (loading.current || (!eager && depotIds.length === 0)) return;
     const missing = depotIds.filter(
       (id) => !directory?.depots?.has(id) && !requestedIds.current.has(id),
     );
     if (directory) {
       if (missing.length === 0) return;
-      for (const id of missing) requestedIds.current.add(id);
+    } else if (missing.length === 0 && (!eager || eagerFailed.current)) {
+      return;
     }
+    for (const id of missing) requestedIds.current.add(id);
     loading.current = true;
     void (async () => {
-      let depots = directory?.depots ?? null;
       try {
         const holdersPromise =
           client.listAccountHolders?.().catch(() => null) ?? Promise.resolve(null);
         const list = await client.listPortfolios();
         const codes = depotCodesById(list);
+        const portfolios: PickablePortfolio[] = list.map((p) => ({
+          id: p.id,
+          name: p.name,
+          brokerage: p.brokerage,
+          accountHolder: p.accountHolder,
+          country: p.country,
+        }));
+        eagerFailed.current = false;
+        loading.current = false;
         // Publish names and codes immediately so a slow holders read does not block the depot line.
-        depots = new Map(list.map((p) => [p.id, { name: p.name, code: codes.get(p.id) }]));
-        setDirectory({ depots });
+        setDirectory({
+          depots: new Map(list.map((p) => [p.id, { name: p.name, code: codes.get(p.id) }])),
+          portfolios,
+          codes,
+        });
 
         const holders = await holdersPromise;
-        depots = withOwners(list, codes, holders);
+        setDirectory({
+          depots: withOwners(list, codes, holders),
+          portfolios,
+          codes,
+        });
       } catch {
-        // Keep the labels already loaded.
+        // Keep a failed initial read out of `directory` so reopening the add intent can retry.
+        if (eager) eagerFailed.current = true;
+        loading.current = false;
       }
-      loading.current = false;
-      setDirectory({ depots });
     })();
-  }, [client, depotIds, directory]);
-  return directory?.depots ?? null;
+  }, [client, depotIds, directory, eager]);
+  return (
+    directory ?? {
+      depots: null,
+      portfolios: EMPTY_PORTFOLIOS,
+      codes: EMPTY_CODES,
+    }
+  );
 }

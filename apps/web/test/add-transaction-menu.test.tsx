@@ -680,13 +680,12 @@ describe("Describe to the assistant", () => {
     expect(screen.queryByRole("menuitem", { name: new RegExp(T.menu.assistant) })).toBeNull();
   });
 
-  it("D opens the dock with an unsent, depot-scoped prefill", async () => {
+  it("D opens the dock with add intent and depot scope when user has one depot, without prefill", async () => {
     renderShell();
     fireEvent.click(plus());
     fireEvent.keyDown(screen.getByRole("menu"), { key: "d" });
     await waitFor(() => expect(assistantMock.open).toHaveBeenCalledTimes(1));
     expect(assistantMock.open).toHaveBeenCalledWith({
-      prefill: "Record this in Main depot: ",
       scope: "p:p1",
       intent: "add",
     });
@@ -694,14 +693,13 @@ describe("Describe to the assistant", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("invites a statement when attachments are on", async () => {
+  it("does not prefill even when attachments are on", async () => {
     assistantMock.status = { attachments: { enabled: true } };
     renderShell();
     fireEvent.click(plus());
     fireEvent.click(screen.getByRole("menuitem", { name: new RegExp(T.menu.assistant) }));
     await waitFor(() =>
       expect(assistantMock.open).toHaveBeenCalledWith({
-        prefill: "Record this in Main depot — paste the text or attach a statement: ",
         scope: "p:p1",
         intent: "add",
       }),
@@ -718,11 +716,52 @@ describe("Describe to the assistant", () => {
     fireEvent.keyDown(screen.getByRole("menu"), { key: "d" });
     await waitFor(() =>
       expect(assistantMock.open).toHaveBeenCalledWith({
-        prefill: "Record this in New depot: ",
         scope: "p:p2",
         intent: "add",
       }),
     );
+  });
+
+  it("opens without scope when scope is 'all' with multiple depots, and pins a portfolio scope", async () => {
+    const second = { ...MAIN, id: "p2", name: "Second depot" };
+    listPortfolios.mockResolvedValue([MAIN, second]);
+    window.history.replaceState(null, "", "/en/holdings?scope=all");
+    renderShell();
+    fireEvent.click(plus());
+    await act(async () => {});
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "d" });
+    await waitFor(() => expect(assistantMock.open).toHaveBeenCalledWith({ intent: "add" }));
+
+    assistantMock.open.mockClear();
+    window.history.replaceState(null, "", "/en/holdings?scope=p:p2");
+    fireEvent.click(plus());
+    await act(async () => {});
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "d" });
+    await waitFor(() =>
+      expect(assistantMock.open).toHaveBeenCalledWith({ scope: "p:p2", intent: "add" }),
+    );
+  });
+
+  it("pins a holder scope with one depot, and omits scope when the holder has several", async () => {
+    const p1 = { ...MAIN, id: "p1", accountHolderId: "h1" };
+    const p2 = { ...MAIN, id: "p2", name: "Second", accountHolderId: "h2" };
+    const p3 = { ...MAIN, id: "p3", name: "Third", accountHolderId: "h1" };
+    listPortfolios.mockResolvedValue([p1, p2, p3]);
+    window.history.replaceState(null, "", "/en/holdings?scope=h:h2");
+    renderShell();
+    fireEvent.click(plus());
+    await act(async () => {});
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "d" });
+    await waitFor(() =>
+      expect(assistantMock.open).toHaveBeenCalledWith({ scope: "p:p2", intent: "add" }),
+    );
+
+    assistantMock.open.mockClear();
+    window.history.replaceState(null, "", "/en/holdings?scope=h:h1");
+    fireEvent.click(plus());
+    await act(async () => {});
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "d" });
+    await waitFor(() => expect(assistantMock.open).toHaveBeenCalledWith({ intent: "add" }));
   });
 
   it("drops the hand-off if the Add menu is dismissed during its refresh", async () => {

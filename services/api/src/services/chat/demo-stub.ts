@@ -10,10 +10,11 @@ import type { ChatMessage, ChatProvider, ChatRequest, ChatResult } from "./types
  *  - OVERVIEW_QUESTION: a progress note, one real `get_net_worth` call, then a fixed answer.
  *  - HOLD_QUESTION: a progress note, then it waits until the client aborts, so a scene can capture
  *    the panel mid-answer. It never answers.
- *  - a message ending in DRAFT_EXAMPLE (the add intro's first example chip, after the hand-off's
- *    "Record this in <depot>: " starter): `list_portfolios`, then `propose_transactions` for that
- *    depot with one fixed buy, then DRAFT_ANSWER. It writes a real draft import (the same one
- *    every time: an identical proposal is deduplicated), so the chat shows the draft card.
+ *  - a message ending in DRAFT_EXAMPLE (the add intro's first example chip, optionally after a
+ *    "Record this in <depot>: " starter): `list_portfolios`, then `propose_transactions` for the
+ *    depot named by that starter or the context pin (`contextPortfolioId`) with one fixed buy,
+ *    then DRAFT_ANSWER. It writes a real draft import (the same one every time: an identical
+ *    proposal is deduplicated), so the chat shows the draft card.
  *  - LONG_DRAFT_QUESTION: `propose_transactions` with three fixed buys whose names are over 30
  *    characters (no ticker/ISIN, so the compact list renders the name), then LONG_DRAFT_ANSWER.
  *  - anything else: a fixed short answer.
@@ -90,9 +91,9 @@ export const STUB_ANSWER =
   "This is a demo answer: nothing here comes from a model.";
 
 /**
- * The depot the hand-off's starter names: "Record this in <depot>: …", or with attachments on
- * "Record this in <depot> — paste the text or attach a statement: …". A depot name may itself
- * contain " — ", so only that exact suffix is stripped.
+ * Legacy starter prefix when a message still begins with `"Record this in <depot>: …"` or
+ * `"Record this in <depot> — paste the text or attach a statement: …"`. A depot name may itself
+ * contain `" — "`, so only that exact suffix is stripped.
  */
 function starterDepot(question: string): string | null {
   return (
@@ -110,6 +111,14 @@ function portfolioIdByName(content: string, name: string | null): string | undef
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The portfolio id in the request context ("- The user is currently viewing: portfolio <id>."),
+ * when the conversation is pinned to one depot via the assistant's depot chip.
+ */
+function contextPortfolioId(context: string | undefined): string | undefined {
+  return /currently viewing: portfolio ([^\s.]+)/.exec(context ?? "")?.[1];
 }
 
 function lastUserText(messages: ChatMessage[]): string {
@@ -149,9 +158,11 @@ export function createDemoChatProvider({
     const question = lastUserText(req.messages);
     if (last?.role === "tool") {
       const result = last.results[0];
-      // The draft script's second step: propose the fixed buy for the depot the starter named.
+      // The draft script's second step: propose the fixed buy for the depot the starter or context named.
       if (result?.name === "list_portfolios" && question.endsWith(DRAFT_EXAMPLE)) {
-        const portfolioId = portfolioIdByName(result.content, starterDepot(question));
+        const portfolioId =
+          portfolioIdByName(result.content, starterDepot(question)) ??
+          contextPortfolioId(req.context);
         return {
           text: "",
           toolCalls: [

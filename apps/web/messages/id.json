@@ -3744,15 +3744,15 @@
     "collapse": "Persempit asisten",
     "close": "Tutup asisten",
     "handOff": "Jelaskan ke asisten",
-    "handOffPrefill": "Catat ini di {portfolio}: ",
-    "handOffPrefillAttach": "Catat ini di {portfolio} — tempel teksnya atau lampirkan laporan: ",
     "handOffDesc": "Tempel email broker atau rinciannya; Anda meninjau draf yang dibuatnya.",
     "addIntro": {
-      "about": "Tentang",
+      "into": "Ke",
+      "chooseDepot": "Pilih depot",
       "title": "Jelaskan transaksi",
       "body": "Tempel email broker atau jelaskan transaksinya; Anda meninjau drafnya sebelum ada yang ditambahkan.",
       "examples": "Contoh",
       "example": {
+        "attach": "Impor transaksi dari tangkapan layar atau laporan ini",
         "buy": "Beli 10 VWCE di €128,44 hari ini",
         "dividend": "Dividen MSFT, $4,23 setelah pajak",
         "sell": "Jual 2 MSFT di $412,30, biaya $1"

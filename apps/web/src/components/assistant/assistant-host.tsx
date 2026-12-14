@@ -11,7 +11,7 @@ import { currentScope } from "@/lib/assistant-chat";
 import { useAssistantChat } from "@/lib/use-assistant-chat";
 import { useComposerAttachments } from "@/lib/use-composer-attachments";
 import { useMediaQuery } from "@/lib/use-media-query";
-import { useDepotDirectory } from "@/components/assistant/use-depot-directory";
+import { useDepotDirectoryData } from "@/components/assistant/use-depot-directory";
 
 export interface AssistantSeed {
   id: number;
@@ -84,6 +84,9 @@ export default function AssistantHost({
   const [wide, setWide] = useState(readWide);
   // Kept here (not in the panel) so turning saving on survives a resize between dock and dialog.
   const [savingEnabled, setSavingEnabled] = useState(false);
+  // The add intent ("Describe a transaction") belongs to the opening that asked for it, or null
+  // for every other opening.
+  const [intro, setIntro] = useState<{ portfolioId: string | null } | null>(null);
   const docked = useMediaQuery("(min-width: 768px)") && slot !== null;
 
   // A seeded question waits for a running answer to finish rather than being dropped; it is
@@ -95,12 +98,9 @@ export default function AssistantHost({
     // Whatever opened the panel states the scope: a question from elsewhere (the gain explainer)
     // must not inherit a hand-off's portfolio pin.
     scopeOverride.current = seed.scope ?? null;
+    setIntro(null);
     if (send(seed.text)) handledSeed.current = seed.id;
   }, [seed, send, streaming]);
-
-  // The add intro ("Describe a transaction") belongs to the opening that asked for it: the text
-  // its example chips build on, or null for every other opening.
-  const [intro, setIntro] = useState<{ starter: string; portfolioId: string | null } | null>(null);
 
   // The pin lasts as long as the panel is open, however it was closed (×, Esc, the top-bar button).
   // So does the add intro: the next plain open shows the general suggestions again.
@@ -118,28 +118,38 @@ export default function AssistantHost({
     if (!seed?.prefill || seed.id === handledPrefill.current) return;
     handledPrefill.current = seed.id;
     scopeOverride.current = seed.scope ?? null;
-    // An unsent draft is kept: the starter goes in front of it rather than replacing it.
     const prefill = seed.prefill;
     setIntro(
       seed.intent === "add"
-        ? {
-            starter: prefill,
-            portfolioId: seed.scope?.startsWith("p:") ? seed.scope.slice(2) : null,
-          }
+        ? { portfolioId: seed.scope?.startsWith("p:") ? seed.scope.slice(2) : null }
         : null,
     );
-    setDraft((current) => (current.trim() ? `${prefill}${current}` : prefill));
+    setDraft((current) => {
+      if (!current.trim()) return prefill;
+      return current.startsWith(prefill) ? current : `${prefill}${current}`;
+    });
     setShowHistory(false);
     inputRef.current?.focus();
   }, [seed]);
 
-  // A scope with nothing to send or prefill still pins the conversation.
-  const handledScopeOnly = useRef(0);
+  // An add-intent or scope-only open (without text or prefill) sets the pin and intro, leaving
+  // whatever the user had in the composer untouched.
+  const handledOpen = useRef(0);
   useEffect(() => {
-    if (!seed || seed.text || seed.prefill || !seed.scope) return;
-    if (seed.id === handledScopeOnly.current) return;
-    handledScopeOnly.current = seed.id;
-    scopeOverride.current = seed.scope;
+    if (!seed || seed.text || seed.prefill || (!seed.scope && !seed.intent)) return;
+    if (seed.id === handledOpen.current) return;
+    handledOpen.current = seed.id;
+    scopeOverride.current = seed.scope ?? null;
+    setIntro(
+      seed.intent === "add"
+        ? { portfolioId: seed.scope?.startsWith("p:") ? seed.scope.slice(2) : null }
+        : null,
+    );
+    if (seed.intent === "add") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sync history view with open seed
+      setShowHistory(false);
+      inputRef.current?.focus();
+    }
   }, [seed]);
 
   const enableHistory = useCallback(async () => {
@@ -182,7 +192,20 @@ export default function AssistantHost({
       ) ?? [],
   );
   if (intro?.portfolioId) depotIds.push(intro.portfolioId);
-  const depots = useDepotDirectory(client, depotIds);
+  const { depots, portfolios, codes } = useDepotDirectoryData(client, depotIds, intro !== null);
+
+  useEffect(() => {
+    if (!intro?.portfolioId || portfolios.length === 0) return;
+    if (portfolios.some((p) => p.id === intro.portfolioId)) return;
+    scopeOverride.current = null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- drop a stale pin once the depot list confirms it no longer exists
+    setIntro((prev) => (prev ? { ...prev, portfolioId: null } : prev));
+  }, [intro?.portfolioId, portfolios]);
+
+  const selectDepot = useCallback((portfolioId: string) => {
+    scopeOverride.current = `p:${portfolioId}`;
+    setIntro((prev) => (prev ? { ...prev, portfolioId } : { portfolioId }));
+  }, []);
 
   const state: AssistantPanelState = {
     chat: {
@@ -207,6 +230,9 @@ export default function AssistantHost({
     attachments,
     intro,
     depots,
+    portfolios,
+    depotCodes: codes,
+    onSelectDepot: selectDepot,
     docked,
     close: () => close(false),
   };

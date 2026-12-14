@@ -59,6 +59,26 @@ export function pickDefaultPortfolioId(
   return portfolios[0]?.id ?? "";
 }
 
+/**
+ * Which depot a hand-off to the assistant should pin: a portfolio scope pins that depot; a
+ * holder scope with exactly one depot pins it; a user with one depot pins it. Otherwise
+ * nothing is pinned (`null`), so the assistant asks the user to choose.
+ */
+export function pickAssistantPortfolioId(
+  portfolios: { id: string; accountHolderId?: string | null }[],
+  scope: ScopeSelection,
+): string | null {
+  if (scope.kind === "portfolio") {
+    const match = portfolios.find((p) => p.id === scope.portfolioId);
+    if (match) return match.id;
+  } else if (scope.kind === "holder") {
+    const matches = portfolios.filter((p) => p.accountHolderId === scope.holderId);
+    if (matches.length === 1) return matches[0]!.id;
+    return null;
+  }
+  return portfolios.length === 1 ? portfolios[0]!.id : null;
+}
+
 // ── URL scope (`?scope=`) ───────────────────────────────────────────────────────────
 // The URL is the source of truth for which scope a page shows; the `pf` cookie above is
 // only the default for scope-less URLs (and is still written by the switcher).
