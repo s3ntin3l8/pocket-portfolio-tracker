@@ -65,8 +65,9 @@ function summaryConditions(conditions: SQL[]): SQL[] {
  * The rows are always imported; the portfolio's `cashCounted` toggle decides whether they
  * are *counted* (net worth, cash balance, contributions) and whether they are *shown* here.
  * For an invest-only (cash-outside) portfolio the transaction list is the securities ledger,
- * so these rows are filtered out of the query — the data is still in the database, and every
- * derivation reads it from there directly (routes/transactions/shared/helpers.ts), never
+ * so confirmed/archived cash rows are filtered out of the query (draft rows stay visible so
+ * they can be confirmed or discarded in Activity) — the data is still in the database, and
+ * every derivation reads it from there directly (routes/transactions/shared/helpers.ts), never
  * through this route.
  *
  * Only the broker-reported cash movements are hidden. A hand-authored `adjustment` (the

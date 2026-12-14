@@ -329,6 +329,38 @@ describe("transaction list — the cash boundary", () => {
     expect(nwDrafts.statusCode).toBe(200);
     expect(nwDrafts.json().total).toBe(2);
     expect(nwDrafts.json().draftCount).toBe(2);
+    expect(new Set(nwDrafts.json().rows.map((r: { id: string }) => r.id))).toEqual(
+      new Set([draftDeposit!.id, draftWithdrawal!.id]),
+    );
+
+    // Both CSV exports share hideCashRows and include the draft cash rows with status=draft.
+    const nwExport = await app.inject({
+      method: "GET",
+      url: "/networth/transactions/export",
+      headers: auth(t),
+    });
+    expect(nwExport.statusCode).toBe(200);
+    const nwExportLines = nwExport.body.trimEnd().split("\r\n");
+    expect(nwExportLines).toHaveLength(4);
+    expect(nwExportLines.some((l) => l.includes(",deposit,") && l.endsWith(",draft"))).toBe(true);
+    expect(nwExportLines.some((l) => l.includes(",withdrawal,") && l.endsWith(",draft"))).toBe(
+      true,
+    );
+
+    const pfDraftsExport = await app.inject({
+      method: "GET",
+      url: `/portfolios/${pid}/transactions/export?status=draft`,
+      headers: auth(t),
+    });
+    expect(pfDraftsExport.statusCode).toBe(200);
+    const pfDraftsExportLines = pfDraftsExport.body.trimEnd().split("\r\n");
+    expect(pfDraftsExportLines).toHaveLength(3);
+    expect(pfDraftsExportLines.some((l) => l.includes(",deposit,") && l.endsWith(",draft"))).toBe(
+      true,
+    );
+    expect(
+      pfDraftsExportLines.some((l) => l.includes(",withdrawal,") && l.endsWith(",draft")),
+    ).toBe(true);
 
     // Confirming via resolve-drafts hides them again in both lists and leaves summary unchanged.
     const resolve = await app.inject({
