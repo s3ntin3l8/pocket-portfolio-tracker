@@ -202,13 +202,11 @@ export function heldInFor(
 ): HeldIn {
   if (!all && !own) return EMPTY;
   const map = new Map<string, HoldingDepot[]>();
-  let ownName = "";
   for (const [id, depots] of all ?? []) {
-    for (const d of depots) if (d.id === portfolioId) ownName = d.name;
     const others = own ? depots.filter((d) => d.id !== portfolioId) : depots;
     if (others.length) map.set(id, [...others]);
   }
   for (const id of own?.keys() ?? [])
-    map.set(id, [{ id: portfolioId, name: ownName }, ...(map.get(id) ?? [])]);
+    map.set(id, [{ id: portfolioId, name: "" }, ...(map.get(id) ?? [])]);
   return map;
 }

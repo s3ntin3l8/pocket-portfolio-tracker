@@ -310,6 +310,65 @@ describe("instrument search results", () => {
       new RegExp(`BBCA.*${tb.thisDepot}.*Jakarta`, "u"),
     );
   });
+
+  it("never labels a foreign depot as This depot when portfolios is omitted", async () => {
+    const client = makeClient({
+      searchInstruments: vi.fn(async () => [VWCE]),
+      getSummary: vi.fn(async () => ({ displayCurrency: "EUR", holdings: [] })) as never,
+      getHoldingsIndex: vi.fn(async () => ({
+        byInstrument: { i9: ["p2"] },
+      })),
+    });
+    render(wrap(<AddTransactionForm client={client} portfolioId="p1" />));
+    fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "vwce" } });
+    const held = await screen.findByRole("group", { name: tb.inYourDepots });
+    expect(within(held).getByRole("button")).not.toHaveTextContent(tb.thisDepot);
+  });
+
+  it("names a foreign depot on edit when portfolios is passed", async () => {
+    const client = makeClient({
+      searchInstruments: vi.fn(async () => [VWCE]),
+      getSummary: vi.fn(async () => ({ displayCurrency: "EUR", holdings: [] })) as never,
+      getHoldingsIndex: vi.fn(async () => ({
+        byInstrument: { i9: ["p2"] },
+      })),
+    });
+    render(
+      wrap(
+        <AddTransactionForm
+          client={client}
+          portfolioId="p1"
+          transactionId="tx-1"
+          portfolios={[
+            { id: "p1", name: "Main", brokerage: null, accountHolder: null },
+            { id: "p2", name: "Kids depot", brokerage: null, accountHolder: null },
+          ]}
+          initial={{
+            type: "buy",
+            instrumentId: "i1",
+            instrument: {
+              symbol: "BBCA",
+              name: "Bank Central Asia",
+              assetClass: "equity",
+              unit: "shares",
+            },
+            quantity: "1",
+            price: "100",
+            fees: "0",
+            tax: "0",
+            fxRate: null,
+            currency: "IDR",
+            executedAt: "2026-02-01T00:00:00.000Z",
+          }}
+        />,
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Change instrument/u }));
+    fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "vwce" } });
+    const held = await screen.findByRole("group", { name: tb.inYourDepots });
+    expect(within(held).getByRole("button")).toHaveTextContent(/VWCE.*Kids depot.*Xetra/u);
+    expect(within(held).getByRole("button")).not.toHaveTextContent(tb.thisDepot);
+  });
 });
 
 describe("the form's context", () => {

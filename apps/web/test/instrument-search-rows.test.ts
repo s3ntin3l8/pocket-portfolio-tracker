@@ -148,7 +148,7 @@ describe("heldInFor", () => {
     const map = heldInFor(all, new Map([["i3", "1"]]), "p1");
     expect(map.get("i1")).toEqual([{ id: "p2", name: "Second" }]);
     expect(map.has("i2")).toBe(false);
-    expect(map.get("i3")).toEqual([{ id: "p1", name: "Current" }]);
+    expect(map.get("i3")).toEqual([{ id: "p1", name: "" }]);
   });
 
   it("takes every depot from the net worth when there is no summary", () => {

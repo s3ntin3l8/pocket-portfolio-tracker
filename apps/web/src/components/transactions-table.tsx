@@ -18,6 +18,7 @@ import { useTableSort } from "@/lib/table-sort";
 import { useLongPressSelect } from "@/lib/use-long-press-select";
 import { toast } from "sonner";
 import { TransactionDetailSheet } from "@/components/transaction-detail-sheet";
+import type { DepotOption } from "@/components/add-transaction-form";
 import { EditTransactionSheet } from "@/components/edit-transaction-sheet";
 import type { Anomaly } from "@portfolio/api-client";
 import type { PickablePortfolio } from "@/components/portfolio-picker";
@@ -270,6 +271,18 @@ export function TransactionsTable({
   );
 
   const depotCodes = useMemo(() => depotCodesById(portfolios), [portfolios]);
+  const depotOptions = useMemo<DepotOption[]>(
+    () =>
+      portfolios.map((p) => ({
+        id: p.id,
+        name: p.name,
+        brokerage: p.brokerage,
+        accountHolder: p.accountHolder,
+        country: p.country,
+        depotCode: depotCodes.get(p.id),
+      })),
+    [portfolios, depotCodes],
+  );
 
   const yearOptions = useMemo(
     () =>
@@ -610,6 +623,7 @@ export function TransactionsTable({
 
       <EditTransactionSheet
         tx={editTx}
+        portfolios={depotOptions}
         open={!!editTx}
         onOpenChange={(o) => {
           if (!o) setEditTx(null);

@@ -1,6 +1,13 @@
 "use client";
 
-import { AddTransactionForm, type AddTransactionInitial } from "@/components/add-transaction-form";
+import { useMemo } from "react";
+import {
+  AddTransactionForm,
+  type AddTransactionInitial,
+  type DepotOption,
+} from "@/components/add-transaction-form";
+import type { PickablePortfolio } from "@/components/portfolio-picker";
+import { depotCodesById, type CodedPortfolio } from "@/components/transactions-table/row-parts";
 import { useApiClient } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
 
@@ -12,19 +19,34 @@ import { useRouter } from "@/i18n/navigation";
  */
 export function EditTransaction({
   portfolioId,
+  portfolios,
   txId,
   initial,
 }: {
   portfolioId: string;
+  portfolios?: (PickablePortfolio & CodedPortfolio)[];
   txId: string;
   initial: AddTransactionInitial;
 }) {
   const api = useApiClient();
   const router = useRouter();
+  const depotOptions = useMemo<DepotOption[] | undefined>(() => {
+    if (!portfolios) return undefined;
+    const codes = depotCodesById(portfolios);
+    return portfolios.map((p) => ({
+      id: p.id,
+      name: p.name,
+      brokerage: p.brokerage,
+      accountHolder: p.accountHolder,
+      country: p.country,
+      depotCode: codes.get(p.id),
+    }));
+  }, [portfolios]);
   return (
     <AddTransactionForm
       client={api}
       portfolioId={portfolioId}
+      portfolios={depotOptions}
       transactionId={txId}
       initial={initial}
       onSuccess={() => {

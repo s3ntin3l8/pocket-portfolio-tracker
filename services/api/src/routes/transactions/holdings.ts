@@ -1,8 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { Decimal } from "decimal.js";
-import { and, asc, eq, inArray, isNull, or } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import {
-  corporateActions,
   dismissedAnomalies,
   ibkrConnections,
   portfolios,
@@ -16,11 +15,11 @@ import { loadYtdInputs, ytdChangeFor } from "../../services/ytd-change.js";
 import { needsSectorEnrichment, needsNameEnrichment } from "../../services/instrument-metadata.js";
 import { isReadOnlyPat } from "../../plugins/auth.js";
 import { enqueueInstrumentMetadata } from "../../services/scheduler.js";
+import { withDerivationCache } from "../../lib/derivation-cache.js";
 import {
   computeHoldings,
   detectAnomalies,
   allocationBreakdown,
-  type CorporateAction,
   type CoreTransaction,
   type ReconciliationGap,
 } from "@portfolio/core";
@@ -29,6 +28,7 @@ import type { PortfolioParams } from "./shared.js";
 import { markDismissed } from "../../services/anomaly-dismissal.js";
 import {
   corporateActionsFor,
+  holdingsIndexCache,
   loadValuation,
   loadDrift,
   computePortfolioAnomalies,
@@ -39,82 +39,74 @@ import {
 
 export function registerHoldingsRoutes(app: FastifyInstance) {
   app.get("/holdings/index", { preHandler: [app.authenticate] }, async (request) => {
-    const pfs = await app.db
-      .select({ id: portfolios.id })
-      .from(portfolios)
-      .where(eq(portfolios.userId, request.userId))
-      .orderBy(asc(portfolios.name), asc(portfolios.id));
-
-    const byInstrument: Record<string, string[]> = {};
-    if (pfs.length === 0) {
-      request.timingName = "GET /holdings/index";
-      request.timingMeta = { portfolioCount: 0, instrumentCount: 0 };
-      return { byInstrument };
-    }
-
-    const portfolioIds = pfs.map((p) => p.id);
-    const txRows = await app.db
-      .select()
-      .from(transactions)
-      .where(inArray(transactions.portfolioId, portfolioIds));
-
-    if (txRows.length === 0) {
-      request.timingName = "GET /holdings/index";
-      request.timingMeta = { portfolioCount: pfs.length, instrumentCount: 0 };
-      return { byInstrument };
-    }
-
-    const instrumentIds = [
-      ...new Set(txRows.map((r) => r.instrumentId).filter((x): x is string => x !== null)),
-    ];
-    const caRows =
-      instrumentIds.length === 0
-        ? []
-        : await app.db
-            .select()
-            .from(corporateActions)
-            .where(
-              and(
-                inArray(corporateActions.instrumentId, instrumentIds),
-                or(
-                  isNull(corporateActions.portfolioId),
-                  inArray(corporateActions.portfolioId, portfolioIds),
-                ),
-              ),
-            );
-
-    const allCas: CorporateAction[] = caRows.map((r) => ({
-      instrumentId: r.instrumentId,
-      type: r.type,
-      ratio: r.ratio,
-      exDate: new Date(r.exDate),
-      portfolioId: r.portfolioId,
-      targetInstrumentId: r.targetInstrumentId ?? undefined,
-      ratioTo: r.ratioTo ?? undefined,
-      taxableMarketValue: r.taxableMarketValue ?? undefined,
-    }));
-
-    const txByPortfolio = new Map<string, typeof txRows>();
-    for (const r of txRows) {
-      const list = txByPortfolio.get(r.portfolioId) ?? [];
-      list.push(r);
-      txByPortfolio.set(r.portfolioId, list);
-    }
-
-    for (const p of pfs) {
-      const rows = txByPortfolio.get(p.id);
-      if (!rows || rows.length === 0) continue;
-      const coreTxns = toCoreTxns(rows);
-      const pCas = allCas.filter((ca) => ca.portfolioId == null || ca.portfolioId === p.id);
-      for (const h of computeHoldings(coreTxns, pCas)) {
-        if (new Decimal(h.quantity).isZero()) continue;
-        (byInstrument[h.instrumentId] ??= []).push(p.id);
-      }
-    }
-
     request.timingName = "GET /holdings/index";
+    const { byInstrument, portfolioCount } = await withDerivationCache(
+      holdingsIndexCache,
+      request.userId,
+      async () => {
+        const pfs = await app.db
+          .select({ id: portfolios.id })
+          .from(portfolios)
+          .where(eq(portfolios.userId, request.userId))
+          .orderBy(asc(portfolios.name), asc(portfolios.id));
+
+        const byInstrument: Record<string, string[]> = {};
+        if (pfs.length === 0) return { byInstrument, portfolioCount: 0 };
+
+        const portfolioIds = pfs.map((p) => p.id);
+        const txRows = await app.db
+          .select({
+            id: transactions.id,
+            portfolioId: transactions.portfolioId,
+            instrumentId: transactions.instrumentId,
+            type: transactions.type,
+            quantity: transactions.quantity,
+            price: transactions.price,
+            fees: transactions.fees,
+            currency: transactions.currency,
+            executedAt: transactions.executedAt,
+            loanId: transactions.loanId,
+            installmentN: transactions.installmentN,
+            kind: transactions.kind,
+            tax: transactions.tax,
+            idReinvested: transactions.idReinvested,
+            savingsPlanId: transactions.savingsPlanId,
+            status: transactions.status,
+            source: transactions.source,
+            vorabBase: transactions.vorabBase,
+          })
+          .from(transactions)
+          .where(inArray(transactions.portfolioId, portfolioIds));
+
+        if (txRows.length === 0) return { byInstrument, portfolioCount: pfs.length };
+
+        const instrumentIds = txRows.map((r) => r.instrumentId);
+        const allCas = await corporateActionsFor(app, instrumentIds);
+
+        const txByPortfolio = new Map<string, typeof txRows>();
+        for (const r of txRows) {
+          const list = txByPortfolio.get(r.portfolioId) ?? [];
+          list.push(r);
+          txByPortfolio.set(r.portfolioId, list);
+        }
+
+        for (const p of pfs) {
+          const rows = txByPortfolio.get(p.id);
+          if (!rows || rows.length === 0) continue;
+          const coreTxns = toCoreTxns(rows);
+          const pCas = allCas.filter((ca) => ca.portfolioId == null || ca.portfolioId === p.id);
+          for (const h of computeHoldings(coreTxns, pCas)) {
+            if (new Decimal(h.quantity).isZero()) continue;
+            (byInstrument[h.instrumentId] ??= []).push(p.id);
+          }
+        }
+
+        return { byInstrument, portfolioCount: pfs.length };
+      },
+    );
+
     request.timingMeta = {
-      portfolioCount: pfs.length,
+      portfolioCount,
       instrumentCount: Object.keys(byInstrument).length,
     };
     return { byInstrument };

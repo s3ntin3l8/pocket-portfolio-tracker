@@ -3,8 +3,29 @@ import { feeParts, type CoreTransaction, type FeeKind } from "@portfolio/core";
 
 type TxRow = typeof transactions.$inferSelect;
 
+export type CoreTxRow = Pick<
+  TxRow,
+  | "id"
+  | "instrumentId"
+  | "type"
+  | "quantity"
+  | "price"
+  | "fees"
+  | "currency"
+  | "executedAt"
+  | "loanId"
+  | "installmentN"
+  | "kind"
+  | "tax"
+  | "idReinvested"
+  | "savingsPlanId"
+  | "status"
+  | "source"
+  | "vorabBase"
+>;
+
 /** Map a DB transaction row to the engine's {@link CoreTransaction} shape. */
-export function txRowToCore(r: TxRow): CoreTransaction {
+export function txRowToCore(r: CoreTxRow): CoreTransaction {
   return {
     id: r.id,
     instrumentId: r.instrumentId,
@@ -54,7 +75,10 @@ export function rowFeeKinds(
  * confirms it (→ "normal"). `includeArchived` only re-includes archived rows, and is used
  * by the raw transactions list (the UI shows + un-archives them).
  */
-export function toCoreTxns(rows: TxRow[], opts?: { includeArchived?: boolean }): CoreTransaction[] {
+export function toCoreTxns(
+  rows: CoreTxRow[],
+  opts?: { includeArchived?: boolean },
+): CoreTransaction[] {
   const src = rows.filter(
     (r) => r.status !== "draft" && (opts?.includeArchived || r.status !== "archived"),
   );
