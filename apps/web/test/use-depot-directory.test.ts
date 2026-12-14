@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { Portfolio } from "@portfolio/api-client";
-import { useDepotDirectory } from "@/components/assistant/use-depot-directory";
+import type { AccountHolder, Portfolio } from "@portfolio/api-client";
+import { formatDepotLabel, useDepotDirectory } from "@/components/assistant/use-depot-directory";
 
 const MAIN: Portfolio = {
   id: "p1",
@@ -23,6 +23,21 @@ const MAIN: Portfolio = {
   cryptoTaxVenue: null,
 };
 const NEW_DEPOT = { ...MAIN, id: "p2", name: "New depot" };
+
+function holder(id: string, name: string): AccountHolder {
+  return {
+    id,
+    userId: "user",
+    name,
+    type: "other",
+    birthYear: null,
+    taxAllowanceAnnual: null,
+    capitalGainsTaxRate: null,
+    churchTax: null,
+    taxResidence: null,
+    createdAt: "2026-01-01T00:00:00Z",
+  };
+}
 
 describe("useDepotDirectory", () => {
   it("resolves the name of an unknown depot named by a draft", async () => {
@@ -57,5 +72,67 @@ describe("useDepotDirectory", () => {
     expect(result.current?.has(NEW_DEPOT.id)).toBe(false);
     expect(result.current?.get(MAIN.id)?.name).toBe(MAIN.name);
     expect(listPortfolios).toHaveBeenCalledTimes(2);
+  });
+
+  it("includes owner names when there are multiple account holders and omits them for one holder", async () => {
+    const h1 = holder("h1", "Alice");
+    const h2 = holder("h2", "Bob");
+    const p1: Portfolio = { ...MAIN, id: "p1", accountHolderId: h1.id, accountHolder: h1.name };
+    const p2: Portfolio = { ...MAIN, id: "p2", accountHolderId: h2.id, accountHolder: h2.name };
+
+    const multi = {
+      listPortfolios: vi.fn(async () => [p1, p2]),
+      listAccountHolders: vi.fn(async () => [h1, h2]),
+    };
+    const { result: multiResult } = renderHook(() => useDepotDirectory(multi, [p1.id, p2.id]));
+    await waitFor(() => expect(multiResult.current?.get(p1.id)?.owner).toBe("Alice"));
+    expect(formatDepotLabel(multiResult.current!.get(p1.id)!)).toBe("Main depot · Alice");
+    expect(formatDepotLabel(multiResult.current!.get(p2.id)!)).toBe("Main depot · Bob");
+
+    const single = {
+      listPortfolios: vi.fn(async () => [p1]),
+      listAccountHolders: vi.fn(async () => [h1]),
+    };
+    const { result: singleResult } = renderHook(() => useDepotDirectory(single, [p1.id]));
+    await waitFor(() => expect(singleResult.current?.get(p1.id)?.name).toBe("Main depot"));
+    expect(singleResult.current?.get(p1.id)?.owner).toBeUndefined();
+    expect(formatDepotLabel(singleResult.current!.get(p1.id)!)).toBe("Main depot");
+  });
+
+  it("falls back to distinct portfolio holders when listAccountHolders fails", async () => {
+    const p1: Portfolio = { ...MAIN, id: "p1", accountHolderId: "h1", accountHolder: "Alice" };
+    const p2: Portfolio = { ...MAIN, id: "p2", accountHolderId: "h2", accountHolder: "Bob" };
+    const client = {
+      listPortfolios: vi.fn(async () => [p1, p2]),
+      listAccountHolders: vi.fn(async () => {
+        throw new Error("unavailable");
+      }),
+    };
+    const { result } = renderHook(() => useDepotDirectory(client, [p1.id, p2.id]));
+    await waitFor(() => expect(result.current?.get(p1.id)?.owner).toBe("Alice"));
+    expect(result.current?.get(p2.id)?.owner).toBe("Bob");
+  });
+
+  it("publishes depot names before a slow listAccountHolders resolves", async () => {
+    const h1 = holder("h1", "Alice");
+    const h2 = holder("h2", "Bob");
+    const p1: Portfolio = { ...MAIN, id: "p1", accountHolderId: h1.id, accountHolder: h1.name };
+    const p2: Portfolio = { ...MAIN, id: "p2", accountHolderId: h2.id, accountHolder: h2.name };
+    let resolveHolders!: (value: AccountHolder[]) => void;
+    const holdersPromise = new Promise<AccountHolder[]>((resolve) => {
+      resolveHolders = resolve;
+    });
+    const client = {
+      listPortfolios: vi.fn(async () => [p1, p2]),
+      listAccountHolders: vi.fn(() => holdersPromise),
+    };
+    const { result } = renderHook(() => useDepotDirectory(client, [p1.id, p2.id]));
+
+    await waitFor(() => expect(result.current?.get(p1.id)?.name).toBe("Main depot"));
+    expect(result.current?.get(p1.id)?.owner).toBeUndefined();
+
+    await act(async () => resolveHolders([h1, h2]));
+    await waitFor(() => expect(result.current?.get(p1.id)?.owner).toBe("Alice"));
+    expect(result.current?.get(p2.id)?.owner).toBe("Bob");
   });
 });

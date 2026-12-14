@@ -10,6 +10,7 @@ import type {
 } from "@portfolio/api-client";
 import { ApiError } from "@portfolio/api-client";
 import messages from "../messages/en.json";
+import idMessages from "../messages/id.json";
 import { announceImportChanged } from "@/lib/import-events";
 import { DraftReviewClient } from "@/components/draft-review-client";
 import type { ImportDraft } from "@/components/import-flow/types";
@@ -23,6 +24,7 @@ import { ShellAddProvider, useRegisterShellFlow } from "@/components/shell-add";
 
 const A = messages.Assistant;
 const PORTFOLIO = "22222222-2222-2222-2222-222222222222";
+const PORTFOLIO_2 = "33333333-3333-3333-3333-333333333333";
 const STARTER = "Record this in Main depot: ";
 
 const DRAFT: AssistantDraftSummary = {
@@ -63,9 +65,12 @@ const client = {
     })(),
   ),
   putPreferences: vi.fn(async () => ({})),
-  listPortfolios: vi.fn(async () => [
-    { id: PORTFOLIO, name: "Main depot", accountHolderId: null, country: "DE" },
-  ]),
+  listPortfolios: vi.fn(
+    async (): Promise<
+      { id: string; name: string; accountHolderId: string | null; country: string }[]
+    > => [{ id: PORTFOLIO, name: "Main depot", accountHolderId: null, country: "DE" }],
+  ),
+  listAccountHolders: vi.fn(async () => [] as { id: string; name: string }[]),
   listAssistantConversations: vi.fn(async () => ({
     conversations: [
       {
@@ -120,9 +125,15 @@ function FlowOwner() {
   return null;
 }
 
-function Shell() {
+function Shell({
+  locale = "en",
+  msgs = messages,
+}: {
+  locale?: "en" | "id";
+  msgs?: typeof messages;
+} = {}) {
   return (
-    <NextIntlClientProvider locale="en" messages={messages}>
+    <NextIntlClientProvider locale={locale} messages={msgs}>
       <ShellAddProvider>
         <FlowOwner />
         <AssistantProvider serverScope="all">
@@ -152,6 +163,10 @@ beforeEach(() => {
   script = [];
   stored = [];
   status = { available: true, provider: "demo", label: "Demo", local: true };
+  client.listPortfolios.mockImplementation(async () => [
+    { id: PORTFOLIO, name: "Main depot", accountHolderId: null, country: "DE" },
+  ]);
+  client.listAccountHolders.mockImplementation(async () => []);
   client.streamAssistantChat.mockClear();
   push.mockClear();
   openFlow.mockClear();
@@ -584,5 +599,95 @@ describe("a draft card whose import is closed elsewhere", () => {
     expect(card.isConnected).toBe(true);
     expect(within(card).queryByRole("button", { name: A.draftCard.review })).toBeNull();
     expect(within(card).getByRole("button", { name: A.draftCard.seeActivity })).toBeInTheDocument();
+  });
+});
+
+describe("depot owner next to depot names", () => {
+  it("shows the right owner on the intro and draft card for two same-named depots, as plain text", async () => {
+    client.listAccountHolders.mockResolvedValue([
+      { id: "h1", name: "<b>Alice</b>" },
+      { id: "h2", name: "Bob" },
+    ]);
+    client.listPortfolios.mockResolvedValue([
+      { id: PORTFOLIO, name: "Main depot", accountHolderId: "h1", country: "DE" },
+      { id: PORTFOLIO_2, name: "Main depot", accountHolderId: "h2", country: "DE" },
+    ]);
+    script = [
+      {
+        type: "tool_result",
+        id: "t1",
+        name: "propose_transactions",
+        ok: true,
+        draft: { ...DRAFT, portfolioId: PORTFOLIO_2 },
+      },
+      { type: "message", text: "Saved." },
+      { type: "done", rounds: 1 },
+    ];
+
+    const input = await openFromAdd();
+    expect(await screen.findByText("Main depot · <b>Alice</b>")).toBeInTheDocument();
+    expect(screen.queryByText(/Bob/)).toBeNull();
+    expect(document.querySelector("p b")).toBeNull();
+
+    fireEvent.change(input, { target: { value: `${STARTER}bought 10 VWCE` } });
+    fireEvent.click(screen.getByRole("button", { name: A.send }));
+    const card = await screen.findByRole("group", { name: A.draftCard.label });
+    expect(await within(card).findByText("Main depot · Bob")).toBeInTheDocument();
+  });
+
+  it("omits the owner on both the intro and draft card when there is one account holder", async () => {
+    client.listAccountHolders.mockResolvedValue([{ id: "h1", name: "Alice" }]);
+    client.listPortfolios.mockResolvedValue([
+      { id: PORTFOLIO, name: "Main depot", accountHolderId: "h1", country: "DE" },
+    ]);
+    script = [
+      { type: "tool_result", id: "t1", name: "propose_transactions", ok: true, draft: DRAFT },
+      { type: "message", text: "Saved." },
+      { type: "done", rounds: 1 },
+    ];
+
+    const input = await openFromAdd();
+    expect(await screen.findByText("Main depot")).toBeInTheDocument();
+    expect(screen.queryByText(/Alice/)).toBeNull();
+
+    fireEvent.change(input, { target: { value: `${STARTER}bought 10 VWCE` } });
+    fireEvent.click(screen.getByRole("button", { name: A.send }));
+    const card = await screen.findByRole("group", { name: A.draftCard.label });
+    expect(await within(card).findByText("Main depot")).toBeInTheDocument();
+    expect(within(card).queryByText(/Alice/)).toBeNull();
+  });
+
+  it("renders depot · owner in Indonesian locale as well", async () => {
+    client.listAccountHolders.mockResolvedValue([
+      { id: "h1", name: "Alice" },
+      { id: "h2", name: "Bob" },
+    ]);
+    client.listPortfolios.mockResolvedValue([
+      { id: PORTFOLIO, name: "Main depot", accountHolderId: "h1", country: "DE" },
+      { id: PORTFOLIO_2, name: "Main depot", accountHolderId: "h2", country: "DE" },
+    ]);
+    script = [
+      {
+        type: "tool_result",
+        id: "t1",
+        name: "propose_transactions",
+        ok: true,
+        draft: { ...DRAFT, portfolioId: PORTFOLIO_2 },
+      },
+      { type: "message", text: "Tersimpan." },
+      { type: "done", rounds: 1 },
+    ];
+
+    render(<Shell locale="id" msgs={idMessages} />);
+    await screen.findByRole("button", { name: idMessages.Assistant.open });
+    act(() => captured.current!.open({ prefill: STARTER, scope: `p:${PORTFOLIO}`, intent: "add" }));
+    const input = await screen.findByLabelText(idMessages.Assistant.inputLabel);
+    expect(await screen.findByText(idMessages.Assistant.addIntro.about)).toBeInTheDocument();
+    expect(await screen.findByText("Main depot · Alice")).toBeInTheDocument();
+
+    fireEvent.change(input, { target: { value: `${STARTER}beli 10 VWCE` } });
+    fireEvent.click(screen.getByRole("button", { name: idMessages.Assistant.send }));
+    const card = await screen.findByRole("group", { name: idMessages.Assistant.draftCard.label });
+    expect(await within(card).findByText("Main depot · Bob")).toBeInTheDocument();
   });
 });

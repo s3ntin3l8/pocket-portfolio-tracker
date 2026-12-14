@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { DepotName } from "@/components/transactions-table/row-parts";
 import { useOpenShellFlow } from "@/components/shell-add";
-import type { DepotLabel } from "@/components/assistant/use-depot-directory";
+import { formatDepotLabel, type DepotLabel } from "@/components/assistant/use-depot-directory";
 
 const EXAMPLES = ["example.buy", "example.dividend", "example.sell"] as const;
 
@@ -40,7 +40,11 @@ export function AssistantAddIntro({
       {depot && (
         <p className="flex items-center gap-2 text-body-sm text-muted-foreground">
           {t("addIntro.about")}
-          <DepotName name={depot.name} code={depot.code} className="font-medium text-foreground" />
+          <DepotName
+            name={formatDepotLabel(depot)}
+            code={depot.code}
+            className="font-medium text-foreground"
+          />
         </p>
       )}
       <h3 className="text-lg font-medium leading-7">{t("addIntro.title")}</h3>
