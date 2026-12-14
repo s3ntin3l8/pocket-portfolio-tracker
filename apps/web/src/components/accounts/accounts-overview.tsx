@@ -135,6 +135,7 @@ const STATE_LABEL = {
   importOnly: "state.importOnly",
   manualOnly: "state.manualOnly",
   mixed: "state.mixed",
+  notConnected: "state.notConnected",
 } as const;
 const UPDATES_LABEL = {
   connected: "updates.connected",
@@ -143,6 +144,7 @@ const UPDATES_LABEL = {
   importOnly: "updates.importOnly",
   manualOnly: "updates.manualOnly",
   mixed: "updates.mixed",
+  notConnected: "updates.notConnected",
 } as const;
 
 const STATE_ICON = {
@@ -153,6 +155,7 @@ const STATE_ICON = {
   importOnly: FileText,
   manualOnly: PencilLine,
   mixed: FileText,
+  notConnected: FileText,
 } as const;
 
 function DepotRowLink({
@@ -425,7 +428,15 @@ export function HouseholdBox({
   const locale = useLocale();
   const valued = model.people.filter((p) => p.total !== null && Number(p.total) > 0);
   const counts = (
-    ["connected", "expired", "awaiting", "importOnly", "manualOnly", "mixed"] as const
+    [
+      "connected",
+      "expired",
+      "awaiting",
+      "importOnly",
+      "manualOnly",
+      "mixed",
+      "notConnected",
+    ] as const
   ).filter((k) => model.updates[k] > 0);
   return (
     <BentoBox title={t("householdTitle")} tone="side">

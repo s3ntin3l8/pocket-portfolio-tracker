@@ -33,9 +33,10 @@ export type BrokerKind = "tr" | "ibkr";
  * How a depot gets its transactions:
  * - `connected`, `expired` (login expired or the last sync failed), `awaiting` (pairing);
  * - `childUnsupported`: a Trade Republic child depot (no child sync yet);
- * - `importOnly` / `manualOnly` / `mixed`: no live broker connection, classified from `sourceCounts`.
+ * - `importOnly` / `manualOnly` / `mixed` / `notConnected`: no live broker connection, classified
+ *   from `sourceCounts`.
  */
-export type ManualUpdateState = "importOnly" | "manualOnly" | "mixed";
+export type ManualUpdateState = "importOnly" | "manualOnly" | "mixed" | "notConnected";
 
 export type DepotUpdateState =
   "connected" | "expired" | "awaiting" | "childUnsupported" | ManualUpdateState;
@@ -93,6 +94,7 @@ export interface UpdateCounts {
   importOnly: number;
   manualOnly: number;
   mixed: number;
+  notConnected: number;
 }
 
 export interface AccountsModel {
@@ -127,19 +129,21 @@ const dec = (v: string | null | undefined) => {
 
 /**
  * How a depot without a live broker connection gets its transactions:
- * - `"importOnly"` when every transaction comes from an import source,
- * - `"manualOnly"` when all are `manual` (or the depot has no transactions yet),
- * - `"mixed"` when it has both.
+ * - `"notConnected"` when it has broker-synced rows (`pytr` or `ibkr`) and no live connection
+ *   (e.g. after disconnecting the broker — its history came from the broker, not imports),
+ * - `"importOnly"` when every transaction comes from an import source (`csv`, `pdf`, `screenshot`),
+ * - `"mixed"` when it has both import sources (`csv`, `pdf`, `screenshot`) and `manual` entries,
+ * - `"manualOnly"` when all are `manual` (or the depot has no transactions yet).
  */
 export function classifyManualSources(
   sourceCounts?: Readonly<Record<TxSource, number>>,
 ): ManualUpdateState {
   if (!sourceCounts) return "manualOnly";
+  const brokerSynced = (sourceCounts.pytr ?? 0) + (sourceCounts.ibkr ?? 0);
+  if (brokerSynced > 0) return "notConnected";
   const manual = sourceCounts.manual ?? 0;
-  let imports = 0;
-  for (const [source, count] of Object.entries(sourceCounts)) {
-    if (source !== "manual") imports += count;
-  }
+  const imports =
+    (sourceCounts.csv ?? 0) + (sourceCounts.pdf ?? 0) + (sourceCounts.screenshot ?? 0);
   if (imports > 0 && manual > 0) return "mixed";
   if (imports > 0) return "importOnly";
   return "manualOnly";
@@ -301,6 +305,7 @@ export function buildAccountsModel(input: AccountsInput): AccountsModel {
     importOnly: 0,
     manualOnly: 0,
     mixed: 0,
+    notConnected: 0,
   };
   for (const r of rows) {
     if (r.state === "childUnsupported") {

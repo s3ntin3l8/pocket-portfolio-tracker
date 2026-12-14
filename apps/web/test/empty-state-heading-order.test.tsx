@@ -261,6 +261,7 @@ describe("empty state heading order under page h1", () => {
               importOnly: 0,
               manualOnly: 0,
               mixed: 0,
+              notConnected: 0,
             },
           }}
           holders={[]}

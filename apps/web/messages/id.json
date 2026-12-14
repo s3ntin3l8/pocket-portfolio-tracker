@@ -4023,7 +4023,8 @@
       "childUnsupported": "Tanpa sinkron anak",
       "importOnly": "Hanya impor",
       "manualOnly": "Dicatat manual",
-      "mixed": "Impor dan manual"
+      "mixed": "Impor dan manual",
+      "notConnected": "Tidak terhubung"
     },
     "lastSync": "Sinkron terakhir {date}",
     "syncedOn": "Disinkronkan {date}",
@@ -4037,7 +4038,8 @@
       "awaiting": "Menunggu persetujuan",
       "importOnly": "Hanya impor",
       "manualOnly": "Dicatat manual",
-      "mixed": "Impor dan manual"
+      "mixed": "Impor dan manual",
+      "notConnected": "Tidak terhubung"
     },
     "emptyTitle": "Belum ada orang atau depot",
     "emptyBody": "Tambahkan orang dulu, lalu depot untuknya.",

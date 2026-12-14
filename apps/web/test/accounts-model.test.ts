@@ -146,14 +146,19 @@ describe("depotUpdateState", () => {
     expect(classifyManualSources(sources({ manual: 4 }))).toBe("manualOnly");
     expect(classifyManualSources(sources({ csv: 2, pdf: 1 }))).toBe("importOnly");
     expect(classifyManualSources(sources({ manual: 1, screenshot: 2 }))).toBe("mixed");
+    expect(classifyManualSources(sources({ ibkr: 3 }))).toBe("notConnected");
+    expect(classifyManualSources(sources({ pytr: 2 }))).toBe("notConnected");
 
     expect(depotUpdateState(pf("z", { sourceCounts: sources({ pdf: 3 }) }), null, null).state).toBe(
       "importOnly",
     );
     expect(
+      depotUpdateState(pf("z", { sourceCounts: sources({ manual: 1, csv: 2 }) }), null, null).state,
+    ).toBe("mixed");
+    expect(
       depotUpdateState(pf("z", { sourceCounts: sources({ manual: 1, ibkr: 2 }) }), null, null)
         .state,
-    ).toBe("mixed");
+    ).toBe("notConnected");
   });
 
   it("marks a Trade Republic child depot as not syncable", () => {
@@ -228,6 +233,7 @@ describe("buildAccountsModel", () => {
       importOnly: 1,
       manualOnly: 1,
       mixed: 1,
+      notConnected: 0,
     });
   });
 
