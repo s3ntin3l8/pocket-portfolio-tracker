@@ -47,7 +47,9 @@ export interface TradeLeg {
 
 export interface Trade {
   /** Portfolio this trade belongs to. Omitted on hand-written fixtures predating this
-   *  field; computeTrades sets it when `portfolioId` is given, and the API always sets it. */
+   *  field; computeTrades sets it when `portfolioId` is given, the API always sets it,
+   *  and mergeTradeLogs falls back to it — the Realized P&L report and
+   *  `harvestSuggestions` both read it. */
   portfolioId?: string;
   instrumentId: string;
   /** Instrument currency — the unit for avgEntryPrice / avgExitPrice. */
