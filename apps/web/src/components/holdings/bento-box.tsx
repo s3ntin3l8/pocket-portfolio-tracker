@@ -12,6 +12,7 @@ export function BentoBox({
   className,
   children,
   id,
+  "data-testid": testId,
   wrapTitle = false,
   tone = "main",
 }: {
@@ -21,6 +22,7 @@ export function BentoBox({
   className?: string;
   children: React.ReactNode;
   id?: string;
+  "data-testid"?: string;
   /** Let a long heading wrap instead of truncating (e.g. the Tax page's long Indonesian titles). */
   wrapTitle?: boolean;
   /** `side`: the quiet secondary box of a settings side column (no fill, a hairline outline). */
@@ -30,6 +32,7 @@ export function BentoBox({
   return (
     <section
       id={id}
+      data-testid={testId}
       aria-labelledby={headingId}
       className={cn(
         "flex min-w-0 flex-col gap-3 rounded-box p-3.5 text-card-foreground tab:p-[1.125rem]",

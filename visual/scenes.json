@@ -110,6 +110,13 @@
       ]
     },
     {
+      "name": "activity-waiting-review",
+      "serial": true,
+      "path": "/en/transactions",
+      "tags": ["check", "audit"],
+      "viewports": ["desktop", "phone"]
+    },
+    {
       "name": "insights",
       "path": "/en/insights",
       "tags": ["presentation", "check", "audit"]

@@ -159,6 +159,7 @@ const AI_IMPORT_SCENES = new Set([
   "assistant-draft-card-added",
   "assistant-draft-card-added-phone",
   "assistant-draft-card-long",
+  "activity-waiting-review",
 ]);
 // Scenes whose steps pick from a list inside the add overlay: Playwright scrolls the pick into view
 // and the list then collapses, so the overlay's body lands a pixel or two apart between captures.
@@ -336,6 +337,25 @@ export async function beforeScene({ context, page, scene, cfg, host }) {
   await removeAiImports(page, origin, `${cookie.value}${origin}`);
   if (scene.serial || AI_IMPORT_SCENES.has(scene.name)) {
     aiImportsRemoved.delete(`${cookie.value}${origin}`);
+  }
+  if (scene.name === "activity-waiting-review") {
+    const prop = await page.request.fetch(`${origin}/api/backend/imports/propose`, {
+      method: "POST",
+      data: {
+        transactions: [
+          {
+            action: "buy",
+            ticker: "VWCE",
+            name: "Vanguard FTSE All-World",
+            quantity: "10",
+            price: "128.44",
+            currency: "EUR",
+            executedAt: "2026-10-08",
+          },
+        ],
+      },
+    });
+    if (!prop.ok()) throw new Error(`POST /imports/propose failed with HTTP ${prop.status()}`);
   }
 
   if (LOOKUP_STUBS[scene.name]) {

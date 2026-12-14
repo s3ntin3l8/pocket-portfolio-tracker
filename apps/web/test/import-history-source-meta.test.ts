@@ -85,4 +85,16 @@ describe("sourceMeta resolves the source label through the catalogue", () => {
 
     expect(sourceLabel).toBe(id.sourcesOther);
   });
+
+  it("labels parser ai imports as Assistant in EN and Asisten in ID while keeping manual for booked txs", () => {
+    const enMeta = sourceMeta(record("ai"), translator(en));
+    expect(enMeta.sourceLabel).toBe("Assistant");
+    expect(enMeta.label).toBe("Assistant");
+
+    const idMeta = sourceMeta(record("ai"), translator(id));
+    expect(idMeta.sourceLabel).toBe("Asisten");
+    expect(idMeta.label).toBe("Asisten");
+
+    expect((en.sources as Record<string, string>).manual).toBe("Manual");
+  });
 });

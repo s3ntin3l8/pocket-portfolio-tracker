@@ -2164,9 +2164,22 @@
       "screenshot": "Tangkapan layar",
       "csv": "CSV",
       "manual": "Manual",
+      "ai": "Asisten",
       "pytr": "Trade Republic",
       "pdf": "PDF",
       "ibkr": "Interactive Brokers"
+    },
+    "waitingReview": {
+      "title": "Menunggu tinjauan",
+      "assistantTitle": "Draf dari asisten",
+      "drafts": "{count, plural, one {# draf} other {# draf}}",
+      "depotInReview": "Depot dipilih saat tinjauan",
+      "review": "Tinjau",
+      "discard": "Buang",
+      "cancel": "Batal",
+      "showAll": "Tampilkan semua ({count})",
+      "showFewer": "Tampilkan lebih sedikit",
+      "actionError": "Terjadi kesalahan. Silakan coba lagi."
     },
     "sourcesOther": "Sumber lain",
     "sourcesSection": {
