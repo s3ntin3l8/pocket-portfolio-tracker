@@ -112,4 +112,27 @@ describe("useDepotDirectory", () => {
     await waitFor(() => expect(result.current?.get(p1.id)?.owner).toBe("Alice"));
     expect(result.current?.get(p2.id)?.owner).toBe("Bob");
   });
+
+  it("publishes depot names before a slow listAccountHolders resolves", async () => {
+    const h1 = holder("h1", "Alice");
+    const h2 = holder("h2", "Bob");
+    const p1: Portfolio = { ...MAIN, id: "p1", accountHolderId: h1.id, accountHolder: h1.name };
+    const p2: Portfolio = { ...MAIN, id: "p2", accountHolderId: h2.id, accountHolder: h2.name };
+    let resolveHolders!: (value: AccountHolder[]) => void;
+    const holdersPromise = new Promise<AccountHolder[]>((resolve) => {
+      resolveHolders = resolve;
+    });
+    const client = {
+      listPortfolios: vi.fn(async () => [p1, p2]),
+      listAccountHolders: vi.fn(() => holdersPromise),
+    };
+    const { result } = renderHook(() => useDepotDirectory(client, [p1.id, p2.id]));
+
+    await waitFor(() => expect(result.current?.get(p1.id)?.name).toBe("Main depot"));
+    expect(result.current?.get(p1.id)?.owner).toBeUndefined();
+
+    await act(async () => resolveHolders([h1, h2]));
+    await waitFor(() => expect(result.current?.get(p1.id)?.owner).toBe("Alice"));
+    expect(result.current?.get(p2.id)?.owner).toBe("Bob");
+  });
 });

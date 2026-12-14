@@ -22,6 +22,7 @@ import {
 import { useFocusScroll } from "@/lib/use-focus-scroll";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn, formatDate } from "@/lib/utils";
+import { formatDepotLabel } from "@/components/assistant/use-depot-directory";
 import { TypeRow } from "./add-transaction-form/type-row";
 import { DepotField, type DepotOption } from "./add-transaction-form/depot-field";
 import { InstrumentField } from "./add-transaction-form/instrument-field";
@@ -284,7 +285,7 @@ export function AddTransactionForm({
     <>
       {shell && !form.isEdit && depot && (
         <AddHeaderLine>
-          {[depot.name, depot.accountHolder].filter(Boolean).join(" · ")}
+          {formatDepotLabel({ name: depot.name, owner: depot.accountHolder })}
         </AddHeaderLine>
       )}
       {shell && invalidNote && <AddFooter>{invalidNote}</AddFooter>}

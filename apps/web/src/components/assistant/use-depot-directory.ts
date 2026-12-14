@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { ApiClient } from "@portfolio/api-client";
+import type { AccountHolder, ApiClient, Portfolio } from "@portfolio/api-client";
 import { depotCodesById } from "@/components/transactions-table/row-parts";
 import type { DepotCode } from "@/lib/holdings-map/depot-code";
 
@@ -13,8 +13,29 @@ export interface DepotLabel {
 }
 
 /** Formats a depot's display name as "depot · owner" when an owner is present. */
-export function formatDepotLabel(depot: Pick<DepotLabel, "name" | "owner">): string {
+export function formatDepotLabel(depot: { name: string; owner?: string | null }): string {
   return [depot.name, depot.owner].filter(Boolean).join(" · ");
+}
+
+function withOwners(
+  list: Portfolio[],
+  codes: Map<string, DepotCode>,
+  holders: AccountHolder[] | null,
+): Map<string, DepotLabel> {
+  const holderNames = holders ? new Map(holders.map((h) => [h.id, h.name])) : null;
+  const multipleHolders = holderNames
+    ? holderNames.size > 1
+    : new Set(list.map((p) => p.accountHolderId).filter((id): id is string => id !== null)).size >
+      1;
+  return new Map(
+    list.map((p) => {
+      const owner =
+        multipleHolders && p.accountHolderId
+          ? holderNames?.get(p.accountHolderId) || p.accountHolder || undefined
+          : undefined;
+      return [p.id, { name: p.name, code: codes.get(p.id), owner }];
+    }),
+  );
 }
 
 /**
@@ -42,25 +63,16 @@ export function useDepotDirectory(
     void (async () => {
       let depots = directory?.depots ?? null;
       try {
-        const [list, holders] = await Promise.all([
-          client.listPortfolios(),
-          client.listAccountHolders?.().catch(() => null) ?? Promise.resolve(null),
-        ]);
+        const holdersPromise =
+          client.listAccountHolders?.().catch(() => null) ?? Promise.resolve(null);
+        const list = await client.listPortfolios();
         const codes = depotCodesById(list);
-        const holderNames = holders ? new Map(holders.map((h) => [h.id, h.name])) : null;
-        const multipleHolders = holderNames
-          ? holderNames.size > 1
-          : new Set(list.map((p) => p.accountHolderId).filter((id): id is string => id !== null))
-              .size > 1;
-        depots = new Map(
-          list.map((p) => {
-            const owner =
-              multipleHolders && p.accountHolderId
-                ? holderNames?.get(p.accountHolderId) || p.accountHolder || undefined
-                : undefined;
-            return [p.id, { name: p.name, code: codes.get(p.id), owner }];
-          }),
-        );
+        // Publish names and codes immediately so a slow holders read does not block the depot line.
+        depots = new Map(list.map((p) => [p.id, { name: p.name, code: codes.get(p.id) }]));
+        setDirectory({ depots });
+
+        const holders = await holdersPromise;
+        depots = withOwners(list, codes, holders);
       } catch {
         // Keep the labels already loaded.
       }
