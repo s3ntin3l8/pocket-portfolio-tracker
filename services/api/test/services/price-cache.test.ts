@@ -186,7 +186,7 @@ describe("readThroughQuotes", () => {
       expect(isStaleQuote("2020-01-01T00:00:00.000Z", now)).toBe(true);
     });
 
-    // Wall-clock dependent: valuation.ts calls getCachedQuotes without its `now`, so the
+    // Wall-clock dependent: valuation.ts calls readThroughQuotes without its `now`, so the
     // staleness check runs against the real clock — the 2025-06-30 quote below is stale
     // for any run date after mid-July 2025, regardless of the `now` passed here.
     it("a stale quote leaves the holding valued at cost", async () => {

@@ -52,6 +52,13 @@ export async function upsertLastPrices(
   }
 }
 
+/**
+ * Read-through last-price cache. Serves quotes fresher than `ttlMs` from the
+ * `last_prices` table; for anything missing or stale, fetches live via the
+ * provider chain and writes the result back. Keeps portfolio valuation cheap and
+ * resilient to provider rate limits / outages instead of hitting providers on
+ * every request.
+ */
 export async function readThroughQuotes(
   db: DB,
   service: MarketDataService | null,

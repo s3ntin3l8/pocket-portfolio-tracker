@@ -177,7 +177,7 @@ export async function valuePortfolio(
   // secondary-market feed exists for Indonesian retail SR/ORI, see the PR discussion),
   // a user-maintained current price takes precedence over par. Deliberately NOT written
   // into `lastPrices`/`prices` — those are the provider cache, rewritten wholesale on
-  // every TTL refresh (getCachedQuotes/upsertLastPrices) and by refreshHeldPrices, which
+  // every TTL refresh (readThroughQuotes/upsertLastPrices) and by refreshHeldPrices, which
   // would silently clobber a manual value. `instruments.manualPrice` is its own column
   // for exactly that reason.
   for (const i of instrumentRows) {
@@ -363,7 +363,7 @@ export async function valuePortfolioCached(
   displayCurrency: string,
   costBasisMode?: CostBasisMode,
   cashCounted = true,
-  /** Injectable clock for deterministic TTL tests (mirrors getCachedQuotes' `now` param) —
+  /** Injectable clock for deterministic TTL tests (mirrors readThroughQuotes' `now` param) —
    *  defaults to the real clock in production. */
   now: number = Date.now(),
   _log?: FastifyBaseLogger,

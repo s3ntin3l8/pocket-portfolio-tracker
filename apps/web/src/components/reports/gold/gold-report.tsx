@@ -112,9 +112,11 @@ export function GoldReportView({ data }: { data: GoldReport }) {
   const sameCurrency = owedEntries.length > 0 && owedEntries.every(([c]) => c === currency);
   const priceTime =
     price?.asOf && Number.isFinite(Date.parse(price.asOf))
-      ? new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(
-          new Date(price.asOf),
-        )
+      ? new Intl.DateTimeFormat(locale, {
+          hour: "2-digit",
+          minute: "2-digit",
+          timeZone: "UTC",
+        }).format(new Date(price.asOf))
       : null;
   const latestPayoff = finished
     .map((p) => p.closedAt)
@@ -242,7 +244,7 @@ export function GoldReportView({ data }: { data: GoldReport }) {
         side={
           <>
             <BentoBox title={t("valuedTitle")} tone="side" wrapTitle>
-              <p className="text-body-sm text-muted-foreground" suppressHydrationWarning>
+              <p className="text-body-sm text-muted-foreground">
                 {price
                   ? priceTime
                     ? t("valuedBodyPriceAt", {
