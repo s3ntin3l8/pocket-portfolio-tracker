@@ -1,6 +1,13 @@
 import type { Decimal } from "decimal.js";
 import { ZERO } from "../decimal.js";
-import type { InstrumentYearTax, TradeLog, TradeMethod, YearTax, YearAmount } from "./types.js";
+import type {
+  InstrumentYearTax,
+  PortfolioRealized,
+  TradeLog,
+  TradeMethod,
+  YearTax,
+  YearAmount,
+} from "./types.js";
 import { finalizeLog } from "./finalize.js";
 
 /**
@@ -18,7 +25,25 @@ export function mergeTradeLogs(
   const divMap = new Map<number, { amount: Decimal; tax: Decimal }>();
   const bonusMap = new Map<number, Decimal>();
   const instrMap = new Map<string, { year: number; id: string; amount: Decimal; tax: Decimal }>();
+  const portfolioMap = new Map<string, { amount: Decimal; closed: number; excluded: number }>();
   for (const l of logs) {
+    if (l.realizedByPortfolio) {
+      for (const p of l.realizedByPortfolio) {
+        const cur = portfolioMap.get(p.portfolioId) ?? { amount: ZERO, closed: 0, excluded: 0 };
+        cur.amount = cur.amount.add(p.amount);
+        cur.closed += p.closed;
+        cur.excluded += p.excluded;
+        portfolioMap.set(p.portfolioId, cur);
+      }
+    } else {
+      for (const t of l.trades) {
+        if (!t.portfolioId) continue;
+        const cur = portfolioMap.get(t.portfolioId) ?? { amount: ZERO, closed: 0, excluded: 0 };
+        cur.amount = cur.amount.add(t.realizedPnL);
+        if (t.status === "closed") cur.closed += 1;
+        portfolioMap.set(t.portfolioId, cur);
+      }
+    }
     for (const d of l.incomeByInstrumentYear ?? []) {
       const key = `${d.instrumentId}:${d.year}`;
       const e = instrMap.get(key) ?? { year: d.year, id: d.instrumentId, amount: ZERO, tax: ZERO };
@@ -54,6 +79,14 @@ export function mergeTradeLogs(
   const bonusesByYear: YearAmount[] = [...bonusMap.entries()]
     .sort(([a], [b]) => a - b)
     .map(([year, amount]) => ({ year, amount: amount.toString() }));
+  const realizedByPortfolio: PortfolioRealized[] = [...portfolioMap.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([portfolioId, { amount, closed, excluded }]) => ({
+      portfolioId,
+      amount: amount.toString(),
+      closed,
+      excluded,
+    }));
   return finalizeLog(
     trades,
     dividendsByYear,
@@ -61,5 +94,6 @@ export function mergeTradeLogs(
     method,
     displayCurrency,
     incomeByInstrumentYear,
+    realizedByPortfolio,
   );
 }

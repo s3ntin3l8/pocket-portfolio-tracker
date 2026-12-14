@@ -2481,6 +2481,7 @@ export interface TradeLeg {
 
 /** A round-trip "trade" (position episode), money fields in display currency. */
 export interface Trade {
+  portfolioId: string;
   instrumentId: string;
   /** Instrument currency — the unit for avgEntryPrice / avgExitPrice. */
   currency: string;
@@ -2516,6 +2517,13 @@ export interface YearTax {
   tax: string;
 }
 
+export interface PortfolioRealized {
+  portfolioId: string;
+  amount: string;
+  closed: number;
+  excluded: number;
+}
+
 /** The trade log for a scope: round-trip trades + tax-by-year breakdowns. */
 export interface TradeLog {
   /**
@@ -2537,6 +2545,7 @@ export interface TradeLog {
   /** Broker-credited bonuses by year (bonus_cash, saveback, free transfer_in).
    * Purely informational — NOT included in totalReturn or totalDividends. */
   bonusesByYear: YearAmount[];
+  realizedByPortfolio: PortfolioRealized[];
 }
 
 /** A draft transaction matched a transaction already committed to the candidate portfolio

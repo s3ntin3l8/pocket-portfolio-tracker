@@ -20,6 +20,7 @@ vi.mock("next-intl/server", () => ({
 
 const trade = (over: Partial<Trade>): Trade =>
   ({
+    portfolioId: "pf-1",
     instrumentId: "i-a",
     currency: "EUR",
     status: "closed",
@@ -56,12 +57,24 @@ const tradeLog: { status: string; data: TradeLog } = {
     realizedByYear: [],
     dividendsByYear: [],
     bonusesByYear: [],
+    realizedByPortfolio: [],
   } as unknown as TradeLog,
 };
 
 vi.mock("@/lib/server-api", () => ({
   loadPreferences: async () => ({ costBasisMode: "purchase_price" }),
   loadTrades: async () => tradeLog,
+  loadPortfolioList: async () => [
+    {
+      id: "pf-1",
+      name: "Trade Republic",
+      brokerage: "Trade Republic",
+      baseCurrency: "EUR",
+      accountHolder: "Alex",
+      accountHolderId: "ah-1",
+      country: "DE",
+    },
+  ],
 }));
 
 const tableProps = vi.fn();
@@ -115,6 +128,9 @@ beforeEach(() => {
   ];
   tradeLog.data.dividendsByYear = [{ year: 2023, amount: "12", tax: "0" }];
   tradeLog.data.bonusesByYear = [];
+  tradeLog.data.realizedByPortfolio = [
+    { portfolioId: "pf-1", amount: "30", closed: 2, excluded: 0 },
+  ];
   tradeLog.data.fxMissingCurrencies = undefined;
 });
 
@@ -178,6 +194,14 @@ describe("Realized P&L page", () => {
     // An icon on phones, the labelled button from 760px.
     expect(exports).toHaveLength(2);
     for (const b of exports) expect(b).toBeEnabled();
+  });
+
+  it("shows By depot breakdown beside Wins and losses", async () => {
+    await renderPage();
+    expect(screen.getByRole("heading", { name: "By depot" })).toBeInTheDocument();
+    const list = screen.getByTestId("trades-by-depot");
+    expect(within(list).getByText("Trade Republic")).toBeInTheDocument();
+    expect(within(list).getByText("2 closed")).toBeInTheDocument();
   });
 
   it("shows the empty state when there are no trades", async () => {

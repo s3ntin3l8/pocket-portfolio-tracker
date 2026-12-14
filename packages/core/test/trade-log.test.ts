@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   computeTrades,
+  mergeTradeLogs,
   summarizePortfolio,
   type CoreTransaction,
   type CorporateAction,
@@ -1182,5 +1183,101 @@ describe("cross-currency trade — USD-quoted, EUR-bought (PEP scenario)", () =>
     expect(t.invested).toBe("1000");
     expect(Number(t.unrealizedPnL)).toBeCloseTo(200, 0);
     expect(t.currency).toBe("EUR");
+  });
+});
+
+describe("portfolio attribution and realizedByPortfolio", () => {
+  it("stamps portfolioId on trades and builds realizedByPortfolio in computeTrades", () => {
+    const log = computeTrades({
+      portfolioId: "pf-1",
+      excludedCount: 1,
+      transactions: [
+        {
+          instrumentId: "inst-a",
+          type: "buy",
+          quantity: "10",
+          price: "100",
+          fees: "0",
+          currency: "EUR",
+          executedAt: new Date("2024-01-01"),
+        },
+        {
+          instrumentId: "inst-a",
+          type: "sell",
+          quantity: "10",
+          price: "125",
+          fees: "0",
+          currency: "EUR",
+          executedAt: new Date("2024-06-01"),
+        },
+      ],
+      prices: {},
+      displayCurrency: "EUR",
+      fx: () => "1",
+    });
+
+    expect(log.trades).toHaveLength(1);
+    expect(log.trades[0]!.portfolioId).toBe("pf-1");
+    expect(log.realizedByPortfolio).toEqual([
+      { portfolioId: "pf-1", amount: "250", closed: 1, excluded: 1 },
+    ]);
+  });
+
+  it("merges realizedByPortfolio across portfolios, including all-excluded depots", () => {
+    const buySell = (id: string, buyPrice: string, sellPrice: string) => [
+      {
+        instrumentId: id,
+        type: "buy" as const,
+        quantity: "10",
+        price: buyPrice,
+        fees: "0",
+        currency: "EUR",
+        executedAt: new Date("2024-01-01"),
+      },
+      {
+        instrumentId: id,
+        type: "buy" as const,
+        quantity: "10",
+        price: "200",
+        fees: "0",
+        currency: "EUR",
+        executedAt: new Date("2024-02-01"),
+      },
+      {
+        instrumentId: id,
+        type: "sell" as const,
+        quantity: "10",
+        price: sellPrice,
+        fees: "0",
+        currency: "EUR",
+        executedAt: new Date("2024-06-01"),
+      },
+    ];
+
+    const logA = computeTrades({
+      portfolioId: "pf-a",
+      transactions: buySell("inst-a", "100", "180"),
+      prices: { "inst-a": { price: "180", currency: "EUR" } },
+      displayCurrency: "EUR",
+      fx: () => "1",
+      method: "fifo",
+    });
+    const logB = computeTrades({
+      portfolioId: "pf-b",
+      excludedCount: 2,
+      transactions: [],
+      prices: {},
+      displayCurrency: "EUR",
+      fx: () => "1",
+      method: "fifo",
+    });
+
+    const merged = mergeTradeLogs([logA, logB], "EUR", "fifo");
+    expect(merged.trades[0]!.portfolioId).toBe("pf-a");
+    expect(merged.realizedByPortfolio).toEqual([
+      { portfolioId: "pf-a", amount: "800", closed: 0, excluded: 0 },
+      { portfolioId: "pf-b", amount: "0", closed: 0, excluded: 2 },
+    ]);
+    expect(merged.totalRealized).toBe("800");
   });
 });

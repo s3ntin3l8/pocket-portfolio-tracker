@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
 import type { Trade } from "@portfolio/api-client";
+import type { RealizedDepotMeta } from "@/components/reports/trades/realized-by-depot";
 import {
   Table,
   TableBody,
@@ -29,9 +30,11 @@ export interface TradesTableProps {
   /** The trade log's own totals (`totalRealized`, `totalDividends`, `totalReturn`), drawn in
    *  the footer as the API gives them: they cover every trade, whatever the filters show. */
   totals?: { realized: string; income: string; totalReturn: string };
+  /** Depot names and codes keyed by portfolioId, for the Trade details overlay. */
+  depots?: Record<string, RealizedDepotMeta>;
 }
 
-export function TradesTable({ trades, currency, totals }: TradesTableProps) {
+export function TradesTable({ trades, currency, totals, depots }: TradesTableProps) {
   const t = useTranslations("Trades");
   const locale = useLocale();
   const { sortKey, sortDir, toggle, sort } = useTableSort<Trade>(COLS);
@@ -245,7 +248,12 @@ export function TradesTable({ trades, currency, totals }: TradesTableProps) {
         </div>
       )}
 
-      <TradeDetailOverlay trades={trades} detailKeys={detailKeys} currency={currency} />
+      <TradeDetailOverlay
+        trades={trades}
+        detailKeys={detailKeys}
+        currency={currency}
+        depots={depots}
+      />
     </div>
   );
 }

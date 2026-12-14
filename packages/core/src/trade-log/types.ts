@@ -46,11 +46,10 @@ export interface TradeLeg {
 }
 
 export interface Trade {
-  instrumentId: string;
-  /** Set when per-portfolio logs are tagged with their `portfolioId` before merging
-   *  (e.g. for tax harvesting), so per-position consumers like `harvestSuggestions`
-   *  can identify which depot an open position belongs to. */
+  /** Portfolio this trade belongs to. Omitted on hand-written fixtures predating this
+   *  field; computeTrades sets it when `portfolioId` is given, and the API always sets it. */
   portfolioId?: string;
+  instrumentId: string;
   /** Instrument currency — the unit for avgEntryPrice / avgExitPrice. */
   currency: string;
   status: "open" | "closed";
@@ -103,6 +102,14 @@ export interface InstrumentYearTax extends YearTax {
   instrumentId: string;
 }
 
+/** Per-portfolio realized P&L summary in the trade log's display currency. */
+export interface PortfolioRealized {
+  portfolioId: string;
+  amount: string; // display currency, sum of trades' realizedPnL
+  closed: number;
+  excluded: number; // trades dropped for a missing FX rate
+}
+
 export interface TradeLog {
   displayCurrency: string;
   method: TradeMethod;
@@ -127,6 +134,10 @@ export interface TradeLog {
    * (insideDays / outsideDays in packages/core/src/contributions.ts) — counting
    * them again here would double-count. */
   bonusesByYear: YearAmount[];
+  /** Per-portfolio realized P&L totals, closed counts, and FX-excluded trade counts.
+   *  Optional on hand-written fixtures; computeTrades (when portfolioId is given) and
+   *  mergeTradeLogs always set it. */
+  realizedByPortfolio?: PortfolioRealized[];
 }
 
 export interface ComputeTradesInput {
@@ -143,6 +154,10 @@ export interface ComputeTradesInput {
   dustEpsilon?: string;
   /** Instrument metadata (specifically assetClass) keyed by instrument id. */
   instruments?: Map<string, { assetClass: string }> | Record<string, { assetClass: string }>;
+  /** Portfolio id to stamp on every emitted Trade and into `realizedByPortfolio`. */
+  portfolioId?: string;
+  /** Number of trades in this portfolio dropped for a missing FX rate. */
+  excludedCount?: number;
 }
 
 /** A FIFO lot: shares acquired together at a per-unit cost (fees included). */

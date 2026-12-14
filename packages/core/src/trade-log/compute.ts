@@ -182,6 +182,7 @@ export function computeTrades(input: ComputeTradesInput): TradeLog {
       const avgExitPrice = ep.soldQty.gt(0) ? ep.sellQtyPrice.div(ep.soldQty).toString() : null;
 
       trades.push({
+        ...(input.portfolioId !== undefined ? { portfolioId: input.portfolioId } : {}),
         instrumentId,
         // avgEntryPrice / avgExitPrice are in the trade (cost) currency, which is
         // what the user actually paid per share — use costCcy so the label is correct.
@@ -532,7 +533,7 @@ export function computeTrades(input: ComputeTradesInput): TradeLog {
     .sort(([a], [b]) => a - b)
     .map(([year, amount]) => ({ year, amount: amount.toString() }));
 
-  return finalizeLog(
+  const log = finalizeLog(
     trades,
     dividendsByYear,
     bonusesByYear,
@@ -540,4 +541,13 @@ export function computeTrades(input: ComputeTradesInput): TradeLog {
     display,
     incomeByInstrumentYear,
   );
+  if (input.portfolioId !== undefined) {
+    const closed = trades.filter((t) => t.status === "closed").length;
+    const excluded = input.excludedCount ?? 0;
+    log.realizedByPortfolio =
+      trades.length > 0 || excluded > 0
+        ? [{ portfolioId: input.portfolioId, amount: log.totalRealized, closed, excluded }]
+        : [];
+  }
+  return log;
 }

@@ -177,6 +177,12 @@ describe("missing FX rate → 200 + fxMissingCurrencies, never 1:1 (audit B2)", 
     expect(trades.json().fxMissingCurrencies).toEqual(["USD"]);
     // The USD round trip is excluded — no USD realized P&L counted 1:1 (2 × 5 = 10).
     expect(trades.json().totalRealized).toBe("0");
+    expect(trades.json().realizedByPortfolio).toEqual(
+      expect.arrayContaining([
+        { portfolioId: eurPf, amount: "0", closed: 0, excluded: 0 },
+        { portfolioId: usdPf, amount: "0", closed: 0, excluded: 1 },
+      ]),
+    );
 
     const income = await app.inject({ method: "GET", url: "/networth/income", headers: auth(t) });
     expect(income.json().fxMissingCurrencies).toEqual(["USD"]);

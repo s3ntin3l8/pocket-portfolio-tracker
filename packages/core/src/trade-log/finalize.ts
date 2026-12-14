@@ -2,6 +2,7 @@ import { Decimal } from "decimal.js";
 import { ZERO } from "../decimal.js";
 import type {
   InstrumentYearTax,
+  PortfolioRealized,
   Trade,
   TradeLog,
   TradeMethod,
@@ -25,6 +26,7 @@ export function finalizeLog(
   method: TradeMethod,
   display: string,
   incomeByInstrumentYear: InstrumentYearTax[] = [],
+  realizedByPortfolio: PortfolioRealized[] = [],
 ): TradeLog {
   sortTrades(trades);
 
@@ -66,5 +68,6 @@ export function finalizeLog(
     dividendsByYear,
     incomeByInstrumentYear,
     bonusesByYear,
+    realizedByPortfolio,
   };
 }

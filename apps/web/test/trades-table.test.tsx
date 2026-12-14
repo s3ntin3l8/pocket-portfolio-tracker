@@ -64,6 +64,7 @@ afterEach(() => {
 import type { Trade } from "@portfolio/api-client";
 
 const closed: Trade = {
+  portfolioId: "pf-1",
   instrumentId: "i-tlkm",
   currency: "EUR",
   status: "closed",
@@ -111,6 +112,7 @@ const closed: Trade = {
 };
 
 const open: Trade = {
+  portfolioId: "pf-1",
   instrumentId: "i-bbca",
   currency: "EUR",
   status: "open",
