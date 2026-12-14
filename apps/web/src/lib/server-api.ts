@@ -196,7 +196,26 @@ export async function loadGoldReport(): Promise<GoldReportView> {
     const wanted = await getSelectedPortfolioId();
     const selected = portfolios.find((p) => p.id === wanted);
     const holderId = selected ? undefined : await resolveHolderScope(portfolios);
-    const data = selected ? await api.getPortfolioGold(selected.id) : await api.getGold(holderId);
+    const raw = selected ? await api.getPortfolioGold(selected.id) : await api.getGold(holderId);
+    // Skew-safe defaults when web is ahead of the API during a rolling restart.
+    const data: GoldReport = {
+      ...raw,
+      ...(raw.totals
+        ? {
+            totals: {
+              ...raw.totals,
+              outstandingTotalByCurrency:
+                raw.totals.outstandingTotalByCurrency ?? raw.totals.outstandingByCurrency ?? {},
+              outstandingDisplay: raw.totals.outstandingDisplay ?? null,
+            },
+          }
+        : {}),
+      holdings: (raw.holdings ?? []).map((h) => ({ ...h, priceAsOf: h.priceAsOf ?? null })),
+      plans: (raw.plans ?? []).map((p) => ({
+        ...p,
+        outstandingTotal: p.outstandingTotal ?? p.outstandingPrincipal,
+      })),
+    };
     return { status: "ok", data };
   } catch (err) {
     return classifyFailure(err);

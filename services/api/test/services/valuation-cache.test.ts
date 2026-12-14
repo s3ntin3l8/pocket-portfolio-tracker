@@ -5,7 +5,7 @@ import { ensureDb, getDb, closeDb } from "../../src/db/client.js";
 import { valuePortfolioCached, clearValuationCache } from "../../src/services/valuation.js";
 
 // A market-data service stub that counts how many times it's actually invoked — since
-// `getCachedQuotes` only calls the provider when pricing at least one instrument, this
+// `readThroughQuotes` only calls the provider when pricing at least one instrument, this
 // doubles as a "did valuePortfolio actually recompute" probe: a cache hit never reaches
 // the provider at all.
 function countingService(
@@ -31,7 +31,7 @@ describe("valuePortfolioCached", () => {
   });
 
   // A fresh portfolio + instrument + transaction per test, not a shared fixture. This
-  // isolates each test from `getCachedQuotes`' own DB-level last-price cache (keyed by
+  // isolates each test from `readThroughQuotes`' own DB-level last-price cache (keyed by
   // instrumentId, TTL'd against the real wall clock — see price-cache.ts): reusing one
   // instrument across tests would mean only the very first test's call is a genuine
   // price-cache miss, and every later test would silently short-circuit through THAT
@@ -85,7 +85,7 @@ describe("valuePortfolioCached", () => {
     const t0 = Date.parse("2026-02-08T10:00:00.000Z");
 
     // ttlMs=0 here is the MARKET DATA price-cache TTL (a separate, real-wall-clock-based
-    // cache inside getCachedQuotes — see price-cache.ts), not this test's derivation-cache
+    // cache inside readThroughQuotes — see price-cache.ts), not this test's derivation-cache
     // TTL. Passing 0 forces every genuine valuePortfolio run to reach the provider, so
     // `counter.n` cleanly reflects "did valuePortfolioCached recompute" rather than being
     // confounded by that separate cache layer serving an already-warm price.

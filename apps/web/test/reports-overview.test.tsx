@@ -347,6 +347,7 @@ describe("Reports overview boxes", () => {
           measuredCost: "2500",
           grams: "40",
           outstandingByCurrency: { IDR: "1000000" },
+          outstandingTotalByCurrency: { IDR: "1100000" },
         },
       },
     });
@@ -354,6 +355,7 @@ describe("Reports overview boxes", () => {
     expect(screen.getByText("€3,000.00")).toBeInTheDocument();
     expect(screen.getByText("+€500.00")).toHaveClass("text-success");
     expect(screen.getByText(messages.Gain.basisCost)).toBeInTheDocument();
+    expect(screen.getByText(/1,100,000/)).toBeInTheDocument();
     expect(screen.getByText("1 open plan")).toBeInTheDocument();
   });
 

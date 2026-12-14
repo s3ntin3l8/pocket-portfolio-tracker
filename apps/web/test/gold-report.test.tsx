@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import { ApiError } from "@portfolio/api-client";
+import { ApiError, type GoldReport } from "@portfolio/api-client";
 import messages from "../messages/en.json";
 import { holding, paidOffPlan, plan, report } from "./gold-fixtures";
 
@@ -90,9 +90,72 @@ describe("GoldReportView", () => {
     expect(within(strip).getByText("vs cost of holdings")).toBeInTheDocument();
     expect(within(strip).getByText("2 holdings")).toBeInTheDocument();
     expect(within(strip).getByText("per gram, today")).toBeInTheDocument();
-    expect(within(strip).getByText("principal; future margin not included")).toBeInTheDocument();
+    expect(within(strip).getByText(/4,125,000/)).toBeInTheDocument();
+    expect(
+      within(strip).queryByText(/principal; future margin not included/),
+    ).not.toBeInTheDocument();
     expect(within(strip).getByText(/next Mar 13, 2026/)).toBeInTheDocument();
     expect(within(strip).getByText(/latest payoff Feb 20, 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/updated at 09:00/)).toBeInTheDocument();
+  });
+
+  it("shows 'about …' in the display currency when a plan's currency differs and hides it when FX is missing", () => {
+    const { rerender } = wrap(
+      <GoldReportView
+        data={report({
+          displayCurrency: "EUR",
+          totals: {
+            grams: "10",
+            value: "650",
+            cost: "640",
+            unrealized: "10",
+            measuredCost: "640",
+            outstandingByCurrency: { IDR: "3750000" },
+            outstandingTotalByCurrency: { IDR: "4125000" },
+            outstandingDisplay: "220.5",
+          },
+        })}
+      />,
+    );
+    const strip = screen.getByRole("region", { name: "Gold at a glance" });
+    expect(within(strip).getByText("about €220.50")).toBeInTheDocument();
+
+    rerender(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <GoldReportView
+          data={report({
+            displayCurrency: "EUR",
+            fxMissingCurrencies: ["IDR"],
+            totals: {
+              grams: "10",
+              value: "650",
+              cost: "640",
+              unrealized: "10",
+              measuredCost: "640",
+              outstandingByCurrency: { IDR: "3750000" },
+              outstandingTotalByCurrency: { IDR: "4125000" },
+              outstandingDisplay: null,
+            },
+          })}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.queryByText(/^about /)).not.toBeInTheDocument();
+  });
+
+  it("degrades safely when an older API payload omits the new still-owed fields", () => {
+    const base = report({ displayCurrency: "EUR" });
+    const legacy = {
+      ...base,
+      totals: {
+        ...base.totals,
+        outstandingTotalByCurrency: undefined,
+        outstandingDisplay: undefined,
+      },
+    } as unknown as GoldReport;
+    wrap(<GoldReportView data={legacy} />);
+    expect(screen.queryByText(/NaN/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^about /)).not.toBeInTheDocument();
   });
 
   it("leaves the plan figures out when there is no plan", () => {
@@ -146,7 +209,7 @@ describe("GoldReportView", () => {
     expect(csv!.rows).toHaveLength(4);
     expect(csv!.rows[0][0]).toBe("Holding");
     expect(csv!.rows[2]).toEqual(
-      expect.arrayContaining(["Plan", "Cicilan emas · 5 g", "3750000", 1, 3, "IDR"]),
+      expect.arrayContaining(["Plan", "Cicilan emas · 5 g", "4125000", 1, 3, "IDR"]),
     );
   });
 });
@@ -198,6 +261,7 @@ describe("GoldPlanCard", () => {
     expect(screen.getByText("On track")).toBeInTheDocument();
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
     expect(screen.getByText("Financed gold")).toBeInTheDocument();
+    expect(screen.getByText(/4,125,000/)).toBeInTheDocument();
     expect(screen.getByText("Per month")).toBeInTheDocument();
     expect(screen.getByText(/#2 on Mar 13, 2026/)).toBeInTheDocument();
   });
@@ -237,6 +301,7 @@ describe("plan overlays", () => {
     const dialog = await screen.findByRole("dialog");
     expect(window.location.search).toBe("?plan=l1");
     expect(within(dialog).getByText("Installment schedule · 4")).toBeInTheDocument();
+    expect(within(dialog).getByText(/4,125,000/)).toBeInTheDocument();
     // The paid installment folds into one row; the open ones are listed.
     expect(within(dialog).getByTestId("gold-run-paid")).toHaveTextContent("#1");
     expect(within(dialog).getAllByTestId("gold-schedule-row")).toHaveLength(3);

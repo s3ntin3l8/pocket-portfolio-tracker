@@ -4,7 +4,7 @@ import { instruments, lastPrices, portfolios, transactions, users } from "@portf
 import { MAX_PRICE_CARRY_FORWARD_DAYS } from "@portfolio/core";
 import type { MarketDataService } from "@portfolio/market-data";
 import { ensureDb, getDb, closeDb } from "../../src/db/client.js";
-import { getCachedQuotes, isStaleQuote, type PricedRef } from "../../src/services/price-cache.js";
+import { readThroughQuotes, isStaleQuote, type PricedRef } from "../../src/services/price-cache.js";
 import { valuePortfolio } from "../../src/services/valuation.js";
 
 // A market-data service stub that counts how many times it's hit.
@@ -21,7 +21,7 @@ function service(price: string, counter: { n: number }): MarketDataService {
   } as unknown as MarketDataService;
 }
 
-describe("getCachedQuotes", () => {
+describe("readThroughQuotes", () => {
   let instrumentId: string;
   let ref: PricedRef;
 
@@ -54,8 +54,12 @@ describe("getCachedQuotes", () => {
     const counter = { n: 0 };
 
     // Miss → live fetch + write-back.
-    const a = await getCachedQuotes(db, service("9500", counter), [ref], 10_000, t0);
-    expect(a[instrumentId]).toEqual({ price: "9500", currency: "IDR" });
+    const a = await readThroughQuotes(db, service("9500", counter), [ref], 10_000, t0);
+    expect(a[instrumentId]).toEqual({
+      price: "9500",
+      currency: "IDR",
+      asOf: "2026-02-08T00:00:00.000Z",
+    });
     expect(counter.n).toBe(1);
     const [row] = await db
       .select()
@@ -64,25 +68,33 @@ describe("getCachedQuotes", () => {
     expect(row.price).toBe("9500");
 
     // Within TTL → served from cache; the provider isn't called (newer price ignored).
-    const b = await getCachedQuotes(
+    const b = await readThroughQuotes(
       db,
       service("9999", counter),
       [ref],
       10_000,
       new Date(t0.getTime() + 5_000),
     );
-    expect(b[instrumentId]).toEqual({ price: "9500", currency: "IDR" });
+    expect(b[instrumentId]).toEqual({
+      price: "9500",
+      currency: "IDR",
+      asOf: "2026-02-08T00:00:00.000Z",
+    });
     expect(counter.n).toBe(1);
 
     // Past TTL → re-fetch + update the cached row.
-    const c = await getCachedQuotes(
+    const c = await readThroughQuotes(
       db,
       service("9800", counter),
       [ref],
       10_000,
       new Date(t0.getTime() + 20_000),
     );
-    expect(c[instrumentId]).toEqual({ price: "9800", currency: "IDR" });
+    expect(c[instrumentId]).toEqual({
+      price: "9800",
+      currency: "IDR",
+      asOf: "2026-02-08T00:00:00.000Z",
+    });
     expect(counter.n).toBe(2);
     const [updated] = await db
       .select()
@@ -93,7 +105,7 @@ describe("getCachedQuotes", () => {
 
   it("returns an empty map for no refs without hitting the provider", async () => {
     const counter = { n: 0 };
-    const out = await getCachedQuotes(getDb(), service("1", counter), [], 10_000);
+    const out = await readThroughQuotes(getDb(), service("1", counter), [], 10_000);
     expect(out).toEqual({});
     expect(counter.n).toBe(0);
   });
@@ -134,7 +146,7 @@ describe("getCachedQuotes", () => {
       const old = new Date(
         now.getTime() - (MAX_PRICE_CARRY_FORWARD_DAYS + 1) * 86_400_000,
       ).toISOString();
-      const out = await getCachedQuotes(getDb(), quoteService(old), [r], 10_000, now);
+      const out = await readThroughQuotes(getDb(), quoteService(old), [r], 10_000, now);
       expect(out[r.id]).toBeUndefined();
       const cached = await getDb()
         .select()
@@ -149,15 +161,16 @@ describe("getCachedQuotes", () => {
         now.getTime() - (MAX_PRICE_CARRY_FORWARD_DAYS - 1) * 86_400_000,
       ).toISOString();
       expect(
-        (await getCachedQuotes(getDb(), quoteService(recent), [r1], 10_000, now))[r1.id],
+        (await readThroughQuotes(getDb(), quoteService(recent), [r1], 10_000, now))[r1.id],
       ).toEqual({
         price: "123",
         currency: "IDR",
+        asOf: recent,
       });
       const r2 = await freshInstrument();
       expect(
-        (await getCachedQuotes(getDb(), quoteService(undefined), [r2], 10_000, now))[r2.id],
-      ).toEqual({ price: "123", currency: "IDR" });
+        (await readThroughQuotes(getDb(), quoteService(undefined), [r2], 10_000, now))[r2.id],
+      ).toEqual({ price: "123", currency: "IDR", asOf: now.toISOString() });
     });
 
     it("keeps a quote aged exactly the window and drops one a millisecond older", () => {
@@ -173,7 +186,7 @@ describe("getCachedQuotes", () => {
       expect(isStaleQuote("2020-01-01T00:00:00.000Z", now)).toBe(true);
     });
 
-    // Wall-clock dependent: valuation.ts calls getCachedQuotes without its `now`, so the
+    // Wall-clock dependent: valuation.ts calls readThroughQuotes without its `now`, so the
     // staleness check runs against the real clock — the 2025-06-30 quote below is stale
     // for any run date after mid-July 2025, regardless of the `now` passed here.
     it("a stale quote leaves the holding valued at cost", async () => {

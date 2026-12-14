@@ -2808,7 +2808,7 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
       );
     },
   });
-  // `getCachedQuotes` measures freshness against the wall clock, not `NOW`; the rows were
+  // `readThroughQuotes` measures freshness against the wall clock, not `NOW`; the rows were
   // stamped at `NOW` a moment ago, so any generous TTL keeps them fresh.
   const ANCHOR_TTL_MS = 24 * 60 * 60 * 1000;
 
