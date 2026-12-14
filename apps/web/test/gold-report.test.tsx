@@ -90,9 +90,57 @@ describe("GoldReportView", () => {
     expect(within(strip).getByText("vs cost of holdings")).toBeInTheDocument();
     expect(within(strip).getByText("2 holdings")).toBeInTheDocument();
     expect(within(strip).getByText("per gram, today")).toBeInTheDocument();
-    expect(within(strip).getByText("principal; future margin not included")).toBeInTheDocument();
+    expect(within(strip).getByText(/4,125,000/)).toBeInTheDocument();
+    expect(
+      within(strip).queryByText(/principal; future margin not included/),
+    ).not.toBeInTheDocument();
     expect(within(strip).getByText(/next Mar 13, 2026/)).toBeInTheDocument();
     expect(within(strip).getByText(/latest payoff Feb 20, 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/updated at/)).toBeInTheDocument();
+  });
+
+  it("shows 'about …' in the display currency when a plan's currency differs and hides it when FX is missing", () => {
+    const { rerender } = wrap(
+      <GoldReportView
+        data={report({
+          displayCurrency: "EUR",
+          totals: {
+            grams: "10",
+            value: "650",
+            cost: "640",
+            unrealized: "10",
+            measuredCost: "640",
+            outstandingByCurrency: { IDR: "3750000" },
+            outstandingTotalByCurrency: { IDR: "4125000" },
+            outstandingDisplay: "220.5",
+          },
+        })}
+      />,
+    );
+    const strip = screen.getByRole("region", { name: "Gold at a glance" });
+    expect(within(strip).getByText("about €220.50")).toBeInTheDocument();
+
+    rerender(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <GoldReportView
+          data={report({
+            displayCurrency: "EUR",
+            fxMissingCurrencies: ["IDR"],
+            totals: {
+              grams: "10",
+              value: "650",
+              cost: "640",
+              unrealized: "10",
+              measuredCost: "640",
+              outstandingByCurrency: { IDR: "3750000" },
+              outstandingTotalByCurrency: { IDR: "4125000" },
+              outstandingDisplay: null,
+            },
+          })}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.queryByText(/^about /)).not.toBeInTheDocument();
   });
 
   it("leaves the plan figures out when there is no plan", () => {
@@ -146,7 +194,7 @@ describe("GoldReportView", () => {
     expect(csv!.rows).toHaveLength(4);
     expect(csv!.rows[0][0]).toBe("Holding");
     expect(csv!.rows[2]).toEqual(
-      expect.arrayContaining(["Plan", "Cicilan emas · 5 g", "3750000", 1, 3, "IDR"]),
+      expect.arrayContaining(["Plan", "Cicilan emas · 5 g", "4125000", 1, 3, "IDR"]),
     );
   });
 });

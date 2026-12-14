@@ -1,6 +1,6 @@
 import { describe, it, expect, expectTypeOf, beforeAll, afterAll } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
-import { instruments, loans, transactions } from "@portfolio/db";
+import { fxRates, instruments, loans, transactions } from "@portfolio/db";
 import { FixtureProvider, MarketDataService } from "@portfolio/market-data";
 import type { GoldHoldingRow as ClientGoldHoldingRow } from "@portfolio/api-client";
 import { buildApp } from "../../src/app.js";
@@ -227,7 +227,8 @@ describe("gold report", () => {
       fxMissing: false,
     });
     const loose = body.holdings.find((h: { symbol: string }) => h.symbol === "G24:LOOSE");
-    expect(loose).toMatchObject({ grams: "2", market: "UBS", valuedAtCost: true });
+    expect(loose).toMatchObject({ grams: "2", market: "UBS", valuedAtCost: true, priceAsOf: null });
+    expect(Number.isFinite(Date.parse(planned.priceAsOf))).toBe(true);
     // Totals: grams count everything; value includes the at-cost bar at cost; the measured
     // gain covers only the priced bar (3600 − 3500).
     expect(body.totals.grams).toBe("5");
@@ -255,12 +256,15 @@ describe("gold report", () => {
       paidPrincipal: "1000",
       paidMargin: "100",
       outstandingPrincipal: "2000",
+      outstandingTotal: "2200",
       completed: false,
       value: "3600",
       nextDue: { n: 2, dueDate: "2026-02-13", amount: "1100", overdue: true },
     });
     expect(plans[0].schedule.map((r: { paid: boolean }) => r.paid)).toEqual([true, false, false]);
     expect(totals.outstandingByCurrency).toEqual({ IDR: "2000" });
+    expect(totals.outstandingTotalByCurrency).toEqual({ IDR: "2200" });
+    expect(totals.outstandingDisplay).toBe("2200");
   });
 
   it("aggregates across the user's portfolios on /networth/gold", async () => {
@@ -331,6 +335,126 @@ describe("gold report", () => {
     expect(body.totals.grams).toBe("5"); // weight is weight, whatever the currency
     expect(body.fxMissingCurrencies).toEqual(["USD"]);
     expect(res.headers["x-fx-missing-currencies"]).toBe("USD");
+  });
+
+  it("converts outstandingTotalByCurrency into displayCurrency when FX exists and returns null + flags when missing", async () => {
+    const planFx = await token("gold-plan-fx");
+    await app.inject({ method: "GET", url: "/me", headers: auth(planFx) });
+    const pf = await createPortfolio(planFx, "EUR plan depot");
+    // Base currency EUR (so /portfolios/:id/gold uses EUR as displayCurrency), plan in XYZ (no rate).
+    const eurRes = await app.inject({
+      method: "POST",
+      url: "/portfolios",
+      headers: auth(planFx),
+      payload: { name: "EUR depot", baseCurrency: "EUR", cashCounted: false },
+    });
+    const eurPf = eurRes.json().id as string;
+    const [bar] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "G24:XYZBAR",
+        market: "GALERI24",
+        assetClass: "gold",
+        currency: "IDR",
+        unit: "grams",
+        name: "XYZ bar",
+      })
+      .returning();
+
+    // Seed a USD->EUR rate so we can test conversion separately from missing FX.
+    await app.db
+      .insert(fxRates)
+      .values({
+        base: "USD",
+        quote: "EUR",
+        rate: "0.9",
+        date: new Date().toISOString().slice(0, 10),
+      })
+      .onConflictDoNothing();
+
+    const [usdLoan] = await app.db
+      .insert(loans)
+      .values({
+        portfolioId: eurPf,
+        instrumentId: bar.id,
+        currency: "USD",
+        purchasePrice: "1200",
+        downPayment: "200",
+        principal: "1000",
+        marginTotal: "100",
+        tenorMonths: 1,
+        monthlyInstallment: "1100",
+        startDate: "2026-01-13",
+        schedule: [
+          { n: 1, dueDate: "2099-01-13", pokok: "1000", sewaModal: "100", angsuran: "1100" },
+        ],
+      })
+      .returning();
+    await app.db.insert(transactions).values({
+      portfolioId: eurPf,
+      instrumentId: null,
+      loanId: usdLoan.id,
+      source: "manual",
+      type: "loan_drawdown",
+      quantity: "0",
+      price: "1000",
+      fees: "0",
+      currency: "USD",
+      executedAt: new Date("2026-01-13T00:00:00Z"),
+      externalId: "plan-fx-usd-drawdown",
+    });
+
+    const convertedRes = await app.inject({
+      method: "GET",
+      url: `/portfolios/${eurPf}/gold`,
+      headers: auth(planFx),
+    });
+    expect(convertedRes.statusCode).toBe(200);
+    expect(convertedRes.json().totals.outstandingTotalByCurrency).toEqual({ USD: "1100" });
+    expect(Number(convertedRes.json().totals.outstandingDisplay)).toBeCloseTo(990, 6);
+
+    // Add a second plan in an unrated currency ("XYZ"): outstandingDisplay must become null
+    // and XYZ must be flagged in fxMissingCurrencies (never 1:1).
+    const [xyzLoan] = await app.db
+      .insert(loans)
+      .values({
+        portfolioId: pf,
+        instrumentId: bar.id,
+        currency: "XYZ",
+        purchasePrice: "500",
+        downPayment: "100",
+        principal: "400",
+        marginTotal: "40",
+        tenorMonths: 1,
+        monthlyInstallment: "440",
+        startDate: "2026-01-13",
+        schedule: [{ n: 1, dueDate: "2099-02-13", pokok: "400", sewaModal: "40", angsuran: "440" }],
+      })
+      .returning();
+    await app.db.insert(transactions).values({
+      portfolioId: pf,
+      instrumentId: null,
+      loanId: xyzLoan.id,
+      source: "manual",
+      type: "loan_drawdown",
+      quantity: "0",
+      price: "400",
+      fees: "0",
+      currency: "XYZ",
+      executedAt: new Date("2026-01-13T00:00:00Z"),
+      externalId: "plan-fx-xyz-drawdown",
+    });
+
+    const missingRes = await app.inject({
+      method: "GET",
+      url: `/portfolios/${pf}/gold`,
+      headers: auth(planFx),
+    });
+    expect(missingRes.statusCode).toBe(200);
+    expect(missingRes.json().totals.outstandingTotalByCurrency).toEqual({ XYZ: "440" });
+    expect(missingRes.json().totals.outstandingDisplay).toBeNull();
+    expect(missingRes.json().fxMissingCurrencies).toContain("XYZ");
+    expect(missingRes.headers["x-fx-missing-currencies"]).toContain("XYZ");
   });
 
   it("scopes to the owner: another user gets 404 for the portfolio and an empty network report", async () => {

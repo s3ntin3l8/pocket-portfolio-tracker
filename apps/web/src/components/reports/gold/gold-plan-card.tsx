@@ -145,7 +145,7 @@ export function GoldPlanCard({
           value={planValueText(plan, displayCurrency, locale)}
           muted={plan.valuedAtCost}
         />
-        <PlanFact label={t("planOutstanding")} value={money(plan.outstandingPrincipal)} />
+        <PlanFact label={t("planOutstanding")} value={money(plan.outstandingTotal)} />
         <PlanFact label={t("planMonthly")} value={money(plan.monthlyInstallment)} />
       </dl>
       {plan.valuedAtCost && (

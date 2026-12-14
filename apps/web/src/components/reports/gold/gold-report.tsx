@@ -66,7 +66,7 @@ export function useGoldCsv(data: GoldReport) {
         "",
         p.fxMissing ? "" : (p.value ?? ""),
         currency,
-        p.outstandingPrincipal,
+        p.outstandingTotal,
         p.paidCount,
         p.remainingCount,
         p.marginTotal,
@@ -105,10 +105,17 @@ export function GoldReportView({ data }: { data: GoldReport }) {
   const { open, finished } = sortPlans(data.plans);
   const price = sharedBuybackPrice(data.holdings);
   const next = nextInstallment(open);
-  const outstanding = Object.entries(data.totals.outstandingByCurrency)
-    .filter(([, v]) => Number(v) !== 0)
-    .map(([c, v]) => formatMoney(Number(v), c, locale))
-    .join(" · ");
+  const owedEntries = Object.entries(data.totals.outstandingTotalByCurrency).filter(
+    ([, v]) => Number(v) !== 0,
+  );
+  const outstanding = owedEntries.map(([c, v]) => formatMoney(Number(v), c, locale)).join(" · ");
+  const sameCurrency = owedEntries.length > 0 && owedEntries.every(([c]) => c === currency);
+  const priceTime =
+    price?.asOf && Number.isFinite(Date.parse(price.asOf))
+      ? new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }).format(
+          new Date(price.asOf),
+        )
+      : null;
   const latestPayoff = finished
     .map((p) => p.closedAt)
     .filter((d): d is string => d !== null)
@@ -132,7 +139,11 @@ export function GoldReportView({ data }: { data: GoldReport }) {
     key: "owed",
     label: t("statOutstanding"),
     value: outstanding || "—",
-    sub: outstanding ? t("statOutstandingSub") : t("statOutstandingNone"),
+    sub: !outstanding
+      ? t("statOutstandingNone")
+      : !sameCurrency && data.totals.outstandingDisplay !== null
+        ? t("statOutstandingAbout", { amount: m(data.totals.outstandingDisplay) })
+        : undefined,
   };
   const openFigure: ReportFigure = {
     key: "open",
@@ -233,9 +244,14 @@ export function GoldReportView({ data }: { data: GoldReport }) {
             <BentoBox title={t("valuedTitle")} tone="side" wrapTitle>
               <p className="text-body-sm text-muted-foreground">
                 {price
-                  ? t("valuedBodyPrice", {
-                      price: formatMoney(Number(price.price), price.currency, locale),
-                    })
+                  ? priceTime
+                    ? t("valuedBodyPriceAt", {
+                        price: formatMoney(Number(price.price), price.currency, locale),
+                        time: priceTime,
+                      })
+                    : t("valuedBodyPrice", {
+                        price: formatMoney(Number(price.price), price.currency, locale),
+                      })
                   : t("valuedBody")}
               </p>
               {data.plans.length > 0 && (

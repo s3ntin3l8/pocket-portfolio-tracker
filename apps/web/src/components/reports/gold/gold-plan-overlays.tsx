@@ -265,7 +265,7 @@ export function GoldPlanOverlay({
                 <>
                   <span className="text-body-sm text-muted-foreground">{t("planOutstanding")}</span>
                   <span className="tabular text-hero font-light">
-                    {money(plan.outstandingPrincipal)}
+                    {money(plan.outstandingTotal)}
                   </span>
                   <span className="text-body-sm text-muted-foreground">
                     {[

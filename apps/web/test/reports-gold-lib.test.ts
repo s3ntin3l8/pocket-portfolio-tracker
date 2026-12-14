@@ -45,6 +45,7 @@ describe("gold report helpers", () => {
     expect(sharedBuybackPrice([holding(), holding({ instrumentId: "x" })])).toEqual({
       price: "1220000",
       currency: "IDR",
+      asOf: "2026-03-10T09:00:00.000Z",
     });
     expect(
       sharedBuybackPrice([holding(), holding({ instrumentId: "x", pricePerGram: "1300000" })]),

@@ -58,7 +58,7 @@ export async function upsertLastPrices(
   }
 }
 
-async function readThroughQuotes(
+export async function readThroughQuotes(
   db: DB,
   service: MarketDataService | null,
   refs: PricedRef[],

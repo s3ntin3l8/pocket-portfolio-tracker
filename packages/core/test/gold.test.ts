@@ -63,6 +63,7 @@ describe("summarizeGoldPlan", () => {
       paidPrincipal: "0",
       paidMargin: "0",
       outstandingPrincipal: "4000",
+      outstandingTotal: "4400",
       completed: false,
       nextDue: { n: 1, dueDate: "2026-01-13", amount: "1100", overdue: false },
     });
@@ -80,6 +81,7 @@ describe("summarizeGoldPlan", () => {
     expect(s.paidPrincipal).toBe("2000");
     expect(s.paidMargin).toBe("200");
     expect(s.outstandingPrincipal).toBe("2000");
+    expect(s.outstandingTotal).toBe("2200");
     expect(s.schedule.map((r) => r.paid)).toEqual([true, true, false, false]);
     expect(s.nextDue).toEqual({ n: 3, dueDate: "2026-03-13", amount: "1100", overdue: false });
   });
@@ -106,6 +108,7 @@ describe("summarizeGoldPlan", () => {
     expect(s.completed).toBe(true);
     expect(s.nextDue).toBeNull();
     expect(s.outstandingPrincipal).toBe("0");
+    expect(s.outstandingTotal).toBe("0");
     expect(s.remainingCount).toBe(0);
   });
 
@@ -133,6 +136,7 @@ describe("summarizeGoldPlan", () => {
     expect(rest.completed).toBe(false); // the skipped installment's principal is still owed
     expect(rest.nextDue).toBeNull();
     expect(rest.outstandingPrincipal).toBe("1000");
+    expect(rest.outstandingTotal).toBe("1100");
   });
 
   it("an early payoff closes every installment that was not paid on its own", () => {
@@ -153,6 +157,7 @@ describe("summarizeGoldPlan", () => {
     expect(s.remainingCount).toBe(0);
     expect(s.nextDue).toBeNull();
     expect(s.outstandingPrincipal).toBe("0");
+    expect(s.outstandingTotal).toBe("0");
   });
 
   it("ignores other loans' legs and tolerates a missing or malformed schedule", () => {
@@ -167,6 +172,7 @@ describe("summarizeGoldPlan", () => {
     expect(noSchedule.nextDue).toBeNull();
     expect(noSchedule.completed).toBe(false);
     expect(noSchedule.outstandingPrincipal).toBe("3000");
+    expect(noSchedule.outstandingTotal).toBe("3300");
   });
 
   it("derives the installment total when the schedule omits it", () => {

@@ -34,14 +34,17 @@ export function maskContract(contractNo: string | null): string | null {
  */
 export function sharedBuybackPrice(
   holdings: GoldHoldingRow[],
-): { price: string; currency: string } | null {
+): { price: string; currency: string; asOf: string | null } | null {
   const priced = holdings.filter((h) => h.pricePerGram !== null && h.currency !== null);
   if (priced.length === 0) return null;
   const [first] = priced;
   const same = priced.every(
     (h) => Number(h.pricePerGram) === Number(first.pricePerGram) && h.currency === first.currency,
   );
-  return same ? { price: first.pricePerGram as string, currency: first.currency as string } : null;
+  if (!same) return null;
+  const times = priced.map((h) => h.priceAsOf).filter((t): t is string => t !== null);
+  const asOf = times.length > 0 ? times.sort().pop()! : null;
+  return { price: first.pricePerGram as string, currency: first.currency as string, asOf };
 }
 
 /** The earliest next installment across the open plans, or null. */

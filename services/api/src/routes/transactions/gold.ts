@@ -3,12 +3,14 @@ import { and, eq, inArray } from "drizzle-orm";
 import { Decimal } from "decimal.js";
 import { accountHolders, loans, portfolios, users } from "@portfolio/db";
 import {
+  convert,
   summarizeGoldPlan,
   toDateKey,
   type GoldPlanSummary,
   type HoldingValuation,
 } from "@portfolio/core";
 import { mapPool } from "../../lib/promise-pool.js";
+import { getFxRates, makeFxRateFn } from "../../services/fx.js";
 import {
   instrumentMeta,
   loadValuation,
@@ -26,6 +28,8 @@ export interface GoldHoldingRow {
   grams: string;
   /** Buyback price per gram in the instrument's own currency; null when unpriced. */
   pricePerGram: string | null;
+  /** ISO timestamp of the buyback price used; null when unpriced or historical close. */
+  priceAsOf: string | null;
   currency: string | null;
   /** Display-currency values; null when unpriced or no FX rate. */
   value: string | null;
@@ -60,8 +64,14 @@ async function buildGoldReport(
 ) {
   const today = toDateKey(new Date());
   const perPortfolio = await mapPool(pfs, PORTFOLIO_VALUATION_CONCURRENCY, async (p) => {
-    const { coreTxns, summary } = await loadValuation(app, p.id, display, undefined, p.cashCounted);
-    return { portfolioId: p.id, coreTxns, summary };
+    const { coreTxns, summary, priceAsOf } = await loadValuation(
+      app,
+      p.id,
+      display,
+      undefined,
+      p.cashCounted,
+    );
+    return { portfolioId: p.id, coreTxns, summary, priceAsOf };
   });
 
   const meta = await instrumentMeta(
@@ -72,9 +82,10 @@ async function buildGoldReport(
 
   const holdings: GoldHoldingRow[] = [];
   const holdingByKey = new Map<string, GoldHoldingRow>();
-  for (const { portfolioId, summary } of perPortfolio) {
+  for (const { portfolioId, summary, priceAsOf } of perPortfolio) {
     for (const h of summary.holdings.filter(isGold)) {
       const im = meta.get(h.instrumentId)!;
+      const valuedAtCost = h.valuedAtCost === true;
       const row: GoldHoldingRow = {
         portfolioId,
         instrumentId: h.instrumentId,
@@ -83,11 +94,12 @@ async function buildGoldReport(
         market: im.market,
         grams: h.quantity,
         pricePerGram: h.price,
+        priceAsOf: valuedAtCost ? null : (priceAsOf[h.instrumentId] ?? null),
         currency: h.currency,
         value: h.marketValueDisplay,
         cost: h.costBasisDisplay,
         unrealized: h.unrealizedPnLDisplay,
-        valuedAtCost: h.valuedAtCost === true,
+        valuedAtCost,
         fxMissing: h.fxMissing === true,
       };
       holdings.push(row);
@@ -163,13 +175,41 @@ async function buildGoldReport(
     return (a.nextDue?.dueDate ?? "9999").localeCompare(b.nextDue?.dueDate ?? "9999");
   });
 
-  // Contract currencies can differ from the display currency, so outstanding principal is
-  // reported per currency rather than summed across them.
+  // Contract currencies can differ from the display currency, so outstanding principal and
+  // total (principal + remaining margin) are reported per currency, plus a display-currency
+  // sum when every non-zero currency has an FX rate (null + flagged otherwise, never 1:1).
   const outstanding: Record<string, string> = {};
+  const outstandingTotalByCurrency: Record<string, string> = {};
   for (const p of plans) {
     outstanding[p.currency] = new Decimal(outstanding[p.currency] ?? 0)
       .add(p.outstandingPrincipal)
       .toString();
+    outstandingTotalByCurrency[p.currency] = new Decimal(
+      outstandingTotalByCurrency[p.currency] ?? 0,
+    )
+      .add(p.outstandingTotal)
+      .toString();
+  }
+
+  const nonZeroOwedCurrencies = Object.entries(outstandingTotalByCurrency)
+    .filter(([, v]) => !new Decimal(v).isZero())
+    .map(([c]) => c);
+  let outstandingDisplay: string | null = "0";
+  if (nonZeroOwedCurrencies.length > 0) {
+    const rates = await getFxRates(app.db, nonZeroOwedCurrencies, display);
+    const fx = makeFxRateFn(rates, display);
+    let sum = new Decimal(0);
+    let missingFx = false;
+    for (const currency of nonZeroOwedCurrencies) {
+      if (fx(currency, display) === null) {
+        missingFx = true;
+        continue;
+      }
+      if (!missingFx) {
+        sum = sum.add(convert(outstandingTotalByCurrency[currency]!, currency, display, fx));
+      }
+    }
+    outstandingDisplay = missingFx ? null : sum.toString();
   }
 
   return {
@@ -181,6 +221,8 @@ async function buildGoldReport(
       unrealized: unrealized.toString(),
       measuredCost: measuredCost.toString(),
       outstandingByCurrency: outstanding,
+      outstandingTotalByCurrency,
+      outstandingDisplay,
     },
     holdings,
     plans,

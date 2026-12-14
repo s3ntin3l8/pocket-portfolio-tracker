@@ -15,7 +15,7 @@ import {
 } from "@portfolio/core";
 import type { InstrumentRef, MarketDataService } from "@portfolio/market-data";
 import type { DB } from "../db/client.js";
-import { getCachedQuotes } from "./price-cache.js";
+import { readThroughQuotes } from "./price-cache.js";
 import { getFxRates, makeFxRateFn, recordFxMissing, type FxProvider } from "./fx.js";
 import { materializeManualPriceRow } from "./instruments.js";
 import { toCoreTxns } from "./tx-core.js";
@@ -80,6 +80,8 @@ export interface Valuation {
    * request is treated the same, so the figure does not depend on cache state.
    */
   priceDates: Record<string, string>;
+  /** ISO timestamp of each live/cached quote in `prices`. */
+  priceAsOf: Record<string, string>;
   /** Corporate actions for all instruments (split, bonus, rights). */
   corporateActions: CorporateAction[];
   /** Today's FX rates from each transaction/instrument currency → displayCurrency. */
@@ -155,7 +157,18 @@ export async function valuePortfolio(
     } satisfies InstrumentRef,
   }));
   const tCacheStart = performance.now();
-  const prices = await getCachedQuotes(db, marketData, refs, ttlMs);
+  const quotes = await readThroughQuotes(db, marketData, refs, ttlMs);
+  const prices: Record<string, { price: string; currency: string; previousClose?: string | null }> =
+    {};
+  const priceAsOf: Record<string, string> = {};
+  for (const [id, q] of Object.entries(quotes)) {
+    prices[id] = {
+      price: q.price,
+      currency: q.currency,
+      ...(q.previousClose != null ? { previousClose: q.previousClose } : {}),
+    };
+    priceAsOf[id] = q.asOf;
+  }
   const priceDates: Record<string, string> = {};
   const tPrices = performance.now();
 
@@ -284,7 +297,16 @@ export async function valuePortfolio(
     computationMs: Math.round((tEnd - tFx) * 100) / 100,
   });
 
-  return { coreTxns, summary, metaById, prices, priceDates, corporateActions: cas, fxRates: rates };
+  return {
+    coreTxns,
+    summary,
+    metaById,
+    prices,
+    priceDates,
+    priceAsOf,
+    corporateActions: cas,
+    fxRates: rates,
+  };
 }
 
 // In-process cache for valuePortfolio, for the read-serving routes (/summary,

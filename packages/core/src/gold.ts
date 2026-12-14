@@ -64,6 +64,8 @@ export interface GoldPlanSummary {
   paidMargin: string;
   /** Σ drawdown − Σ repayment principal (the same derivation as `loanBalances`). */
   outstandingPrincipal: string;
+  /** Remaining installments (principal + margin): unpaid `angsuran` sum, or principal + remaining margin; 0 once closed. */
+  outstandingTotal: string;
   /** First unpaid installment (overdue ones first), or null when the schedule is complete. */
   nextDue: { n: number; dueDate: string; amount: string; overdue: boolean } | null;
   schedule: GoldPlanScheduleRow[];
@@ -142,6 +144,23 @@ export function summarizeGoldPlan(
   // A skipped installment is not "next due" — it waits for the user to un-skip or pay it off.
   const next = schedule.find((r) => !r.paid && !r.closed && !r.skipped) ?? null;
   const grams = mine.filter((t) => t.type === "buy").reduce((sum, t) => sum.add(t.quantity), D(0));
+  const outstandingPrincipal = loanBalances(mine)[loan.id] ?? "0";
+  const paidMargin = repayments.reduce((s, t) => s.add(t.fees), D(0));
+  // Skipped installments keep the plan open: their principal is still owed.
+  const completed =
+    schedule.length > 0 ? schedule.every((r) => r.paid || r.closed) : paidCount >= loan.tenorMonths;
+  const remainingMargin = D(loan.marginTotal).sub(paidMargin);
+  const outstandingTotal =
+    closedAt !== null || completed
+      ? "0"
+      : schedule.length > 0
+        ? schedule
+            .filter((r) => !r.paid && !r.closed)
+            .reduce((s, r) => s.add(r.angsuran), D(0))
+            .toString()
+        : D(outstandingPrincipal)
+            .add(remainingMargin.isNeg() ? D(0) : remainingMargin)
+            .toString();
 
   return {
     loanId: loan.id,
@@ -161,16 +180,13 @@ export function summarizeGoldPlan(
     remainingCount: closedAt !== null ? 0 : Math.max(0, loan.tenorMonths - paidCount),
     closedAt,
     paidPrincipal: repayments.reduce((s, t) => s.add(t.price), D(0)).toString(),
-    paidMargin: repayments.reduce((s, t) => s.add(t.fees), D(0)).toString(),
-    outstandingPrincipal: loanBalances(mine)[loan.id] ?? "0",
+    paidMargin: paidMargin.toString(),
+    outstandingPrincipal,
+    outstandingTotal,
     nextDue: next
       ? { n: next.n, dueDate: next.dueDate, amount: next.angsuran, overdue: next.overdue }
       : null,
     schedule,
-    // Skipped installments keep the plan open: their principal is still owed.
-    completed:
-      schedule.length > 0
-        ? schedule.every((r) => r.paid || r.closed)
-        : paidCount >= loan.tenorMonths,
+    completed,
   };
 }

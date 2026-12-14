@@ -2192,6 +2192,8 @@ export interface GoldHoldingRow {
   grams: string;
   /** Buyback price per gram in the instrument's own `currency`; null when unpriced. */
   pricePerGram: string | null;
+  /** ISO timestamp of the buyback price used; null when unpriced or historical close. */
+  priceAsOf: string | null;
   currency: string | null;
   value: string | null;
   /** Display-currency cost; null for an `fxMissing` row (no rate, so no display-currency figure). */
@@ -2241,6 +2243,8 @@ export interface GoldPlan {
   paidPrincipal: string;
   paidMargin: string;
   outstandingPrincipal: string;
+  /** Remaining installments (principal + margin) in the contract currency; 0 once closed. */
+  outstandingTotal: string;
   nextDue: { n: number; dueDate: string; amount: string; overdue: boolean } | null;
   schedule: GoldPlanScheduleRow[];
   completed: boolean;
@@ -2276,6 +2280,9 @@ export interface GoldReport {
     /** Cost of the rows that have a measured gain (excludes at-cost and no-FX rows). */
     measuredCost: string;
     outstandingByCurrency: Record<string, string>;
+    outstandingTotalByCurrency: Record<string, string>;
+    /** Sum of `outstandingTotalByCurrency` converted into `displayCurrency`; null when any currency lacks FX. */
+    outstandingDisplay: string | null;
   };
   holdings: GoldHoldingRow[];
   plans: GoldPlan[];
