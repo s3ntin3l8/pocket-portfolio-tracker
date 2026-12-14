@@ -690,11 +690,18 @@ async function networthTax(
       year,
       currency: display,
       allowanceUsage: usage,
-      harvestSuggestions: suggestions.map((s) => ({
-        ...s,
-        portfolioId: s.portfolioId ?? "",
-        instrument: meta.get(s.instrumentId) ?? null,
-      })),
+      harvestSuggestions: suggestions.map((s) => {
+        if (!s.portfolioId) {
+          throw new Error(
+            `harvestSuggestions returned a suggestion without portfolioId for instrument ${s.instrumentId}`,
+          );
+        }
+        return {
+          ...s,
+          portfolioId: s.portfolioId,
+          instrument: meta.get(s.instrumentId) ?? null,
+        };
+      }),
       tfRatesByInstrument: tfRates,
       carryForwardApplied: true,
       distribution,

@@ -14,6 +14,7 @@ type Money = (n: string | number) => string;
 export function HarvestSummaryNote({
   suggestions,
   combined,
+  depotRefs,
   money,
   t,
 }: {
@@ -26,6 +27,7 @@ export function HarvestSummaryNote({
    *  the SPECIFIC position(s) actually needed — usually far fewer than `suggestions`,
    *  since one large-enough gain can exhaust the whole remaining allowance on its own. */
   combined: HarvestSummary;
+  depotRefs?: Readonly<Record<string, { name: string }>>;
   money: Money;
   t: TaxTranslator;
 }) {
@@ -34,13 +36,25 @@ export function HarvestSummaryNote({
   if (totalHarvestable <= 0) return null;
 
   // Name the plan's position(s) by symbol — same fallback HarvestRow uses, so a
-  // suggestion referenced here reads identically to its row. Joined with a plain comma (no
-  // locale-specific "and").
+  // suggestion referenced here reads identically to its row. When the same instrument
+  // appears more than once in the plan (multiple depots), append the depot name so the
+  // sentence doesn't repeat the bare symbol. Joined with a plain comma (no locale-specific "and").
   const nameById = new Map(
     suggestions.map((s) => [s.instrumentId, s.instrument?.symbol ?? s.instrumentId.slice(0, 8)]),
   );
+  const planCounts = new Map<string, number>();
+  for (const step of combined.plan) {
+    planCounts.set(step.instrumentId, (planCounts.get(step.instrumentId) ?? 0) + 1);
+  }
   const positionNames = combined.plan
-    .map((step) => nameById.get(step.instrumentId) ?? step.instrumentId.slice(0, 8))
+    .map((step) => {
+      const sym = nameById.get(step.instrumentId) ?? step.instrumentId.slice(0, 8);
+      if ((planCounts.get(step.instrumentId) ?? 0) > 1 && step.portfolioId) {
+        const depot = depotRefs?.[step.portfolioId]?.name;
+        if (depot) return `${sym} (${depot})`;
+      }
+      return sym;
+    })
     .join(", ");
   const remainingCount = suggestions.length - combined.plan.length;
 
@@ -238,6 +252,7 @@ export function HarvestBox({
               <HarvestSummaryNote
                 suggestions={suggestions}
                 combined={combined}
+                depotRefs={depotRefs}
                 money={money}
                 t={t}
               />

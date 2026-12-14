@@ -296,10 +296,12 @@ describe("HarvestBox", () => {
       );
 
       expect(errorSpy).not.toHaveBeenCalled();
-      expect(screen.getByText(/Trade Republic/)).toBeInTheDocument();
-      expect(screen.getByText(/ING Depot/)).toBeInTheDocument();
-      // The unique position (MSFT) appears once, so it does not repeat the depot name.
-      expect(screen.getAllByText(/Trade Republic/)).toHaveLength(1);
+      expect(screen.getAllByText(/Trade Republic/)).toHaveLength(2);
+      expect(screen.getAllByText(/ING Depot/)).toHaveLength(2);
+      // Summary footer disambiguates repeated symbols by depot rather than printing "NVDA, NVDA".
+      const summary = screen.getByTestId("harvest-summary");
+      expect(summary).toHaveTextContent("NVDA (Trade Republic), NVDA (ING Depot)");
+      expect(summary.textContent).not.toContain("NVDA, NVDA");
     } finally {
       errorSpy.mockRestore();
     }

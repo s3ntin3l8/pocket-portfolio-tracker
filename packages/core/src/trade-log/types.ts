@@ -47,8 +47,9 @@ export interface TradeLeg {
 
 export interface Trade {
   instrumentId: string;
-  /** Set when logs from multiple portfolios are merged, so per-position consumers like
-   *  `harvestSuggestions` can identify which depot an open position belongs to. */
+  /** Set when per-portfolio logs are tagged with their `portfolioId` before merging
+   *  (e.g. for tax harvesting), so per-position consumers like `harvestSuggestions`
+   *  can identify which depot an open position belongs to. */
   portfolioId?: string;
   /** Instrument currency — the unit for avgEntryPrice / avgExitPrice. */
   currency: string;
