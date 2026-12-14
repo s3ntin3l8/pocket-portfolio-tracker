@@ -18,6 +18,7 @@ import {
   type InstrumentTxFilters,
 } from "@/components/instrument/instrument-data";
 import { formatMoney, formatPercent, rowAnomalyCounts } from "@/lib/utils";
+import { listPortfoliosCached } from "@/lib/server-api/_shared";
 import { effectiveRateForDate } from "@/lib/bond-rate";
 import { lastPayment, nextExDividend } from "@/lib/instrument-income";
 import { lastPriceInfo } from "@/lib/instrument-price";
@@ -199,13 +200,14 @@ export async function InstrumentTransactionsSection({
   id: string;
   filters: InstrumentTxFilters;
 }) {
-  const [t, ta, scope, allAnomalies, txResult, selectedId] = await Promise.all([
+  const [t, ta, scope, allAnomalies, txResult, selectedId, portfolios] = await Promise.all([
     getTranslations("Instrument"),
     getTranslations("Anomalies"),
     scopeOnce(id),
     anomaliesOnce(),
     instrumentTxOnce(id, filters),
     selectedPortfolioIdOnce(),
+    listPortfoliosCached().catch(() => []),
   ]);
   const aggregate = selectedId === null;
   const { type: typeFilter, year: yearFilter, q: searchQuery, status: statusFilter } = filters;
@@ -270,6 +272,7 @@ export async function InstrumentTransactionsSection({
       rows={txRows}
       showPortfolio={aggregate}
       anomalies={instrumentAnomalies}
+      portfolios={portfolios}
       showFilterBanners={false}
       scopeCurrency={scope.displayCurrency}
       years={txYears}

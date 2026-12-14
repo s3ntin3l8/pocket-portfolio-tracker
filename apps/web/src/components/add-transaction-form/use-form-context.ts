@@ -77,7 +77,7 @@ export function useFormContext({
           if (portfolioIds.length === 0) continue;
           map.set(
             instrumentId,
-            portfolioIds.map((id) => ({ id, name: "" })),
+            portfolioIds.map((id) => ({ id })),
           );
         }
         setAllHeld(map);
@@ -206,7 +206,6 @@ export function heldInFor(
     const others = own ? depots.filter((d) => d.id !== portfolioId) : depots;
     if (others.length) map.set(id, [...others]);
   }
-  for (const id of own?.keys() ?? [])
-    map.set(id, [{ id: portfolioId, name: "" }, ...(map.get(id) ?? [])]);
+  for (const id of own?.keys() ?? []) map.set(id, [{ id: portfolioId }, ...(map.get(id) ?? [])]);
   return map;
 }

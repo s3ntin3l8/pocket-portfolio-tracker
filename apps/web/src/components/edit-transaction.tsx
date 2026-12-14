@@ -1,13 +1,9 @@
 "use client";
 
 import { useMemo } from "react";
-import {
-  AddTransactionForm,
-  type AddTransactionInitial,
-  type DepotOption,
-} from "@/components/add-transaction-form";
+import { AddTransactionForm, type AddTransactionInitial } from "@/components/add-transaction-form";
 import type { PickablePortfolio } from "@/components/portfolio-picker";
-import { depotCodesById, type CodedPortfolio } from "@/components/transactions-table/row-parts";
+import { depotOptionsFor, type CodedPortfolio } from "@/components/transactions-table/row-parts";
 import { useApiClient } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
 
@@ -30,18 +26,10 @@ export function EditTransaction({
 }) {
   const api = useApiClient();
   const router = useRouter();
-  const depotOptions = useMemo<DepotOption[] | undefined>(() => {
-    if (!portfolios) return undefined;
-    const codes = depotCodesById(portfolios);
-    return portfolios.map((p) => ({
-      id: p.id,
-      name: p.name,
-      brokerage: p.brokerage,
-      accountHolder: p.accountHolder,
-      country: p.country,
-      depotCode: codes.get(p.id),
-    }));
-  }, [portfolios]);
+  const depotOptions = useMemo(
+    () => (portfolios ? depotOptionsFor(portfolios) : undefined),
+    [portfolios],
+  );
   return (
     <AddTransactionForm
       client={api}

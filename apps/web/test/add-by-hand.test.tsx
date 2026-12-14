@@ -28,6 +28,9 @@ vi.mock("@/i18n/navigation", () => ({
 vi.mock("@/lib/api", () => ({ useApiClient: () => api.current }));
 
 import { AddTransaction } from "../src/components/add-transaction";
+import { EditTransaction } from "../src/components/edit-transaction";
+import { EditTransactionSheet } from "../src/components/edit-transaction-sheet";
+import type { TxRow } from "../src/components/transactions-table";
 
 const tb = messages.ByHand;
 const m = messages.Manage.tx;
@@ -323,6 +326,97 @@ describe("instrument search results", () => {
     fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "vwce" } });
     const held = await screen.findByRole("group", { name: tb.inYourDepots });
     expect(within(held).getByRole("button")).not.toHaveTextContent(tb.thisDepot);
+    expect(within(held).getByRole("button")).not.toHaveTextContent(/·\s*Xetra/u);
+  });
+
+  it("EditTransaction forwards portfolios so held rows name foreign depots", async () => {
+    api.current = makeClient({
+      searchInstruments: vi.fn(async () => [VWCE]),
+      getSummary: vi.fn(async () => ({ displayCurrency: "EUR", holdings: [] })) as never,
+      getHoldingsIndex: vi.fn(async () => ({
+        byInstrument: { i9: ["p2"] },
+      })),
+    });
+    render(
+      wrap(
+        <EditTransaction
+          portfolioId="p1"
+          txId="tx-1"
+          portfolios={[
+            { id: "p1", name: "Main", brokerage: null, accountHolder: null },
+            { id: "p2", name: "Kids depot", brokerage: null, accountHolder: null },
+          ]}
+          initial={{
+            type: "buy",
+            instrumentId: "i1",
+            instrument: {
+              symbol: "BBCA",
+              name: "Bank Central Asia",
+              assetClass: "equity",
+              unit: "shares",
+            },
+            quantity: "1",
+            price: "100",
+            fees: "0",
+            tax: "0",
+            fxRate: null,
+            currency: "IDR",
+            executedAt: "2026-02-01T00:00:00.000Z",
+          }}
+        />,
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Change instrument/u }));
+    fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "vwce" } });
+    const held = await screen.findByRole("group", { name: tb.inYourDepots });
+    expect(within(held).getByRole("button")).toHaveTextContent(/VWCE.*Kids depot.*Xetra/u);
+  });
+
+  it("EditTransactionSheet forwards portfolios so held rows name foreign depots", async () => {
+    api.current = makeClient({
+      searchInstruments: vi.fn(async () => [VWCE]),
+      getSummary: vi.fn(async () => ({ displayCurrency: "EUR", holdings: [] })) as never,
+      getHoldingsIndex: vi.fn(async () => ({
+        byInstrument: { i9: ["p2"] },
+      })),
+    });
+    const tx: TxRow = {
+      id: "tx-1",
+      portfolioId: "p1",
+      type: "buy",
+      quantity: "1",
+      price: "100",
+      fees: "0",
+      tax: "0",
+      fxRate: null,
+      currency: "IDR",
+      executedAt: "2026-02-01T00:00:00.000Z",
+      source: "manual",
+      instrumentId: "i1",
+      instrument: {
+        symbol: "BBCA",
+        name: "Bank Central Asia",
+        assetClass: "equity",
+        unit: "shares",
+      },
+    };
+    render(
+      wrap(
+        <EditTransactionSheet
+          tx={tx}
+          open
+          onOpenChange={() => {}}
+          portfolios={[
+            { id: "p1", name: "Main", brokerage: null, accountHolder: null },
+            { id: "p2", name: "Kids depot", brokerage: null, accountHolder: null },
+          ]}
+        />,
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Change instrument/u }));
+    fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "vwce" } });
+    const held = await screen.findByRole("group", { name: tb.inYourDepots });
+    expect(within(held).getByRole("button")).toHaveTextContent(/VWCE.*Kids depot.*Xetra/u);
   });
 
   it("names a foreign depot on edit when portfolios is passed", async () => {

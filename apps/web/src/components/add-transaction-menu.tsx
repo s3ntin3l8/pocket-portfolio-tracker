@@ -39,7 +39,7 @@ import { loadHarvestPrefill } from "@/components/add-transaction-menu/helpers";
 import { AddMenuList, type AddMenuItem } from "@/components/add-flow/add-menu";
 import { AddOverlay } from "@/components/add-flow/add-overlay";
 import { ADD_PARAM, parseAddFlow, type AddFlow } from "@/components/add-flow/slots";
-import { depotCodesById } from "@/components/transactions-table/row-parts";
+import { depotOptionsFor } from "@/components/transactions-table/row-parts";
 
 /** What the one add dialog shows: the phone "+" sheet, or the overlay on one flow. */
 type View = "menu" | AddFlow;
@@ -152,16 +152,7 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
       const fetched = await api.listPortfolios();
       if (request !== portfolioRequest.current) return null;
       // Depot codes over the full list, so a depot keeps the code it has everywhere else.
-      const codes = depotCodesById(fetched);
-      const mapped = fetched.map((p) => ({
-        id: p.id,
-        name: p.name,
-        brokerage: p.brokerage,
-        accountHolder: p.accountHolder,
-        accountHolderId: p.accountHolderId,
-        country: p.country,
-        depotCode: codes.get(p.id),
-      }));
+      const mapped = depotOptionsFor(fetched);
       fetchedRef.current = mapped;
       setPortfolios(mapped);
       setDefaultPortfolioId(currentDefaultPortfolioId());

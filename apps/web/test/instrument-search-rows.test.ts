@@ -104,14 +104,8 @@ describe("groupSearchRows", () => {
       ],
       discovered: [],
       heldIn: new Map([
-        ["a", [{ id: "p2", name: "Second" }]],
-        [
-          "b",
-          [
-            { id: "p2", name: "Second" },
-            { id: "p1", name: "Current" },
-          ],
-        ],
+        ["a", [{ id: "p2" }]],
+        ["b", [{ id: "p2" }, { id: "p1" }]],
       ]),
       portfolioId: "p1",
     });
@@ -130,29 +124,23 @@ describe("heldInFor", () => {
 
   it("uses the current depot alone until the net worth answers", () => {
     const map = heldInFor(null, new Map([["i1", "5"]]), "p1");
-    expect(map.get("i1")).toEqual([{ id: "p1", name: "" }]);
+    expect(map.get("i1")).toEqual([{ id: "p1" }]);
   });
 
   it("lets the current depot's summary decide for it and adds the other depots", () => {
     const all = new Map([
-      [
-        "i1",
-        [
-          { id: "p2", name: "Second" },
-          { id: "p1", name: "Current" },
-        ],
-      ],
-      ["i2", [{ id: "p1", name: "Current" }]],
+      ["i1", [{ id: "p2" }, { id: "p1" }]],
+      ["i2", [{ id: "p1" }]],
     ]);
     // The current depot's own summary no longer holds i2 and now holds i3.
     const map = heldInFor(all, new Map([["i3", "1"]]), "p1");
-    expect(map.get("i1")).toEqual([{ id: "p2", name: "Second" }]);
+    expect(map.get("i1")).toEqual([{ id: "p2" }]);
     expect(map.has("i2")).toBe(false);
-    expect(map.get("i3")).toEqual([{ id: "p1", name: "" }]);
+    expect(map.get("i3")).toEqual([{ id: "p1" }]);
   });
 
   it("takes every depot from the net worth when there is no summary", () => {
-    const all = new Map([["i1", [{ id: "p2", name: "Second" }]]]);
-    expect(heldInFor(all, null, "p1").get("i1")).toEqual([{ id: "p2", name: "Second" }]);
+    const all = new Map([["i1", [{ id: "p2" }]]]);
+    expect(heldInFor(all, null, "p1").get("i1")).toEqual([{ id: "p2" }]);
   });
 });

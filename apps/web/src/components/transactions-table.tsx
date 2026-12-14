@@ -18,7 +18,6 @@ import { useTableSort } from "@/lib/table-sort";
 import { useLongPressSelect } from "@/lib/use-long-press-select";
 import { toast } from "sonner";
 import { TransactionDetailSheet } from "@/components/transaction-detail-sheet";
-import type { DepotOption } from "@/components/add-transaction-form";
 import { EditTransactionSheet } from "@/components/edit-transaction-sheet";
 import type { Anomaly } from "@portfolio/api-client";
 import type { PickablePortfolio } from "@/components/portfolio-picker";
@@ -35,7 +34,7 @@ import { DesktopTable } from "./transactions-table/desktop";
 import { selectAllState } from "@/lib/select-all-state";
 import { MobileView } from "./transactions-table/mobile";
 import { ActivitySummary, activitySummaryModel } from "./transactions-table/summary";
-import { depotCodesById, type CodedPortfolio } from "./transactions-table/row-parts";
+import { depotOptionsFor, type CodedPortfolio } from "./transactions-table/row-parts";
 import { LoadMoreSection } from "./transactions-table/load-more";
 import {
   useAnomalyMap,
@@ -270,18 +269,10 @@ export function TransactionsTable({
     [activeBannerMode, allBanner, incomeBanner, tradeBanner, tBanner],
   );
 
-  const depotCodes = useMemo(() => depotCodesById(portfolios), [portfolios]);
-  const depotOptions = useMemo<DepotOption[]>(
-    () =>
-      portfolios.map((p) => ({
-        id: p.id,
-        name: p.name,
-        brokerage: p.brokerage,
-        accountHolder: p.accountHolder,
-        country: p.country,
-        depotCode: depotCodes.get(p.id),
-      })),
-    [portfolios, depotCodes],
+  const depotOptions = useMemo(() => depotOptionsFor(portfolios), [portfolios]);
+  const depotCodes = useMemo(
+    () => new Map(depotOptions.flatMap((d) => (d.depotCode ? [[d.id, d.depotCode] as const] : []))),
+    [depotOptions],
   );
 
   const yearOptions = useMemo(

@@ -125,10 +125,11 @@ function Depots({
     return {
       id: d.id,
       option,
-      name: option?.name || d.name || (d.id === portfolioId ? thisDepot : undefined) || "",
+      name: option?.name || (d.id === portfolioId ? thisDepot : undefined) || "",
       holder: option?.accountHolder,
     };
   });
+  if (!first.name) return null;
   const marks = rest.length <= MAX_MARKS && rest.every((d) => d.option?.depotCode);
   const long = first.name.length > NAME_CH;
   const mark = (option: DepotOption) => (
@@ -147,12 +148,15 @@ function Depots({
       </span>{" "}
       {/* Whose depot: the mark shows it, a screen reader hears it. */}
       {first.holder && <span className="sr-only">{first.holder}</span>}{" "}
-      {rest.map((d) => (
-        <Fragment key={d.id}>
-          {marks && d.option && mark(d.option)}
-          <span className="sr-only">{[d.name, d.holder].filter(Boolean).join(" ")}</span>{" "}
-        </Fragment>
-      ))}
+      {rest.map((d) => {
+        const srText = [d.name, d.holder].filter(Boolean).join(" ");
+        return (
+          <Fragment key={d.id}>
+            {marks && d.option && mark(d.option)}
+            {srText && <span className="sr-only">{srText}</span>}{" "}
+          </Fragment>
+        );
+      })}
       {!marks && rest.length > 0 && (
         <span aria-hidden className="shrink-0">
           +{rest.length}
