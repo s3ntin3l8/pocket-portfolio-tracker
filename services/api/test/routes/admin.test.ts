@@ -436,6 +436,7 @@ describe("admin provider config", () => {
       headers: auth(await token("admin-stats", [ADMIN_GROUP])),
     });
     expect(ok.statusCode).toBe(200);
+    expect(ok.headers["x-ratelimit-limit"]).toBe(String(app.config.RATE_LIMIT_MAX));
     const body = ok.json() as {
       db: { sizeBytes: number | null; tables: unknown[] };
       objectStorage: { configured: boolean };
@@ -790,6 +791,7 @@ describe("admin provider config", () => {
       headers: auth(await token("admin-list-check", [ADMIN_GROUP])),
     });
     expect(res.statusCode).toBe(200);
+    expect(res.headers["x-ratelimit-limit"]).toBe(String(app.config.RATE_LIMIT_MAX));
     const body = res.json() as {
       id: string;
       email: string;

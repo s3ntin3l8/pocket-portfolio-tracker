@@ -36,6 +36,9 @@ export function registerUsersRoutes(app: FastifyInstance) {
   // Unmapped / unparseable broker events across ALL users (admin troubleshooting). The per-user
   // grouping is the one `/imports/unmapped-types` uses, so the two cannot disagree. Users with no
   // gaps are omitted; sorted by most affected events first (by total event count).
+  // No route-local rateLimit: every Settings render as an admin and every Admin overview render
+  // calls this, so a route-local cap 429s the visual pipeline; bounded by the global
+  // RATE_LIMIT_MAX bucket in plugins/security.ts.
   app.get("/admin/imports/unmapped-types", { preHandler: app.requireAdmin }, async () => {
     const rows = await app.db
       .select({
@@ -63,58 +66,54 @@ export function registerUsersRoutes(app: FastifyInstance) {
       .sort((a, b) => totalCount(b.types) - totalCount(a.types));
   });
 
-  app.get(
-    "/admin/users",
-    {
-      config: { rateLimit: { max: 40, timeWindow: "1 minute" } },
-      preHandler: app.requireAdmin,
-    },
-    async () => {
-      const rows = await app.db
-        .select({
-          id: users.id,
-          email: users.email,
-          name: users.name,
-          createdAt: users.createdAt,
-          onboardingCompletedAt: users.onboardingCompletedAt,
-          // The stored admin flag. Local-auth users take their admin status from it; an OIDC
-          // user's comes from the IdP group on each request, so this is false for them unless
-          // it was set here.
-          isAdmin: users.isAdmin,
-          // Signs in with a local password (created here or by local setup, or given one).
-          // Set password and the admin switch only apply to these users.
-          localLogin: sql<boolean>`(users.auth_sub like 'local|%' or users.password_hash is not null)`,
-          // One scalar subquery per figure. Joining portfolios→transactions, documents
-          // and tokens side by side multiplies their row counts per user (a cartesian
-          // fan-out that took ~17 s with a few thousand rows) before count(distinct).
-          // Columns are written qualified: drizzle drops table prefixes in a
-          // single-table select, which would make "id" ambiguous inside the subqueries.
-          portfolioCount: sql<number>`(select count(*) from portfolios p
+  // No route-local rateLimit: loadAdminPage() calls this on every /admin overview render, so a
+  // route-local cap 429s the visual pipeline; bounded by the global RATE_LIMIT_MAX bucket in
+  // plugins/security.ts.
+  app.get("/admin/users", { preHandler: app.requireAdmin }, async () => {
+    const rows = await app.db
+      .select({
+        id: users.id,
+        email: users.email,
+        name: users.name,
+        createdAt: users.createdAt,
+        onboardingCompletedAt: users.onboardingCompletedAt,
+        // The stored admin flag. Local-auth users take their admin status from it; an OIDC
+        // user's comes from the IdP group on each request, so this is false for them unless
+        // it was set here.
+        isAdmin: users.isAdmin,
+        // Signs in with a local password (created here or by local setup, or given one).
+        // Set password and the admin switch only apply to these users.
+        localLogin: sql<boolean>`(users.auth_sub like 'local|%' or users.password_hash is not null)`,
+        // One scalar subquery per figure. Joining portfolios→transactions, documents
+        // and tokens side by side multiplies their row counts per user (a cartesian
+        // fan-out that took ~17 s with a few thousand rows) before count(distinct).
+        // Columns are written qualified: drizzle drops table prefixes in a
+        // single-table select, which would make "id" ambiguous inside the subqueries.
+        portfolioCount: sql<number>`(select count(*) from portfolios p
             where p.user_id = users.id)`,
-          transactionCount: sql<number>`(select count(*) from transactions t
+        transactionCount: sql<number>`(select count(*) from transactions t
             inner join portfolios p on p.id = t.portfolio_id
             where p.user_id = users.id)`,
-          documentCount: sql<number>`(select count(*) from documents d
+        documentCount: sql<number>`(select count(*) from documents d
             where d.user_id = users.id)`,
-          storageBytes: sql<number>`coalesce((select sum(d.size_bytes)
+        storageBytes: sql<number>`coalesce((select sum(d.size_bytes)
             from documents d where d.user_id = users.id), 0)`,
-          tokenCount: sql<number>`(select count(*) from api_tokens a
+        tokenCount: sql<number>`(select count(*) from api_tokens a
             where a.user_id = users.id)`,
-        })
-        .from(users)
-        .orderBy(sql`${users.createdAt} desc`);
+      })
+      .from(users)
+      .orderBy(sql`${users.createdAt} desc`);
 
-      return rows.map((r) => ({
-        ...r,
-        portfolioCount: Number(r.portfolioCount),
-        transactionCount: Number(r.transactionCount),
-        documentCount: Number(r.documentCount),
-        storageBytes: Number(r.storageBytes),
-        tokenCount: Number(r.tokenCount),
-        localLogin: Boolean(r.localLogin),
-      }));
-    },
-  );
+    return rows.map((r) => ({
+      ...r,
+      portfolioCount: Number(r.portfolioCount),
+      transactionCount: Number(r.transactionCount),
+      documentCount: Number(r.documentCount),
+      storageBytes: Number(r.storageBytes),
+      tokenCount: Number(r.tokenCount),
+      localLogin: Boolean(r.localLogin),
+    }));
+  });
 
   /**
    * POST /admin/users

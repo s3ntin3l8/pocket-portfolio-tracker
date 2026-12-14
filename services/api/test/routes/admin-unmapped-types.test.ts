@@ -120,6 +120,9 @@ describe("GET /admin/imports/unmapped-types", () => {
         headers: auth(admin),
       });
       expect(res.statusCode).toBe(200);
+      if (i === 0) {
+        expect(res.headers["x-ratelimit-limit"]).toBe("10000");
+      }
     }
   });
 });
