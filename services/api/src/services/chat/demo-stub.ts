@@ -14,6 +14,8 @@ import type { ChatMessage, ChatProvider, ChatRequest, ChatResult } from "./types
  *    "Record this in <depot>: " starter): `list_portfolios`, then `propose_transactions` for that
  *    depot with one fixed buy, then DRAFT_ANSWER. It writes a real draft import (the same one
  *    every time: an identical proposal is deduplicated), so the chat shows the draft card.
+ *  - LONG_DRAFT_QUESTION: `propose_transactions` with three fixed buys whose names are over 30
+ *    characters (no ticker/ISIN, so the compact list renders the name), then LONG_DRAFT_ANSWER.
  *  - anything else: a fixed short answer.
  */
 export const OVERVIEW_QUESTION = "How is my portfolio doing?";
@@ -21,6 +23,9 @@ export const HOLD_QUESTION = "What is driving my gains?";
 export const DRAFT_EXAMPLE = "Bought 10 VWCE at €128.44 today";
 export const DRAFT_ANSWER =
   "I read one buy and saved it as a draft. Nothing is added until you review it.";
+export const LONG_DRAFT_QUESTION = "Record a batch of long-named funds";
+export const LONG_DRAFT_ANSWER =
+  "I read three buys and saved them as drafts. Nothing is added until you review them.";
 
 /** The one trade the draft script proposes (fixed, so every run proposes the same draft). */
 export const DRAFT_TRADE = {
@@ -36,6 +41,46 @@ export const DRAFT_TRADE = {
   currency: "EUR",
   executedAt: "2026-10-14",
 } as const;
+
+/**
+ * Three fixed buys without tickers or ISINs so the compact draft card renders their long names,
+ * exercising truncation on phone viewports.
+ */
+export const LONG_DRAFT_TRADES = [
+  {
+    assetClass: "etf",
+    action: "buy",
+    name: "Vanguard FTSE All-World UCITS ETF Accumulating",
+    quantity: "5",
+    price: "128.44",
+    fees: "1",
+    total: "643.20",
+    currency: "EUR",
+    executedAt: "2026-10-14",
+  },
+  {
+    assetClass: "etf",
+    action: "buy",
+    name: "iShares Core MSCI World UCITS ETF USD Accumulating",
+    quantity: "8",
+    price: "96.20",
+    fees: "1",
+    total: "770.60",
+    currency: "EUR",
+    executedAt: "2026-10-13",
+  },
+  {
+    assetClass: "etf",
+    action: "buy",
+    name: "SPDR MSCI Emerging Markets Small Cap UCITS ETF",
+    quantity: "12",
+    price: "84.10",
+    fees: "1",
+    total: "1010.20",
+    currency: "EUR",
+    executedAt: "2026-10-12",
+  },
+] as const;
 
 export const STUB_THINKING_NOTE = "Looking at your net worth and what changed this year.";
 export const STUB_ANSWER =
@@ -120,9 +165,26 @@ export function createDemoChatProvider({
         };
       }
       if (result?.name === "propose_transactions")
-        return { text: DRAFT_ANSWER, toolCalls: [], stop: "end" };
+        return {
+          text: question === LONG_DRAFT_QUESTION ? LONG_DRAFT_ANSWER : DRAFT_ANSWER,
+          toolCalls: [],
+          stop: "end",
+        };
       // After the tool ran, the one thing left is the answer.
       return { text: STUB_ANSWER, toolCalls: [], stop: "end" };
+    }
+    if (question === LONG_DRAFT_QUESTION) {
+      return {
+        text: "",
+        toolCalls: [
+          {
+            id: "demo-call-1",
+            name: "propose_transactions",
+            args: { transactions: [...LONG_DRAFT_TRADES] },
+          },
+        ],
+        stop: "tool_use",
+      };
     }
     if (question.endsWith(DRAFT_EXAMPLE)) {
       return {

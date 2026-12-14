@@ -158,6 +158,7 @@ const AI_IMPORT_SCENES = new Set([
   "assistant-draft-card",
   "assistant-draft-card-added",
   "assistant-draft-card-added-phone",
+  "assistant-draft-card-long",
 ]);
 // Scenes whose steps pick from a list inside the add overlay: Playwright scrolls the pick into view
 // and the list then collapses, so the overlay's body lands a pixel or two apart between captures.
@@ -323,15 +324,17 @@ export async function beforeScene({ context, page, scene, cfg, host }) {
   // The scene after this one restores what it hides.
   if (DISMISS_SCENES.has(scene.name)) dismissalsRestored.delete(`${cookie.value}${origin}`);
 
-  // Before every scene, the queue scenes' own included: each starts from no queue drafts.
+  // Before every scene, serial ones included: each starts from no leftover drafts. Re-arm after every
+  // serial scene so any draft it writes is cleared before the next scene renders.
   await removeQueueDrafts(page, origin, `${cookie.value}${origin}`);
-  if (QUEUE_SCENES.has(scene.name)) {
+  if (scene.serial || QUEUE_SCENES.has(scene.name))
     queueDraftsRemoved.delete(`${cookie.value}${origin}`);
+  if (QUEUE_SCENES.has(scene.name)) {
     page.on("filechooser", (chooser) => chooser.setFiles(QUEUE_FILES));
   }
 
   await removeAiImports(page, origin, `${cookie.value}${origin}`);
-  if (AI_IMPORT_SCENES.has(scene.name)) {
+  if (scene.serial || AI_IMPORT_SCENES.has(scene.name)) {
     aiImportsRemoved.delete(`${cookie.value}${origin}`);
   }
 

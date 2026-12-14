@@ -78,7 +78,7 @@ export function DraftCard({
     <div
       role="group"
       aria-label={t("draftCard.label")}
-      className="grid gap-2.5 rounded-box px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--line-strong)]"
+      className="grid grid-cols-[minmax(0,1fr)] gap-2.5 rounded-box px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--line-strong)]"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-body-sm">
         <span className="text-muted-foreground">
@@ -94,7 +94,7 @@ export function DraftCard({
           {single ? (
             <DraftItemFull item={single} />
           ) : (
-            <ul className="grid gap-1.5">
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
               {summary.items.slice(0, COMPACT_ROWS).map((item, i) => (
                 <li key={i}>
                   <DraftItemRow item={item} />
@@ -202,9 +202,9 @@ function DraftItemFull({ item }: { item: AssistantDraftItem }) {
   if (item.tax !== null && Number(item.tax) !== 0)
     parts.push(`· ${t("draftCard.tax", { amount: money(item.tax) })}`);
   return (
-    <div className="grid gap-0.5">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5">
       <div className="flex items-start gap-3">
-        <span className="grid min-w-0 flex-1">
+        <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)]">
           <span className="truncate text-body font-medium">
             {item.symbol ? `${type} · ${item.symbol}` : type}
           </span>

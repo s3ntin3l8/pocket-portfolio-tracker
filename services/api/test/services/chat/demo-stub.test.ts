@@ -7,6 +7,9 @@ import {
   DRAFT_EXAMPLE,
   DRAFT_TRADE,
   HOLD_QUESTION,
+  LONG_DRAFT_ANSWER,
+  LONG_DRAFT_QUESTION,
+  LONG_DRAFT_TRADES,
   OVERVIEW_QUESTION,
   STUB_ANSWER,
   STUB_THINKING_NOTE,
@@ -146,6 +149,22 @@ describe("demo chat stub draft script", () => {
   it("leaves the depot to the review when the starter names none it knows", async () => {
     const { proposed } = await run(DRAFT_EXAMPLE);
     expect(proposed).toEqual([{ transactions: [DRAFT_TRADE] }]);
+  });
+
+  it("proposes three long-named buys without tickers for the phone draft card scene", async () => {
+    const { proposed, events } = await run(LONG_DRAFT_QUESTION);
+    expect(events.filter((e) => e.type === "tool_call").map((e) => e.name)).toEqual([
+      "propose_transactions",
+    ]);
+    expect(proposed).toEqual([{ transactions: [...LONG_DRAFT_TRADES] }]);
+    expect(LONG_DRAFT_TRADES.length).toBeGreaterThanOrEqual(3);
+    for (const trade of LONG_DRAFT_TRADES) {
+      expect(trade.name.length).toBeGreaterThanOrEqual(30);
+    }
+    expect(events.find((e) => e.type === "message")).toEqual({
+      type: "message",
+      text: LONG_DRAFT_ANSWER,
+    });
   });
 });
 
