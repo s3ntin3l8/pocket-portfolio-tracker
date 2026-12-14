@@ -45,7 +45,7 @@ export default async function TransactionsPage({
     year?: string;
     q?: string;
     status?: string;
-    tx?: string;
+    tx?: string | string[];
   }>;
 }) {
   // eslint-disable-next-line react-hooks/purity
@@ -67,7 +67,8 @@ export default async function TransactionsPage({
   const yearFilter = (sp?.year as string) ?? undefined;
   const searchQuery = (sp?.q as string) ?? undefined;
   const statusFilter = sp?.status === "draft" ? "draft" : undefined;
-  const txId = sp?.tx?.trim() || undefined;
+  const rawTx = Array.isArray(sp?.tx) ? sp.tx[0] : sp?.tx;
+  const txId = rawTx?.trim() || undefined;
 
   // Fire ALL API calls immediately — no serial dependency on portfolios.
   const importsPromise = loadImports();
