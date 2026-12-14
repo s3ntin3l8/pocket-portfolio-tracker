@@ -8,7 +8,6 @@ import {
   niceTicks,
   parseProjectionView,
   projectScenarios,
-  projectionHref,
   projectionTickStep,
   projectionYMax,
   scenarioRates,
@@ -33,19 +32,6 @@ describe("parseProjectionView", () => {
   });
   it("only `1` turns it on", () => {
     expect(parseProjectionView(params("projection=true")).on).toBe(false);
-  });
-});
-
-describe("projectionHref", () => {
-  it("sets both params while on and keeps the others", () => {
-    expect(projectionHref("http://x/en/savings?scope=all&plan=a", true, 10)).toBe(
-      "/en/savings?scope=all&plan=a&projection=1&years=10",
-    );
-  });
-  it("removes both when off", () => {
-    expect(projectionHref("http://x/en/savings?projection=1&years=10&scope=all", false, 10)).toBe(
-      "/en/savings?scope=all",
-    );
   });
 });
 

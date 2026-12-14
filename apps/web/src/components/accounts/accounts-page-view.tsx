@@ -12,27 +12,24 @@ import { FxMissingBanner } from "@/components/fx-missing-banner";
 import { PortfolioSyncWatcher } from "@/components/portfolio-sync-watcher";
 import type { AccountsModel } from "@/lib/accounts/model";
 import { formatNetWorth } from "@/lib/utils";
+import { syncUrlParams } from "@/lib/url-state";
 import { AccountsHeader } from "./accounts-header";
 import { AttentionStrip, HouseholdBox, PeopleBox, type OpenSheet } from "./accounts-overview";
 import { AddDepotDialog, AddPersonDialog, AssignOwnerDialog } from "./accounts-dialogs";
 
-const SHEET_KEYS = ["sheet", "person", "depot"] as const;
+type SheetKey = "sheet" | "person" | "depot";
 
 /**
  * Writes the open dialog into the URL (`?sheet=add-person|add-depot|assign`, with `person=` /
  * `depot=` ids), shallow, without a history entry: the URL is the view state, so a dialog can be
  * linked to and drawn by the visual check. Ids only.
  */
-function writeSheet(next: Partial<Record<(typeof SHEET_KEYS)[number], string | null>>) {
-  const url = new URL(window.location.href);
-  for (const key of SHEET_KEYS) {
-    const value = next[key] ?? null;
-    if (value === null) url.searchParams.delete(key);
-    else url.searchParams.set(key, value);
-  }
-  // `null` state: Next integrates the call into its router (its own state is kept), so a
-  // later `router.refresh()` keeps this URL instead of restoring the previous one.
-  window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+function writeSheet(next: Partial<Record<SheetKey, string | null>>) {
+  syncUrlParams({
+    sheet: next.sheet ?? null,
+    person: next.person ?? null,
+    depot: next.depot ?? null,
+  });
 }
 
 export function AccountsPageView({

@@ -294,7 +294,7 @@ describe("SavingsReport", () => {
     expect(within(strip).getByText("+€600.00")).toBeInTheDocument();
   });
 
-  it("is off by default; the switch writes ?projection=1&years= with null history state", () => {
+  it("is off by default; the switch writes ?projection=1&years= with stripped history state", () => {
     renderReport();
     expect(screen.getByTestId("savings-chart")).toHaveAttribute("data-projection", "off");
     expect(screen.getByRole("button", { name: "Show in chart" })).toBeInTheDocument();
@@ -302,7 +302,7 @@ describe("SavingsReport", () => {
     expect(screen.getByTestId("savings-chart")).toHaveAttribute("data-projection", "on");
     expect(window.location.search).toBe("?projection=1&years=10");
     expect(window.history.replaceState).toHaveBeenLastCalledWith(
-      null,
+      {},
       "",
       "/en/savings?projection=1&years=10",
     );

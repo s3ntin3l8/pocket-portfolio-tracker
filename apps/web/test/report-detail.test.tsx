@@ -116,7 +116,7 @@ describe("ReportDetailOverlay", () => {
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(back).not.toHaveBeenCalled();
     expect(window.location.search).toBe("");
-    expect(window.history.replaceState).toHaveBeenCalledWith(null, "", "/en/trades");
+    expect(window.history.replaceState).toHaveBeenCalledWith({}, "", "/en/trades");
     await waitFor(() => expect(screen.queryByText("Detail of Beta")).toBeNull());
   });
 

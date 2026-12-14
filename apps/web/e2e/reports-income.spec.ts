@@ -127,4 +127,24 @@ test("the timeline's grouping is URL state", async ({ page }) => {
     await expect(byInstrument).toHaveAttribute("aria-checked", "true", { timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
   await expect(page).toHaveURL(/group=instrument/);
+
+  // Shallow param writes keep custom history state (such as a dialog's back-to-close marker)
+  // while still updating `useSearchParams`.
+  const mod = process.platform === "darwin" ? "Meta" : "Control";
+  await page.keyboard.press(`${mod}+k`);
+  const palette = page.getByRole("dialog");
+  await expect(palette).toBeVisible();
+  // Dispatch a click on the Date radio behind the modal (aria-hidden while the dialog is open)
+  // to trigger `replaceUrlParam` without hitting the modal backdrop.
+  const dateRadio = page.locator('#income-timeline [role="radio"]', { hasText: "Date" });
+  await dateRadio.dispatchEvent("click");
+  await expect(dateRadio).toHaveAttribute("aria-checked", "true");
+  await expect(page).not.toHaveURL(/group=/);
+  const markerId = await page.evaluate(
+    () => (window.history.state as { backToCloseMarkerId?: string } | null)?.backToCloseMarkerId,
+  );
+  expect(markerId).toBeTruthy();
+  await page.goBack();
+  await expect(palette).toBeHidden();
+  await expect(page).toHaveURL(/\/en\/income\?group=instrument$/);
 });

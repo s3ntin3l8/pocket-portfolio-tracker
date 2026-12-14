@@ -35,20 +35,6 @@ export function parseProjectionView(params: { get(key: string): string | null })
   return { on, years };
 }
 
-/** The URL for a projection view: `projection` and `years` are set while on, both removed
- *  when off. Other params (scope, overlays) stay. */
-export function projectionHref(href: string, on: boolean, years: number): string {
-  const url = new URL(href);
-  if (on) {
-    url.searchParams.set("projection", "1");
-    url.searchParams.set("years", String(years));
-  } else {
-    url.searchParams.delete("projection");
-    url.searchParams.delete("years");
-  }
-  return `${url.pathname}${url.search}${url.hash}`;
-}
-
 /** Clamp a number into a range; NaN becomes the minimum. */
 export function clampNumber(n: number, min: number, max: number): number {
   if (!Number.isFinite(n)) return min;

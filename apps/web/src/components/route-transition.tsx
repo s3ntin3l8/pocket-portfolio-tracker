@@ -26,8 +26,8 @@ function focusPageHeading(root: HTMLElement | null) {
 /**
  * Cross-fades route changes with React's `<ViewTransition>` (browser View Transitions API).
  * Keyed by pathname, so only a real route change enters/exits it: query-only changes
- * (`?scope=`) keep the key, and the shallow `history.replaceState` writes for range/year
- * never reach React at all. Router navigations are React transitions, which is what
+ * (`?scope=`) and shallow URL-state writes (`replaceUrlParam` / `syncUrlParams`) keep the
+ * key without triggering a route transition. Router navigations are React transitions, which is what
  * activates the animation; `default="none"` keeps unrelated updates from crossfading the
  * whole page. Progressive enhancement: browsers without the API (or users with
  * `prefers-reduced-motion`, see globals.css) just get the instant swap. `<AppShell>` stays

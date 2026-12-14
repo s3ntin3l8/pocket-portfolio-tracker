@@ -54,9 +54,9 @@ export function DocumentsLedgerList({
   const t = useTranslations("TaxReports");
   const locale = useLocale();
   const searchParams = useSearchParams();
-  // The filters live in state and the URL mirrors them (`replaceUrlParam`): a shallow write
-  // does not reach `useSearchParams`, so reading them back from the router would never filter.
-  // Back/forward changes the URL without a remount, so follow it when it changes.
+  // The filters mirror the URL (`replaceUrlParam` updates `useSearchParams` without a
+  // navigation), and local state updates immediately on click; sync from `searchParams` when
+  // back/forward or an external write changes the URL without a remount.
   const urlDepot = searchParams.get("depot");
   const urlYear = searchParams.get("dyear");
   const [depot, setDepotState] = useState(urlDepot);

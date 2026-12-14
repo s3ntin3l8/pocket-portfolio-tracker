@@ -87,14 +87,10 @@ export function IncomeTimeline({
   };
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [query, setQuery] = useState("");
-  // Group by is URL state too (`?group=instrument`), read back through `useSearchParams`: the
-  // write passes `null` history state, or Next ignores it and the view would not follow (#1447).
+  // Group by is URL state too (`?group=instrument`), read back through `useSearchParams`.
   const groupByInstrument = searchParams?.get("group") === "instrument";
   const setGroupByInstrument = (byInstrument: boolean) => {
-    const url = new URL(window.location.href);
-    if (byInstrument) url.searchParams.set("group", "instrument");
-    else url.searchParams.delete("group");
-    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    replaceUrlParam("group", byInstrument ? "instrument" : null);
   };
   const [loadedYears, setLoadedYears] = useState<Map<string, IncomeEventRow[]>>(new Map());
   const [loadingYear, setLoadingYear] = useState<string | null>(null);
