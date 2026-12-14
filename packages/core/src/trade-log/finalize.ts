@@ -26,7 +26,7 @@ export function finalizeLog(
   method: TradeMethod,
   display: string,
   incomeByInstrumentYear: InstrumentYearTax[] = [],
-  realizedByPortfolio: PortfolioRealized[] = [],
+  realizedByPortfolio?: PortfolioRealized[],
 ): TradeLog {
   sortTrades(trades);
 
@@ -68,6 +68,6 @@ export function finalizeLog(
     dividendsByYear,
     incomeByInstrumentYear,
     bonusesByYear,
-    realizedByPortfolio,
+    ...(realizedByPortfolio !== undefined ? { realizedByPortfolio } : {}),
   };
 }

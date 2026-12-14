@@ -46,10 +46,12 @@ export async function buildTradeLog(
   let excludedCount = 0;
   if (convertible.length < coreTxns.length) {
     const convertibleSet = new Set(convertible);
-    const droppedTxns = coreTxns.filter((t) => t.instrumentId && !convertibleSet.has(t));
-    if (droppedTxns.length > 0) {
+    const droppedInstrumentIds = new Set(
+      coreTxns.filter((t) => t.instrumentId && !convertibleSet.has(t)).map((t) => t.instrumentId!),
+    );
+    if (droppedInstrumentIds.size > 0) {
       excludedCount = computeTrades({
-        transactions: droppedTxns,
+        transactions: coreTxns,
         corporateActions: cas,
         prices: {},
         displayCurrency: target,
@@ -57,7 +59,7 @@ export async function buildTradeLog(
         method,
         costBasisMode,
         instruments: instrumentsMeta,
-      }).trades.length;
+      }).trades.filter((t) => droppedInstrumentIds.has(t.instrumentId)).length;
     }
   }
   return computeTrades({

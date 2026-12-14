@@ -20,7 +20,7 @@ import {
   RealizedByDepot,
   type RealizedDepotMeta,
 } from "@/components/reports/trades/realized-by-depot";
-import { depotCodesById } from "@/components/transactions-table/row-parts";
+import { depotCodesById } from "@/lib/holdings-map/depot-code";
 import { SettingsColumns } from "@/components/settings-frame/settings-frame";
 import { BentoBox } from "@/components/holdings/bento-box";
 import { KvRows } from "@/components/insights/kv-rows";

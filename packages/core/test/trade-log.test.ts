@@ -1280,4 +1280,42 @@ describe("portfolio attribution and realizedByPortfolio", () => {
     ]);
     expect(merged.totalRealized).toBe("800");
   });
+
+  it("falls back to per-trade portfolioId when realizedByPortfolio is omitted", () => {
+    const base = computeTrades({
+      transactions: [
+        {
+          instrumentId: "inst-1",
+          type: "buy",
+          quantity: "10",
+          price: "100",
+          fees: "0",
+          currency: "EUR",
+          executedAt: new Date("2024-01-01"),
+        },
+        {
+          instrumentId: "inst-1",
+          type: "sell",
+          quantity: "10",
+          price: "130",
+          fees: "0",
+          currency: "EUR",
+          executedAt: new Date("2024-02-01"),
+        },
+      ],
+      prices: {},
+      displayCurrency: "EUR",
+      fx: () => "1",
+    });
+    expect(base.realizedByPortfolio).toBeUndefined();
+    const withPortfolioId = {
+      ...base,
+      trades: base.trades.map((tr) => ({ ...tr, portfolioId: "pf-fixture" })),
+    };
+
+    const merged = mergeTradeLogs([withPortfolioId], "EUR", "average");
+    expect(merged.realizedByPortfolio).toEqual([
+      { portfolioId: "pf-fixture", amount: "300", closed: 1, excluded: 0 },
+    ]);
+  });
 });

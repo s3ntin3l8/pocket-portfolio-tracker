@@ -8,6 +8,7 @@ import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
 import { loadBoundaryFlowsForUser } from "../../src/routes/transactions/insights/yearly-returns.js";
 import { overrideMarketData, invalidateMarketData } from "../../src/services/market-data.js";
+import { buildTradeLog } from "../../src/routes/transactions/shared/trade-log.js";
 import { netWorthResponseSchema, portfolioSummaryResponseSchema } from "@portfolio/schema";
 
 // Audit B2 contract: a currency with no FX rate is never converted 1:1 and never fails the
@@ -360,6 +361,48 @@ describe("cash in a foreign currency is converted into the display currency", ()
     expect(body.displayCurrency).toBe("IDR");
     expect(body.cashDisplay).toEqual({ EUR: "139651600" });
     expect(Number(body.netWorth)).toBe(139_651_600);
+  });
+});
+
+describe("mixed-currency trade with missing FX sell counts in excluded", () => {
+  it("counts an episode whose buy is convertible and whose sell is missing FX", async () => {
+    const log = await buildTradeLog(
+      app,
+      [
+        {
+          id: "tx-buy",
+          instrumentId: "inst-mix",
+          type: "buy",
+          quantity: "10",
+          price: "100",
+          fees: "0",
+          currency: "EUR",
+          executedAt: new Date("2025-01-05T00:00:00.000Z"),
+        },
+        {
+          id: "tx-sell",
+          instrumentId: "inst-mix",
+          type: "sell",
+          quantity: "10",
+          price: "120",
+          fees: "0",
+          currency: "USD",
+          executedAt: new Date("2025-02-05T00:00:00.000Z"),
+        },
+      ],
+      {},
+      "IDR",
+      "average",
+      undefined,
+      undefined,
+      [],
+      { "EUR/IDR": "17000" },
+      "pf-mix",
+    );
+    expect(log.trades).toEqual([]);
+    expect(log.realizedByPortfolio).toEqual([
+      { portfolioId: "pf-mix", amount: "0", closed: 0, excluded: 1 },
+    ]);
   });
 });
 

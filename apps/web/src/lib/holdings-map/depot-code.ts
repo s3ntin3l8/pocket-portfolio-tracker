@@ -106,3 +106,21 @@ export function depotCode(
   const index = siblings.findIndex((p) => p.id === portfolio.id);
   return { owner, country, depot: pick(DEPOT_TOKENS, index) };
 }
+
+/** The portfolio fields a depot code needs; present on the full portfolio list. */
+export type CodedPortfolio = { id: string } & Partial<Omit<DepotCodePortfolio, "id">>;
+
+/**
+ * Depot codes by portfolio id, assigned over the FULL portfolio list so a depot keeps its code
+ * whatever the scope. Empty when the list lacks the code fields (an embed that passes only
+ * pickable portfolios), so callers fall back to the bare name.
+ */
+export function depotCodesById(portfolios: readonly CodedPortfolio[]): Map<string, DepotCode> {
+  const coded = portfolios.filter(
+    (p): p is DepotCodePortfolio => p.accountHolderId !== undefined && p.country !== undefined,
+  );
+  const out = new Map<string, DepotCode>();
+  if (coded.length !== portfolios.length) return out;
+  for (const p of coded) out.set(p.id, depotCode(p, coded));
+  return out;
+}

@@ -27,7 +27,7 @@ export function mergeTradeLogs(
   const instrMap = new Map<string, { year: number; id: string; amount: Decimal; tax: Decimal }>();
   const portfolioMap = new Map<string, { amount: Decimal; closed: number; excluded: number }>();
   for (const l of logs) {
-    if (l.realizedByPortfolio) {
+    if (l.realizedByPortfolio?.length) {
       for (const p of l.realizedByPortfolio) {
         const cur = portfolioMap.get(p.portfolioId) ?? { amount: ZERO, closed: 0, excluded: 0 };
         cur.amount = cur.amount.add(p.amount);
