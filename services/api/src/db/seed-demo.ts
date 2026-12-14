@@ -71,51 +71,53 @@ const LONG_SYMBOL_FUND = "Reksa Dana Pasar Uang Nusantara Likuid Syariah";
 
 // --- date/number helpers --------------------------------------------------
 
-let NOW = new Date();
+function createDateHelpers(now: Date) {
+  /** `n` days before `now`, at a fixed intraday hour so ordering is stable. */
+  function daysAgo(n: number, hour = 10): Date {
+    const d = new Date(now);
+    d.setUTCDate(d.getUTCDate() - n);
+    d.setUTCHours(hour, 0, 0, 0);
+    return d;
+  }
 
-/** `n` days before `NOW`, at a fixed intraday hour so ordering is stable. */
-function daysAgo(n: number, hour = 10): Date {
-  const d = new Date(NOW);
-  d.setUTCDate(d.getUTCDate() - n);
-  d.setUTCHours(hour, 0, 0, 0);
-  return d;
-}
+  /**
+   * `monthsAgo` calendar months before `now`, with the day capped at 28 so shifting across
+   * short months (e.g. February) never overflows or skips a month.
+   */
+  function monthsAgoDate(monthsAgo: number, hour = 10): Date {
+    const d = new Date(now);
+    const day = Math.min(d.getUTCDate(), 28);
+    d.setUTCDate(1);
+    d.setUTCMonth(d.getUTCMonth() - monthsAgo);
+    d.setUTCDate(day);
+    d.setUTCHours(hour, 0, 0, 0);
+    return d;
+  }
 
-/**
- * `monthsAgo` calendar months before `NOW`, with the day capped at 28 so shifting across
- * short months (e.g. February) never overflows or skips a month.
- */
-function monthsAgoDate(monthsAgo: number, hour = 10): Date {
-  const d = new Date(NOW);
-  const day = Math.min(d.getUTCDate(), 28);
-  d.setUTCDate(1);
-  d.setUTCMonth(d.getUTCMonth() - monthsAgo);
-  d.setUTCDate(day);
-  d.setUTCHours(hour, 0, 0, 0);
-  return d;
+  /**
+   * The 10th of the month `offsetMonths` from `now` — Indonesian retail floating-rate
+   * bonds (SBR/ST) pay their monthly coupon on the 10th.
+   */
+  function couponDateTime(offsetMonths: number, hour = 9): Date {
+    const d = new Date(now);
+    // Pin the day to 1 before shifting the month: `setUTCMonth` on a 31st overflows into
+    // the next month (Jan 31 → Mar 3), which would move the coupon date off the 10th.
+    d.setUTCDate(1);
+    d.setUTCMonth(d.getUTCMonth() + offsetMonths);
+    d.setUTCDate(10);
+    d.setUTCHours(hour, 0, 0, 0);
+    return d;
+  }
+
+  /** The same date as a `YYYY-MM-DD` key. */
+  function couponDate(offsetMonths: number): string {
+    return toDateKey(couponDateTime(offsetMonths));
+  }
+
+  return { daysAgo, monthsAgoDate, couponDateTime, couponDate };
 }
 
 const isoDate = toDateKey;
-
-/**
- * The 10th of the month `offsetMonths` from NOW — Indonesian retail floating-rate
- * bonds (SBR/ST) pay their monthly coupon on the 10th.
- */
-function couponDateTime(offsetMonths: number, hour = 9): Date {
-  const d = new Date(NOW);
-  // Pin the day to 1 before shifting the month: `setUTCMonth` on a 31st overflows into
-  // the next month (Jan 31 → Mar 3), which would move the coupon date off the 10th.
-  d.setUTCDate(1);
-  d.setUTCMonth(d.getUTCMonth() + offsetMonths);
-  d.setUTCDate(10);
-  d.setUTCHours(hour, 0, 0, 0);
-  return d;
-}
-
-/** The same date as a `YYYY-MM-DD` key. */
-function couponDate(offsetMonths: number): string {
-  return toDateKey(couponDateTime(offsetMonths));
-}
 
 function dec(n: number, digits = 2): string {
   return n.toFixed(digits);
@@ -324,6 +326,7 @@ async function seedDraftImport(
   portfolioId: string,
   csvRow: typeof transactions.$inferInsert,
   manualRow: typeof transactions.$inferInsert,
+  daysAgo: (n: number, hour?: number) => Date,
 ): Promise<void> {
   const vwce = { ticker: "VWCE", name: "Vanguard FTSE All-World UCITS ETF" };
   const copy = (row: typeof transactions.$inferInsert, confidence: number) => ({
@@ -463,7 +466,7 @@ async function seedDraftImport(
 }
 
 export async function seedDemo(patOutPath?: string, now = new Date()): Promise<void> {
-  NOW = now;
+  const { daysAgo, monthsAgoDate, couponDateTime, couponDate } = createDateHelpers(now);
   const db = getDb();
 
   // Idempotent re-seed: delete the demo user, which cascades (onDelete: "cascade")
@@ -531,7 +534,7 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
         // personal/account-holder names… in public artifacts").
         name: "Sample Investor",
         type: "self",
-        birthYear: NOW.getUTCFullYear() - 34,
+        birthYear: now.getUTCFullYear() - 34,
         // German tax profile: FSA cap + effective KapSt+Soli rate — powers /tax.
         taxAllowanceAnnual: "1000",
         capitalGainsTaxRate: "0.26375",
@@ -542,7 +545,7 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
         userId: user.id,
         name: "Sample Child",
         type: "child",
-        birthYear: NOW.getUTCFullYear() - 9,
+        birthYear: now.getUTCFullYear() - 9,
       },
     ])
     .returning();
@@ -2080,7 +2083,7 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
       instrumentId: inst!.id,
       ...GOLD_PLAN_PRICE,
       currency: "IDR",
-      asOf: NOW,
+      asOf: now,
     });
 
     const start = planMonth(plan.startOffset);
@@ -2556,18 +2559,12 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
   // Trade Republic Kinderdepot (EUR, child, Germany) — a VWCE savings plan started this year,
   // so no completed year needs a Vorabpauschale estimate.
   // =========================================================================
-  // One monthly execution per completed month of the current calendar year (up to 4), or a
-  // single execution today in January: every row stays in `NOW.getUTCFullYear()` while keeping
-  // a steady 1-month cadence and active status on every day of the year.
+  // One monthly execution per completed month of the current calendar year (up to 4), or 1
+  // month back in January so `demoSnapshotWalk` always has a multi-day grid while keeping a
+  // steady 1-month cadence and active status on every day of the year.
   const kidPrices = ["105.20", "108.90", "112.40", "116.00"] as const;
-  const kidMonthCount = NOW.getUTCMonth();
-  const kidOffsets =
-    kidMonthCount === 0
-      ? [0]
-      : Array.from(
-          { length: Math.min(kidMonthCount, kidPrices.length) },
-          (_, idx) => Math.min(kidMonthCount, kidPrices.length) - idx,
-        );
+  const kidCount = Math.max(1, Math.min(now.getUTCMonth(), kidPrices.length));
+  const kidOffsets = Array.from({ length: kidCount }, (_, idx) => kidCount - idx);
   const kidPricesSlice = kidPrices.slice(kidPrices.length - kidOffsets.length);
   for (const [i, monthsBack] of kidOffsets.entries()) {
     txRows.push({
@@ -2578,7 +2575,7 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
       price: kidPricesSlice[i]!,
       fees: "0",
       currency: "EUR",
-      executedAt: monthsBack === 0 ? monthsAgoDate(0, 0) : monthsAgoDate(monthsBack),
+      executedAt: monthsAgoDate(monthsBack),
     });
   }
 
@@ -2621,12 +2618,12 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
     }),
   );
 
-  await seedDraftImport(db, user.id, trPortfolio.id, vwcePlan[0]!, vwcePlan[1]!);
+  await seedDraftImport(db, user.id, trPortfolio.id, vwcePlan[0]!, vwcePlan[1]!, daysAgo);
 
   // --- Last prices (drives live valuation without hitting a market-data provider —
   // see MARKET_DATA_TTL_MS in the orchestrator env) + previous close for day-change. ---
 
-  const asOf = NOW;
+  const asOf = now;
 
   // --- Corporate actions (stock splits, mergers, etc.) ---
   // The engine applies splits via this table — `ev.ca.ratio` in holdings.ts,
@@ -2696,12 +2693,12 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
   // Quarterly anchors for the three IDR legs only; every other rate is derived, so all
   // conversion paths agree (USD→EUR × EUR→IDR == USD→IDR, same for CAD).
   const fxStartDate = new Date(Date.UTC(2020, 0, 1));
-  const quartersSinceStart = (NOW.getUTCFullYear() - 2020) * 4 + Math.floor(NOW.getUTCMonth() / 3);
+  const quartersSinceStart = (now.getUTCFullYear() - 2020) * 4 + Math.floor(now.getUTCMonth() / 3);
   const anchors: { date: Date; eurIdr: number; usdIdr: number; cadIdr: number }[] = [];
   for (let q = 0; q <= quartersSinceStart; q++) {
     const date = new Date(fxStartDate);
     date.setUTCMonth(date.getUTCMonth() + q * 3);
-    if (date > NOW) break;
+    if (date > now) break;
     const t = q / quartersSinceStart; // 0 at 2020-01, 1 at now
     anchors.push({
       date,
@@ -2716,7 +2713,7 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
 
   // End the series on today at the trend's end value, so the last partial quarter keeps moving
   // instead of holding flat from the latest quarter start.
-  const todayStart = new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), NOW.getUTCDate()));
+  const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   if (anchors[anchors.length - 1]!.date < todayStart) {
     anchors.push({
       date: todayStart,
@@ -2733,7 +2730,7 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
   const DAY_MS = 86_400_000;
   const fxRows: (typeof fxRates.$inferInsert)[] = [];
   let seg = 0;
-  for (let ms = fxStartDate.getTime(); ms <= NOW.getTime(); ms += DAY_MS) {
+  for (let ms = fxStartDate.getTime(); ms <= now.getTime(); ms += DAY_MS) {
     while (seg < anchors.length - 1 && anchors[seg + 1]!.date.getTime() <= ms) seg++;
     const lo = anchors[seg]!;
     const hi = anchors[seg + 1];
@@ -2850,7 +2847,7 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
       undefined,
       portfolio.cashCounted,
       undefined,
-      NOW,
+      now,
     );
     if (summary.fxMissingCurrencies.length > 0) {
       // The daily job would skip this portfolio; anchoring to a partial value is wrong.
@@ -2887,10 +2884,10 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
   const BENCHMARK_NOISE = 0.03;
   const firstFlowKey = valued
     .flatMap((v) => v.flows.map((f) => toDateKey(f.date)))
-    .reduce((min, d) => (d < min ? d : min), isoDate(NOW));
+    .reduce((min, d) => (d < min ? d : min), isoDate(now));
   const benchmarkWalk = demoBenchmarkWalk({
     start: isoDate(new Date(Date.parse(`${firstFlowKey}T00:00:00.000Z`) - 92 * DAY_MS)),
-    today: isoDate(NOW),
+    today: isoDate(now),
     yearEnds: DEMO_GSPC_YEAR_END_CLOSES,
     todayClose: DEMO_GSPC_TODAY.close,
     noise: (daysAgoN) => BENCHMARK_NOISE * marketShock(daysAgoN),
@@ -2914,7 +2911,7 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
   for (const { portfolio, noise, seed, summary, flows } of valued) {
     const walk = demoSnapshotWalk({
       flows,
-      today: isoDate(NOW),
+      today: isoDate(now),
       target: Number(summary.netWorth),
       // The regime at the shock's own relative loading: a walk with a tenth of the index's
       // shock exposure also takes a tenth of its yearly drift, so a year the index fell is
@@ -2931,7 +2928,7 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
     for (const { date, value, flow } of walk) {
       // Today's row takes the summary strings verbatim: `dec()` rounds to 2 dp, and the
       // row must equal what the job writes exactly.
-      const isToday = date === isoDate(NOW);
+      const isToday = date === isoDate(now);
       snapshotRows.push({
         portfolioId: portfolio.id,
         date,

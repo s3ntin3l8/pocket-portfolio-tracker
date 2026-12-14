@@ -851,19 +851,26 @@ describe("seedDemo — savings plan status stability across dates", () => {
     await closeDb();
   });
 
-  it("keeps the same active/stopped savings plans and cadences on every day of two consecutive months", async () => {
+  it("keeps the same active/stopped savings plans and cadences across all months and boundary dates", async () => {
     await ensureDb();
     const db = getDb();
 
-    // Feb + Mar 2026: covers the 28-day February boundary (Mar 1–2) and the 9th–12th of each month.
-    const start = Date.UTC(2026, 1, 1, 12, 0, 0);
-    const end = Date.UTC(2026, 2, 31, 12, 0, 0);
+    // Sample Jan–Mar boundary dates (1st, 2nd, 9th–12th flip window, 15th, 28th, month-end)
+    // plus 1st and 15th of Apr–Dec 2026: exercises January's `kidCount === 1`, the 28-day
+    // February boundary (Mar 1–2), and every month's Kinderdepot / 3-buy heuristic transition.
+    const sampleDates: Date[] = [];
+    for (let month = 0; month < 12; month++) {
+      const lastDay = new Date(Date.UTC(2026, month + 1, 0)).getUTCDate();
+      const days = month < 3 ? [1, 2, 9, 10, 11, 12, 15, 28, lastDay] : [1, 15];
+      for (const day of days) {
+        sampleDates.push(new Date(Date.UTC(2026, month, day, 12, 0, 0)));
+      }
+    }
     let baseline: Map<string, string> | null = null;
 
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
-      for (let ms = start; ms <= end; ms += 86_400_000) {
-        const now = new Date(ms);
+      for (const now of sampleDates) {
         vi.setSystemTime(now);
         await seedDemo(undefined, now);
 
@@ -911,8 +918,20 @@ describe("seedDemo — savings plan status stability across dates", () => {
 
         if (baseline === null) {
           baseline = dayPlans;
-          expect([...baseline.values()].some((v) => v.startsWith("active@"))).toBe(true);
-          expect([...baseline.values()].some((v) => v.startsWith("stopped@"))).toBe(true);
+          expect([...baseline.keys()].sort()).toEqual([
+            "Bibit Reksa Dana:RDSAHAM",
+            "Pegadaian Gold:XAUIDR",
+            "Stockbit — IDX Equities:BBCA",
+            "Stockbit — IDX Equities:BYON",
+            "Trade Republic Kinderdepot:VWCE",
+            "Trade Republic:VWCE",
+          ]);
+          expect(baseline.get("Stockbit — IDX Equities:BBCA")).toMatch(/^stopped@/);
+          for (const [key, val] of baseline) {
+            if (key !== "Stockbit — IDX Equities:BBCA") {
+              expect(val, `${key} should be active`).toMatch(/^active@/);
+            }
+          }
         } else {
           expect(dayPlans, `plan set drifted on ${toDateKey(now)}`).toEqual(baseline);
         }
