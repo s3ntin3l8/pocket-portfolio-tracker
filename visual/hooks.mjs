@@ -428,6 +428,104 @@ function stuckState() {
   return `page ${document.visibilityState}, ${wrappers} chart wrapper(s), ${surfaces} surface(s), main reads ${JSON.stringify(text)}`;
 }
 
+// Values the demo makes up at every start differ between captures, so they are masked: the pipeline's
+// own access-token prefix (Settings › Data & connections) and the scratch directory the demo stores
+// its files in (`pocket-demo-XXXXXX`, Admin › Storage). Runs in the page (self-contained).
+//
+// Never rewrite a node before React has committed its hydration: hydration would then find text that
+// differs from what it renders, and fail with the dev overlay's "server rendered text didn't match"
+// (#1597). On a loaded runner a page is drawn long before it is hydrated. So a node is rewritten only
+// once it is in React's committed tree (a fiber key on the node is not enough: it is set during a
+// render pass that may still be thrown away and redone). The wait counts tries, not time: the
+// capture's clock is frozen.
+export async function maskDemoValues({ tries = 240, intervalMs = 250 } = {}) {
+  // `has` (no /g) for tests: a /g regex keeps `lastIndex` between calls and skips matches.
+  const MASKS = [
+    {
+      has: /pt_[\w-]{4,}/,
+      all: /pt_[\w-]{4,}/g,
+      to: "pt_masked",
+      left: /pt_(?!masked)[\w-]{4,}/,
+    },
+    {
+      has: /pocket-demo-[\w-]{6}/,
+      all: /pocket-demo-[\w-]{6}/g,
+      to: "pocket-demo-masked",
+      left: /pocket-demo-(?!masked)[\w-]{6}/,
+    },
+  ];
+  const mask = (v) =>
+    MASKS.reduce((acc, m) => (m.has.test(acc) ? acc.replace(m.all, m.to) : acc), v);
+  const changes = (v) => Boolean(v) && mask(v) !== v;
+  // The DOM nodes of the committed tree. Next hydrates the whole document, so the root is on it.
+  const rootKey = () => Object.keys(document).find((k) => k.startsWith("__reactContainer$"));
+  const committed = () => {
+    const key = rootKey();
+    const nodes = new Set();
+    const stack = [key && document[key].stateNode.current];
+    while (stack.length) {
+      const fiber = stack.pop();
+      if (!fiber) continue;
+      if (fiber.stateNode instanceof Node) nodes.add(fiber.stateNode);
+      stack.push(fiber.child, fiber.sibling);
+    }
+    return nodes;
+  };
+  // A lone string child has no fiber of its own: it is compared as its element hydrates.
+  const unhydrated = (found) => {
+    if (!found.length) return undefined;
+    const nodes = committed();
+    return found.find(
+      ({ node }) =>
+        !nodes.has(node) &&
+        !(
+          node.nodeType === Node.TEXT_NODE &&
+          node.parentNode.childNodes.length === 1 &&
+          nodes.has(node.parentNode)
+        ),
+    );
+  };
+  // Text nodes, and the attributes a screenshot or the accessibility tree can show.
+  const ATTRS = ["title", "aria-label", "value", "placeholder"];
+  const find = () => {
+    const found = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (!n.parentElement?.closest("script, style") && changes(n.nodeValue))
+        found.push({ node: n });
+    }
+    for (const el of document.body.querySelectorAll("[title], [aria-label], input, textarea")) {
+      const attrs = ATTRS.filter((a) => changes(el.getAttribute(a)));
+      const value = "value" in el && changes(el.value);
+      if (attrs.length || value) found.push({ node: el, attrs, value });
+    }
+    return found;
+  };
+  let found = find();
+  for (let i = 0, pending; (pending = unhydrated(found)); i++) {
+    // One line: visual-kit keeps only the first. It names the element, never the value.
+    if (i >= tries) {
+      const el = pending.attrs ? pending.node : pending.node.parentElement;
+      const where = `<${el.tagName.toLowerCase()} class="${el.getAttribute("class") ?? ""}">`;
+      const why = rootKey() ? "never hydrated" : "has no React root on `document`";
+      throw new Error(`a per-start demo value in ${where} ${why}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    found = find();
+  }
+  for (const { node, attrs, value } of found) {
+    if (!attrs) node.nodeValue = mask(node.nodeValue);
+    else {
+      for (const attr of attrs) node.setAttribute(attr, mask(node.getAttribute(attr)));
+      if (value) node.value = mask(node.value);
+    }
+  }
+  // Fail loudly rather than let an unmasked value make the shots non-deterministic.
+  const text = document.body.innerText ?? document.body.textContent;
+  if (find().length || MASKS.some((m) => m.left.test(text)))
+    throw new Error("a per-start demo value is still visible after masking");
+}
+
 export async function settle({ page, scene }) {
   const min = MIN_CHARTS[scene.name] ?? 0;
   const args = [min, scene.path, END_PREFIX[scene.name] ?? null].map((a) => JSON.stringify(a));
@@ -451,46 +549,8 @@ export async function settle({ page, scene }) {
       for (const el of document.querySelectorAll("[role=dialog], [role=dialog] *"))
         if (el.scrollTop > 0) el.scrollTop = 0;
     });
-  // Values the demo makes up at every start differ between captures, so mask them: the pipeline's
-  // own access-token prefix (Settings › Data & connections) and the scratch directory the demo
-  // stores its files in (`pocket-demo-XXXXXX`, Admin › Storage).
-  await page.evaluate(() => {
-    // `has` (no /g) for tests: a /g regex keeps `lastIndex` between calls and skips matches.
-    const MASKS = [
-      {
-        has: /pt_[\w-]{4,}/,
-        all: /pt_[\w-]{4,}/g,
-        to: "pt_masked",
-        left: /pt_(?!masked)[\w-]{4,}/,
-      },
-      {
-        has: /pocket-demo-[\w-]{6}/,
-        all: /pocket-demo-[\w-]{6}/g,
-        to: "pocket-demo-masked",
-        left: /pocket-demo-(?!masked)[\w-]{6}/,
-      },
-    ];
-    const mask = (v) =>
-      MASKS.reduce((acc, m) => (m.has.test(acc) ? acc.replace(m.all, m.to) : acc), v);
-    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      if (n.parentElement?.closest("script, style")) continue;
-      const v = n.nodeValue ?? "";
-      const masked = mask(v);
-      if (masked !== v) n.nodeValue = masked;
-    }
-    // Attributes a screenshot or the accessibility tree can show.
-    for (const el of document.body.querySelectorAll("[title], [aria-label], input, textarea")) {
-      for (const attr of ["title", "aria-label", "value", "placeholder"]) {
-        const v = el.getAttribute(attr);
-        if (v && mask(v) !== v) el.setAttribute(attr, mask(v));
-      }
-      if ("value" in el && mask(el.value) !== el.value) el.value = mask(el.value);
-    }
-    // Fail loudly rather than let an unmasked value make the shots non-deterministic.
-    const text = document.body.innerText;
-    if (MASKS.some((m) => m.left.test(text)))
-      throw new Error("a per-start demo value is still visible after masking");
+  await page.evaluate(maskDemoValues).catch((err) => {
+    throw new Error(`${scene.name}: ${err.message.split("\n")[0]}`);
   });
   // Recharts' entrance animation, late font swaps and client refetches are not covered by reduced motion
   // or by network idle: wait until every element has held its box (transforms included) for 1.5 s.
