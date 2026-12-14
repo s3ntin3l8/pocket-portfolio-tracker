@@ -856,12 +856,13 @@ describe("seedDemo — savings plan status stability across dates", () => {
     const db = getDb();
 
     // Sample Jan–Mar boundary dates (1st, 2nd, 9th–12th flip window, 15th, 28th, month-end)
-    // plus 1st and 15th of Apr–Dec 2026: exercises January's `kidCount === 1`, the 28-day
-    // February boundary (Mar 1–2), and every month's Kinderdepot / 3-buy heuristic transition.
+    // plus 1st and 10th of Apr–Dec 2026: exercises January's `kidCount === 1`, the 28-day
+    // February boundary (Mar 1–2), and every month's Kinderdepot / 3-buy heuristic transition
+    // including the 9th–12th flip window.
     const sampleDates: Date[] = [];
     for (let month = 0; month < 12; month++) {
       const lastDay = new Date(Date.UTC(2026, month + 1, 0)).getUTCDate();
-      const days = month < 3 ? [1, 2, 9, 10, 11, 12, 15, 28, lastDay] : [1, 15];
+      const days = month < 3 ? [...new Set([1, 2, 9, 10, 11, 12, 15, 28, lastDay])] : [1, 10];
       for (const day of days) {
         sampleDates.push(new Date(Date.UTC(2026, month, day, 12, 0, 0)));
       }

@@ -2556,8 +2556,8 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
   }
 
   // =========================================================================
-  // Trade Republic Kinderdepot (EUR, child, Germany) — a VWCE savings plan started this year,
-  // so no completed year needs a Vorabpauschale estimate.
+  // Trade Republic Kinderdepot (EUR, child, Germany) — a VWCE savings plan (up to 4 monthly
+  // executions in the current year; in January its single execution sits in the prior December).
   // =========================================================================
   // One monthly execution per completed month of the current calendar year (up to 4), or 1
   // month back in January so `demoSnapshotWalk` always has a multi-day grid while keeping a
