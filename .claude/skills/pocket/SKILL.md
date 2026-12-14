@@ -187,7 +187,8 @@ refusing a price-0 `transfer_in` with 400 `transfer_cost_basis_required` (#818).
   Never branch the overlay *component tree* on `useMediaQuery`/`isDesktop`: crossing the
   breakpoint remounts it and drops user input. Use CSS (`max-md:`/`md:`) on one tree.
 - A UI change isn't done until you've looked at it with `make visual-check ROUTES=…`. A new
-  route or state needs a scene in `visual/scenes.json`.
+  route or state needs a scene in `visual/scenes.json`. Every PR or issue that can change code carries a
+  `visual-expect` marker (scene names or `none`; see AGENTS.md).
 
 ### Design rules (`DESIGN.md`) as red flags
 

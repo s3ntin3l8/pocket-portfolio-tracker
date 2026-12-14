@@ -22,6 +22,7 @@ migration was written a particular way, etc. -->
 - [ ] Schema changes (`packages/db/src/schema/*.ts`): ran `npm run db:generate --workspace @portfolio/db` and committed the migration under `packages/db/drizzle/`
 - [ ] Python changes (`services/api/python`): `npm run test:py --workspace @portfolio/api`
 - [ ] Web changes (`apps/web`): exercised manually (`make dev` / `make dev-web`)
+- [ ] Code changes: this description or the closing issue carries a `visual-expect` marker naming scenes or `none` (see AGENTS.md)
 - [ ] Description contains no personal/account-holder names, depot/account numbers, or exact balances
 
 Closes #<!-- Issue Number -->

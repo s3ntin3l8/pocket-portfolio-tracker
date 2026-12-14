@@ -26,3 +26,4 @@ the affected packages/core module and the portfolio's cashCounted boundary
 - [ ] Update `docs/*.md` (tax, trade_republic, dkb, interactive_brokers, data_providers) if broker/tax/provider behavior changes
 - [ ] Update `AGENTS.md` if a convention or invariant changes
 - [ ] Test coverage additions/modifications (gate is 70%)
+- [ ] Code changes: add a `visual-expect` marker to this issue naming scenes or `none` (see AGENTS.md)
