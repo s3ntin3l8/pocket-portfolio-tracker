@@ -2,15 +2,22 @@
 
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { useTranslations } from "next-intl";
+import Decimal from "decimal.js";
+import { useLocale, useTranslations } from "next-intl";
 import { Check, ChevronDown, ChevronRight, Layers, Users, X } from "lucide-react";
-import type { Portfolio, AccountHolder } from "@portfolio/api-client";
+import type { Portfolio, AccountHolder, NetWorth } from "@portfolio/api-client";
 import { BrokerageIcon } from "@/components/brokerage-icon";
+import { DepotCode } from "@/components/depot-code";
+import { codedPickerLabel } from "@/components/portfolio-picker";
 import { BACK_BUTTON_CLASS } from "@/components/back-button";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { ScopeLink } from "@/components/scope-link";
 import { useSearchParams } from "next/navigation";
-import { cn } from "@/lib/utils";
+import { useApiClient } from "@/lib/api";
+import { noDisplayFigures } from "@/lib/fx-missing";
+import { parseDecimal } from "@/lib/holdings-map/decimal";
+import { depotCode, type DepotCodePortfolio } from "@/lib/holdings-map/depot-code";
+import { cn, formatNetWorth } from "@/lib/utils";
 import {
   SELECTED_PORTFOLIO_COOKIE,
   SCOPE_PARAM,
@@ -43,6 +50,7 @@ const POPOVER_WIDTH = 352;
 
 type SwitcherPortfolio = Pick<Portfolio, "id" | "name" | "brokerage" | "accountHolder"> & {
   accountHolderId?: string | null;
+  country?: string | null;
 };
 
 /** Pages that ignore the scope: a pick there goes to Holdings in that scope. */
@@ -78,12 +86,47 @@ export function PortfolioSwitcher({
   selectedHolderId?: string | null;
 }) {
   const t = useTranslations("PortfolioSwitcher");
+  const tDepot = useTranslations("DepotCode");
+  const locale = useLocale();
+  const api = useApiClient();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const [open, setOpen] = React.useState(false);
   const [anchor, setAnchor] = React.useState<{ top: number; left: number } | null>(null);
+  const [valuation, setValuation] = React.useState<{
+    loaded: boolean;
+    data: NetWorth | null;
+  }>({ loaded: false, data: null });
+  const fetchStartedRef = React.useRef(false);
+  const loadedOkRef = React.useRef(false);
+  const mountedRef = React.useRef(true);
+
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  React.useEffect(() => {
+    if (!open) {
+      if (!loadedOkRef.current) fetchStartedRef.current = false;
+      return;
+    }
+    if (fetchStartedRef.current) return;
+    fetchStartedRef.current = true;
+    api
+      .getNetWorth()
+      .then((data) => {
+        loadedOkRef.current = true;
+        if (mountedRef.current) setValuation({ loaded: true, data });
+      })
+      .catch(() => {
+        if (mountedRef.current) setValuation({ loaded: true, data: null });
+      });
+  }, [open, api]);
 
   const scopeHolders = qualifyingHolders(portfolios, holders);
   const scopeable = new Set(scopeHolders.map((h) => h.id));
@@ -198,10 +241,59 @@ export function PortfolioSwitcher({
   const loose = portfolios.filter((p) => !p.accountHolderId || !known.has(p.accountHolderId));
   const allSelected = !effectiveSelectedId && !effectiveHolderId;
 
+  const codedPortfolios: DepotCodePortfolio[] = portfolios.map((p) => ({
+    id: p.id,
+    accountHolderId: p.accountHolderId ?? null,
+    country: p.country ?? null,
+  }));
+  const codeFor = (p: SwitcherPortfolio) =>
+    depotCode(
+      { id: p.id, accountHolderId: p.accountHolderId ?? null, country: p.country ?? null },
+      codedPortfolios,
+    );
+
+  const displayCurrency = valuation.data?.displayCurrency ?? null;
+  const depotValues = new Map(
+    (valuation.data?.byPortfolio ?? []).flatMap((d) => {
+      const holdings = d.holdings ?? [];
+      const blind =
+        holdings.length > 0 &&
+        holdings.every(noDisplayFigures) &&
+        (parseDecimal(d.netWorth)?.isZero() ?? false);
+      return blind ? [] : [[d.portfolioId, d.netWorth] as const];
+    }),
+  );
+  const householdTotal = valuation.data?.netWorth ?? null;
+  const holderTotal = (depots: SwitcherPortfolio[]): string | null => {
+    const valued = depots
+      .map((d) => depotValues.get(d.id))
+      .filter((v): v is string => v !== undefined);
+    if (valued.length === 0) return null;
+    return valued
+      .reduce((sum, v) => {
+        try {
+          return sum.plus(new Decimal(v));
+        } catch {
+          return sum;
+        }
+      }, new Decimal(0))
+      .toString();
+  };
+  const valueLabel = (value: string | null) => {
+    if (!valuation.loaded) return null;
+    const text =
+      value === null || !displayCurrency ? "—" : formatNetWorth(value, displayCurrency, locale);
+    return (
+      <span className="shrink-0 text-right text-body-sm font-normal text-muted-foreground tabular">
+        {text}
+      </span>
+    );
+  };
+
   const row =
     "flex min-h-hit w-full min-w-0 cursor-pointer items-center gap-3 rounded-tile px-3 text-left text-body-sm transition-colors max-tab:text-body hover:bg-row-hover focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring";
   const tick = (on: boolean) => (
-    <Check aria-hidden className={cn("ml-auto size-4 shrink-0", on ? "visible" : "invisible")} />
+    <Check aria-hidden className={cn("size-4 shrink-0", on ? "visible" : "invisible")} />
   );
   const depotButton = (p: SwitcherPortfolio, indent: boolean) => (
     <li key={p.id}>
@@ -216,7 +308,13 @@ export function PortfolioSwitcher({
         ) : (
           <span aria-hidden className="size-6 shrink-0" />
         )}
-        <span className="min-w-0 truncate">{p.name}</span>
+        <span className="flex min-w-0 flex-1 items-center gap-1.5">
+          <DepotCode code={codeFor(p)} size="sm" className="shrink-0" />
+          <span className="min-w-0 truncate">
+            {codedPickerLabel(p, locale, tDepot("noCountry"))}
+          </span>
+        </span>
+        {valueLabel(depotValues.get(p.id) ?? null)}
         {tick(p.id === effectiveSelectedId)}
       </button>
     </li>
@@ -284,7 +382,8 @@ export function PortfolioSwitcher({
                   className={row}
                 >
                   <Layers aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 truncate font-medium">{t("all")}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium">{t("all")}</span>
+                  {valueLabel(householdTotal)}
                   {tick(allSelected)}
                 </button>
               </li>
@@ -298,13 +397,16 @@ export function PortfolioSwitcher({
                       className={row}
                     >
                       <Users aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-                      <span className="min-w-0 truncate font-medium">{holder.name}</span>
+                      <span className="min-w-0 flex-1 truncate font-medium">{holder.name}</span>
+                      {valueLabel(holderTotal(depots))}
                       {tick(holder.id === effectiveHolderId)}
                     </button>
                   ) : (
                     <p className="flex min-h-10 items-center gap-3 px-3 text-body-sm font-medium text-muted-foreground max-tab:min-h-hit max-tab:text-body">
                       <Users aria-hidden className="size-5 shrink-0" />
-                      <span className="min-w-0 truncate">{holder.name}</span>
+                      <span className="min-w-0 flex-1 truncate">{holder.name}</span>
+                      {valueLabel(holderTotal(depots))}
+                      <span aria-hidden className="size-4 shrink-0" />
                     </p>
                   )}
                   <ul className="grid grid-cols-1 gap-0.5">
