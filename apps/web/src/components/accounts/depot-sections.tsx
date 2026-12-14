@@ -87,6 +87,7 @@ export function DepotConnection({
     return (
       <div id="connection" className="scroll-mt-24">
         <TrConnectionSection
+          wide
           trConnection={tr}
           effectivePortfolio={{ id: portfolio.id }}
           cashCounted={portfolio.cashCounted}
@@ -379,7 +380,7 @@ export function DepotDetails({
         <form onSubmit={save} className="grid gap-4">
           {error && <ErrorBanner>{t("couldNotSave")}</ErrorBanner>}
           <div className="grid gap-4 sm:grid-cols-2 desk:grid-cols-4">
-            <div className="grid gap-1.5">
+            <div className="grid content-start gap-1.5">
               <Label htmlFor={`${uid}-brokerage`}>{tf("brokerage")}</Label>
               <div className="flex items-center gap-2">
                 <BrokerageIcon brokerage={draft.brokerage} decorative className="grayscale" />
@@ -397,7 +398,7 @@ export function DepotDetails({
                 ))}
               </datalist>
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid content-start gap-1.5">
               <Label htmlFor={`${uid}-name`}>{tf("name")}</Label>
               <Input
                 id={`${uid}-name`}
@@ -406,7 +407,7 @@ export function DepotDetails({
                 required
               />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid content-start gap-1.5">
               <Label htmlFor={`${uid}-holder`}>{tf("accountHolder")}</Label>
               {/* A depot loses its owner only when the person is deleted: no "No holder" here,
                   unless it already has none. */}
@@ -423,7 +424,7 @@ export function DepotDetails({
                 ))}
               </Select>
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid content-start gap-1.5">
               <Label htmlFor={`${uid}-number`}>{tf("accountNumber")}</Label>
               <Input
                 id={`${uid}-number`}
@@ -432,7 +433,7 @@ export function DepotDetails({
                 placeholder={tf("accountNumberPlaceholder")}
               />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid content-start gap-1.5">
               <Label htmlFor={`${uid}-iban`}>{tf("iban")}</Label>
               <Input
                 id={`${uid}-iban`}
@@ -441,7 +442,7 @@ export function DepotDetails({
                 placeholder={tf("ibanPlaceholder")}
               />
             </div>
-            <div className="grid gap-1.5">
+            <div className="grid content-start gap-1.5">
               <Label htmlFor={`${uid}-currency`}>{tf("currency")}</Label>
               <Select
                 id={`${uid}-currency`}
@@ -455,14 +456,15 @@ export function DepotDetails({
                 ))}
               </Select>
             </div>
-            <div className="grid content-start gap-1.5">
+            {/* Force the two hint-bearing fields onto their own desk row (col-start-1 keeps Country out of row 2) so their hints do not set the row height beside IBAN/Base currency. */}
+            <div className="grid content-start gap-1.5 desk:col-start-1 desk:col-span-2">
               <CountrySelect
                 id={`${uid}-country`}
                 value={draft.country ?? ""}
                 onChange={(v) => set("country", v || null)}
               />
             </div>
-            <div className="grid content-start gap-1.5">
+            <div className="grid content-start gap-1.5 desk:col-span-2">
               <Label htmlFor={`${uid}-crypto`}>{tf("cryptoTaxVenue")}</Label>
               <Select
                 id={`${uid}-crypto`}

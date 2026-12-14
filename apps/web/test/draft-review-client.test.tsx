@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor, within } from "@testing-library/rea
 import { NextIntlClientProvider } from "next-intl";
 import { ApiError } from "@portfolio/api-client";
 import messages from "../messages/en.json";
+import { onImportChanged } from "@/lib/import-events";
 import type { ImportDraft } from "../src/components/import-flow/types";
 
 const push = vi.fn();
@@ -524,5 +525,38 @@ describe("DraftReviewClient", () => {
       false,
       [],
     );
+  });
+
+  it("announces import changes on confirm and discard, and stays quiet if discard fails", async () => {
+    const changed = vi.fn();
+    const unsub = onImportChanged(changed);
+    try {
+      renderClient();
+      fireEvent.click(
+        within(screen.getByTestId("import-review-end")).getByRole("button", {
+          name: messages.Import.confirm,
+        }),
+      );
+      await waitFor(() => expect(changed).toHaveBeenCalledWith("imp1"));
+
+      changed.mockClear();
+      discardImport.mockRejectedValueOnce(new Error("boom"));
+      fireEvent.click(
+        within(screen.getByTestId("import-review-end")).getByRole("button", {
+          name: messages.Import.discard,
+        }),
+      );
+      await waitFor(() => expect(discardImport).toHaveBeenCalledWith("imp1"));
+      expect(changed).not.toHaveBeenCalled();
+
+      fireEvent.click(
+        within(screen.getByTestId("import-review-end")).getByRole("button", {
+          name: messages.Import.discard,
+        }),
+      );
+      await waitFor(() => expect(changed).toHaveBeenCalledWith("imp1"));
+    } finally {
+      unsub();
+    }
   });
 });

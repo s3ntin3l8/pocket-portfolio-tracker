@@ -1,9 +1,10 @@
 {
   "$schema": "https://turborepo.com/schema.json",
+  "cacheMaxSize": "300MB",
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".next/**", "!.next/cache/**"]
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**", "!.next/dev/**"]
     },
     "lint": {
       "dependsOn": ["^build"]

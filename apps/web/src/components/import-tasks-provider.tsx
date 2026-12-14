@@ -7,6 +7,7 @@ import { getSession } from "next-auth/react";
 import { accountMismatchFromError, duplicatesFromError } from "@portfolio/api-client";
 import { useRouter } from "@/i18n/navigation";
 import { useImportClient } from "@/lib/use-import-client";
+import { announceImportChanged } from "@/lib/import-events";
 import { classifyImportError, importErrorDetail } from "@/lib/import-errors";
 import { mapPool, IMPORT_CONCURRENCY } from "@/lib/promise-pool";
 import type { ImportClient, ImportTask } from "@/components/import-flow/types";
@@ -97,6 +98,7 @@ async function materializeUnits(
         acknowledgeDuplicates,
         resolutionsFor(unit.importId),
       );
+      announceImportChanged(unit.importId);
       completed++;
       added += r.materializedCount;
       onProgress(startedDone + completed, added);
@@ -176,15 +178,17 @@ export function ImportTasksProvider({ children }: { children: React.ReactNode })
           count += r.count;
           enriched += r.enriched;
         } else {
+          const importId = task.importId ?? "";
           const r = await client.confirmImport(
-            task.importId ?? "",
+            importId,
             task.drafts ?? [],
             task.contracts,
             task.portfolioId,
             task.acknowledge,
             task.acknowledgeDuplicates,
-            task.resolutions?.find((r) => r.importId === (task.importId ?? ""))?.resolutions,
+            task.resolutions?.find((r) => r.importId === importId)?.resolutions,
           );
+          if (importId) announceImportChanged(importId);
           count += r.confirmed;
           enriched += r.enriched ?? 0;
         }

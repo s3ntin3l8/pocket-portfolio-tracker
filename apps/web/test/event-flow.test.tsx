@@ -40,12 +40,17 @@ const PORTFOLIOS = [
   { id: "p2", name: "Second", brokerage: null, accountHolder: null },
 ];
 
-function renderOverlay(onClose = vi.fn()) {
+function renderOverlay(defaultPortfolioId = "p1") {
+  const onClose = vi.fn();
   render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <Dialog open>
         <AddOverlay flow="event" onFlowChange={vi.fn()} onClose={onClose}>
-          <EventFlow portfolios={PORTFOLIOS} defaultPortfolioId="p1" isAdmin={false} />
+          <EventFlow
+            portfolios={PORTFOLIOS}
+            defaultPortfolioId={defaultPortfolioId}
+            isAdmin={false}
+          />
         </AddOverlay>
       </Dialog>
     </NextIntlClientProvider>,
@@ -63,8 +68,8 @@ describe("EventFlow in the add overlay", () => {
     expect(side).toHaveTextContent(m.whatChanges.title);
   });
 
-  it("records a merger from the footer's button, then closes and refreshes the page", async () => {
-    const onClose = renderOverlay();
+  it("records a merger in the first depot if the default is missing, then closes and refreshes", async () => {
+    const onClose = renderOverlay("deleted");
     fireEvent.change(screen.getByLabelText(m.mergerFrom), { target: { value: "old" } });
     fireEvent.click(await screen.findByRole("button", { name: /OLDF/ }));
     fireEvent.change(screen.getByLabelText(m.mergerTo), { target: { value: "new" } });

@@ -98,11 +98,11 @@ describe("confirming an AI proposal with an ISIN", () => {
 
     const confirm = await app.inject({
       method: "POST",
-      url: `/imports/${importId}/confirm`,
+      url: `/portfolios/${portfolioId}/transactions/resolve-drafts`,
       headers: auth(t),
-      payload: { portfolioId, transactions: drafts },
+      payload: { ids: res.json().transactionIds, action: "confirm" },
     });
-    expect(confirm.statusCode).toBe(201);
+    expect(confirm.statusCode).toBe(200);
 
     const [tx] = await getDb()
       .select()

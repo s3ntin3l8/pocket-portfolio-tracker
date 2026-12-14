@@ -11,6 +11,8 @@ import type {
 import { ApiError } from "@portfolio/api-client";
 import messages from "../messages/en.json";
 import { announceImportChanged } from "@/lib/import-events";
+import { DraftReviewClient } from "@/components/draft-review-client";
+import type { ImportDraft } from "@/components/import-flow/types";
 import { AssistantButton } from "@/components/assistant/assistant-button";
 import {
   AssistantProvider,
@@ -29,6 +31,7 @@ const DRAFT: AssistantDraftSummary = {
   portfolioId: PORTFOLIO,
   draftCount: 1,
   likelyDuplicates: 0,
+  materialized: false,
   reviewPath: "/transactions/import/imp-1",
   items: [
     {
@@ -83,6 +86,9 @@ const client = {
   })),
   deleteAssistantConversation: vi.fn(async () => undefined),
   getImport: vi.fn(async (_id: string) => ({ status: "confirmed" })),
+  confirmImport: vi.fn(async () => ({ confirmed: 1, transactions: [] })),
+  discardImport: vi.fn(async () => undefined),
+  checkImportDuplicates: vi.fn(async () => ({ annotations: [] })),
 };
 vi.mock("@/lib/api", () => ({ useApiClient: () => client }));
 
@@ -254,6 +260,20 @@ describe("the draft card", () => {
 
     fireEvent.click(within(card).getByRole("button", { name: A.draftCard.editByHand }));
     expect(openFlow).toHaveBeenCalledWith("manual", { draft: "imp-1" });
+  });
+
+  it("offers no Edit by hand for a draft already in the ledger; Review goes to Activity", async () => {
+    const reviewPath = `/transactions?scope=p:${PORTFOLIO}&status=draft`;
+    const draft = { ...DRAFT, materialized: true, transactionId: "tx-1", reviewPath };
+    script = [
+      { type: "tool_call", id: "t1", name: "propose_transactions", input: {} },
+      { type: "tool_result", id: "t1", name: "propose_transactions", ok: true, draft },
+      { type: "done", rounds: 2 },
+    ];
+    const card = await sendDraftQuestion();
+    expect(within(card).queryByRole("button", { name: A.draftCard.editByHand })).toBeNull();
+    fireEvent.click(within(card).getByRole("button", { name: A.draftCard.review }));
+    expect(push).toHaveBeenCalledWith(reviewPath);
   });
 
   it("lists several drafts compactly with +N more, depot left to review, and no Edit by hand", async () => {
@@ -522,5 +542,42 @@ describe("a draft card whose import is closed elsewhere", () => {
     act(() => captured.current!.open());
     const card = await screen.findByRole("group", { name: A.draftCard.label });
     expect(card).toHaveTextContent(A.draftCard.added);
+  });
+
+  it("shows Added after the review page's confirm handler runs for the same import, without remounting", async () => {
+    const card = await liveCard();
+    expect(card).toHaveTextContent(A.draftCard.notAdded);
+
+    const reviewDraft: ImportDraft = {
+      assetClass: "etf",
+      action: "buy",
+      ticker: "VWCE",
+      isin: "IE00BK5BQT80",
+      name: "Vanguard FTSE All-World",
+      quantity: "10",
+      unit: "shares",
+      price: "128.44",
+      fees: "1",
+      currency: "EUR",
+      executedAt: "2026-10-14",
+      confidence: 1,
+    };
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <DraftReviewClient importId="imp-1" initialPortfolioId={PORTFOLIO} drafts={[reviewDraft]} />
+      </NextIntlClientProvider>,
+    );
+
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
+
+    await waitFor(() => expect(client.confirmImport).toHaveBeenCalled());
+    await waitFor(() => expect(card).toHaveTextContent(A.draftCard.added));
+    expect(card.isConnected).toBe(true);
+    expect(within(card).queryByRole("button", { name: A.draftCard.review })).toBeNull();
+    expect(within(card).getByRole("button", { name: A.draftCard.seeActivity })).toBeInTheDocument();
   });
 });

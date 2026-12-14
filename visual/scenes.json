@@ -83,6 +83,11 @@
       "tags": ["presentation", "check", "audit"]
     },
     {
+      "name": "activity-long-symbol",
+      "path": "/en/transactions?q=Likuid",
+      "tags": ["check", "audit"]
+    },
+    {
       "name": "activity-reconciliation",
       "path": "/en/transactions?scope=p:3e5d0181-bfb2-4706-bba8-611354027fdb",
       "tags": ["check", "audit"],
@@ -728,6 +733,19 @@
       "tags": ["check", "audit"]
     },
     {
+      "name": "accounts-depot-tr-credentials",
+      "path": "/en/accounts/depot/a9965551-4128-430a-a219-a1bbc59d5e94",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"Use different credentials\"]"
+        },
+        {
+          "waitFor": "role=button[name=\"Connect\"]"
+        }
+      ]
+    },
+    {
       "name": "accounts-depot-ibkr",
       "path": "/en/accounts/depot/3e5d0181-bfb2-4706-bba8-611354027fdb",
       "tags": ["check", "audit"]
@@ -790,6 +808,12 @@
       "path": "/en/accounts/depot/a9965551-4128-430a-a219-a1bbc59d5e94",
       "tags": ["check", "audit"],
       "steps": [
+        {
+          "click": "role=button[name=\"Edit details\"]"
+        },
+        {
+          "waitFor": "role=button[name=\"Save changes\"]"
+        },
         {
           "hover": "role=button[name=\"Delete portfolio\"]"
         },
@@ -899,6 +923,38 @@
       ],
       "path": "/id/admin",
       "tags": ["check", "audit"]
+    },
+    {
+      "name": "admin-debug-details",
+      "path": "/en/admin",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "text=/unmapped Trade Republic event type/"
+        },
+        {
+          "click": "text=Debug details"
+        },
+        {
+          "waitFor": "pre"
+        }
+      ]
+    },
+    {
+      "name": "admin-debug-details-id",
+      "path": "/id/admin",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "text=/jenis transaksi Trade Republic belum terpetakan/"
+        },
+        {
+          "click": "text=Detail debug"
+        },
+        {
+          "waitFor": "pre"
+        }
+      ]
     },
     {
       "name": "admin-jobs-all",
@@ -1238,6 +1294,74 @@
         }
       ],
       "viewports": ["desktop", "phone"]
+    },
+    {
+      "name": "assistant-draft-card-added",
+      "serial": true,
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"Open the assistant\"]"
+        },
+        {
+          "fill": "role=textbox[name=\"Message to the assistant\"]",
+          "value": "Bought 10 VWCE at €128.44 today"
+        },
+        {
+          "click": "role=button[name=\"Send\"]"
+        },
+        {
+          "waitFor": "role=group[name=\"Draft\"] >> role=button[name=\"Review draft\"]"
+        },
+        {
+          "click": "role=group[name=\"Draft\"] >> role=button[name=\"Review draft\"]"
+        },
+        {
+          "click": "role=button[name=\"Confirm\"] >> visible=true >> nth=0"
+        },
+        {
+          "waitFor": "role=group[name=\"Draft\"] >> role=button[name=\"See it in Activity\"]"
+        }
+      ],
+      "viewports": ["desktop"]
+    },
+    {
+      "name": "assistant-draft-card-added-phone",
+      "serial": true,
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"Open the assistant\"]"
+        },
+        {
+          "fill": "role=textbox[name=\"Message to the assistant\"]",
+          "value": "Bought 10 VWCE at €128.44 today"
+        },
+        {
+          "click": "role=button[name=\"Send\"]"
+        },
+        {
+          "waitFor": "role=group[name=\"Draft\"] >> role=button[name=\"Review draft\"]"
+        },
+        {
+          "click": "role=group[name=\"Draft\"] >> role=button[name=\"Review draft\"]"
+        },
+        {
+          "click": "role=button[name=\"Confirm\"] >> visible=true >> nth=0"
+        },
+        {
+          "waitFor": "role=heading[name=\"Activity\"]"
+        },
+        {
+          "click": "role=button[name=\"Open the assistant\"]"
+        },
+        {
+          "waitFor": "role=group[name=\"Draft\"] >> role=button[name=\"See it in Activity\"]"
+        }
+      ],
+      "viewports": ["phone"]
     },
     {
       "name": "settings-kit",

@@ -123,6 +123,36 @@ test.describe("assistant panel", () => {
     expect(844 - (input.y + input.height)).toBeGreaterThanOrEqual(12);
   });
 
+  test("grows up to its cap and scrolls vertically on a phone when 20 lines are pasted", async ({
+    page,
+  }) => {
+    const viewport = { width: 390, height: 844 };
+    await page.setViewportSize(viewport);
+    await gotoReady(page);
+    const input = page.getByLabel("Message to the assistant");
+    const singleLineHeight = await input.evaluate((el) => el.clientHeight);
+    expect(singleLineHeight).toBe(44);
+
+    const twentyLines = Array.from({ length: 20 }, (_, i) => `Line ${i + 1}`).join("\n");
+    await input.fill(twentyLines);
+
+    await expect
+      .poll(async () => input.evaluate((el) => el.clientHeight))
+      .toBeGreaterThan(singleLineHeight);
+    const grownHeight = await input.evaluate((el) => el.clientHeight);
+    expect(grownHeight).toBeLessThanOrEqual(viewport.height * 0.4);
+
+    const b = await box(input);
+    const beforeScroll = await input.evaluate((el) => el.scrollTop);
+    const deltaY = beforeScroll > 0 ? -160 : 160;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.wheel(0, deltaY);
+    await expect.poll(async () => input.evaluate((el) => el.scrollTop)).not.toBe(beforeScroll);
+
+    await input.fill("");
+    await expect.poll(async () => input.evaluate((el) => el.clientHeight)).toBe(singleLineHeight);
+  });
+
   test("hands a drafted entry over from Add transaction without sending it", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(HOLDINGS);
@@ -145,6 +175,12 @@ test.describe("assistant panel", () => {
     const add = page.getByRole("button", { name: "Add transaction" }).first();
     await chooseFromAddMenu(page, add, /Describe to the assistant/);
 
+    const importIds = async () => {
+      const listed = await page.request.get("/api/backend/imports");
+      return ((await listed.json()) as { id: string }[]).map((r) => r.id);
+    };
+    const before = new Set(await importIds());
+
     // The chip only fills the composer; Send is the user's.
     await page.getByRole("button", { name: "Bought 10 VWCE at €128.44 today" }).click();
     const input = page.getByLabel("Message to the assistant");
@@ -157,26 +193,31 @@ test.describe("assistant panel", () => {
     await expect(card).toContainText("not added yet");
     await expect(card).toContainText("Buy · VWCE");
     await expect(card).toContainText("10 × €128.44 + €1.00 fees");
-    await expect(card.getByRole("button", { name: "Edit by hand" })).toBeVisible();
+    // In the ledger as a draft, so there is no By hand entry to add it a second time.
+    await expect(card.getByRole("button", { name: "Edit by hand" })).toHaveCount(0);
 
-    await card.getByRole("button", { name: "Review draft" }).click();
-    await expect(page).toHaveURL(/\/transactions\/import\/[0-9a-f-]{36}/);
+    try {
+      await card.getByRole("button", { name: "Review draft" }).click();
+      await expect(page).toHaveURL(/\/en\/transactions\?.*status=draft/);
+      await expect(page).toHaveURL(/scope=p(:|%3A)[0-9a-f-]{36}/);
+    } finally {
+      // The demo is shared by every spec after this one: undo the import, rows and all.
+      for (const id of (await importIds()).filter((id) => !before.has(id))) {
+        await page.request.delete(`/api/backend/imports/${id}`);
+      }
+    }
   });
 
-  for (const { width, otherDepot } of [
-    { width: 1440, otherDepot: false },
-    { width: 390, otherDepot: false },
-    { width: 1440, otherDepot: true },
-  ]) {
-    const how = otherDepot ? ", in another depot" : "";
-    test(`Edit by hand prefills By hand from the draft, and adding it marks the draft added${how} (${width}px)`, async ({
+  for (const width of [1440, 390]) {
+    test(`Edit by hand prefills By hand from the draft, and adding it marks the draft added (${width}px)`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: width < 760 ? 844 : 900 });
       await page.goto(HOLDINGS);
       const add = page.locator('button[aria-label="Add transaction"]:visible').first();
       await chooseFromAddMenu(page, add, /Describe to the assistant/);
-      await page.getByRole("button", { name: "Bought 10 VWCE at €128.44 today" }).click();
+      // No depot named: the proposal stays an import draft, the one By hand can take over.
+      await page.getByLabel("Message to the assistant").fill("Bought 10 VWCE at €128.44 today");
       await page.getByRole("button", { name: "Send" }).click();
       const card = page.getByRole("group", { name: "Draft" });
       await expect(card).toContainText("not added yet", { timeout: 20_000 });
@@ -192,26 +233,6 @@ test.describe("assistant panel", () => {
       await expect(dialog.getByLabel("Quantity")).toHaveValue("10");
       await expect(dialog.getByLabel("Price per unit")).toHaveValue("128.44");
       await expect(dialog.getByRole("button", { name: "Change instrument" })).toBeVisible();
-      const proposed = (await (await page.request.get(`/api/backend/imports/${importId}`)).json())
-        .portfolioId as string;
-      expect(proposed).toBeTruthy();
-
-      if (otherDepot) {
-        await expect(dialog.getByText("From the assistant's draft", { exact: true })).toBeVisible();
-        await dialog.getByRole("button", { name: /^Depot / }).click();
-        await page.getByRole("menuitem", { name: /Interactive Brokers/ }).click();
-        await expect(
-          dialog.getByRole("button", { name: /^Depot Interactive Brokers/ }),
-        ).toBeVisible();
-        await expect(dialog.getByText("From the assistant's draft", { exact: true })).toHaveCount(
-          0,
-        );
-        // Still the draft's entry, only elsewhere.
-        await expect(dialog.getByText(/Prefilled from the assistant's draft/)).toBeVisible();
-        await expect(dialog.getByLabel("Quantity")).toHaveValue("10");
-        await expect(dialog.getByLabel("Price per unit")).toHaveValue("128.44");
-      }
-
       const created = page.waitForResponse(
         (r) =>
           r.request().method() === "POST" && /\/portfolios\/[^/]+\/transactions$/.test(r.url()),
@@ -227,8 +248,6 @@ test.describe("assistant panel", () => {
         await expect(page).not.toHaveURL(/[?&](draft|add)=/);
         // Written first, then the draft is closed as added, so nothing is counted twice. The
         // import follows the transaction to its depot.
-        if (otherDepot) expect(portfolioId).not.toBe(proposed);
-        else expect(portfolioId).toBe(proposed);
         await expect
           .poll(async () => {
             const res = await page.request.get(`/api/backend/imports/${importId}`);

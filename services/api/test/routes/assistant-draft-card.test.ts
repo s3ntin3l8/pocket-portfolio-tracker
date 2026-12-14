@@ -13,6 +13,7 @@ import {
   instruments,
   screenshotImports,
   users,
+  transactions,
 } from "@portfolio/db";
 import {
   ASSISTANT_DRAFT_MAX_ITEMS,
@@ -168,6 +169,9 @@ beforeEach(async () => {
   turns = [];
   await getDb().delete(assistantConversations);
   await getDb().delete(screenshotImports);
+  // Proposals write rows for a known depot; an earlier test's rows would make the next one stay
+  // an import draft.
+  await getDb().delete(transactions);
   await prefs(alice, { assistantSaveHistory: false, assistantAttachments: false });
 });
 
@@ -190,7 +194,8 @@ describe("tool_result draft card (live stream)", () => {
         portfolioId: alicePortfolio,
         draftCount: 2,
         likelyDuplicates: 0,
-        reviewPath: `/transactions/import/${imp!.id}`,
+        materialized: true,
+        reviewPath: `/transactions?scope=p:${alicePortfolio}&status=draft`,
         items: [
           {
             type: "buy",
@@ -360,31 +365,23 @@ describe("replaying a stored conversation", () => {
       { role: "assistant", content: "Draft waiting for review.", drafts: [live] },
     ]);
 
-    // Discarded through the existing route: the card says so.
-    const discard = await app.inject({
-      method: "POST",
-      url: `/imports/${live.importId}/discard`,
+    // The user resolves the drafts in Activity; the card follows the rows.
+    const ofImport = eq(transactions.importId, live.importId);
+    const status = async () =>
+      (await replay(alice, conversationId)).json().messages[1].drafts[0].status;
+    await getDb().update(transactions).set({ status: "archived" }).where(ofImport);
+    expect(await status()).toBe("discarded");
+    await getDb().update(transactions).set({ status: "normal" }).where(ofImport);
+    expect(await status()).toBe("confirmed");
+
+    // Undone and then cleared: the card reports it gone.
+    const undo = await app.inject({
+      method: "DELETE",
+      url: `/imports/${live.importId}`,
       headers: auth(alice),
     });
-    expect(discard.statusCode).toBe(204);
-    expect((await replay(alice, conversationId)).json().messages[1].drafts).toEqual([
-      { ...live, status: "discarded" },
-    ]);
-
-    // Confirmed (status set directly: booking needs a full confirm, which is out of scope here).
-    await getDb()
-      .update(screenshotImports)
-      .set({ status: "confirmed" })
-      .where(eq(screenshotImports.id, live.importId));
-    expect((await replay(alice, conversationId)).json().messages[1].drafts[0].status).toBe(
-      "confirmed",
-    );
-
-    // Cleared (hard-deleted after a discard): the card reports it gone.
-    await getDb()
-      .update(screenshotImports)
-      .set({ status: "discarded" })
-      .where(eq(screenshotImports.id, live.importId));
+    expect(undo.statusCode).toBe(200);
+    expect(await status()).toBe("discarded");
     const clear = await app.inject({
       method: "POST",
       url: "/imports/bulk-clear",
@@ -397,8 +394,26 @@ describe("replaying a stored conversation", () => {
     expect(gone.messages[1].drafts).toEqual([{ importId: live.importId, status: "deleted" }]);
   });
 
+  /** A user with two depots: a proposal naming none stays an import draft, for By hand. */
+  const chooser = async (sub: string) => {
+    const token = await jwt(sub);
+    const ids: string[] = [];
+    for (const name of ["Named Depot", "Chosen Depot"]) {
+      const res = await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers: auth(token),
+        payload: { name, baseCurrency: "eur" },
+      });
+      expect(res.statusCode).toBe(201);
+      ids.push(res.json().id as string);
+    }
+    await prefs(token, { assistantSaveHistory: true });
+    return { token, named: ids[0]!, chosen: ids[1]! };
+  };
+
   it("reports a draft added by hand as confirmed, on replay and on a live re-proposal", async () => {
-    await prefs(alice, { assistantSaveHistory: true });
+    const { token, chosen } = await chooser("card-carol");
     const one = proposal({
       transactions: [
         {
@@ -412,15 +427,16 @@ describe("replaying a stored conversation", () => {
       ],
     });
     turns = [toolTurn("propose_transactions", one), endTurn("Draft waiting for review.")];
-    const events = parseSse((await chat(alice, ask("Record this trade"))).body);
+    const events = parseSse((await chat(token, ask("Record this trade"))).body);
     const live = toolResults(events)[0]!.data.draft;
+    expect(live).toMatchObject({ materialized: false, portfolioId: null });
     const conversationId = events.find((e) => e.event === "conversation")!.data.id as string;
 
     // What "Edit by hand" does: the form writes the transaction, then closes the draft.
     const added = await app.inject({
       method: "POST",
-      url: `/portfolios/${alicePortfolio}/transactions`,
-      headers: auth(alice),
+      url: `/portfolios/${chosen}/transactions`,
+      headers: auth(token),
       payload: {
         type: "buy",
         instrumentId: knownInstrumentId,
@@ -434,44 +450,32 @@ describe("replaying a stored conversation", () => {
     const resolved = await app.inject({
       method: "POST",
       url: `/imports/${live.importId}/resolve-manual`,
-      headers: auth(alice),
+      headers: auth(token),
       payload: { transactionId: added.json().id },
     });
     expect(resolved.statusCode).toBe(200);
 
-    const replayed = (await replay(alice, conversationId)).json();
+    // The linked transaction is the import's row now, in the depot it was added to.
+    const closed = {
+      ...live,
+      status: "confirmed",
+      portfolioId: chosen,
+      materialized: true,
+      transactionId: added.json().id,
+      reviewPath: `/transactions?scope=p:${chosen}`,
+    };
+    const replayed = (await replay(token, conversationId)).json();
     assistantConversationResponseSchema.parse(replayed);
-    expect(replayed.messages[1].drafts).toEqual([{ ...live, status: "confirmed" }]);
-    // "See it in Activity": the transaction is in the depot the card names.
-    const list = await app.inject({
-      method: "GET",
-      url: `/portfolios/${live.portfolioId}/transactions`,
-      headers: auth(alice),
-    });
-    expect(list.body).toContain(added.json().id);
+    expect(replayed.messages[1].drafts).toEqual([closed]);
 
     turns = [toolTurn("propose_transactions", one), endTurn("Already added.")];
-    const [again] = toolResults(parseSse((await chat(alice, ask("Record it again"))).body));
+    const [again] = toolResults(parseSse((await chat(token, ask("Record it again"))).body));
     expect(assistantToolResultEventSchema.parse(again!.data)).toBeTruthy();
-    expect(again!.data.draft).toEqual({ ...live, status: "confirmed" });
+    expect(again!.data.draft).toEqual(closed);
   });
 
-  it("reports the transaction's depot when it was added by hand to another one", async () => {
-    // Its own user: a second depot would change the sole-depot fallback the others rely on.
-    const carol = await jwt("card-carol");
-    const mk = async (name: string) => {
-      const res = await app.inject({
-        method: "POST",
-        url: "/portfolios",
-        headers: auth(carol),
-        payload: { name, baseCurrency: "eur" },
-      });
-      expect(res.statusCode).toBe(201);
-      return res.json().id as string;
-    };
-    const named = await mk("Named Depot");
-    const chosen = await mk("Chosen Depot");
-    await prefs(carol, { assistantSaveHistory: true });
+  it("reports the new depot on replay after reassigning a materialized ai import", async () => {
+    const { token, named, chosen } = await chooser("card-dave");
     const one = proposal({
       portfolioId: named,
       transactions: [
@@ -485,38 +489,69 @@ describe("replaying a stored conversation", () => {
         },
       ],
     });
-    turns = [toolTurn("propose_transactions", one), endTurn("Draft waiting for review.")];
-    const events = parseSse((await chat(carol, ask("Record this trade"))).body);
+    turns = [toolTurn("propose_transactions", one), endTurn("Staged in Named Depot.")];
+    const events = parseSse((await chat(token, ask("Record this trade"))).body);
     const live = toolResults(events)[0]!.data.draft;
-    expect(live.portfolioId).toBe(named);
+    expect(live).toMatchObject({ materialized: true, portfolioId: named });
     const conversationId = events.find((e) => e.event === "conversation")!.data.id as string;
 
-    const added = await app.inject({
+    const reassign = await app.inject({
       method: "POST",
-      url: `/portfolios/${chosen}/transactions`,
-      headers: auth(carol),
-      payload: {
-        type: "buy",
-        instrumentId: knownInstrumentId,
-        quantity: "3",
-        price: "101.25",
-        currency: "EUR",
-        executedAt: "2026-03-04T00:00:00.000Z",
-      },
+      url: `/imports/${live.importId}/reassign`,
+      headers: auth(token),
+      payload: { targetPortfolioId: chosen },
     });
-    expect(added.statusCode).toBe(201);
-    const resolved = await app.inject({
-      method: "POST",
-      url: `/imports/${live.importId}/resolve-manual`,
-      headers: auth(carol),
-      payload: { transactionId: added.json().id },
-    });
-    expect(resolved.statusCode).toBe(200);
+    expect(reassign.statusCode).toBe(200);
+    expect(reassign.json().moved).toBe(1);
 
-    const replayed = (await replay(carol, conversationId)).json();
+    const replayed = (await replay(token, conversationId)).json();
     assistantConversationResponseSchema.parse(replayed);
     expect(replayed.messages[1].drafts).toEqual([
-      { ...live, status: "confirmed", portfolioId: chosen },
+      {
+        ...live,
+        portfolioId: chosen,
+        reviewPath: `/transactions?scope=p:${chosen}&status=draft`,
+      },
+    ]);
+  });
+
+  it("reports the new depot on replay after reassigning an unmaterialized ai import", async () => {
+    const { token, chosen } = await chooser("card-eve");
+    const one = proposal({
+      transactions: [
+        {
+          action: "buy",
+          isin: "DE000CARD0001",
+          quantity: "3",
+          price: "101.25",
+          currency: "EUR",
+          executedAt: "2026-03-04",
+        },
+      ],
+    });
+    turns = [toolTurn("propose_transactions", one), endTurn("Draft waiting for review.")];
+    const events = parseSse((await chat(token, ask("Record this trade"))).body);
+    const live = toolResults(events)[0]!.data.draft;
+    expect(live).toMatchObject({ materialized: false, portfolioId: null });
+    const conversationId = events.find((e) => e.event === "conversation")!.data.id as string;
+
+    const reassign = await app.inject({
+      method: "POST",
+      url: `/imports/${live.importId}/reassign`,
+      headers: auth(token),
+      payload: { targetPortfolioId: chosen },
+    });
+    expect(reassign.statusCode).toBe(200);
+    expect(reassign.json()).toMatchObject({ moved: 0, skippedConflicts: 0, skippedLoans: 0 });
+
+    const replayed = (await replay(token, conversationId)).json();
+    assistantConversationResponseSchema.parse(replayed);
+    expect(replayed.messages[1].drafts).toEqual([
+      {
+        ...live,
+        portfolioId: chosen,
+        reviewPath: `/transactions/import/${live.importId}`,
+      },
     ]);
   });
 

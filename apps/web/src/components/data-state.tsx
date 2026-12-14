@@ -10,7 +10,9 @@ export type DataStateStatus = "empty" | "unauthorized" | "rate_limited" | "unava
 
 type EmptyCopy = { title: string; description: string; action?: React.ReactNode };
 
-export type DataStateProps = { retryAfter?: number | null } & (
+export type DataStateProps = {
+  retryAfter?: number | null;
+} & (
   | {
       status: "empty";
       /** Icon for the empty state; failure states use their own. */
@@ -47,6 +49,7 @@ export function DataState(props: DataStateProps) {
     return (
       <EmptyState
         icon={icon}
+        headingLevel={2}
         title={empty.title}
         description={empty.description}
         action={empty.action}
@@ -58,6 +61,7 @@ export function DataState(props: DataStateProps) {
     return (
       <EmptyState
         icon={LockKeyhole}
+        headingLevel={2}
         title={t("unauthorizedTitle")}
         description={t("unauthorizedBody")}
         action={
@@ -76,6 +80,7 @@ export function DataState(props: DataStateProps) {
     return (
       <EmptyState
         icon={Clock}
+        headingLevel={2}
         title={t("rateLimitedTitle")}
         description={
           retryAfter ? t("rateLimitedBody", { seconds: retryAfter }) : t("rateLimitedBodyNoTime")
@@ -88,6 +93,7 @@ export function DataState(props: DataStateProps) {
   return (
     <EmptyState
       icon={ServerCrash}
+      headingLevel={2}
       title={t("unavailableTitle")}
       description={t("unavailableBody")}
       action={

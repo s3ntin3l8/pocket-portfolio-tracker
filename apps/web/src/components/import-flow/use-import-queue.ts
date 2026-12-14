@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { classifyImportError, type ImportSkipReason } from "@/lib/import-errors";
+import { announceImportChanged } from "@/lib/import-events";
 import { IMPORT_CONCURRENCY } from "@/lib/promise-pool";
 import {
   type ImportClient,
@@ -193,7 +194,10 @@ export function useImportQueue({
     discarded.current.set(
       importId,
       request.then(
-        () => true,
+        () => {
+          announceImportChanged(importId);
+          return true;
+        },
         () => {
           // Not discarded after all: the import still exists and may be held again.
           discarded.current.delete(importId);

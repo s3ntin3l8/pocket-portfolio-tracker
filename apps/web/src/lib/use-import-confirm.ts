@@ -11,6 +11,7 @@ import {
 } from "@portfolio/api-client";
 import { stripUid, type ImportDraft, type ReviewDraft } from "@/components/import-flow/types";
 import { useApiClient } from "@/lib/api";
+import { announceImportChanged } from "@/lib/import-events";
 
 // ---------------------------------------------------------------------------
 // useImportConfirm — shared single-import confirm / enrich state machine
@@ -244,6 +245,7 @@ export function useImportConfirm({
         acknowledgeDup,
         resolutions,
       );
+      announceImportChanged(importId);
       setDuplicateConflict(null);
       setAccountMismatch(null);
       pendingResolutions.current = [];

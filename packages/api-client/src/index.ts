@@ -1410,6 +1410,8 @@ export interface Transaction {
   /** True when the list was converted to a display currency but this row's currency
    *  had no FX rate — no `displayRate` is attached and it stays native (audit B2). */
   fxMissing?: boolean;
+  /** True on rows the assistant proposed; absent otherwise. Set by the transaction lists. */
+  viaAssistant?: true;
   id: string;
   portfolioId: string;
   instrumentId: string | null;

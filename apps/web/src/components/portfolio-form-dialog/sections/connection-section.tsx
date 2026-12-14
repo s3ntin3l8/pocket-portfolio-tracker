@@ -79,6 +79,7 @@ export function TrConnectionSection({
   client,
   onRefresh,
   onFetchTrigger,
+  wide,
 }: {
   trConnection: TrConnection | null | false;
   effectivePortfolio: Pick<Portfolio, "id">;
@@ -88,6 +89,8 @@ export function TrConnectionSection({
   client: TrConnectClient;
   onRefresh: () => void;
   onFetchTrigger: () => void;
+  /** The depot page's card: use its full width on desktop (the form dialog stays narrow). */
+  wide?: boolean;
 }) {
   const t = useTranslations("PortfolioForm");
   const ttr = useTranslations("TradeRepublic");
@@ -124,6 +127,7 @@ export function TrConnectionSection({
             cashCounted={cashCounted}
             initial={trInitForFlow!}
             compact
+            wide={wide}
             onChanged={() => {
               onRefresh();
               onFetchTrigger();

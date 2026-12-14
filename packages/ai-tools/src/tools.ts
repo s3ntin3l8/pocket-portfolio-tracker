@@ -994,8 +994,8 @@ export function createTools(client: ApiClient, opts: CreateToolsOptions = {}): A
     title: "Explain import duplicate flags",
     description:
       "For a draft import (id from the review link), list which drafts were flagged as likely duplicates " +
-      "of already-booked transactions in the import's target portfolio, with the matching transaction's " +
-      "source and date, and explain the flag. kind 'enrichment' = same trade from a different source and " +
+      "of already-booked transactions against the depot named when the draft was proposed, with the matching " +
+      "transaction's source and date, and explain the flag. kind 'enrichment' = same trade from a different source and " +
       "this import adds a document or tax detail, so confirming enriches the existing transaction. kind " +
       "'duplicate' = same source or nothing new, so it is held back from 'Confirm all'. If the import " +
       "has no target portfolio yet, nothing was checked: the user picks one in the review screen. Nothing " +
@@ -1039,31 +1039,38 @@ export function createTools(client: ApiClient, opts: CreateToolsOptions = {}): A
     },
   });
 
+  /** Where the proposal stands, in words the model can repeat. */
+  const proposalNote = (res: Awaited<ReturnType<typeof client.proposeTransactions>>) => {
+    const where = res.materialized ? "in Activity" : "on the review page";
+    if (res.alreadyExists) return `This exact proposal was already waiting ${where}, not booked.`;
+    if (res.alreadyConfirmed) return "This exact proposal was already confirmed earlier.";
+    if (res.alreadyDiscarded)
+      return "This exact proposal was discarded earlier; nothing new was created.";
+    return `Draft created. It waits ${where} and is not booked until the user confirms it.`;
+  };
+
   if (opts.write) {
     add({
       name: "propose_transactions",
       title: "Propose transactions (draft)",
       readOnly: false,
       description:
-        "Create a DRAFT import from transactions you extracted from text the user gave you (e.g. a pasted " +
-        "broker email or contract note). Nothing is booked: the user must open the review link and confirm " +
-        "it, and Pocket flags likely duplicates of transactions already recorded. " +
+        "Create DRAFT transactions from text the user gave you (e.g. a pasted broker email or contract " +
+        "note). Nothing is booked until the user confirms. With a known depot the drafts wait in Activity " +
+        "(materialized: true); with no depot, or a likely duplicate of a transaction already recorded, " +
+        "they wait on the import's review page (materialized: false). " +
         "Only include trades you can read in the text — never guess a price, quantity or date; ask the user " +
         "instead. Dates are ISO 8601, amounts are decimal strings (dot as separator), currency is an ISO " +
         "code. Give each security a ticker, isin, wkn or name. Pass portfolioId (from list_portfolios) when " +
         `the user said which depot; at most ${MAX_PROPOSED_TRANSACTIONS} transactions per call. ` +
-        "Afterwards tell the user the draft is waiting for their confirmation and give them the review link " +
-        "(reviewUrl if present, else reviewPath) as a Markdown link.",
+        "Afterwards tell the user the drafts are not booked, say where they wait (Activity when materialized, " +
+        "else the review page) and link it (reviewUrl if present, else reviewPath) as a Markdown link.",
       inputSchema: proposeTransactionsBodySchema,
       handler: async (input) => {
         const res = await client.proposeTransactions(input);
         return {
           ...res,
-          note: res.alreadyExists
-            ? "This exact proposal was already waiting for review."
-            : res.alreadyConfirmed
-              ? "This exact proposal was already confirmed earlier."
-              : "Draft created. The user still has to review and confirm it.",
+          note: proposalNote(res),
         };
       },
     });

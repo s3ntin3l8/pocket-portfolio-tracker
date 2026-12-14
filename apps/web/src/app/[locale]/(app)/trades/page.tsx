@@ -110,6 +110,7 @@ export default async function TradesPage({
   if (!log || log.trades.length === 0) {
     return frame(
       <EmptyState
+        headingLevel={2}
         icon={ScrollText}
         title={result.status === "empty" ? te("noPortfolioTitle") : t("emptyTitle")}
         description={result.status === "empty" ? te("noPortfolioBody") : t("emptyBody")}

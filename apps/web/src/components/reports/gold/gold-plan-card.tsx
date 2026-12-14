@@ -6,6 +6,7 @@ import { BentoBox } from "@/components/holdings/bento-box";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ReportDetailLink } from "@/components/reports/frame/report-detail";
+import { marketLabel } from "@/lib/market-label";
 import { maskContract } from "@/lib/reports/gold";
 import { cn, formatMoney, formatQuantity } from "@/lib/utils";
 
@@ -27,10 +28,12 @@ export function usePlanTitle() {
 /** Dealer · contract (masked) · start date: the line under a plan's title. */
 export function usePlanSubline() {
   const t = useTranslations("GoldReport");
+  const tMarket = useTranslations("Market");
   return (plan: GoldPlan, locale: string, withStart = true) => {
     const contract = maskContract(plan.contractNo);
+    const provider = plan.provider ? marketLabel(tMarket, plan.provider) : null;
     return [
-      plan.provider,
+      provider,
       contract ? t("contract", { no: contract }) : null,
       withStart ? t("started", { date: formatPlanDate(plan.startDate, locale) }) : null,
     ]

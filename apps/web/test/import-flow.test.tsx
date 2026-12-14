@@ -1,8 +1,13 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { ImportFlow } from "../src/components/import-flow";
-import type { ImportClient, ImportDraft, ImportTask } from "../src/components/import-flow/types";
+import type {
+  ImportClient,
+  ImportDraft,
+  ImportTargetPortfolio,
+  ImportTask,
+} from "../src/components/import-flow/types";
 import messages from "../messages/en.json";
 
 // Spy on the router so the Phase-2 (auto-materialized) path's refresh is satisfied.
@@ -65,27 +70,30 @@ function makeClient(overrides: Partial<ImportClient> = {}): ImportClient {
 
 function renderFlow(
   client: ImportClient,
-  portfolios: {
-    id: string;
-    name: string;
-    brokerage: string | null;
-    accountHolder: string | null;
-  }[] = [{ id: "p1", name: "Main", brokerage: null, accountHolder: null }],
+  portfolios: ImportTargetPortfolio[] = [
+    { id: "p1", name: "Main", brokerage: null, accountHolder: null },
+  ],
 ) {
   const onSubmit = vi.fn<(task: ImportTask) => void>();
   const onClose = vi.fn();
-  const result = render(
+  const view = (choices: ImportTargetPortfolio[]) => (
     <NextIntlClientProvider locale="en" messages={messages}>
       <ImportFlow
         client={client}
-        portfolios={portfolios}
-        defaultPortfolioId={portfolios[0].id}
+        portfolios={choices}
+        defaultPortfolioId={choices[0].id}
         onSubmit={onSubmit}
         onClose={onClose}
       />
-    </NextIntlClientProvider>,
+    </NextIntlClientProvider>
   );
-  return { ...result, onSubmit, onClose };
+  const result = render(view(portfolios));
+  return {
+    ...result,
+    onSubmit,
+    onClose,
+    refreshPortfolios: (choices: ImportTargetPortfolio[]) => result.rerender(view(choices)),
+  };
 }
 
 function pngFile() {
@@ -233,7 +241,7 @@ describe("ImportFlow", () => {
     );
   });
 
-  it("pre-selects the suggested portfolio and targets it in the task", async () => {
+  it.each([true, false])("preserves the server's match (depot listed: %s)", async (listed) => {
     const client = makeClient({
       importCsv: vi.fn(async () => ({
         importId: "imp-s",
@@ -244,16 +252,26 @@ describe("ImportFlow", () => {
         suggestedPortfolioId: "p2",
       })),
     });
-    const { container, onSubmit } = renderFlow(client, [
+    const portfolios = [
       { id: "p1", name: "Main", brokerage: null, accountHolder: null },
       { id: "p2", name: "DKB", brokerage: null, accountHolder: null },
-    ]);
+    ];
+    const { container, onSubmit } = renderFlow(
+      client,
+      listed ? portfolios : portfolios.slice(0, 1),
+    );
 
     fireEvent.change(fileInput(container), { target: { files: [csvFile("dkb.csv")] } });
 
     await waitFor(() => expect(confirmBtn()).toBeInTheDocument());
     // The "pre-selected from the account number" note is shown.
     expect(screen.getByText(messages.Import.confirmPortfolio.matched)).toBeInTheDocument();
+    const pickerName = listed
+      ? messages.Import.targetPortfolio
+      : `${messages.Import.targetPortfolio}: ${messages.Import.confirmPortfolio.unknownDepot}`;
+    expect(screen.getByRole("button", { name: pickerName })).toHaveTextContent(
+      listed ? "DKB" : messages.Import.confirmPortfolio.unknownDepot,
+    );
 
     fireEvent.click(confirmBtn());
     await waitFor(() =>
@@ -261,6 +279,58 @@ describe("ImportFlow", () => {
         expect.objectContaining({ units: [{ importId: "imp-s", portfolioId: "p2" }] }),
       ),
     );
+  });
+
+  it("asks the user to confirm again if preflight was for a deleted target", async () => {
+    let finishPreflight!: () => void;
+    const preflight = new Promise<void>((resolve) => {
+      finishPreflight = resolve;
+    });
+    const checkAccounts = vi
+      .fn(async () => ({ mismatches: [] }))
+      .mockImplementationOnce(async () => {
+        await preflight;
+        return { mismatches: [] };
+      });
+    const client = makeClient({
+      importCsv: vi.fn(async () => ({
+        importId: "imp-deleted",
+        drafts: [DRAFT],
+        errors: [],
+        matchedPortfolioId: "p2",
+        suggestedPortfolioId: "p2",
+      })),
+      checkAccounts,
+    });
+    const main = { id: "p1", name: "Main", brokerage: null, accountHolder: null };
+    const { container, onSubmit, onClose, refreshPortfolios } = renderFlow(client, [
+      main,
+      { ...main, id: "p2", name: "DKB" },
+    ]);
+    fireEvent.change(fileInput(container), { target: { files: [csvFile("dkb.csv")] } });
+    await waitFor(() => expect(confirmBtn()).toBeEnabled());
+
+    const confirm = confirmBtn();
+    fireEvent.click(confirm);
+    expect(client.checkAccounts).toHaveBeenLastCalledWith([
+      { importId: "imp-deleted", portfolioId: "p2" },
+    ]);
+    expect(confirm).toBeDisabled();
+    refreshPortfolios([main, { ...main, id: "p3", name: "Other" }]);
+    expect(screen.getByRole("button", { name: messages.Import.targetPortfolio })).toHaveTextContent(
+      main.name,
+    );
+    expect(screen.queryByText(messages.Import.confirmPortfolio.matched)).not.toBeInTheDocument();
+
+    await act(async () => finishPreflight());
+    expect(screen.getByRole("alert")).toHaveTextContent(messages.Import.errors.targetChanged);
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.click(confirmBtn());
+    const units = [{ importId: "imp-deleted", portfolioId: "p1" }];
+    expect(client.checkAccounts).toHaveBeenLastCalledWith(units);
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ units })));
   });
 
   it("targets a portfolio chosen on the confirm step", async () => {

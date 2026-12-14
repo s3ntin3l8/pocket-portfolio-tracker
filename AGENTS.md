@@ -382,9 +382,14 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   genuine same-day repeats aren't suppressed). Raw screenshots are deleted after a
   confirmed parse (parsed JSON is kept).
   AI-assisted entry (`propose_transactions` → `POST /imports/propose`) follows the same rule:
-  it only ever creates a draft import (parser `ai`, booked as `source="manual"` — never a
-  document, so it can be flagged a duplicate of another source but never enrich it). Write
-  tools are offered only to write-scoped credentials (`createTools(client, { write })`).
+  it only ever creates drafts (parser `ai`, booked as `source="manual"` — never a
+  document, so it can be flagged a duplicate of another source but never enrich it). With a
+  known depot (the body's, else the only one) and no duplicate to decide, the drafts are also
+  written as `status: "draft"` transactions (`services/materialize-import.ts`, shared with
+  `POST /imports/:id/materialize`); the import is then `confirmed`, so whether the proposal
+  still waits is read from its rows (`services/import-rows.ts`), never the import record.
+  Otherwise it stays an import draft. A repeat proposal never writes. Write tools are offered
+  only to write-scoped credentials (`createTools(client, { write })`).
 - **Tests** live in each workspace's `test/`. The API uses an embedded **PGlite**
   Postgres (`pglite://` URLs) so tests need no external DB; `app.inject()` for routes.
 - **Analysis integrity** (`docs/integrity.md`): hand-derived golden ledgers (`services/api/test/integrity/`,

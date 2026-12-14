@@ -36,7 +36,7 @@ import {
   type QueueFileKind,
   type QueueRow,
 } from "./use-import-queue";
-import type { ImportClient, ImportTask } from "./types";
+import type { ImportClient, ImportResult, ImportTask } from "./types";
 
 const ACCEPT_ALL = ".csv,text/csv,image/*,application/pdf";
 const ACCEPT_FILES = ".csv,text/csv,application/pdf";
@@ -94,9 +94,12 @@ export function ImportWorkspace({
   const router = useRouter();
   const footerEl = useSheetFooter();
 
-  const [target, setTarget] = useState(
-    () => portfolios.find((p) => p.id === defaultPortfolioId)?.id ?? portfolios[0]?.id ?? "",
-  );
+  const [selectedDepot, setTarget] = useState<string | null>(null);
+  const target =
+    portfolios.find((p) => p.id === selectedDepot)?.id ??
+    portfolios.find((p) => p.id === defaultPortfolioId)?.id ??
+    portfolios[0]?.id ??
+    "";
   const targetRef = useRef(target);
   useEffect(() => {
     targetRef.current = target;
@@ -205,7 +208,8 @@ export function ImportWorkspace({
     router.push(href);
   }
 
-  const depotFor = (row: QueueRow) => row.result?.matchedPortfolioId ?? target;
+  const depotFor = (result: ImportResult) =>
+    byId.get(result.matchedPortfolioId ?? "")?.id ?? target;
 
   function review() {
     const rows = queue.reviewRows;
@@ -213,13 +217,13 @@ export function ImportWorkspace({
     // The review page shows one import's drafts; a batch, or gold contracts (which it does not
     // show), stay in the inline review that handles them.
     if (only && (only.result!.contracts ?? []).length === 0) {
-      const pid = depotFor(only);
+      const pid = depotFor(only.result!);
       leave(
         `/transactions/import/${only.result!.importId}${pid ? `?portfolio=${encodeURIComponent(pid)}` : ""}`,
       );
       return;
     }
-    flow.loadOutcomes(queue.outcomes(), (r) => r.matchedPortfolioId ?? targetRef.current);
+    flow.loadOutcomes(queue.outcomes(), (result) => result.matchedPortfolioId ?? target);
   }
 
   const line = [

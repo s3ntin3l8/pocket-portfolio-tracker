@@ -137,8 +137,13 @@ describe("useCorporateActionForm", () => {
       expect(result.current.results).toEqual([]);
     });
 
-    it("selectDiscovered auto-selects a local match by ISIN, else shows an info notice", async () => {
-      const found = { symbol: "ZZZ", isin: "DE000", name: "Z" } as InstrumentSearchResult;
+    it("selectDiscovered auto-selects a local match by ISIN and market, else shows an info notice", async () => {
+      const found = {
+        symbol: "ZZZ",
+        market: "XETRA",
+        isin: "DE000",
+        name: "Z",
+      } as InstrumentSearchResult;
       const search = vi.fn(async () => [A]);
       const { result } = setup({
         client: makeClient({ searchInstruments: search }),
@@ -155,6 +160,28 @@ describe("useCorporateActionForm", () => {
       expect(result.current.selected).toBeNull();
       expect(result.current.query).toBe("ZZZ");
       expect(result.current.info).toContain("ZZZ");
+    });
+
+    it("selectDiscovered does not resolve a Milan row to a saved Xetra listing", async () => {
+      const milan = {
+        symbol: "AAA",
+        market: "MIL",
+        isin: "DE000",
+        name: "A (Milan)",
+      } as InstrumentSearchResult;
+      const { result } = setup({
+        client: makeClient({ searchInstruments: vi.fn(async () => [A]) }),
+        isAdmin: true,
+      });
+      await act(() => result.current.selectDiscovered(milan));
+      expect(result.current.selected).toBeNull();
+      expect(result.current.query).toBe("AAA");
+      expect(result.current.results).toEqual([A]);
+      expect(result.current.info).toContain("AAA");
+
+      act(() => result.current.selectResult(A));
+      expect(result.current.selected).toBe(A);
+      expect(result.current.info).toBeNull();
     });
 
     it("selectDiscovered swallows lookup errors", async () => {

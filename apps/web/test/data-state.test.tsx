@@ -41,7 +41,21 @@ describe("DataState", () => {
       empty: { title: "Nothing here", description: "Add something" },
     });
     expect(screen.getByText("Nothing here")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Nothing here" })).toBeInTheDocument();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("renders h2 across failure states", () => {
+    const { unmount } = renderState({ status: "unavailable" });
+    expect(
+      screen.getByRole("heading", { level: 2, name: messages.Empty.unavailableTitle }),
+    ).toBeInTheDocument();
+    unmount();
+
+    renderState({ status: "unauthorized" });
+    expect(
+      screen.getByRole("heading", { level: 2, name: messages.DataState.unauthorizedTitle }),
+    ).toBeInTheDocument();
   });
 
   it("requires an icon and copy only for the empty status", () => {

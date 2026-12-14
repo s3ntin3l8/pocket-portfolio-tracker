@@ -246,6 +246,8 @@ const transactionRowBase = {
   displayRate: decimalOut.optional(),
   displayCurrency: z.string().optional(),
   fxMissing: z.boolean().optional(),
+  /** Present on rows the assistant proposed (their import has parser `ai`). */
+  viaAssistant: z.literal(true).optional(),
 };
 
 /** A row of `GET /portfolios/:id/transactions`. */

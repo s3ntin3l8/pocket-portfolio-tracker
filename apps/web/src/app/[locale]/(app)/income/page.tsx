@@ -53,7 +53,12 @@ export default async function IncomePage({ params }: { params: Promise<{ locale:
   if (!hasIncome) {
     return (
       <ReportFrame title={t("title")} subtitle={t("subtitle")}>
-        <EmptyState icon={Coins} title={t("emptyTitle")} description={t("emptyBody")} />
+        <EmptyState
+          headingLevel={2}
+          icon={Coins}
+          title={t("emptyTitle")}
+          description={t("emptyBody")}
+        />
       </ReportFrame>
     );
   }

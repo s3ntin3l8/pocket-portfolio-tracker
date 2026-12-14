@@ -20,6 +20,7 @@ import type {
 import type { AccountMismatch } from "@portfolio/api-client";
 
 export interface ReviewStepProps {
+  error?: string | null;
   accountMismatch: AccountMismatch | null;
   mismatchImportId: string;
   submitting: boolean;
@@ -47,6 +48,7 @@ export interface ReviewStepProps {
 }
 
 export function ReviewStep({
+  error,
   accountMismatch,
   mismatchImportId,
   submitting,
@@ -76,6 +78,11 @@ export function ReviewStep({
 
   return (
     <div className="space-y-6">
+      {error && (
+        <p role="alert" className="text-sm text-foreground">
+          {error}
+        </p>
+      )}
       {accountMismatch && (
         <div
           role="alert"
@@ -183,19 +190,24 @@ export function ReviewStep({
               const count = drafts.filter((d) => d.importId === iid).length;
               const matched = matchedImports.has(iid);
               const issues = issueMap.get(iid) ?? [];
+              const target = portfolioByImport.get(iid) ?? portfolios[0]?.id ?? "";
+              const showPicker =
+                portfolios.length > 1 ||
+                (target !== "" && !portfolios.some((p) => p.id === target));
               return (
                 <div className="space-y-3 rounded-lg border border-border bg-card/40 p-4">
                   <p className="text-sm text-muted-foreground">
                     {t("confirmPortfolio.summary", { count })}
                   </p>
-                  {portfolios.length > 1 && (
+                  {showPicker && (
                     <div className="space-y-1.5">
                       <Label>{t("targetPortfolio")}</Label>
                       <PortfolioPicker
                         portfolios={portfolios}
-                        value={portfolioByImport.get(iid) ?? portfolios[0]?.id ?? ""}
+                        value={target}
                         onChange={(pid) => onPortfolioChange(iid, pid)}
                         ariaLabel={t("targetPortfolio")}
+                        missingSelectionLabel={t("confirmPortfolio.unknownDepot")}
                         triggerClassName="w-full"
                       />
                     </div>
@@ -203,7 +215,7 @@ export function ReviewStep({
                   <p className="text-xs text-muted-foreground">
                     {matched
                       ? t("confirmPortfolio.matched")
-                      : portfolios.length === 1
+                      : !showPicker && portfolios.length === 1
                         ? t("confirmPortfolio.onlyPortfolio")
                         : t("confirmPortfolio.choose")}
                   </p>

@@ -294,19 +294,26 @@ describe("POST /mcp", () => {
         },
       ],
     };
+    const depots = await app.inject({ method: "GET", url: "/portfolios", headers: auth(owner) });
+    const draftsUrl = `/portfolios/${depots.json()[0].id}/transactions?status=draft&page=1`;
+    const listDrafts = () => app.inject({ method: "GET", url: draftsUrl, headers: auth(owner) });
+    // Primes the list cache, so the write has to drop the answer it holds.
+    expect((await listDrafts()).statusCode).toBe(200);
     const made = await callTool(writePat, "propose_transactions", args);
     expect(made.isError).toBe(false);
     expect(made.data).toMatchObject({ draftCount: 1, alreadyConfirmed: false });
-    expect(made.data.reviewPath).toBe(`/transactions/import/${made.data.importId}`);
-    expect(String(made.data.note)).toMatch(/still has to review and confirm/);
-
-    // Nothing was booked: still a draft import the user has to confirm.
-    const imp = await app.inject({
-      method: "GET",
-      url: `/imports/${made.data.importId}`,
-      headers: auth(owner),
-    });
-    expect(imp.json().status).toBe("draft");
+    // The owner's one depot is known: the draft waits in its ledger, not booked.
+    expect(made.data).toMatchObject({ materialized: true });
+    expect(made.data.reviewPath).toBe(
+      `/transactions?scope=p:${made.data.portfolioId}&status=draft`,
+    );
+    expect(String(made.data.note)).toMatch(/waits in Activity.*not booked/);
+    // /mcp is a read-scoped route, yet the write through it must not leave a stale list.
+    expect(made.data.transactionIds).toHaveLength(1);
+    const listed = await listDrafts();
+    expect(listed.json().rows.map((r: { id: string }) => r.id)).toEqual(
+      expect.arrayContaining(made.data.transactionIds),
+    );
 
     // A read-only token is not even offered the tool; calling it by name is refused.
     const refused = await rpc(ownerPat, "tools/call", {

@@ -53,12 +53,12 @@
     "pino": "^10.4.0",
     "pino-roll": "^4.0.0",
     "postgres": "^4.2.0",
-    "unpdf": "^2.2.3",
+    "unpdf": "^3.0.0",
     "web-push": "^4.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.6.1",
+    "@electric-sql/pglite": "^0.6.3",
     "@types/node": "^26.6.11",
     "@types/web-push": "^3.6.4",
     "@vitest/coverage-v8": "^5.1.2",

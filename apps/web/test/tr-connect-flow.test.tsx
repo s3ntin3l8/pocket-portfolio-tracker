@@ -261,17 +261,93 @@ describe("TrConnectFlow", () => {
     expect(await screen.findByText(messages.TradeRepublic.reprocess.done)).toBeTruthy();
   });
 
-  it("shows the reconnect hint when the session expired", () => {
-    renderFlow(makeClient(), {
-      status: "expired",
-      portfolioId: "p1",
-      lastSyncAt: null,
-      lastError: "session expired",
-      lastReconciliation: null,
-      syncing: false,
+  const EXPIRED: TrConnection = {
+    ...DISCONNECTED,
+    status: "expired",
+    portfolioId: "p1",
+    lastError: "Trade Republic session expired",
+  };
+  const disclosure = () =>
+    screen.getByRole("button", { name: messages.TradeRepublic.useOtherCredentials });
+  const connectButton = () => screen.queryByRole("button", { name: /^Connect$/ });
+
+  it("shows only the renew action and a closed disclosure when the login expired", () => {
+    renderFlow(makeClient(), EXPIRED);
+    expect(screen.getByRole("button", { name: /Renew login/ })).toBeTruthy();
+    expect(screen.getAllByText(/expired/i)).toHaveLength(1);
+    expect(disclosure().getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByLabelText("Phone number")).toBeNull();
+    expect(screen.queryByLabelText("PIN")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Advanced" })).toBeNull();
+    expect(connectButton()).toBeNull();
+  });
+
+  it("opens the credentials form from the disclosure and closes it again", () => {
+    renderFlow(makeClient(), EXPIRED);
+    fireEvent.click(disclosure());
+    expect(disclosure().getAttribute("aria-expanded")).toBe("true");
+    const form = document.getElementById(disclosure().getAttribute("aria-controls")!);
+    expect(form).toContainElement(screen.getByLabelText("Phone number"));
+    expect(screen.getByLabelText("PIN")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Advanced" })).toBeTruthy();
+    expect(connectButton()).toBeTruthy();
+
+    fireEvent.click(disclosure());
+    expect(screen.queryByLabelText("Phone number")).toBeNull();
+  });
+
+  it("shows the form directly for a never-connected depot, with no renew or disclosure", () => {
+    renderFlow(makeClient());
+    expect(screen.getByLabelText("Phone number")).toBeTruthy();
+    expect(screen.getByLabelText("PIN")).toBeTruthy();
+    expect(connectButton()).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Renew login/ })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: messages.TradeRepublic.useOtherCredentials }),
+    ).toBeNull();
+  });
+
+  describe("wide (the depot page card)", () => {
+    function renderWide(initial: TrConnection) {
+      const { container } = render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <TrConnectFlow
+            client={makeClient()}
+            portfolioId="p1"
+            cashCounted={false}
+            initial={initial}
+            wide
+          />
+        </NextIntlClientProvider>,
+      );
+      return container.firstElementChild as HTMLElement;
+    }
+
+    it("puts the renew explanation beside its action at desk", () => {
+      const root = renderWide(EXPIRED);
+      expect(root).toHaveClass("desk:max-w-none");
+      expect(root.firstElementChild).toHaveClass("desk:grid", "desk:grid-cols-2");
+      fireEvent.click(disclosure());
+      expect(screen.getByLabelText("PIN").closest("form")).not.toHaveClass("desk:max-w-2xl");
     });
-    expect(screen.getByText(/Your session expired/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Connect/ })).toBeTruthy();
+
+    it("caps the form of a never-connected depot, with no two-column wrapper", () => {
+      const root = renderWide(DISCONNECTED);
+      expect(root).toHaveClass("desk:max-w-none");
+      expect(root.firstElementChild).not.toHaveClass("desk:grid");
+      expect(screen.getByLabelText("PIN").closest("form")).toHaveClass("desk:max-w-2xl");
+    });
+
+    it("keeps the connected body at a readable width", () => {
+      const root = renderWide(CONNECTED);
+      expect(root.firstElementChild).toHaveClass("desk:max-w-2xl");
+    });
+
+    it("leaves the narrow layout alone without the prop", () => {
+      renderFlow(makeClient(), EXPIRED);
+      const renewButton = screen.getByRole("button", { name: /Renew login/ });
+      expect(renewButton.closest(".max-w-md")).not.toHaveClass("desk:max-w-none");
+    });
   });
 
   it("renews an expired login in one tap with no credentials typed", async () => {
@@ -315,6 +391,8 @@ describe("TrConnectFlow", () => {
 
     expect(await screen.findByText(/paste an aws-waf-token/)).toBeTruthy();
     expect(screen.getByLabelText(/aws-waf-token/)).toBeTruthy();
+    expect(disclosure().getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByLabelText("Phone number")).toBeTruthy();
     expect(client.connectTr).not.toHaveBeenCalled();
   });
 
@@ -373,8 +451,8 @@ describe("TrConnectFlow", () => {
     expect(client.cancelTrPairing).not.toHaveBeenCalled();
   });
 
-  it("offers no renew for a never-connected or healthy connection", () => {
-    renderFlow(makeClient());
+  it("offers no renew for a healthy connection", () => {
+    renderFlow(makeClient(), CONNECTED);
     expect(screen.queryByRole("button", { name: /Renew login/ })).toBeNull();
   });
 
@@ -389,6 +467,7 @@ describe("TrConnectFlow", () => {
     });
     expect(screen.getByText("pytr failed (see server logs)")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Renew login/ })).toBeTruthy();
+    expect(screen.queryByLabelText("Phone number")).toBeNull();
   });
 
   it("surfaces an error when connect fails", async () => {

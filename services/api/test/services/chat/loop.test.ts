@@ -383,6 +383,7 @@ describe("resultDetail (client-only detail on tool_result)", () => {
     portfolioId: null,
     draftCount: 1,
     likelyDuplicates: 0,
+    materialized: false,
     reviewPath: "/transactions/import/00000000-0000-4000-8000-000000000001",
     items: [],
   };

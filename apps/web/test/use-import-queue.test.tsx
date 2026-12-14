@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { ApiError } from "@portfolio/api-client";
+import { onImportChanged } from "@/lib/import-events";
 import {
   attentionCount,
   costBasisCount,
@@ -467,5 +468,34 @@ describe("useImportQueue", () => {
     unmount();
     await act(async () => calls[0]!.resolve(ok("i0")));
     expect(calls).toHaveLength(IMPORT_CONCURRENCY);
+  });
+
+  it("announces import changes when a queued discard succeeds, and not when it fails", async () => {
+    const changed = vi.fn();
+    const unsub = onImportChanged(changed);
+    try {
+      const { client, calls } = deferredClient();
+      const { result, discardImport } = setup(client);
+      discardImport.mockRejectedValueOnce(new Error("fail")).mockResolvedValueOnce(undefined);
+
+      act(() => result.current.addFiles([png("a.png"), png("b.png")]));
+      await waitFor(() => expect(calls).toHaveLength(2));
+      await act(async () => {
+        calls[0]!.resolve(ok("imp-fail"));
+        calls[1]!.resolve(ok("imp-ok"));
+      });
+
+      await act(async () => {
+        result.current.remove(result.current.rows[0]!.id);
+      });
+      expect(changed).not.toHaveBeenCalled();
+
+      await act(async () => {
+        result.current.remove(result.current.rows[0]!.id);
+      });
+      await waitFor(() => expect(changed).toHaveBeenCalledWith("imp-ok"));
+    } finally {
+      unsub();
+    }
   });
 });

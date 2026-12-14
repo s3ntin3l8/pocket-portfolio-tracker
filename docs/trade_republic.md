@@ -100,8 +100,12 @@ so the user only confirms in the Trade Republic app (an authenticator-app accoun
 its 6-digit code). It completes through `POST /tr/connection/verify` like a first pairing, after
 which the banner triggers a sync. Renew answers `409 not_connected` with nothing to renew,
 `409 already_connected` for a working connection (its session is only replaced by a login that
-succeeds) and `409 sync_in_progress` while a sync runs. The full form stays available for
-different credentials.
+succeeds) and `409 sync_in_progress` while a sync runs.
+
+The connection card (depot page and the other places that show it) offers only **Renew login**
+for an `expired` or `error` connection. The phone and PIN form is behind **Use different
+credentials**, closed by default; it opens by itself when a renew fails with
+`tr_pairing_failed`, so a WAF token can be pasted under **Advanced**.
 
 Backing out of a renew (`POST /tr/connection/cancel`) only stops the login and keeps the saved
 credentials, unlike Disconnect. A renew that is simply abandoned leaves `awaiting_2fa` with no

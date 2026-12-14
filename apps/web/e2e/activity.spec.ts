@@ -3,10 +3,11 @@ import { openAddMenu } from "./add-menu";
 
 /**
  * Activity and Add transaction in the redesign (#1323), in a real browser: nothing wraps or
- * clips and every control is 44px tall at 360, 390, 768, 1200, 1440 and 1920px in English and
- * Indonesian; the ledger table fits its box from 1200px (also in selection mode); a 390 × 844
- * phone shows at least two transactions on its first screen; the add menu (a sheet on phones)
- * and the By hand overlay fit every width. jsdom cannot measure any of this.
+ * clips (bar a long symbol in a phone row, which truncates) and every control is 44px tall at
+ * 360, 390, 768, 1200, 1440 and 1920px in English and Indonesian; the ledger table fits its box
+ * from 1200px (also in selection mode); a 390 × 844 phone shows at least two transactions on its
+ * first screen; the add menu (a sheet on phones) and the By hand overlay fit every width. jsdom
+ * cannot measure any of this.
  */
 
 const WIDTHS = [360, 390, 768, 1200, 1440, 1920];
@@ -64,15 +65,21 @@ async function layoutProblems(page: Page, rootSelector: string): Promise<string[
         if (th.getBoundingClientRect().height > 46) problems.push(`${name(th)} heading wraps`);
       }
     }
-    // Phone rows: the symbol and the amount always show whole (only labels truncate).
+    // Phone rows: the amount and a ticker-length symbol show whole. A longer symbol may
+    // truncate (it then carries its full value in `title`), but it ends before the amount.
     for (const el of root.querySelectorAll(
       "[data-testid=activity-row] [data-part=symbol], [data-testid=activity-row] [data-part=amount]",
     )) {
       if (!visible(el)) continue;
-      const row = el.closest("[data-testid=activity-row]")!.getBoundingClientRect();
+      const rowEl = el.closest("[data-testid=activity-row]")!;
+      const row = rowEl.getBoundingClientRect();
       const r = el.getBoundingClientRect();
       const he = el as HTMLElement;
-      if (he.scrollWidth > he.clientWidth + 1 || r.right > row.right + 1)
+      const truncates = el.matches("[data-part=symbol][title]");
+      const limit = truncates
+        ? rowEl.querySelector("[data-part=amount]")!.getBoundingClientRect().left
+        : row.right;
+      if ((!truncates && he.scrollWidth > he.clientWidth + 1) || r.right > limit + 1)
         problems.push(`row ${name(el)} clipped`);
     }
     // Summary figures never wrap or clip.

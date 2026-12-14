@@ -1,5 +1,5 @@
 import { and, eq, inArray, or } from "drizzle-orm";
-import { instruments, portfolios, screenshotImports } from "@portfolio/db";
+import { instruments, portfolios, screenshotImports, transactionSources } from "@portfolio/db";
 import { scrubText } from "@portfolio/ai-tools";
 import {
   ASSISTANT_DRAFT_MAX_ITEMS,
@@ -8,6 +8,7 @@ import {
   type AssistantDraftSummary,
 } from "@portfolio/schema";
 import type { DB } from "../../db/client.js";
+import { draftReviewPath, loadImportRows, type ImportRows } from "../import-rows.js";
 
 /** The tool whose successful result gets a draft card. */
 export const PROPOSE_TOOL = "propose_transactions";
@@ -69,6 +70,25 @@ function item(d: StoredDraft, byIsin: Map<string, Known>, byWkn: Map<string, Kno
 }
 
 /**
+ * Where a proposal stands. Drafts written into the ledger leave the import record `confirmed`, so
+ * the rows decide; `materialized` is false only while the drafts live in the import alone.
+ */
+function standing(
+  recordStatus: string,
+  rows: ImportRows | undefined,
+  enriched: boolean,
+): { status: string; materialized: boolean } {
+  if (rows) {
+    const status = rows.hasDraft ? "draft" : rows.hasBooked ? "confirmed" : "discarded";
+    return { status, materialized: true };
+  }
+  // Confirmed on the review page by folding into existing rows: none of its own, still booked.
+  if (enriched && recordStatus === "confirmed") return { status: "confirmed", materialized: false };
+  if (recordStatus === "confirmed") return { status: "discarded", materialized: true };
+  return { status: recordStatus, materialized: false };
+}
+
+/**
  * The draft card for each of `importIds` the user owns, built from the stored import (never from
  * the model's text), so the live stream and a replayed conversation show the same thing. Ids
  * that are not this user's import (cleared, or never theirs) are simply absent from the map.
@@ -104,7 +124,8 @@ export async function loadDraftSummaries(
   const isins = [...new Set(shown.map((d) => str(d.isin)).filter((v): v is string => !!v))];
   const wkns = [...new Set(shown.map((d) => str(d.wkn)).filter((v): v is string => !!v))];
 
-  const [known, own] = await Promise.all([
+  const rowIds = rows.map((r) => r.id);
+  const [known, own, ledger, sources] = await Promise.all([
     isins.length || wkns.length
       ? db
           .select({
@@ -130,7 +151,13 @@ export async function loadDraftSummaries(
           .where(eq(portfolios.userId, userId))
           .limit(2)
       : [],
+    loadImportRows(db, rowIds),
+    db
+      .selectDistinct({ importId: transactionSources.importId })
+      .from(transactionSources)
+      .where(inArray(transactionSources.importId, rowIds)),
   ]);
+  const enriched = new Set(sources.map((s) => s.importId));
   const byIsin = new Map<string, Known>();
   const byWkn = new Map<string, Known>();
   for (const k of known) {
@@ -140,18 +167,28 @@ export async function loadDraftSummaries(
   const soleDepot = own.length === 1 ? own[0]!.id : null;
 
   for (const r of rows) {
+    const written = ledger.get(r.id);
+    const state = standing(r.status, written, enriched.has(r.id));
     // Checked against the wire contract, not cast: a status the contract doesn't know yet gets
     // no card rather than one that fails the client's validation.
-    const status = assistantDraftStatusSchema.safeParse(r.status);
+    const status = assistantDraftStatusSchema.safeParse(state.status);
     if (!status.success) continue;
     const drafts = draftsOf(r.parsedJson);
+    const portfolioId = written?.portfolioId ?? r.portfolioId ?? soleDepot;
     out.set(r.id, {
       importId: r.id,
       status: status.data,
-      portfolioId: r.portfolioId ?? soleDepot,
+      portfolioId,
       draftCount: drafts.length,
       likelyDuplicates: drafts.filter((d) => Boolean(d.likelyDuplicate)).length,
-      reviewPath: `/transactions/import/${r.id}`,
+      materialized: state.materialized,
+      ...(written?.ids.length === 1 ? { transactionId: written.ids[0] } : {}),
+      reviewPath: draftReviewPath(
+        r.id,
+        state.materialized,
+        written ? written.portfolioId : portfolioId,
+        status.data === "draft",
+      ),
       items: drafts.slice(0, ASSISTANT_DRAFT_MAX_ITEMS).map((d) => item(d, byIsin, byWkn)),
     });
   }

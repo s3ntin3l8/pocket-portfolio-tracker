@@ -117,6 +117,31 @@ describe("NewEntryTabs", () => {
     ).toBeTruthy();
   });
 
+  it("preserves a selected depot through a rename and switches to the refreshed default if deleted", () => {
+    const main = { id: "p1", name: "Main", brokerage: null, accountHolder: null };
+    const second = { ...main, id: "p2", name: "Second" };
+    const scoped = { ...main, id: "p3", name: "Scoped" };
+    const tabs = (portfolios: TestPortfolio[], initialPortfolioId: string) => (
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <NewEntryTabs
+          portfolios={portfolios}
+          initialPortfolioId={initialPortfolioId}
+          value="transaction"
+          onValueChange={() => {}}
+        />
+      </NextIntlClientProvider>
+    );
+    const { rerender } = render(tabs([main, second], main.id));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Depot Main" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: "Second" }));
+
+    rerender(tabs([main, { ...second, name: "Renamed" }, scoped], scoped.id));
+    expect(screen.getByRole("button", { name: "Depot Renamed" })).toBeInTheDocument();
+
+    rerender(tabs([main, scoped], scoped.id));
+    expect(screen.getByRole("button", { name: "Depot Scoped" })).toBeInTheDocument();
+  });
+
   // Regression test for #472: the tab bar used to shrink-wrap and hug the left edge
   // instead of spreading evenly across the sheet width.
   it("renders the tab bar as a full-width segmented control", () => {

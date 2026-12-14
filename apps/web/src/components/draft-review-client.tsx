@@ -20,6 +20,7 @@ import {
 } from "@/components/import-flow/types";
 import type { DuplicateAnnotation, LikelyDuplicate } from "@portfolio/api-client";
 import { useApiClient } from "@/lib/api";
+import { announceImportChanged } from "@/lib/import-events";
 import { useImportConfirm } from "@/lib/use-import-confirm";
 import { useTimeout } from "@/lib/use-timeout";
 import { classifyImportError } from "@/lib/import-errors";
@@ -192,6 +193,7 @@ export function DraftReviewClient({
   async function discard() {
     try {
       await api.discardImport(importId);
+      announceImportChanged(importId);
       backToImport();
     } catch {
       // The error is surfaced by the shared hook state if confirm was in flight;

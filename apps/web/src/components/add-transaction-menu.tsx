@@ -110,8 +110,10 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
   const [fromShare, setFromShare] = useState(false);
   // Import is reading files or reviewing drafts: Escape and an outside click do not close it.
   const [importBusy, setImportBusy] = useState(false);
-  // Raw rows from the last fetch, so the default can follow the scope on every open.
-  const fetchedRef = useRef<{ id: string; accountHolderId?: string | null }[]>([]);
+  // Keep the last successful list available to async callers and for scope-based defaults.
+  const fetchedRef = useRef<(ImportTargetPortfolio & { accountHolderId?: string | null })[]>([]);
+  const portfolioRequest = useRef(0);
+  const pendingMenuRefresh = useRef<Promise<ImportTargetPortfolio[] | null> | null>(null);
   const plusRef = useRef<HTMLButtonElement>(null);
   /** Bumped by every deep link; a harvest lookup still in flight opens only if it is the latest. */
   const deepLinkRequest = useRef(0);
@@ -124,39 +126,50 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
   const handingOff = useRef(false);
   // Read in close-autofocus handlers, which run after an exit animation.
   const viewRef = useRef<View | null>(null);
+  const menuVisible = useRef(false);
   useEffect(() => {
     viewRef.current = view;
-  }, [view]);
+    menuVisible.current = menuOpen || view === "menu";
+  }, [view, menuOpen]);
 
   /** The selected portfolio (URL scope, else cookie scope), not blindly the first one. */
-  function currentDefaultPortfolioId() {
+  const currentDefaultPortfolioId = useCallback(() => {
     return pickDefaultPortfolioId(
       fetchedRef.current,
-      effectiveScopeValue(searchParams.get(SCOPE_PARAM), document.cookie),
+      effectiveScopeValue(
+        new URLSearchParams(window.location.search).get(SCOPE_PARAM),
+        document.cookie,
+      ),
     );
-  }
+  }, []);
 
-  async function loadPortfolios(): Promise<ImportTargetPortfolio[]> {
-    if (portfolios !== null) {
-      setDefaultPortfolioId(currentDefaultPortfolioId());
-      return portfolios;
-    }
-    const fetched = await api.listPortfolios();
-    // Depot codes over the full list, so a depot keeps the code it has everywhere else.
-    const codes = depotCodesById(fetched);
-    const mapped = fetched.map((p) => ({
-      id: p.id,
-      name: p.name,
-      brokerage: p.brokerage,
-      accountHolder: p.accountHolder,
-      country: p.country,
-      depotCode: codes.get(p.id),
-    }));
-    fetchedRef.current = fetched.map((p) => ({ id: p.id, accountHolderId: p.accountHolderId }));
-    setPortfolios(mapped);
+  const loadPortfolios = useCallback(async (): Promise<ImportTargetPortfolio[] | null> => {
+    // Whichever open started most recently owns the list and the default.
+    const request = ++portfolioRequest.current;
+    pendingMenuRefresh.current = null;
     setDefaultPortfolioId(currentDefaultPortfolioId());
-    return mapped;
-  }
+    try {
+      const fetched = await api.listPortfolios();
+      if (request !== portfolioRequest.current) return null;
+      // Depot codes over the full list, so a depot keeps the code it has everywhere else.
+      const codes = depotCodesById(fetched);
+      const mapped = fetched.map((p) => ({
+        id: p.id,
+        name: p.name,
+        brokerage: p.brokerage,
+        accountHolder: p.accountHolder,
+        accountHolderId: p.accountHolderId,
+        country: p.country,
+        depotCode: codes.get(p.id),
+      }));
+      fetchedRef.current = mapped;
+      setPortfolios(mapped);
+      setDefaultPortfolioId(currentDefaultPortfolioId());
+    } catch {
+      // A failed refresh leaves the previous choices available.
+    }
+    return request === portfolioRequest.current ? fetchedRef.current : null;
+  }, [api, currentDefaultPortfolioId]);
 
   function returnFocus() {
     const el = returnFocusRef.current;
@@ -169,7 +182,11 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
   /** Open the overlay on `flow`. `returnFocus` defaults to whatever has focus now. */
   function openFlow(
     flow: AddFlow,
-    opts: { returnFocus?: HTMLElement | null; prefill?: AddTransactionInitial } = {},
+    opts: {
+      returnFocus?: HTMLElement | null;
+      prefill?: AddTransactionInitial;
+      refresh?: boolean;
+    } = {},
   ) {
     // No depot yet: every way in (`n`, `?add=`, `?entry=`, a harvest link) lands on the menu's
     // "You need a depot first", never on an empty form.
@@ -184,16 +201,22 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
     setInitialTransaction(opts.prefill);
     setMenuOpen(false);
     setView(flow);
-    void loadPortfolios();
+    if (opts.refresh !== false) void loadPortfolios();
   }
 
   function openMenu(trigger?: HTMLElement | null) {
     const el = trigger ?? plusRef.current;
     preloadAddMenuBodies();
-    if (hasPortfolios) void loadPortfolios();
     if (menuOpen) {
       setMenuOpen(false);
       return;
+    }
+    if (hasPortfolios) {
+      const refresh = loadPortfolios();
+      pendingMenuRefresh.current = refresh;
+      void refresh.then(() => {
+        if (pendingMenuRefresh.current === refresh) pendingMenuRefresh.current = null;
+      });
     }
     returnFocusRef.current = el;
     // From `tab:` the menu hangs off its trigger; below it (the bottom bar's "+", a page's Add
@@ -226,11 +249,15 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
   }, []);
 
   /** Pills and `useAddShell().switchFlow`: another flow in the same overlay. */
-  const switchFlow = useCallback((flow: AddFlow) => {
-    syncUrlParams({ draft: null });
-    setInitialTransaction(undefined);
-    setView(flow);
-  }, []);
+  const switchFlow = useCallback(
+    (flow: AddFlow) => {
+      syncUrlParams({ draft: null });
+      setInitialTransaction(undefined);
+      setView(flow);
+      void loadPortfolios();
+    },
+    [loadPortfolios],
+  );
 
   // `?add=` follows the open flow. Written after the dialog's back-to-close marker is pushed
   // (child effects run first), so the marker's entry carries it and the entry below stays
@@ -298,15 +325,20 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
     const request = ++deepLinkRequest.current;
     const returnTo = document.activeElement as HTMLElement | null;
     void (async () => {
-      await loadPortfolios();
-      if (request !== deepLinkRequest.current) return;
-      const prefill = await loadHarvestPrefill(
-        api,
-        harvestInstrumentParam,
-        currentDefaultPortfolioId(),
-      );
-      if (request !== deepLinkRequest.current) return;
-      openFlow("manual", { returnFocus: returnTo, prefill: prefill ?? undefined });
+      const loading = loadPortfolios();
+      const refresh = portfolioRequest.current;
+      const list = await loading;
+      if (list === null || request !== deepLinkRequest.current) return;
+      const depotId = currentDefaultPortfolioId();
+      const prefill = await loadHarvestPrefill(api, harvestInstrumentParam, depotId);
+      // The lot quantity belongs to this depot and this opening.
+      if (
+        request !== deepLinkRequest.current ||
+        refresh !== portfolioRequest.current ||
+        depotId !== currentDefaultPortfolioId()
+      )
+        return;
+      openFlow("manual", { returnFocus: returnTo, prefill: prefill ?? undefined, refresh: false });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [harvestInstrumentParam, entryParam]);
@@ -330,8 +362,16 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
     );
   }
 
+  function loadPortfoliosFromMenu() {
+    // A row chosen while this menu's refresh is pending can use the same request.
+    const pending = pendingMenuRefresh.current;
+    pendingMenuRefresh.current = null;
+    return pending ?? loadPortfolios();
+  }
+
   async function describeToAssistant() {
-    const list = await loadPortfolios();
+    const list = await loadPortfoliosFromMenu();
+    if (list === null || !menuVisible.current) return;
     const target = list.find((p) => p.id === currentDefaultPortfolioId()) ?? list[0];
     if (target) handOffToAssistant(target);
   }
@@ -339,8 +379,10 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
   /** A menu row chose a flow: the phone sheet turns into the overlay (one dialog, one history
    *  marker); the anchored menu closes and the overlay opens, returning focus to its anchor. */
   function choose(flow: AddFlow) {
-    if (view === "menu") setView(flow);
-    else openFlow(flow, { returnFocus: anchorRef.current });
+    if (view === "menu") {
+      setView(flow);
+    } else openFlow(flow, { returnFocus: anchorRef.current, refresh: false });
+    void loadPortfoliosFromMenu();
   }
 
   /** A link row: the sheet closes into a navigation, so its marker is not popped (which would

@@ -59,6 +59,7 @@ export function PortfolioPicker({
   ariaLabel,
   triggerClassName,
   depotCodes,
+  missingSelectionLabel,
 }: {
   portfolios: PickablePortfolio[];
   value: string;
@@ -68,11 +69,16 @@ export function PortfolioPicker({
   /** Depot codes by portfolio id (the redesign): shown instead of the brokerage logo, and the
    *  trigger then names the depot in full (`codedPortfolioLabel`). */
   depotCodes?: Map<string, DepotCodeValue>;
+  /** Show this label when a selected id is still missing from the list. */
+  missingSelectionLabel?: string;
 }) {
   const locale = useLocale();
   const tDepot = useTranslations("DepotCode");
   const coded = (p: PickablePortfolio) => codedPickerLabel(p, locale, tDepot("noCountry"));
-  const selected = portfolios.find((p) => p.id === value) ?? portfolios[0];
+  const listedSelection = portfolios.find((p) => p.id === value);
+  const missingLabel = value && !listedSelection ? missingSelectionLabel : undefined;
+  const selected = listedSelection ?? (missingLabel === undefined ? portfolios[0] : undefined);
+  const selectionLabel = selected ? (depotCodes ? coded(selected) : selected.name) : missingLabel;
   const mark = (p: PickablePortfolio, className: string) => {
     const code = depotCodes?.get(p.id);
     return code ? (
@@ -85,10 +91,11 @@ export function PortfolioPicker({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        // With codes the trigger shows the depot's full label; the name carries it too, so the
-        // visible text is part of the accessible name (WCAG 2.5.3).
+        // Include the full coded label or the missing selection message in the accessible name.
         aria-label={
-          depotCodes && ariaLabel && selected ? `${ariaLabel}: ${coded(selected)}` : ariaLabel
+          ariaLabel && selectionLabel && (depotCodes || missingLabel)
+            ? `${ariaLabel}: ${selectionLabel}`
+            : ariaLabel
         }
         className={cn(
           "inline-flex h-9 max-w-full items-center gap-1.5 rounded-sm bg-card py-1.5 pl-1.5 pr-3 text-xs font-semibold text-foreground shadow-card transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -96,9 +103,7 @@ export function PortfolioPicker({
         )}
       >
         {selected && mark(selected, "size-5 rounded-md")}
-        <span className={cn("truncate", depotCodes && "flex-1 text-left")}>
-          {selected ? (depotCodes ? coded(selected) : selected.name) : ""}
-        </span>
+        <span className={cn("truncate", depotCodes && "flex-1 text-left")}>{selectionLabel}</span>
         <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-w-[16rem]">

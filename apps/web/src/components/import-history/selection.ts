@@ -6,6 +6,7 @@ import { haptics } from "@/lib/haptics";
 import type { ImportRecord } from "@portfolio/api-client";
 import type { ApiClient } from "@portfolio/api-client";
 import { selectAllState } from "@/lib/select-all-state";
+import { announceImportChanged } from "@/lib/import-events";
 import { isDeadSyncAnchor } from "./utils";
 
 export function useImportSelection(
@@ -99,7 +100,9 @@ export function useImportSelection(
     haptics.destructiveConfirm();
     setBulkBusy(true);
     try {
-      await api.bulkDeleteImports([...selected]);
+      const ids = [...selected];
+      await api.bulkDeleteImports(ids);
+      for (const id of ids) announceImportChanged(id);
       setSelected(new Set());
       setSelectionMode(false);
       setConfirmingBulk(false);
@@ -115,7 +118,9 @@ export function useImportSelection(
     onClearError?.();
     onClearBusy?.(true);
     try {
-      await api.bulkClearImports(discardedIds);
+      const ids = [...discardedIds];
+      await api.bulkClearImports(ids);
+      for (const id of ids) announceImportChanged(id);
       router.refresh();
     } catch {
       onError?.();
