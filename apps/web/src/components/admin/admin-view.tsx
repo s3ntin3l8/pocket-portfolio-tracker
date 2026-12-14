@@ -44,14 +44,15 @@ const SECTION_HINT = {
  * clock), once a minute. Never the browser's wall clock, so a client whose clock is off still
  * judges jobs and places the timeline marks against the server's time.
  */
-function useNow(serverNow: string) {
+function useNow(serverNow: string, pinned = false) {
   const [now, setNow] = React.useState(() => new Date(serverNow));
   React.useEffect(() => {
+    if (pinned) return;
     const base = new Date(serverNow).getTime();
     const start = performance.now();
     const id = setInterval(() => setNow(new Date(base + (performance.now() - start))), 60_000);
     return () => clearInterval(id);
-  }, [serverNow]);
+  }, [serverNow, pinned]);
   return now;
 }
 
@@ -436,7 +437,7 @@ export function AdminView({
   const tf = useTranslations("SettingsFrame");
   const ta = useTranslations("Admin");
   const client = useApiClient();
-  const now = useNow(data.now);
+  const now = useNow(data.now, data.nowPinned);
   const fmt = useAdminFormat(now);
   const jobs = useJobsView(data, client, now);
   useWideToOverview(section);

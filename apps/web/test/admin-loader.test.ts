@@ -27,6 +27,7 @@ describe("loadAdminPage", () => {
     delete process.env.DEMO_NOW;
     const data = await loadAdminPage();
     expect(data.now).toBe("2026-12-14T08:30:00.000Z");
+    expect(data.nowPinned).toBe(false);
   });
 
   it("pins now to DEMO_NOW when set to an ISO instant", async () => {
@@ -35,20 +36,29 @@ describe("loadAdminPage", () => {
     vi.advanceTimersByTime(120_000);
     const second = await loadAdminPage();
     expect(first.now).toBe("2026-10-15T10:00:00.000Z");
+    expect(first.nowPinned).toBe(true);
     expect(second.now).toBe("2026-10-15T10:00:00.000Z");
+    expect(second.nowPinned).toBe(true);
   });
 
   it("normalizes offset ISO instants in DEMO_NOW to UTC", async () => {
     process.env.DEMO_NOW = "2026-10-15T12:00:00+02:00";
     const data = await loadAdminPage();
     expect(data.now).toBe("2026-10-15T10:00:00.000Z");
+    expect(data.nowPinned).toBe(true);
   });
 
   it("falls back to the server clock when DEMO_NOW is empty or invalid", async () => {
     process.env.DEMO_NOW = "";
-    expect((await loadAdminPage()).now).toBe("2026-12-14T08:30:00.000Z");
+    expect(await loadAdminPage()).toMatchObject({
+      now: "2026-12-14T08:30:00.000Z",
+      nowPinned: false,
+    });
 
     process.env.DEMO_NOW = "not-a-date";
-    expect((await loadAdminPage()).now).toBe("2026-12-14T08:30:00.000Z");
+    expect(await loadAdminPage()).toMatchObject({
+      now: "2026-12-14T08:30:00.000Z",
+      nowPinned: false,
+    });
   });
 });

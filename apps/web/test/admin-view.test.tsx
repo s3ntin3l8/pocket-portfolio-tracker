@@ -441,4 +441,38 @@ describe("AdminView", () => {
     await waitFor(() => expect(screen.queryByText("Queued ✓")).toBeNull(), { timeout: 6_000 });
     expect(screen.getByRole("button", { name: "Run now: Daily snapshot" })).toBeEnabled();
   });
+
+  it("skips the client minute tick when nowPinned is true", async () => {
+    vi.useFakeTimers();
+    const start = NOW.getTime();
+    let perfNow = 0;
+    const perfSpy = vi.spyOn(performance, "now").mockImplementation(() => perfNow);
+    try {
+      const { unmount } = renderIntl(
+        <AdminView data={data({ nowPinned: true })} meId="me" meIsAdmin localAuth />,
+      );
+      const timeline = () => screen.getByRole("list", { name: /Last and next run of each job/ });
+      const initialLabel = timeline().getAttribute("aria-label");
+      expect(initialLabel).toBeTruthy();
+
+      await act(async () => {
+        perfNow = 120_000;
+        vi.setSystemTime(start + 120_000);
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      expect(timeline().getAttribute("aria-label")).toBe(initialLabel);
+
+      unmount();
+      renderIntl(<AdminView data={data({ nowPinned: false })} meId="me" meIsAdmin localAuth />);
+      await act(async () => {
+        perfNow = 240_000;
+        vi.setSystemTime(start + 240_000);
+        await vi.advanceTimersByTimeAsync(60_000);
+      });
+      expect(timeline().getAttribute("aria-label")).not.toBe(initialLabel);
+    } finally {
+      perfSpy.mockRestore();
+      vi.useRealTimers();
+    }
+  });
 });

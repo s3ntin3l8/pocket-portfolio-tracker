@@ -111,6 +111,8 @@ export type AdminSection = "jobs" | "market" | "ai" | "storage" | "users";
 export interface AdminPageData {
   /** The server's now (ISO): every derived time on the page is relative to it. */
   now: string;
+  /** True when `now` is pinned by `DEMO_NOW` so the client should not tick it forward. */
+  nowPinned?: boolean;
   jobs: AdminLoaded<AdminJobsResponse>;
   unmapped: AdminUnmappedEventTypes[];
   providers: AdminLoaded<AdminProvidersResponse>;
@@ -133,16 +135,16 @@ async function attempt<T>(load: () => Promise<T>): Promise<AdminLoaded<T>> {
 
 /**
  * The server's "now" for Admin page renders. When `DEMO_NOW` is set (the demo harness), pin to it
- * instead of reading the ticking demo clock so the jobs timeline and relative times stay
- * deterministic across captures.
+ * instead of reading the ticking demo clock (and mark it pinned so the client skips its minute
+ * tick) so the jobs timeline and relative times stay deterministic across captures.
  */
-function serverNowIso(): string {
+function serverNow(): { now: string; nowPinned: boolean } {
   const demoNow = process.env.DEMO_NOW;
   if (demoNow) {
     const parsed = Date.parse(demoNow);
-    if (!Number.isNaN(parsed)) return new Date(parsed).toISOString();
+    if (!Number.isNaN(parsed)) return { now: new Date(parsed).toISOString(), nowPinned: true };
   }
-  return new Date().toISOString();
+  return { now: new Date().toISOString(), nowPinned: false };
 }
 
 /**
@@ -171,8 +173,10 @@ export async function loadAdminPage(section?: AdminSection): Promise<AdminPageDa
     run(want("storage"), () => api!.getAdminStorageProviders()),
     run(want("users"), () => api!.getAdminUsers()),
   ]);
+  const { now, nowPinned } = serverNow();
   return {
-    now: serverNowIso(),
+    now,
+    nowPinned,
     jobs,
     unmapped,
     providers,
