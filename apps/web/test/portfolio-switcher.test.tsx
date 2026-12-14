@@ -176,9 +176,14 @@ describe("PortfolioSwitcher", () => {
     // One depot: the person is a heading, the depot is the choice.
     expect(within(p).queryByRole("button", { name: "Kid" })).not.toBeInTheDocument();
     expect(within(p).getByText("Kid")).toBeInTheDocument();
-    expect(within(p).getByRole("button", { name: "Kid fund" })).toBeInTheDocument();
+    expect(
+      within(p).getByRole("button", { name: "Kid fund · Kid · Indonesia" }),
+    ).toBeInTheDocument();
     expect(within(p).getByText(messages.PortfolioSwitcher.noOwner)).toBeInTheDocument();
-    expect(within(p).getByRole("button", { name: "Euro" })).toHaveAttribute("aria-current", "true");
+    expect(within(p).getByRole("button", { name: "Euro · Ana · Germany" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
     expect(
       within(p).getByRole("link", { name: messages.PortfolioSwitcher.manage }),
     ).toHaveAttribute("href", "/accounts");
@@ -317,7 +322,7 @@ describe("PortfolioSwitcher", () => {
     openMenu();
     const p = panel();
     // Names render immediately while loading and rows are interactive.
-    const mainBtn = within(p).getByRole("button", { name: "Main" });
+    const mainBtn = within(p).getByRole("button", { name: "Main · Ana · Germany" });
     expect(mainBtn).toBeVisible();
     // Each depot row includes its 3-block depot code.
     expect(mainBtn.querySelectorAll("[data-token]").length).toBe(3);
@@ -339,7 +344,7 @@ describe("PortfolioSwitcher", () => {
         "€4,500.50",
       );
     });
-    expect(within(p).getByRole("button", { name: /Ana/ })).toHaveTextContent("€3,000.50");
+    expect(within(p).getByRole("button", { name: /^Ana/ })).toHaveTextContent("€3,000.50");
     expect(within(p).getByText("Kid").closest("p")).toHaveTextContent("€500.00");
     expect(within(p).getByRole("button", { name: /Main/ })).toHaveTextContent("€1,000.25");
     expect(within(p).getByRole("button", { name: /Euro/ })).toHaveTextContent("€2,000.25");
@@ -347,11 +352,36 @@ describe("PortfolioSwitcher", () => {
     expect(within(p).getByRole("button", { name: /Gold/ })).toHaveTextContent("€1,000.00");
   });
 
-  it("shows — for a depot missing a value and excludes it from its person's total", async () => {
+  it("shows — for a depot with no convertible FX holdings and excludes it from its person's total", async () => {
     getNetWorth.mockResolvedValue({
       displayCurrency: "EUR",
       netWorth: "1250.00",
-      byPortfolio: [{ portfolioId: "p1", netWorth: "1250.00" }],
+      byPortfolio: [
+        {
+          portfolioId: "p1",
+          netWorth: "1250.00",
+          cashDisplay: {},
+          holdings: [{ fxMissing: false, marketValueDisplay: "1250.00" }],
+        },
+        {
+          portfolioId: "p2",
+          netWorth: "0",
+          cashDisplay: {},
+          holdings: [{ fxMissing: true, marketValueDisplay: null }],
+        },
+        {
+          portfolioId: "p3",
+          netWorth: "0",
+          cashDisplay: {},
+          holdings: [{ fxMissing: true, marketValueDisplay: null }],
+        },
+        {
+          portfolioId: "p4",
+          netWorth: "0",
+          cashDisplay: {},
+          holdings: [],
+        },
+      ],
     });
 
     renderSwitcher({ portfolios: household, holders: people, selectedId: null });
@@ -362,11 +392,37 @@ describe("PortfolioSwitcher", () => {
       expect(within(p).getByRole("button", { name: /Main/ })).toHaveTextContent("€1,250.00");
     });
     expect(within(p).getByRole("button", { name: /Euro/ })).toHaveTextContent("—");
-    // Ana has p1 (€1,250.00) and p2 (missing) -> Ana's total is €1,250.00.
-    expect(within(p).getByRole("button", { name: /Ana/ })).toHaveTextContent("€1,250.00");
-    // Kid's only depot p3 is missing -> Kid's total is —.
+    // Ana has p1 (€1,250.00) and p2 (wholly fxMissing) -> Ana's total is €1,250.00.
+    expect(within(p).getByRole("button", { name: /^Ana/ })).toHaveTextContent("€1,250.00");
+    // Kid's only depot p3 is wholly fxMissing -> Kid's total is —.
     expect(within(p).getByText("Kid").closest("p")).toHaveTextContent("—");
     expect(within(p).getByRole("button", { name: /Kid fund/ })).toHaveTextContent("—");
+    // An empty depot (no holdings, no cash) still renders €0.00 rather than —.
+    expect(within(p).getByRole("button", { name: /Gold/ })).toHaveTextContent("€0.00");
+  });
+
+  it("keeps a depot's value when holdings are fxMissing but cash is convertible", async () => {
+    getNetWorth.mockResolvedValue({
+      displayCurrency: "EUR",
+      netWorth: "50.00",
+      byPortfolio: [
+        {
+          portfolioId: "p1",
+          netWorth: "50.00",
+          cashDisplay: { EUR: "50.00" },
+          holdings: [{ fxMissing: true, marketValueDisplay: null }],
+        },
+        { portfolioId: "p2", netWorth: "0", cashDisplay: {}, holdings: [] },
+      ],
+    });
+
+    renderSwitcher({ portfolios: two, selectedId: null });
+    openMenu();
+    const p = panel();
+
+    await waitFor(() => {
+      expect(within(p).getByRole("button", { name: /Main/ })).toHaveTextContent("€50.00");
+    });
   });
 
   it("formats values in the Indonesian locale", async () => {
@@ -394,8 +450,15 @@ describe("PortfolioSwitcher", () => {
     expect(within(p).getByRole("button", { name: /DKB/ })).toHaveTextContent("500.000");
   });
 
-  it("shows — when fetching /networth fails", async () => {
-    getNetWorth.mockRejectedValue(new Error("network"));
+  it("shows — when fetching /networth fails and retries on the next open", async () => {
+    getNetWorth.mockRejectedValueOnce(new Error("network")).mockResolvedValueOnce({
+      displayCurrency: "EUR",
+      netWorth: "3000.00",
+      byPortfolio: [
+        { portfolioId: "p1", netWorth: "1000.00", cashDisplay: {}, holdings: [] },
+        { portfolioId: "p2", netWorth: "2000.00", cashDisplay: {}, holdings: [] },
+      ],
+    });
     renderSwitcher({ portfolios: two, selectedId: null });
     openMenu();
     const p = panel();
@@ -404,5 +467,15 @@ describe("PortfolioSwitcher", () => {
       expect(within(p).getByRole("button", { name: /All portfolios/ })).toHaveTextContent("—");
     });
     expect(within(p).getByRole("button", { name: /Main/ })).toHaveTextContent("—");
+
+    fireEvent.click(within(p).getByRole("button", { name: messages.PortfolioSwitcher.close }));
+    openMenu();
+
+    await waitFor(() => {
+      expect(within(panel()).getByRole("button", { name: /All portfolios/ })).toHaveTextContent(
+        "€3,000.00",
+      );
+    });
+    expect(getNetWorth).toHaveBeenCalledTimes(2);
   });
 });

@@ -8,13 +8,15 @@ import { Check, ChevronDown, ChevronRight, Layers, Users, X } from "lucide-react
 import type { Portfolio, AccountHolder, NetWorth } from "@portfolio/api-client";
 import { BrokerageIcon } from "@/components/brokerage-icon";
 import { DepotCode } from "@/components/depot-code";
+import { codedPickerLabel } from "@/components/portfolio-picker";
 import { BACK_BUTTON_CLASS } from "@/components/back-button";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { ScopeLink } from "@/components/scope-link";
 import { useSearchParams } from "next/navigation";
 import { useApiClient } from "@/lib/api";
+import { noDisplayFigures } from "@/lib/fx-missing";
 import { depotCode, type DepotCodePortfolio } from "@/lib/holdings-map/depot-code";
-import { cn, formatMoney } from "@/lib/utils";
+import { cn, formatNetWorth } from "@/lib/utils";
 import {
   SELECTED_PORTFOLIO_COOKIE,
   SCOPE_PARAM,
@@ -83,6 +85,7 @@ export function PortfolioSwitcher({
   selectedHolderId?: string | null;
 }) {
   const t = useTranslations("PortfolioSwitcher");
+  const tDepot = useTranslations("DepotCode");
   const locale = useLocale();
   const api = useApiClient();
   const router = useRouter();
@@ -96,6 +99,7 @@ export function PortfolioSwitcher({
     data: NetWorth | null;
   }>({ loaded: false, data: null });
   const fetchStartedRef = React.useRef(false);
+  const loadedOkRef = React.useRef(false);
   const mountedRef = React.useRef(true);
 
   React.useEffect(() => {
@@ -106,11 +110,16 @@ export function PortfolioSwitcher({
   }, []);
 
   React.useEffect(() => {
-    if (!open || fetchStartedRef.current) return;
+    if (!open) {
+      if (!loadedOkRef.current) fetchStartedRef.current = false;
+      return;
+    }
+    if (fetchStartedRef.current) return;
     fetchStartedRef.current = true;
     api
       .getNetWorth()
       .then((data) => {
+        loadedOkRef.current = true;
         if (mountedRef.current) setValuation({ loaded: true, data });
       })
       .catch(() => {
@@ -244,7 +253,14 @@ export function PortfolioSwitcher({
 
   const displayCurrency = valuation.data?.displayCurrency ?? null;
   const depotValues = new Map(
-    (valuation.data?.byPortfolio ?? []).map((d) => [d.portfolioId, d.netWorth]),
+    (valuation.data?.byPortfolio ?? []).flatMap((d) => {
+      const holdings = d.holdings ?? [];
+      const blind =
+        holdings.length > 0 &&
+        holdings.every(noDisplayFigures) &&
+        Object.keys(d.cashDisplay ?? {}).length === 0;
+      return blind ? [] : [[d.portfolioId, d.netWorth] as const];
+    }),
   );
   const householdTotal = valuation.data?.netWorth ?? null;
   const holderTotal = (depots: SwitcherPortfolio[]): string | null => {
@@ -265,9 +281,7 @@ export function PortfolioSwitcher({
   const valueLabel = (value: string | null) => {
     if (!valuation.loaded) return null;
     const text =
-      value === null || !displayCurrency
-        ? "—"
-        : formatMoney(Number(value), displayCurrency, locale);
+      value === null || !displayCurrency ? "—" : formatNetWorth(value, displayCurrency, locale);
     return (
       <span className="shrink-0 text-right text-body-sm font-normal text-muted-foreground tabular">
         {text}
@@ -295,7 +309,9 @@ export function PortfolioSwitcher({
         )}
         <span className="flex min-w-0 flex-1 items-center gap-1.5">
           <DepotCode code={codeFor(p)} size="sm" className="shrink-0" />
-          <span className="min-w-0 truncate">{p.name}</span>
+          <span className="min-w-0 truncate">
+            {codedPickerLabel(p, locale, tDepot("noCountry"))}
+          </span>
         </span>
         {valueLabel(depotValues.get(p.id) ?? null)}
         {tick(p.id === effectiveSelectedId)}
