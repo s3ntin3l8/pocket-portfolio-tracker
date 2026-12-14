@@ -237,7 +237,10 @@ export async function loadNetworthTaxPlans(
       for (const [k, v] of metaById) meta.set(k, v);
     }
     const mergedLog = mergeTradeLogs(
-      perPortfolio.map((r) => r.log),
+      perPortfolio.map((r) => ({
+        ...r.log,
+        trades: r.log.trades.map((t) => ({ ...t, portfolioId: r.portfolioId })),
+      })),
       display,
       "fifo",
     );

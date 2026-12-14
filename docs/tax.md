@@ -341,6 +341,11 @@ Both use `projectedRemaining` when a rest-of-year income forecast is available
 instrument's trailing-12-month withholding ratio, announced `dividend_events`, and bond
 coupons), falling back to the realized `remaining` otherwise.
 
+Each suggestion carries `portfolioId` (from the trade's depot when logs are merged on
+`/networth/tax`, or the portfolio on `/portfolios/:portfolioId/tax`), so holding the same
+instrument in two depots produces two distinct suggestions; on `/tax`, rows for an
+instrument held in more than one depot name their depot.
+
 ### Where it surfaces
 
 - `GET /portfolios/:portfolioId/tax` — single-portfolio allowance usage + harvest

@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
@@ -188,6 +188,7 @@ describe("DividendsTable", () => {
 describe("HarvestBox", () => {
   const nvda: HarvestSuggestion = {
     instrumentId: "i-nvda",
+    portfolioId: "p1",
     unrealizedGross: "900",
     tfRate: "0",
     unrealizedAdjusted: "900",
@@ -244,6 +245,66 @@ describe("HarvestBox", () => {
     );
     expect(screen.getByText("No harvestable gains right now.")).toBeInTheDocument();
     expect(screen.getByText(t("harvest.subtitle"))).toBeInTheDocument();
+  });
+
+  it("renders two suggestions for one instrument in two depots without a duplicate-key warning and names both depots", () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const depotA: HarvestSuggestion = {
+      ...nvda,
+      portfolioId: "p1",
+      unrealizedGross: "400",
+      unrealizedAdjusted: "400",
+      harvestableGross: "400",
+      taxSaving: "100",
+    };
+    const depotB: HarvestSuggestion = {
+      ...nvda,
+      portfolioId: "p2",
+      unrealizedGross: "200",
+      unrealizedAdjusted: "200",
+      harvestableGross: "200",
+      taxSaving: "50",
+    };
+    const uniqueOther: HarvestSuggestion = {
+      instrumentId: "i-msft",
+      portfolioId: "p1",
+      unrealizedGross: "100",
+      tfRate: "0",
+      unrealizedAdjusted: "100",
+      harvestableGross: "100",
+      taxSaving: "25",
+      instrument: { symbol: "MSFT", name: "Microsoft Corp.", assetClass: "equity", market: "US" },
+    };
+    const depotRefs = {
+      p1: { name: "Trade Republic" },
+      p2: { name: "ING Depot" },
+    };
+
+    try {
+      render(
+        <HarvestBox
+          allowanceUsage={usage}
+          suggestions={[depotA, depotB, uniqueOther]}
+          combined={harvestSummary([depotA, depotB, uniqueOther], "592", "0.25")}
+          depotRefs={depotRefs}
+          hasForecast={false}
+          estimatedTax={0}
+          currency="EUR"
+          money={money}
+          t={t}
+        />,
+      );
+
+      expect(errorSpy).not.toHaveBeenCalled();
+      expect(screen.getAllByText(/Trade Republic/)).toHaveLength(2);
+      expect(screen.getAllByText(/ING Depot/)).toHaveLength(2);
+      // Summary footer disambiguates repeated symbols by depot rather than printing "NVDA, NVDA".
+      const summary = screen.getByTestId("harvest-summary");
+      expect(summary).toHaveTextContent("NVDA (Trade Republic), NVDA (ING Depot)");
+      expect(summary.textContent).not.toContain("NVDA, NVDA");
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 });
 
@@ -601,6 +662,7 @@ describe("DistributionBox", () => {
 describe("HarvestRow", () => {
   const suggestion: HarvestSuggestion = {
     instrumentId: "i-nio",
+    portfolioId: "p1",
     unrealizedGross: "-184",
     tfRate: "0.3",
     unrealizedAdjusted: "-128.8",
@@ -626,6 +688,7 @@ describe("HarvestRow", () => {
 describe("HarvestSummaryNote", () => {
   const amd: HarvestSuggestion = {
     instrumentId: "i1",
+    portfolioId: "p1",
     unrealizedGross: "3360.35",
     tfRate: "0",
     unrealizedAdjusted: "3360.35",
@@ -635,6 +698,7 @@ describe("HarvestSummaryNote", () => {
   };
   const msft: HarvestSuggestion = {
     instrumentId: "i2",
+    portfolioId: "p1",
     unrealizedGross: "-96",
     tfRate: "0",
     unrealizedAdjusted: "-96",
@@ -644,6 +708,7 @@ describe("HarvestSummaryNote", () => {
   };
   const googl: HarvestSuggestion = {
     instrumentId: "i3",
+    portfolioId: "p1",
     unrealizedGross: "50",
     tfRate: "0",
     unrealizedAdjusted: "50",
@@ -708,6 +773,7 @@ describe("HarvestSummaryNote", () => {
         suggestions={[
           {
             instrumentId: "i1",
+            portfolioId: "p1",
             unrealizedGross: "0",
             tfRate: "0",
             unrealizedAdjusted: "0",

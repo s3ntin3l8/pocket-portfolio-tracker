@@ -489,6 +489,8 @@ export interface AllowanceUsage {
 /** A single harvest suggestion: an open position that could be (partially) realized tax-free. */
 export interface HarvestSuggestion {
   instrumentId: string;
+  /** Depot (portfolio) this open position is held in. */
+  portfolioId: string;
   /** Gross unrealized gain of the full open position (decimal string). */
   unrealizedGross: string;
   /** Teilfreistellung rate applied (decimal string, 0–1). */
