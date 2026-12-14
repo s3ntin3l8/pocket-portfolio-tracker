@@ -110,4 +110,16 @@ describe("GET /admin/imports/unmapped-types", () => {
     expect(body[0]).toMatchObject({ userId: otherId, email: "um-other@example.com" });
     expect(body[0].types).toEqual([expect.objectContaining({ eventType: "IPO_X", count: 2 })]);
   });
+
+  it("honors RATE_LIMIT_MAX beyond 40 requests per minute (Settings + Admin loads)", async () => {
+    const admin = await token("um-admin", [ADMIN_GROUP]);
+    for (let i = 0; i < 45; i++) {
+      const res = await app.inject({
+        method: "GET",
+        url: "/admin/imports/unmapped-types",
+        headers: auth(admin),
+      });
+      expect(res.statusCode).toBe(200);
+    }
+  });
 });
