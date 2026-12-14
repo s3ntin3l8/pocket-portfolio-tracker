@@ -64,9 +64,9 @@ export async function adminRoute(app: FastifyInstance) {
   app.get(
     "/admin/stats",
     {
-      // Explicit rate limit: admin-only but the handler does a filesystem walk (storage
-      // stats), so tighten beyond the global default to prevent DoS via repeated calls.
-      config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
+      // No route-local rateLimit: loadAdminPage() calls this on every /admin overview render, so a
+      // route-local 20/min cap 429s the visual pipeline; bounded by the global RATE_LIMIT_MAX
+      // bucket in plugins/security.ts.
       preHandler: app.requireAdmin,
     },
     async () => {
