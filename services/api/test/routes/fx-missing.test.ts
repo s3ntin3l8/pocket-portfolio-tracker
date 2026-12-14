@@ -370,6 +370,26 @@ describe("mixed-currency trade with missing FX sell counts in excluded", () => {
       app,
       [
         {
+          id: "tx-ok-buy",
+          instrumentId: "inst-ok",
+          type: "buy",
+          quantity: "10",
+          price: "100",
+          fees: "0",
+          currency: "EUR",
+          executedAt: new Date("2025-01-04T00:00:00.000Z"),
+        },
+        {
+          id: "tx-ok-sell",
+          instrumentId: "inst-ok",
+          type: "sell",
+          quantity: "10",
+          price: "110",
+          fees: "0",
+          currency: "EUR",
+          executedAt: new Date("2025-02-04T00:00:00.000Z"),
+        },
+        {
           id: "tx-buy",
           instrumentId: "inst-mix",
           type: "buy",
@@ -396,12 +416,13 @@ describe("mixed-currency trade with missing FX sell counts in excluded", () => {
       undefined,
       undefined,
       [],
-      { "EUR/IDR": "17000" },
+      { EUR: "17000" },
       "pf-mix",
     );
-    expect(log.trades).toEqual([]);
+    expect(log.trades).toHaveLength(1);
+    expect(log.trades[0]?.instrumentId).toBe("inst-ok");
     expect(log.realizedByPortfolio).toEqual([
-      { portfolioId: "pf-mix", amount: "0", closed: 0, excluded: 1 },
+      { portfolioId: "pf-mix", amount: "1700000", closed: 1, excluded: 1 },
     ]);
   });
 });
