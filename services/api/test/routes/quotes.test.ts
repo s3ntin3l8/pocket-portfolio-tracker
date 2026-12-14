@@ -345,6 +345,50 @@ describe("GET /quotes", () => {
     });
   });
 
+  it("falls back to normalized catalog lookup when stored symbol/market has mixed casing or whitespace", async () => {
+    const rawSymbol = ` norm-${crypto.randomUUID().slice(0, 8).toLowerCase()} `;
+    const [inst] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: rawSymbol,
+        market: " idx ",
+        assetClass: "equity",
+        currency: "IDR",
+        name: "Norm Fallback Co",
+      })
+      .returning();
+
+    const quoteAsOf = new Date(Date.now() - 120_000);
+    await app.db.insert(lastPrices).values({
+      instrumentId: inst.id,
+      price: "2600",
+      currency: "IDR",
+      asOf: new Date(),
+      quoteAsOf,
+    });
+
+    const counter = { n: 0 };
+    overrideMarketData(stubService({}, counter));
+
+    const t = await token("quotes-norm-fallback");
+    const res = await app.inject({
+      method: "GET",
+      url: `/quotes?symbol=${rawSymbol.trim().toUpperCase()}&market=IDX&assetClass=equity&currency=IDR`,
+      headers: auth(t),
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(counter.n).toBe(0);
+    expect(res.json()).toEqual({
+      symbol: rawSymbol,
+      market: " idx ",
+      assetClass: "equity",
+      price: "2600",
+      currency: "IDR",
+      asOf: quoteAsOf.toISOString(),
+    });
+  });
+
   it("keeps read-scoped PAT requests cache-only (no provider fetch, no last_prices write)", async () => {
     const [user] = await app.db
       .insert(users)
@@ -427,6 +471,67 @@ describe("GET /quotes", () => {
       .from(lastPrices)
       .where(eq(lastPrices.instrumentId, missInst.id));
     expect(rows).toHaveLength(0);
+
+    // A TTL-expired cached row within MAX_PRICE_CARRY_FORWARD_DAYS is still served to a
+    // read-scoped PAT (only isStaleQuote gates cache-only reads).
+    const ttlExpiredSymbol = `ROEXP-${crypto.randomUUID().slice(0, 8)}`;
+    const [ttlExpiredInst] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: ttlExpiredSymbol,
+        market: "IDX",
+        assetClass: "equity",
+        currency: "IDR",
+        name: "Read Only TTL Expired Co",
+      })
+      .returning();
+    const oneHourAgo = new Date(Date.now() - 3_600_000);
+    await app.db.insert(lastPrices).values({
+      instrumentId: ttlExpiredInst.id,
+      price: "3450",
+      currency: "IDR",
+      asOf: oneHourAgo,
+      quoteAsOf: oneHourAgo,
+    });
+
+    const ttlExpiredRes = await app.inject({
+      method: "GET",
+      url: `/quotes?symbol=${ttlExpiredSymbol}&market=IDX&assetClass=equity&currency=IDR`,
+      headers: auth(pat),
+    });
+    expect(ttlExpiredRes.statusCode).toBe(200);
+    expect(ttlExpiredRes.json().price).toBe("3450");
+    expect(counter.n).toBe(0);
+
+    // A row older than MAX_PRICE_CARRY_FORWARD_DAYS is still rejected with 404.
+    const tooOldSymbol = `ROOLD-${crypto.randomUUID().slice(0, 8)}`;
+    const [tooOldInst] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: tooOldSymbol,
+        market: "IDX",
+        assetClass: "equity",
+        currency: "IDR",
+        name: "Read Only Stale Co",
+      })
+      .returning();
+    const tooOldAsOf = new Date(Date.now() - (MAX_PRICE_CARRY_FORWARD_DAYS + 2) * 86_400_000);
+    await app.db.insert(lastPrices).values({
+      instrumentId: tooOldInst.id,
+      price: "3550",
+      currency: "IDR",
+      asOf: tooOldAsOf,
+      quoteAsOf: tooOldAsOf,
+    });
+
+    const tooOldRes = await app.inject({
+      method: "GET",
+      url: `/quotes?symbol=${tooOldSymbol}&market=IDX&assetClass=equity&currency=IDR`,
+      headers: auth(pat),
+    });
+    expect(tooOldRes.statusCode).toBe(404);
+    expect(tooOldRes.json()).toEqual({ error: "quote_unavailable" });
+    expect(counter.n).toBe(0);
   });
 
   it("rejects a stale provider quote with 404 even when the instrument is not in the catalog", async () => {

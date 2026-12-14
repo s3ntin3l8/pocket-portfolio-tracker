@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { and, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { instruments } from "@portfolio/db";
 import { assetClassSchema, currencyCode } from "@portfolio/schema";
@@ -30,21 +30,29 @@ export async function quotesRoute(app: FastifyInstance) {
     const q = quoteQuerySchema.parse(request.query);
     const md = isReadOnlyPat(request) ? null : await getMarketData();
     const now = new Date();
-    const [instrument] = await app.db
-      .select({
-        id: instruments.id,
-        isin: instruments.isin,
-        symbol: instruments.symbol,
-        market: instruments.market,
-      })
+    const instrumentCols = {
+      id: instruments.id,
+      isin: instruments.isin,
+      symbol: instruments.symbol,
+      market: instruments.market,
+    };
+    const [exact] = await app.db
+      .select(instrumentCols)
       .from(instruments)
-      .where(
-        and(
-          sql`upper(trim(${instruments.market})) = ${q.market}`,
-          sql`upper(trim(${instruments.symbol})) = ${q.symbol}`,
-        ),
-      )
+      .where(and(eq(instruments.market, q.market), eq(instruments.symbol, q.symbol)))
       .limit(1);
+    const [instrument] = exact
+      ? [exact]
+      : await app.db
+          .select(instrumentCols)
+          .from(instruments)
+          .where(
+            and(
+              sql`upper(trim(${instruments.market})) = ${q.market}`,
+              sql`upper(trim(${instruments.symbol})) = ${q.symbol}`,
+            ),
+          )
+          .limit(1);
 
     const symbol = instrument?.symbol ?? q.symbol;
     const market = instrument?.market ?? q.market;
@@ -56,14 +64,9 @@ export async function quotesRoute(app: FastifyInstance) {
       ...(instrument?.isin ? { isin: instrument.isin } : {}),
     };
 
+    const ttlMs = md ? app.config.MARKET_DATA_TTL_MS : Number.POSITIVE_INFINITY;
     const quote = instrument
-      ? await getCachedQuote(
-          app.db,
-          md,
-          { id: instrument.id, ref },
-          app.config.MARKET_DATA_TTL_MS,
-          now,
-        )
+      ? await getCachedQuote(app.db, md, { id: instrument.id, ref }, ttlMs, now)
       : md
         ? await md.getQuote(ref).then((res) => (res && !isStaleQuote(res.asOf, now) ? res : null))
         : null;
