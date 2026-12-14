@@ -10,10 +10,11 @@ import type { ChatMessage, ChatProvider, ChatRequest, ChatResult } from "./types
  *  - OVERVIEW_QUESTION: a progress note, one real `get_net_worth` call, then a fixed answer.
  *  - HOLD_QUESTION: a progress note, then it waits until the client aborts, so a scene can capture
  *    the panel mid-answer. It never answers.
- *  - a message ending in DRAFT_EXAMPLE (the add intro's first example chip, after the hand-off's
- *    "Record this in <depot>: " starter): `list_portfolios`, then `propose_transactions` for that
- *    depot with one fixed buy, then DRAFT_ANSWER. It writes a real draft import (the same one
- *    every time: an identical proposal is deduplicated), so the chat shows the draft card.
+ *  - a message ending in DRAFT_EXAMPLE (the add intro's first example chip, optionally after a
+ *    "Record this in <depot>: " starter): `list_portfolios`, then `propose_transactions` for the
+ *    depot named by that starter or the context pin (`contextPortfolioId`) with one fixed buy,
+ *    then DRAFT_ANSWER. It writes a real draft import (the same one every time: an identical
+ *    proposal is deduplicated), so the chat shows the draft card.
  *  - LONG_DRAFT_QUESTION: `propose_transactions` with three fixed buys whose names are over 30
  *    characters (no ticker/ISIN, so the compact list renders the name), then LONG_DRAFT_ANSWER.
  *  - anything else: a fixed short answer.

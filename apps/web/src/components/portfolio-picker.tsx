@@ -99,9 +99,9 @@ export function PortfolioPicker({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        // Include the full coded label or the missing selection message in the accessible name.
+        // Include the full coded label, placeholder-mode selection, or missing selection message in the accessible name.
         aria-label={
-          ariaLabel && selectionLabel && (depotCodes || missingLabel || (!selected && placeholder))
+          ariaLabel && selectionLabel && (depotCodes || missingLabel || placeholder)
             ? `${ariaLabel}: ${selectionLabel}`
             : ariaLabel
         }

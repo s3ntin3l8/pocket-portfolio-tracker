@@ -1,7 +1,11 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { AccountHolder, Portfolio } from "@portfolio/api-client";
-import { formatDepotLabel, useDepotDirectory } from "@/components/assistant/use-depot-directory";
+import {
+  formatDepotLabel,
+  useDepotDirectory,
+  useDepotDirectoryData,
+} from "@/components/assistant/use-depot-directory";
 
 const MAIN: Portfolio = {
   id: "p1",
@@ -134,5 +138,31 @@ describe("useDepotDirectory", () => {
     await act(async () => resolveHolders([h1, h2]));
     await waitFor(() => expect(result.current?.get(p1.id)?.owner).toBe("Alice"));
     expect(result.current?.get(p2.id)?.owner).toBe("Bob");
+  });
+
+  it("retries a failed eager read when eager is toggled off and back on", async () => {
+    const listPortfolios = vi
+      .fn<() => Promise<Portfolio[]>>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce([MAIN]);
+    const client = { listPortfolios };
+    const { result, rerender } = renderHook(
+      ({ eager }) => useDepotDirectoryData(client, [], eager),
+      { initialProps: { eager: true } },
+    );
+
+    await waitFor(() => expect(listPortfolios).toHaveBeenCalledTimes(1));
+    expect(result.current.portfolios).toEqual([]);
+
+    // Staying eager does not retry in a loop.
+    await act(async () => rerender({ eager: true }));
+    expect(listPortfolios).toHaveBeenCalledTimes(1);
+
+    // Closing and reopening retries and caches the loaded directory.
+    await act(async () => rerender({ eager: false }));
+    await act(async () => rerender({ eager: true }));
+    await waitFor(() => expect(result.current.portfolios).toHaveLength(1));
+    expect(result.current.portfolios[0]?.name).toBe(MAIN.name);
+    expect(listPortfolios).toHaveBeenCalledTimes(2);
   });
 });

@@ -58,26 +58,30 @@ export function useDepotDirectoryData(
   depotIds: readonly string[],
   eager = false,
 ): DepotDirectoryData {
-  // Keep the completion of the initial read distinct from its result, even on failure.
   const [directory, setDirectory] = useState<DepotDirectoryData>();
   const requestedIds = useRef(new Set<string>());
+  const eagerFailed = useRef(false);
+  const prevEager = useRef(eager);
   const loading = useRef(false);
   useEffect(() => {
+    if (eager && !prevEager.current) {
+      eagerFailed.current = false;
+      if (!directory) requestedIds.current.clear();
+    }
+    prevEager.current = eager;
+
     if (loading.current || (!eager && depotIds.length === 0)) return;
     const missing = depotIds.filter(
       (id) => !directory?.depots?.has(id) && !requestedIds.current.has(id),
     );
     if (directory) {
       if (missing.length === 0) return;
-      for (const id of missing) requestedIds.current.add(id);
+    } else if (missing.length === 0 && (!eager || eagerFailed.current)) {
+      return;
     }
+    for (const id of missing) requestedIds.current.add(id);
     loading.current = true;
     void (async () => {
-      let next: DepotDirectoryData = directory ?? {
-        depots: null,
-        portfolios: EMPTY_PORTFOLIOS,
-        codes: EMPTY_CODES,
-      };
       try {
         const holdersPromise =
           client.listAccountHolders?.().catch(() => null) ?? Promise.resolve(null);
@@ -90,25 +94,26 @@ export function useDepotDirectoryData(
           accountHolder: p.accountHolder,
           country: p.country,
         }));
+        eagerFailed.current = false;
+        loading.current = false;
         // Publish names and codes immediately so a slow holders read does not block the depot line.
-        next = {
+        setDirectory({
           depots: new Map(list.map((p) => [p.id, { name: p.name, code: codes.get(p.id) }])),
           portfolios,
           codes,
-        };
-        setDirectory(next);
+        });
 
         const holders = await holdersPromise;
-        next = {
+        setDirectory({
           depots: withOwners(list, codes, holders),
           portfolios,
           codes,
-        };
+        });
       } catch {
-        // Keep the labels already loaded.
+        // Keep a failed initial read out of `directory` so reopening the add intent can retry.
+        if (eager) eagerFailed.current = true;
+        loading.current = false;
       }
-      loading.current = false;
-      setDirectory(next);
     })();
   }, [client, depotIds, directory, eager]);
   return (
