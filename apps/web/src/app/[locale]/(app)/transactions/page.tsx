@@ -314,6 +314,7 @@ export default async function TransactionsPage({
         return (
           <div className="space-y-5">
             {heading}
+            {waitingSection}
             <EmptyState
               headingLevel={2}
               icon={Receipt}

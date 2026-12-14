@@ -119,6 +119,13 @@ describe("WaitingImportsSection", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it("excludes empty draft imports with count 0", () => {
+    const { container } = renderSection([
+      record({ id: "empty-parse", parser: "csv", status: "draft", count: 0 }),
+    ]);
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("filters by scope: keeps depot-less imports under portfolio/holder scope and drops other depots", () => {
     const items = [
       record({ id: "no-depot", portfolioId: null, createdAt: "2026-06-10T12:00:00.000Z" }),

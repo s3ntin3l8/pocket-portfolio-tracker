@@ -21,8 +21,9 @@ export const SRC_STYLE: Record<string, { icon: LucideIcon; bg: string; fg: strin
 export const DEFAULT_SRC = { icon: FileText, bg: "var(--border)", fg: "var(--text-mute)" };
 
 /**
- * Maps a stored `ImportRecord.parser` tag to one of the 5 friendly source categories used
- * for {@link SRC_STYLE} and the `Transactions.sources.*` labels.
+ * Maps a stored `ImportRecord.parser` tag to one of the 6 transaction source categories used
+ * for {@link SRC_STYLE} and the `Transactions.sources.*` labels (`SRC_STYLE` also carries `ai`
+ * for import surfaces, where `sourceMeta` maps `ai` to `sources.ai`).
  *
  * Mirrors `parserToTxSource()` in `services/api/src/services/parsers/dedup.ts` — same tag
  * semantics (csv/dkb/tr-csv → csv, dkb-pdf/tr-pdf → pdf, ibkr, pytr, ai → manual, else → screenshot).

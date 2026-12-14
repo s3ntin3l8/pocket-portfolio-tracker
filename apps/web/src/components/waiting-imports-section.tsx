@@ -43,6 +43,7 @@ export function filterWaitingImports(
   return items
     .filter((imp) => {
       if (imp.status !== "draft") return false;
+      if (imp.count <= 0) return false;
       if (SYNC_PARSERS.has(imp.parser)) return false;
       if (scope.kind === "portfolio") {
         return imp.portfolioId === null || imp.portfolioId === scope.portfolioId;
@@ -113,6 +114,7 @@ export function WaitingImportsSection({
 
   return (
     <BentoBox
+      data-testid="waiting-review"
       title={t("title")}
       aside={
         <span className="tabular text-body-sm font-medium text-muted-foreground">

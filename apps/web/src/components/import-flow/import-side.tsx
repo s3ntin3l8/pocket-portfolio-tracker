@@ -12,7 +12,7 @@ import type { DepotCode as DepotCodeValue } from "@/lib/holdings-map/depot-code"
 import { useApiClient } from "@/lib/api";
 import { trRenewState } from "@/lib/tr-renew";
 import { formatSyncDate } from "@/components/accounts/format";
-import { parserToSourceType } from "@/lib/source-style";
+import { sourceMeta, type SourceTranslator } from "@/components/import-history/utils";
 import type { ImportTargetPortfolio } from "./types";
 
 export type SidePortfolio = ImportTargetPortfolio & { depotCode?: DepotCodeValue };
@@ -119,10 +119,7 @@ export function WaitingForReview({
       <ul>
         {waiting.slice(0, MAX_WAITING_ROWS).map((r) => {
           const depot = r.portfolioId ? byId.get(r.portfolioId) : undefined;
-          const source = parserToSourceType(r.parser);
-          const name =
-            r.originalFilename ??
-            (ts.has(`sources.${source}`) ? ts(`sources.${source}`) : ts("sourcesOther"));
+          const { label: name } = sourceMeta(r, ts as unknown as SourceTranslator);
           const href = `/transactions/import/${r.id}`;
           const date = formatSyncDate(r.createdAt, locale);
           return (

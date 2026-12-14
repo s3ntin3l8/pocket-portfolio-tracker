@@ -102,10 +102,12 @@ async function layoutProblems(page: Page, rootSelector: string): Promise<string[
 function countRowsOnFirstScreen(page: Page): Promise<number> {
   return page.evaluate(() => {
     const bar = document.querySelector("nav.fixed");
-    const summary = document.querySelector("main [data-testid=activity-summary]");
-    const prev = summary?.parentElement?.previousElementSibling;
-    const waitingOffset =
-      prev?.tagName === "SECTION" ? prev.getBoundingClientRect().height + 20 : 0;
+    const waiting = document.querySelector<HTMLElement>("main [data-testid=waiting-review]");
+    const waitingStyle = waiting ? getComputedStyle(waiting) : null;
+    const waitingGap = waitingStyle
+      ? parseFloat(waitingStyle.marginBottom) || parseFloat(waitingStyle.marginTop) || 0
+      : 0;
+    const waitingOffset = waiting ? waiting.offsetHeight + waitingGap : 0;
     const limit = (bar ? bar.getBoundingClientRect().top : window.innerHeight) + waitingOffset;
     return [...document.querySelectorAll("main [data-testid=activity-row]")].filter((el) => {
       const r = el.getBoundingClientRect();
