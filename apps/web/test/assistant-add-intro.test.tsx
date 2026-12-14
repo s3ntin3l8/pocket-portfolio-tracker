@@ -201,6 +201,20 @@ describe("the add intro", () => {
     expect(await screen.findByRole("button", { name: "Into: Choose a depot" })).toBeInTheDocument();
   });
 
+  it("clears a stale depot pin once portfolios load so the chip and next send agree", async () => {
+    script = [
+      { type: "message", text: "Ok." },
+      { type: "done", rounds: 1 },
+    ];
+    const input = await openFromAdd("p:missing-depot");
+    expect(await screen.findByRole("button", { name: "Into: Choose a depot" })).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: "Bought 1 AAPL" } });
+    fireEvent.click(screen.getByRole("button", { name: A.send }));
+    await waitFor(() => expect(client.streamAssistantChat).toHaveBeenCalled());
+    const [body] = client.streamAssistantChat.mock.calls[0] as unknown as [{ scope?: string }];
+    expect(body.scope).toBe("all");
+  });
+
   it("keeps the message field empty across close and reopen with add intent", async () => {
     render(<Shell />);
     const toggle = await openButton();

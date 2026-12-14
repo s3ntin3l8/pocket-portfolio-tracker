@@ -124,14 +124,3 @@ export function useDepotDirectoryData(
     }
   );
 }
-
-/**
- * The caller's depots by id, loaded when the intro or a draft first names a depot.
- * An id missing from that directory can trigger one refresh, even if it stays missing.
- */
-export function useDepotDirectory(
-  client: Pick<ApiClient, "listPortfolios"> & Partial<Pick<ApiClient, "listAccountHolders">>,
-  depotIds: readonly string[],
-): Map<string, DepotLabel> | null {
-  return useDepotDirectoryData(client, depotIds).depots;
-}

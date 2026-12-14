@@ -91,9 +91,9 @@ export const STUB_ANSWER =
   "This is a demo answer: nothing here comes from a model.";
 
 /**
- * The depot the hand-off's starter names: "Record this in <depot>: …", or with attachments on
- * "Record this in <depot> — paste the text or attach a statement: …". A depot name may itself
- * contain " — ", so only that exact suffix is stripped.
+ * Legacy starter prefix when a message still begins with `"Record this in <depot>: …"` or
+ * `"Record this in <depot> — paste the text or attach a statement: …"`. A depot name may itself
+ * contain `" — "`, so only that exact suffix is stripped.
  */
 function starterDepot(question: string): string | null {
   return (

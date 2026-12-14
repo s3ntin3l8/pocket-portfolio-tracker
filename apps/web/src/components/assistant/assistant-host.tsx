@@ -194,6 +194,14 @@ export default function AssistantHost({
   if (intro?.portfolioId) depotIds.push(intro.portfolioId);
   const { depots, portfolios, codes } = useDepotDirectoryData(client, depotIds, intro !== null);
 
+  useEffect(() => {
+    if (!intro?.portfolioId || portfolios.length === 0) return;
+    if (portfolios.some((p) => p.id === intro.portfolioId)) return;
+    scopeOverride.current = null;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- drop a stale pin once the depot list confirms it no longer exists
+    setIntro((prev) => (prev ? { ...prev, portfolioId: null } : prev));
+  }, [intro?.portfolioId, portfolios]);
+
   const selectDepot = useCallback((portfolioId: string) => {
     scopeOverride.current = `p:${portfolioId}`;
     setIntro((prev) => (prev ? { ...prev, portfolioId } : { portfolioId }));
