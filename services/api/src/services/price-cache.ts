@@ -23,14 +23,24 @@ export interface CachedQuote {
   asOf: string;
 }
 
+function parseQuoteAsOf(asOf: string | null | undefined, fallback: Date): Date {
+  if (!asOf) return fallback;
+  const t = Date.parse(asOf);
+  return Number.isFinite(t) ? new Date(t) : fallback;
+}
+
 /** Write fetched quotes into the last_prices cache (one upsert per instrument). */
 export async function upsertLastPrices(
   db: DB,
-  quotes: Record<string, { price: string; currency: string; previousClose?: string | null }>,
+  quotes: Record<
+    string,
+    { price: string; currency: string; previousClose?: string | null; asOf?: string | null }
+  >,
   now: Date,
 ): Promise<void> {
   for (const [instrumentId, q] of Object.entries(quotes)) {
     const previousClose = q.previousClose ?? null;
+    const quoteAsOf = parseQuoteAsOf(q.asOf, now);
     await db
       .insert(lastPrices)
       .values({
@@ -39,17 +49,18 @@ export async function upsertLastPrices(
         previousClose,
         currency: q.currency,
         asOf: now,
+        quoteAsOf,
       })
       .onConflictDoUpdate({
         target: lastPrices.instrumentId,
-        set: { price: q.price, previousClose, currency: q.currency, asOf: now },
+        set: { price: q.price, previousClose, currency: q.currency, asOf: now, quoteAsOf },
       });
   }
 }
 
 async function readThroughQuotes(
   db: DB,
-  service: MarketDataService,
+  service: MarketDataService | null,
   refs: PricedRef[],
   ttlMs: number,
   now: Date = new Date(),
@@ -69,20 +80,21 @@ async function readThroughQuotes(
     );
   const fresh = new Set<string>();
   for (const row of cached) {
-    const asOfIso = new Date(row.asOf).toISOString();
-    if (new Date(row.asOf).getTime() >= cutoff && !isStaleQuote(asOfIso, now)) {
+    const fetchedAtMs = new Date(row.asOf).getTime();
+    const quoteAsOfIso = new Date(row.quoteAsOf ?? row.asOf).toISOString();
+    if (fetchedAtMs >= cutoff && !isStaleQuote(quoteAsOfIso, now)) {
       quotes[row.instrumentId] = {
         price: row.price,
         currency: row.currency,
         ...(row.previousClose != null ? { previousClose: row.previousClose } : {}),
-        asOf: asOfIso,
+        asOf: quoteAsOfIso,
       };
       fresh.add(row.instrumentId);
     }
   }
 
   const stale = refs.filter((r) => !fresh.has(r.id));
-  if (stale.length === 0) return quotes;
+  if (stale.length === 0 || !service) return quotes;
 
   const fetched = await service.getQuotes(stale.map((r) => ({ id: r.id, ref: r.ref })));
   // A provider can answer with a quote whose own `asOf` is long past (a delisted or
@@ -90,7 +102,7 @@ async function readThroughQuotes(
   // window it counts as MISSING — same threshold as the historical fallback and the
   // backfill (`MAX_PRICE_CARRY_FORWARD_DAYS`) — so the holding drops to the valuation's
   // stale-history/valued-at-cost path instead of being marked to a dead price forever
-  // (audit B13). Not written back either: the cache's `asOf` is the FETCH time, so caching
+  // (audit B13). Not written back either: `as_of` is the fetch time, so caching
   // it would launder the dead quote into a "fresh" row for the next TTL window.
   const valid = dropStaleQuotes(fetched, now);
   for (const [instrumentId, q] of Object.entries(valid)) {
@@ -98,7 +110,7 @@ async function readThroughQuotes(
       price: q.price,
       currency: q.currency,
       ...(q.previousClose != null ? { previousClose: q.previousClose } : {}),
-      asOf: q.asOf ?? now.toISOString(),
+      asOf: parseQuoteAsOf(q.asOf, now).toISOString(),
     };
   }
   await upsertLastPrices(db, valid, now);
@@ -138,7 +150,7 @@ export async function getCachedQuotes(
  */
 export async function getCachedQuote(
   db: DB,
-  service: MarketDataService,
+  service: MarketDataService | null,
   ref: PricedRef,
   ttlMs: number,
   now: Date = new Date(),

@@ -750,6 +750,13 @@
       "when": 1797156717046,
       "tag": "0106_bored_captain_cross",
       "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1797217017642,
+      "tag": "0107_melodic_swordsman",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { randomBytes } from "node:crypto";
 import { generateKeyPair, SignJWT } from "jose";
 import { eq } from "drizzle-orm";
-import { instruments, lastPrices } from "@portfolio/db";
+import { apiTokens, instruments, lastPrices, users } from "@portfolio/db";
 import { MAX_PRICE_CARRY_FORWARD_DAYS } from "@portfolio/core";
 import {
   MarketDataService,
@@ -11,6 +12,7 @@ import {
 } from "@portfolio/market-data";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
+import { hashToken } from "../../src/plugins/auth.js";
 import { overrideMarketData, invalidateMarketData } from "../../src/services/market-data.js";
 
 const ISSUER = "https://auth.test/application/o/portfolio/";
@@ -187,7 +189,7 @@ describe("GET /quotes", () => {
       })
       .returning();
 
-    const providerAsOf = new Date().toISOString();
+    const providerAsOf = new Date(Date.now() - 86_400_000).toISOString();
     const counter = { n: 0 };
     overrideMarketData(
       stubService(
@@ -228,8 +230,12 @@ describe("GET /quotes", () => {
       .where(eq(lastPrices.instrumentId, inst.id));
     expect(cachedRows).toHaveLength(1);
     expect(cachedRows[0]!.price).toBe("4850");
+    expect(cachedRows[0]!.quoteAsOf?.toISOString()).toBe(providerAsOf);
+    // Fetch time (`as_of`) is stamped with `now`, distinct from the provider's `quote_as_of`.
+    expect(cachedRows[0]!.asOf.getTime()).toBeGreaterThan(Date.parse(providerAsOf));
 
-    // Second call within TTL hits the cache without calling the provider again.
+    // Second call within TTL hits the cache without calling the provider again and
+    // preserves the provider's quote timestamp instead of the cache-write time.
     const second = await app.inject({
       method: "GET",
       url: `/quotes?symbol=${symbol}&market=IDX&assetClass=equity&currency=IDR`,
@@ -238,6 +244,189 @@ describe("GET /quotes", () => {
     expect(second.statusCode).toBe(200);
     expect(counter.n).toBe(1);
     expect(second.json().price).toBe("4850");
+    expect(second.json().asOf).toBe(providerAsOf);
+  });
+
+  it("rejects a cached row whose quote_as_of is older than MAX_PRICE_CARRY_FORWARD_DAYS even if as_of is recent", async () => {
+    const symbol = `STALEQ-${crypto.randomUUID().slice(0, 8)}`;
+    const [inst] = await app.db
+      .insert(instruments)
+      .values({
+        symbol,
+        market: "IDX",
+        assetClass: "equity",
+        currency: "IDR",
+        name: "Stale Quote Timestamp Co",
+      })
+      .returning();
+
+    const fetchedAt = new Date(Date.now() - 60_000);
+    const quoteAsOf = new Date(Date.now() - (MAX_PRICE_CARRY_FORWARD_DAYS + 2) * 86_400_000);
+    await app.db.insert(lastPrices).values({
+      instrumentId: inst.id,
+      price: "5000",
+      currency: "IDR",
+      asOf: fetchedAt,
+      quoteAsOf,
+    });
+
+    const counter = { n: 0 };
+    overrideMarketData(
+      stubService(
+        {
+          [symbol]: {
+            price: "5000",
+            currency: "IDR",
+            asOf: quoteAsOf.toISOString(),
+          },
+        },
+        counter,
+      ),
+    );
+
+    const prevTtl = app.config.MARKET_DATA_TTL_MS;
+    app.config.MARKET_DATA_TTL_MS = 30 * 86_400_000;
+    try {
+      const t = await token("quotes-stale-quote-as-of");
+      const res = await app.inject({
+        method: "GET",
+        url: `/quotes?symbol=${symbol}&market=IDX&assetClass=equity&currency=IDR`,
+        headers: auth(t),
+      });
+
+      expect(res.statusCode).toBe(404);
+      expect(res.json()).toEqual({ error: "quote_unavailable" });
+    } finally {
+      app.config.MARKET_DATA_TTL_MS = prevTtl;
+    }
+  });
+
+  it("normalizes symbol and market casing/whitespace before catalog lookup", async () => {
+    const symbol = `NORM-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    const [inst] = await app.db
+      .insert(instruments)
+      .values({
+        symbol,
+        market: "IDX",
+        assetClass: "equity",
+        currency: "IDR",
+        name: "Norm Co",
+      })
+      .returning();
+
+    const quoteAsOf = new Date(Date.now() - 120_000);
+    await app.db.insert(lastPrices).values({
+      instrumentId: inst.id,
+      price: "2500",
+      currency: "IDR",
+      asOf: new Date(),
+      quoteAsOf,
+    });
+
+    const counter = { n: 0 };
+    overrideMarketData(stubService({}, counter));
+
+    const t = await token("quotes-norm");
+    const res = await app.inject({
+      method: "GET",
+      url: `/quotes?symbol=${encodeURIComponent(` ${symbol.toLowerCase()} `)}&market=idx&assetClass=equity&currency=IDR`,
+      headers: auth(t),
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(counter.n).toBe(0);
+    expect(res.json()).toEqual({
+      symbol,
+      market: "IDX",
+      assetClass: "equity",
+      price: "2500",
+      currency: "IDR",
+      asOf: quoteAsOf.toISOString(),
+    });
+  });
+
+  it("keeps read-scoped PAT requests cache-only (no provider fetch, no last_prices write)", async () => {
+    const [user] = await app.db
+      .insert(users)
+      .values({
+        authSub: `quotes-ro-${crypto.randomUUID().slice(0, 8)}`,
+        email: `${randomBytes(6).toString("hex")}@test.example`,
+      })
+      .returning();
+    const pat = `pt_${randomBytes(24).toString("base64url")}`;
+    await app.db.insert(apiTokens).values({
+      userId: user.id,
+      name: "read-only",
+      scope: "read",
+      tokenHash: hashToken(pat),
+      tokenPrefix: pat.slice(0, 12),
+    });
+
+    const hitSymbol = `ROHIT-${crypto.randomUUID().slice(0, 8)}`;
+    const [hitInst] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: hitSymbol,
+        market: "IDX",
+        assetClass: "equity",
+        currency: "IDR",
+        name: "Read Only Hit Co",
+      })
+      .returning();
+    const hitAsOf = new Date(Date.now() - 60_000);
+    await app.db.insert(lastPrices).values({
+      instrumentId: hitInst.id,
+      price: "3300",
+      currency: "IDR",
+      asOf: hitAsOf,
+      quoteAsOf: hitAsOf,
+    });
+
+    const missSymbol = `ROMISS-${crypto.randomUUID().slice(0, 8)}`;
+    const [missInst] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: missSymbol,
+        market: "IDX",
+        assetClass: "equity",
+        currency: "IDR",
+        name: "Read Only Miss Co",
+      })
+      .returning();
+
+    const counter = { n: 0 };
+    overrideMarketData(
+      stubService(
+        {
+          [missSymbol]: { price: "4400", currency: "IDR", asOf: new Date().toISOString() },
+        },
+        counter,
+      ),
+    );
+
+    const hitRes = await app.inject({
+      method: "GET",
+      url: `/quotes?symbol=${hitSymbol}&market=IDX&assetClass=equity&currency=IDR`,
+      headers: auth(pat),
+    });
+    expect(hitRes.statusCode).toBe(200);
+    expect(hitRes.json().price).toBe("3300");
+    expect(counter.n).toBe(0);
+
+    const missRes = await app.inject({
+      method: "GET",
+      url: `/quotes?symbol=${missSymbol}&market=IDX&assetClass=equity&currency=IDR`,
+      headers: auth(pat),
+    });
+    expect(missRes.statusCode).toBe(404);
+    expect(missRes.json()).toEqual({ error: "quote_unavailable" });
+    expect(counter.n).toBe(0);
+
+    const rows = await app.db
+      .select()
+      .from(lastPrices)
+      .where(eq(lastPrices.instrumentId, missInst.id));
+    expect(rows).toHaveLength(0);
   });
 
   it("rejects a stale provider quote with 404 even when the instrument is not in the catalog", async () => {
