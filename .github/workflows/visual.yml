@@ -1,8 +1,9 @@
 name: Visual check
 
-# Advisory: renders the routes a UI change touches on the merge base and on the PR in visual-kit's pinned
-# image and comments what changed (pixels, axe, console errors, overflow, unnamed controls). The report is
-# the `visual-check-report` artifact. Locally: `make visual-check ROUTES=/en/holdings`.
+# Advisory: renders the scenes a PR expects to change (every scene when it names none, see `narrow-prs` below)
+# on the merge base and on the PR in visual-kit's pinned image and comments what changed (pixels, axe, console
+# errors, overflow, unnamed controls). The report is the `visual-check-report` artifact.
+# Locally: `make visual-check ROUTES=/en/holdings`.
 on:
   pull_request:
     paths:
@@ -39,6 +40,16 @@ jobs:
     with:
       # Each push to main is checked against its parent: a change the merged PR did not show is drift.
       drift-check: true
+      # A PR renders only the scenes of its `visual-expect` marker (PR body, else the issue it closes) plus the
+      # smoke set. It renders everything without a marker, with a name that is not a scene, or when it changes the
+      # render harness. Pushes to main always render everything, and drift-check there catches what was left out.
+      narrow-prs: true
+      # Scene names, comma-separated (a space or a path would not mean the same thing):
+      # - holdings: the landing list, with the app shell and navigation on every viewport.
+      # - activity: the other main list (transaction rows, filters).
+      # - instrument: a detail view, reached by navigating from a list.
+      # - add-sheet: phone only, the bottom navigation bar and its Add menu.
+      smoke-routes: "holdings,activity,instrument,add-sheet"
       # drift-check needs the base cache; explicit so that turning it off cannot drop drift silently.
       base-cache: true
       pages: true

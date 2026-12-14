@@ -33,7 +33,7 @@ a finding.
    - A `responses.ts` update for a serializer change.
    - A golden ledger for a new derived figure.
    - Holdings-cursor parity when the holdings fold changed.
-   - A visual-check note for UI changes.
+   - A visual-check note for UI changes, and a `visual-expect` marker for code changes.
    - Generic PR text: no personal names, account numbers or balances.
 
 ## Output

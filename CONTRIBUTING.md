@@ -44,7 +44,10 @@ If `npm run format:check` fails, `npm run format` applies the fix in place.
 
 If you changed what a screen looks like, run `make visual-check ROUTES=<routes>` (needs Docker; it
 compares the merge base with your tree and writes `visual/.out/check/report/`), put the result in
-the PR's **Visual check** section. Checks in two worktrees can run at the same time: the demo takes ports
+the PR's **Visual check** section. Every PR or issue that can change code also carries a
+`<!-- visual-expect: scene-a, scene-b -->` comment (or `<!-- visual-expect: none -->`) naming scenes from
+`visual/scenes.json`: CI then renders only those plus a smoke set. Without it, or with an unknown name, a
+render-harness change or a fork's PR, CI renders every scene. Checks in two worktrees can run at the same time: the demo takes ports
 3915 (web) and 3910 (API), or the next free pair when those are taken, and prints which. To fix them, set
 `VISUAL_WEB_PORT` / `VISUAL_API_PORT` (a taken one is an error). A web port other than 3915 has its own base
 cache, so its first run renders the base again. The README images are not part of a UI PR: the weekly `visual-refresh`
