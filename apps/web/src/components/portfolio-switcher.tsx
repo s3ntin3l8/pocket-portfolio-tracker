@@ -256,9 +256,7 @@ export function PortfolioSwitcher({
     (valuation.data?.byPortfolio ?? []).flatMap((d) => {
       const holdings = d.holdings ?? [];
       const blind =
-        holdings.length > 0 &&
-        holdings.every(noDisplayFigures) &&
-        Object.keys(d.cashDisplay ?? {}).length === 0;
+        holdings.length > 0 && holdings.every(noDisplayFigures) && new Decimal(d.netWorth).isZero();
       return blind ? [] : [[d.portfolioId, d.netWorth] as const];
     }),
   );

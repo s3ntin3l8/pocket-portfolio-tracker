@@ -425,6 +425,68 @@ describe("PortfolioSwitcher", () => {
     });
   });
 
+  it("shows — when a wholly fxMissing depot has a zero cash entry", async () => {
+    getNetWorth.mockResolvedValue({
+      displayCurrency: "IDR",
+      netWorth: "0",
+      byPortfolio: [
+        {
+          portfolioId: "p1",
+          netWorth: "0",
+          cashDisplay: { IDR: "0" },
+          holdings: [{ fxMissing: true, marketValueDisplay: null }],
+        },
+        { portfolioId: "p2", netWorth: "0", cashDisplay: {}, holdings: [] },
+      ],
+    });
+
+    renderSwitcher({ portfolios: two, selectedId: null }, "id");
+    fireEvent.click(
+      screen.getByRole("button", { name: new RegExp(`^${idMessages.PortfolioSwitcher.label}: `) }),
+    );
+    const p = screen.getByRole("dialog", { name: idMessages.PortfolioSwitcher.show });
+
+    await waitFor(() => {
+      expect(within(p).getByRole("button", { name: /Main/ })).toHaveTextContent("—");
+    });
+    expect(within(p).getByRole("button", { name: /DKB/ })).toHaveTextContent("Rp 0");
+  });
+
+  it("keeps a liability-only depot total when all holdings are fxMissing", async () => {
+    getNetWorth.mockResolvedValue({
+      displayCurrency: "EUR",
+      netWorth: "-4000.00",
+      byPortfolio: [
+        {
+          portfolioId: "p1",
+          netWorth: "1000.00",
+          cashDisplay: {},
+          holdings: [{ fxMissing: false, marketValueDisplay: "1000.00" }],
+        },
+        {
+          portfolioId: "p2",
+          netWorth: "-5000.00",
+          cashDisplay: {},
+          holdings: [{ fxMissing: true, marketValueDisplay: null }],
+        },
+        { portfolioId: "p3", netWorth: "0", cashDisplay: {}, holdings: [] },
+        { portfolioId: "p4", netWorth: "0", cashDisplay: {}, holdings: [] },
+      ],
+    });
+
+    renderSwitcher({ portfolios: household, holders: people, selectedId: null });
+    openMenu();
+    const p = panel();
+
+    await waitFor(() => {
+      expect(within(p).getByRole("button", { name: /Euro/ })).toHaveTextContent("-€5,000.00");
+    });
+    expect(within(p).getByRole("button", { name: /^Ana/ })).toHaveTextContent("-€4,000.00");
+    expect(within(p).getByRole("button", { name: /All portfolios/ })).toHaveTextContent(
+      "-€4,000.00",
+    );
+  });
+
   it("formats values in the Indonesian locale", async () => {
     getNetWorth.mockResolvedValue({
       displayCurrency: "IDR",
