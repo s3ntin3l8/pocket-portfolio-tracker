@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { KvRows } from "@/components/insights/kv-rows";
 import { DepotName } from "@/components/transactions-table/row-parts";
 import { ReportDetailLink, ReportDetailOverlay } from "@/components/reports/frame/report-detail";
-import { Link } from "@/i18n/navigation";
+import { ScopeLink } from "@/components/scope-link";
 import { rowCost } from "@/lib/reports/costs";
 import { useCostsLabels } from "./use-costs-labels";
 import type { DepotCode as DepotCodeValue } from "@/lib/holdings-map/depot-code";
@@ -143,8 +143,7 @@ export function CostsLedgerRows({
 }
 
 /** The transaction overlay (`?tx=<id>`): what the row cost, which kind it counts as, and the
- *  transaction's facts, with a link to the transaction itself (`/transactions/<id>/edit`, as the
- *  detail sheet and search open it: Activity has no link to one transaction yet). */
+ *  transaction's facts, with a link to open the transaction in Activity (`/transactions?tx=<id>`). */
 export function CostTransactionOverlay({
   rows,
   depots,
@@ -181,7 +180,7 @@ export function CostTransactionOverlay({
       }}
       footer={(id) => (
         <Button asChild variant="outline">
-          <Link href={`/transactions/${id}/edit`}>{t("openTransaction")}</Link>
+          <ScopeLink href={`/transactions?tx=${id}`}>{t("openTransaction")}</ScopeLink>
         </Button>
       )}
     >

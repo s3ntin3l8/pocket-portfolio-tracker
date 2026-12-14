@@ -1555,6 +1555,25 @@
       "viewports": ["phone"]
     },
     {
+      "name": "activity-detail-from-link",
+      "path": "/en/reports/costs",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "[data-cost-row] >> nth=0"
+        },
+        {
+          "waitFor": "[data-report-detail=tx]"
+        },
+        {
+          "click": "[data-report-detail=tx] >> role=link[name=\"Open in Activity\"]"
+        },
+        {
+          "waitFor": "role=dialog"
+        }
+      ]
+    },
+    {
       "name": "instrument",
       "path": "/en/holdings",
       "tags": ["check", "audit"],

@@ -32,6 +32,7 @@ import { useBatchActions } from "./transactions-table/batch-actions";
 import { ReassignMergeDialogs } from "./transactions-table/reassign-merge";
 import { DesktopTable } from "./transactions-table/desktop";
 import { selectAllState } from "@/lib/select-all-state";
+import { syncUrlParams } from "@/lib/url-state";
 import { MobileView } from "./transactions-table/mobile";
 import { ActivitySummary, activitySummaryModel } from "./transactions-table/summary";
 import { depotOptionsFor, type CodedPortfolio } from "./transactions-table/row-parts";
@@ -76,6 +77,7 @@ export function TransactionsTable({
   actions,
   heading,
   listLabel,
+  initialDetailTx = null,
 }: {
   rows: TxRow[];
   showPortfolio?: boolean;
@@ -108,6 +110,9 @@ export function TransactionsTable({
   heading?: React.ReactNode;
   /** The list box's accessible name, when the page names it differently from Activity. */
   listLabel?: string;
+  /** Transaction preloaded from `?tx=<id>` so a deep link opens even when the row sits
+   *  outside the current page, filter or scope. */
+  initialDetailTx?: TxRow | null;
 }) {
   const ta = useTranslations("Anomalies");
   const locale = useLocale();
@@ -128,7 +133,10 @@ export function TransactionsTable({
 
   const { flaggedRows, flaggedLoading } = useFlaggedRows(showFlagged, anomalyByTxId, portfolioId);
 
-  const [detailTx, setDetailTx] = useState<TxRow | null>(null);
+  const urlTxId = searchParams.get("tx");
+  const [detailTx, setDetailTx] = useState<TxRow | null>(initialDetailTx);
+  const [prevUrlTxId, setPrevUrlTxId] = useState<string | null>(urlTxId);
+  const [prevInitialDetailTx, setPrevInitialDetailTx] = useState<TxRow | null>(initialDetailTx);
   const [editTx, setEditTx] = useState<TxRow | null>(null);
 
   const { accumulatedRows, loadingMore, handleLoadMore, visibleCount, setVisibleCount } =
@@ -198,12 +206,45 @@ export function TransactionsTable({
     setShowFlagged(false);
   }
 
-  if (detailTx) {
-    const freshDetailTx = viewSourceRows.find((r) => r.id === detailTx.id) ?? null;
-    if (freshDetailTx !== detailTx) {
-      setDetailTx(freshDetailTx);
+  if (urlTxId !== prevUrlTxId) {
+    setPrevUrlTxId(urlTxId);
+    if (urlTxId) {
+      const matched =
+        viewSourceRows.find((r) => r.id === urlTxId) ??
+        (initialDetailTx?.id === urlTxId ? initialDetailTx : null);
+      if (matched) setDetailTx(matched);
+    } else if (detailTx?.id === prevUrlTxId) {
+      setDetailTx(null);
     }
   }
+  if (initialDetailTx !== prevInitialDetailTx) {
+    setPrevInitialDetailTx(initialDetailTx);
+    if (initialDetailTx && urlTxId === initialDetailTx.id) {
+      setDetailTx(initialDetailTx);
+    }
+  }
+
+  if (detailTx) {
+    const freshDetailTx = viewSourceRows.find((r) => r.id === detailTx.id) ?? null;
+    if (freshDetailTx) {
+      if (freshDetailTx !== detailTx) {
+        setDetailTx(freshDetailTx);
+      }
+    } else if (detailTx.id === initialDetailTx?.id) {
+      if (initialDetailTx !== detailTx) {
+        setDetailTx(initialDetailTx);
+      }
+    } else {
+      setDetailTx(null);
+    }
+  }
+
+  const closeDetail = () => {
+    setDetailTx(null);
+    if (urlTxId) {
+      syncUrlParams({ tx: null });
+    }
+  };
 
   const viewSignature = `${draftFilter}|${showFlagged}|${sortKey}`;
   const [prevViewSignature, setPrevViewSignature] = useState(viewSignature);
@@ -591,21 +632,22 @@ export function TransactionsTable({
         tx={detailTx}
         anomaly={detailTx ? (anomalyByTxId.get(detailTx.id) ?? null) : null}
         open={!!detailTx}
+        backToClose={!urlTxId || detailTx?.id !== urlTxId}
         onOpenChange={(o) => {
-          if (!o) setDetailTx(null);
+          if (!o) closeDetail();
         }}
         onDeleted={() => {
-          setDetailTx(null);
+          closeDetail();
           router.refresh();
         }}
         portfolios={portfolios}
         scopeCurrency={scopeCurrency}
         onEdit={(tx) => {
-          setDetailTx(null);
+          closeDetail();
           setEditTx(tx);
         }}
         onReassign={(tx) => {
-          setDetailTx(null);
+          closeDetail();
           setReassignRows([tx]);
         }}
         onResolve={(tx, action) => onResolveOne(tx, action)}

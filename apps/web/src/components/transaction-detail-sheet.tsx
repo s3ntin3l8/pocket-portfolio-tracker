@@ -74,6 +74,9 @@ interface TransactionDetailSheetProps {
   onResolve?: (tx: TxRow, action: "confirm" | "discard") => void;
   /** True while this row's draft is being confirmed/discarded (spinner + disable). */
   resolving?: boolean;
+  /** Whether Back closes the dialog via a history marker. Pass `false` when the URL itself
+   *  owns the open state (e.g. `?tx=<id>`). */
+  backToClose?: boolean;
   /** The scope currency for the "≈ in" display. Defaults to IDR. */
   scopeCurrency?: string;
 }
@@ -89,6 +92,7 @@ export function TransactionDetailSheet({
   onReassign,
   onResolve,
   resolving = false,
+  backToClose = true,
   scopeCurrency = "IDR",
 }: TransactionDetailSheetProps) {
   const t = useTranslations("Transactions");
@@ -435,7 +439,7 @@ export function TransactionDetailSheet({
   // Transaction Detail v2.dc.html, `isDesktop = S.w >= 760`"); DialogContent's single
   // `md`/768px breakpoint now applies here too, an 8px shift from that source.
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={onOpenChange} backToClose={backToClose}>
       <DialogContent
         size="sm"
         hideClose
