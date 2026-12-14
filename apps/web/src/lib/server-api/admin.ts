@@ -132,6 +132,20 @@ async function attempt<T>(load: () => Promise<T>): Promise<AdminLoaded<T>> {
 }
 
 /**
+ * The server's "now" for Admin page renders. When `DEMO_NOW` is set (the demo harness), pin to it
+ * instead of reading the ticking demo clock so the jobs timeline and relative times stay
+ * deterministic across captures.
+ */
+function serverNowIso(): string {
+  const demoNow = process.env.DEMO_NOW;
+  if (demoNow) {
+    const parsed = Date.parse(demoNow);
+    if (!Number.isNaN(parsed)) return new Date(parsed).toISOString();
+  }
+  return new Date().toISOString();
+}
+
+/**
  * Everything the Admin page needs, each source on its own so one failing leaves the rest of the
  * page working. The overview (`section` undefined) loads all of it; a phone sub-page only its
  * own section's data (the API's rate limit is shared by every request of a page load).
@@ -158,7 +172,7 @@ export async function loadAdminPage(section?: AdminSection): Promise<AdminPageDa
     run(want("users"), () => api!.getAdminUsers()),
   ]);
   return {
-    now: new Date().toISOString(),
+    now: serverNowIso(),
     jobs,
     unmapped,
     providers,
