@@ -142,13 +142,25 @@ describe("isIsin", () => {
 
 describe("mapExchange", () => {
   it("maps EU/EEA venues to their trading currency (case-insensitive)", () => {
-    expect(mapExchange("AMS")).toMatchObject({ currency: "EUR" }); // Euronext Amsterdam
-    expect(mapExchange("par")).toMatchObject({ currency: "EUR" }); // Euronext Paris
-    expect(mapExchange("MIL")).toMatchObject({ currency: "EUR" }); // Borsa Italiana
-    expect(mapExchange("MCE")).toMatchObject({ currency: "EUR" }); // BME Madrid
-    expect(mapExchange("STU")).toMatchObject({ currency: "EUR" }); // Börse Stuttgart
-    expect(mapExchange("EBS")).toMatchObject({ currency: "CHF" }); // SIX Swiss
+    expect(mapExchange("AMS")).toMatchObject({ market: "AMS", currency: "EUR" }); // Euronext Amsterdam
+    expect(mapExchange("XAMS")).toMatchObject({ market: "AMS", currency: "EUR" });
+    expect(mapExchange("par")).toMatchObject({ market: "PAR", currency: "EUR" }); // Euronext Paris
+    expect(mapExchange("XPAR")).toMatchObject({ market: "PAR", currency: "EUR" });
+    expect(mapExchange("MIL")).toMatchObject({ market: "MIL", currency: "EUR" }); // Borsa Italiana
+    expect(mapExchange("MTA")).toMatchObject({ market: "MIL", currency: "EUR" });
+    expect(mapExchange("XMIL")).toMatchObject({ market: "MIL", currency: "EUR" });
+    expect(mapExchange("MCE")).toMatchObject({ market: "MCE", currency: "EUR" }); // BME Madrid
+    expect(mapExchange("BME")).toMatchObject({ market: "MCE", currency: "EUR" });
+    expect(mapExchange("XMAD")).toMatchObject({ market: "MCE", currency: "EUR" });
+    expect(mapExchange("STU")).toMatchObject({ market: "STU", currency: "EUR" }); // Börse Stuttgart
+    expect(mapExchange("XSTU")).toMatchObject({ market: "STU", currency: "EUR" });
+    expect(mapExchange("EBS")).toMatchObject({ market: "SWX", currency: "CHF" }); // SIX Swiss
+    expect(mapExchange("XSWX")).toMatchObject({ market: "SWX", currency: "CHF" });
+    expect(mapExchange("SIX")).toMatchObject({ market: "SWX", currency: "CHF" });
     expect(mapExchange("GER")).toMatchObject({ market: "XETRA", currency: "EUR" });
+    expect(mapExchange("FSX")).toMatchObject({ market: "XETRA", currency: "EUR" });
+    expect(mapExchange("XFRA")).toMatchObject({ market: "XETRA", currency: "EUR" });
+    expect(mapExchange("AMEX")).toMatchObject({ market: "US", currency: "USD" });
   });
 
   it("leaves London (LSE) unmapped — its listings mix currencies", () => {

@@ -108,6 +108,7 @@ export function useCorporateActionForm({
     setSelected(i);
     setResults([]);
     setDiscovered([]);
+    setInfo(null);
   }
 
   /**
@@ -119,15 +120,19 @@ export function useCorporateActionForm({
     const key = found.isin ?? found.symbol;
     try {
       const matches = await client.searchInstruments(key);
-      if (matches.length > 0) {
-        // The row named a market: take that listing if it is saved.
-        setSelected(matches.find((m) => m.market === found.market) ?? matches[0]);
+      // The row named a market: never silently resolve to a listing on another market.
+      const foundMarket = found.market?.trim().toUpperCase();
+      const match = foundMarket
+        ? matches.find((m) => m.market.trim().toUpperCase() === foundMarket)
+        : undefined;
+      if (match) {
+        setSelected(match);
         setResults([]);
         setDiscovered([]);
         setQuery("");
       } else {
         setQuery(found.symbol);
-        setResults([]);
+        setResults(matches);
         setDiscovered([]);
         setInfo(t("notInPortfolios", { symbol: found.symbol }));
       }

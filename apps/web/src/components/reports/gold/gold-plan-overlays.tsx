@@ -17,6 +17,7 @@ import {
   useReportDetail,
 } from "@/components/reports/frame/report-detail";
 import { isPlanFinished, openMargin, scheduleView, type FoldedRun } from "@/lib/reports/gold";
+import { marketLabel } from "@/lib/market-label";
 import { cn, formatMoney, formatQuantity } from "@/lib/utils";
 import { GoldInstallmentMenu } from "./gold-installment-menu";
 import { goldErrorMessage } from "./gold-errors";
@@ -316,6 +317,7 @@ export function GoldPlanOverlay({
  *  chosen date, plus optional fees. Ends with the toast "Plan paid off" and its Undo. */
 export function GoldPayoffOverlay({ plans }: { plans: GoldPlan[] }) {
   const t = useTranslations("GoldReport");
+  const tMarket = useTranslations("Market");
   const tToast = useTranslations("SaveToast");
   const locale = useLocale();
   const router = useRouter();
@@ -377,7 +379,8 @@ export function GoldPayoffOverlay({ plans }: { plans: GoldPlan[] }) {
       title={() => t("payoffTitle")}
       description={(id) => {
         const plan = find(id);
-        return plan ? [title(plan, locale), plan.provider].filter(Boolean).join(" · ") : null;
+        const provider = plan?.provider ? marketLabel(tMarket, plan.provider) : null;
+        return plan ? [title(plan, locale), provider].filter(Boolean).join(" · ") : null;
       }}
       footer={(id) => {
         const plan = find(id);

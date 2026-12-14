@@ -194,12 +194,17 @@ describe("GoldPlanCard", () => {
   it("shows status, progress, the four facts and the next installment", () => {
     wrap(<GoldPlanCard plan={plan()} displayCurrency="IDR" locale="en" />);
     expect(screen.getByRole("heading", { name: "Cicilan emas · 5 g" })).toBeInTheDocument();
-    expect(screen.getByText(/GALERI24 · contract ••••1234 · started/)).toBeInTheDocument();
+    expect(screen.getByText(/Galeri 24 · contract ••••1234 · started/)).toBeInTheDocument();
     expect(screen.getByText("On track")).toBeInTheDocument();
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
     expect(screen.getByText("Financed gold")).toBeInTheDocument();
     expect(screen.getByText("Per month")).toBeInTheDocument();
     expect(screen.getByText(/#2 on Mar 13, 2026/)).toBeInTheDocument();
+  });
+
+  it("keeps a free-text provider name unchanged", () => {
+    wrap(<GoldPlanCard plan={plan({ provider: "Pegadaian" })} displayCurrency="IDR" locale="en" />);
+    expect(screen.getByText(/Pegadaian · contract ••••1234 · started/)).toBeInTheDocument();
   });
 
   it("marks an overdue plan and drops Pay off early when nothing is owed", () => {
@@ -303,6 +308,7 @@ describe("plan overlays", () => {
     at("?payoff=l1");
     wrap(<GoldReportView data={report()} />);
     const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/Galeri 24/)).toBeInTheDocument();
     expect(within(dialog).getByText("Principal still open")).toBeInTheDocument();
     // Margin not yet paid: the three open installments' margin, from the schedule.
     expect(within(dialog).getByText(/375,000/)).toBeInTheDocument();

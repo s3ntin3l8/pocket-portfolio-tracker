@@ -37,6 +37,7 @@ const EXCHANGE_MAP: Record<string, MarketInfo> = {
   UN: { market: "US", currency: "USD" },
   UW: { market: "US", currency: "USD" },
   UQ: { market: "US", currency: "USD" },
+  AMEX: { market: "US", currency: "USD" },
   // Germany / Xetra (EUR).
   XETR: { market: "XETRA", currency: "EUR" },
   XETRA: { market: "XETRA", currency: "EUR" },
@@ -44,6 +45,8 @@ const EXCHANGE_MAP: Record<string, MarketInfo> = {
   GR: { market: "XETRA", currency: "EUR" },
   GY: { market: "XETRA", currency: "EUR" },
   FRA: { market: "XETRA", currency: "EUR" },
+  FSX: { market: "XETRA", currency: "EUR" },
+  XFRA: { market: "XETRA", currency: "EUR" },
   // Other EU/EEA venues. Yahoo prices these in their local currency, and a UCITS ETF or
   // EU equity ISIN frequently cross-lists here (e.g. a fund's Stuttgart or Euronext line).
   // Mapping the currency lets ISIN resolution prefer the listing that matches the holding's
@@ -51,11 +54,20 @@ const EXCHANGE_MAP: Record<string, MarketInfo> = {
   // a EUR holding. LSE is deliberately left unmapped: its listings mix USD/GBP/GBp, so we
   // can't pin a reliable currency, and leaving it unmapped keeps it out of EUR resolution.
   AMS: { market: "AMS", currency: "EUR" }, // Euronext Amsterdam
+  XAMS: { market: "AMS", currency: "EUR" },
   PAR: { market: "PAR", currency: "EUR" }, // Euronext Paris
+  XPAR: { market: "PAR", currency: "EUR" },
   MIL: { market: "MIL", currency: "EUR" }, // Borsa Italiana (Milan)
+  MTA: { market: "MIL", currency: "EUR" },
+  XMIL: { market: "MIL", currency: "EUR" },
   MCE: { market: "MCE", currency: "EUR" }, // BME (Madrid)
+  BME: { market: "MCE", currency: "EUR" },
+  XMAD: { market: "MCE", currency: "EUR" },
   STU: { market: "STU", currency: "EUR" }, // Börse Stuttgart
+  XSTU: { market: "STU", currency: "EUR" },
   EBS: { market: "SWX", currency: "CHF" }, // SIX Swiss Exchange
+  XSWX: { market: "SWX", currency: "CHF" },
+  SIX: { market: "SWX", currency: "CHF" },
   // Singapore (SGD).
   SGX: { market: "SGX", currency: "SGD" },
   XSES: { market: "SGX", currency: "SGD" },
