@@ -96,7 +96,7 @@ describe("GoldReportView", () => {
     ).not.toBeInTheDocument();
     expect(within(strip).getByText(/next Mar 13, 2026/)).toBeInTheDocument();
     expect(within(strip).getByText(/latest payoff Feb 20, 2026/)).toBeInTheDocument();
-    expect(screen.getByText(/updated at/)).toBeInTheDocument();
+    expect(screen.getByText(/updated at 09:00/)).toBeInTheDocument();
   });
 
   it("shows 'about …' in the display currency when a plan's currency differs and hides it when FX is missing", () => {
