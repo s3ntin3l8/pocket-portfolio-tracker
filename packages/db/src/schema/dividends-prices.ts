@@ -43,4 +43,5 @@ export const lastPrices = pgTable("last_prices", {
   previousClose: numeric("previous_close"),
   currency: text("currency").notNull(),
   asOf: timestamp("as_of", { withTimezone: true }).notNull(),
+  quoteAsOf: timestamp("quote_as_of", { withTimezone: true }),
 }).enableRLS();
