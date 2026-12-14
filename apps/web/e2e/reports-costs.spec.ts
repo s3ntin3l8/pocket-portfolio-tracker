@@ -61,6 +61,7 @@ test("open a cost row, close it with Back, switch the year", async ({ page }) =>
     .locator("[data-report-detail=tx]")
     .getByRole("link", { name: "Open in Activity" })
     .click();
+  await expect(page).toHaveURL(new RegExp(`/en/transactions\\?tx=${id}$`));
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`/en/reports/costs\\?year=all&tx=${id}$`));
