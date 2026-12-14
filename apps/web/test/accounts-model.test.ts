@@ -1,14 +1,31 @@
 import { describe, expect, it } from "vitest";
-import type { AccountHolder, IbkrConnection, Portfolio, TrConnection } from "@portfolio/api-client";
+import type {
+  AccountHolder,
+  IbkrConnection,
+  Portfolio,
+  TrConnection,
+  TxSource,
+} from "@portfolio/api-client";
 import {
   accountsOrigin,
   buildAccountsModel,
+  classifyManualSources,
   depotUpdateState,
   fsaAllocation,
   isValidBirthYear,
   isFsaEligible,
   withOrigin,
 } from "../src/lib/accounts/model";
+
+const sources = (over: Partial<Record<TxSource, number>> = {}): Record<TxSource, number> => ({
+  screenshot: 0,
+  csv: 0,
+  manual: 0,
+  pytr: 0,
+  pdf: 0,
+  ibkr: 0,
+  ...over,
+});
 
 const holder = (id: string, over: Partial<AccountHolder> = {}): AccountHolder => ({
   id,
@@ -117,8 +134,31 @@ describe("depotUpdateState", () => {
   });
 
   it("ignores a disconnected or elsewhere-bound connection", () => {
-    expect(depotUpdateState(pf("a"), tr({ status: "disconnected" }), null).state).toBe("none");
-    expect(depotUpdateState(pf("z"), tr(), ibkr()).state).toBe("none");
+    expect(depotUpdateState(pf("a"), tr({ status: "disconnected" }), null).state).toBe(
+      "manualOnly",
+    );
+    expect(depotUpdateState(pf("z"), tr(), ibkr()).state).toBe("manualOnly");
+  });
+
+  it("classifies depots without a connection by their transaction sources", () => {
+    expect(classifyManualSources(undefined)).toBe("manualOnly");
+    expect(classifyManualSources(sources())).toBe("manualOnly");
+    expect(classifyManualSources(sources({ manual: 4 }))).toBe("manualOnly");
+    expect(classifyManualSources(sources({ csv: 2, pdf: 1 }))).toBe("importOnly");
+    expect(classifyManualSources(sources({ manual: 1, screenshot: 2 }))).toBe("mixed");
+    expect(classifyManualSources(sources({ ibkr: 3 }))).toBe("notConnected");
+    expect(classifyManualSources(sources({ pytr: 2 }))).toBe("notConnected");
+
+    expect(depotUpdateState(pf("z", { sourceCounts: sources({ pdf: 3 }) }), null, null).state).toBe(
+      "importOnly",
+    );
+    expect(
+      depotUpdateState(pf("z", { sourceCounts: sources({ manual: 1, csv: 2 }) }), null, null).state,
+    ).toBe("mixed");
+    expect(
+      depotUpdateState(pf("z", { sourceCounts: sources({ manual: 1, ibkr: 2 }) }), null, null)
+        .state,
+    ).toBe("notConnected");
   });
 
   it("marks a Trade Republic child depot as not syncable", () => {
@@ -135,8 +175,14 @@ describe("buildAccountsModel", () => {
   const portfolios = [
     pf("a", { accountHolderId: "me", taxAllowanceAnnual: "600" }),
     pf("b", { accountHolderId: "me", taxAllowanceAnnual: "500" }),
-    pf("c", { accountHolderId: "me", country: "ID" }),
-    pf("d", { accountHolderId: "kid", taxAllowanceAnnual: "1000" }),
+    pf("c", { accountHolderId: "me", country: "ID", sourceCounts: sources({ csv: 2 }) }),
+    pf("d", {
+      accountHolderId: "kid",
+      taxAllowanceAnnual: "1000",
+      brokerage: "Trade Republic",
+      portfolioType: "child",
+      sourceCounts: sources({ manual: 1, pdf: 1 }),
+    }),
     pf("e", { accountHolderId: null, name: "Loose" }),
   ];
   const values = new Map([
@@ -180,7 +226,15 @@ describe("buildAccountsModel", () => {
   });
 
   it("counts how the depots update", () => {
-    expect(model.updates).toEqual({ connected: 1, expired: 1, awaiting: 0, none: 3 });
+    expect(model.updates).toEqual({
+      connected: 1,
+      expired: 1,
+      awaiting: 0,
+      importOnly: 1,
+      manualOnly: 1,
+      mixed: 1,
+      notConnected: 0,
+    });
   });
 
   it("drops the FSA under the Indonesian tax regime", () => {

@@ -1,5 +1,11 @@
 import Decimal from "decimal.js";
-import type { AccountHolder, IbkrConnection, Portfolio, TrConnection } from "@portfolio/api-client";
+import type {
+  AccountHolder,
+  IbkrConnection,
+  Portfolio,
+  TrConnection,
+  TxSource,
+} from "@portfolio/api-client";
 import { depotCode, type DepotCode } from "@/lib/holdings-map/depot-code";
 import { resolveBrokerage } from "@/lib/brokerages";
 import { trRenewState } from "@/lib/tr-renew";
@@ -24,12 +30,16 @@ export const DEFAULT_FSA_CAP = "1000";
 export type BrokerKind = "tr" | "ibkr";
 
 /**
- * How a depot gets its transactions, as far as the connections tell:
+ * How a depot gets its transactions:
  * - `connected`, `expired` (login expired or the last sync failed), `awaiting` (pairing);
  * - `childUnsupported`: a Trade Republic child depot (no child sync yet);
- * - `none`: no broker connection (imports or entries by hand; the API does not say which).
+ * - `importOnly` / `manualOnly` / `mixed` / `notConnected`: no live broker connection, classified
+ *   from `sourceCounts`.
  */
-export type DepotUpdateState = "connected" | "expired" | "awaiting" | "childUnsupported" | "none";
+export type ManualUpdateState = "importOnly" | "manualOnly" | "mixed" | "notConnected";
+
+export type DepotUpdateState =
+  "connected" | "expired" | "awaiting" | "childUnsupported" | ManualUpdateState;
 
 export interface DepotRow {
   portfolio: Portfolio;
@@ -81,7 +91,10 @@ export interface UpdateCounts {
   connected: number;
   expired: number;
   awaiting: number;
-  none: number;
+  importOnly: number;
+  manualOnly: number;
+  mixed: number;
+  notConnected: number;
 }
 
 export interface AccountsModel {
@@ -114,9 +127,31 @@ const dec = (v: string | null | undefined) => {
   }
 };
 
+/**
+ * How a depot without a live broker connection gets its transactions:
+ * - `"notConnected"` when it has broker-synced rows (`pytr` or `ibkr`) and no live connection
+ *   (e.g. after disconnecting the broker — its history came from the broker, not imports),
+ * - `"importOnly"` when every transaction comes from an import source (`csv`, `pdf`, `screenshot`),
+ * - `"mixed"` when it has both import sources (`csv`, `pdf`, `screenshot`) and `manual` entries,
+ * - `"manualOnly"` when all are `manual` (or the depot has no transactions yet).
+ */
+export function classifyManualSources(
+  sourceCounts?: Readonly<Record<TxSource, number>>,
+): ManualUpdateState {
+  if (!sourceCounts) return "manualOnly";
+  const brokerSynced = (sourceCounts.pytr ?? 0) + (sourceCounts.ibkr ?? 0);
+  if (brokerSynced > 0) return "notConnected";
+  const manual = sourceCounts.manual ?? 0;
+  const imports =
+    (sourceCounts.csv ?? 0) + (sourceCounts.pdf ?? 0) + (sourceCounts.screenshot ?? 0);
+  if (imports > 0 && manual > 0) return "mixed";
+  if (imports > 0) return "importOnly";
+  return "manualOnly";
+}
+
 /** Which broker connection (if any) is bound to this depot, and its state. */
 export function depotUpdateState(
-  portfolio: Pick<Portfolio, "id" | "brokerage" | "portfolioType">,
+  portfolio: Pick<Portfolio, "id" | "brokerage" | "portfolioType" | "sourceCounts">,
   tr: TrConnection | null,
   ibkr: IbkrConnection | null,
 ): { broker: BrokerKind | null; state: DepotUpdateState; lastSyncAt: string | null } {
@@ -142,7 +177,7 @@ export function depotUpdateState(
   if (key === "trade-republic" && portfolio.portfolioType === "child") {
     return { broker: null, state: "childUnsupported", lastSyncAt: null };
   }
-  return { broker: null, state: "none", lastSyncAt: null };
+  return { broker: null, state: classifyManualSources(portfolio.sourceCounts), lastSyncAt: null };
 }
 
 /**
@@ -263,10 +298,21 @@ export function buildAccountsModel(input: AccountsInput): AccountsModel {
     });
   }
 
-  const updates: UpdateCounts = { connected: 0, expired: 0, awaiting: 0, none: 0 };
+  const updates: UpdateCounts = {
+    connected: 0,
+    expired: 0,
+    awaiting: 0,
+    importOnly: 0,
+    manualOnly: 0,
+    mixed: 0,
+    notConnected: 0,
+  };
   for (const r of rows) {
-    if (r.state === "childUnsupported") updates.none += 1;
-    else updates[r.state] += 1;
+    if (r.state === "childUnsupported") {
+      updates[classifyManualSources(r.portfolio.sourceCounts)] += 1;
+    } else {
+      updates[r.state] += 1;
+    }
   }
 
   return { people, unassigned, attention, updates, householdTotal };

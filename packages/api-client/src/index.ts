@@ -1107,7 +1107,13 @@ export interface Portfolio {
   /** Number of transactions in the portfolio. Populated only by the list endpoint
    *  (GET /portfolios) — used by the delete-confirm UI; omitted on create/edit responses. */
   transactionCount?: number;
+  /** Per-source transaction counts in the portfolio. Populated only by the list endpoint
+   *  (GET /portfolios); omitted on create/edit responses. */
+  sourceCounts?: Record<TxSource, number>;
 }
+
+/** Transaction provenance stored on each `transactions.source` row (`txSourceEnum`). */
+export type TxSource = "screenshot" | "csv" | "manual" | "pytr" | "pdf" | "ibkr";
 
 /** Presentation metadata for an instrument; `null` on cash (instrument-less) rows. */
 export interface InstrumentMeta {

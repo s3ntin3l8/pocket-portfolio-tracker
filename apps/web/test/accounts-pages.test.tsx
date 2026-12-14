@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import type { AccountHolder, Portfolio } from "@portfolio/api-client";
+import type { AccountHolder, Portfolio, TxSource } from "@portfolio/api-client";
 import messages from "../messages/en.json";
 
 const push = vi.fn();
@@ -99,6 +99,16 @@ function intl(ui: React.ReactNode) {
   );
 }
 
+const sources = (over: Partial<Record<TxSource, number>> = {}): Record<TxSource, number> => ({
+  screenshot: 0,
+  csv: 0,
+  manual: 0,
+  pytr: 0,
+  pdf: 0,
+  ibkr: 0,
+  ...over,
+});
+
 const holders = [holder("a"), holder("k", { type: "child", birthYear: 2016, name: "Kid" })];
 const portfolios = [
   pf("1", {
@@ -107,9 +117,20 @@ const portfolios = [
     brokerage: "Trade Republic",
     taxAllowanceAnnual: "800",
   }),
-  pf("2", { accountHolderId: "a", accountHolder: "Person a", taxAllowanceAnnual: "300" }),
-  pf("3", { accountHolderId: "k", accountHolder: "Kid", country: "ID" }),
-  pf("4", { name: "Loose" }),
+  pf("2", {
+    accountHolderId: "a",
+    accountHolder: "Person a",
+    taxAllowanceAnnual: "300",
+    sourceCounts: sources({ csv: 2 }),
+  }),
+  pf("3", {
+    accountHolderId: "k",
+    accountHolder: "Kid",
+    country: "ID",
+    sourceCounts: sources({ manual: 1, pdf: 1 }),
+  }),
+  pf("4", { name: "Loose", sourceCounts: sources({ manual: 3 }) }),
+  pf("5", { accountHolderId: "k", accountHolder: "Kid", sourceCounts: sources({ pytr: 2 }) }),
 ];
 const model = buildAccountsModel({
   portfolios,
@@ -190,7 +211,7 @@ describe("AccountsPageView", () => {
   it("shows people with totals and their depots, and a quiet No owner group", () => {
     view();
     expect(screen.getByRole("heading", { name: "Accounts", level: 1 })).toBeInTheDocument();
-    expect(screen.getByText("2 people · 4 depots")).toBeInTheDocument();
+    expect(screen.getByText("2 people · 5 depots")).toBeInTheDocument();
     expect(screen.getByText("€1,000.00")).toBeInTheDocument();
     expect(screen.getByText("90% of household")).toBeInTheDocument();
     // The row is named by what it shows (name first), so the name contains the visible text.
@@ -200,6 +221,32 @@ describe("AccountsPageView", () => {
     );
     expect(screen.getAllByText("No owner").length).toBeGreaterThan(0);
     expect(screen.getByText("How the depots update")).toBeInTheDocument();
+  });
+
+  it("shows per-depot source states and splits non-zero update counts in Household", () => {
+    view();
+    expect(
+      within(screen.getByRole("link", { name: /Depot 2/ })).getByText("Import only"),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("link", { name: /Depot 3/ })).getByText("Imports and by hand"),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("link", { name: /Loose/ })).getByText("Entered by hand"),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("link", { name: /Depot 5/ })).getByText("Not connected"),
+    ).toBeInTheDocument();
+
+    const updatesHeading = screen.getByRole("heading", { name: "How the depots update" });
+    const updatesList = updatesHeading.nextElementSibling as HTMLElement;
+    expect(within(updatesList).getByText("Login expired")).toBeInTheDocument();
+    expect(within(updatesList).getByText("Import only")).toBeInTheDocument();
+    expect(within(updatesList).getByText("Entered by hand")).toBeInTheDocument();
+    expect(within(updatesList).getByText("Imports and by hand")).toBeInTheDocument();
+    expect(within(updatesList).getByText("Not connected")).toBeInTheDocument();
+    expect(within(updatesList).queryByText("Synced automatically")).not.toBeInTheDocument();
+    expect(within(updatesList).queryByText("Awaiting approval")).not.toBeInTheDocument();
   });
 
   it("opens Add person and Add depot (for a person) through the URL", () => {

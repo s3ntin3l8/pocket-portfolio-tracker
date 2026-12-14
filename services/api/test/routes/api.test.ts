@@ -7,6 +7,7 @@ import {
   instruments,
   portfolioSnapshots,
   prices,
+  transactions,
   userBenchmarkSymbols,
   users as schemaUsers,
 } from "@portfolio/db";
@@ -150,8 +151,9 @@ describe("auth + portfolios + transactions", () => {
     expect(created2.json().brokerage).toBeNull();
   });
 
-  it("GET /portfolios reports transactionCount per portfolio", async () => {
+  it("GET /portfolios reports transactionCount and sourceCounts per portfolio", async () => {
     const t = await token("count-user");
+    const otherToken = await token("other-count-user");
     const portfolioId = (
       await app.inject({
         method: "POST",
@@ -160,10 +162,22 @@ describe("auth + portfolios + transactions", () => {
         payload: { name: "Counted", baseCurrency: "idr" },
       })
     ).json().id;
+    const otherPortfolioId = (
+      await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers: auth(otherToken),
+        payload: { name: "Other", baseCurrency: "idr" },
+      })
+    ).json().id;
 
-    // A fresh portfolio has no transactions.
+    // A fresh portfolio has no transactions and zeroed sourceCounts.
     const before = await app.inject({ method: "GET", url: "/portfolios", headers: auth(t) });
-    expect(before.json()[0]).toMatchObject({ id: portfolioId, transactionCount: 0 });
+    expect(before.json()[0]).toMatchObject({
+      id: portfolioId,
+      transactionCount: 0,
+      sourceCounts: { screenshot: 0, csv: 0, manual: 0, pytr: 0, pdf: 0, ibkr: 0 },
+    });
 
     const [bbri] = await app.db
       .insert(instruments)
@@ -184,9 +198,66 @@ describe("auth + portfolios + transactions", () => {
         },
       });
     }
+    // Insert import-sourced rows directly and a row for another user to verify scoping.
+    await app.db.insert(transactions).values([
+      {
+        portfolioId,
+        instrumentId: bbri.id,
+        type: "buy",
+        quantity: "5",
+        price: "5000",
+        currency: "IDR",
+        executedAt: new Date("2026-02-11T03:00:00.000Z"),
+        source: "csv",
+      },
+      {
+        portfolioId,
+        instrumentId: bbri.id,
+        type: "dividend",
+        quantity: "0",
+        price: "1000",
+        currency: "IDR",
+        executedAt: new Date("2026-02-12T03:00:00.000Z"),
+        source: "pdf",
+      },
+      {
+        portfolioId,
+        instrumentId: bbri.id,
+        type: "buy",
+        quantity: "1",
+        price: "5000",
+        currency: "IDR",
+        executedAt: new Date("2026-02-12T04:00:00.000Z"),
+        source: "pytr",
+      },
+      {
+        portfolioId,
+        instrumentId: bbri.id,
+        type: "buy",
+        quantity: "1",
+        price: "5000",
+        currency: "IDR",
+        executedAt: new Date("2026-02-12T05:00:00.000Z"),
+        source: "ibkr",
+      },
+      {
+        portfolioId: otherPortfolioId,
+        instrumentId: bbri.id,
+        type: "buy",
+        quantity: "1",
+        price: "5000",
+        currency: "IDR",
+        executedAt: new Date("2026-02-12T03:00:00.000Z"),
+        source: "screenshot",
+      },
+    ]);
 
     const after = await app.inject({ method: "GET", url: "/portfolios", headers: auth(t) });
-    expect(after.json()[0]).toMatchObject({ id: portfolioId, transactionCount: 2 });
+    expect(after.json()[0]).toMatchObject({
+      id: portfolioId,
+      transactionCount: 6,
+      sourceCounts: { screenshot: 0, csv: 1, manual: 2, pytr: 1, pdf: 1, ibkr: 1 },
+    });
   });
 
   it("GET /portfolios/values returns id+netWorth for each portfolio", async () => {

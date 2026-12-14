@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { and, eq, sql } from "drizzle-orm";
-import { accountHolders, portfolios, transactions } from "@portfolio/db";
+import { accountHolders, portfolios, transactions, type txSourceEnum } from "@portfolio/db";
 import { portfolioInputSchema, portfolioPatchSchema } from "@portfolio/schema";
 import { flattenPortfolio } from "../lib/portfolio.js";
 import { mapPool } from "../lib/promise-pool.js";
@@ -22,25 +22,61 @@ export async function portfoliosRoute(app: FastifyInstance) {
   }
 
   // List the authenticated user's portfolios, with holder-derived fields flattened in.
-  // Each row carries `transactionCount` (a cheap correlated count over the indexed
-  // portfolioId) so the delete-confirm UI can state how much data it will remove.
+  // A single grouped subquery over the user's transactions computes both `transactionCount`
+  // (so the delete-confirm UI can state how much data it will remove) and `sourceCounts`
+  // (so Accounts can classify how each depot's transactions arrive) in one pass.
   app.get("/portfolios", { preHandler: app.authenticate }, async (request) => {
     const id = request.userId;
+    const txCounts = app.db
+      .select({
+        portfolioId: transactions.portfolioId,
+        total: sql<number>`count(*)::int`.as("total"),
+        screenshot:
+          sql<number>`count(*) filter (where ${transactions.source} = 'screenshot')::int`.as(
+            "screenshot",
+          ),
+        csv: sql<number>`count(*) filter (where ${transactions.source} = 'csv')::int`.as("csv"),
+        manual: sql<number>`count(*) filter (where ${transactions.source} = 'manual')::int`.as(
+          "manual",
+        ),
+        pytr: sql<number>`count(*) filter (where ${transactions.source} = 'pytr')::int`.as("pytr"),
+        pdf: sql<number>`count(*) filter (where ${transactions.source} = 'pdf')::int`.as("pdf"),
+        ibkr: sql<number>`count(*) filter (where ${transactions.source} = 'ibkr')::int`.as("ibkr"),
+      })
+      .from(transactions)
+      .innerJoin(portfolios, eq(transactions.portfolioId, portfolios.id))
+      .where(eq(portfolios.userId, id))
+      .groupBy(transactions.portfolioId)
+      .as("tx_counts");
     const rows = await app.db
       .select({
         portfolio: portfolios,
         holder: accountHolders,
-        transactionCount: sql<number>`(select count(*)::int from ${transactions}
-          where ${transactions.portfolioId} = ${portfolios.id})`,
+        total: txCounts.total,
+        screenshot: txCounts.screenshot,
+        csv: txCounts.csv,
+        manual: txCounts.manual,
+        pytr: txCounts.pytr,
+        pdf: txCounts.pdf,
+        ibkr: txCounts.ibkr,
       })
       .from(portfolios)
       .leftJoin(accountHolders, eq(portfolios.accountHolderId, accountHolders.id))
+      .leftJoin(txCounts, eq(portfolios.id, txCounts.portfolioId))
       .where(eq(portfolios.userId, id));
     request.timingName = "GET /portfolios";
     request.timingMeta = { portfolioCount: rows.length };
     return rows.map((r) => ({
       ...flattenPortfolio(r.portfolio, r.holder),
-      transactionCount: Number(r.transactionCount),
+      transactionCount: Number(r.total ?? 0),
+      sourceCounts: {
+        screenshot: Number(r.screenshot ?? 0),
+        csv: Number(r.csv ?? 0),
+        manual: Number(r.manual ?? 0),
+        pytr: Number(r.pytr ?? 0),
+        pdf: Number(r.pdf ?? 0),
+        ibkr: Number(r.ibkr ?? 0),
+      } satisfies Record<(typeof txSourceEnum.enumValues)[number], number>,
     }));
   });
 

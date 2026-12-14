@@ -4021,7 +4021,10 @@
       "expired": "Session expired",
       "awaiting": "Awaiting approval",
       "childUnsupported": "No child sync",
-      "none": "Not connected"
+      "importOnly": "Import only",
+      "manualOnly": "Entered by hand",
+      "mixed": "Imports and by hand",
+      "notConnected": "Not connected"
     },
     "lastSync": "Last sync {date}",
     "syncedOn": "Synced {date}",
@@ -4033,7 +4036,10 @@
       "connected": "Synced automatically",
       "expired": "Login expired",
       "awaiting": "Awaiting approval",
-      "none": "Imported or entered by hand"
+      "importOnly": "Import only",
+      "manualOnly": "Entered by hand",
+      "mixed": "Imports and by hand",
+      "notConnected": "Not connected"
     },
     "emptyTitle": "No people or depots yet",
     "emptyBody": "Add a person first, then a depot for them.",
