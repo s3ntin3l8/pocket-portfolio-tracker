@@ -911,23 +911,11 @@
     },
     {
       "name": "admin",
-      "mask": [
-        "div:has(+ ul[aria-label^='Last and next run']) > :nth-child(2)",
-        "ul[aria-label^='Last and next run'] > li > :nth-child(2)",
-        "div:has(+ ul[aria-label^='Jalan terakhir']) > :nth-child(2)",
-        "ul[aria-label^='Jalan terakhir'] > li > :nth-child(2)"
-      ],
       "path": "/en/admin",
       "tags": ["check", "audit"]
     },
     {
       "name": "admin-id",
-      "mask": [
-        "div:has(+ ul[aria-label^='Last and next run']) > :nth-child(2)",
-        "ul[aria-label^='Last and next run'] > li > :nth-child(2)",
-        "div:has(+ ul[aria-label^='Jalan terakhir']) > :nth-child(2)",
-        "ul[aria-label^='Jalan terakhir'] > li > :nth-child(2)"
-      ],
       "path": "/id/admin",
       "tags": ["check", "audit"]
     },
@@ -965,12 +953,6 @@
     },
     {
       "name": "admin-jobs-all",
-      "mask": [
-        "div:has(+ ul[aria-label^='Last and next run']) > :nth-child(2)",
-        "ul[aria-label^='Last and next run'] > li > :nth-child(2)",
-        "div:has(+ ul[aria-label^='Jalan terakhir']) > :nth-child(2)",
-        "ul[aria-label^='Jalan terakhir'] > li > :nth-child(2)"
-      ],
       "path": "/en/admin",
       "tags": ["check", "audit"],
       "steps": [
@@ -1029,12 +1011,6 @@
     },
     {
       "name": "admin-add-user",
-      "mask": [
-        "div:has(+ ul[aria-label^='Last and next run']) > :nth-child(2)",
-        "ul[aria-label^='Last and next run'] > li > :nth-child(2)",
-        "div:has(+ ul[aria-label^='Jalan terakhir']) > :nth-child(2)",
-        "ul[aria-label^='Jalan terakhir'] > li > :nth-child(2)"
-      ],
       "path": "/en/admin",
       "tags": ["check", "audit"],
       "steps": [
