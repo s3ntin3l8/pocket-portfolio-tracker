@@ -65,8 +65,9 @@ function summaryConditions(conditions: SQL[]): SQL[] {
  * The rows are always imported; the portfolio's `cashCounted` toggle decides whether they
  * are *counted* (net worth, cash balance, contributions) and whether they are *shown* here.
  * For an invest-only (cash-outside) portfolio the transaction list is the securities ledger,
- * so these rows are filtered out of the query — the data is still in the database, and every
- * derivation reads it from there directly (routes/transactions/shared/helpers.ts), never
+ * so confirmed/archived cash rows are filtered out of the query (draft rows stay visible so
+ * they can be confirmed or discarded in Activity) — the data is still in the database, and
+ * every derivation reads it from there directly (routes/transactions/shared/helpers.ts), never
  * through this route.
  *
  * Only the broker-reported cash movements are hidden. A hand-authored `adjustment` (the
@@ -83,12 +84,17 @@ const CASH_TRANSACTION_TYPES = ["deposit", "withdrawal"] as const;
  * networth scope spanning several portfolios hides each portfolio's cash rows according to
  * that portfolio's own boundary. `type` and `portfolioId` are both NOT NULL, so the
  * `NOT IN` semantics are unambiguous.
+ *
+ * Draft rows (`status = "draft"`) stay visible even when they are cash movements in a
+ * cash-outside portfolio, because Activity is where a draft is confirmed or discarded
+ * (`resolve-drafts`). Once confirmed, the boundary hides them again.
  */
 export function hideCashRows(cashOutsidePortfolioIds: string[]): SQL | undefined {
   if (cashOutsidePortfolioIds.length === 0) return undefined;
   return or(
     notInArray(transactions.portfolioId, cashOutsidePortfolioIds),
     notInArray(transactions.type, [...CASH_TRANSACTION_TYPES]),
+    eq(transactions.status, "draft"),
   );
 }
 
