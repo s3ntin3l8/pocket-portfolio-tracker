@@ -61,6 +61,7 @@ export function AppShell({
   children: React.ReactNode;
   portfolios?: (Pick<Portfolio, "id" | "name" | "brokerage" | "accountHolder"> & {
     accountHolderId?: string | null;
+    country?: string | null;
   })[];
   holders?: Pick<AccountHolder, "id" | "name">[];
   selectedId?: string | null;

@@ -111,6 +111,7 @@ export default async function AppLayout({
             brokerage: p.brokerage,
             accountHolder: p.accountHolder,
             accountHolderId: p.accountHolderId,
+            country: p.country,
           }))}
           holders={people}
           selectedId={selection.selectedId}
