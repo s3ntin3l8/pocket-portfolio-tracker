@@ -105,7 +105,7 @@ export function GoldReportView({ data }: { data: GoldReport }) {
   const { open, finished } = sortPlans(data.plans);
   const price = sharedBuybackPrice(data.holdings);
   const next = nextInstallment(open);
-  const owedEntries = Object.entries(data.totals.outstandingTotalByCurrency).filter(
+  const owedEntries = Object.entries(data.totals.outstandingTotalByCurrency ?? {}).filter(
     ([, v]) => Number(v) !== 0,
   );
   const outstanding = owedEntries.map(([c, v]) => formatMoney(Number(v), c, locale)).join(" · ");
@@ -141,7 +141,7 @@ export function GoldReportView({ data }: { data: GoldReport }) {
     value: outstanding || "—",
     sub: !outstanding
       ? t("statOutstandingNone")
-      : !sameCurrency && data.totals.outstandingDisplay !== null
+      : !sameCurrency && data.totals.outstandingDisplay != null
         ? t("statOutstandingAbout", { amount: m(data.totals.outstandingDisplay) })
         : undefined,
   };
@@ -242,7 +242,7 @@ export function GoldReportView({ data }: { data: GoldReport }) {
         side={
           <>
             <BentoBox title={t("valuedTitle")} tone="side" wrapTitle>
-              <p className="text-body-sm text-muted-foreground">
+              <p className="text-body-sm text-muted-foreground" suppressHydrationWarning>
                 {price
                   ? priceTime
                     ? t("valuedBodyPriceAt", {

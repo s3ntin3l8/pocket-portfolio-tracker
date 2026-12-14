@@ -9,13 +9,7 @@ export interface PricedRef {
   ref: InstrumentRef;
 }
 
-/** Latest price + currency (+ prior close), keyed by instrument id. */
-export type PriceMap = Record<
-  string,
-  { price: string; currency: string; previousClose?: string | null }
->;
-
-/** Cached quote with its `asOf` timestamp, for single-instrument quote callers. */
+/** Cached quote with its `asOf` timestamp, for valuation and quote callers. */
 export interface CachedQuote {
   price: string;
   currency: string;
@@ -117,37 +111,6 @@ export async function readThroughQuotes(
   return quotes;
 }
 
-/**
- * Read-through last-price cache. Serves quotes fresher than `ttlMs` from the
- * `last_prices` table; for anything missing or stale, fetches live via the
- * provider chain and writes the result back. Keeps portfolio valuation cheap and
- * resilient to provider rate limits / outages instead of hitting providers on
- * every request.
- */
-export async function getCachedQuotes(
-  db: DB,
-  service: MarketDataService,
-  refs: PricedRef[],
-  ttlMs: number,
-  now: Date = new Date(),
-): Promise<PriceMap> {
-  const quotes = await readThroughQuotes(db, service, refs, ttlMs, now);
-  return Object.fromEntries(
-    Object.entries(quotes).map(([id, q]) => [
-      id,
-      {
-        price: q.price,
-        currency: q.currency,
-        ...(q.previousClose != null ? { previousClose: q.previousClose } : {}),
-      },
-    ]),
-  );
-}
-
-/**
- * Single-instrument read-through cache lookup, returning `asOf` alongside the
- * price so `/quotes` shares the same cache and staleness gate as valuation.
- */
 export async function getCachedQuote(
   db: DB,
   service: MarketDataService | null,

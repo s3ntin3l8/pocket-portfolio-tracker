@@ -463,7 +463,9 @@ export async function GoldBox({ locale }: BoxProps) {
   const unrealized = n(g.totals.unrealized);
   const measuredCost = n(g.totals.measuredCost);
   const openPlans = g.plans.filter((p) => !p.completed).length;
-  const owed = Object.entries(g.totals.outstandingByCurrency)
+  const owed = Object.entries(
+    g.totals.outstandingTotalByCurrency ?? g.totals.outstandingByCurrency ?? {},
+  )
     .filter(([, v]) => n(v) !== 0)
     .map(([c, v]) => formatMoney(n(v), c, locale))
     .join(" · ");

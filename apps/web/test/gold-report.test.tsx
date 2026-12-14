@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
-import { ApiError } from "@portfolio/api-client";
+import { ApiError, type GoldReport } from "@portfolio/api-client";
 import messages from "../messages/en.json";
 import { holding, paidOffPlan, plan, report } from "./gold-fixtures";
 
@@ -143,6 +143,21 @@ describe("GoldReportView", () => {
     expect(screen.queryByText(/^about /)).not.toBeInTheDocument();
   });
 
+  it("degrades safely when an older API payload omits the new still-owed fields", () => {
+    const base = report({ displayCurrency: "EUR" });
+    const legacy = {
+      ...base,
+      totals: {
+        ...base.totals,
+        outstandingTotalByCurrency: undefined,
+        outstandingDisplay: undefined,
+      },
+    } as unknown as GoldReport;
+    wrap(<GoldReportView data={legacy} />);
+    expect(screen.queryByText(/NaN/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^about /)).not.toBeInTheDocument();
+  });
+
   it("leaves the plan figures out when there is no plan", () => {
     wrap(<GoldReportView data={report({ plans: [] })} />);
     const strip = screen.getByRole("region", { name: "Gold at a glance" });
@@ -246,6 +261,7 @@ describe("GoldPlanCard", () => {
     expect(screen.getByText("On track")).toBeInTheDocument();
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1");
     expect(screen.getByText("Financed gold")).toBeInTheDocument();
+    expect(screen.getByText(/4,125,000/)).toBeInTheDocument();
     expect(screen.getByText("Per month")).toBeInTheDocument();
     expect(screen.getByText(/#2 on Mar 13, 2026/)).toBeInTheDocument();
   });
@@ -285,6 +301,7 @@ describe("plan overlays", () => {
     const dialog = await screen.findByRole("dialog");
     expect(window.location.search).toBe("?plan=l1");
     expect(within(dialog).getByText("Installment schedule · 4")).toBeInTheDocument();
+    expect(within(dialog).getByText(/4,125,000/)).toBeInTheDocument();
     // The paid installment folds into one row; the open ones are listed.
     expect(within(dialog).getByTestId("gold-run-paid")).toHaveTextContent("#1");
     expect(within(dialog).getAllByTestId("gold-schedule-row")).toHaveLength(3);
