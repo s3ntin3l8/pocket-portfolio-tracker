@@ -4478,7 +4478,7 @@
     "factQtyPrice": "Quantity × price",
     "factFees": "Fees",
     "factSource": "Source",
-    "openTransaction": "Edit transaction",
+    "openTransaction": "Open in Activity",
     "emptyTitle": "No costs yet",
     "emptyBody": "Fees on buys, sells and savings plans, account fees and gold-plan financing show up here once your transactions carry them."
   },

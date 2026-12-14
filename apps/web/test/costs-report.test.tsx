@@ -236,8 +236,8 @@ describe("CostsReport", () => {
     expect(detail.textContent).toContain("Counted as an order fee");
     expect(detail.textContent).toContain("CA$1.00");
     expect(detail.textContent).toContain("Interactive Brokers");
-    expect(screen.getByRole("link", { name: "Edit transaction" }).getAttribute("href")).toBe(
-      "/transactions/t1/edit",
+    expect(screen.getByRole("link", { name: "Open in Activity" }).getAttribute("href")).toBe(
+      "/transactions?tx=t1",
     );
   });
 

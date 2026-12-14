@@ -19,6 +19,7 @@ import {
   loadImports,
   loadPortfolioList,
   loadNetworthTransactionsPaginated,
+  loadTransactionsAcrossPortfolios,
   loadTransactionsPaginated,
   loadMe,
 } from "@/lib/server-api";
@@ -44,6 +45,7 @@ export default async function TransactionsPage({
     year?: string;
     q?: string;
     status?: string;
+    tx?: string | string[];
   }>;
 }) {
   // eslint-disable-next-line react-hooks/purity
@@ -65,10 +67,13 @@ export default async function TransactionsPage({
   const yearFilter = (sp?.year as string) ?? undefined;
   const searchQuery = (sp?.q as string) ?? undefined;
   const statusFilter = sp?.status === "draft" ? "draft" : undefined;
+  const rawTx = Array.isArray(sp?.tx) ? sp.tx[0] : sp?.tx;
+  const txId = rawTx?.trim() || undefined;
 
   // Fire ALL API calls immediately — no serial dependency on portfolios.
   const importsPromise = loadImports();
   const portfolioListPromise = loadPortfolioList();
+  const txLookupPromise = txId ? loadTransactionsAcrossPortfolios(txId) : null;
 
   let status: "ok" | DataFailureStatus;
   let retryAfter: number | null = null;
@@ -175,6 +180,17 @@ export default async function TransactionsPage({
 
   // Newest first (already ordered by the backend for paginated queries).
   rows = [...rows].sort((a, b) => b.executedAt.localeCompare(a.executedAt));
+
+  // Deep-linked transaction (`?tx=<id>`): prefer the current scope's row (already converted to
+  // `scopeCurrency`); fall back to an across-portfolios lookup so rows on later pages or in
+  // other scopes still open. An unknown or foreign id leaves `initialDetailTx` null (no error).
+  let initialDetailTx: TxRow | null = txId ? (rows.find((r) => r.id === txId) ?? null) : null;
+  if (!initialDetailTx && txLookupPromise) {
+    const txLookup = await txLookupPromise;
+    if (txLookup.status === "ok") {
+      initialDetailTx = txLookup.transactions.find((r) => r.id === txId) ?? null;
+    }
+  }
 
   // Portfolio metadata from the parallel-fetched list.
   const portfolioList = await portfolioListPromise;
@@ -304,7 +320,8 @@ export default async function TransactionsPage({
   }
 
   if (rows.length === 0) {
-    const hasActiveFilter = typeFilter || yearFilter || searchQuery || statusFilter;
+    const hasActiveFilter =
+      typeFilter || yearFilter || searchQuery || statusFilter || initialDetailTx != null;
     // When a filter/search is active, fall through to the table — it shows its own
     // "No transactions match your search" message with the filter controls still visible.
     if (!hasActiveFilter) {
@@ -380,6 +397,7 @@ export default async function TransactionsPage({
         statusFilter={statusFilter}
         draftCount={draftCount}
         actions={actions}
+        initialDetailTx={initialDetailTx}
       />
       {importsSection}
     </div>

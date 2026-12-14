@@ -24,9 +24,9 @@ test("open a cost row, close it with Back, switch the year", async ({ page }) =>
   await expect(detail).toBeVisible();
   await expect(detail.getByText(/^Counted as /)).toBeVisible();
   const id = new URL(page.url()).searchParams.get("tx");
-  await expect(detail.getByRole("link", { name: "Edit transaction" })).toHaveAttribute(
+  await expect(detail.getByRole("link", { name: "Open in Activity" })).toHaveAttribute(
     "href",
-    `/en/transactions/${id}/edit`,
+    `/en/transactions?tx=${id}`,
   );
   await page.goBack();
   await expect(detail).toBeHidden();
@@ -38,14 +38,33 @@ test("open a cost row, close it with Back, switch the year", async ({ page }) =>
   await year.selectOption(option!);
   await expect(page).not.toHaveURL(/year=all/);
 
-  // The overlay's link leads to a page that exists: the transaction's own.
+  // The overlay's link opens Activity with the transaction's detail sheet open,
+  // reloading keeps it open, and closing leaves a clean URL.
   await page.goto(`/en/reports/costs?year=all&tx=${id}`);
   await page
     .locator("[data-report-detail=tx]")
-    .getByRole("link", { name: "Edit transaction" })
+    .getByRole("link", { name: "Open in Activity" })
     .click();
-  await expect(page).toHaveURL(new RegExp(`/transactions/${id}/edit$`));
-  await expect(page.getByRole("heading", { name: "Edit transaction", level: 1 })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/en/transactions\\?tx=${id}$`));
+  await expect(page.getByRole("dialog")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("dialog")).toBeVisible();
+
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(page).not.toHaveURL(/tx=/);
+
+  // Back from a deep link leaves Activity as usual.
+  await page.goto(`/en/reports/costs?year=all&tx=${id}`);
+  await page
+    .locator("[data-report-detail=tx]")
+    .getByRole("link", { name: "Open in Activity" })
+    .click();
+  await expect(page).toHaveURL(new RegExp(`/en/transactions\\?tx=${id}$`));
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/en/reports/costs\\?year=all&tx=${id}$`));
 });
 
 test("phones: back to Reports, no sideways scroll", async ({ page }) => {
