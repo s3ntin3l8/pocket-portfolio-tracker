@@ -2164,9 +2164,22 @@
       "screenshot": "Screenshot",
       "csv": "CSV",
       "manual": "Manual",
+      "ai": "Assistant",
       "pytr": "Trade Republic",
       "pdf": "PDF",
       "ibkr": "Interactive Brokers"
+    },
+    "waitingReview": {
+      "title": "Waiting for review",
+      "assistantTitle": "Draft from the assistant",
+      "drafts": "{count, plural, one {# draft} other {# drafts}}",
+      "depotInReview": "Depot chosen in review",
+      "review": "Review",
+      "discard": "Discard",
+      "cancel": "Cancel",
+      "showAll": "Show all {count}",
+      "showFewer": "Show fewer",
+      "actionError": "Something went wrong. Please try again."
     },
     "sourcesOther": "Other source",
     "sourcesSection": {

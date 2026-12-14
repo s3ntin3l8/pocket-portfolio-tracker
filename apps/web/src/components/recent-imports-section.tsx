@@ -22,7 +22,8 @@ export function RecentImportsSection({
 }) {
   const t = useTranslations("ImportHistory");
   // Collapsed by default — the import history is a secondary audit trail; the user opens
-  // it on demand. (Drafts also surface inline in the transactions list as draft rows.)
+  // it on demand. (Broker-sync drafts surface inline in the transactions list as draft rows;
+  // other unconfirmed import drafts surface in the "Waiting for review" block at the top.)
   const [open, setOpen] = useState(false);
   // Exclude dead sync anchors — they never render in ImportHistory (even with "Show
   // completed" on), so counting them here would show a number the list can't back up.

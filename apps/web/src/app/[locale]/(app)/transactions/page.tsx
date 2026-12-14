@@ -10,6 +10,7 @@ import { ExportCsvButton } from "@/components/export-csv-button";
 import { ExportDocumentsButton } from "@/components/export-documents-button";
 import { AddTransactionMenu } from "@/components/add-transaction-menu";
 import { RecentImportsSection } from "@/components/recent-imports-section";
+import { WaitingImportsSection } from "@/components/waiting-imports-section";
 import { PageHeader } from "@/components/page-header";
 import { PortfolioFormDialog } from "@/components/portfolio-form-dialog";
 import { Button } from "@/components/ui/button";
@@ -220,6 +221,11 @@ export default async function TransactionsPage({
     );
   }
 
+  const waitingSection =
+    imports.length > 0 ? (
+      <WaitingImportsSection items={imports} scope={effectiveScope} portfolios={portfolioList} />
+    ) : null;
+
   const importsSection =
     imports.length > 0 ? <RecentImportsSection items={imports} portfolios={portfolioList} /> : null;
 
@@ -331,6 +337,7 @@ export default async function TransactionsPage({
       return (
         <div className="space-y-5">
           {heading}
+          {waitingSection}
           <EmptyState
             headingLevel={2}
             icon={Receipt}
@@ -355,6 +362,7 @@ export default async function TransactionsPage({
     <div className="space-y-5">
       {heading}
       <FxMissingBanner currencies={fxMissing} />
+      {waitingSection}
       <TransactionsTable
         rows={rows}
         showPortfolio={showPortfolio}

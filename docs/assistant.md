@@ -366,6 +366,10 @@ text first, then the cards:
   hand** (one draft only, not yet in the ledger) opens the "+" overlay's By hand flow with `?add=manual&draft=<importId>`;
 - once added, discarded or gone it has no buttons (an added one links to Activity).
 
+An unconfirmed draft that is not in the ledger yet (no depot yet, or a duplicate that needs a decision) can also be
+found in the **Waiting for review** block at the top of Activity (marked with the "Assistant" pill and titled "Draft
+from the assistant"), and in **Recent imports** under the "Assistant" label.
+
 A card holds what the import said when it was proposed. When By hand closes the import, it announces the id
 (`lib/import-events.ts`) and the chat reads `GET /imports/:importId` again, so the card shows the stored status
 (`404`: no longer available). Confirming or discarding on the review page does not update a card already on screen;

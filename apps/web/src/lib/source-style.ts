@@ -1,4 +1,4 @@
-import { FileSpreadsheet, FileText, PencilLine, ScanText } from "lucide-react";
+import { FileSpreadsheet, FileText, PencilLine, ScanText, Sparkles } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { tint } from "./tint";
 
@@ -15,6 +15,7 @@ export const SRC_STYLE: Record<string, { icon: LucideIcon; bg: string; fg: strin
   pytr: { icon: FileText, ...tint("teal") },
   ibkr: { icon: FileText, ...tint("teal") },
   manual: { icon: PencilLine, bg: "var(--border)", fg: "var(--text-mute)" },
+  ai: { icon: Sparkles, bg: "var(--border)", fg: "var(--text-mute)" },
 };
 
 export const DEFAULT_SRC = { icon: FileText, bg: "var(--border)", fg: "var(--text-mute)" };

@@ -707,6 +707,15 @@ Logo or monogram with the gain shade as a tab on its left edge, then ticker and 
 and price, value, gain, share. Company logos are greyscale; instruments without a logo get a
 two-letter monogram, cash its currency sign.
 
+### Activity
+
+When unconfirmed non-sync import drafts exist in the current scope, a **Waiting for review**
+`BentoBox` sits at the top of Activity above the summary, filters and ledger. Each row shows a
+filled neutral pill for the origin ("Assistant" with the assistant icon for `ai`, or the source
+label for file imports), the title, draft count, depot (`DepotName` or "Depot chosen in review"),
+date, and **Review** / two-step **Discard** actions; more than three collapse behind "Show all N".
+No colour outside the depot code and the destructive confirm step.
+
 ### Motion
 
 Short and functional: overlays fade and pop in (150 to 220ms, a quint ease-out), the details
