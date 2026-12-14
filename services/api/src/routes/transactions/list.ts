@@ -83,12 +83,17 @@ const CASH_TRANSACTION_TYPES = ["deposit", "withdrawal"] as const;
  * networth scope spanning several portfolios hides each portfolio's cash rows according to
  * that portfolio's own boundary. `type` and `portfolioId` are both NOT NULL, so the
  * `NOT IN` semantics are unambiguous.
+ *
+ * Draft rows (`status = "draft"`) stay visible even when they are cash movements in a
+ * cash-outside portfolio, because Activity is where a draft is confirmed or discarded
+ * (`resolve-drafts`). Once confirmed, the boundary hides them again.
  */
 export function hideCashRows(cashOutsidePortfolioIds: string[]): SQL | undefined {
   if (cashOutsidePortfolioIds.length === 0) return undefined;
   return or(
     notInArray(transactions.portfolioId, cashOutsidePortfolioIds),
     notInArray(transactions.type, [...CASH_TRANSACTION_TYPES]),
+    eq(transactions.status, "draft"),
   );
 }
 

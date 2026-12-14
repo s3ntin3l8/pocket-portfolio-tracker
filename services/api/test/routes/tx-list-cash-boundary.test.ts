@@ -49,7 +49,13 @@ async function makePortfolio(t: string, name: string, cashCounted: boolean) {
   return res.json().id as string;
 }
 
-async function insertTx(opts: { portfolioId: string; type: string; price: string; day?: number }) {
+async function insertTx(opts: {
+  portfolioId: string;
+  type: string;
+  price: string;
+  day?: number;
+  status?: "normal" | "draft" | "archived" | "cash_neutral";
+}) {
   const [row] = await getDb()
     .insert(transactions)
     .values({
@@ -60,6 +66,7 @@ async function insertTx(opts: { portfolioId: string; type: string; price: string
       price: opts.price,
       fees: "0",
       currency: "EUR",
+      status: opts.status ?? "normal",
       executedAt: new Date(Date.UTC(2026, 0, 1 + (opts.day ?? 0))),
     })
     .returning();
@@ -249,5 +256,117 @@ describe("transaction list — the cash boundary", () => {
     // The invest-only portfolio's deposit is hidden; the savings portfolio's is shown.
     expect(rows.filter((r) => r.type === "deposit").map((r) => r.portfolioId)).toEqual([inside]);
     expect(rows.filter((r) => r.type === "buy")).toHaveLength(2);
+  });
+
+  it("shows draft cash rows of an invest-only portfolio, leaves summary unchanged, and hides them once confirmed", async () => {
+    const t = await token("cash-boundary-draft-user");
+    const pid = await makePortfolio(t, "Invest only drafts", false);
+    await insertTx({ portfolioId: pid, type: "buy", price: "100", day: 0 });
+    await insertTx({ portfolioId: pid, type: "deposit", price: "500", day: 1 });
+    const draftDeposit = await insertTx({
+      portfolioId: pid,
+      type: "deposit",
+      price: "250",
+      day: 2,
+      status: "draft",
+    });
+    const draftWithdrawal = await insertTx({
+      portfolioId: pid,
+      type: "withdrawal",
+      price: "50",
+      day: 3,
+      status: "draft",
+    });
+
+    // Both transaction lists show the draft cash rows, count them in draftCount, and keep
+    // confirmed cash rows hidden and summary unchanged (only the confirmed buy: 5 * 100 = 500).
+    const pfList = await app.inject({
+      method: "GET",
+      url: `/portfolios/${pid}/transactions`,
+      headers: auth(t),
+    });
+    expect(pfList.statusCode).toBe(200);
+    expect(pfList.json().total).toBe(3);
+    expect(pfList.json().draftCount).toBe(2);
+    expect(pfList.json().summary).toMatchObject({
+      totalInvested: "500",
+      totalProceeds: "0",
+      totalIncome: "0",
+    });
+    expect(pfList.json().rows.map((r: { id: string }) => r.id)).toContain(draftDeposit!.id);
+    expect(pfList.json().rows.map((r: { id: string }) => r.id)).toContain(draftWithdrawal!.id);
+
+    const pfDrafts = await app.inject({
+      method: "GET",
+      url: `/portfolios/${pid}/transactions?status=draft`,
+      headers: auth(t),
+    });
+    expect(pfDrafts.statusCode).toBe(200);
+    expect(pfDrafts.json().total).toBe(2);
+    expect(pfDrafts.json().draftCount).toBe(2);
+    expect(pfDrafts.json().summary).toEqual(pfList.json().summary);
+    expect(new Set(pfDrafts.json().rows.map((r: { id: string }) => r.id))).toEqual(
+      new Set([draftDeposit!.id, draftWithdrawal!.id]),
+    );
+
+    const nwList = await app.inject({
+      method: "GET",
+      url: "/networth/transactions",
+      headers: auth(t),
+    });
+    expect(nwList.statusCode).toBe(200);
+    expect(nwList.json().total).toBe(3);
+    expect(nwList.json().draftCount).toBe(2);
+    const nwSummaryBefore = nwList.json().summary;
+    expect(nwList.json().rows.map((r: { id: string }) => r.id)).toContain(draftDeposit!.id);
+    expect(nwList.json().rows.map((r: { id: string }) => r.id)).toContain(draftWithdrawal!.id);
+
+    const nwDrafts = await app.inject({
+      method: "GET",
+      url: "/networth/transactions?status=draft",
+      headers: auth(t),
+    });
+    expect(nwDrafts.statusCode).toBe(200);
+    expect(nwDrafts.json().total).toBe(2);
+    expect(nwDrafts.json().draftCount).toBe(2);
+
+    // Confirming via resolve-drafts hides them again in both lists and leaves summary unchanged.
+    const resolve = await app.inject({
+      method: "POST",
+      url: `/portfolios/${pid}/transactions/resolve-drafts`,
+      headers: auth(t),
+      payload: { ids: [draftDeposit!.id, draftWithdrawal!.id], action: "confirm" },
+    });
+    expect(resolve.statusCode).toBe(200);
+    expect(resolve.json().updated).toBe(2);
+
+    const pfAfter = await app.inject({
+      method: "GET",
+      url: `/portfolios/${pid}/transactions`,
+      headers: auth(t),
+    });
+    expect(pfAfter.statusCode).toBe(200);
+    expect(pfAfter.json().total).toBe(1);
+    expect(pfAfter.json().draftCount).toBe(0);
+    expect(pfAfter.json().summary).toEqual(pfList.json().summary);
+
+    const pfDraftsAfter = await app.inject({
+      method: "GET",
+      url: `/portfolios/${pid}/transactions?status=draft`,
+      headers: auth(t),
+    });
+    expect(pfDraftsAfter.statusCode).toBe(200);
+    expect(pfDraftsAfter.json().total).toBe(0);
+    expect(pfDraftsAfter.json().draftCount).toBe(0);
+
+    const nwAfter = await app.inject({
+      method: "GET",
+      url: "/networth/transactions",
+      headers: auth(t),
+    });
+    expect(nwAfter.statusCode).toBe(200);
+    expect(nwAfter.json().total).toBe(1);
+    expect(nwAfter.json().draftCount).toBe(0);
+    expect(nwAfter.json().summary).toEqual(nwSummaryBefore);
   });
 });
