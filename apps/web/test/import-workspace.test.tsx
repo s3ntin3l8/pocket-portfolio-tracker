@@ -386,6 +386,29 @@ describe("ImportWorkspace, the side column", () => {
     expect(push).toHaveBeenCalledWith("/transactions/import/w1");
   });
 
+  it("labels an ai draft row with Transactions.sources.ai (Assistant), not sources.manual", async () => {
+    api.listImports.mockResolvedValue([
+      {
+        id: "w-ai",
+        portfolioId: "p1",
+        parser: "ai",
+        status: "draft",
+        count: 2,
+        batchId: null,
+        createdAt: "2026-10-01T10:00:00Z",
+        document: null,
+        originalFilename: null,
+      },
+    ]);
+    renderWorkspace(makeClient({}));
+    expect(await screen.findByRole("heading", { name: T.waiting.title })).toBeInTheDocument();
+    const link = screen.getByRole("link", {
+      name: new RegExp(messages.Transactions.sources.ai),
+    });
+    expect(link).toHaveAttribute("href", "/transactions/import/w-ai");
+    expect(link).not.toHaveTextContent(messages.Transactions.sources.manual);
+  });
+
   it("offers Sync now on a working connection and Renew login on an expired one", async () => {
     api.getTrConnection.mockResolvedValue({
       status: "expired",

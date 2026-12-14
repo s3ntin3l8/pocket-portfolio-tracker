@@ -26,9 +26,10 @@ const SYNC_PARSERS = new Set(["pytr", "ibkr"]);
 export type WaitingPortfolio = PickablePortfolio & CodedPortfolio;
 
 /**
- * Unconfirmed non-sync import drafts visible under `scope`, newest first.
- * Broker-sync drafts (`pytr`, `ibkr`) already surface as draft rows in the ledger, so
- * this list only holds what is not in the ledger yet.
+ * Unconfirmed non-sync import drafts with at least one draft row visible under `scope`,
+ * newest first. Broker-sync drafts (`pytr`, `ibkr`) already surface as draft rows in the
+ * ledger, and a parse that read nothing (`count <= 0`) is dropped just like the import
+ * flow's waiting list, so this list only holds non-empty drafts not in the ledger yet.
  */
 export function filterWaitingImports(
   items: readonly ImportRecord[],
