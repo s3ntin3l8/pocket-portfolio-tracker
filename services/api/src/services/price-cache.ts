@@ -15,6 +15,14 @@ export type PriceMap = Record<
   { price: string; currency: string; previousClose?: string | null }
 >;
 
+/** Cached quote with its `asOf` timestamp, for single-instrument quote callers. */
+export interface CachedQuote {
+  price: string;
+  currency: string;
+  previousClose?: string | null;
+  asOf: string;
+}
+
 /** Write fetched quotes into the last_prices cache (one upsert per instrument). */
 export async function upsertLastPrices(
   db: DB,
@@ -39,6 +47,64 @@ export async function upsertLastPrices(
   }
 }
 
+async function readThroughQuotes(
+  db: DB,
+  service: MarketDataService,
+  refs: PricedRef[],
+  ttlMs: number,
+  now: Date = new Date(),
+): Promise<Record<string, CachedQuote>> {
+  const quotes: Record<string, CachedQuote> = {};
+  if (refs.length === 0) return quotes;
+
+  const cutoff = now.getTime() - ttlMs;
+  const cached = await db
+    .select()
+    .from(lastPrices)
+    .where(
+      inArray(
+        lastPrices.instrumentId,
+        refs.map((r) => r.id),
+      ),
+    );
+  const fresh = new Set<string>();
+  for (const row of cached) {
+    const asOfIso = new Date(row.asOf).toISOString();
+    if (new Date(row.asOf).getTime() >= cutoff && !isStaleQuote(asOfIso, now)) {
+      quotes[row.instrumentId] = {
+        price: row.price,
+        currency: row.currency,
+        ...(row.previousClose != null ? { previousClose: row.previousClose } : {}),
+        asOf: asOfIso,
+      };
+      fresh.add(row.instrumentId);
+    }
+  }
+
+  const stale = refs.filter((r) => !fresh.has(r.id));
+  if (stale.length === 0) return quotes;
+
+  const fetched = await service.getQuotes(stale.map((r) => ({ id: r.id, ref: r.ref })));
+  // A provider can answer with a quote whose own `asOf` is long past (a delisted or
+  // suspended symbol, a feed that stopped updating). Older than the shared carry-forward
+  // window it counts as MISSING — same threshold as the historical fallback and the
+  // backfill (`MAX_PRICE_CARRY_FORWARD_DAYS`) — so the holding drops to the valuation's
+  // stale-history/valued-at-cost path instead of being marked to a dead price forever
+  // (audit B13). Not written back either: the cache's `asOf` is the FETCH time, so caching
+  // it would launder the dead quote into a "fresh" row for the next TTL window.
+  const valid = dropStaleQuotes(fetched, now);
+  for (const [instrumentId, q] of Object.entries(valid)) {
+    quotes[instrumentId] = {
+      price: q.price,
+      currency: q.currency,
+      ...(q.previousClose != null ? { previousClose: q.previousClose } : {}),
+      asOf: q.asOf ?? now.toISOString(),
+    };
+  }
+  await upsertLastPrices(db, valid, now);
+  return quotes;
+}
+
 /**
  * Read-through last-price cache. Serves quotes fresher than `ttlMs` from the
  * `last_prices` table; for anything missing or stale, fetches live via the
@@ -53,52 +119,32 @@ export async function getCachedQuotes(
   ttlMs: number,
   now: Date = new Date(),
 ): Promise<PriceMap> {
-  const prices: PriceMap = {};
-  if (refs.length === 0) return prices;
+  const quotes = await readThroughQuotes(db, service, refs, ttlMs, now);
+  return Object.fromEntries(
+    Object.entries(quotes).map(([id, q]) => [
+      id,
+      {
+        price: q.price,
+        currency: q.currency,
+        ...(q.previousClose != null ? { previousClose: q.previousClose } : {}),
+      },
+    ]),
+  );
+}
 
-  const cutoff = now.getTime() - ttlMs;
-  const cached = await db
-    .select()
-    .from(lastPrices)
-    .where(
-      inArray(
-        lastPrices.instrumentId,
-        refs.map((r) => r.id),
-      ),
-    );
-  const fresh = new Set<string>();
-  for (const row of cached) {
-    if (new Date(row.asOf).getTime() >= cutoff) {
-      prices[row.instrumentId] = {
-        price: row.price,
-        currency: row.currency,
-        ...(row.previousClose != null ? { previousClose: row.previousClose } : {}),
-      };
-      fresh.add(row.instrumentId);
-    }
-  }
-
-  const stale = refs.filter((r) => !fresh.has(r.id));
-  if (stale.length === 0) return prices;
-
-  const fetched = await service.getQuotes(stale.map((r) => ({ id: r.id, ref: r.ref })));
-  // A provider can answer with a quote whose own `asOf` is long past (a delisted or
-  // suspended symbol, a feed that stopped updating). Older than the shared carry-forward
-  // window it counts as MISSING — same threshold as the historical fallback and the
-  // backfill (`MAX_PRICE_CARRY_FORWARD_DAYS`) — so the holding drops to the valuation's
-  // stale-history/valued-at-cost path instead of being marked to a dead price forever
-  // (audit B13). Not written back either: the cache's `asOf` is the FETCH time, so caching
-  // it would launder the dead quote into a "fresh" row for the next TTL window.
-  const quotes = dropStaleQuotes(fetched, now);
-  for (const [instrumentId, q] of Object.entries(quotes)) {
-    prices[instrumentId] = {
-      price: q.price,
-      currency: q.currency,
-      ...(q.previousClose != null ? { previousClose: q.previousClose } : {}),
-    };
-  }
-  await upsertLastPrices(db, quotes, now);
-  return prices;
+/**
+ * Single-instrument read-through cache lookup, returning `asOf` alongside the
+ * price so `/quotes` shares the same cache and staleness gate as valuation.
+ */
+export async function getCachedQuote(
+  db: DB,
+  service: MarketDataService,
+  ref: PricedRef,
+  ttlMs: number,
+  now: Date = new Date(),
+): Promise<CachedQuote | null> {
+  const quotes = await readThroughQuotes(db, service, [ref], ttlMs, now);
+  return quotes[ref.id] ?? null;
 }
 
 /**
