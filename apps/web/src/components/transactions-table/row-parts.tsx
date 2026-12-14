@@ -91,13 +91,14 @@ export function depotCodesById(portfolios: readonly CodedPortfolio[]): Map<strin
 /** Build `DepotOption[]` with stable depot codes from a portfolio list. */
 export function depotOptionsFor(
   portfolios: readonly (PickablePortfolio & CodedPortfolio)[],
-): DepotOption[] {
+): (DepotOption & Pick<CodedPortfolio, "accountHolderId">)[] {
   const codes = depotCodesById(portfolios);
   return portfolios.map((p) => ({
     id: p.id,
     name: p.name,
     brokerage: p.brokerage,
     accountHolder: p.accountHolder,
+    accountHolderId: p.accountHolderId,
     country: p.country,
     depotCode: codes.get(p.id),
   }));
