@@ -4021,7 +4021,9 @@
       "expired": "Sesi kedaluwarsa",
       "awaiting": "Menunggu persetujuan",
       "childUnsupported": "Tanpa sinkron anak",
-      "none": "Tidak terhubung"
+      "importOnly": "Hanya impor",
+      "manualOnly": "Dicatat manual",
+      "mixed": "Impor dan manual"
     },
     "lastSync": "Sinkron terakhir {date}",
     "syncedOn": "Disinkronkan {date}",
@@ -4033,7 +4035,9 @@
       "connected": "Sinkron otomatis",
       "expired": "Login kedaluwarsa",
       "awaiting": "Menunggu persetujuan",
-      "none": "Diimpor atau dicatat manual"
+      "importOnly": "Hanya impor",
+      "manualOnly": "Dicatat manual",
+      "mixed": "Impor dan manual"
     },
     "emptyTitle": "Belum ada orang atau depot",
     "emptyBody": "Tambahkan orang dulu, lalu depot untuknya.",

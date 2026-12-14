@@ -254,7 +254,14 @@ describe("empty state heading order under page h1", () => {
             unassigned: [],
             householdTotal: null,
             attention: [],
-            updates: { connected: 0, expired: 0, awaiting: 0, none: 0 },
+            updates: {
+              connected: 0,
+              expired: 0,
+              awaiting: 0,
+              importOnly: 0,
+              manualOnly: 0,
+              mixed: 0,
+            },
           }}
           holders={[]}
           currency="EUR"

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { and, eq, sql } from "drizzle-orm";
-import { accountHolders, portfolios, transactions } from "@portfolio/db";
+import { accountHolders, portfolios, transactions, txSourceEnum } from "@portfolio/db";
 import { portfolioInputSchema, portfolioPatchSchema } from "@portfolio/schema";
 import { flattenPortfolio } from "../lib/portfolio.js";
 import { mapPool } from "../lib/promise-pool.js";
@@ -23,7 +23,9 @@ export async function portfoliosRoute(app: FastifyInstance) {
 
   // List the authenticated user's portfolios, with holder-derived fields flattened in.
   // Each row carries `transactionCount` (a cheap correlated count over the indexed
-  // portfolioId) so the delete-confirm UI can state how much data it will remove.
+  // portfolioId) so the delete-confirm UI can state how much data it will remove, and
+  // `sourceCounts` (one grouped query scoped to the user) so Accounts can classify
+  // how each depot's transactions arrive.
   app.get("/portfolios", { preHandler: app.authenticate }, async (request) => {
     const id = request.userId;
     const rows = await app.db
@@ -36,11 +38,37 @@ export async function portfoliosRoute(app: FastifyInstance) {
       .from(portfolios)
       .leftJoin(accountHolders, eq(portfolios.accountHolderId, accountHolders.id))
       .where(eq(portfolios.userId, id));
+    const sourceRows =
+      rows.length === 0
+        ? []
+        : await app.db
+            .select({
+              portfolioId: transactions.portfolioId,
+              source: transactions.source,
+              count: sql<number>`count(*)::int`,
+            })
+            .from(transactions)
+            .innerJoin(portfolios, eq(transactions.portfolioId, portfolios.id))
+            .where(eq(portfolios.userId, id))
+            .groupBy(transactions.portfolioId, transactions.source);
+    type TxSource = (typeof txSourceEnum.enumValues)[number];
+    const emptySourceCounts = (): Record<TxSource, number> =>
+      Object.fromEntries(txSourceEnum.enumValues.map((s) => [s, 0])) as Record<TxSource, number>;
+    const countsByPortfolio = new Map<string, Record<TxSource, number>>();
+    for (const sr of sourceRows) {
+      let counts = countsByPortfolio.get(sr.portfolioId);
+      if (!counts) {
+        counts = emptySourceCounts();
+        countsByPortfolio.set(sr.portfolioId, counts);
+      }
+      counts[sr.source] = Number(sr.count);
+    }
     request.timingName = "GET /portfolios";
     request.timingMeta = { portfolioCount: rows.length };
     return rows.map((r) => ({
       ...flattenPortfolio(r.portfolio, r.holder),
       transactionCount: Number(r.transactionCount),
+      sourceCounts: countsByPortfolio.get(r.portfolio.id) ?? emptySourceCounts(),
     }));
   });
 

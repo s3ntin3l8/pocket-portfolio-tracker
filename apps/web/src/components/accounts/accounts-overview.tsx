@@ -132,13 +132,17 @@ const STATE_LABEL = {
   expired: "state.expired",
   awaiting: "state.awaiting",
   childUnsupported: "state.childUnsupported",
-  none: "state.none",
+  importOnly: "state.importOnly",
+  manualOnly: "state.manualOnly",
+  mixed: "state.mixed",
 } as const;
 const UPDATES_LABEL = {
   connected: "updates.connected",
   expired: "updates.expired",
   awaiting: "updates.awaiting",
-  none: "updates.none",
+  importOnly: "updates.importOnly",
+  manualOnly: "updates.manualOnly",
+  mixed: "updates.mixed",
 } as const;
 
 const STATE_ICON = {
@@ -146,7 +150,9 @@ const STATE_ICON = {
   expired: TriangleAlert,
   awaiting: CircleAlert,
   childUnsupported: FileText,
-  none: FileText,
+  importOnly: FileText,
+  manualOnly: PencilLine,
+  mixed: FileText,
 } as const;
 
 function DepotRowLink({
@@ -167,10 +173,7 @@ function DepotRowLink({
     p.cashCounted ? t("flagCash") : null,
     p.documentRetention ? t("flagDocs") : null,
   ].filter(Boolean);
-  const Icon =
-    row.broker === null && row.state === "none" && !p.brokerage
-      ? PencilLine
-      : STATE_ICON[row.state];
+  const Icon = STATE_ICON[row.state];
   const date = formatSyncDate(row.lastSyncAt, locale);
   const stateLine =
     row.state === "connected" && date
@@ -421,9 +424,9 @@ export function HouseholdBox({
   const t = useTranslations("Accounts");
   const locale = useLocale();
   const valued = model.people.filter((p) => p.total !== null && Number(p.total) > 0);
-  const counts = (["connected", "expired", "awaiting", "none"] as const).filter(
-    (k) => model.updates[k] > 0,
-  );
+  const counts = (
+    ["connected", "expired", "awaiting", "importOnly", "manualOnly", "mixed"] as const
+  ).filter((k) => model.updates[k] > 0);
   return (
     <BentoBox title={t("householdTitle")} tone="side">
       {valued.length > 0 && currency && (
