@@ -71,12 +71,26 @@ const LONG_SYMBOL_FUND = "Reksa Dana Pasar Uang Nusantara Likuid Syariah";
 
 // --- date/number helpers --------------------------------------------------
 
-const NOW = new Date();
+let NOW = new Date();
 
 /** `n` days before `NOW`, at a fixed intraday hour so ordering is stable. */
 function daysAgo(n: number, hour = 10): Date {
   const d = new Date(NOW);
   d.setUTCDate(d.getUTCDate() - n);
+  d.setUTCHours(hour, 0, 0, 0);
+  return d;
+}
+
+/**
+ * `monthsAgo` calendar months before `NOW`, with the day capped at 28 so shifting across
+ * short months (e.g. February) never overflows or skips a month.
+ */
+function monthsAgoDate(monthsAgo: number, hour = 10): Date {
+  const d = new Date(NOW);
+  const day = Math.min(d.getUTCDate(), 28);
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() - monthsAgo);
+  d.setUTCDate(day);
   d.setUTCHours(hour, 0, 0, 0);
   return d;
 }
@@ -448,7 +462,8 @@ async function seedDraftImport(
   });
 }
 
-export async function seedDemo(patOutPath?: string): Promise<void> {
+export async function seedDemo(patOutPath?: string, now = new Date()): Promise<void> {
+  NOW = now;
   const db = getDb();
 
   // Idempotent re-seed: delete the demo user, which cascades (onDelete: "cascade")
@@ -1210,6 +1225,9 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
   );
 
   // --- BYON (Bank Neo Commerce) — growth story, bonus cash, sell at loss ---
+  // Dated by calendar months so the 3-buy heuristic keeps a steady 12-month cadence and
+  // stays active (12 <= 18 months since last buy) on every day of the year, while BBCA
+  // remains stopped in the same depot.
   txRows.push(
     // 2022: Initial buy
     {
@@ -1220,7 +1238,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       price: "1850",
       fees: "7400",
       currency: "IDR",
-      executedAt: daysAgo(1500),
+      executedAt: monthsAgoDate(48),
     },
     // 2022: Broker promo bonus
     {
@@ -1241,7 +1259,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       price: "1200",
       fees: "3600",
       currency: "IDR",
-      executedAt: daysAgo(1200),
+      executedAt: monthsAgoDate(36),
     },
     // 2024: Sell half at a loss
     {
@@ -1254,7 +1272,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       currency: "IDR",
       executedAt: daysAgo(800),
     },
-    // 2025: Buy the dip
+    // Buy the dip
     {
       portfolioId: idPortfolio.id,
       instrumentId: byon.id,
@@ -1263,7 +1281,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       price: "1100",
       fees: "6600",
       currency: "IDR",
-      executedAt: daysAgo(500),
+      executedAt: monthsAgoDate(12),
     },
   );
 
@@ -1562,7 +1580,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
       price: dec(85 + pseudoRandom(i * 7) * 30, 2),
       fees: "0",
       currency: "EUR",
-      executedAt: daysAgo(monthsAgo * 30),
+      executedAt: monthsAgoDate(monthsAgo),
       savingsPlanId: "vwce-sparplan",
     });
   }
@@ -2172,7 +2190,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         price: new Decimal(quantity).mul(price).add(100_000).toFixed(2),
         fees: "0",
         currency: "IDR",
-        executedAt: daysAgo(monthsAgo * 30, 9),
+        executedAt: monthsAgoDate(monthsAgo, 9),
       },
       {
         portfolioId: mfPortfolio.id,
@@ -2182,7 +2200,7 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
         price,
         fees: "0",
         currency: "IDR",
-        executedAt: daysAgo(monthsAgo * 30),
+        executedAt: monthsAgoDate(monthsAgo),
         savingsPlanId: "rdsaham-sparplan",
       },
     );
@@ -2538,36 +2556,29 @@ export async function seedDemo(patOutPath?: string): Promise<void> {
   // Trade Republic Kinderdepot (EUR, child, Germany) — a VWCE savings plan started this year,
   // so no completed year needs a Vorabpauschale estimate.
   // =========================================================================
-  // Days since 1 January. The plan runs 240, 180, 120 and 60 days back; earlier in the year than
-  // that, the same four dates are scaled into the part of the year that has passed, so they stay
-  // apart instead of collapsing onto 1 January (on the demo clock, 15 October, nothing moves).
-  // Scaled dates can still share a day (all four on 1 January), so each entry also gets its own
-  // hour, never later than now.
-  const daysIntoYear = Math.floor(
-    (NOW.getTime() - Date.UTC(NOW.getUTCFullYear(), 0, 1)) / 86_400_000,
-  );
-  const planDate = (days: number, i: number): Date => {
-    if (daysIntoYear >= 240) return daysAgo(days);
-    const at = daysAgo(Math.floor((days * daysIntoYear) / 240), 1 + i);
-    return at.getTime() <= NOW.getTime() ? at : new Date(NOW.getTime() - (4 - i) * 60_000);
-  };
-  for (const [i, [days, price]] of (
-    [
-      [240, "105.20"],
-      [180, "108.90"],
-      [120, "112.40"],
-      [60, "116.00"],
-    ] as const
-  ).entries()) {
+  // One monthly execution per completed month of the current calendar year (up to 4), or a
+  // single execution today in January: every row stays in `NOW.getUTCFullYear()` while keeping
+  // a steady 1-month cadence and active status on every day of the year.
+  const kidPrices = ["105.20", "108.90", "112.40", "116.00"] as const;
+  const kidMonthCount = NOW.getUTCMonth();
+  const kidOffsets =
+    kidMonthCount === 0
+      ? [0]
+      : Array.from(
+          { length: Math.min(kidMonthCount, kidPrices.length) },
+          (_, idx) => Math.min(kidMonthCount, kidPrices.length) - idx,
+        );
+  const kidPricesSlice = kidPrices.slice(kidPrices.length - kidOffsets.length);
+  for (const [i, monthsBack] of kidOffsets.entries()) {
     txRows.push({
       portfolioId: kidPortfolio.id,
       instrumentId: vwce.id,
       type: "savings_plan",
       quantity: "3",
-      price,
+      price: kidPricesSlice[i]!,
       fees: "0",
       currency: "EUR",
-      executedAt: planDate(days, i),
+      executedAt: monthsBack === 0 ? monthsAgoDate(0, 0) : monthsAgoDate(monthsBack),
     });
   }
 

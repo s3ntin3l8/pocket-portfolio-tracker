@@ -9,12 +9,14 @@ import {
   benchmarkPrices,
   documents,
   fxRates,
+  instruments,
   lastPrices,
   portfolios,
   portfolioSnapshots,
+  transactions,
   users,
 } from "@portfolio/db";
-import { toDateKey } from "@portfolio/core";
+import { detectSparplans, toDateKey, type CoreTransaction } from "@portfolio/core";
 import type { MarketDataService } from "@portfolio/market-data";
 import type { FastifyBaseLogger } from "fastify";
 import { ensureDb, getDb, closeDb } from "../../src/db/client.js";
@@ -841,4 +843,82 @@ describe("getFxProvider — FX_PROVIDER=none", () => {
     expect(live.getFxProvider()).not.toBeNull();
     vi.unstubAllEnvs();
   });
+});
+
+describe("seedDemo — savings plan status stability across dates", () => {
+  afterEach(async () => {
+    await getDb().delete(users).where(eq(users.email, "seed-demo-admin-test@example.com"));
+    await closeDb();
+  });
+
+  it("keeps the same active/stopped savings plans and cadences on every day of two consecutive months", async () => {
+    await ensureDb();
+    const db = getDb();
+
+    // Feb + Mar 2026: covers the 28-day February boundary (Mar 1–2) and the 9th–12th of each month.
+    const start = Date.UTC(2026, 1, 1, 12, 0, 0);
+    const end = Date.UTC(2026, 2, 31, 12, 0, 0);
+    let baseline: Map<string, string> | null = null;
+
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      for (let ms = start; ms <= end; ms += 86_400_000) {
+        const now = new Date(ms);
+        vi.setSystemTime(now);
+        await seedDemo(undefined, now);
+
+        const [user] = await db
+          .select({ id: users.id })
+          .from(users)
+          .where(eq(users.email, "seed-demo-admin-test@example.com"));
+        const userPortfolios = await db
+          .select({
+            id: portfolios.id,
+            name: portfolios.name,
+            baseCurrency: portfolios.baseCurrency,
+          })
+          .from(portfolios)
+          .where(eq(portfolios.userId, user!.id));
+        const allInsts = await db
+          .select({ id: instruments.id, symbol: instruments.symbol })
+          .from(instruments);
+        const symbolById = new Map(allInsts.map((i) => [i.id, i.symbol]));
+
+        const dayPlans = new Map<string, string>();
+        for (const p of userPortfolios) {
+          const rows = await db
+            .select()
+            .from(transactions)
+            .where(eq(transactions.portfolioId, p.id));
+          const txns = rows.map(
+            (r) =>
+              ({
+                ...r,
+                executedAt: new Date(r.executedAt),
+              }) as CoreTransaction,
+          );
+          const stats = detectSparplans({
+            txns,
+            displayCurrency: p.baseCurrency,
+            fx: () => "1",
+            now,
+          });
+          for (const plan of stats.plans) {
+            const sym = symbolById.get(plan.instrumentId) ?? plan.instrumentId;
+            dayPlans.set(`${p.name}:${sym}`, `${plan.status}@${plan.cadenceMonths}m`);
+          }
+        }
+
+        if (baseline === null) {
+          baseline = dayPlans;
+          expect([...baseline.values()].some((v) => v.startsWith("active@"))).toBe(true);
+          expect([...baseline.values()].some((v) => v.startsWith("stopped@"))).toBe(true);
+        } else {
+          expect(dayPlans, `plan set drifted on ${toDateKey(now)}`).toEqual(baseline);
+        }
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 180_000);
 });
