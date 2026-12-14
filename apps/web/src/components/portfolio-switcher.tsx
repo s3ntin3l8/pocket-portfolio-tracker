@@ -15,6 +15,7 @@ import { ScopeLink } from "@/components/scope-link";
 import { useSearchParams } from "next/navigation";
 import { useApiClient } from "@/lib/api";
 import { noDisplayFigures } from "@/lib/fx-missing";
+import { parseDecimal } from "@/lib/holdings-map/decimal";
 import { depotCode, type DepotCodePortfolio } from "@/lib/holdings-map/depot-code";
 import { cn, formatNetWorth } from "@/lib/utils";
 import {
@@ -256,7 +257,9 @@ export function PortfolioSwitcher({
     (valuation.data?.byPortfolio ?? []).flatMap((d) => {
       const holdings = d.holdings ?? [];
       const blind =
-        holdings.length > 0 && holdings.every(noDisplayFigures) && new Decimal(d.netWorth).isZero();
+        holdings.length > 0 &&
+        holdings.every(noDisplayFigures) &&
+        (parseDecimal(d.netWorth)?.isZero() ?? false);
       return blind ? [] : [[d.portfolioId, d.netWorth] as const];
     }),
   );

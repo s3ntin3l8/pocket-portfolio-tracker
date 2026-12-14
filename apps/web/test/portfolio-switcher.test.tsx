@@ -487,6 +487,38 @@ describe("PortfolioSwitcher", () => {
     );
   });
 
+  it("does not crash when a byPortfolio row has an unparsable netWorth", async () => {
+    getNetWorth.mockResolvedValue({
+      displayCurrency: "EUR",
+      netWorth: "1000.00",
+      byPortfolio: [
+        {
+          portfolioId: "p1",
+          netWorth: "1000.00",
+          cashDisplay: {},
+          holdings: [{ fxMissing: false, marketValueDisplay: "1000.00" }],
+        },
+        {
+          portfolioId: "p2",
+          netWorth: "not-a-number",
+          cashDisplay: {},
+          holdings: [{ fxMissing: true, marketValueDisplay: null }],
+        },
+      ],
+    });
+
+    renderSwitcher({ portfolios: two, selectedId: null });
+    openMenu();
+    const p = panel();
+
+    await waitFor(() => {
+      expect(within(p).getByRole("button", { name: /Main/ })).toHaveTextContent("€1,000.00");
+    });
+    expect(within(p).getByRole("button", { name: /All portfolios/ })).toHaveTextContent(
+      "€1,000.00",
+    );
+  });
+
   it("formats values in the Indonesian locale", async () => {
     getNetWorth.mockResolvedValue({
       displayCurrency: "IDR",
