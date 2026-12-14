@@ -310,6 +310,7 @@ export function registerTaxRoutes(app: FastifyInstance) {
         year,
         assetClasses,
         usage,
+        portfolioId,
       });
 
       // Per-depot FSA usage for every depot of the holder (docs/tax.md): each depot's own
@@ -383,6 +384,7 @@ export function registerTaxRoutes(app: FastifyInstance) {
         allowanceUsage: usage,
         harvestSuggestions: suggestions.map((s) => ({
           ...s,
+          portfolioId: s.portfolioId ?? portfolioId,
           instrument: metaById.get(s.instrumentId) ?? null,
         })),
         tfRatesByInstrument: tfRates,
@@ -690,6 +692,7 @@ async function networthTax(
       allowanceUsage: usage,
       harvestSuggestions: suggestions.map((s) => ({
         ...s,
+        portfolioId: s.portfolioId ?? "",
         instrument: meta.get(s.instrumentId) ?? null,
       })),
       tfRatesByInstrument: tfRates,

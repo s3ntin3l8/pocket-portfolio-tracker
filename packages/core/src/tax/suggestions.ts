@@ -53,8 +53,11 @@ export function harvestSuggestions(input: HarvestSuggestionsInput): HarvestSugge
       Decimal.max(ZERO, tfRaw !== undefined ? D(tfRaw) : ZERO),
     );
 
+    const portfolioId = trade.portfolioId ?? input.portfolioId;
+
     suggestions.push({
       instrumentId: trade.instrumentId,
+      ...(portfolioId !== undefined ? { portfolioId } : {}),
       unrealizedGross: grossGain.toFixed(2),
       tfRate: exemptFraction.toString(),
       unrealizedAdjusted: adjustedGain.toFixed(2),
@@ -90,6 +93,7 @@ export function harvestSummary(
       combinedGross = combinedGross.plus(unrealizedGross);
       plan.push({
         instrumentId: s.instrumentId,
+        ...(s.portfolioId !== undefined ? { portfolioId: s.portfolioId } : {}),
         grossTake: unrealizedGross.toFixed(2),
         adjustedTake: "0.00",
       });
@@ -107,6 +111,7 @@ export function harvestSummary(
     allowanceLeft = allowanceLeft.minus(adjustedTake);
     plan.push({
       instrumentId: s.instrumentId,
+      ...(s.portfolioId !== undefined ? { portfolioId: s.portfolioId } : {}),
       grossTake: grossTake.toFixed(2),
       adjustedTake: adjustedTake.toFixed(2),
     });

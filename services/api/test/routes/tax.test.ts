@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
 import { eq } from "drizzle-orm";
-import { fxRates, instruments, users } from "@portfolio/db";
+import { fxRates, instruments, prices, users } from "@portfolio/db";
 import { toDateKey } from "@portfolio/core";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
@@ -1244,6 +1244,94 @@ describe("tax routes", () => {
       expect(typeof u.projectedTaxSavingAvailable).toBe("string");
       // With a last-year dividend in the window, forecast should be positive.
       expect(parseFloat(u.forecastIncomeRestOfYear)).toBeGreaterThan(0);
+    });
+
+    it("returns one harvest suggestion per depot with portfolioId when one instrument is held in two depots", async () => {
+      const t = await token("tax-dup-harvest-user");
+      await app.inject({
+        method: "PATCH",
+        url: "/me",
+        headers: auth(t),
+        payload: { displayCurrency: "EUR" },
+      });
+
+      const [stock] = await app.db
+        .insert(instruments)
+        .values({
+          symbol: "DUP-STOCK",
+          market: "XETRA",
+          assetClass: "equity",
+          currency: "EUR",
+          name: "Dup Stock",
+        })
+        .returning();
+
+      const today = toDateKey(new Date());
+      await app.db.insert(prices).values({
+        instrumentId: stock.id,
+        date: today,
+        close: "150",
+        currency: "EUR",
+      });
+
+      const holderId = await createHolder(t, {
+        name: "Dup Harvest Holder",
+        taxAllowanceAnnual: "1000",
+        capitalGainsTaxRate: "0.25",
+        taxResidence: "DE",
+      });
+      const depotA = await createPortfolio(t, {
+        name: "Depot A",
+        accountHolderId: holderId,
+        baseCurrency: "EUR",
+        taxAllowanceAnnual: "500",
+      });
+      const depotB = await createPortfolio(t, {
+        name: "Depot B",
+        accountHolderId: holderId,
+        baseCurrency: "EUR",
+        taxAllowanceAnnual: "500",
+      });
+
+      await seedTransaction(app, depotA, auth(t), {
+        type: "buy",
+        instrumentId: stock.id,
+        quantity: "4",
+        price: "100",
+        currency: "EUR",
+        executedAt: today,
+      });
+      await seedTransaction(app, depotB, auth(t), {
+        type: "buy",
+        instrumentId: stock.id,
+        quantity: "2",
+        price: "100",
+        currency: "EUR",
+        executedAt: today,
+      });
+
+      const nwRes = await app.inject({
+        method: "GET",
+        url: "/networth/tax",
+        headers: auth(t),
+      });
+      expect(nwRes.statusCode).toBe(200);
+      const [entry] = nwRes.json();
+      expect(entry.harvestSuggestions).toHaveLength(2);
+      expect(entry.harvestSuggestions[0].instrumentId).toBe(stock.id);
+      expect(entry.harvestSuggestions[0].portfolioId).toBe(depotA);
+      expect(entry.harvestSuggestions[1].instrumentId).toBe(stock.id);
+      expect(entry.harvestSuggestions[1].portfolioId).toBe(depotB);
+
+      const pfRes = await app.inject({
+        method: "GET",
+        url: `/portfolios/${depotA}/tax`,
+        headers: auth(t),
+      });
+      expect(pfRes.statusCode).toBe(200);
+      const pfBody = pfRes.json();
+      expect(pfBody.harvestSuggestions).toHaveLength(1);
+      expect(pfBody.harvestSuggestions[0].portfolioId).toBe(depotA);
     });
   });
 });

@@ -37,6 +37,7 @@ export interface AllowanceUsage {
 
 export interface HarvestSuggestion {
   instrumentId: string;
+  portfolioId?: string;
   unrealizedGross: string;
   tfRate: string;
   unrealizedAdjusted: string;
@@ -46,6 +47,7 @@ export interface HarvestSuggestion {
 
 export interface HarvestPlanStep {
   instrumentId: string;
+  portfolioId?: string;
   grossTake: string;
   adjustedTake: string;
 }
@@ -76,4 +78,6 @@ export interface AllowanceUsageInput {
 
 export interface HarvestSuggestionsInput extends AllowanceUsageInput {
   usage?: AllowanceUsage;
+  /** Fallback depot id when `tradeLog.trades` don't carry `portfolioId` individually. */
+  portfolioId?: string;
 }

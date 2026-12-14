@@ -72,10 +72,12 @@ export function HarvestSummaryNote({
 
 export function HarvestRow({
   s,
+  depotName,
   money,
   t,
 }: {
   s: HarvestSuggestion;
+  depotName?: string;
   money: Money;
   t: TaxTranslator;
 }) {
@@ -100,6 +102,7 @@ export function HarvestRow({
           {name && name !== label && <span className="text-muted-foreground"> · {name}</span>}
         </span>
         <span className="text-body-sm text-muted-foreground tab:truncate">
+          {depotName && <>{depotName} · </>}
           {t("harvest.metaLine", { offset: money(s.harvestableGross), saving: money(s.taxSaving) })}
           {tfPct > 0 && <> · {t("harvest.tfApplied", { pct: tfPct })}</>}
         </span>
@@ -136,6 +139,7 @@ export function HarvestBox({
   allowanceUsage: u,
   suggestions,
   combined,
+  depotRefs,
   hasForecast,
   estimatedTax,
   currency,
@@ -152,6 +156,7 @@ export function HarvestBox({
   };
   suggestions: HarvestSuggestion[];
   combined: HarvestSummary;
+  depotRefs?: Readonly<Record<string, { name: string }>>;
   hasForecast: boolean;
   estimatedTax: number;
   currency: string;
@@ -162,6 +167,10 @@ export function HarvestBox({
   const allowance = Number(u.allowanceAnnual);
   // No allowance (e.g. it could not be converted without an EUR rate): an empty bar, not a full one.
   const usedPct = allowance > 0 ? (Number(u.usedYtd) / allowance) * 100 : 0;
+  const instrumentCounts = new Map<string, number>();
+  for (const s of suggestions) {
+    instrumentCounts.set(s.instrumentId, (instrumentCounts.get(s.instrumentId) ?? 0) + 1);
+  }
   return (
     <TaxBox
       title={t("harvest.title")}
@@ -213,7 +222,17 @@ export function HarvestBox({
             <>
               <ul className="grid">
                 {suggestions.map((s) => (
-                  <HarvestRow key={s.instrumentId} s={s} money={money} t={t} />
+                  <HarvestRow
+                    key={`${s.portfolioId}:${s.instrumentId}`}
+                    s={s}
+                    depotName={
+                      (instrumentCounts.get(s.instrumentId) ?? 0) > 1
+                        ? depotRefs?.[s.portfolioId]?.name
+                        : undefined
+                    }
+                    money={money}
+                    t={t}
+                  />
                 ))}
               </ul>
               <HarvestSummaryNote

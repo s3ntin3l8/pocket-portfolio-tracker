@@ -166,6 +166,7 @@ export function TaxHolderDe({
                 allowanceUsage={u}
                 suggestions={harvestSuggestions}
                 combined={combinedHarvest}
+                depotRefs={depotRefs}
                 hasForecast={hasForecast}
                 estimatedTax={Number(estimatedTax)}
                 currency={currency}

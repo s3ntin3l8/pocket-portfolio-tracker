@@ -923,6 +923,45 @@ describe("harvestSuggestions", () => {
     expect(s.taxSaving).toBe("75.00");
   });
 
+  it("preserves portfolioId when the same instrument is held in two depots", () => {
+    const base = {
+      instrumentId: "stock-1",
+      currency: "EUR",
+      status: "open" as const,
+      entryDate: "2025-01-01",
+      exitDate: null,
+      holdingDays: 200,
+      longTerm: false,
+      quantity: "5",
+      avgEntryPrice: "100",
+      avgExitPrice: null,
+      invested: "500",
+      realizedPnL: "0",
+      dividends: "0",
+      totalReturnPct: 60,
+      annualizedPct: null,
+      legs: [],
+    };
+    const log = makeTradeLog({
+      trades: [
+        { ...base, portfolioId: "depot-a", unrealizedPnL: "300", totalReturn: "300" },
+        { ...base, portfolioId: "depot-b", unrealizedPnL: "150", totalReturn: "150" },
+      ],
+    });
+
+    const result = harvestSuggestions({
+      tradeLog: log,
+      tfRates: {},
+      taxRate: "0.25",
+      allowanceAnnual: "1000",
+      year: 2025,
+    });
+
+    expect(result).toHaveLength(2);
+    expect(result[0]?.portfolioId).toBe("depot-a");
+    expect(result[1]?.portfolioId).toBe("depot-b");
+  });
+
   it("reduces harvestableGross when gain exceeds remaining allowance (equity ETF)", () => {
     // 500 remaining, ETF with 1000 unrealized gross.
     // Tf 30%: adjusted = 1000 × 0.70 = 700; adjusted > 500.
@@ -1449,6 +1488,32 @@ describe("harvestSummary", () => {
       combinedTaxSaving: "0.00",
       plan: [],
     });
+  });
+
+  it("counts both depots when the same instrument appears in two depots", () => {
+    const suggestions: HarvestSuggestion[] = [
+      { ...equitySuggestion("stock-1", "300"), portfolioId: "depot-a" },
+      { ...equitySuggestion("stock-1", "150"), portfolioId: "depot-b" },
+    ];
+    const result = harvestSummary(suggestions, "1000", "0.25");
+
+    expect(result.positionsUsed).toBe(2);
+    expect(result.combinedHarvestableGross).toBe("450.00");
+    expect(result.combinedTaxSaving).toBe("112.50");
+    expect(result.plan).toEqual([
+      {
+        instrumentId: "stock-1",
+        portfolioId: "depot-a",
+        grossTake: "300.00",
+        adjustedTake: "300.00",
+      },
+      {
+        instrumentId: "stock-1",
+        portfolioId: "depot-b",
+        grossTake: "150.00",
+        adjustedTake: "150.00",
+      },
+    ]);
   });
 });
 
