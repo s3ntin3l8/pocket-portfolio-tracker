@@ -125,34 +125,42 @@ export async function networthTradeLog(
 
       // Phase 1: valuations; phase 2: one shared boundary-price query (DE only);
       // phase 3: per-portfolio trade logs with the estimates.
-      const loaded = await mapPool(pfs, PORTFOLIO_VALUATION_CONCURRENCY, (p) =>
-        loadValuation(app, p.id, display, costBasisMode, p.cashCounted),
-      );
+      const loaded = await mapPool(pfs, PORTFOLIO_VALUATION_CONCURRENCY, async (p) => ({
+        portfolioId: p.id,
+        valuation: await loadValuation(app, p.id, display, costBasisMode, p.cashCounted),
+      }));
       const now = new Date();
       const vorabPriceOn =
         regime === "DE"
           ? await loadVorabPrices(
               app.db,
-              loaded.map((v) => collectVorabNeeds(v.coreTxns, v.metaById)),
+              loaded.map(({ valuation: v }) => collectVorabNeeds(v.coreTxns, v.metaById)),
               now,
             )
           : null;
-      const perPortfolio = await mapPool(loaded, PORTFOLIO_VALUATION_CONCURRENCY, async (v) => {
-        const { coreTxns, prices, metaById, corporateActions: cas } = v;
-        const estimated = vorabPriceOn
-          ? estimateVorabFromPrices(coreTxns, cas, metaById, vorabPriceOn, now, app.log)
-          : [];
-        const log = await buildTradeLog(
-          app,
-          estimated.length > 0 ? [...coreTxns, ...estimated] : coreTxns,
-          prices,
-          display,
-          method,
-          costBasisMode,
-          metaById,
-        );
-        return { log, metaById };
-      });
+      const perPortfolio = await mapPool(
+        loaded,
+        PORTFOLIO_VALUATION_CONCURRENCY,
+        async ({ portfolioId, valuation: v }) => {
+          const { coreTxns, prices, metaById, corporateActions: cas } = v;
+          const estimated = vorabPriceOn
+            ? estimateVorabFromPrices(coreTxns, cas, metaById, vorabPriceOn, now, app.log)
+            : [];
+          const log = await buildTradeLog(
+            app,
+            estimated.length > 0 ? [...coreTxns, ...estimated] : coreTxns,
+            prices,
+            display,
+            method,
+            costBasisMode,
+            metaById,
+            undefined,
+            undefined,
+            portfolioId,
+          );
+          return { log, metaById };
+        },
+      );
       const logs: TradeLog[] = perPortfolio.map((r) => r.log);
       const meta = new Map<string, InstrumentMeta>();
       for (const { metaById } of perPortfolio) {
@@ -205,6 +213,9 @@ export async function portfolioTradeLog(
         method,
         costBasisMode,
         metaById,
+        undefined,
+        undefined,
+        portfolio.id,
       );
       return attachInstruments(log, metaById);
     },

@@ -2722,6 +2722,13 @@
       "worst": "Worst",
       "tradeSub": "{symbol} · held {period}"
     },
+    "byDepot": {
+      "title": "By depot",
+      "description": "Realized P&L all time",
+      "closedCount": "{count} closed",
+      "excludedSuffix": "{count} excluded (missing FX)",
+      "allExcluded": "Excluded — missing FX rate ({count, plural, one {# trade} other {# trades}})"
+    },
     "side": {
       "methodTitle": "Cost basis method",
       "methodBody": "Average cost spreads every buy into one price per share; FIFO sells the oldest shares first. The two differ only for positions bought at several prices and sold in part.",
@@ -2747,6 +2754,7 @@
       "costBasis": "Cost basis",
       "realizedPnlRow": "Realized P&L",
       "tradeDetails": "Trade details",
+      "portfolio": "Portfolio",
       "quantity": "Quantity",
       "avgBuyPrice": "Avg buy price",
       "avgSellPrice": "Avg sell price",

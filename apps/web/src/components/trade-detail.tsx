@@ -2,7 +2,9 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import type { Trade } from "@portfolio/api-client";
+import type { RealizedDepotMeta } from "@/components/reports/trades/realized-by-depot";
 import { ReportDetailOverlay } from "@/components/reports/frame/report-detail";
+import { DepotName } from "@/components/transactions-table/row-parts";
 import { ScopeLink } from "@/components/scope-link";
 import { Button } from "@/components/ui/button";
 import { gainLossTextClass } from "@/lib/reports/report-colour";
@@ -28,7 +30,7 @@ function Row({
   tone,
 }: {
   label: string;
-  value: string;
+  value: React.ReactNode;
   bold?: boolean;
   /** The signed amount whose sign colours the value (gain green, loss red). */
   tone?: number | null;
@@ -45,7 +47,7 @@ function Row({
       </span>
       <span
         className={cn(
-          "tabular text-body font-medium",
+          "tabular min-w-0 text-body font-medium",
           tone !== undefined && gainLossTextClass(tone),
         )}
       >
@@ -77,7 +79,15 @@ const nameOf = (trade: Trade) => trade.instrument?.displayName ?? trade.instrume
  * The breakdown has no fee row: `Trade`/`TradeLeg` carry no currency-safe fee figure (fees are
  * netted into `TradeLeg.cost` and `.proceeds`), so it shows Proceeds − Cost basis = Realized.
  */
-export function TradeDetail({ trade, currency }: { trade: Trade; currency: string }) {
+export function TradeDetail({
+  trade,
+  currency,
+  depot,
+}: {
+  trade: Trade;
+  currency: string;
+  depot?: RealizedDepotMeta;
+}) {
   const t = useTranslations("Trades");
   const locale = useLocale();
   const isOpen = trade.status === "open";
@@ -143,6 +153,10 @@ export function TradeDetail({ trade, currency }: { trade: Trade; currency: strin
 
       <Section title={t("detail.tradeDetails")}>
         <Row
+          label={t("detail.portfolio")}
+          value={depot ? <DepotName name={depot.name} code={depot.code} /> : "—"}
+        />
+        <Row
           label={t("detail.quantity")}
           value={formatQuantity(Number(trade.quantity), trade.instrument?.unit, locale)}
         />
@@ -199,11 +213,13 @@ export function TradeDetailOverlay({
   trades,
   detailKeys,
   currency,
+  depots,
 }: {
   trades: Trade[];
   /** Each trade's id in `?trade=` (`tradeDetailKeys`), unique within the log. */
   detailKeys: Map<Trade, string>;
   currency: string;
+  depots?: Record<string, RealizedDepotMeta>;
 }) {
   const t = useTranslations("Trades");
   const locale = useLocale();
@@ -241,7 +257,9 @@ export function TradeDetailOverlay({
     >
       {(key) => {
         const trade = byKey(key);
-        return trade ? <TradeDetail trade={trade} currency={currency} /> : null;
+        return trade ? (
+          <TradeDetail trade={trade} currency={currency} depot={depots?.[trade.portfolioId]} />
+        ) : null;
       }}
     </ReportDetailOverlay>
   );

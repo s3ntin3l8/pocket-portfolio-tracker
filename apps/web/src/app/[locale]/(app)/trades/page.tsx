@@ -16,6 +16,11 @@ import {
   RealizedIncomeChart,
   RealizedIncomeLegend,
 } from "@/components/reports/trades/realized-income-chart";
+import {
+  RealizedByDepot,
+  type RealizedDepotMeta,
+} from "@/components/reports/trades/realized-by-depot";
+import { depotCodesById } from "@/lib/holdings-map/depot-code";
 import { SettingsColumns } from "@/components/settings-frame/settings-frame";
 import { BentoBox } from "@/components/holdings/bento-box";
 import { KvRows } from "@/components/insights/kv-rows";
@@ -24,7 +29,7 @@ import { FxMissingBanner } from "@/components/fx-missing-banner";
 import { TradesTable } from "@/components/trades-table";
 import { TradeMethodToggle } from "@/components/trade-method-toggle";
 import { TradesPageCommands } from "@/components/trades-page-commands";
-import { loadTrades, loadPreferences } from "@/lib/server-api";
+import { loadTrades, loadPreferences, loadPortfolioList } from "@/lib/server-api";
 import { gainLossBarClass, gainLossTextClass } from "@/lib/reports/report-colour";
 import { formatMoney, formatPercentUnsigned, formatSignedMoney, cn } from "@/lib/utils";
 
@@ -63,7 +68,10 @@ export default async function TradesPage({
   // the preferences fetch starts first.
   const prefs = await loadPreferences();
   const costBasis = prefs?.costBasisMode ?? "purchase_price";
-  const result = await loadTrades(method, costBasis);
+  const [result, portfolios] = await Promise.all([
+    loadTrades(method, costBasis),
+    loadPortfolioList(),
+  ]);
 
   if (TIMING) {
     // eslint-disable-next-line react-hooks/purity
@@ -120,6 +128,13 @@ export default async function TradesPage({
 
   const thisYear = new Date().getFullYear();
   const realizedThisYear = log.realizedByYear.find((r) => r.year === thisYear)?.amount ?? null;
+
+  const byDepot = log.realizedByPortfolio ?? [];
+  const depotCodes = depotCodesById(portfolios);
+  const depots: Record<string, RealizedDepotMeta> = Object.fromEntries(
+    portfolios.map((p) => [p.id, { name: p.name, code: depotCodes.get(p.id) }]),
+  );
+  const includedPortfolioIds = [...new Set(log.trades.map((tr) => tr.portfolioId))];
 
   // Win/loss split: closed trades only (an open position has no final outcome), by total
   // return, the same rule as the API's `winRate`.
@@ -289,87 +304,101 @@ export default async function TradesPage({
               )}
             </ReportLeadBox>
 
-            {closed.length > 0 && (
+            {(closed.length > 0 || byDepot.length > 0) && (
               <ReportBreakdowns>
-                <ReportBreakdown title={t("wins.title")} className="tab:col-span-2">
-                  <p className="-mt-2 text-body-sm text-muted-foreground">
-                    {t("wins.description", { count: closed.length })}
-                  </p>
-                  {winsTotal - lossesTotal > 0 && (
-                    <div
-                      aria-hidden
-                      data-testid="win-loss-bar"
-                      className="flex h-2 gap-0.5 overflow-hidden rounded-pill"
-                    >
-                      {winsTotal > 0 && (
-                        <i
-                          className={cn("block", gainLossBarClass(1))}
-                          style={{ flex: winsTotal }}
-                        />
-                      )}
-                      {lossesTotal < 0 && (
-                        <i
-                          className={cn("block", gainLossBarClass(-1))}
-                          style={{ flex: -lossesTotal }}
-                        />
-                      )}
-                    </div>
-                  )}
-                  <KvRows
-                    rows={[
-                      {
-                        key: "wins",
-                        label: t("wins.wins", { count: winners.length }),
-                        value: (
-                          <span className={gainLossTextClass(winsTotal)}>{signed(winsTotal)}</span>
-                        ),
-                      },
-                      {
-                        key: "losses",
-                        label: t("wins.losses", { count: losers.length }),
-                        value: (
-                          <span className={gainLossTextClass(lossesTotal)}>
-                            {signed(lossesTotal)}
-                          </span>
-                        ),
-                      },
-                      ...(best
-                        ? [
-                            {
-                              key: "best",
-                              label: t("wins.best"),
-                              value: (
-                                <span className={gainLossTextClass(Number(best.totalReturn))}>
-                                  {signed(best.totalReturn)}
-                                </span>
-                              ),
-                              sub: t("wins.tradeSub", {
-                                symbol: symbolOf(best),
-                                period: heldLabel(best.holdingDays),
-                              }),
-                            },
-                          ]
-                        : []),
-                      ...(worst
-                        ? [
-                            {
-                              key: "worst",
-                              label: t("wins.worst"),
-                              value: (
-                                <span className={gainLossTextClass(Number(worst.totalReturn))}>
-                                  {signed(worst.totalReturn)}
-                                </span>
-                              ),
-                              sub: t("wins.tradeSub", {
-                                symbol: symbolOf(worst),
-                                period: heldLabel(worst.holdingDays),
-                              }),
-                            },
-                          ]
-                        : []),
-                    ]}
-                  />
-                </ReportBreakdown>
+                {closed.length > 0 && (
+                  <ReportBreakdown
+                    title={t("wins.title")}
+                    className={byDepot.length === 0 ? "tab:col-span-2" : undefined}
+                  >
+                    <p className="-mt-2 text-body-sm text-muted-foreground">
+                      {t("wins.description", { count: closed.length })}
+                    </p>
+                    {winsTotal - lossesTotal > 0 && (
+                      <div
+                        aria-hidden
+                        data-testid="win-loss-bar"
+                        className="flex h-2 gap-0.5 overflow-hidden rounded-pill"
+                      >
+                        {winsTotal > 0 && (
+                          <i
+                            className={cn("block", gainLossBarClass(1))}
+                            style={{ flex: winsTotal }}
+                          />
+                        )}
+                        {lossesTotal < 0 && (
+                          <i
+                            className={cn("block", gainLossBarClass(-1))}
+                            style={{ flex: -lossesTotal }}
+                          />
+                        )}
+                      </div>
+                    )}
+                    <KvRows
+                      rows={[
+                        {
+                          key: "wins",
+                          label: t("wins.wins", { count: winners.length }),
+                          value: (
+                            <span className={gainLossTextClass(winsTotal)}>
+                              {signed(winsTotal)}
+                            </span>
+                          ),
+                        },
+                        {
+                          key: "losses",
+                          label: t("wins.losses", { count: losers.length }),
+                          value: (
+                            <span className={gainLossTextClass(lossesTotal)}>
+                              {signed(lossesTotal)}
+                            </span>
+                          ),
+                        },
+                        ...(best
+                          ? [
+                              {
+                                key: "best",
+                                label: t("wins.best"),
+                                value: (
+                                  <span className={gainLossTextClass(Number(best.totalReturn))}>
+                                    {signed(best.totalReturn)}
+                                  </span>
+                                ),
+                                sub: t("wins.tradeSub", {
+                                  symbol: symbolOf(best),
+                                  period: heldLabel(best.holdingDays),
+                                }),
+                              },
+                            ]
+                          : []),
+                        ...(worst
+                          ? [
+                              {
+                                key: "worst",
+                                label: t("wins.worst"),
+                                value: (
+                                  <span className={gainLossTextClass(Number(worst.totalReturn))}>
+                                    {signed(worst.totalReturn)}
+                                  </span>
+                                ),
+                                sub: t("wins.tradeSub", {
+                                  symbol: symbolOf(worst),
+                                  period: heldLabel(worst.holdingDays),
+                                }),
+                              },
+                            ]
+                          : []),
+                      ]}
+                    />
+                  </ReportBreakdown>
+                )}
+                <RealizedByDepot
+                  rows={byDepot}
+                  depots={depots}
+                  includedPortfolioIds={includedPortfolioIds}
+                  currency={currency}
+                  className={closed.length === 0 ? "tab:col-span-2" : undefined}
+                />
               </ReportBreakdowns>
             )}
           </>
@@ -407,6 +436,7 @@ export default async function TradesPage({
             income: log.totalDividends,
             totalReturn: log.totalReturn,
           }}
+          depots={depots}
         />
       </ReportLedger>
     </>,

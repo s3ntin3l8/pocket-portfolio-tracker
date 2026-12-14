@@ -39,6 +39,7 @@ const leg = (over: Partial<Trade["legs"][number]>): Trade["legs"][number] => ({
 });
 
 const CLOSED: Trade = {
+  portfolioId: "pf-1",
   instrumentId: "i-bbni",
   currency: "IDR",
   status: "closed",
@@ -73,10 +74,16 @@ const LOSER: Trade = {
   legs: [leg({ cost: "1230000", proceeds: "1010000", gain: "-220000", quantity: "300" })],
 };
 
-function draw(trade: Trade) {
+function draw(
+  trade: Trade,
+  depot?: {
+    name: string;
+    code?: { owner: string; country: string; tone: "neutral" | "slate" | "stone" | "zinc" };
+  },
+) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <TradeDetail trade={trade} currency="IDR" />
+      <TradeDetail trade={trade} currency="IDR" depot={depot as never} />
     </NextIntlClientProvider>,
   );
 }
@@ -111,6 +118,17 @@ describe("TradeDetail, closed trade", () => {
     expect(within(row("Sold")).getByText("May 18, 2026")).toBeInTheDocument();
     expect(within(row("Holding period")).getByText("328d")).toBeInTheDocument();
     expect(within(row("Annualized")).getByText(/\+47/).className).toContain("text-success");
+  });
+
+  it("shows the Portfolio row with depot name and code in Trade details", () => {
+    draw(CLOSED, {
+      name: "IBKR Margin",
+      code: { owner: "B", country: "DE", tone: "slate" } as never,
+    });
+    const portfolioRow = row("Portfolio");
+    expect(within(portfolioRow).getByText("IBKR Margin")).toBeInTheDocument();
+    expect(portfolioRow.querySelector('[data-token="B"]')).not.toBeNull();
+    expect(portfolioRow.querySelector('[data-token="DE"]')).not.toBeNull();
   });
 
   it("shows income while held, the income itself in ink", () => {

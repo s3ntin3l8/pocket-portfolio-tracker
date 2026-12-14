@@ -2722,6 +2722,13 @@
       "worst": "Terburuk",
       "tradeSub": "{symbol} · dimiliki {period}"
     },
+    "byDepot": {
+      "title": "Per depot",
+      "description": "Laba/rugi terealisasi sepanjang waktu",
+      "closedCount": "{count} tertutup",
+      "excludedSuffix": "{count} dikecualikan (kurs FX tidak ada)",
+      "allExcluded": "Dikecualikan — kurs FX tidak ada ({count} transaksi)"
+    },
     "side": {
       "methodTitle": "Metode biaya perolehan",
       "methodBody": "Biaya rata-rata menyatukan setiap pembelian menjadi satu harga per saham; FIFO menjual saham terlama lebih dulu. Keduanya hanya berbeda untuk posisi yang dibeli di beberapa harga dan dijual sebagian.",
@@ -2747,6 +2754,7 @@
       "costBasis": "Modal",
       "realizedPnlRow": "Laba/rugi terealisasi",
       "tradeDetails": "Detail transaksi",
+      "portfolio": "Portofolio",
       "quantity": "Jumlah",
       "avgBuyPrice": "Harga beli rata-rata",
       "avgSellPrice": "Harga jual rata-rata",

@@ -26,6 +26,7 @@ export async function buildTradeLog(
   instrumentsMeta?: Map<string, InstrumentMeta>,
   existingCorporateActions?: CorporateAction[],
   existingFxRates?: Record<string, string>,
+  portfolioId?: string,
 ): Promise<TradeLog> {
   const currencies = new Set<string>(coreTxns.map((t) => t.currency));
   for (const p of Object.values(prices)) currencies.add(p.currency);
@@ -42,6 +43,25 @@ export async function buildTradeLog(
   // Exclude instruments/cash rows whose currency has no FX rate (audit B2): the misses
   // are recorded into the request scope and reported as `fxMissingCurrencies`.
   const { convertible } = partitionConvertible(coreTxns, target, fx, (id) => prices[id]?.currency);
+  let excludedCount = 0;
+  if (convertible.length < coreTxns.length) {
+    const convertibleSet = new Set(convertible);
+    const droppedInstrumentIds = new Set(
+      coreTxns.filter((t) => t.instrumentId && !convertibleSet.has(t)).map((t) => t.instrumentId!),
+    );
+    if (droppedInstrumentIds.size > 0) {
+      excludedCount = computeTrades({
+        transactions: coreTxns,
+        corporateActions: cas,
+        prices: {},
+        displayCurrency: target,
+        fx: () => "1",
+        method,
+        costBasisMode,
+        instruments: instrumentsMeta,
+      }).trades.filter((t) => droppedInstrumentIds.has(t.instrumentId)).length;
+    }
+  }
   return computeTrades({
     transactions: convertible,
     corporateActions: cas,
@@ -51,6 +71,8 @@ export async function buildTradeLog(
     method,
     costBasisMode,
     instruments: instrumentsMeta,
+    portfolioId,
+    excludedCount,
   });
 }
 

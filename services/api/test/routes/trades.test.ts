@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
+import { eq } from "drizzle-orm";
 import { instruments } from "@portfolio/db";
 import { FixtureProvider, MarketDataService } from "@portfolio/market-data";
 import { buildApp } from "../../src/app.js";
@@ -167,6 +168,10 @@ describe("trade log", () => {
     expect(log.realizedByYear).toEqual([{ year: 2021, amount: "300" }]);
     expect(log.dividendsByYear).toEqual([{ year: 2021, amount: "100", tax: "20" }]);
     expect(log.winRate).toBe(1); // the one closed trade was profitable
+    for (const tr of log.trades) expect(tr.portfolioId).toBe(pf);
+    expect(log.realizedByPortfolio).toEqual([
+      { portfolioId: pf, amount: "300", closed: 1, excluded: 0 },
+    ]);
   });
 
   it("honours ?method=fifo (same total realized on a fully-closed episode)", async () => {
@@ -194,6 +199,91 @@ describe("trade log", () => {
     expect(log.trades).toHaveLength(2);
     expect(log.totalRealized).toBe("300");
     expect(log.dividendsByYear).toEqual([{ year: 2021, amount: "100", tax: "20" }]);
+    for (const tr of log.trades) expect(tr.portfolioId).toBe(pf);
+    expect(log.realizedByPortfolio).toEqual([
+      { portfolioId: pf, amount: "300", closed: 1, excluded: 0 },
+    ]);
+  });
+
+  it("attributes trades and realizedByPortfolio across multiple portfolios at /networth/trades", async () => {
+    const t = await token("multi-depot-trader");
+    await app.inject({ method: "GET", url: "/me", headers: auth(t) });
+    const pf1Res = await app.inject({
+      method: "POST",
+      url: "/portfolios",
+      headers: auth(t),
+      payload: { name: "First Depot", brokerage: "IBKR", baseCurrency: "IDR" },
+    });
+    const pf1 = pf1Res.json().id;
+    const pf2Res = await app.inject({
+      method: "POST",
+      url: "/portfolios",
+      headers: auth(t),
+      payload: { name: "Second Depot", brokerage: "IBKR", baseCurrency: "IDR" },
+    });
+    const pf2 = pf2Res.json().id;
+    const tlkm = await app.db
+      .select()
+      .from(instruments)
+      .where(eq(instruments.symbol, "TLKM"))
+      .limit(1);
+    const instId = tlkm[0]!.id;
+
+    for (const [targetPf, buyPrice, sellPrice] of [
+      [pf1, "100", "160"],
+      [pf2, "200", "150"],
+    ] as const) {
+      await app.inject({
+        method: "POST",
+        url: `/portfolios/${targetPf}/transactions`,
+        headers: auth(t),
+        payload: {
+          instrumentId: instId,
+          type: "buy",
+          quantity: "5",
+          price: buyPrice,
+          fees: "0",
+          currency: "IDR",
+          executedAt: "2022-01-01T00:00:00Z",
+        },
+      });
+      await app.inject({
+        method: "POST",
+        url: `/portfolios/${targetPf}/transactions`,
+        headers: auth(t),
+        payload: {
+          instrumentId: instId,
+          type: "sell",
+          quantity: "5",
+          price: sellPrice,
+          fees: "0",
+          currency: "IDR",
+          executedAt: "2022-06-01T00:00:00Z",
+        },
+      });
+    }
+
+    const res = await app.inject({
+      method: "GET",
+      url: "/networth/trades",
+      headers: auth(t),
+    });
+    expect(res.statusCode).toBe(200);
+    const log = res.json();
+    expect(log.trades).toHaveLength(2);
+    expect(log.totalRealized).toBe("50");
+    expect(log.realizedByPortfolio).toEqual(
+      expect.arrayContaining([
+        { portfolioId: pf1, amount: "300", closed: 1, excluded: 0 },
+        { portfolioId: pf2, amount: "-250", closed: 1, excluded: 0 },
+      ]),
+    );
+    expect(log.trades.filter((tr: { portfolioId: string }) => tr.portfolioId === pf1)).toHaveLength(
+      1,
+    );
+    expect(log.trades.filter((tr: { portfolioId: string }) => tr.portfolioId === pf2)).toHaveLength(
+      1,
+    );
   });
 
   it("404s a portfolio the user does not own; 401s without a token", async () => {
