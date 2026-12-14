@@ -26,6 +26,7 @@ import { AssistantMarkdown } from "@/components/assistant/assistant-markdown";
 import { suppressNextHistoryBack } from "@/lib/back-to-close-stack";
 import { AddExampleChips, AssistantAddIntro } from "@/components/assistant/assistant-add-intro";
 import { DraftCard } from "@/components/assistant/assistant-draft-card";
+import { DepotQuestionCard } from "@/components/assistant/assistant-depot-question-card";
 import { PortfolioPicker, type PickablePortfolio } from "@/components/portfolio-picker";
 import type { DepotCode } from "@/lib/holdings-map/depot-code";
 import {
@@ -82,9 +83,14 @@ function StepChip({ step }: { step: ToolStep }) {
   );
 }
 
-/** What a draft card needs from the panel. */
+/** What a draft or depot-question card needs from the panel. */
 interface CardContext {
   depots?: Map<string, DepotLabel> | null;
+  portfolios?: PickablePortfolio[];
+  depotCodes?: Map<string, DepotCode>;
+  streaming?: boolean;
+  latestDepotQuestionTurnId?: string;
+  onChooseDepot?: (portfolioId: string, name: string) => void;
   docked?: boolean;
   close?: () => void;
 }
@@ -143,6 +149,22 @@ function Turn({ turn, cards }: { turn: ChatTurn; cards: CardContext }) {
         {turnParts(turn).map((part, i) => {
           // Parts are only ever appended, so a text block's index is a stable key.
           if (part.type === "text") return <AssistantMarkdown key={i} text={part.text} />;
+          if (part.type === "depotQuestion") {
+            return (
+              turn.depotQuestion && (
+                <DepotQuestionCard
+                  key="depot-question"
+                  question={turn.depotQuestion}
+                  depots={cards.depots}
+                  portfolios={cards.portfolios}
+                  depotCodes={cards.depotCodes}
+                  interactive={turn.id === cards.latestDepotQuestionTurnId}
+                  disabled={cards.streaming}
+                  onChoose={cards.onChooseDepot}
+                />
+              )
+            );
+          }
           const d = turn.drafts?.find((x) => x.importId === part.importId);
           return (
             d && (
@@ -330,6 +352,8 @@ export interface AssistantPanelState {
   depotCodes?: Map<string, DepotCode>;
   /** Change the pinned depot while the add intent is active. */
   onSelectDepot?: (portfolioId: string) => void;
+  /** Choose a depot from an `ask_depot` card (pins scope and sends "Use <name>."). */
+  onChooseDepot?: (portfolioId: string, name: string) => void;
   /** The panel is the desktop dock (the page stays usable beside it), not the phone page. */
   docked?: boolean;
   /** Close the panel (the conversation is kept). */
@@ -569,13 +593,27 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
               </div>
             </div>
           ) : (
-            chat.turns.map((turn) => (
-              <Turn
-                key={turn.id}
-                turn={turn}
-                cards={{ depots: state.depots, docked: state.docked, close: state.close }}
-              />
-            ))
+            (() => {
+              const latestDepotQuestionTurnId = chat.turns
+                .filter((t) => t.depotQuestion && !t.depotQuestion.answered)
+                .at(-1)?.id;
+              return chat.turns.map((turn) => (
+                <Turn
+                  key={turn.id}
+                  turn={turn}
+                  cards={{
+                    depots: state.depots,
+                    portfolios: state.portfolios,
+                    depotCodes: state.depotCodes,
+                    streaming: chat.streaming,
+                    latestDepotQuestionTurnId,
+                    onChooseDepot: state.onChooseDepot,
+                    docked: state.docked,
+                    close: state.close,
+                  }}
+                />
+              ));
+            })()
           )}
           <div ref={endRef} />
         </div>

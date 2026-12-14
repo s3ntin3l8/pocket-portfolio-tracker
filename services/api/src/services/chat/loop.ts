@@ -2,7 +2,7 @@ import { isToolError, toJsonSchema, type AiTool } from "@portfolio/ai-tools";
 import { ChatProviderError } from "./types.js";
 import type { ChatMessage, ChatProvider, ChatToolCall, ChatToolResult } from "./types.js";
 import type { Logger } from "../parsers/types.js";
-import type { AssistantDraftSummary } from "@portfolio/schema";
+import type { AssistantDepotQuestion, AssistantDraftSummary } from "@portfolio/schema";
 
 /** Caps that bound cost and runaway loops. */
 export const MAX_TOOL_ROUNDS = 8;
@@ -22,7 +22,14 @@ export type ChatEvent =
   | { type: "thinking"; text: string }
   | { type: "delta"; text: string }
   | { type: "tool_call"; id: string; name: string; input: unknown }
-  | { type: "tool_result"; id: string; name: string; ok: boolean; draft?: AssistantDraftSummary }
+  | {
+      type: "tool_result";
+      id: string;
+      name: string;
+      ok: boolean;
+      draft?: AssistantDraftSummary;
+      depotQuestion?: AssistantDepotQuestion;
+    }
   | { type: "message"; text: string }
   | { type: "error"; error: string; status?: number }
   | { type: "done"; rounds: number };
@@ -45,7 +52,11 @@ export interface RunChatOptions {
   resultDetail?: (
     name: string,
     output: unknown,
-  ) => Promise<{ draft?: AssistantDraftSummary } | null> | null;
+    input?: unknown,
+  ) => Promise<{
+    draft?: AssistantDraftSummary;
+    depotQuestion?: AssistantDepotQuestion;
+  } | null> | null;
 }
 
 /**
@@ -167,10 +178,10 @@ async function detailFor(
   p: Prepared,
   out: unknown,
   log?: Logger,
-): Promise<{ draft?: AssistantDraftSummary } | null> {
+): Promise<{ draft?: AssistantDraftSummary; depotQuestion?: AssistantDepotQuestion } | null> {
   if (!resultDetail || p.failure || isToolError(out)) return null;
   try {
-    return (await resultDetail(p.call.name, out)) ?? null;
+    return (await resultDetail(p.call.name, out, p.input)) ?? null;
   } catch (err) {
     log?.warn({ err: err instanceof Error ? err.name : "unknown" }, "tool result detail failed");
     return null;
@@ -182,7 +193,7 @@ function finish(
   rawOut: unknown,
   budget: { remaining: number },
   emit: (e: ChatEvent) => void,
-  detail?: { draft?: AssistantDraftSummary } | null,
+  detail?: { draft?: AssistantDraftSummary; depotQuestion?: AssistantDepotQuestion } | null,
 ): ChatToolResult {
   // Once the budget is spent the model only gets the (tiny) error, never a truncated payload.
   const exhausted = budget.remaining <= 0;
@@ -199,6 +210,7 @@ function finish(
     ok,
     // Only on a result the model also saw as a success.
     ...(ok && detail?.draft ? { draft: detail.draft } : {}),
+    ...(ok && detail?.depotQuestion ? { depotQuestion: detail.depotQuestion } : {}),
   });
   return { callId: p.call.id, name: p.call.name, content, isError: !ok };
 }

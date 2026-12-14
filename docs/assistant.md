@@ -16,6 +16,12 @@ explain German tax terms (`explain_tax_concept`, caveated for non-DE users), sho
 resolve an unknown instrument or ISIN (`resolve_instrument`) and explain duplicate flags on a draft import
 (`explain_import_duplicates`). All are read-only; none changes data.
 
+For write-scoped logins, the chat also offers `ask_depot` (chat-only, not on `/mcp`) alongside
+`propose_transactions`: when a transaction's depot is not known from the scope on screen, the message or an attached
+document, the model calls `ask_depot({ reason? })` (up to 200 characters) instead of guessing or picking the first
+depot. `ask_depot` reads the caller's depots through the same owner-scoped client and returns `{ asked: true, count }`,
+or `{ asked: false, portfolioId }` when the caller has only one depot so the model proceeds without asking.
+
 ## Endpoints
 
 |                         |                                                                                                                                                                                                                                                                                                                                                                              |
@@ -48,17 +54,17 @@ providers report their own caching under their own field names).
 
 ### Events
 
-| event          | data                                                                                                                                                                                |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `status`       | `{ provider, local }`                                                                                                                                                               |
-| `tool_call`    | `{ id, name, input }`                                                                                                                                                               |
-| `tool_result`  | `{ id, name, ok, draft? }` — `draft` only after a successful `propose_transactions`, see [Draft card](#draft-card)                                                                  |
-| `thinking`     | `{ text }` — a short progress note the model wrote about what it is doing (Claude only, see below); shown while waiting, never part of the answer                                   |
-| `delta`        | `{ text }` — a text fragment of the turn being generated                                                                                                                            |
-| `message`      | `{ text }` — the turn's complete text; ends the turn                                                                                                                                |
-| `conversation` | `{ id, saved }` — history on only: the stored conversation this turn was added to (sent just before `done`); `saved: false` = the conversation is full and this turn was not stored |
-| `error`        | `{ error, status? }` — a short code, never an upstream body                                                                                                                         |
-| `done`         | `{ rounds }`                                                                                                                                                                        |
+| event          | data                                                                                                                                                                                                                         |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status`       | `{ provider, local }`                                                                                                                                                                                                        |
+| `tool_call`    | `{ id, name, input }`                                                                                                                                                                                                        |
+| `tool_result`  | `{ id, name, ok, draft?, depotQuestion? }` — `draft` after a successful `propose_transactions` (see [Draft card](#draft-card)); `depotQuestion` (`{ portfolios: [{ id }], reason? }`) after `ask_depot` when `asked` is true |
+| `thinking`     | `{ text }` — a short progress note the model wrote about what it is doing (Claude only, see below); shown while waiting, never part of the answer                                                                            |
+| `delta`        | `{ text }` — a text fragment of the turn being generated                                                                                                                                                                     |
+| `message`      | `{ text }` — the turn's complete text; ends the turn                                                                                                                                                                         |
+| `conversation` | `{ id, saved }` — history on only: the stored conversation this turn was added to (sent just before `done`); `saved: false` = the conversation is full and this turn was not stored                                          |
+| `error`        | `{ error, status? }` — a short code, never an upstream body                                                                                                                                                                  |
+| `done`         | `{ rounds }`                                                                                                                                                                                                                 |
 
 **Progress notes.** Claude Opus 5.5, Sonnet 5.5 and the Fable/Mythos 5.x models always think, and by default return
 that thinking (and the short notes they write between tool calls) empty, so a long tool turn is silent until the
@@ -355,6 +361,14 @@ attached yet) that only fill the composer (never send), the provider disclosure 
 the same example chips appear as a compact wrapping row above the depot chip, and general question suggestions are never
 shown while the add intent is active. Both the depot chip and the add chips go away on New chat, when a saved chat is
 opened, and when the panel closes.
+
+**The depot picker card.** When `ask_depot` runs and `tool_result.depotQuestion` arrives, the turn renders a "Which
+depot?" card in arrival order with its other parts (any `reason` renders as plain text, never Markdown or HTML). Up to
+five depots show one ≥44 px button per depot (`DepotName` with code strip); from six depots on, it shows the shared
+`PortfolioPicker` plus **Use this depot**. Picking a depot pins the conversation to `p:<id>` (`scopeOverride`) and sends
+"Use &lt;depot name&gt;." so the model continues; the card then shows the chosen depot without buttons. Only the newest
+unanswered question is interactive (buttons are disabled while another answer streams); an older one, or one in a
+reopened saved chat (nothing new is stored), renders as plain text.
 
 **The draft card.** Every [draft summary](#draft-card) a turn produced (live from `tool_result.draft`, or replayed from
 a saved chat's `drafts`) renders as a card with that answer, one per import (a repeat proposal of the same import

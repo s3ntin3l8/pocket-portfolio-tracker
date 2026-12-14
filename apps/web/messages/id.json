@@ -3700,7 +3700,8 @@
       "list_imports": "Impor",
       "get_anomalies": "Peringatan data",
       "check_integrity": "Pemeriksaan integritas",
-      "propose_transactions": "Draf transaksi"
+      "propose_transactions": "Draf transaksi",
+      "ask_depot": "Pilih depot"
     },
     "errors": {
       "generic": "Terjadi kesalahan. Silakan coba lagi.",
@@ -3790,6 +3791,12 @@
       "review": "Tinjau draf",
       "editByHand": "Ubah manual",
       "seeActivity": "Lihat di Aktivitas"
+    },
+    "depotQuestion": {
+      "title": "Depot mana?",
+      "choose": "Pilih depot",
+      "use": "Gunakan depot ini",
+      "chosen": "Dipilih"
     }
   },
   "DepotCode": {

@@ -2,6 +2,7 @@ import { ApiError, apiErrorCode } from "@portfolio/api-client";
 import type {
   AssistantAttachment,
   AssistantChatRequestMessage,
+  AssistantDepotQuestion,
   AssistantEvent,
   AssistantStoredDraft,
 } from "@portfolio/api-client";
@@ -26,8 +27,14 @@ export interface TurnAttachment {
   read?: boolean;
 }
 
-/** One piece of an assistant answer, in the order it arrived: a text block or a draft card. */
-export type TurnPart = { type: "text"; text: string } | { type: "draft"; importId: string };
+/** One piece of an assistant answer, in the order it arrived: text, draft card, or depot question. */
+export type TurnPart =
+  { type: "text"; text: string } | { type: "draft"; importId: string } | { type: "depotQuestion" };
+
+export interface DepotQuestionState extends AssistantDepotQuestion {
+  /** Set when the user picks a depot, or `"superseded"` when a later user message is sent. */
+  answered?: { portfolioId: string; name: string } | "superseded";
+}
 
 export interface ChatTurn {
   id: string;
@@ -59,6 +66,10 @@ export interface ChatTurn {
    */
   drafts?: AssistantStoredDraft[];
   /**
+   * Depot picker question from `ask_depot`, when the transaction's depot was not known.
+   */
+  depotQuestion?: DepotQuestionState;
+  /**
    * The arrival order of a live answer's text and cards (see {@link turnParts}). Display only:
    * `content` stays the text that is sent and saved. Absent on a reopened conversation.
    */
@@ -78,6 +89,23 @@ function withDraftRef(parts: TurnPart[] = [], importId: string): TurnPart[] {
   return [...parts, { type: "draft", importId }];
 }
 
+/** Add a depot question's place; at most one per turn. */
+function withDepotQuestionRef(parts: TurnPart[] = []): TurnPart[] {
+  if (parts.some((p) => p.type === "depotQuestion")) return parts;
+  return [...parts, { type: "depotQuestion" }];
+}
+
+/** Mark any unanswered depot question on earlier turns as answered (with choice or superseded). */
+export function markDepotQuestionsAnswered(
+  turns: ChatTurn[],
+  choice?: { portfolioId: string; name: string },
+): ChatTurn[] {
+  return turns.map((t) =>
+    t.depotQuestion && !t.depotQuestion.answered
+      ? { ...t, depotQuestion: { ...t.depotQuestion, answered: choice ?? "superseded" } }
+      : t,
+  );
+}
 /** Add or replace (same import) a draft card on a turn: one card per import. */
 export function withDraft(
   drafts: AssistantStoredDraft[] | undefined,
@@ -226,6 +254,12 @@ export function applyEvent(turn: ChatTurn, event: AssistantEvent): ChatTurn {
               parts: withDraftRef(turn.parts, event.draft.importId),
             }
           : {}),
+        ...(event.ok && event.depotQuestion
+          ? {
+              depotQuestion: event.depotQuestion,
+              parts: withDepotQuestionRef(turn.parts),
+            }
+          : {}),
       };
     case "error":
       return { ...turn, error: errorKey(event.error) };
@@ -251,6 +285,7 @@ export function turnParts(turn: ChatTurn): TurnPart[] {
   return [
     ...(text ? [{ type: "text" as const, text }] : []),
     ...(turn.drafts ?? []).map((d) => ({ type: "draft" as const, importId: d.importId })),
+    ...(turn.depotQuestion ? [{ type: "depotQuestion" as const }] : []),
   ];
 }
 

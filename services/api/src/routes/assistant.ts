@@ -24,6 +24,11 @@ import {
   prepareAttachments,
 } from "../services/chat/attachments.js";
 import {
+  ASK_DEPOT_TOOL,
+  buildDepotQuestion,
+  createAskDepotTool,
+} from "../services/chat/ask-depot.js";
+import {
   PROPOSE_TOOL,
   loadDraftSummaries,
   proposedImportId,
@@ -166,6 +171,7 @@ function systemPrompt(
       ...(canPropose
         ? [
             "- If the user pastes a broker email, contract note or similar and wants it recorded, extract only what the text states and call propose_transactions. That creates DRAFTS that are not booked: they wait in Activity (or on the import's review page when the result says materialized: false). You must never say it was added or booked; say it is waiting for their confirmation and link the result's reviewPath. If a price, quantity or date is not in the text, ask instead of guessing.",
+            "- Before calling propose_transactions, the depot must be known: from the scope on screen when it is one portfolio, else from a depot the user or the document names unambiguously (match against list_portfolios), else call ask_depot, say in one sentence that a depot is needed, and end the turn. Never pick the first depot.",
           ]
         : []),
       "",
@@ -406,18 +412,27 @@ export async function assistantRoute(app: FastifyInstance) {
           ),
           history,
           // Draft-writing tools only for a write-scoped credential (never a read-only token).
-          tools: createTools(client, { write: canWrite }),
+          tools: [
+            ...createTools(client, { write: canWrite }),
+            ...(canWrite ? [createAskDepotTool(client)] : []),
+          ],
           signal: abort.signal,
           log: request.log,
-          // The card is read back from the stored import, owner-scoped: only drafts this caller
-          // just created (propose is offered to write-scoped credentials only).
-          resultDetail: async (name, output) => {
-            const importId = name === PROPOSE_TOOL ? proposedImportId(output) : null;
-            if (!importId) return null;
-            const draft = (await loadDraftSummaries(app.db, request.userId, [importId])).get(
-              importId,
-            );
-            return draft ? { draft } : null;
+          // The card is read back from the stored import or caller's depots, owner-scoped.
+          resultDetail: async (name, output, input) => {
+            if (name === PROPOSE_TOOL) {
+              const importId = proposedImportId(output);
+              if (!importId) return null;
+              const draft = (await loadDraftSummaries(app.db, request.userId, [importId])).get(
+                importId,
+              );
+              return draft ? { draft } : null;
+            }
+            if (name === ASK_DEPOT_TOOL) {
+              const depotQuestion = await buildDepotQuestion(client, output, input);
+              return depotQuestion ? { depotQuestion } : null;
+            }
+            return null;
           },
           emit: (e: ChatEvent) => {
             if (e.type === "message") answer.push(e.text);

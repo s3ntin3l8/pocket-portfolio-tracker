@@ -3089,6 +3089,7 @@ export {
   type AssistantChatRequestMessage,
   type AssistantConversation,
   type AssistantConversationSummary,
+  type AssistantDepotQuestion,
   type AssistantDraftItem,
   type AssistantDraftStatus,
   type AssistantDraftSummary,

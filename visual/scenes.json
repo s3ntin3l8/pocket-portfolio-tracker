@@ -1404,6 +1404,28 @@
       "viewports": ["phone"]
     },
     {
+      "name": "assistant-ask-depot",
+      "serial": true,
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"Open the assistant\"]"
+        },
+        {
+          "fill": "role=textbox[name=\"Message to the assistant\"]",
+          "value": "Bought 10 VWCE at €128.44 — which depot?"
+        },
+        {
+          "click": "role=button[name=\"Send\"]"
+        },
+        {
+          "waitFor": "role=group[name=\"Which depot?\"]"
+        }
+      ],
+      "viewports": ["desktop", "phone"]
+    },
+    {
       "name": "settings-kit",
       "path": "/en/dev/settings-kit",
       "tags": ["check", "audit"],

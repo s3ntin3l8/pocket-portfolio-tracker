@@ -185,12 +185,12 @@ export default function AssistantHost({
     [sourceHistory],
   );
 
-  const depotIds = chat.turns.flatMap(
-    (turn) =>
-      turn.drafts?.flatMap((d) =>
-        d.status !== "deleted" && d.portfolioId ? [d.portfolioId] : [],
-      ) ?? [],
-  );
+  const depotIds = chat.turns.flatMap((turn) => [
+    ...(turn.drafts?.flatMap((d) =>
+      d.status !== "deleted" && d.portfolioId ? [d.portfolioId] : [],
+    ) ?? []),
+    ...(turn.depotQuestion?.portfolios.map((p) => p.id) ?? []),
+  ]);
   if (intro?.portfolioId) depotIds.push(intro.portfolioId);
   const { depots, portfolios, codes } = useDepotDirectoryData(client, depotIds, intro !== null);
 
@@ -206,6 +206,15 @@ export default function AssistantHost({
     scopeOverride.current = `p:${portfolioId}`;
     setIntro((prev) => (prev ? { ...prev, portfolioId } : { portfolioId }));
   }, []);
+
+  const chooseDepot = useCallback(
+    (portfolioId: string, name: string) => {
+      scopeOverride.current = `p:${portfolioId}`;
+      setIntro((prev) => (prev ? { ...prev, portfolioId } : prev));
+      send(`Use ${name}.`, undefined, { depotChoice: { portfolioId, name } });
+    },
+    [send],
+  );
 
   const state: AssistantPanelState = {
     chat: {
@@ -233,6 +242,7 @@ export default function AssistantHost({
     portfolios,
     depotCodes: codes,
     onSelectDepot: selectDepot,
+    onChooseDepot: chooseDepot,
     docked,
     close: () => close(false),
   };
