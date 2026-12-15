@@ -150,6 +150,7 @@ export function computeTrades(input: ComputeTradesInput): TradeLog {
       // currencies differ (e.g. USD quote, EUR cost).
       let unrealized = ZERO;
       const quote = input.prices[instrumentId];
+      const valuedAtCost = status === "open" && currentQty.gt(0) && !quote;
       if (status === "open" && quote && currentQty.gt(0)) {
         const mvDisplay = conv(currentQty.mul(quote.price), instrumentCcy);
         unrealized = mvDisplay.sub(conv(remainingCostFin, costCcy));
@@ -200,6 +201,7 @@ export function computeTrades(input: ComputeTradesInput): TradeLog {
         invested: investedDisplay.toString(),
         realizedPnL: realizedDisplay.toString(),
         unrealizedPnL: unrealized.toString(),
+        valuedAtCost,
         dividends: dividends.toString(),
         totalReturn: totalReturn.toString(),
         totalReturnPct,

@@ -91,6 +91,7 @@ export function TradeDetail({
   const t = useTranslations("Trades");
   const locale = useLocale();
   const isOpen = trade.status === "open";
+  const atCost = isOpen && Boolean(trade.valuedAtCost);
 
   const realized = Number(trade.realizedPnL);
   const invested = Number(trade.invested);
@@ -115,12 +116,21 @@ export function TradeDetail({
         <span className="text-body-sm text-muted-foreground">
           {isOpen ? t("detail.totalReturn") : t("detail.realizedPnl")}
         </span>
-        <p className={cn("tabular text-hero font-light leading-tight", gainLossTextClass(hero))}>
-          {signed(hero)}
+        <p
+          className={cn(
+            "tabular text-hero font-light leading-tight",
+            atCost ? "text-muted-foreground" : gainLossTextClass(hero),
+          )}
+        >
+          {atCost ? "—" : signed(hero)}
         </p>
         <p className="tabular text-body-sm text-muted-foreground">
-          <span className={gainLossTextClass(heroPct)}>{pct(heroPct)}</span> ·{" "}
-          {t("detail.heldFor", { period: heldLabel(trade.holdingDays) })}
+          {atCost ? (
+            t("detail.valuedAtCostNote")
+          ) : (
+            <span className={gainLossTextClass(heroPct)}>{pct(heroPct)}</span>
+          )}{" "}
+          · {t("detail.heldFor", { period: heldLabel(trade.holdingDays) })}
         </p>
       </div>
 
@@ -128,7 +138,11 @@ export function TradeDetail({
         {isOpen ? (
           <>
             <Row label={t("detail.invested")} value={money(invested)} />
-            <Row label={t("detail.unrealizedPnl")} value={signed(unrealized)} tone={unrealized} />
+            <Row
+              label={t("detail.unrealizedPnl")}
+              value={atCost ? "—" : signed(unrealized)}
+              tone={atCost ? null : unrealized}
+            />
             {realized !== 0 && (
               <Row label={t("detail.realizedPnlRow")} value={signed(realized)} tone={realized} />
             )}
@@ -137,9 +151,9 @@ export function TradeDetail({
             )}
             <Row
               label={t("detail.totalReturn")}
-              value={signed(totalReturn)}
+              value={atCost ? "—" : signed(totalReturn)}
               bold
-              tone={totalReturn}
+              tone={atCost ? null : totalReturn}
             />
           </>
         ) : (
@@ -184,8 +198,8 @@ export function TradeDetail({
         <Row label={t("detail.holdingPeriod")} value={heldLabel(trade.holdingDays)} />
         <Row
           label={t("annualized")}
-          value={pct(trade.annualizedPct)}
-          tone={trade.annualizedPct ?? null}
+          value={atCost ? "—" : pct(trade.annualizedPct)}
+          tone={atCost ? null : (trade.annualizedPct ?? null)}
         />
       </Section>
 

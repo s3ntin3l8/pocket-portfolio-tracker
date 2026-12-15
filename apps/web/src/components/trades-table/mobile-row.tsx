@@ -25,6 +25,7 @@ export function MobileRow({
 }) {
   const t = useTranslations("Trades");
   const locale = useLocale();
+  const atCost = tr.status === "open" && Boolean(tr.valuedAtCost);
   const ret = Number(tr.totalReturn);
 
   const signed = (n: number) => formatSignedMoney(n, currency, locale);
@@ -52,6 +53,11 @@ export function MobileRow({
             <Badge variant={tr.status === "open" ? "default" : "outline"}>
               {t.has(`status_${tr.status}`) ? t(`status_${tr.status}`) : t("statusOther")}
             </Badge>
+            {atCost && (
+              <Badge variant="outline" className="shrink-0">
+                {t("valuedAtCostBadge")}
+              </Badge>
+            )}
           </div>
           <div className={cn(TABLE_SUBLABEL, "truncate")}>
             {tr.instrument?.displayName ?? tr.instrument?.name ?? tr.instrumentId}
@@ -72,19 +78,25 @@ export function MobileRow({
           <ChevronRight className="size-4" aria-hidden />
         </ReportDetailLink>
         <div className="text-right tabular">
-          <div className={cn("text-body font-medium", pnlToneClass(ret))}>{signed(ret)}</div>
-          {tr.totalReturnPct !== null && (
-            <div className={cn(TABLE_SUBVALUE, pnlToneClass(ret))}>
-              {formatPercent(tr.totalReturnPct, locale)}
-            </div>
-          )}
-          {tr.annualizedPct !== null && (
-            <InfoTip label={t("annualizedTooltip")} focusable>
-              <div className={cn(TABLE_SUBVALUE, pnlToneClass(tr.annualizedPct))}>
-                {formatPercent(tr.annualizedPct, locale)}
-                {t("annualizedAbbr")}
-              </div>
-            </InfoTip>
+          {atCost ? (
+            <div className={cn("text-body font-medium", pnlToneClass(0))}>—</div>
+          ) : (
+            <>
+              <div className={cn("text-body font-medium", pnlToneClass(ret))}>{signed(ret)}</div>
+              {tr.totalReturnPct !== null && (
+                <div className={cn(TABLE_SUBVALUE, pnlToneClass(ret))}>
+                  {formatPercent(tr.totalReturnPct, locale)}
+                </div>
+              )}
+              {tr.annualizedPct !== null && (
+                <InfoTip label={t("annualizedTooltip")} focusable>
+                  <div className={cn(TABLE_SUBVALUE, pnlToneClass(tr.annualizedPct))}>
+                    {formatPercent(tr.annualizedPct, locale)}
+                    {t("annualizedAbbr")}
+                  </div>
+                </InfoTip>
+              )}
+            </>
           )}
         </div>
       </div>

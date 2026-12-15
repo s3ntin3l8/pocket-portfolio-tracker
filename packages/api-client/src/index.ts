@@ -2510,6 +2510,9 @@ export interface Trade {
   invested: string;
   realizedPnL: string;
   unrealizedPnL: string;
+  /** True on an open trade when no usable market price was available, so its
+   *  market value fell back to cost basis (`unrealizedPnL` is "0"). */
+  valuedAtCost?: boolean;
   dividends: string;
   totalReturn: string;
   totalReturnPct: number | null;

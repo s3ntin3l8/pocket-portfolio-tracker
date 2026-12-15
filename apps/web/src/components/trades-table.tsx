@@ -74,7 +74,7 @@ export function TradesTable({ trades, currency, totals, depots }: TradesTablePro
         if (entryYear !== yearFilter && exitYear !== yearFilter) return false;
       }
       if (pnlFilter !== "all") {
-        const ret = Number(tr.totalReturn);
+        const ret = tr.status === "open" && tr.valuedAtCost ? 0 : Number(tr.totalReturn);
         // Neutrals (ret === 0) pass through both Gain and Loss chips; fall through
         // to the text-search check below rather than returning early so the user
         // can still narrow neutrals by symbol/name.

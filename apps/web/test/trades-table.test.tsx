@@ -623,4 +623,46 @@ describe("TradesTable", () => {
       );
     });
   });
+
+  describe("open trade valued at cost", () => {
+    const atCostOpen: Trade = {
+      ...open,
+      instrumentId: "i-sbr",
+      realizedPnL: "0",
+      unrealizedPnL: "0",
+      valuedAtCost: true,
+      dividends: "100",
+      totalReturn: "100",
+      totalReturnPct: 0.0022,
+      annualizedPct: -0.5,
+      instrument: { ...open.instrument!, symbol: "SBR", name: "SBR Bond" },
+    };
+
+    it("shows the at cost tag and neutral dashes for total return and annualized", () => {
+      renderTable([atCostOpen]);
+      // Both desktop and mobile rows render in jsdom.
+      expect(screen.getAllByText("at cost").length).toBe(2);
+      // Total return (+€100.00) and annualized (-50%) must not appear as measured gains/losses.
+      expect(screen.queryByText("+€100.00")).toBeNull();
+      expect(screen.queryByText(/-50/)).toBeNull();
+      // Desktop row cells: Total return and Annualized are neutral "—".
+      const row = screen.getByRole("row", { name: /SBR/ });
+      const cells = within(row).getAllByRole("cell");
+      const totalReturnCell = cells[6]!;
+      const annualizedCell = cells[7]!;
+      expect(totalReturnCell).toHaveTextContent("—");
+      expect(totalReturnCell.className).toContain("text-muted-foreground");
+      expect(totalReturnCell.className).not.toMatch(/success|destructive/);
+      expect(annualizedCell).toHaveTextContent("—");
+      expect(annualizedCell.className).toContain("text-muted-foreground");
+      expect(annualizedCell.className).not.toMatch(/success|destructive/);
+    });
+
+    it("treats valued-at-cost open trades as neutral in Gain/Loss filters", () => {
+      renderTable([atCostOpen, closed]);
+      fireEvent.click(screen.getByRole("button", { name: "Loss" }));
+      expect(screen.getAllByText("SBR").length).toBeGreaterThan(0);
+      expect(screen.queryByText("TLKM")).toBeNull();
+    });
+  });
 });
