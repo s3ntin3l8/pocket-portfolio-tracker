@@ -10,8 +10,8 @@ import { cn, formatMoney, formatPercentPoints, formatPercentUnsigned } from "@/l
 /*
  * The Income report's smaller boxes (STRUCTURE-reports round 8): top contributors in the main
  * column, and by class, by currency, cash interest and "what counts here" in the side column.
- * Every figure is `/income`'s own; only a currency's share of the lifetime total is worked out
- * here, as the page did before (the API gives the converted amount, not the share).
+ * Every figure is `/income`'s own; only a currency's share of the trailing-12-month total
+ * is worked out here, as the page did before (the API gives the converted amount, not the share).
  */
 
 /** One row with a bar under it: label (and a muted second name), amount, share. */
@@ -119,42 +119,44 @@ function StackedShares({
   );
 }
 
-/** By asset class: lifetime income per class (cash interest is its own class), neutral steps. */
+/** By asset class: trailing-12-month income per class (cash interest is its own class), neutral steps. */
 export function ByClassBox({ stats }: { stats: IncomeStats }) {
   const t = useTranslations("Income");
   const tc = useTranslations("AssetClass");
   const locale = useLocale();
-  if (stats.byAssetClass.length === 0) return null;
+  const rows = stats.byAssetClassTtm ?? [];
+  if (rows.length === 0) return null;
   return (
     <BentoBox title={t("byClassTitle")} tone="side" wrapTitle>
       <StackedShares
-        rows={stats.byAssetClass.map((c) => ({
+        rows={rows.map((c) => ({
           key: c.assetClass,
           label: tc.has(c.assetClass) ? tc(c.assetClass) : c.assetClass,
           amount: formatMoney(Number(c.total), stats.displayCurrency, locale),
           pct: c.pct,
         }))}
       />
-      <p className="text-body-sm text-muted-foreground">{t("lifetimeCaption")}</p>
+      <p className="text-body-sm text-muted-foreground">{t("ttm")}</p>
     </BentoBox>
   );
 }
 
-/** By currency: lifetime income per payment currency, converted, neutral steps. Shown only
- *  when there is more than one currency. */
+/** By currency: trailing-12-month income per payment currency, converted, neutral steps. Shown
+ *  only when there is more than one currency. */
 export function ByCurrencyBox({ stats }: { stats: IncomeStats }) {
   const t = useTranslations("Income");
   const locale = useLocale();
-  const lifetime = Number(stats.lifetimeTotal);
-  if (stats.byCurrency.length <= 1) return null;
+  const rows = stats.byCurrencyTtm ?? [];
+  const ttm = Number(stats.ttm);
+  if (rows.length <= 1) return null;
   return (
     <BentoBox title={t("currencyTitle")} tone="side" wrapTitle>
       <StackedShares
-        rows={stats.byCurrency.map((c) => ({
+        rows={rows.map((c) => ({
           key: c.currency,
           label: c.currency,
           amount: formatMoney(Number(c.totalNormalized), stats.displayCurrency, locale),
-          pct: lifetime > 0 ? Number(c.totalNormalized) / lifetime : 0,
+          pct: ttm > 0 ? Number(c.totalNormalized) / ttm : 0,
         }))}
       />
       <p className="text-body-sm text-muted-foreground">

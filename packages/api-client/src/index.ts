@@ -2316,7 +2316,9 @@ export interface IncomeStats {
   lifetimeTotal: string;
   byInstrument: InstrumentIncome[];
   byAssetClass: AssetClassIncome[];
+  byAssetClassTtm: AssetClassIncome[];
   byCurrency: CurrencyIncome[];
+  byCurrencyTtm: CurrencyIncome[];
   paymentCount: number;
   averagePerPayment: string;
   yields: InstrumentYield[];
