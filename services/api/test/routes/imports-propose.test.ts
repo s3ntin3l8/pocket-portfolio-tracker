@@ -399,7 +399,19 @@ describe("a known depot: the drafts are written into the ledger", () => {
     expect(await detail()).toMatchObject({ status: "confirmed", hasDraft: true });
 
     await resolve(token, depot, [out.transactionIds[1]], "confirm");
-    expect(await detail()).toMatchObject({ status: "confirmed", hasDraft: false });
+    expect(await detail()).toMatchObject({ status: "confirmed", hasDraft: false, hasBooked: true });
+  });
+
+  it("reports hasBooked false once every written row is discarded", async () => {
+    const { token, depot } = await setup("mat-discarded");
+    const out = (await propose(token, { portfolioId: depot, transactions: [BUY] })).json();
+    expect(out.materialized).toBe(true);
+    await resolve(token, depot, out.transactionIds, "discard");
+    expect(await (await get(token, `/imports/${out.importId}`)).json()).toMatchObject({
+      status: "confirmed",
+      hasDraft: false,
+      hasBooked: false,
+    });
   });
 
   it("lists them as marked drafts in Activity and counts them toward nothing", async () => {

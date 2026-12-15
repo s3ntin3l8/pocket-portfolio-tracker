@@ -103,12 +103,16 @@ export function useAssistantChat(
         const holds = (t: ChatTurn) => t.drafts?.some((d) => d.importId === importId);
         if (!client.getImport || !turnsRef.current.some(holds)) return;
         void client.getImport(importId).then(
-          ({ status, hasDraft }) =>
+          ({ status, hasDraft, hasBooked }) =>
             commit(
               withImportStatus(
                 turnsRef.current,
                 importId,
-                status === "confirmed" && hasDraft ? "draft" : status,
+                status === "confirmed" && hasDraft
+                  ? "draft"
+                  : status === "confirmed" && hasBooked === false
+                    ? "discarded"
+                    : status,
               ),
             ),
           (err: unknown) => {

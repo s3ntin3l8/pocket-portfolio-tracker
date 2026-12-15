@@ -36,6 +36,7 @@ const importDetailCache = createStore<{
   parser: string | null;
   status: string | null;
   hasDraft: boolean;
+  hasBooked: boolean;
   drafts: unknown[];
   contracts: unknown[];
   errors: { line: number; message: string }[];
@@ -450,6 +451,7 @@ export async function importsRoute(app: FastifyInstance) {
             parser: imp.parser,
             status: imp.status,
             hasDraft: rows ? rows.hasDraft : imp.status === "draft",
+            hasBooked: rows ? rows.hasBooked : imp.status === "confirmed",
             drafts: Array.isArray(parsed.drafts) ? parsed.drafts : [],
             contracts: Array.isArray(parsed.contracts) ? parsed.contracts : [],
             errors: Array.isArray(parsed.errors) ? parsed.errors : [],

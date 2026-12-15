@@ -93,7 +93,14 @@ const client = {
     messages: stored,
   })),
   deleteAssistantConversation: vi.fn(async () => undefined),
-  getImport: vi.fn(async (_id: string) => ({ status: "confirmed", hasDraft: false })),
+  getImport: vi.fn(
+    async (_id: string) =>
+      ({ status: "confirmed", hasDraft: false }) as {
+        status: string;
+        hasDraft: boolean;
+        hasBooked?: boolean;
+      },
+  ),
   confirmImport: vi.fn(async () => ({ confirmed: 1, transactions: [] })),
   discardImport: vi.fn(async () => undefined),
   checkImportDuplicates: vi.fn(async () => ({ annotations: [] })),
@@ -667,6 +674,17 @@ describe("a draft card whose import is closed elsewhere", () => {
     await act(async () => {});
     expect(card).not.toHaveTextContent(A.draftCard.added);
     expect(within(card).getByRole("button", { name: A.draftCard.review })).toBeInTheDocument();
+  });
+
+  it("says Discarded when the record is confirmed but no row of it is left", async () => {
+    const card = await liveCard();
+    client.getImport.mockResolvedValueOnce({
+      status: "confirmed",
+      hasDraft: false,
+      hasBooked: false,
+    });
+    act(() => announceImportChanged("imp-1"));
+    await waitFor(() => expect(card).toHaveTextContent(A.draftCard.discarded));
   });
 
   it("says Discarded when that is what the import says, and gone when it was cleared", async () => {
