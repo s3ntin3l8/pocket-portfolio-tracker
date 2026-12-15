@@ -44,7 +44,8 @@ function matchImportReviewHref(href: string): { importId: string; path: string }
  * The assistant's answers are model output, i.e. untrusted: raw HTML is never rendered, and
  * images are dropped entirely — a markdown image would make the browser fetch an arbitrary
  * URL the moment the answer appears, which is a data-exfiltration channel for a prompt-injected
- * model. Links open in a new tab with no referrer and only for http(s)/relative targets.
+ * model. Links open in a new tab with no referrer and only for http(s)/relative targets,
+ * except exact import-review links which navigate in-app.
  */
 const components: Components = {
   img: () => null,

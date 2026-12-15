@@ -11,7 +11,9 @@ import {
   useState,
 } from "react";
 import type { AssistantStatus } from "@portfolio/api-client";
+import { usePathname } from "@/i18n/navigation";
 import { useApiClient } from "@/lib/api";
+import { consumeAssistantReopen, shouldAssistantReopen } from "@/lib/assistant-return";
 
 const AssistantHost = lazy(() => import("@/components/assistant/assistant-host"));
 
@@ -78,6 +80,7 @@ export function AssistantProvider({
   children: React.ReactNode;
 }) {
   const client = useApiClient();
+  const pathname = usePathname();
   const [status, setStatus] = useState<AssistantStatus | null>(null);
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -117,6 +120,15 @@ export function AssistantProvider({
     }
   }, []);
   const closeAssistant = useCallback(() => setOpen(false), []);
+
+  useEffect(() => {
+    if (!shouldAssistantReopen(pathname)) return;
+    const id = setTimeout(() => {
+      if (consumeAssistantReopen(pathname)) openAssistant();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [pathname, openAssistant]);
+
   const value = useMemo(
     () => ({ available, status, isOpen: open, open: openAssistant, close: closeAssistant }),
     [available, status, open, openAssistant, closeAssistant],

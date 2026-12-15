@@ -22,7 +22,7 @@ import type { DuplicateAnnotation, LikelyDuplicate } from "@portfolio/api-client
 import { useApiClient } from "@/lib/api";
 import { announceImportChanged } from "@/lib/import-events";
 import { useAssistant } from "@/components/assistant/assistant-provider";
-import { consumeAssistantReturn } from "@/lib/assistant-return";
+import { consumeAssistantReturn, scheduleAssistantReopen } from "@/lib/assistant-return";
 import { useImportConfirm } from "@/lib/use-import-confirm";
 import { useTimeout } from "@/lib/use-timeout";
 import { classifyImportError } from "@/lib/import-errors";
@@ -77,9 +77,9 @@ export function DraftReviewClient({
 
   function backToImport() {
     const returnTo = consumeAssistantReturn(importId);
+    if (returnTo !== null) scheduleAssistantReopen(returnTo);
     router.push(returnTo ?? "/transactions");
     router.refresh(); // surface the new transactions (and updated history) elsewhere
-    if (returnTo !== null) openAssistant();
   }
 
   // Leaving the review unfinished (the page's back link or browser Back) returns to the

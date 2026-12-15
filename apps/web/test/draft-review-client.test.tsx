@@ -6,6 +6,7 @@ import messages from "../messages/en.json";
 import { onImportChanged } from "@/lib/import-events";
 import {
   clearAssistantReturn,
+  consumeAssistantReopen,
   consumeAssistantReturn,
   setAssistantReturn,
 } from "@/lib/assistant-return";
@@ -583,7 +584,7 @@ describe("DraftReviewClient", () => {
     }
   });
 
-  it("returns to the assistant path and reopens the assistant on full confirm when marker is set", async () => {
+  it("returns to the assistant path and schedules reopen on full confirm when marker is set", async () => {
     setAssistantReturn("imp1", "/en/holdings");
     renderClient();
     fireEvent.click(
@@ -593,7 +594,10 @@ describe("DraftReviewClient", () => {
     );
     await waitFor(() => expect(push).toHaveBeenCalledWith("/holdings"));
     expect(refresh).toHaveBeenCalled();
-    expect(openAssistant).toHaveBeenCalledWith();
+    // Reopening waits for AssistantProvider to see the destination pathname commit.
+    expect(openAssistant).not.toHaveBeenCalled();
+    expect(consumeAssistantReopen("/transactions/import/imp1")).toBe(false);
+    expect(consumeAssistantReopen("/holdings")).toBe(true);
     expect(consumeAssistantReturn("imp1")).toBeNull();
   });
 
@@ -606,9 +610,10 @@ describe("DraftReviewClient", () => {
     );
     await waitFor(() => expect(push).toHaveBeenCalledWith("/transactions"));
     expect(openAssistant).not.toHaveBeenCalled();
+    expect(consumeAssistantReopen("/transactions")).toBe(false);
   });
 
-  it("returns to the assistant path and reopens the assistant on discard when marker is set", async () => {
+  it("returns to the assistant path and schedules reopen on discard when marker is set", async () => {
     setAssistantReturn("imp1", "/en/holdings?scope=all");
     renderClient();
     fireEvent.click(
@@ -618,7 +623,8 @@ describe("DraftReviewClient", () => {
     );
     await waitFor(() => expect(push).toHaveBeenCalledWith("/holdings?scope=all"));
     expect(refresh).toHaveBeenCalled();
-    expect(openAssistant).toHaveBeenCalledWith();
+    expect(openAssistant).not.toHaveBeenCalled();
+    expect(consumeAssistantReopen("/holdings")).toBe(true);
     expect(consumeAssistantReturn("imp1")).toBeNull();
   });
 

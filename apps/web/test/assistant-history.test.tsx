@@ -42,7 +42,7 @@ const client = {
 };
 vi.mock("@/lib/api", () => ({ useApiClient: () => client }));
 const refresh = vi.fn();
-vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ refresh }) }));
+vi.mock("@/i18n/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ refresh }) }));
 
 function Shell({ locale = "en" }: { locale?: "en" | "id" }) {
   return (

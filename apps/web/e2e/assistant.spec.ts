@@ -333,6 +333,11 @@ test.describe("assistant panel", () => {
       await expect(card).toBeVisible({ timeout: 20_000 });
       await expect(card).toContainText("Added");
       await expect(card).not.toContainText("not added yet");
+
+      // Pressing Back closes the reopened assistant dialog without leaving /en/holdings.
+      await page.goBack();
+      await expect(page.getByRole("dialog")).toBeHidden();
+      await expect(page).toHaveURL(/\/en\/holdings(?:\?|$)/);
     } finally {
       for (const tx of createdTransactions) {
         await page.request.delete(

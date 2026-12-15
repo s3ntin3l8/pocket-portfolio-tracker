@@ -56,6 +56,7 @@ const client = {
 vi.mock("@/lib/api", () => ({ useApiClient: () => client }));
 const refresh = vi.fn();
 vi.mock("@/i18n/navigation", () => ({
+  usePathname: () => "/",
   useRouter: () => ({ refresh }),
   // The panel's "allow attachments" hint links to Settings.
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (

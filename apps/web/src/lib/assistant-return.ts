@@ -13,9 +13,10 @@ interface AssistantReturnTarget {
 const LOCALE_PREFIX = new RegExp(`^/(?:${routing.locales.join("|")})(?=[/?]|$)`);
 
 let pending: AssistantReturnTarget | null = null;
+let pendingReopenPath: string | null = null;
 
 /** Strip a leading `/<locale>` segment so `useRouter().push` does not double-prefix it. */
-export function stripLocalePrefix(path: string): string {
+function stripLocalePrefix(path: string): string {
   const stripped = path.replace(LOCALE_PREFIX, "");
   return stripped === "" || stripped.startsWith("?") ? `/${stripped}` : stripped;
 }
@@ -42,6 +43,33 @@ export function consumeAssistantReturn(importId: string): string | null {
   return stripLocalePrefix(returnTo);
 }
 
+/**
+ * Schedule a one-shot reopen of the assistant once the router commits `returnTo` so the
+ * panel's history marker is pushed onto the destination URL rather than the review URL.
+ */
+export function scheduleAssistantReopen(returnTo: string): void {
+  pendingReopenPath = stripLocalePrefix(returnTo).split(/[?#]/)[0] || "/";
+}
+
+/**
+ * Returns true when `pathname` matches the scheduled return target without clearing it.
+ */
+export function shouldAssistantReopen(pathname: string | null | undefined): boolean {
+  if (!pathname || pendingReopenPath === null) return false;
+  return stripLocalePrefix(pathname) === pendingReopenPath;
+}
+
+/**
+ * Returns true (and clears the one-shot reopen) once `pathname` matches the scheduled
+ * return target.
+ */
+export function consumeAssistantReopen(pathname: string | null | undefined): boolean {
+  if (!shouldAssistantReopen(pathname)) return false;
+  pendingReopenPath = null;
+  return true;
+}
+
 export function clearAssistantReturn(): void {
   pending = null;
+  pendingReopenPath = null;
 }
