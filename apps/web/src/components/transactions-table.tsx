@@ -74,6 +74,7 @@ export function TransactionsTable({
   instrumentId,
   statusFilter,
   draftCount: serverDraftCount,
+  monthCounts,
   actions,
   heading,
   listLabel,
@@ -103,6 +104,8 @@ export function TransactionsTable({
   statusFilter?: "draft";
   /** Drafts matching the other filters (server-side), for the "Drafts only" chip. */
   draftCount?: number;
+  /** Per-month transaction counts (`"YYYY-MM"` -> count) for the full filtered set. */
+  monthCounts?: Record<string, number>;
   /** Export CSV / export documents buttons — rendered in the filter toolbar, right of
    *  the search input. Optional: the `instruments/[id]` embed doesn't pass one. */
   actions?: React.ReactNode;
@@ -464,6 +467,18 @@ export function TransactionsTable({
     : sortedRows.length > windowedRows.length || accumulatedRows.length < (total ?? 0);
   const groupByMonth = sortKey === null || sortKey === "date";
 
+  // In the "Needs review" (flagged) view, `visibleRows` is the complete set of flagged
+  // rows, not a page of `monthCounts`; count them directly so the heading matches what is shown.
+  const effectiveMonthCounts = useMemo(() => {
+    if (!showFlagged) return monthCounts;
+    const counts: Record<string, number> = {};
+    for (const r of visibleRows) {
+      const k = r.executedAt.slice(0, 7);
+      counts[k] = (counts[k] ?? 0) + 1;
+    }
+    return counts;
+  }, [showFlagged, monthCounts, visibleRows]);
+
   const showEmpty = visibleRows.length === 0;
 
   return (
@@ -588,6 +603,7 @@ export function TransactionsTable({
                 showPortfolio={showPortfolio}
                 depotCodes={depotCodes}
                 groupByMonth={groupByMonth}
+                monthCounts={effectiveMonthCounts}
                 colSpan={colSpan}
                 monthFmt={monthFmt}
                 longPressHandlers={longPressHandlers}
@@ -603,6 +619,7 @@ export function TransactionsTable({
                 rows={windowedRows}
                 monthFmt={monthFmt}
                 groupByMonth={groupByMonth}
+                monthCounts={effectiveMonthCounts}
                 showPortfolio={showPortfolio}
                 depotCodes={depotCodes}
                 selectionMode={selectionMode}

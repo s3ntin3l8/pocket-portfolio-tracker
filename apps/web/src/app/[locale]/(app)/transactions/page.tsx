@@ -87,6 +87,7 @@ export default async function TransactionsPage({
   } | null = null;
   let txYears: string[] = [];
   let draftCount: number | undefined;
+  let monthCounts: Record<string, number> | undefined;
   let singlePortfolio: { id: string; name: string; documentRetention: boolean } | null = null;
   let anomalies: Anomaly[] | null = null;
   let scopeCurrency = "IDR";
@@ -123,6 +124,7 @@ export default async function TransactionsPage({
       txSummary = txResult.summary ?? null;
       txYears = txResult.years ?? [];
       draftCount = txResult.draftCount;
+      monthCounts = txResult.monthCounts;
     }
     anomalies = anomalyResult;
   } else if (effectiveScope.kind === "holder") {
@@ -150,6 +152,7 @@ export default async function TransactionsPage({
       // The holder loader returns the complete filtered set, so counting drafts over it is exact
       // (and lets the table drop an empty `?status=draft` once the last draft is resolved).
       draftCount = txResult.rows.filter((r) => r.status === "draft").length;
+      monthCounts = txResult.monthCounts;
     }
     anomalies = anomalyResult;
   } else {
@@ -173,6 +176,7 @@ export default async function TransactionsPage({
       txSummary = result.summary ?? null;
       txYears = result.years ?? [];
       draftCount = result.draftCount;
+      monthCounts = result.monthCounts;
     }
     scopeCurrency = me?.displayCurrency ?? "IDR";
     anomalies = anomalyResult;
@@ -396,6 +400,7 @@ export default async function TransactionsPage({
         total={serverRemainder}
         statusFilter={statusFilter}
         draftCount={draftCount}
+        monthCounts={monthCounts}
         actions={actions}
         initialDetailTx={initialDetailTx}
       />

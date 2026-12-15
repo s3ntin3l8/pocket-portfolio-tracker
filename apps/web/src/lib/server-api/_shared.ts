@@ -362,6 +362,7 @@ export interface HolderTransactionsView {
   rows: TransactionWithPortfolio[];
   total: number;
   years: string[];
+  monthCounts: Record<string, number>;
 }
 
 /**
@@ -381,10 +382,11 @@ export async function loadHolderTransactions(
   options: HolderTransactionsOptions = {},
 ): Promise<HolderTransactionsView> {
   const api = await getServerApi();
-  if (!api) return { status: "unauthorized", rows: [], total: 0, years: [] };
+  if (!api) return { status: "unauthorized", rows: [], total: 0, years: [], monthCounts: {} };
   try {
     const portfolios = (await listPortfoliosCached()).filter((p) => p.accountHolderId === holderId);
-    if (portfolios.length === 0) return { status: "ok", rows: [], total: 0, years: [] };
+    if (portfolios.length === 0)
+      return { status: "ok", rows: [], total: 0, years: [], monthCounts: {} };
     const nameById = new Map(portfolios.map((p) => [p.id, p.name]));
     const perPortfolio = await Promise.all(
       portfolios.map((p) => loadPortfolioTransactionRows(api, p.id, options)),
@@ -396,7 +398,12 @@ export async function loadHolderTransactions(
     const years = [...new Set(rows.map((r) => r.executedAt.slice(0, 4)))].sort((a, b) =>
       b.localeCompare(a),
     );
-    return { status: "ok", rows, total: rows.length, years };
+    const monthCounts: Record<string, number> = {};
+    for (const r of rows) {
+      const k = r.executedAt.slice(0, 7);
+      monthCounts[k] = (monthCounts[k] ?? 0) + 1;
+    }
+    return { status: "ok", rows, total: rows.length, years, monthCounts };
   } catch (err) {
     const failure = classifyFailure(err);
     return {
@@ -405,6 +412,7 @@ export async function loadHolderTransactions(
       rows: [],
       total: 0,
       years: [],
+      monthCounts: {},
     };
   }
 }

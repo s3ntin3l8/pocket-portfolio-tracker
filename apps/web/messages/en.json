@@ -2280,6 +2280,7 @@
       "listLabel": "Transactions"
     },
     "transactionCol": "Transaction",
+    "monthCount": "{count, plural, one {# transaction} other {# transactions}}",
     "price": "Price",
     "breakdown": "Breakdown",
     "details": "Details",

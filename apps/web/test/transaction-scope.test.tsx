@@ -71,11 +71,16 @@ vi.mock("next-intl/server", () => ({
 // Client components are out of scope here — stub them with identifiable markers. The
 // transactions table is stubbed with its props, so the rendered rows can be asserted.
 vi.mock("@/components/transactions-table", () => ({
-  TransactionsTable: (props: { rows: { id: string }[]; showPortfolio?: boolean }) => (
+  TransactionsTable: (props: {
+    rows: { id: string }[];
+    showPortfolio?: boolean;
+    monthCounts?: Record<string, number>;
+  }) => (
     <div
       data-testid="tx-table"
       data-rows={props.rows.map((r) => r.id).join(",")}
       data-show-portfolio={String(props.showPortfolio)}
+      data-month-counts={props.monthCounts ? JSON.stringify(props.monthCounts) : ""}
     />
   ),
 }));
@@ -128,11 +133,26 @@ beforeEach(() => {
     listTransactionsPaginated: async (portfolioId: string) => {
       h.calls.portfolioLists.push(portfolioId);
       const rows = h.rowsByPortfolio[portfolioId] ?? [];
-      return { rows, total: rows.length, summary: null, years: [], draftCount: 0 };
+      return {
+        rows,
+        total: rows.length,
+        summary: null,
+        years: [],
+        draftCount: 0,
+        monthCounts: { "2026-01": 7 },
+      };
     },
     listNetworthTransactionsPaginated: async () => {
       h.calls.networthLists += 1;
-      return { rows: [], total: 0, summary: null, years: [], draftCount: 0 };
+      const rows = Object.values(h.rowsByPortfolio).flat();
+      return {
+        rows,
+        total: rows.length,
+        summary: null,
+        years: [],
+        draftCount: 0,
+        monthCounts: { "2026-01": 9 },
+      };
     },
     getAnomalies: async (portfolioId: string) => {
       h.calls.anomalyReads.push(portfolioId);
@@ -170,6 +190,10 @@ describe("the Activity ledger follows the scope it is in (audit R4-C1)", () => {
     expect(screen.getByTestId("tx-table").getAttribute("data-rows")).toBe("t1,t2");
     // A holder scope spans several portfolios, so the Portfolio column belongs.
     expect(screen.getByTestId("tx-table").getAttribute("data-show-portfolio")).toBe("true");
+    // The holder scope counts its own complete row set per month.
+    expect(screen.getByTestId("tx-table").getAttribute("data-month-counts")).toBe(
+      JSON.stringify({ "2026-01": 2 }),
+    );
   });
 
   it("reads the anomalies of the holder's portfolios, not the aggregate", async () => {
@@ -193,6 +217,9 @@ describe("the Activity ledger follows the scope it is in (audit R4-C1)", () => {
     expect(h.calls.networthAnomalyReads).toBe(0);
     expect(screen.getByTestId("tx-table").getAttribute("data-rows")).toBe("t2");
     expect(screen.getByTestId("tx-table").getAttribute("data-show-portfolio")).toBe("false");
+    expect(screen.getByTestId("tx-table").getAttribute("data-month-counts")).toBe(
+      JSON.stringify({ "2026-01": 7 }),
+    );
   });
 
   it("aggregates every portfolio when no scope is selected", async () => {
@@ -202,6 +229,9 @@ describe("the Activity ledger follows the scope it is in (audit R4-C1)", () => {
     expect(h.calls.networthLists).toBe(1);
     expect(h.calls.networthAnomalyReads).toBe(1);
     expect(h.calls.portfolioLists).toEqual([]);
+    expect(screen.getByTestId("tx-table").getAttribute("data-month-counts")).toBe(
+      JSON.stringify({ "2026-01": 9 }),
+    );
   });
 
   it("falls back to the `pf` cookie when the URL carries no scope", async () => {

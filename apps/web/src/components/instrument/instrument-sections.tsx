@@ -216,6 +216,7 @@ export async function InstrumentTransactionsSection({
   const txTotal = txResult.status === "ok" ? txResult.total : 0;
   const txYears = txResult.status === "ok" ? (txResult.years ?? []) : [];
   const txDraftCount = txResult.status === "ok" ? txResult.draftCount : undefined;
+  const txMonthCounts = txResult.status === "ok" ? txResult.monthCounts : undefined;
   const hasActiveTxFilter = Boolean(typeFilter || yearFilter || searchQuery || statusFilter);
 
   // Filter anomalies to those affecting this specific instrument. Portfolio-scoped
@@ -284,6 +285,7 @@ export async function InstrumentTransactionsSection({
       instrumentId={id}
       statusFilter={statusFilter}
       draftCount={txDraftCount}
+      monthCounts={txMonthCounts}
       heading={heading}
       listLabel={t("transactions")}
     />

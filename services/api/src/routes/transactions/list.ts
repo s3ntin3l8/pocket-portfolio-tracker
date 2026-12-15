@@ -117,6 +117,27 @@ async function countDrafts(app: FastifyInstance, conditions: SQL[]): Promise<num
   return Number(r?.count ?? 0);
 }
 
+/** Per-month transaction counts (`YYYY-MM` in UTC -> count) for the filtered set. */
+async function countMonths(
+  app: FastifyInstance,
+  conditions: SQL[],
+): Promise<Record<string, number>> {
+  const monthExpr = sql<string>`to_char(${transactions.executedAt} AT TIME ZONE 'UTC', 'YYYY-MM')`;
+  const rows = await app.db
+    .select({
+      month: monthExpr,
+      count: count(),
+    })
+    .from(transactions)
+    .where(and(...conditions))
+    .groupBy(monthExpr);
+  const out: Record<string, number> = {};
+  for (const r of rows) {
+    out[r.month] = Number(r.count);
+  }
+  return out;
+}
+
 /**
  * `?all=1&fields=ids` — just `{ id, portfolioId, status }` for every matching row (capped
  * at {@link ALL_ROWS_CAP}), skipping enrichment. Backs "select all N matching": the bulk
@@ -327,7 +348,7 @@ export function registerListRoutes(app: FastifyInstance) {
           request.portfolio.cashCounted ? "cash-in" : "cash-out",
         );
         const cached = await withDerivationCache(transactionsCache, ck, async () => {
-          const [merged, summaryRows] = await Promise.all([
+          const [merged, summaryRows, monthCounts] = await Promise.all([
             app.db
               .select({
                 ...getTableColumns(transactions),
@@ -347,6 +368,7 @@ export function registerListRoutes(app: FastifyInstance) {
               request.portfolio.baseCurrency,
               request.log,
             ),
+            countMonths(app, rowConditions),
           ]);
 
           let cnt: number;
@@ -362,7 +384,7 @@ export function registerListRoutes(app: FastifyInstance) {
               .then((r) => Number(r[0].count));
             _rows = [];
           }
-          return enrichRows(
+          const enriched = await enrichRows(
             app,
             _rows,
             cnt,
@@ -375,6 +397,7 @@ export function registerListRoutes(app: FastifyInstance) {
             request.log,
             t0,
           );
+          return { ...enriched, monthCounts };
         });
         const yearConditions = [eq(transactions.portfolioId, request.params.portfolioId)];
         if (instrumentIdFilter)
@@ -394,6 +417,7 @@ export function registerListRoutes(app: FastifyInstance) {
           summary: cached.summary,
           years: yearList,
           draftCount,
+          monthCounts: cached.monthCounts,
         };
       }
 
@@ -476,7 +500,8 @@ export function registerListRoutes(app: FastifyInstance) {
         .where(eq(users.id, id))
         .limit(1),
     ]);
-    if (pfs.length === 0) return paginate ? { rows: [], total: 0, draftCount: 0 } : [];
+    if (pfs.length === 0)
+      return paginate ? { rows: [], total: 0, draftCount: 0, monthCounts: {} } : [];
 
     const displayCurrency = u?.displayCurrency ?? "IDR";
     const pfIds = pfs.map((p) => p.id);
@@ -525,7 +550,7 @@ export function registerListRoutes(app: FastifyInstance) {
         [...cashOutsideIds].sort().join(","),
       );
       const cached = await withDerivationCache(networthTransactionsCache, ck, async () => {
-        const [merged, summaryRows] = await Promise.all([
+        const [merged, summaryRows, monthCounts] = await Promise.all([
           app.db
             .select({
               ...getTableColumns(transactions),
@@ -537,6 +562,7 @@ export function registerListRoutes(app: FastifyInstance) {
             .limit(pageSize)
             .offset((page - 1) * pageSize),
           computeConvertedSummary(app, summaryConditions(conditions), displayCurrency, request.log),
+          countMonths(app, rowConditions),
         ]);
 
         let total: number;
@@ -553,7 +579,7 @@ export function registerListRoutes(app: FastifyInstance) {
           rows = [];
         }
         const enriched = await enrichAggregateRows(app, rows, nameById, request.log);
-        return { rows: enriched, total, summary: summaryRows };
+        return { rows: enriched, total, summary: summaryRows, monthCounts };
       });
       const yearConditions = [inArray(transactions.portfolioId, pfIds)];
       if (instrumentIdFilter)
@@ -579,6 +605,7 @@ export function registerListRoutes(app: FastifyInstance) {
         summary: cached.summary,
         years: yearList,
         draftCount,
+        monthCounts: cached.monthCounts,
       };
     }
 

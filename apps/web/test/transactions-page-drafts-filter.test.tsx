@@ -96,6 +96,7 @@ describe("/transactions?status=draft", () => {
         rows,
         total: rows.length,
         years: [],
+        monthCounts: {},
       });
     };
 

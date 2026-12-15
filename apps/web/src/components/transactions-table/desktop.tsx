@@ -57,6 +57,7 @@ export function DesktopTable({
   showPortfolio,
   depotCodes,
   groupByMonth,
+  monthCounts,
   colSpan,
   monthFmt,
   longPressHandlers,
@@ -79,6 +80,7 @@ export function DesktopTable({
   /** Depot code per portfolio id; empty when the portfolio list carries no code fields. */
   depotCodes?: Map<string, DepotCodeValue>;
   groupByMonth: boolean;
+  monthCounts?: Record<string, number>;
   colSpan: number;
   monthFmt: Intl.DateTimeFormat;
   longPressHandlers: (id: string) => {
@@ -209,6 +211,7 @@ export function DesktopTable({
             const symbol = tx.instrument?.symbol;
             const longSymbol = isLongSymbol(symbol);
             const monthKey = tx.executedAt.slice(0, 7);
+            const monthCount = monthCounts?.[monthKey];
             const showBand =
               groupByMonth && (i === 0 || rows[i - 1].executedAt.slice(0, 7) !== monthKey);
             return (
@@ -219,7 +222,14 @@ export function DesktopTable({
                       colSpan={colSpan}
                       className="bg-card-2 px-5 py-2.5 text-body font-medium text-foreground"
                     >
-                      {monthFmt.format(new Date(tx.executedAt))}
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span>{monthFmt.format(new Date(tx.executedAt))}</span>
+                        {monthCount !== undefined && (
+                          <span className="tabular text-body-sm font-normal text-muted-foreground">
+                            {t("monthCount", { count: monthCount })}
+                          </span>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 )}

@@ -3738,6 +3738,7 @@ export function createApiClient(config: ApiClientConfig) {
         };
         years?: string[];
         draftCount?: number;
+        monthCounts?: Record<string, number>;
         /** Currencies the server could not convert (no FX rate) — read from the
          *  `x-fx-missing-currencies` header. */
         fxMissingCurrencies?: string[];
@@ -3787,6 +3788,7 @@ export function createApiClient(config: ApiClientConfig) {
         };
         years?: string[];
         draftCount?: number;
+        monthCounts?: Record<string, number>;
         /** Currencies the server could not convert (no FX rate) — read from the
          *  `x-fx-missing-currencies` header. */
         fxMissingCurrencies?: string[];
