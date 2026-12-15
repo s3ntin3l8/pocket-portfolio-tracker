@@ -64,7 +64,8 @@ export async function handleCsvUpload(
       detectedBroker: brokerForParserTag(existing.parser),
       portfolioId: existing.portfolioId,
       matchedPortfolioId,
-      suggestedPortfolioId: matchedPortfolioId ?? (await soleOwnedPortfolioId(app, id)),
+      suggestedPortfolioId:
+        matchedPortfolioId ?? existing.portfolioId ?? (await soleOwnedPortfolioId(app, id)),
     };
   }
 

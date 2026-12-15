@@ -60,7 +60,8 @@ export async function handleScreenshotUpload(
     throw err;
   }
 
-  // `portfolioId` as a query param, or a multipart field sent before the file.
+  // `portfolioId` as a query param, or a multipart field sent BEFORE the file part
+  // (fields after it are not parsed yet; the api-client uses the query param).
   const fieldValue = (part.fields?.portfolioId as { value?: unknown } | undefined)?.value;
   const target = await resolveTargetPortfolio(
     app,
@@ -145,7 +146,8 @@ export async function handleScreenshotUpload(
       detectedBroker: brokerForParserTag(existing.parser),
       portfolioId: existing.portfolioId,
       matchedPortfolioId,
-      suggestedPortfolioId: matchedPortfolioId ?? (await soleOwnedPortfolioId(app, id)),
+      suggestedPortfolioId:
+        matchedPortfolioId ?? existing.portfolioId ?? (await soleOwnedPortfolioId(app, id)),
     };
   }
 
