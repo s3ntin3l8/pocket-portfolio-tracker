@@ -2080,6 +2080,10 @@ export interface UpcomingPayment {
   /** Asset class for icon/tint (e.g. equity, etf, bond). Mirrors `InstrumentYield.assetClass`.
    *  `null` when the instrument isn't in the local metadata cache. */
   assetClass: string | null;
+  /** Portfolios in scope that currently hold this instrument (> 0 shares) and will receive
+   *  this payment. One row per (instrument, date) is kept so totals, the calendar and Coming up
+   *  stay unchanged across multi-depot holdings. */
+  portfolioIds: string[];
 }
 
 /** Trailing-12-month income + yield for an income-paying holding (display currency). */

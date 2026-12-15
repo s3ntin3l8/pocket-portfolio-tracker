@@ -28,6 +28,7 @@ const E = (
   status: "projected",
   market: "IDX",
   assetClass: "equity",
+  portfolioIds: [],
   ...partial,
 });
 

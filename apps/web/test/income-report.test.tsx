@@ -133,6 +133,7 @@ const stats = (over: Partial<IncomeStats> = {}): IncomeStats => ({
       quantity: "6",
       market: "US",
       assetClass: "equity",
+      portfolioIds: ["p1"],
     },
     {
       instrumentId: "i-vwce",
@@ -146,6 +147,7 @@ const stats = (over: Partial<IncomeStats> = {}): IncomeStats => ({
       status: "announced",
       market: "XETRA",
       assetClass: "etf",
+      portfolioIds: ["p1"],
     },
   ],
   events: [
@@ -307,6 +309,8 @@ describe("Coming up and the payment overlay", () => {
     expect(within(dialog).getByText("$5.46")).toBeInTheDocument();
     expect(within(dialog).getByText(/Projected from last year's payment/)).toBeInTheDocument();
     expect(within(dialog).getByText("not received yet")).toBeInTheDocument();
+    expect(within(dialog).getByText("Paid into")).toBeInTheDocument();
+    expect(within(dialog).getByText("Broker depot")).toBeInTheDocument();
     expect(within(dialog).getByText("6 shares")).toBeInTheDocument();
     act(() => window.history.back());
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -317,6 +321,25 @@ describe("Coming up and the payment overlay", () => {
     wrap(<IncomeReportView stats={stats()} depots={depots} olderYears={[]} />);
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Announced by the issuer")).toBeInTheDocument();
+  });
+
+  it("names every depot an upcoming payment is paid into when held in several", async () => {
+    const twoDepots = [
+      ...depots,
+      { id: "p2", name: "Savings depot", accountHolderId: null, country: null },
+    ];
+    const base = stats();
+    const multiStats = stats({
+      upcoming: base.upcoming.map((u) =>
+        u.instrumentId === "i-msft" ? { ...u, portfolioIds: ["p1", "p2"] } : u,
+      ),
+    });
+    deepLink("?pay=c-i-msft-2026-11-18");
+    wrap(<IncomeReportView stats={multiStats} depots={twoDepots} olderYears={[]} />);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Paid into")).toBeInTheDocument();
+    expect(within(dialog).getByText("Broker depot")).toBeInTheDocument();
+    expect(within(dialog).getByText("Savings depot")).toBeInTheDocument();
   });
 
   it("leaves the overlay closed for an upcoming key the page does not know", () => {

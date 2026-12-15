@@ -863,6 +863,7 @@
       "net": "Net",
       "details": "Details",
       "depot": "Portfolio",
+      "paidInto": "Paid into",
       "source": "Source",
       "countsAs": "Counts as",
       "countsAsIncome": "Income · return, not a contribution",

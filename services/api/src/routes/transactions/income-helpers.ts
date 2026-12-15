@@ -206,6 +206,20 @@ export async function buildIncomeStats(
     }
     return holdingsCache.get(key)!.get(instrumentId) ?? "0";
   };
+
+  // Keep one upcoming row per (instrument, date) so totals, the calendar and Coming up keep
+  // their combined amounts, and attach `portfolioIds` from the per-portfolio holdings at `now`.
+  const portfoliosByInstrument = new Map<string, string[]>();
+  for (const [pfId, txns] of txnsByPortfolio) {
+    if (!pfId) continue;
+    for (const h of computeHoldings(txns, corpActions, now)) {
+      if (new Decimal(h.quantity).gt(0)) {
+        const list = portfoliosByInstrument.get(h.instrumentId) ?? [];
+        list.push(pfId);
+        portfoliosByInstrument.set(h.instrumentId, list);
+      }
+    }
+  }
   const pastDivs = enriched.filter((e) => e.type === "dividend");
 
   const accCutoff = new Date(now);
@@ -428,6 +442,7 @@ export async function buildIncomeStats(
       displayName: im?.displayName ?? null,
       market: im?.market ?? null,
       assetClass: im?.assetClass ?? null,
+      portfolioIds: instrumentId ? (portfoliosByInstrument.get(instrumentId) ?? []) : [],
     };
   };
 
