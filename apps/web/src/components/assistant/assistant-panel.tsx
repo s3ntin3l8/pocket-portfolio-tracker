@@ -150,7 +150,15 @@ function Turn({ turn, cards }: { turn: ChatTurn; cards: CardContext }) {
         )}
         {turnParts(turn).map((part, i) => {
           // Parts are only ever appended, so a text block's index is a stable key.
-          if (part.type === "text") return <AssistantMarkdown key={i} text={part.text} />;
+          if (part.type === "text")
+            return (
+              <AssistantMarkdown
+                key={i}
+                text={part.text}
+                docked={cards.docked}
+                onLeave={cards.close}
+              />
+            );
           if (part.type === "depotQuestion") {
             return (
               turn.depotQuestion && (

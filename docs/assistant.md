@@ -388,10 +388,13 @@ An unconfirmed draft that is not in the ledger yet (no depot yet, or a duplicate
 found in the **Waiting for review** block at the top of Activity (marked with the "Assistant" pill and titled "Draft
 from the assistant"), and in **Recent imports** under the "Assistant" label.
 
-A card holds what the import said when it was proposed. When By hand closes the import, it announces the id
-(`lib/import-events.ts`) and the chat reads `GET /imports/:importId` again, so the card shows the stored status
-(`404`: no longer available). Confirming or discarding on the review page does not update a card already on screen;
-a reopened saved conversation does.
+A card holds what the import said when it was proposed. When By hand or the review page closes the import, it announces
+the id (`lib/import-events.ts`) and the chat reads `GET /imports/:importId` again, so the card shows the stored
+status (`404`: no longer available). Opening a draft's review from the card's **Review draft** button or a strict
+`/transactions/import/<uuid>` link in the answer records the current path in memory (`lib/assistant-return.ts`):
+confirming all drafts or discarding returns there (rather than Activity) and reopens the assistant on phones (on
+desktop the dock stayed open); leaving the review unfinished via its back button or browser Back reopens the
+assistant too.
 
 Amounts are the stored decimal strings, formatted and never recomputed (a missing total or tax is left out). `symbol`
 and `name` come from the model's proposal and render as plain text only. On the phone page, navigating from a card

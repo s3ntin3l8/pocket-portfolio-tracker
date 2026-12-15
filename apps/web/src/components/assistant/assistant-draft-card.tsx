@@ -12,6 +12,7 @@ import { formatDay } from "@/components/import-review/parts";
 import { useOpenShellFlow } from "@/components/shell-add";
 import { useRouter } from "@/i18n/navigation";
 import { suppressNextHistoryBack } from "@/lib/back-to-close-stack";
+import { currentAssistantReturnPath, setAssistantReturn } from "@/lib/assistant-return";
 import { formatMoney } from "@/lib/utils";
 import { formatDepotLabel, type DepotLabel } from "@/components/assistant/use-depot-directory";
 
@@ -134,7 +135,10 @@ export function DraftCard({
             <Button
               type="button"
               className="flex-[1_1_9rem]"
-              onClick={() => go(summary.reviewPath)}
+              onClick={() => {
+                setAssistantReturn(summary.importId, currentAssistantReturnPath());
+                go(summary.reviewPath);
+              }}
             >
               {t("draftCard.review")}
             </Button>

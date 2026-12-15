@@ -1,13 +1,19 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { ApiError } from "@portfolio/api-client";
 import messages from "../messages/en.json";
 import { onImportChanged } from "@/lib/import-events";
+import {
+  clearAssistantReturn,
+  consumeAssistantReturn,
+  setAssistantReturn,
+} from "@/lib/assistant-return";
 import type { ImportDraft } from "../src/components/import-flow/types";
 
 const push = vi.fn();
 const refresh = vi.fn();
+const openAssistant = vi.fn();
 const confirmImport = vi.fn(async () => ({ confirmed: 1, transactions: [] }));
 const discardImport = vi.fn(async () => undefined);
 const enrichImport = vi.fn(async () => ({ enriched: 1, skipped: [] }));
@@ -26,6 +32,16 @@ vi.mock("@/lib/api", () => ({
     enrichImport,
     listTransactionsByIds,
     checkImportDuplicates,
+  }),
+}));
+
+vi.mock("@/components/assistant/assistant-provider", () => ({
+  useAssistant: () => ({
+    available: true,
+    status: null,
+    isOpen: false,
+    open: openAssistant,
+    close: vi.fn(),
   }),
 }));
 
@@ -62,9 +78,16 @@ describe("DraftReviewClient", () => {
   beforeEach(() => {
     push.mockClear();
     refresh.mockClear();
+    openAssistant.mockClear();
+    clearAssistantReturn();
     confirmImport.mockClear();
     discardImport.mockClear();
     enrichImport.mockClear();
+  });
+
+  afterEach(async () => {
+    cleanup();
+    await new Promise((r) => setTimeout(r, 0));
   });
 
   it("renders the staged drafts", () => {
@@ -558,5 +581,75 @@ describe("DraftReviewClient", () => {
     } finally {
       unsub();
     }
+  });
+
+  it("returns to the assistant path and reopens the assistant on full confirm when marker is set", async () => {
+    setAssistantReturn("imp1", "/en/holdings");
+    renderClient();
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/holdings"));
+    expect(refresh).toHaveBeenCalled();
+    expect(openAssistant).toHaveBeenCalledWith();
+    expect(consumeAssistantReturn("imp1")).toBeNull();
+  });
+
+  it("goes to /transactions and does not open the assistant when no marker is set", async () => {
+    renderClient();
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/transactions"));
+    expect(openAssistant).not.toHaveBeenCalled();
+  });
+
+  it("returns to the assistant path and reopens the assistant on discard when marker is set", async () => {
+    setAssistantReturn("imp1", "/en/holdings?scope=all");
+    renderClient();
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.discard,
+      }),
+    );
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/holdings?scope=all"));
+    expect(refresh).toHaveBeenCalled();
+    expect(openAssistant).toHaveBeenCalledWith();
+    expect(consumeAssistantReturn("imp1")).toBeNull();
+  });
+
+  it("keeps the marker and stays on the review page after a partial confirm", async () => {
+    setAssistantReturn("imp1", "/en/holdings");
+    const secondDraft: ImportDraft = { ...DRAFT, name: "Microsoft Corp" };
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <DraftReviewClient
+          importId="imp1"
+          initialPortfolioId={null}
+          drafts={[DRAFT, secondDraft]}
+        />
+      </NextIntlClientProvider>,
+    );
+    const table = within(screen.getByRole("table"));
+    const checkboxes = table.getAllByRole("checkbox");
+    // Select only the first row (index 1, after the select-all header checkbox).
+    fireEvent.click(checkboxes[1]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Confirm selected" })[0]);
+    await waitFor(() => expect(confirmImport).toHaveBeenCalled());
+    expect(push).not.toHaveBeenCalled();
+    expect(openAssistant).not.toHaveBeenCalled();
+    expect(consumeAssistantReturn("imp1")).toBe("/holdings");
+  });
+
+  it("reopens the assistant on unmount when the review was left unfinished", async () => {
+    setAssistantReturn("imp1", "/en/holdings");
+    const { unmount } = renderClient();
+    unmount();
+    await waitFor(() => expect(openAssistant).toHaveBeenCalledWith());
+    expect(consumeAssistantReturn("imp1")).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { ErrorBanner } from "@/components/ui/error-banner";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,8 @@ import {
 import type { DuplicateAnnotation, LikelyDuplicate } from "@portfolio/api-client";
 import { useApiClient } from "@/lib/api";
 import { announceImportChanged } from "@/lib/import-events";
+import { useAssistant } from "@/components/assistant/assistant-provider";
+import { consumeAssistantReturn } from "@/lib/assistant-return";
 import { useImportConfirm } from "@/lib/use-import-confirm";
 import { useTimeout } from "@/lib/use-timeout";
 import { classifyImportError } from "@/lib/import-errors";
@@ -51,6 +53,7 @@ export function DraftReviewClient({
   const api = useApiClient();
   const router = useRouter();
   const locale = useLocale();
+  const { open: openAssistant } = useAssistant();
 
   const [drafts, setDrafts] = useState<ReviewDraft[]>(() =>
     initial.map((d, i) => withUid(d, importId, i)),
@@ -73,9 +76,26 @@ export function DraftReviewClient({
   const depotCodes = useMemo(() => depotCodesById(portfolios), [portfolios]);
 
   function backToImport() {
-    router.push("/transactions");
+    const returnTo = consumeAssistantReturn(importId);
+    router.push(returnTo ?? "/transactions");
     router.refresh(); // surface the new transactions (and updated history) elsewhere
+    if (returnTo !== null) openAssistant();
   }
+
+  // Leaving the review unfinished (the page's back link or browser Back) returns to the
+  // assistant too. Deferred past the StrictMode dev unmount/remount window.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      setTimeout(() => {
+        if (!mountedRef.current && consumeAssistantReturn(importId) !== null) {
+          openAssistant();
+        }
+      }, 0);
+    };
+  }, [importId, openAssistant]);
 
   const {
     error,
