@@ -12,6 +12,7 @@ const MAIN: Portfolio = {
   name: "Main depot",
   baseCurrency: "EUR",
   accountHolderId: null,
+  sortOrder: 0,
   portfolioType: "standard",
   birthYear: null,
   brokerage: null,
@@ -38,6 +39,7 @@ function holder(id: string, name: string): AccountHolder {
     capitalGainsTaxRate: null,
     churchTax: null,
     taxResidence: null,
+    sortOrder: 0,
     createdAt: "2026-01-01T00:00:00Z",
   };
 }

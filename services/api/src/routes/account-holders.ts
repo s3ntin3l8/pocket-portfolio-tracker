@@ -1,12 +1,13 @@
 import type { FastifyInstance } from "fastify";
-import { and, eq } from "drizzle-orm";
-import { accountHolders, lossCarryforward } from "@portfolio/db";
+import { and, asc, eq, sql } from "drizzle-orm";
+import { accountHolders, lossCarryforward, portfolios } from "@portfolio/db";
 import { createAndReturn, deleteOwnedOr404 } from "./helpers.js";
 import { DE_TAX_AMOUNT_CURRENCY } from "./transactions/tax-helpers.js";
 import {
   accountHolderInputSchema,
   accountHolderPatchSchema,
   lossCarryforwardSetSchema,
+  orderInputSchema,
 } from "@portfolio/schema";
 
 // People an investment account can belong to (the user, a child, a spouse, …).
@@ -16,15 +17,108 @@ export async function accountHoldersRoute(app: FastifyInstance) {
   // List the authenticated user's holders.
   app.get("/account-holders", { preHandler: app.authenticate }, async (request) => {
     const id = request.userId;
-    return app.db.select().from(accountHolders).where(eq(accountHolders.userId, id));
+    return app.db
+      .select()
+      .from(accountHolders)
+      .where(eq(accountHolders.userId, id))
+      .orderBy(
+        asc(accountHolders.sortOrder),
+        asc(accountHolders.createdAt),
+        asc(accountHolders.id),
+      );
   });
+
+  // True when `ids` is exactly the set `owned` (same members, no duplicates, none missing).
+  const isExactSet = (ids: string[], owned: string[]) =>
+    ids.length === owned.length &&
+    new Set(ids).size === ids.length &&
+    ids.every((i) => owned.includes(i));
+
+  // Set the display order of the caller's holders from the array position. Display only: it
+  // feeds no calculation and no cache key. The list must be exactly the caller's holders.
+  app.put("/account-holders/order", { preHandler: app.authenticate }, async (request, reply) => {
+    const userId = request.userId;
+    const parsed = orderInputSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(400).send({ error: "invalid_input", issues: parsed.error.issues });
+    }
+    const { ids } = parsed.data;
+    const ok = await app.db.transaction(async (tx) => {
+      const owned = await tx
+        .select({ id: accountHolders.id })
+        .from(accountHolders)
+        .where(eq(accountHolders.userId, userId));
+      if (
+        !isExactSet(
+          ids,
+          owned.map((r) => r.id),
+        )
+      )
+        return false;
+      for (const [index, holderId] of ids.entries()) {
+        await tx
+          .update(accountHolders)
+          .set({ sortOrder: index })
+          .where(and(eq(accountHolders.id, holderId), eq(accountHolders.userId, userId)));
+      }
+      return true;
+    });
+    if (!ok) return reply.code(400).send({ error: "order_ids_mismatch" });
+    return reply.code(204).send();
+  });
+
+  // Set the display order of one holder's depots from the array position.
+  app.put<{ Params: { holderId: string } }>(
+    "/account-holders/:holderId/portfolios/order",
+    { preHandler: app.authenticate },
+    async (request, reply) => {
+      const userId = request.userId;
+      const { holderId } = request.params;
+      if (!(await ownedHolder(userId, holderId))) {
+        return reply.code(404).send({ error: "account_holder_not_found" });
+      }
+      const parsed = orderInputSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "invalid_input", issues: parsed.error.issues });
+      }
+      const { ids } = parsed.data;
+      const ok = await app.db.transaction(async (tx) => {
+        const owned = await tx
+          .select({ id: portfolios.id })
+          .from(portfolios)
+          .where(and(eq(portfolios.userId, userId), eq(portfolios.accountHolderId, holderId)));
+        if (
+          !isExactSet(
+            ids,
+            owned.map((r) => r.id),
+          )
+        )
+          return false;
+        for (const [index, portfolioId] of ids.entries()) {
+          await tx
+            .update(portfolios)
+            .set({ sortOrder: index })
+            .where(and(eq(portfolios.id, portfolioId), eq(portfolios.userId, userId)));
+        }
+        return true;
+      });
+      if (!ok) return reply.code(400).send({ error: "order_ids_mismatch" });
+      return reply.code(204).send();
+    },
+  );
 
   // Create a holder for the authenticated user.
   app.post("/account-holders", { preHandler: app.authenticate }, async (request, reply) => {
     const id = request.userId;
     const input = accountHolderInputSchema.parse(request.body);
+    // Appended after the user's last holder.
+    const [{ next }] = await app.db
+      .select({ next: sql<number>`coalesce(max(${accountHolders.sortOrder}) + 1, 0)::int` })
+      .from(accountHolders)
+      .where(eq(accountHolders.userId, id));
     return createAndReturn(app.db, reply, accountHolders, {
       userId: id,
+      sortOrder: next,
       name: input.name,
       type: input.type,
       birthYear: input.birthYear ?? null,

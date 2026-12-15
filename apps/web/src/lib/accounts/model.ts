@@ -215,13 +215,6 @@ const sumValues = (rows: readonly DepotRow[]): string | null => {
   return valued.reduce((s, r) => s.plus(dec(r.value)), new Decimal(0)).toString();
 };
 
-const byValueDesc = (a: DepotRow, b: DepotRow) => {
-  const d = dec(b.value).cmp(dec(a.value));
-  return d !== 0 ? d : a.portfolio.name.localeCompare(b.portfolio.name);
-};
-
-const TYPE_ORDER = { self: 0, other: 1, child: 2 } as const;
-
 export function buildAccountsModel(input: AccountsInput): AccountsModel {
   const { portfolios, holders, values, tr, ibkr, taxRegime = "DE" } = input;
   const rows: DepotRow[] = portfolios.map((portfolio) => {
@@ -246,7 +239,7 @@ export function buildAccountsModel(input: AccountsInput): AccountsModel {
 
   const holderIds = new Set(holders.map((h) => h.id));
   const people: PersonGroup[] = holders.map((holder) => {
-    const depots = rows.filter((r) => r.portfolio.accountHolderId === holder.id).sort(byValueDesc);
+    const depots = rows.filter((r) => r.portfolio.accountHolderId === holder.id);
     const fsaDepots = depots.filter((d) => d.fsaEligible).map((d) => d.portfolio);
     const total = sumValues(depots);
     return {
@@ -257,16 +250,11 @@ export function buildAccountsModel(input: AccountsInput): AccountsModel {
       fsa: fsaDepots.length > 0 ? fsaAllocation(holder, fsaDepots) : null,
     };
   });
-  people.sort(
-    (a, b) =>
-      TYPE_ORDER[a.holder.type] - TYPE_ORDER[b.holder.type] ||
-      dec(b.total).cmp(dec(a.total)) ||
-      a.holder.name.localeCompare(b.holder.name),
+  // People and depots keep the order the API returns (the user's own, `sortOrder`): no
+  // client-side re-sorting here, or a reordered list would snap back.
+  const unassigned = rows.filter(
+    (r) => !r.portfolio.accountHolderId || !holderIds.has(r.portfolio.accountHolderId),
   );
-
-  const unassigned = rows
-    .filter((r) => !r.portfolio.accountHolderId || !holderIds.has(r.portfolio.accountHolderId))
-    .sort(byValueDesc);
 
   const attention: AttentionItem[] = [];
   for (const r of rows) {
