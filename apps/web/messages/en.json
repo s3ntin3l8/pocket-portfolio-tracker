@@ -3796,7 +3796,9 @@
       "title": "Which depot?",
       "choose": "Choose a depot",
       "use": "Use this depot",
-      "chosen": "Chosen"
+      "chosen": "Chosen",
+      "loading": "Loading…",
+      "retry": "Try again"
     }
   },
   "DepotCode": {

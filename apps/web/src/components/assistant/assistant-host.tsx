@@ -192,7 +192,13 @@ export default function AssistantHost({
     ...(turn.depotQuestion?.portfolios.map((p) => p.id) ?? []),
   ]);
   if (intro?.portfolioId) depotIds.push(intro.portfolioId);
-  const { depots, portfolios, codes } = useDepotDirectoryData(client, depotIds, intro !== null);
+  const {
+    depots,
+    portfolios,
+    codes,
+    failed: depotDirectoryFailed,
+    retry: retryDepots,
+  } = useDepotDirectoryData(client, depotIds, intro !== null);
 
   useEffect(() => {
     if (!intro?.portfolioId || portfolios.length === 0) return;
@@ -241,6 +247,8 @@ export default function AssistantHost({
     depots,
     portfolios,
     depotCodes: codes,
+    depotDirectoryFailed,
+    onRetryDepots: retryDepots,
     onSelectDepot: selectDepot,
     onChooseDepot: chooseDepot,
     docked,

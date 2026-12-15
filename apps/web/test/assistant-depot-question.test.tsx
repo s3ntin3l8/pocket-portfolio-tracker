@@ -169,4 +169,40 @@ describe("DepotQuestionCard & AssistantHost", () => {
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.getByText("Need a depot.")).toBeTruthy();
   });
+
+  it("disables buttons with a neutral placeholder until labels resolve and offers retry on failure", () => {
+    const onChoose = vi.fn();
+    const onRetry = vi.fn();
+    const uuid = "11111111-1111-4111-8111-111111111111";
+    const { rerender } = render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <DepotQuestionCard
+          question={{ portfolios: [{ id: uuid }, { id: "22222222-2222-4222-8222-222222222222" }] }}
+          depots={null}
+          interactive
+          onChoose={onChoose}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.queryByText(uuid)).toBeNull();
+    const placeholders = screen.getAllByRole("button", { name: "Loading…" }) as HTMLButtonElement[];
+    expect(placeholders).toHaveLength(2);
+    expect(placeholders.every((b) => b.disabled)).toBe(true);
+    expect(onChoose).not.toHaveBeenCalled();
+
+    rerender(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <DepotQuestionCard
+          question={{ portfolios: [{ id: uuid }, { id: "22222222-2222-4222-8222-222222222222" }] }}
+          depots={null}
+          directoryFailed
+          onRetry={onRetry}
+          interactive
+          onChoose={onChoose}
+        />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
 });

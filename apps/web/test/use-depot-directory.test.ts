@@ -174,4 +174,21 @@ describe("useDepotDirectoryData", () => {
     expect(result.current.portfolios[0]?.name).toBe(MAIN.name);
     expect(listPortfolios).toHaveBeenCalledTimes(2);
   });
+
+  it("retries a failed non-eager read when retry() is called", async () => {
+    const listPortfolios = vi
+      .fn<() => Promise<Portfolio[]>>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce([MAIN]);
+    const client = { listPortfolios };
+    const { result } = renderHook(() => useDepotDirectoryData(client, [MAIN.id]));
+
+    await waitFor(() => expect(result.current.failed).toBe(true));
+    expect(result.current.depots).toBeNull();
+
+    await act(async () => result.current.retry());
+    await waitFor(() => expect(result.current.depots?.get(MAIN.id)?.name).toBe(MAIN.name));
+    expect(result.current.failed).toBe(false);
+    expect(listPortfolios).toHaveBeenCalledTimes(2);
+  });
 });

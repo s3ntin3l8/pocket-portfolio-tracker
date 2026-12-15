@@ -3796,7 +3796,9 @@
       "title": "Depot mana?",
       "choose": "Pilih depot",
       "use": "Gunakan depot ini",
-      "chosen": "Dipilih"
+      "chosen": "Dipilih",
+      "loading": "Memuat…",
+      "retry": "Coba lagi"
     }
   },
   "DepotCode": {

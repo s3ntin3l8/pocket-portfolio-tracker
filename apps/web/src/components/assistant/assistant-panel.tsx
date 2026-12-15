@@ -88,6 +88,8 @@ interface CardContext {
   depots?: Map<string, DepotLabel> | null;
   portfolios?: PickablePortfolio[];
   depotCodes?: Map<string, DepotCode>;
+  depotDirectoryFailed?: boolean;
+  onRetryDepots?: () => void;
   streaming?: boolean;
   latestDepotQuestionTurnId?: string;
   onChooseDepot?: (portfolioId: string, name: string) => void;
@@ -158,6 +160,8 @@ function Turn({ turn, cards }: { turn: ChatTurn; cards: CardContext }) {
                   depots={cards.depots}
                   portfolios={cards.portfolios}
                   depotCodes={cards.depotCodes}
+                  directoryFailed={cards.depotDirectoryFailed}
+                  onRetry={cards.onRetryDepots}
                   interactive={turn.id === cards.latestDepotQuestionTurnId}
                   disabled={cards.streaming}
                   onChoose={cards.onChooseDepot}
@@ -350,6 +354,10 @@ export interface AssistantPanelState {
   portfolios?: PickablePortfolio[];
   /** Depot codes for the add-intent depot chip. */
   depotCodes?: Map<string, DepotCode>;
+  /** True when the last depot-directory read failed. */
+  depotDirectoryFailed?: boolean;
+  /** Retry loading the depot directory. */
+  onRetryDepots?: () => void;
   /** Change the pinned depot while the add intent is active. */
   onSelectDepot?: (portfolioId: string) => void;
   /** Choose a depot from an `ask_depot` card (pins scope and sends "Use <name>."). */
@@ -605,6 +613,8 @@ export function AssistantPanel({ state }: { state: AssistantPanelState }) {
                     depots: state.depots,
                     portfolios: state.portfolios,
                     depotCodes: state.depotCodes,
+                    depotDirectoryFailed: state.depotDirectoryFailed,
+                    onRetryDepots: state.onRetryDepots,
                     streaming: chat.streaming,
                     latestDepotQuestionTurnId,
                     onChooseDepot: state.onChooseDepot,

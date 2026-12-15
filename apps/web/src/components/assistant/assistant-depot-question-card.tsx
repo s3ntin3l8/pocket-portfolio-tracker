@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { PortfolioPicker, type PickablePortfolio } from "@/components/portfolio-picker";
@@ -24,6 +24,8 @@ export function DepotQuestionCard({
   depots,
   portfolios,
   depotCodes,
+  directoryFailed,
+  onRetry,
   interactive,
   disabled,
   onChoose,
@@ -32,13 +34,30 @@ export function DepotQuestionCard({
   depots?: Map<string, DepotLabel> | null;
   portfolios?: PickablePortfolio[];
   depotCodes?: Map<string, DepotCode>;
+  directoryFailed?: boolean;
+  onRetry?: () => void;
   interactive: boolean;
   disabled?: boolean;
   onChoose?: (portfolioId: string, name: string) => void;
 }) {
   const t = useTranslations("Assistant");
   const [selectedId, setSelectedId] = useState("");
+  const retriedOnMount = useRef(false);
   const reason = question.reason?.trim().slice(0, MAX_REASON_CHARS);
+
+  const ids = new Set(question.portfolios.map((p) => p.id));
+  const pickable = (portfolios ?? []).filter((p) => ids.has(p.id));
+  const hasMissing = question.portfolios.some(
+    (p) => !depots?.has(p.id) && !pickable.some((x) => x.id === p.id),
+  );
+
+  useEffect(() => {
+    if (retriedOnMount.current) return;
+    retriedOnMount.current = true;
+    if (interactive && !question.answered && directoryFailed && hasMissing && onRetry) {
+      onRetry();
+    }
+  }, [directoryFailed, hasMissing, interactive, onRetry, question.answered]);
 
   if (question.answered === "superseded" || (!question.answered && !interactive)) {
     return (
@@ -70,10 +89,9 @@ export function DepotQuestionCard({
     );
   }
 
-  const ids = new Set(question.portfolios.map((p) => p.id));
   const usePicker = question.portfolios.length >= PICKER_THRESHOLD;
-  const pickable = (portfolios ?? []).filter((p) => ids.has(p.id));
   const selectedLabel = depots?.get(selectedId) ?? pickable.find((p) => p.id === selectedId);
+  const canRetry = Boolean(directoryFailed && hasMissing && onRetry);
 
   return (
     <div
@@ -108,27 +126,56 @@ export function DepotQuestionCard({
           >
             {t("depotQuestion.use")}
           </Button>
+          {canRetry && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-hit"
+              onClick={onRetry}
+            >
+              {t("depotQuestion.retry")}
+            </Button>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
           {question.portfolios.map((p) => {
             const label = depots?.get(p.id);
-            const fallbackName = pickable.find((x) => x.id === p.id)?.name ?? p.id;
-            const displayName = label ? formatDepotLabel(label) : fallbackName;
-            const replyName = label?.name ?? fallbackName;
+            const fallback = pickable.find((x) => x.id === p.id);
+            const displayName = label ? formatDepotLabel(label) : fallback?.name;
+            const replyName = label?.name ?? fallback?.name;
+            const ready = Boolean(displayName && replyName);
             return (
               <Button
                 key={p.id}
                 type="button"
                 variant="outline"
                 className="h-auto min-h-hit w-full justify-start px-3 py-2 text-left font-normal"
-                disabled={disabled}
-                onClick={() => onChoose?.(p.id, replyName)}
+                disabled={disabled || !ready}
+                onClick={() => {
+                  if (replyName) onChoose?.(p.id, replyName);
+                }}
               >
-                <DepotName name={displayName} code={label?.code} />
+                {ready && displayName ? (
+                  <DepotName name={displayName} code={label?.code} />
+                ) : (
+                  <span className="text-muted-foreground">{t("depotQuestion.loading")}</span>
+                )}
               </Button>
             );
           })}
+          {canRetry && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-hit justify-self-start"
+              onClick={onRetry}
+            >
+              {t("depotQuestion.retry")}
+            </Button>
+          )}
         </div>
       )}
     </div>
