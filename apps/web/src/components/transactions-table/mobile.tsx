@@ -38,6 +38,7 @@ export function MobileView({
   rows,
   monthFmt,
   groupByMonth,
+  monthCounts,
   showPortfolio,
   depotCodes,
   selectionMode,
@@ -51,6 +52,7 @@ export function MobileView({
   rows: TxRow[];
   monthFmt: Intl.DateTimeFormat;
   groupByMonth: boolean;
+  monthCounts?: Record<string, number>;
   showPortfolio: boolean;
   depotCodes?: Map<string, DepotCodeValue>;
   selectionMode: boolean;
@@ -80,111 +82,123 @@ export function MobileView({
 
   return (
     <div className="@min-[69rem]:hidden">
-      {groups.map((group) => (
-        <section key={group.key} aria-label={group.label ?? undefined}>
-          {group.label && (
-            <h2 className="rounded-tile bg-card-2 px-3.5 py-2 text-body font-medium">
-              {group.label}
-            </h2>
-          )}
-          {group.rows.map((tx, i) => {
-            const netAmount = txNetAmount(tx);
-            const isSelected = selected.has(tx.id);
-            const status = tx.status ?? "normal";
-            const perShareDisplay = rowPerShareDisplay(tx, m);
-            const qtyPrice =
-              Number(tx.quantity) > 0
-                ? `${Number(tx.quantity)} × ${m(Number(tx.price), tx.currency)}`
-                : tx.shares && perShareDisplay
-                  ? `${tx.shares} × ${perShareDisplay}`
-                  : null;
-            const date = dayFmt.format(new Date(tx.executedAt));
-            const name = tx.instrument?.displayName ?? tx.instrument?.name ?? t("cashLabel");
-            const symbol = tx.instrument?.symbol;
-            const longSymbol = isLongSymbol(symbol);
-            return (
-              <div
-                key={tx.id}
-                data-testid="activity-row"
-                data-state={isSelected ? "selected" : undefined}
-                role="button"
-                tabIndex={0}
-                onClick={() => onRowActivate(tx)}
-                onKeyDown={onActivateKey(() => onRowActivate(tx))}
-                {...longPressHandlers(tx.id)}
-                className={cn(
-                  "flex min-h-hit cursor-pointer select-none items-center gap-3 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                  i > 0 && "border-t border-line",
-                  status === "archived" && "opacity-50",
-                  status === "draft" && "bg-muted/40",
-                  isSelected && "bg-muted",
+      {groups.map((group) => {
+        const monthCount = monthCounts?.[group.key];
+        return (
+          <section key={group.key} aria-label={group.label ?? undefined}>
+            {group.label && (
+              <h2 className="flex items-baseline justify-between gap-3 rounded-tile bg-card-2 px-3.5 py-2 text-body font-medium">
+                <span>{group.label}</span>
+                {monthCount !== undefined && (
+                  <span className="tabular shrink-0 text-body-sm font-normal text-muted-foreground">
+                    {t("monthCount", { count: monthCount })}
+                  </span>
                 )}
-              >
-                {selectionMode && (
-                  <Checkbox
-                    aria-label={tb("selectRow")}
-                    checked={isSelected}
-                    tabIndex={-1}
-                    className="pointer-events-none size-5 shrink-0"
-                  />
-                )}
-                <TypeIconChip type={tx.type} kind={tx.kind} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex min-w-0 items-center gap-2">
-                    {/* The amount and the flags always show whole. On a narrow phone the type
+              </h2>
+            )}
+            {group.rows.map((tx, i) => {
+              const netAmount = txNetAmount(tx);
+              const isSelected = selected.has(tx.id);
+              const status = tx.status ?? "normal";
+              const perShareDisplay = rowPerShareDisplay(tx, m);
+              const qtyPrice =
+                Number(tx.quantity) > 0
+                  ? `${Number(tx.quantity)} × ${m(Number(tx.price), tx.currency)}`
+                  : tx.shares && perShareDisplay
+                    ? `${tx.shares} × ${perShareDisplay}`
+                    : null;
+              const date = dayFmt.format(new Date(tx.executedAt));
+              const name = tx.instrument?.displayName ?? tx.instrument?.name ?? t("cashLabel");
+              const symbol = tx.instrument?.symbol;
+              const longSymbol = isLongSymbol(symbol);
+              return (
+                <div
+                  key={tx.id}
+                  data-testid="activity-row"
+                  data-state={isSelected ? "selected" : undefined}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => onRowActivate(tx)}
+                  onKeyDown={onActivateKey(() => onRowActivate(tx))}
+                  {...longPressHandlers(tx.id)}
+                  className={cn(
+                    "flex min-h-hit cursor-pointer select-none items-center gap-3 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    i > 0 && "border-t border-line",
+                    status === "archived" && "opacity-50",
+                    status === "draft" && "bg-muted/40",
+                    isSelected && "bg-muted",
+                  )}
+                >
+                  {selectionMode && (
+                    <Checkbox
+                      aria-label={tb("selectRow")}
+                      checked={isSelected}
+                      tabIndex={-1}
+                      className="pointer-events-none size-5 shrink-0"
+                    />
+                  )}
+                  <TypeIconChip type={tx.type} kind={tx.kind} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex min-w-0 items-center gap-2">
+                      {/* The amount and the flags always show whole. On a narrow phone the type
                         label gives way to a ticker-length symbol; a longer one (a fund stored
                         under its full name) truncates instead and the type label stays. */}
-                    <span className="flex min-w-0 flex-1 items-center gap-1.5 text-body font-medium">
-                      <span
-                        data-part="type"
-                        className={longSymbol ? "max-w-full shrink-0 truncate" : "min-w-0 truncate"}
-                      >
-                        {tx.kind && KIND_ICON[tx.kind] ? tt(tx.kind) : tt(tx.type)}
-                      </span>
-                      {symbol && (
+                      <span className="flex min-w-0 flex-1 items-center gap-1.5 text-body font-medium">
                         <span
-                          data-part="symbol"
-                          title={longSymbol ? symbol : undefined}
-                          className={longSymbol ? "min-w-0 truncate" : "shrink-0 whitespace-nowrap"}
+                          data-part="type"
+                          className={
+                            longSymbol ? "max-w-full shrink-0 truncate" : "min-w-0 truncate"
+                          }
                         >
-                          · {symbol}
+                          {tx.kind && KIND_ICON[tx.kind] ? tt(tx.kind) : tt(tx.type)}
+                        </span>
+                        {symbol && (
+                          <span
+                            data-part="symbol"
+                            title={longSymbol ? symbol : undefined}
+                            className={
+                              longSymbol ? "min-w-0 truncate" : "shrink-0 whitespace-nowrap"
+                            }
+                          >
+                            · {symbol}
+                          </span>
+                        )}
+                        <TxFlags tx={tx} anomaly={anomalyByTxId.get(tx.id)} only="markers" />
+                      </span>
+                      <span
+                        data-part="amount"
+                        className={cn(
+                          "tabular shrink-0 whitespace-nowrap text-body font-medium",
+                          netAmount > 0 && "text-success",
+                        )}
+                      >
+                        {m(netAmount, tx.currency)}
+                      </span>
+                    </div>
+                    <div className="flex min-w-0 items-center gap-2 text-body-sm text-muted-foreground">
+                      <TxFlags tx={tx} only="tags" />
+                      <span className="tabular min-w-0 flex-1 truncate">
+                        {qtyPrice ? `${date} · ${qtyPrice}` : `${date} · ${name}`}
+                      </span>
+                      {showPortfolio && tx.portfolioName ? (
+                        <DepotName
+                          name={tx.portfolioName}
+                          code={depotCodes?.get(tx.portfolioId)}
+                          className="max-w-[45%] shrink-0"
+                        />
+                      ) : (
+                        <span className="flex shrink-0 items-center gap-1">
+                          <SourceChips tx={tx} t={t} chipClassName={SOURCE_CHIP} />
                         </span>
                       )}
-                      <TxFlags tx={tx} anomaly={anomalyByTxId.get(tx.id)} only="markers" />
-                    </span>
-                    <span
-                      data-part="amount"
-                      className={cn(
-                        "tabular shrink-0 whitespace-nowrap text-body font-medium",
-                        netAmount > 0 && "text-success",
-                      )}
-                    >
-                      {m(netAmount, tx.currency)}
-                    </span>
-                  </div>
-                  <div className="flex min-w-0 items-center gap-2 text-body-sm text-muted-foreground">
-                    <TxFlags tx={tx} only="tags" />
-                    <span className="tabular min-w-0 flex-1 truncate">
-                      {qtyPrice ? `${date} · ${qtyPrice}` : `${date} · ${name}`}
-                    </span>
-                    {showPortfolio && tx.portfolioName ? (
-                      <DepotName
-                        name={tx.portfolioName}
-                        code={depotCodes?.get(tx.portfolioId)}
-                        className="max-w-[45%] shrink-0"
-                      />
-                    ) : (
-                      <span className="flex shrink-0 items-center gap-1">
-                        <SourceChips tx={tx} t={t} chipClassName={SOURCE_CHIP} />
-                      </span>
-                    )}
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
-        </section>
-      ))}
+              );
+            })}
+          </section>
+        );
+      })}
       {showEmpty && (
         <p className="px-4 py-8 text-center text-sm text-muted-foreground">
           {hasActiveFilter ? t("noResults") : t("empty")}

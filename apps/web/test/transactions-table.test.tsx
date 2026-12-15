@@ -2325,4 +2325,131 @@ describe("TransactionsTable", () => {
       vi.unstubAllGlobals();
     });
   });
+
+  describe("per-month transaction counts on month headings", () => {
+    it("shows the full month count when a month straddles two pages and keeps it after Load more", async () => {
+      const tb = messages.Transactions.batch;
+      const PAGE1_NOV: TxRow[] = Array.from({ length: 25 }, (_, i) => ({
+        id: `nov-p1-${i}`,
+        portfolioId: "p1",
+        type: "buy" as const,
+        quantity: "1",
+        price: "100",
+        fees: "0",
+        tax: null,
+        fxRate: null,
+        currency: "EUR",
+        executedAt: `2026-11-${String(28 - (i % 25)).padStart(2, "0")}T00:00:00.000Z`,
+        source: "manual" as const,
+        instrument: { symbol: `N${i}`, name: `Nov ${i}` },
+      }));
+      const PAGE2_ROWS: TxRow[] = [
+        {
+          id: "nov-p2-1",
+          portfolioId: "p1",
+          type: "buy",
+          quantity: "1",
+          price: "100",
+          fees: "0",
+          tax: null,
+          fxRate: null,
+          currency: "EUR",
+          executedAt: "2026-11-01T00:00:00.000Z",
+          source: "manual",
+          instrument: { symbol: "N25", name: "Nov 25" },
+        },
+        {
+          id: "oct-p2-1",
+          portfolioId: "p1",
+          type: "buy",
+          quantity: "1",
+          price: "100",
+          fees: "0",
+          tax: null,
+          fxRate: null,
+          currency: "EUR",
+          executedAt: "2026-10-15T00:00:00.000Z",
+          source: "manual",
+          instrument: { symbol: "O1", name: "Oct 1" },
+        },
+      ];
+
+      const spy = vi.fn(async () => ({
+        json: async () => ({
+          rows: PAGE2_ROWS,
+          total: 27,
+          monthCounts: { "2026-11": 26, "2026-10": 1 },
+        }),
+      })) as unknown as typeof fetch;
+      vi.stubGlobal("fetch", spy);
+
+      render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <TransactionsTable
+            rows={PAGE1_NOV}
+            total={27}
+            portfolioId="p1"
+            monthCounts={{ "2026-11": 26, "2026-10": 1 }}
+          />
+        </NextIntlClientProvider>,
+      );
+
+      // Before Load more: only 25 rows of November 2026 are loaded, but the heading shows 26.
+      // Rendered in both desktop table and mobile list.
+      expect(screen.getAllByText("26 transactions")).toHaveLength(2);
+      expect(screen.queryByText("1 transaction")).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: tb.loadMore }));
+      await waitFor(() => expect(spy).toHaveBeenCalled());
+
+      // After Load more: November 2026 still shows 26, and October 2026 shows singular "1 transaction".
+      await waitFor(() => {
+        expect(screen.getAllByText("26 transactions")).toHaveLength(2);
+        expect(screen.getAllByText("1 transaction")).toHaveLength(2);
+      });
+
+      vi.unstubAllGlobals();
+    });
+
+    it("renders Indonesian plural messages and counts flagged rows directly in Needs review", async () => {
+      const idMessages = (await import("../messages/id.json")).default;
+      const flaggedRow: TxRow = {
+        ...ROWS[0],
+        id: "t1",
+        executedAt: "2026-02-01T00:00:00.000Z",
+      };
+      listNetworthTransactionsByIds.mockResolvedValueOnce([flaggedRow]);
+
+      render(
+        <NextIntlClientProvider locale="id" messages={idMessages}>
+          <TransactionsTable
+            rows={ROWS}
+            total={10}
+            monthCounts={{ "2026-02": 8, "2026-01": 2 }}
+            anomalies={[
+              {
+                code: "zero_price",
+                severity: "warning",
+                scope: "transaction",
+                transactionId: "t1",
+              },
+            ]}
+          />
+        </NextIntlClientProvider>,
+      );
+
+      expect(screen.getAllByText("8 transaksi")).toHaveLength(2);
+      expect(screen.getAllByText("2 transaksi")).toHaveLength(2);
+
+      // Switch to Needs review: only 1 flagged row in 2026-02, so heading updates to 1 transaksi.
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: /Perlu ditinjau/,
+        }),
+      );
+      await waitFor(() => {
+        expect(screen.getAllByText("1 transaksi")).toHaveLength(2);
+      });
+    });
+  });
 });

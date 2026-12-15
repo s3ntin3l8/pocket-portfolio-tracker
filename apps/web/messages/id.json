@@ -2280,6 +2280,7 @@
       "listLabel": "Transaksi"
     },
     "transactionCol": "Transaksi",
+    "monthCount": "{count, plural, one {# transaksi} other {# transaksi}}",
     "price": "Harga",
     "breakdown": "Rincian",
     "details": "Detail",

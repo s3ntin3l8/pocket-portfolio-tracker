@@ -117,6 +117,27 @@ async function countDrafts(app: FastifyInstance, conditions: SQL[]): Promise<num
   return Number(r?.count ?? 0);
 }
 
+/** Per-month transaction counts (`YYYY-MM` in UTC -> count) for the filtered set. */
+async function countMonths(
+  app: FastifyInstance,
+  conditions: SQL[],
+): Promise<Record<string, number>> {
+  const monthExpr = sql<string>`to_char(${transactions.executedAt} AT TIME ZONE 'UTC', 'YYYY-MM')`;
+  const rows = await app.db
+    .select({
+      month: monthExpr,
+      count: count(),
+    })
+    .from(transactions)
+    .where(and(...conditions))
+    .groupBy(monthExpr);
+  const out: Record<string, number> = {};
+  for (const r of rows) {
+    out[r.month] = Number(r.count);
+  }
+  return out;
+}
+
 /**
  * `?all=1&fields=ids` — just `{ id, portfolioId, status }` for every matching row (capped
  * at {@link ALL_ROWS_CAP}), skipping enrichment. Backs "select all N matching": the bulk
@@ -379,13 +400,14 @@ export function registerListRoutes(app: FastifyInstance) {
         const yearConditions = [eq(transactions.portfolioId, request.params.portfolioId)];
         if (instrumentIdFilter)
           yearConditions.push(eq(transactions.instrumentId, instrumentIdFilter));
-        const [years, draftCount] = await Promise.all([
+        const [years, draftCount, monthCounts] = await Promise.all([
           app.db
             .select({ year: sql<number>`DISTINCT EXTRACT(YEAR FROM ${transactions.executedAt})` })
             .from(transactions)
             .where(and(...yearConditions))
             .orderBy(sql`1 DESC`),
           countDrafts(app, conditions),
+          countMonths(app, rowConditions),
         ]);
         const yearList = years.map((r) => String(r.year));
         return {
@@ -394,6 +416,7 @@ export function registerListRoutes(app: FastifyInstance) {
           summary: cached.summary,
           years: yearList,
           draftCount,
+          monthCounts,
         };
       }
 
@@ -476,7 +499,8 @@ export function registerListRoutes(app: FastifyInstance) {
         .where(eq(users.id, id))
         .limit(1),
     ]);
-    if (pfs.length === 0) return paginate ? { rows: [], total: 0, draftCount: 0 } : [];
+    if (pfs.length === 0)
+      return paginate ? { rows: [], total: 0, draftCount: 0, monthCounts: {} } : [];
 
     const displayCurrency = u?.displayCurrency ?? "IDR";
     const pfIds = pfs.map((p) => p.id);
@@ -558,13 +582,14 @@ export function registerListRoutes(app: FastifyInstance) {
       const yearConditions = [inArray(transactions.portfolioId, pfIds)];
       if (instrumentIdFilter)
         yearConditions.push(eq(transactions.instrumentId, instrumentIdFilter));
-      const [years, draftCount] = await Promise.all([
+      const [years, draftCount, monthCounts] = await Promise.all([
         app.db
           .select({ year: sql<number>`DISTINCT EXTRACT(YEAR FROM ${transactions.executedAt})` })
           .from(transactions)
           .where(and(...yearConditions))
           .orderBy(sql`1 DESC`),
         countDrafts(app, conditions),
+        countMonths(app, rowConditions),
       ]);
       const yearList = years.map((r) => String(r.year));
       request.timingMeta = {
@@ -579,6 +604,7 @@ export function registerListRoutes(app: FastifyInstance) {
         summary: cached.summary,
         years: yearList,
         draftCount,
+        monthCounts,
       };
     }
 

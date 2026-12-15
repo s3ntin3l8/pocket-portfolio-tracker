@@ -289,6 +289,10 @@ function paginated<R extends z.ZodType>(row: R) {
     years: z.array(z.string()).optional(),
     /** Drafts matching the non-status filters (the "Drafts only" chip count). */
     draftCount: z.number().optional(),
+    /** Per-month transaction counts (`"YYYY-MM"` -> count) for the filtered set. */
+    monthCounts: z
+      .record(z.string().regex(/^\d{4}-\d{2}$/), z.number().int().nonnegative())
+      .optional(),
   });
 }
 

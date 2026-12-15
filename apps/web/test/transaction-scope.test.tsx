@@ -71,11 +71,16 @@ vi.mock("next-intl/server", () => ({
 // Client components are out of scope here — stub them with identifiable markers. The
 // transactions table is stubbed with its props, so the rendered rows can be asserted.
 vi.mock("@/components/transactions-table", () => ({
-  TransactionsTable: (props: { rows: { id: string }[]; showPortfolio?: boolean }) => (
+  TransactionsTable: (props: {
+    rows: { id: string }[];
+    showPortfolio?: boolean;
+    monthCounts?: Record<string, number>;
+  }) => (
     <div
       data-testid="tx-table"
       data-rows={props.rows.map((r) => r.id).join(",")}
       data-show-portfolio={String(props.showPortfolio)}
+      data-month-counts={props.monthCounts ? JSON.stringify(props.monthCounts) : ""}
     />
   ),
 }));
@@ -170,6 +175,10 @@ describe("the Activity ledger follows the scope it is in (audit R4-C1)", () => {
     expect(screen.getByTestId("tx-table").getAttribute("data-rows")).toBe("t1,t2");
     // A holder scope spans several portfolios, so the Portfolio column belongs.
     expect(screen.getByTestId("tx-table").getAttribute("data-show-portfolio")).toBe("true");
+    // The holder scope counts its own complete row set per month.
+    expect(screen.getByTestId("tx-table").getAttribute("data-month-counts")).toBe(
+      JSON.stringify({ "2026-01": 2 }),
+    );
   });
 
   it("reads the anomalies of the holder's portfolios, not the aggregate", async () => {

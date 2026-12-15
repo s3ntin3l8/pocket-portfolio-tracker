@@ -63,6 +63,7 @@ export async function loadNetworthTransactionsPaginated(
       summary?: { totalInvested: string; totalProceeds: string; totalIncome: string };
       years?: string[];
       draftCount?: number;
+      monthCounts?: Record<string, number>;
       /** Currencies the server could not convert (no FX rate) — excluded from the totals. */
       fxMissingCurrencies?: string[];
     }
@@ -87,6 +88,7 @@ export async function loadNetworthTransactionsPaginated(
       summary: data.summary,
       years: data.years,
       draftCount: data.draftCount,
+      monthCounts: data.monthCounts,
       // Currencies the server could not convert — the flag travels in a header, so it has
       // to be forwarded explicitly or the banner never appears.
       fxMissingCurrencies: data.fxMissingCurrencies,
@@ -114,6 +116,7 @@ export async function loadTransactionsPaginated(
       summary?: { totalInvested: string; totalProceeds: string; totalIncome: string };
       years?: string[];
       draftCount?: number;
+      monthCounts?: Record<string, number>;
       /** Currencies the server could not convert (no FX rate) — excluded from the totals. */
       fxMissingCurrencies?: string[];
     }
@@ -141,6 +144,7 @@ export async function loadTransactionsPaginated(
       summary: data.summary,
       years: data.years,
       draftCount: data.draftCount,
+      monthCounts: data.monthCounts,
       // Currencies the server could not convert — the flag travels in a header, so it has
       // to be forwarded explicitly or the banner never appears.
       fxMissingCurrencies: data.fxMissingCurrencies,
