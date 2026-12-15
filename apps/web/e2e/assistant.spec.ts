@@ -296,4 +296,55 @@ test.describe("assistant panel", () => {
     await expect(page.getByRole("button", { name: /^Into: (?!Choose a depot).+/ })).toBeVisible();
     await expect(dialog).toBeHidden();
   });
+
+  test("returns to the assistant on phones after confirming a draft from Review draft", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(HOLDINGS);
+    const add = page.locator('button[aria-label="Add transaction"]:visible').first();
+    await chooseFromAddMenu(page, add, /Describe to the assistant/);
+
+    await page.getByLabel("Message to the assistant").fill("Bought 10 VWCE at €128.44 today");
+    await page.getByRole("button", { name: "Send" }).click();
+    const card = page.getByRole("group", { name: "Draft" });
+    await expect(card).toContainText("not added yet", { timeout: 20_000 });
+
+    await card.getByRole("button", { name: "Review draft" }).click();
+    await expect(page).toHaveURL(/\/en\/transactions\/import\/[0-9a-f-]{36}$/);
+    const importId = page.url().split("/").pop()!;
+
+    let createdTransactions: Array<{ id: string; portfolioId: string }> = [];
+    try {
+      const confirmed = page.waitForResponse(
+        (r) =>
+          r.request().method() === "POST" &&
+          new RegExp(`/imports/${importId}/confirm$`).test(r.url()),
+      );
+      await page.getByRole("button", { name: "Confirm", exact: true }).first().click();
+      const response = await confirmed;
+      expect(response.status()).toBe(201);
+      const body = (await response.json()) as {
+        transactions?: Array<{ id: string; portfolioId: string }>;
+      };
+      createdTransactions = body.transactions ?? [];
+
+      await expect(page).toHaveURL(/\/en\/holdings(?:\?|$)/, { timeout: 20_000 });
+      await expect(card).toBeVisible({ timeout: 20_000 });
+      await expect(card).toContainText("Added");
+      await expect(card).not.toContainText("not added yet");
+
+      // Pressing Back closes the reopened assistant dialog without leaving /en/holdings.
+      await page.goBack();
+      await expect(page.getByRole("dialog")).toBeHidden();
+      await expect(page).toHaveURL(/\/en\/holdings(?:\?|$)/);
+    } finally {
+      for (const tx of createdTransactions) {
+        await page.request.delete(
+          `/api/backend/portfolios/${tx.portfolioId}/transactions/${tx.id}`,
+        );
+      }
+      await page.request.delete(`/api/backend/imports/${importId}`);
+    }
+  });
 });

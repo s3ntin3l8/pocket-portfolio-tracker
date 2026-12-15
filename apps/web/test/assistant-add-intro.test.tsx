@@ -102,6 +102,7 @@ vi.mock("@/lib/api", () => ({ useApiClient: () => client }));
 
 const push = vi.fn();
 vi.mock("@/i18n/navigation", () => ({
+  usePathname: () => "/",
   useRouter: () => ({ push, refresh: vi.fn() }),
   Link: ({ href, children }: { href: string; children: React.ReactNode }) => (
     <a href={href}>{children}</a>
