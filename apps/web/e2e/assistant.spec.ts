@@ -310,6 +310,10 @@ test.describe("assistant panel", () => {
     const add = page.locator('button[aria-label="Add transaction"]:visible').first();
     await chooseFromAddMenu(page, add, /Describe to the assistant/);
 
+    // Pick a depot in the Into chip so the proposal is written as ledger drafts.
+    await page.getByRole("button", { name: "Into: Choose a depot" }).click();
+    await page.getByRole("menuitem").first().click();
+
     await page.getByLabel("Message to the assistant").fill("Bought 10 VWCE at €128.44 today");
     await page.getByRole("button", { name: "Send" }).click();
     const card = page.getByRole("group", { name: "Draft" });
