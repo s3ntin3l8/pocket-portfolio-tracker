@@ -19,7 +19,13 @@ import { TradeDetailOverlay } from "@/components/trade-detail";
 import { formatMoney, formatSignedMoney, cn } from "@/lib/utils";
 import { replaceUrlParam } from "@/lib/url-state";
 import { useTableSort } from "@/lib/table-sort";
-import { type StatusFilter, type PnlFilter, COLS, tradeDetailKeys } from "./trades-table/constants";
+import {
+  type StatusFilter,
+  type PnlFilter,
+  COLS,
+  effectiveTotalReturn,
+  tradeDetailKeys,
+} from "./trades-table/constants";
 import { FilterBar } from "./trades-table/filter-bar";
 import { DesktopRow } from "./trades-table/desktop-row";
 import { MobileRow } from "./trades-table/mobile-row";
@@ -74,7 +80,7 @@ export function TradesTable({ trades, currency, totals, depots }: TradesTablePro
         if (entryYear !== yearFilter && exitYear !== yearFilter) return false;
       }
       if (pnlFilter !== "all") {
-        const ret = tr.status === "open" && tr.valuedAtCost ? 0 : Number(tr.totalReturn);
+        const ret = effectiveTotalReturn(tr);
         // Neutrals (ret === 0) pass through both Gain and Loss chips; fall through
         // to the text-search check below rather than returning early so the user
         // can still narrow neutrals by symbol/name.

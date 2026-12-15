@@ -54,9 +54,11 @@ export function MobileRow({
               {t.has(`status_${tr.status}`) ? t(`status_${tr.status}`) : t("statusOther")}
             </Badge>
             {atCost && (
-              <Badge variant="outline" className="shrink-0">
-                {t("valuedAtCostBadge")}
-              </Badge>
+              <InfoTip label={t("detail.valuedAtCostNote")} focusable>
+                <Badge variant="outline" className="shrink-0">
+                  {t("valuedAtCostBadge")}
+                </Badge>
+              </InfoTip>
             )}
           </div>
           <div className={cn(TABLE_SUBLABEL, "truncate")}>
@@ -79,7 +81,10 @@ export function MobileRow({
         </ReportDetailLink>
         <div className="text-right tabular">
           {atCost ? (
-            <div className={cn("text-body font-medium", pnlToneClass(0))}>—</div>
+            <div className={cn("text-body font-medium", pnlToneClass(0))}>
+              <span aria-hidden>—</span>
+              <span className="sr-only">{t("detail.valuedAtCostNote")}</span>
+            </div>
           ) : (
             <>
               <div className={cn("text-body font-medium", pnlToneClass(ret))}>{signed(ret)}</div>

@@ -65,9 +65,11 @@ export function DesktopRow({
                 {t.has(`status_${tr.status}`) ? t(`status_${tr.status}`) : t("statusOther")}
               </Badge>
               {atCost && (
-                <Badge variant="outline" className="shrink-0">
-                  {t("valuedAtCostBadge")}
-                </Badge>
+                <InfoTip label={t("detail.valuedAtCostNote")} focusable>
+                  <Badge variant="outline" className="shrink-0">
+                    {t("valuedAtCostBadge")}
+                  </Badge>
+                </InfoTip>
               )}
             </div>
             <div className={cn(TABLE_SUBLABEL, "truncate")}>
@@ -114,7 +116,10 @@ export function DesktopRow({
         className={cn(TABLE_VALUE_STRONG, "whitespace-nowrap", pnlToneClass(atCost ? 0 : ret))}
       >
         {atCost ? (
-          "—"
+          <>
+            <span aria-hidden>—</span>
+            <span className="sr-only">{t("detail.valuedAtCostNote")}</span>
+          </>
         ) : (
           <>
             {signed(ret)}
@@ -131,7 +136,14 @@ export function DesktopRow({
           pnlToneClass(atCost ? 0 : (tr.annualizedPct ?? 0)),
         )}
       >
-        {atCost || tr.annualizedPct === null ? "—" : formatPercent(tr.annualizedPct, locale)}
+        {atCost || tr.annualizedPct === null ? (
+          <>
+            <span aria-hidden>—</span>
+            {atCost && <span className="sr-only">{t("detail.valuedAtCostNote")}</span>}
+          </>
+        ) : (
+          formatPercent(tr.annualizedPct, locale)
+        )}
       </TableCell>
     </TableRow>
   );

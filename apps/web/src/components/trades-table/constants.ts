@@ -5,6 +5,14 @@ import { flatToneClass } from "@/lib/tone";
 export type StatusFilter = "all" | "open" | "closed";
 export type PnlFilter = "all" | "gain" | "loss";
 
+export function isAtCostOpenTrade(t: Trade): boolean {
+  return t.status === "open" && Boolean(t.valuedAtCost);
+}
+
+export function effectiveTotalReturn(t: Trade): number {
+  return isAtCostOpenTrade(t) ? 0 : Number(t.totalReturn);
+}
+
 export const COLS: ColDef<Trade>[] = [
   { key: "instrument", get: (t) => t.instrument?.symbol ?? "", type: "text" },
   { key: "entryDate", get: (t) => t.entryDate, type: "date" },
@@ -13,8 +21,12 @@ export const COLS: ColDef<Trade>[] = [
   { key: "invested", get: (t) => Number(t.invested), type: "numeric" },
   { key: "realized", get: (t) => Number(t.realizedPnL), type: "numeric" },
   { key: "dividends", get: (t) => Number(t.dividends), type: "numeric" },
-  { key: "totalReturn", get: (t) => Number(t.totalReturn), type: "numeric" },
-  { key: "annualized", get: (t) => t.annualizedPct ?? 0, type: "numeric" },
+  { key: "totalReturn", get: effectiveTotalReturn, type: "numeric" },
+  {
+    key: "annualized",
+    get: (t) => (isAtCostOpenTrade(t) ? 0 : (t.annualizedPct ?? 0)),
+    type: "numeric",
+  },
 ];
 
 export const tradeKey = (t: Trade) => `${t.instrumentId}:${t.entryDate}`;

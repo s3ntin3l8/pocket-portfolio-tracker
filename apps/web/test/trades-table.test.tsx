@@ -664,5 +664,36 @@ describe("TradesTable", () => {
       expect(screen.getAllByText("SBR").length).toBeGreaterThan(0);
       expect(screen.queryByText("TLKM")).toBeNull();
     });
+
+    it("sorts valued-at-cost open trades as 0 for total return and annualized", () => {
+      const highAtCost: Trade = {
+        ...atCostOpen,
+        totalReturn: "9999",
+        annualizedPct: 5.0,
+      };
+      renderTable([highAtCost, closed]);
+      const table = screen.getByRole("table");
+      // Sort by Total return descending (first click is asc, second is desc):
+      // TLKM (+300) should come before SBR (at cost -> 0, despite raw totalReturn 9999).
+      const totalReturnBtn = within(
+        within(table).getByRole("columnheader", { name: /Total return/i }),
+      ).getByRole("button");
+      fireEvent.click(totalReturnBtn);
+      fireEvent.click(totalReturnBtn);
+      const rows = within(table).getAllByRole("row");
+      // rows[0] is header, rows[1] is first data row, rows[2] is second data row.
+      expect(within(rows[1]!).getByText("TLKM")).toBeInTheDocument();
+      expect(within(rows[2]!).getByText("SBR")).toBeInTheDocument();
+
+      // Sort by Annualized descending: TLKM (0.7) before SBR (at cost -> 0, despite raw 5.0).
+      const annualizedBtn = within(
+        within(table).getByRole("columnheader", { name: /Annualized/i }),
+      ).getByRole("button", { name: /Annualized/i });
+      fireEvent.click(annualizedBtn);
+      fireEvent.click(annualizedBtn);
+      const annRows = within(table).getAllByRole("row");
+      expect(within(annRows[1]!).getByText("TLKM")).toBeInTheDocument();
+      expect(within(annRows[2]!).getByText("SBR")).toBeInTheDocument();
+    });
   });
 });
