@@ -29,6 +29,7 @@ const up = (
   status: "projected",
   market: null,
   assetClass: null,
+  portfolioIds: [],
   ...partial,
 });
 

@@ -165,7 +165,7 @@ export function IncomePaymentOverlay({
     >
       {(key) => {
         const up = findUpcoming(upcoming, key);
-        if (up) return <UpcomingDetail payment={up} />;
+        if (up) return <UpcomingDetail payment={up} depots={depots} />;
         if (isUpcomingKey(key)) return null;
         const ev = eventOf(key);
         const f = fetched.get(key);
@@ -185,11 +185,20 @@ export function IncomePaymentOverlay({
   );
 }
 
-function UpcomingDetail({ payment }: { payment: UpcomingPayment }) {
+function UpcomingDetail({
+  payment,
+  depots,
+}: {
+  payment: UpcomingPayment;
+  depots: Map<string, PaymentDepot>;
+}) {
   const t = useTranslations("Income");
   const locale = useLocale();
   const m = (n: number | string) => formatMoney(Number(n), payment.currency, locale);
   const state = paymentState(payment.status);
+  const paidInto = (payment.portfolioIds ?? [])
+    .map((id) => ({ id, depot: depots.get(id) }))
+    .filter((entry): entry is { id: string; depot: PaymentDepot } => Boolean(entry.depot));
   const rows: KvRow[] = [
     {
       key: "status",
@@ -197,6 +206,24 @@ function UpcomingDetail({ payment }: { payment: UpcomingPayment }) {
       value: t(STATE_LABEL_KEY[state]),
       sub: t("pay.notReceived"),
     },
+    ...(paidInto.length > 0
+      ? [
+          {
+            key: "paidInto",
+            label: t("pay.paidInto"),
+            value:
+              paidInto.length === 1 ? (
+                <DepotName name={paidInto[0].depot.name} code={paidInto[0].depot.code} />
+              ) : (
+                <span className="flex flex-col items-end gap-1">
+                  {paidInto.map(({ id, depot }) => (
+                    <DepotName key={id} name={depot.name} code={depot.code} />
+                  ))}
+                </span>
+              ),
+          },
+        ]
+      : []),
     ...(payment.perShare && payment.quantity
       ? [
           {

@@ -28,6 +28,7 @@ const upcoming = (p: Partial<UpcomingPayment>): UpcomingPayment => ({
   quantity: "10",
   market: "US",
   assetClass: "equity",
+  portfolioIds: [],
   ...p,
 });
 
