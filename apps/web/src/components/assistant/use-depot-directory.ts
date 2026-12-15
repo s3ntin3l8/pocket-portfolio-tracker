@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { AccountHolder, ApiClient, Portfolio } from "@portfolio/api-client";
 import type { PickablePortfolio } from "@/components/portfolio-picker";
 import { depotCodesById } from "@/components/transactions-table/row-parts";
@@ -39,10 +39,15 @@ function withOwners(
   );
 }
 
-export interface DepotDirectoryData {
+interface DirectorySnapshot {
   depots: Map<string, DepotLabel> | null;
   portfolios: PickablePortfolio[];
   codes: Map<string, DepotCode>;
+}
+
+export interface DepotDirectoryData extends DirectorySnapshot {
+  failed: boolean;
+  retry: () => void;
 }
 
 const EMPTY_CODES = new Map<string, DepotCode>();
@@ -58,11 +63,21 @@ export function useDepotDirectoryData(
   depotIds: readonly string[],
   eager = false,
 ): DepotDirectoryData {
-  const [directory, setDirectory] = useState<DepotDirectoryData>();
+  const [directory, setDirectory] = useState<DirectorySnapshot>();
+  const [failed, setFailed] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
   const requestedIds = useRef(new Set<string>());
   const eagerFailed = useRef(false);
   const prevEager = useRef(eager);
   const loading = useRef(false);
+
+  const retry = useCallback(() => {
+    requestedIds.current.clear();
+    eagerFailed.current = false;
+    setFailed(false);
+    setRetryNonce((n) => n + 1);
+  }, []);
+
   useEffect(() => {
     if (eager && !prevEager.current) {
       eagerFailed.current = false;
@@ -96,6 +111,7 @@ export function useDepotDirectoryData(
         }));
         eagerFailed.current = false;
         loading.current = false;
+        setFailed(false);
         // Publish names and codes immediately so a slow holders read does not block the depot line.
         setDirectory({
           depots: new Map(list.map((p) => [p.id, { name: p.name, code: codes.get(p.id) }])),
@@ -113,14 +129,15 @@ export function useDepotDirectoryData(
         // Keep a failed initial read out of `directory` so reopening the add intent can retry.
         if (eager) eagerFailed.current = true;
         loading.current = false;
+        setFailed(true);
       }
     })();
-  }, [client, depotIds, directory, eager]);
-  return (
-    directory ?? {
-      depots: null,
-      portfolios: EMPTY_PORTFOLIOS,
-      codes: EMPTY_CODES,
-    }
-  );
+  }, [client, depotIds, directory, eager, retryNonce]);
+  return {
+    depots: directory?.depots ?? null,
+    portfolios: directory?.portfolios ?? EMPTY_PORTFOLIOS,
+    codes: directory?.codes ?? EMPTY_CODES,
+    failed,
+    retry,
+  };
 }

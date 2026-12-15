@@ -68,6 +68,12 @@ export const assistantStoredDraftSchema = z.union([
   z.looseObject({ importId: z.string(), status: z.literal("deleted") }),
 ]);
 
+/** Client-only depot picker payload attached to `ask_depot` `tool_result` events. */
+export const assistantDepotQuestionSchema = z.looseObject({
+  portfolios: z.array(z.looseObject({ id: z.string() })),
+  reason: z.string().max(200).optional(),
+});
+
 /** The chat stream's `tool_result` event payload (the SSE event name is the type). */
 export const assistantToolResultEventSchema = z.looseObject({
   id: z.string(),
@@ -75,6 +81,8 @@ export const assistantToolResultEventSchema = z.looseObject({
   ok: z.boolean(),
   /** Only on a successful `propose_transactions` call. */
   draft: assistantDraftSummarySchema.optional(),
+  /** Only on a successful `ask_depot` call when `asked` is true. */
+  depotQuestion: assistantDepotQuestionSchema.optional(),
 });
 
 /** `GET /assistant/conversations/:id`. */
@@ -93,6 +101,7 @@ export const assistantConversationResponseSchema = z.looseObject({
   ),
 });
 
+export type AssistantDepotQuestion = z.infer<typeof assistantDepotQuestionSchema>;
 export type AssistantDraftStatus = z.infer<typeof assistantDraftStatusSchema>;
 export type AssistantDraftItem = z.infer<typeof assistantDraftItemSchema>;
 export type AssistantDraftSummary = z.infer<typeof assistantDraftSummarySchema>;

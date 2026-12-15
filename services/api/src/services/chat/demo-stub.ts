@@ -27,6 +27,8 @@ export const DRAFT_ANSWER =
 export const LONG_DRAFT_QUESTION = "Record a batch of long-named funds";
 export const LONG_DRAFT_ANSWER =
   "I read three buys and saved them as drafts. Nothing is added until you review them.";
+export const ASK_DEPOT_QUESTION = "Bought 10 VWCE at €128.44 — which depot?";
+export const ASK_DEPOT_ANSWER = "Please pick the depot where I should record this transaction.";
 
 /** The one trade the draft script proposes (fixed, so every run proposes the same draft). */
 export const DRAFT_TRADE = {
@@ -175,6 +177,28 @@ export function createDemoChatProvider({
           stop: "tool_use",
         };
       }
+      if (result?.name === "ask_depot") {
+        let parsed: { asked?: boolean; portfolioId?: string } = {};
+        try {
+          parsed = JSON.parse(result.content) as { asked?: boolean; portfolioId?: string };
+        } catch {
+          // ignore
+        }
+        if (parsed.asked === false && parsed.portfolioId) {
+          return {
+            text: "",
+            toolCalls: [
+              {
+                id: "demo-call-2",
+                name: "propose_transactions",
+                args: { portfolioId: parsed.portfolioId, transactions: [DRAFT_TRADE] },
+              },
+            ],
+            stop: "tool_use",
+          };
+        }
+        return { text: ASK_DEPOT_ANSWER, toolCalls: [], stop: "end" };
+      }
       if (result?.name === "propose_transactions")
         return {
           text: question === LONG_DRAFT_QUESTION ? LONG_DRAFT_ANSWER : DRAFT_ANSWER,
@@ -183,6 +207,36 @@ export function createDemoChatProvider({
         };
       // After the tool ran, the one thing left is the answer.
       return { text: STUB_ANSWER, toolCalls: [], stop: "end" };
+    }
+    if (question === ASK_DEPOT_QUESTION) {
+      return {
+        text: "",
+        toolCalls: [
+          {
+            id: "demo-call-1",
+            name: "ask_depot",
+            args: { reason: "Needed to save the draft in the right depot." },
+          },
+        ],
+        stop: "tool_use",
+      };
+    }
+    if (
+      question.startsWith("Use ") &&
+      req.messages.some((m) => m.role === "user" && m.content === ASK_DEPOT_QUESTION)
+    ) {
+      const portfolioId = contextPortfolioId(req.context);
+      return {
+        text: "",
+        toolCalls: [
+          {
+            id: "demo-call-2",
+            name: "propose_transactions",
+            args: { ...(portfolioId ? { portfolioId } : {}), transactions: [DRAFT_TRADE] },
+          },
+        ],
+        stop: "tool_use",
+      };
     }
     if (question === LONG_DRAFT_QUESTION) {
       return {

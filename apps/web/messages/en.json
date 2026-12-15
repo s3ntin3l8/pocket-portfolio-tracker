@@ -3700,7 +3700,8 @@
       "list_imports": "Imports",
       "get_anomalies": "Data warnings",
       "check_integrity": "Integrity check",
-      "propose_transactions": "Draft transactions"
+      "propose_transactions": "Draft transactions",
+      "ask_depot": "Depot check"
     },
     "errors": {
       "generic": "Something went wrong. Please try again.",
@@ -3790,6 +3791,14 @@
       "review": "Review draft",
       "editByHand": "Edit by hand",
       "seeActivity": "See it in Activity"
+    },
+    "depotQuestion": {
+      "title": "Which depot?",
+      "choose": "Choose a depot",
+      "use": "Use this depot",
+      "chosen": "Chosen",
+      "loading": "Loading…",
+      "retry": "Try again"
     }
   },
   "DepotCode": {

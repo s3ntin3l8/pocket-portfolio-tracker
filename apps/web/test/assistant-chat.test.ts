@@ -3,6 +3,7 @@ import { ApiError, type AssistantDraftSummary } from "@portfolio/api-client";
 import {
   applyEvent,
   displayText,
+  markDepotQuestionsAnswered,
   settleTurn,
   currentScope,
   errorKey,
@@ -316,5 +317,41 @@ describe("arrival order", () => {
       { type: "text", text: "Saved." },
       { type: "draft", importId: "imp-1" },
     ]);
+  });
+});
+
+describe("depotQuestion", () => {
+  const base: ChatTurn = { id: "a", role: "assistant", content: "", steps: [], pending: true };
+  const question = { portfolios: [{ id: "p1" }, { id: "p2" }], reason: "Pick a depot." };
+
+  it("puts depotQuestion on the turn in arrival order", () => {
+    let t = applyEvent(base, {
+      type: "tool_result",
+      id: "t1",
+      name: "ask_depot",
+      ok: true,
+      depotQuestion: question,
+    });
+    t = applyEvent(t, { type: "message", text: "Which depot?" });
+    expect(t.depotQuestion).toEqual(question);
+    expect(turnParts(t)).toEqual([
+      { type: "depotQuestion" },
+      { type: "text", text: "Which depot?" },
+    ]);
+  });
+
+  it("marks unanswered depotQuestion as answered on a later user message", () => {
+    const t = applyEvent(base, {
+      type: "tool_result",
+      id: "t1",
+      name: "ask_depot",
+      ok: true,
+      depotQuestion: question,
+    });
+    const chosen = markDepotQuestionsAnswered([t], { portfolioId: "p1", name: "Main" });
+    expect(chosen[0]!.depotQuestion?.answered).toEqual({ portfolioId: "p1", name: "Main" });
+
+    const superseded = markDepotQuestionsAnswered([t]);
+    expect(superseded[0]!.depotQuestion?.answered).toBe("superseded");
   });
 });

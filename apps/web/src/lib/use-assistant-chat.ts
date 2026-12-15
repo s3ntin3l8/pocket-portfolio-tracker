@@ -6,6 +6,7 @@ import { onImportChanged } from "@/lib/import-events";
 import {
   applyEvent,
   withImportStatus,
+  markDepotQuestionsAnswered,
   ATTACHMENT_REFUSALS,
   errorKeyFor,
   settleTurn,
@@ -116,7 +117,11 @@ export function useAssistantChat(
 
   /** Starts an answer; returns false (and does nothing) when one is already streaming. */
   const send = useCallback(
-    (raw: string, files: AssistantAttachment[] = []): boolean => {
+    (
+      raw: string,
+      files: AssistantAttachment[] = [],
+      opts?: { depotChoice?: { portfolioId: string; name: string } },
+    ): boolean => {
       const text = raw.trim().slice(0, MAX_MESSAGE_CHARS);
       if (!text || abortRef.current) return false;
 
@@ -128,7 +133,10 @@ export function useAssistantChat(
         ...(files.length ? { attachments: files.map((f) => ({ name: f.name })) } : {}),
       };
       if (files.length) filesRef.current.set(userTurn.id, files);
-      const history = [...turnsRef.current, userTurn];
+      const history = [
+        ...markDepotQuestionsAnswered(turnsRef.current, opts?.depotChoice),
+        userTurn,
+      ];
       const request = toRequestMessages(history, filesRef.current);
       commit([
         ...history,

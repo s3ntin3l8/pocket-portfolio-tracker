@@ -1,8 +1,13 @@
 /** In-app assistant (chat): wire types and the Server-Sent Events reader. See docs/assistant.md. */
 
-import type { AssistantDraftSummary, AssistantStoredDraft } from "@portfolio/schema";
+import type {
+  AssistantDepotQuestion,
+  AssistantDraftSummary,
+  AssistantStoredDraft,
+} from "@portfolio/schema";
 
 export type {
+  AssistantDepotQuestion,
   AssistantDraftItem,
   AssistantDraftStatus,
   AssistantDraftSummary,
@@ -116,6 +121,8 @@ export type AssistantEvent =
       ok: boolean;
       /** Only after a successful `propose_transactions`: the draft card (≤ 10 items). */
       draft?: AssistantDraftSummary;
+      /** Only after a successful `ask_depot` when `asked` is true: the depot picker card. */
+      depotQuestion?: AssistantDepotQuestion;
     }
   | { type: "thinking"; text: string }
   | { type: "delta"; text: string }
