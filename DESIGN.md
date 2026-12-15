@@ -716,6 +716,12 @@ label for file imports), the title, draft count, depot (`DepotName` or "Depot ch
 date, and **Review** / two-step **Discard** actions; more than three collapse behind "Show all N".
 No colour outside the depot code and the destructive confirm step.
 
+A draft the assistant wrote straight into the ledger is an ordinary draft row in the list, with an
+outlined neutral "Assistant" tag (the assistant's icon and the word) in the tag line next to
+Draft, on phone and desktop; confirmed, the tag goes and the row keeps its source chip. When the
+user reached Activity from the chat's Review draft and the last draft of that proposal is
+confirmed or discarded, the assistant opens again over Activity.
+
 ### Motion
 
 Short and functional: overlays fade and pop in (150 to 220ms, a quint ease-out), the details

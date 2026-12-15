@@ -36,9 +36,10 @@ const isSummary = (d: AssistantStoredDraft): d is AssistantDraftSummary => d.sta
  * The assistant's draft card (STRUCTURE-add §E "Draft", docs/assistant.md › "Draft card"): what
  * `propose_transactions` saved, read from the stored import, never from the model's text. A
  * draft still waiting shows its first item(s), the depot, the duplicate check and two ways on:
- * **Review draft** (`reviewPath`: Activity's drafts, or the import's review page) and **Edit by
- * hand** (one draft that is not in the ledger yet: the "+" overlay's By hand flow with
- * `?draft=<importId>`, which By hand prefills from). Once booked, discarded or gone it only says so.
+ * **Review draft** (`reviewPath`: Activity's drafts, or the import's review page) and, for one
+ * draft, **Edit by hand** (not in the ledger yet: the "+" overlay's By hand flow with
+ * `?draft=<importId>`, which By hand prefills from) or **Edit** (already written as a draft row:
+ * that transaction's edit page, never By hand, which would add it twice). Once booked, discarded or gone it only says so.
  *
  * Amounts are the stored decimal strings, formatted, never recomputed (a missing total stays
  * missing). `name` and `symbol` come from the model's proposal and render as text only.
@@ -140,7 +141,12 @@ export function DraftCard({
               type="button"
               className="flex-[1_1_9rem]"
               onClick={() => {
-                if (summary.reviewPath.startsWith("/transactions/import/")) {
+                // The import review page and Activity's drafts (a materialized draft) both hand
+                // the user back to the chat once nothing is left to review.
+                if (
+                  summary.reviewPath.startsWith("/transactions/import/") ||
+                  summary.materialized
+                ) {
                   setAssistantReturn(summary.importId, currentAssistantReturnPath());
                 } else {
                   clearAssistantReturn();
@@ -150,7 +156,20 @@ export function DraftCard({
             >
               {t("draftCard.review")}
             </Button>
-            {/* A draft already in the ledger is edited in Activity: By hand would add it twice. */}
+            {/* A draft already in the ledger is edited where it is: By hand would add it twice. */}
+            {count === 1 && summary.materialized && summary.transactionId && (
+              <Button
+                type="button"
+                variant="outline"
+                className="flex-[1_1_9rem]"
+                onClick={() => {
+                  clearAssistantReturn();
+                  go(`/transactions/${summary.transactionId}/edit`);
+                }}
+              >
+                {t("draftCard.editDraft")}
+              </Button>
+            )}
             {count === 1 && !summary.materialized && (
               <Button
                 type="button"

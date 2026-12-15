@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useRouter } from "@/i18n/navigation";
 import { useApiClient } from "@/lib/api";
 import { apiErrorCode } from "@portfolio/api-client";
+import { importIdsOf, useAfterDraftsChanged } from "@/lib/use-assistant-return-after-change";
 import type { TxRow } from "./types";
 import { groupIdsByPortfolio, runBulkByPortfolio, type SelectionEntry } from "./bulk";
 
@@ -25,6 +26,7 @@ export function useBatchActions({
   const tr = useTranslations("Transactions.reassign");
   const api = useApiClient();
   const router = useRouter();
+  const afterDraftsChanged = useAfterDraftsChanged();
 
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -37,8 +39,10 @@ export function useBatchActions({
       await runBulkByPortfolio(groupIdsByPortfolio(selectedEntries), (portfolioId, ids) =>
         api.bulkDeleteTransactions(portfolioId, ids),
       );
+      const { ids, unknown } = importIdsOf(selectedEntries.filter((e) => e.status === "draft"));
       clearSelection();
       router.refresh();
+      await afterDraftsChanged(ids, unknown);
     } finally {
       setBusy(false);
       setConfirming(false);
@@ -48,12 +52,14 @@ export function useBatchActions({
   async function onBatchResolve(action: "confirm" | "discard") {
     setBusy(true);
     try {
-      await runBulkByPortfolio(
-        groupIdsByPortfolio(selectedEntries.filter((e) => e.status === "draft")),
-        (portfolioId, ids) => api.resolveDraftTransactions(portfolioId, ids, action),
+      const drafts = selectedEntries.filter((e) => e.status === "draft");
+      await runBulkByPortfolio(groupIdsByPortfolio(drafts), (portfolioId, ids) =>
+        api.resolveDraftTransactions(portfolioId, ids, action),
       );
+      const { ids, unknown } = importIdsOf(drafts);
       clearSelection();
       router.refresh();
+      await afterDraftsChanged(ids, unknown);
     } catch (err) {
       if (!handleResolveError(err)) throw err;
       router.refresh(); // other portfolios' batches may have gone through
@@ -76,6 +82,7 @@ export function useBatchActions({
     try {
       await api.resolveDraftTransactions(tx.portfolioId, [tx.id], action);
       router.refresh();
+      await afterDraftsChanged([tx.importId]);
     } catch (err) {
       if (!handleResolveError(err)) throw err;
     } finally {

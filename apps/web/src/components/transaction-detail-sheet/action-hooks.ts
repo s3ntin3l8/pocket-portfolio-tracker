@@ -8,6 +8,7 @@ export function useTransactionActions(
   api: ApiClient,
   router: { refresh: () => void },
   tx: TxRow | null,
+  afterDraftChange?: (importIds: Iterable<string | null | undefined>) => Promise<void>,
 ) {
   const [dismissing, setDismissing] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -39,6 +40,7 @@ export function useTransactionActions(
       router.refresh();
       onDeleted();
       onOpenChange(false);
+      if (tx.status === "draft") await afterDraftChange?.([tx.importId]);
     } finally {
       setDeleting(false);
       resetConfirm();
@@ -61,6 +63,7 @@ export function useTransactionActions(
     try {
       await api.setTransactionStatus(tx.portfolioId, tx.id, next);
       router.refresh();
+      if (tx.status === "draft") await afterDraftChange?.([tx.importId]);
     } finally {
       setStatusBusy(false);
     }

@@ -5,6 +5,8 @@ export interface SelectionEntry {
   id: string;
   portfolioId: string;
   status?: string;
+  /** Absent on the "select all matching" snapshot, which carries ids, depot and status only. */
+  importId?: string | null;
 }
 
 export function groupIdsByPortfolio(entries: Iterable<SelectionEntry>): Map<string, string[]> {

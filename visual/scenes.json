@@ -1379,13 +1379,35 @@
           "click": "role=button[name=\"Confirm\"] >> visible=true >> nth=0"
         },
         {
-          "waitFor": "role=heading[name=\"Activity\"]"
-        },
+          "waitFor": "role=group[name=\"Draft\"] >> role=button[name=\"See it in Activity\"]"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "activity-assistant-draft-phone",
+      "serial": true,
+      "path": "/en/holdings",
+      "tags": ["check", "audit"],
+      "steps": [
         {
           "click": "role=button[name=\"Open the assistant\"]"
         },
         {
-          "waitFor": "role=group[name=\"Draft\"] >> role=button[name=\"See it in Activity\"]"
+          "fill": "role=textbox[name=\"Message to the assistant\"]",
+          "value": "Bought 10 VWCE at €128.44 today"
+        },
+        {
+          "click": "role=button[name=\"Send\"]"
+        },
+        {
+          "waitFor": "role=group[name=\"Draft\"] >> role=button[name=\"Review draft\"]"
+        },
+        {
+          "click": "role=group[name=\"Draft\"] >> role=button[name=\"Review draft\"]"
+        },
+        {
+          "waitFor": "text=/^Assistant$/ >> visible=true"
         }
       ],
       "viewports": ["phone"]

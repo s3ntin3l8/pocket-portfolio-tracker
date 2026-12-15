@@ -302,6 +302,11 @@ test.describe("assistant panel", () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(HOLDINGS);
+    const importIds = async () => {
+      const listed = await page.request.get("/api/backend/imports");
+      return ((await listed.json()) as { id: string }[]).map((r) => r.id);
+    };
+    const before = new Set(await importIds());
     const add = page.locator('button[aria-label="Add transaction"]:visible').first();
     await chooseFromAddMenu(page, add, /Describe to the assistant/);
 
@@ -310,41 +315,30 @@ test.describe("assistant panel", () => {
     const card = page.getByRole("group", { name: "Draft" });
     await expect(card).toContainText("not added yet", { timeout: 20_000 });
 
-    await card.getByRole("button", { name: "Review draft" }).click();
-    await expect(page).toHaveURL(/\/en\/transactions\/import\/[0-9a-f-]{36}$/);
-    const importId = page.url().split("/").pop()!;
-
-    let createdTransactions: Array<{ id: string; portfolioId: string }> = [];
     try {
-      const confirmed = page.waitForResponse(
-        (r) =>
-          r.request().method() === "POST" &&
-          new RegExp(`/imports/${importId}/confirm$`).test(r.url()),
-      );
-      await page.getByRole("button", { name: "Confirm", exact: true }).first().click();
-      const response = await confirmed;
-      expect(response.status()).toBe(201);
-      const body = (await response.json()) as {
-        transactions?: Array<{ id: string; portfolioId: string }>;
-      };
-      createdTransactions = body.transactions ?? [];
+      // The proposal is in the ledger as a draft: Review draft lists it in Activity.
+      await card.getByRole("button", { name: "Review draft" }).click();
+      await expect(page).toHaveURL(/\/en\/transactions\?.*status=draft/);
+      await expect(page.getByText("Assistant", { exact: true }).first()).toBeVisible();
 
-      await expect(page).toHaveURL(/\/en\/holdings(?:\?|$)/, { timeout: 20_000 });
+      await page.getByRole("button", { name: "Select rows" }).click();
+      await page.getByRole("button", { name: "Select all", exact: true }).click();
+      await page.getByRole("button", { name: /^Confirm/ }).click();
+
+      // The last draft of the import is resolved: the chat is open again, the card says so.
       await expect(card).toBeVisible({ timeout: 20_000 });
       await expect(card).toContainText("Added");
       await expect(card).not.toContainText("not added yet");
 
-      // Pressing Back closes the reopened assistant dialog without leaving /en/holdings.
+      // Pressing Back closes the reopened assistant page without leaving Activity.
       await page.goBack();
       await expect(page.getByRole("dialog")).toBeHidden();
-      await expect(page).toHaveURL(/\/en\/holdings(?:\?|$)/);
+      await expect(page).toHaveURL(/\/en\/transactions/);
     } finally {
-      for (const tx of createdTransactions) {
-        await page.request.delete(
-          `/api/backend/portfolios/${tx.portfolioId}/transactions/${tx.id}`,
-        );
+      // The demo is shared by every spec after this one: undo the import, rows and all.
+      for (const id of (await importIds()).filter((id) => !before.has(id))) {
+        await page.request.delete(`/api/backend/imports/${id}`);
       }
-      await page.request.delete(`/api/backend/imports/${importId}`);
     }
   });
 });

@@ -2309,6 +2309,7 @@
       "badgeArchived": "Diarsipkan",
       "badgeCashNeutral": "Netral kas",
       "badgeDraft": "Draf",
+      "badgeAssistant": "Asisten",
       "confirmDraft": "Konfirmasi",
       "discardDraft": "Buang",
       "needsReview": "Keyakinan rendah — tinjau sebelum konfirmasi"
@@ -3791,6 +3792,7 @@
       "itemDuplicateShort": "kemungkinan duplikat",
       "review": "Tinjau draf",
       "editByHand": "Ubah manual",
+      "editDraft": "Ubah",
       "seeActivity": "Lihat di Aktivitas"
     },
     "depotQuestion": {

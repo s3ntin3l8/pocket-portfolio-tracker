@@ -112,4 +112,8 @@ export interface TxRow {
   sources?: SourceSummary[];
   status?: TransactionStatus;
   needsReview?: boolean;
+  /** The import the row was written from; null for a row entered directly. */
+  importId?: string | null;
+  /** The row came from an assistant proposal (set by the transaction lists). */
+  viaAssistant?: true;
 }

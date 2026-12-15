@@ -27,6 +27,7 @@ import { TX_COLS } from "./transactions-table/utils";
 import { AnomalyBanner } from "./transactions-table/banners";
 import { FilterBar } from "./transactions-table/filter-bar";
 import { SelectionBar } from "./transactions-table/selection-bar";
+import { clearAssistantReturn } from "@/lib/assistant-return";
 import type { SelectionEntry } from "./transactions-table/bulk";
 import { useBatchActions } from "./transactions-table/batch-actions";
 import { ReassignMergeDialogs } from "./transactions-table/reassign-merge";
@@ -141,6 +142,18 @@ export function TransactionsTable({
   const [prevUrlTxId, setPrevUrlTxId] = useState<string | null>(urlTxId);
   const [prevInitialDetailTx, setPrevInitialDetailTx] = useState<TxRow | null>(initialDetailTx);
   const [editTx, setEditTx] = useState<TxRow | null>(null);
+
+  // Leaving Activity with drafts still open drops the "return to the assistant" marker. Deferred a
+  // tick so a remount on the same page (the card's Review draft sets the marker, then navigates)
+  // keeps it: only a URL that is no longer Activity counts as leaving.
+  useEffect(
+    () => () => {
+      setTimeout(() => {
+        if (!/\/transactions\/?$/.test(window.location.pathname)) clearAssistantReturn();
+      }, 0);
+    },
+    [],
+  );
 
   const { accumulatedRows, loadingMore, handleLoadMore, visibleCount, setVisibleCount } =
     useTransactionPagination(
@@ -414,7 +427,12 @@ export function TransactionsTable({
     const m = new Map<string, SelectionEntry>();
     for (const k of matchingKeys ?? []) m.set(k.id, k);
     for (const r of viewSourceRows)
-      m.set(r.id, { id: r.id, portfolioId: r.portfolioId, status: r.status });
+      m.set(r.id, {
+        id: r.id,
+        portfolioId: r.portfolioId,
+        status: r.status,
+        importId: r.importId,
+      });
     return m;
   }, [matchingKeys, viewSourceRows]);
 
