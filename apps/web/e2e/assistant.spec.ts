@@ -326,9 +326,13 @@ test.describe("assistant panel", () => {
       // The row's tag line is rendered for phone and desktop; only one is visible.
       await expect(page.locator('span:visible:text-is("Assistant")').first()).toBeVisible();
 
-      await page.getByRole("button", { name: "Select rows" }).click();
-      await page.getByRole("button", { name: "Select all", exact: true }).click();
-      await page.getByRole("button", { name: /^Confirm/ }).click();
+      // Phones have no selection mode (it is a desktop control): the row opens its detail
+      // sheet, which confirms the one draft.
+      await page
+        .locator("main [data-testid=activity-row]:visible", { hasText: "VWCE" })
+        .first()
+        .click();
+      await page.getByRole("dialog").getByRole("button", { name: "Confirm", exact: true }).click();
 
       // The last draft of the import is resolved: the chat is open again, the card says so.
       await expect(card).toBeVisible({ timeout: 20_000 });
