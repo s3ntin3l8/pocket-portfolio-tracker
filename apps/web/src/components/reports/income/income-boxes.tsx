@@ -142,13 +142,13 @@ export function ByClassBox({ stats }: { stats: IncomeStats }) {
 }
 
 /** By currency: trailing-12-month income per payment currency, converted, neutral steps. Shown
- *  only when there is more than one currency. */
+ *  when the portfolio has more than one currency and at least one TTM row. */
 export function ByCurrencyBox({ stats }: { stats: IncomeStats }) {
   const t = useTranslations("Income");
   const locale = useLocale();
   const rows = stats.byCurrencyTtm ?? [];
   const ttm = Number(stats.ttm);
-  if (rows.length <= 1) return null;
+  if (stats.byCurrency.length <= 1 || rows.length === 0) return null;
   return (
     <BentoBox title={t("currencyTitle")} tone="side" wrapTitle>
       <StackedShares

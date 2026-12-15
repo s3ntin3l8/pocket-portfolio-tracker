@@ -287,20 +287,35 @@ describe("IncomeReportView", () => {
     expect(within(side).getByText("Trailing 12 months, in EUR")).toBeInTheDocument();
   });
 
-  it("hides cash interest without any, and by currency with only one TTM currency", () => {
+  it("hides cash interest without any, and by currency with only one lifetime currency", () => {
     wrap(
       <IncomeReportView
         stats={stats({
           interest: { ytd: "0", ttm: "0", lifetime: "0", currency: "EUR" },
+          byCurrency: [{ currency: "EUR", totalNative: "500", totalNormalized: "500" }],
           byCurrencyTtm: [{ currency: "EUR", totalNative: "190", totalNormalized: "190" }],
         })}
-
         depots={depots}
         olderYears={[]}
       />,
     );
     expect(screen.queryByRole("heading", { name: "Cash interest" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Income by currency" })).toBeNull();
+  });
+
+  it("keeps by currency visible when lifetime has multiple currencies but TTM has one", () => {
+    wrap(
+      <IncomeReportView
+        stats={stats({
+          byCurrencyTtm: [{ currency: "EUR", totalNative: "190", totalNormalized: "190" }],
+        })}
+        depots={depots}
+        olderYears={[]}
+      />,
+    );
+    const side = document.querySelector("[data-slot=settings-side]") as HTMLElement;
+    expect(within(side).getByRole("heading", { name: "Income by currency" })).toBeInTheDocument();
+    expect(within(side).getByText("100.0%")).toBeInTheDocument();
   });
 
   it("shows top contributors with unsigned shares", () => {
