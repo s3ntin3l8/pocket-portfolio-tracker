@@ -15,6 +15,10 @@ import {
   resolveReuse,
   forceFromQuery,
   batchIdFromQuery,
+  brokerForParserTag,
+  existingImportSummary,
+  portfolioIdFromQuery,
+  resolveTargetPortfolio,
   matchAccountNumber,
   soleOwnedPortfolioId,
   annotateLikelyDuplicates,
@@ -55,6 +59,16 @@ export async function handleScreenshotUpload(
     }
     throw err;
   }
+
+  // `portfolioId` as a query param, or a multipart field sent before the file.
+  const fieldValue = (part.fields?.portfolioId as { value?: unknown } | undefined)?.value;
+  const target = await resolveTargetPortfolio(
+    app,
+    id,
+    portfolioIdFromQuery(request.query) ?? fieldValue,
+  );
+  if (!target.ok) return reply.code(target.status).send({ error: target.error });
+  const requestedPortfolioId = target.portfolioId;
 
   const rawHash = shortHash(buf.toString("base64"));
 
@@ -126,6 +140,10 @@ export async function handleScreenshotUpload(
         isDraft && storedParsed && Array.isArray(storedParsed.errors) ? storedParsed.errors : [],
       alreadyExists: isDraft,
       alreadyConfirmed: !isDraft,
+      existingImport: existingImportSummary(existing),
+      parser: existing.parser,
+      detectedBroker: brokerForParserTag(existing.parser),
+      portfolioId: existing.portfolioId,
       matchedPortfolioId,
       suggestedPortfolioId: matchedPortfolioId ?? (await soleOwnedPortfolioId(app, id)),
     };
@@ -186,7 +204,8 @@ export async function handleScreenshotUpload(
   };
 
   const matchedPortfolioId = await matchAccountNumber(app, id, detectedAccountNumber);
-  const candidate = matchedPortfolioId ?? (await soleOwnedPortfolioId(app, id));
+  const storedPortfolioId = matchedPortfolioId ?? requestedPortfolioId;
+  const candidate = storedPortfolioId ?? (await soleOwnedPortfolioId(app, id));
   await annotateLikelyDuplicates(app, result.drafts, candidate, parserTag);
   const accountMismatch = candidate
     ? await accountMismatchVerdict(app, id, detectedAccountNumber, candidate)
@@ -197,7 +216,7 @@ export async function handleScreenshotUpload(
       .insert(screenshotImports)
       .values({
         userId: id,
-        portfolioId: matchedPortfolioId ?? null,
+        portfolioId: storedPortfolioId,
         parser: parserTag,
         parsedJson: result,
         confidence,
@@ -250,6 +269,9 @@ export async function handleScreenshotUpload(
     drafts: result.drafts,
     contracts: result.contracts,
     errors: result.errors,
+    parser: imp.parser,
+    detectedBroker: brokerForParserTag(imp.parser),
+    portfolioId: imp.portfolioId,
     matchedPortfolioId,
     suggestedPortfolioId: candidate,
     accountMismatch,
