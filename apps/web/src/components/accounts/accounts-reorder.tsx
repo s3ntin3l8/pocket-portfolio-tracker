@@ -62,6 +62,8 @@ export function useAccountsReorder(model: AccountsModel, active: boolean): Reord
   const [announcement, setAnnouncement] = useState("");
   const [error, setError] = useState<string | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
+  // The newest order moved to, per list: a failed save only rolls back while it is still this one.
+  const latest = useRef<Record<string, string[]>>({});
 
   const serverHolders = model.people.map((p) => p.holder.id);
   const serverDepots = (holderId: string) =>
@@ -100,10 +102,11 @@ export function useAccountsReorder(model: AccountsModel, active: boolean): Reord
   const commit = useCallback(
     (
       list: { kind: "holders" } | { kind: "depots"; holderId: string },
-      prev: string[],
       next: string[],
       moved: { name: string; to: number },
     ) => {
+      const key = list.kind === "holders" ? "holders" : list.holderId;
+      latest.current[key] = next;
       setError(null);
       setOverride((o) =>
         list.kind === "holders"
@@ -119,11 +122,16 @@ export function useAccountsReorder(model: AccountsModel, active: boolean): Reord
           else await api.reorderHolderPortfolios(list.holderId, next);
           router.refresh();
         } catch {
-          setOverride((o) =>
-            list.kind === "holders"
-              ? { ...o, holders: prev }
-              : { ...o, depots: { ...o.depots, [list.holderId]: prev } },
-          );
+          // A newer move replaced this one: it saves the whole order itself, so leave it be.
+          if (latest.current[key] !== next) return;
+          // Back to what the server lists (never to an unsaved in-between order).
+          delete latest.current[key];
+          setOverride((o) => {
+            if (list.kind === "holders") return { ...o, holders: null };
+            const depots = { ...o.depots };
+            delete depots[list.holderId];
+            return { ...o, depots };
+          });
           setAnnouncement("");
           setError(t("reorder.failed"));
         }
@@ -143,7 +151,7 @@ export function useAccountsReorder(model: AccountsModel, active: boolean): Reord
     const prev = holderIds;
     const from = prev.indexOf(holderId);
     if (from < 0 || to < 0 || to >= prev.length || from === to) return;
-    commit({ kind: "holders" }, prev, arrayMove(prev, from, to), {
+    commit({ kind: "holders" }, arrayMove(prev, from, to), {
       name: nameOfHolder(holderId),
       to,
     });
@@ -152,7 +160,7 @@ export function useAccountsReorder(model: AccountsModel, active: boolean): Reord
     const prev = depotIds(holderId);
     const from = prev.indexOf(depotId);
     if (from < 0 || to < 0 || to >= prev.length || from === to) return;
-    commit({ kind: "depots", holderId }, prev, arrayMove(prev, from, to), {
+    commit({ kind: "depots", holderId }, arrayMove(prev, from, to), {
       name: nameOfDepot(holderId, depotId),
       to,
     });
@@ -267,15 +275,12 @@ export function MoveControls({
   total,
   onMove,
   handle,
-  focusKey,
 }: {
   name: string;
   index: number;
   total: number;
   onMove: (to: number) => void;
   handle: HandleProps;
-  /** Identifies this row's buttons for focus restoration. */
-  focusKey: string;
 }) {
   const t = useTranslations("Accounts");
   const lastUsed = useRef<"up" | "down" | null>(null);
@@ -291,7 +296,7 @@ export function MoveControls({
     lastUsed.current = null;
   }, [index]);
   return (
-    <div className="flex shrink-0 items-center self-end" data-reorder-key={focusKey}>
+    <div className="flex shrink-0 items-center self-end">
       <button
         ref={upRef}
         type="button"

@@ -291,7 +291,13 @@ function PersonBlock({
     .map((id) => person.depots.find((d) => d.portfolio.id === id))
     .filter((d): d is DepotRow => d !== undefined);
   return (
-    <div className="grid gap-1 border-t border-line pt-3 first:border-t-0 first:pt-0">
+    <div
+      className={cn(
+        "grid gap-1",
+        // In reorder mode the row wrapper is the first child, so it carries the divider instead.
+        !reorder.active && "border-t border-line pt-3 first:border-t-0 first:pt-0",
+      )}
+    >
       <div className="grid gap-3 desk:grid-cols-[minmax(0,1fr)_auto_minmax(0,22rem)] desk:items-center">
         <div className="flex min-w-0 items-center gap-1">
           <Link
@@ -349,7 +355,6 @@ function PersonBlock({
                         total={orderedDepots.length}
                         onMove={(to) => reorder.moveDepot(h.id, row.portfolio.id, to)}
                         handle={handle}
-                        focusKey={`depot:${row.portfolio.id}`}
                       />
                     </>
                   )}
@@ -448,7 +453,11 @@ export function PeopleBox({
           <ReorderList ids={reorder.holderIds} onMove={reorder.moveHolder}>
             <div className="grid gap-4">
               {people.map((person, i) => (
-                <ReorderRow key={person.holder.id} id={person.holder.id}>
+                <ReorderRow
+                  key={person.holder.id}
+                  id={person.holder.id}
+                  className="border-t border-line pt-3 first:border-t-0 first:pt-0"
+                >
                   {(handle) => (
                     <PersonBlock
                       person={person}
@@ -463,7 +472,6 @@ export function PeopleBox({
                           total={people.length}
                           onMove={(to) => reorder.moveHolder(person.holder.id, to)}
                           handle={handle}
-                          focusKey={`holder:${person.holder.id}`}
                         />
                       }
                     />

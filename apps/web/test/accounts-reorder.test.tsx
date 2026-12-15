@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { AccountHolder, Portfolio } from "@portfolio/api-client";
@@ -224,5 +224,80 @@ describe("Accounts reorder mode", () => {
     dragEnd("b", "a");
     await waitFor(() => expect(apiMock.reorderAccountHolders).toHaveBeenCalledTimes(1));
     expect(apiMock.reorderAccountHolders).toHaveBeenCalledWith(["b", "a"]);
+  });
+  it("rolls back to the server's order once, not to an in-between one, when queued moves fail", async () => {
+    apiMock.reorderHolderPortfolios.mockRejectedValue(new Error("boom"));
+    view();
+    enter();
+    fireEvent.click(screen.getByRole("button", { name: "Move Depot 1 down" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move Depot 1 down" }));
+    expect(depotNames().slice(0, 3)).toEqual(["Depot 2", "Depot 3", "Depot 1"]);
+    await screen.findByRole("alert");
+    await waitFor(() => expect(apiMock.reorderHolderPortfolios).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(depotNames()).toEqual(["Depot 1", "Depot 2", "Depot 3", "Depot 4"]));
+  });
+
+  it("keeps the newest order when only an earlier queued move fails", async () => {
+    apiMock.reorderHolderPortfolios.mockRejectedValueOnce(new Error("boom"));
+    view();
+    enter();
+    fireEvent.click(screen.getByRole("button", { name: "Move Depot 1 down" }));
+    fireEvent.click(screen.getByRole("button", { name: "Move Depot 1 down" }));
+    await waitFor(() => expect(apiMock.reorderHolderPortfolios).toHaveBeenCalledTimes(2));
+    expect(apiMock.reorderHolderPortfolios).toHaveBeenLastCalledWith("a", ["2", "3", "1"]);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(depotNames().slice(0, 3)).toEqual(["Depot 2", "Depot 3", "Depot 1"]);
+  });
+
+  describe("pointer drag by the handle", () => {
+    const rect = Element.prototype.getBoundingClientRect;
+    beforeEach(() => {
+      // jsdom has no layout: each depot row is a 100px band, row n at y = (n - 1) * 100.
+      Element.prototype.getBoundingClientRect = function (this: Element) {
+        const n = this.tagName === "LI" ? /Depot (\d)/.exec(this.textContent ?? "")?.[1] : null;
+        const top = n ? (Number(n) - 1) * 100 : 0;
+        const height = n ? 100 : 0;
+        return {
+          x: 0,
+          y: top,
+          top,
+          left: 0,
+          width: n ? 500 : 0,
+          height,
+          right: n ? 500 : 0,
+          bottom: top + height,
+          toJSON: () => ({}),
+        } as DOMRect;
+      };
+    });
+    afterEach(() => {
+      Element.prototype.getBoundingClientRect = rect;
+    });
+    const pointer = { pointerId: 1, pointerType: "touch", isPrimary: true, button: 0 };
+    const drag = (to: number) => {
+      const handle = screen.getByRole("button", { name: "Drag to reorder Depot 3" });
+      fireEvent.pointerDown(handle, { ...pointer, clientX: 10, clientY: 250 });
+      fireEvent.pointerMove(document, { ...pointer, clientX: 10, clientY: 240 });
+      fireEvent.pointerMove(document, { ...pointer, clientX: 10, clientY: to });
+      fireEvent.pointerUp(document, { ...pointer, clientX: 10, clientY: to });
+    };
+
+    it("saves the new order once on drop", async () => {
+      view();
+      enter();
+      drag(50);
+      await waitFor(() => expect(apiMock.reorderHolderPortfolios).toHaveBeenCalledTimes(1));
+      expect(apiMock.reorderHolderPortfolios).toHaveBeenCalledWith("a", ["3", "1", "2"]);
+      expect(apiMock.reorderAccountHolders).not.toHaveBeenCalled();
+    });
+
+    it("changes nothing when released outside the list", async () => {
+      view();
+      enter();
+      drag(900);
+      await new Promise((r) => setTimeout(r, 20));
+      expect(apiMock.reorderHolderPortfolios).not.toHaveBeenCalled();
+      expect(depotNames()).toEqual(["Depot 1", "Depot 2", "Depot 3", "Depot 4"]);
+    });
   });
 });
