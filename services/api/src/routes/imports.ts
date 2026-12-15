@@ -14,6 +14,7 @@ import {
   getOriginalFilenamesForImports,
 } from "../storage/receipts.js";
 import { ownedPortfolio } from "./helpers.js";
+import { loadImportRows } from "../services/import-rows.js";
 import { reassignTransactions } from "../services/reassign.js";
 import { enqueueRecompute } from "../services/scheduler.js";
 import { registerConfirmImportRoute } from "./imports/confirm.js";
@@ -34,6 +35,8 @@ const importDetailCache = createStore<{
   portfolioId: string | null;
   parser: string | null;
   status: string | null;
+  hasDraft: boolean;
+  hasBooked: boolean;
   drafts: unknown[];
   contracts: unknown[];
   errors: { line: number; message: string }[];
@@ -439,11 +442,16 @@ export async function importsRoute(app: FastifyInstance) {
             contracts?: unknown[];
             errors?: { line: number; message: string }[];
           };
+          // A proposal written into the ledger leaves the record `confirmed`; only its rows say
+          // whether a draft still waits. Without rows, the record's own status decides.
+          const rows = (await loadImportRows(app.db, [imp.id])).get(imp.id);
           return {
             id: imp.id,
             portfolioId: imp.portfolioId,
             parser: imp.parser,
             status: imp.status,
+            hasDraft: rows ? rows.hasDraft : imp.status === "draft",
+            hasBooked: rows ? rows.hasBooked : imp.status === "confirmed",
             drafts: Array.isArray(parsed.drafts) ? parsed.drafts : [],
             contracts: Array.isArray(parsed.contracts) ? parsed.contracts : [],
             errors: Array.isArray(parsed.errors) ? parsed.errors : [],

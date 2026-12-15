@@ -33,6 +33,11 @@ export function setAssistantReturn(importId: string, returnTo: string): void {
   pending = { importId, returnTo };
 }
 
+/** The import the marker is waiting on, or null; reading it does not clear it. */
+export function peekAssistantReturnImportId(): string | null {
+  return pending?.importId ?? null;
+}
+
 /**
  * If `importId` was opened from the assistant, clears the marker and returns the
  * locale-less return path; otherwise leaves any other import's marker untouched and

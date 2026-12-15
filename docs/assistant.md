@@ -380,9 +380,20 @@ text first, then the cards:
 - header "Draft · N transactions" and where it stands: _not added yet_, _Added_, _Discarded_ or _No longer available_;
 - while it is a draft: one transaction drawn in full (type · symbol, name, the stated total, quantity × price + fees,
   date), or for several a compact list of three and "+N more"; the depot (code strip + name, or "Depot chosen in
-  review" when `portfolioId` is null) and the duplicate check; **Review draft** opens `reviewPath`, and **Edit by
-  hand** (one draft only, not yet in the ledger) opens the "+" overlay's By hand flow with `?add=manual&draft=<importId>`;
+  review" when `portfolioId` is null) and the duplicate check; **Review draft** opens `reviewPath`. For a
+  `materialized` draft (rows in the ledger) that is Activity, "Drafts only", for that depot, and the card sets the
+  return marker (`lib/assistant-return.ts`); with exactly one row the second button reads **Edit** and opens that
+  transaction's edit page (`/transactions/<transactionId>/edit`), never By hand, which would add it twice. Several
+  rows have no second button. A draft still only in the import keeps today's card: **Edit by hand** (one draft)
+  opens the "+" overlay's By hand flow with `?add=manual&draft=<importId>`;
 - once added, discarded or gone it has no buttons (an added one links to Activity).
+
+In Activity a draft row written from a proposal (`viaAssistant`) carries a neutral "Assistant" tag with the
+assistant's icon beside its Draft tag; booked, the tag is gone. Every Activity path that confirms, discards or deletes
+draft rows (single row, batch, detail sheet) announces each changed import (`announceImportChanged`) so open cards
+re-read their status. When the return marker is set for an import and an action leaves it with no draft row
+(`GET /imports/:id` reports `hasDraft: false`, read from the ledger rows, since the record itself is already `confirmed` once drafts are written), the marker is cleared and the assistant opens again, with the user
+still on Activity behind it; a partial confirm keeps the marker, and leaving Activity with drafts open drops it.
 
 An unconfirmed draft that is not in the ledger yet (no depot yet, or a duplicate that needs a decision) can also be
 found in the **Waiting for review** block at the top of Activity (marked with the "Assistant" pill and titled "Draft

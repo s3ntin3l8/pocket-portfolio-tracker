@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { AlertCircle, AlertTriangle } from "lucide-react";
+import { AlertCircle, AlertTriangle, Sparkles } from "lucide-react";
 import { DepotCode } from "@/components/depot-code";
 import { InfoTip } from "@/components/ui/tooltip";
 import { anomalyLabel, cn, type AnomalyTranslator } from "@/lib/utils";
@@ -56,6 +56,12 @@ export function TxFlags({
         </InfoTip>
       )}
       {tags && status === "draft" && <span className={ROW_TAG}>{tm("status.badgeDraft")}</span>}
+      {tags && status === "draft" && tx.viaAssistant && (
+        <span className={cn(ROW_TAG, "gap-1")}>
+          <Sparkles aria-hidden className="size-3" />
+          {tm("status.badgeAssistant")}
+        </span>
+      )}
       {markers && status === "draft" && tx.needsReview && (
         <InfoTip label={tm("status.needsReview")} focusable>
           <span className="inline-flex shrink-0 items-center" aria-label={tm("status.needsReview")}>

@@ -2309,6 +2309,7 @@
       "badgeArchived": "Archived",
       "badgeCashNeutral": "Cash-neutral",
       "badgeDraft": "Draft",
+      "badgeAssistant": "Assistant",
       "confirmDraft": "Confirm",
       "discardDraft": "Discard",
       "needsReview": "Low confidence — review before confirming"
@@ -3791,6 +3792,7 @@
       "itemDuplicateShort": "likely duplicate",
       "review": "Review draft",
       "editByHand": "Edit by hand",
+      "editDraft": "Edit",
       "seeActivity": "See it in Activity"
     },
     "depotQuestion": {

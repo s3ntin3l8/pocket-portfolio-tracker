@@ -44,6 +44,7 @@ import {
   DetailsCard,
 } from "./transaction-detail-sheet/cards";
 import { OverflowMenuContent } from "./transaction-detail-sheet/overflow-menu";
+import { useAfterDraftsChanged } from "@/lib/use-assistant-return-after-change";
 import { useTransactionActions } from "./transaction-detail-sheet/action-hooks";
 import { mergeTaxComponents } from "./transaction-detail-sheet/merge-tax-components";
 
@@ -104,6 +105,7 @@ export function TransactionDetailSheet({
   const locale = useLocale();
   const api = useApiClient();
   const router = useRouter();
+  const afterDraftsChanged = useAfterDraftsChanged();
   const [clientRate, setClientRate] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   // The "⋯" tooltip is suppressed while its dropdown is open so the two popups never stack. The
@@ -112,7 +114,7 @@ export function TransactionDetailSheet({
   const [menuTipOpen, setMenuTipOpen] = useState(false);
 
   const { dismissing, deleting, statusBusy, dismissAnomaly, onDelete, downloadReceipt, setStatus } =
-    useTransactionActions(api, router, tx);
+    useTransactionActions(api, router, tx, afterDraftsChanged);
 
   const resetConfirmDelete = () => setConfirmingDelete(false);
   const handleDelete = () => onDelete(onDeleted, onOpenChange, resetConfirmDelete);

@@ -159,6 +159,7 @@ const AI_IMPORT_SCENES = new Set([
   "assistant-draft-card-added",
   "assistant-draft-card-added-phone",
   "assistant-draft-card-long",
+  "activity-assistant-draft-phone",
   "activity-waiting-review",
 ]);
 // Scenes whose steps pick from a list inside the add overlay: Playwright scrolls the pick into view
@@ -247,6 +248,7 @@ const END_PREFIX = {
   "settings-portfolio-edit": "/en/settings/portfolios/",
   "assistant-draft-card-added": "/en/transactions",
   "assistant-draft-card-added-phone": "/en/transactions",
+  "activity-assistant-draft-phone": "/en/transactions",
 };
 
 // The same endpoints the app's own settings controls write, reached through the web app's proxy.

@@ -174,7 +174,7 @@ describe("assistant return", () => {
     fireEvent.click(screen.getByRole("button", { name: messages.Assistant.draftCard.review }));
     expect(consumeAssistantReturn("imp-new")).toBe("/holdings");
 
-    // A materialized draft navigates to Activity: any stale marker is cleared instead of set.
+    // A materialized draft is reviewed in Activity: it replaces any stale marker with its own.
     setAssistantReturn("imp-stale", "/en/holdings");
     rerender(
       <NextIntlClientProvider locale="en" messages={messages}>
@@ -190,7 +190,61 @@ describe("assistant return", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: messages.Assistant.draftCard.review }));
-    expect(consumeAssistantReturn("imp-mat")).toBeNull();
     expect(consumeAssistantReturn("imp-stale")).toBeNull();
+    expect(consumeAssistantReturn("imp-mat")).toBe("/holdings");
+  });
+
+  describe("materialized draft card", () => {
+    const item = (n: number) => ({
+      type: "buy" as const,
+      instrumentId: null,
+      name: `Apple ${n}`,
+      symbol: "AAPL",
+      isin: null,
+      quantity: "1",
+      price: "180",
+      fees: "0",
+      tax: null,
+      total: "180",
+      currency: "USD",
+      date: "2026-03-01",
+      likelyDuplicate: false,
+    });
+    const materialized = (count: number) => ({
+      importId: "imp-mat",
+      status: "draft" as const,
+      portfolioId: "p1",
+      draftCount: count,
+      likelyDuplicates: 0,
+      materialized: true,
+      ...(count === 1 ? { transactionId: "tx-1" } : {}),
+      reviewPath: "/transactions?scope=p:p1&status=draft",
+      items: Array.from({ length: count }, (_, i) => item(i)),
+    });
+    const renderCard = (count: number) =>
+      render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <DraftCard draft={materialized(count)} />
+        </NextIntlClientProvider>,
+      );
+    const dc = messages.Assistant.draftCard;
+
+    it("with one row offers Review draft and Edit, and no By hand", () => {
+      renderCard(1);
+      expect(screen.getByRole("button", { name: dc.review })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: dc.editByHand })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: dc.editDraft }));
+      expect(push).toHaveBeenCalledWith("/transactions/tx-1/edit");
+      expect(consumeAssistantReturn("imp-mat")).toBeNull();
+    });
+
+    it("with several rows offers only Review draft, which goes to Activity and sets the marker", () => {
+      renderCard(3);
+      expect(screen.queryByRole("button", { name: dc.editDraft })).toBeNull();
+      expect(screen.queryByRole("button", { name: dc.editByHand })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: dc.review }));
+      expect(push).toHaveBeenCalledWith("/transactions?scope=p:p1&status=draft");
+      expect(consumeAssistantReturn("imp-mat")).not.toBeNull();
+    });
   });
 });
