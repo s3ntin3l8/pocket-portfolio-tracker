@@ -24,6 +24,8 @@ export const accountHolders = pgTable(
     capitalGainsTaxRate: numeric("capital_gains_tax_rate"),
     churchTax: boolean("church_tax").default(false),
     taxResidence: text("tax_residence"),
+    /** Display order among the user's holders (0-based, ascending). Never enters a calculation. */
+    sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("account_holders_user_id_idx").on(t.userId)],

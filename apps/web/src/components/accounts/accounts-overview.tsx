@@ -26,6 +26,7 @@ import {
 } from "@/lib/accounts/model";
 import { cn, formatMoney, formatMoneyWhole, formatPercentPoints } from "@/lib/utils";
 import { FsaBar, FsaLine } from "./fsa-bar";
+import { MoveControls, ReorderList, ReorderRow, type ReorderApi } from "./accounts-reorder";
 import { Monogram } from "./accounts-header";
 import { formatSyncDate, holderTypeKey } from "./format";
 
@@ -265,11 +266,16 @@ function PersonBlock({
   currency,
   origin,
   openSheet,
+  reorder,
+  holderControls,
 }: {
   person: PersonGroup;
   currency: string | null;
   origin: Origin;
   openSheet: OpenSheet;
+  reorder: ReorderApi;
+  /** Reorder mode: this holder's own Move up / Move down (and drag handle). */
+  holderControls?: React.ReactNode;
 }) {
   const t = useTranslations("Accounts");
   const tf = useTranslations("PortfolioForm");
@@ -280,20 +286,27 @@ function PersonBlock({
     h.type === "child" && h.birthYear != null
       ? t("personMetaChild", { type, year: h.birthYear, count: person.depots.length })
       : t("personMeta", { type, count: person.depots.length });
+  const depotIds = reorder.depotIds(h.id);
+  const orderedDepots = depotIds
+    .map((id) => person.depots.find((d) => d.portfolio.id === id))
+    .filter((d): d is DepotRow => d !== undefined);
   return (
     <div className="grid gap-1 border-t border-line pt-3 first:border-t-0 first:pt-0">
       <div className="grid gap-3 desk:grid-cols-[minmax(0,1fr)_auto_minmax(0,22rem)] desk:items-center">
-        <Link
-          href={withOrigin(`/accounts/holder/${h.id}`, origin)}
-          className="flex min-h-hit min-w-0 items-center gap-3 rounded-tile outline-offset-2 hover:bg-row-hover focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          <Monogram name={h.name} />
-          <span className="grid min-w-0">
-            <span className="truncate text-body font-medium">{h.name}</span>
-            <span className="truncate text-body-sm text-muted-foreground">{meta}</span>
-          </span>
-          <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-        </Link>
+        <div className="flex min-w-0 items-center gap-1">
+          <Link
+            href={withOrigin(`/accounts/holder/${h.id}`, origin)}
+            className="flex min-h-hit min-w-0 flex-1 items-center gap-3 rounded-tile outline-offset-2 hover:bg-row-hover focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <Monogram name={h.name} />
+            <span className="grid min-w-0">
+              <span className="truncate text-body font-medium">{h.name}</span>
+              <span className="truncate text-body-sm text-muted-foreground">{meta}</span>
+            </span>
+            <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+          </Link>
+          {holderControls}
+        </div>
         <div className="desk:text-right">
           <p className="tabular text-display font-light">
             {person.total === null || !currency
@@ -315,11 +328,42 @@ function PersonBlock({
         )}
       </div>
       {person.depots.length > 0 ? (
-        <ul className="grid">
-          {person.depots.map((row) => (
-            <DepotRowLink key={row.portfolio.id} row={row} currency={currency} origin={origin} />
-          ))}
-        </ul>
+        reorder.active ? (
+          <ReorderList ids={depotIds} onMove={(id, to) => reorder.moveDepot(h.id, id, to)}>
+            <ul className="grid">
+              {orderedDepots.map((row, i) => (
+                <ReorderRow
+                  key={row.portfolio.id}
+                  id={row.portfolio.id}
+                  as="li"
+                  className="flex flex-col border-t border-line first:border-t-0 tab:flex-row tab:items-center tab:gap-1"
+                >
+                  {(handle) => (
+                    <>
+                      <ul className="min-w-0 tab:flex-1">
+                        <DepotRowLink row={row} currency={currency} origin={origin} />
+                      </ul>
+                      <MoveControls
+                        name={row.portfolio.name}
+                        index={i}
+                        total={orderedDepots.length}
+                        onMove={(to) => reorder.moveDepot(h.id, row.portfolio.id, to)}
+                        handle={handle}
+                        focusKey={`depot:${row.portfolio.id}`}
+                      />
+                    </>
+                  )}
+                </ReorderRow>
+              ))}
+            </ul>
+          </ReorderList>
+        ) : (
+          <ul className="grid">
+            {orderedDepots.map((row) => (
+              <DepotRowLink key={row.portfolio.id} row={row} currency={currency} origin={origin} />
+            ))}
+          </ul>
+        )
       ) : (
         <p className="py-2 text-body-sm text-muted-foreground">{t("noDepots")}</p>
       )}
@@ -379,13 +423,18 @@ export function PeopleBox({
   currency,
   origin,
   openSheet,
+  reorder,
 }: {
   model: AccountsModel;
   currency: string | null;
   origin: Origin;
   openSheet: OpenSheet;
+  reorder: ReorderApi;
 }) {
   const t = useTranslations("Accounts");
+  const people = reorder.holderIds
+    .map((id) => model.people.find((p) => p.holder.id === id))
+    .filter((p): p is PersonGroup => p !== undefined);
   return (
     <section
       aria-labelledby="accounts-people"
@@ -395,15 +444,46 @@ export function PeopleBox({
         {t("peopleTitle")}
       </h2>
       <div className="grid gap-4">
-        {model.people.map((person) => (
-          <PersonBlock
-            key={person.holder.id}
-            person={person}
-            currency={currency}
-            origin={origin}
-            openSheet={openSheet}
-          />
-        ))}
+        {reorder.active ? (
+          <ReorderList ids={reorder.holderIds} onMove={reorder.moveHolder}>
+            <div className="grid gap-4">
+              {people.map((person, i) => (
+                <ReorderRow key={person.holder.id} id={person.holder.id}>
+                  {(handle) => (
+                    <PersonBlock
+                      person={person}
+                      currency={currency}
+                      origin={origin}
+                      openSheet={openSheet}
+                      reorder={reorder}
+                      holderControls={
+                        <MoveControls
+                          name={person.holder.name}
+                          index={i}
+                          total={people.length}
+                          onMove={(to) => reorder.moveHolder(person.holder.id, to)}
+                          handle={handle}
+                          focusKey={`holder:${person.holder.id}`}
+                        />
+                      }
+                    />
+                  )}
+                </ReorderRow>
+              ))}
+            </div>
+          </ReorderList>
+        ) : (
+          people.map((person) => (
+            <PersonBlock
+              key={person.holder.id}
+              person={person}
+              currency={currency}
+              origin={origin}
+              openSheet={openSheet}
+              reorder={reorder}
+            />
+          ))
+        )}
         {model.unassigned.length > 0 && (
           <NoOwnerBlock
             rows={model.unassigned}

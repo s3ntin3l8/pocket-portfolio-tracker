@@ -525,29 +525,31 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
 
   const [self, child] = await db
     .insert(accountHolders)
-    .values([
-      {
-        userId: user.id,
-        // Deliberately generic/fictional — this name renders directly in captured
-        // screenshots (e.g. the Tax screen's "{holder} — {year}" header), which land
-        // in the README and the PWA manifest. Never a real name (CLAUDE.md: "No
-        // personal/account-holder names… in public artifacts").
-        name: "Sample Investor",
-        type: "self",
-        birthYear: now.getUTCFullYear() - 34,
-        // German tax profile: FSA cap + effective KapSt+Soli rate — powers /tax.
-        taxAllowanceAnnual: "1000",
-        capitalGainsTaxRate: "0.26375",
-        churchTax: false,
-        taxResidence: "DE",
-      },
-      {
-        userId: user.id,
-        name: "Sample Child",
-        type: "child",
-        birthYear: now.getUTCFullYear() - 9,
-      },
-    ])
+    .values(
+      [
+        {
+          userId: user.id,
+          // Deliberately generic/fictional — this name renders directly in captured
+          // screenshots (e.g. the Tax screen's "{holder} — {year}" header), which land
+          // in the README and the PWA manifest. Never a real name (CLAUDE.md: "No
+          // personal/account-holder names… in public artifacts").
+          name: "Sample Investor",
+          type: "self",
+          birthYear: now.getUTCFullYear() - 34,
+          // German tax profile: FSA cap + effective KapSt+Soli rate — powers /tax.
+          taxAllowanceAnnual: "1000",
+          capitalGainsTaxRate: "0.26375",
+          churchTax: false,
+          taxResidence: "DE",
+        },
+        {
+          userId: user.id,
+          name: "Sample Child",
+          type: "child",
+          birthYear: now.getUTCFullYear() - 9,
+        },
+      ].map((holder, sortOrder) => ({ ...holder, sortOrder })),
+    )
     .returning();
   // Stable ids (see demoId): re-keyed before anything references them.
   for (const holder of [self, child]) {
@@ -568,77 +570,84 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
     kidPortfolio,
   ] = await db
     .insert(portfolios)
-    .values([
-      {
-        userId: user.id,
-        name: "Stockbit — IDX Equities",
-        baseCurrency: "IDR",
-        accountHolderId: self.id,
-        brokerage: "Stockbit",
-        country: "ID",
-        cashCounted: false,
-      },
-      {
-        userId: user.id,
-        name: "Trade Republic",
-        baseCurrency: "EUR",
-        accountHolderId: self.id,
-        brokerage: "Trade Republic",
-        country: "DE",
-        cashCounted: false,
-        // Per-depot FSA allocation, within the holder's €1,000 cap above.
-        taxAllowanceAnnual: "1000",
-      },
-      {
-        userId: user.id,
-        name: "Pegadaian Gold",
-        baseCurrency: "IDR",
-        accountHolderId: self.id,
-        brokerage: "Pegadaian",
-        country: "ID",
-        cashCounted: false,
-      },
-      {
-        userId: user.id,
-        name: "Bibit Reksa Dana",
-        baseCurrency: "IDR",
-        accountHolderId: child.id,
-        brokerage: "Bibit",
-        country: "ID",
-        cashCounted: false,
-      },
-      {
-        userId: user.id,
-        name: "DKB Tagesgeld",
-        baseCurrency: "EUR",
-        accountHolderId: self.id,
-        brokerage: "DKB",
-        country: "DE",
-        // Cash-inside boundary: a savings account, not a mixed checking account.
-        cashCounted: true,
-      },
-      // The holdings map's busy depot: many US equities, so the map has a group of small cells.
-      {
-        userId: user.id,
-        name: "Interactive Brokers",
-        baseCurrency: "EUR",
-        accountHolderId: self.id,
-        brokerage: "Interactive Brokers",
-        country: "DE",
-        cashCounted: false,
-      },
-      // The child's second depot (Germany), so grouping by person and the depot code have an
-      // owner with depots in two countries, and the map has a small group in its own row.
-      {
-        userId: user.id,
-        name: "Trade Republic Kinderdepot",
-        baseCurrency: "EUR",
-        accountHolderId: child.id,
-        brokerage: "Trade Republic",
-        country: "DE",
-        cashCounted: false,
-      },
-    ])
+    .values(
+      [
+        {
+          userId: user.id,
+          name: "Stockbit — IDX Equities",
+          baseCurrency: "IDR",
+          accountHolderId: self.id,
+          brokerage: "Stockbit",
+          country: "ID",
+          cashCounted: false,
+        },
+        {
+          userId: user.id,
+          name: "Trade Republic",
+          baseCurrency: "EUR",
+          accountHolderId: self.id,
+          brokerage: "Trade Republic",
+          country: "DE",
+          cashCounted: false,
+          // Per-depot FSA allocation, within the holder's €1,000 cap above.
+          taxAllowanceAnnual: "1000",
+        },
+        {
+          userId: user.id,
+          name: "Pegadaian Gold",
+          baseCurrency: "IDR",
+          accountHolderId: self.id,
+          brokerage: "Pegadaian",
+          country: "ID",
+          cashCounted: false,
+        },
+        {
+          userId: user.id,
+          name: "Bibit Reksa Dana",
+          baseCurrency: "IDR",
+          accountHolderId: child.id,
+          brokerage: "Bibit",
+          country: "ID",
+          cashCounted: false,
+        },
+        {
+          userId: user.id,
+          name: "DKB Tagesgeld",
+          baseCurrency: "EUR",
+          accountHolderId: self.id,
+          brokerage: "DKB",
+          country: "DE",
+          // Cash-inside boundary: a savings account, not a mixed checking account.
+          cashCounted: true,
+        },
+        // The holdings map's busy depot: many US equities, so the map has a group of small cells.
+        {
+          userId: user.id,
+          name: "Interactive Brokers",
+          baseCurrency: "EUR",
+          accountHolderId: self.id,
+          brokerage: "Interactive Brokers",
+          country: "DE",
+          cashCounted: false,
+        },
+        // The child's second depot (Germany), so grouping by person and the depot code have an
+        // owner with depots in two countries, and the map has a small group in its own row.
+        {
+          userId: user.id,
+          name: "Trade Republic Kinderdepot",
+          baseCurrency: "EUR",
+          accountHolderId: child.id,
+          brokerage: "Trade Republic",
+          country: "DE",
+          cashCounted: false,
+        },
+      ].map((portfolio, i, all) => ({
+        ...portfolio,
+        // Position within the holder's depots (creation order in this list).
+        sortOrder: all.slice(0, i).filter((o) => o.accountHolderId === portfolio.accountHolderId)
+          .length,
+      })),
+    )
     .returning();
   // Stable ids (see demoId): re-keyed before anything references them.
   for (const p of [

@@ -710,6 +710,15 @@
       "tags": ["check", "audit"]
     },
     {
+      "name": "accounts-reorder",
+      "path": "/en/accounts",
+      "tags": ["check", "audit"],
+      "steps": [
+        { "click": "role=button[name=\"Reorder\"]" },
+        { "waitFor": "role=button[name=\"Done\"]" }
+      ]
+    },
+    {
       "name": "accounts-from-settings",
       "path": "/en/accounts?from=settings",
       "tags": ["check", "audit"]

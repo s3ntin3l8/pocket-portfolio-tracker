@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Plus, Users } from "lucide-react";
+import { ArrowUpDown, Check, Plus, Users } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import type { AccountHolder } from "@portfolio/api-client";
 import { SettingsColumns, SettingsFrame } from "@/components/settings-frame/settings-frame";
@@ -15,6 +15,7 @@ import { formatNetWorth } from "@/lib/utils";
 import { syncUrlParams } from "@/lib/url-state";
 import { AccountsHeader } from "./accounts-header";
 import { AttentionStrip, HouseholdBox, PeopleBox, type OpenSheet } from "./accounts-overview";
+import { useAccountsReorder } from "./accounts-reorder";
 import { AddDepotDialog, AddPersonDialog, AssignOwnerDialog } from "./accounts-dialogs";
 
 type SheetKey = "sheet" | "person" | "depot";
@@ -80,6 +81,9 @@ export function AccountsPageView({
     writeSheet({});
   }, []);
 
+  const [reordering, setReordering] = useState(false);
+  const reorder = useAccountsReorder(model, reordering);
+
   const depotCount =
     model.people.reduce((n, p) => n + p.depots.length, 0) + model.unassigned.length;
   const assignDepot =
@@ -104,6 +108,16 @@ export function AccountsPageView({
           figureCaption={t("householdTotal")}
           actions={
             <>
+              {(model.people.length > 1 || model.people.some((p) => p.depots.length > 1)) && (
+                <Button
+                  variant="outline"
+                  aria-pressed={reordering}
+                  onClick={() => setReordering((on) => !on)}
+                >
+                  {reordering ? <Check aria-hidden /> : <ArrowUpDown aria-hidden />}
+                  {reordering ? t("reorder.done") : t("reorder.start")}
+                </Button>
+              )}
               <Button variant="outline" onClick={() => openSheet("add-person")}>
                 <Plus aria-hidden />
                 {t("addPerson")}
@@ -122,6 +136,15 @@ export function AccountsPageView({
         trSync={syncing?.tr ? { initialSyncing: true } : undefined}
         ibkrSync={syncing?.ibkr ? { initialSyncing: true } : undefined}
       />
+      {/* The position after a move, read out politely; a failed save is read at once. */}
+      <p className="sr-only" role="status" aria-live="polite">
+        {reorder.announcement}
+      </p>
+      {reorder.error && (
+        <p role="alert" className="text-body-sm font-medium">
+          {reorder.error}
+        </p>
+      )}
       <AttentionStrip items={model.attention} origin={origin} openSheet={openSheet} />
       {holders.length === 0 && depotCount === 0 ? (
         <EmptyState
@@ -139,7 +162,13 @@ export function AccountsPageView({
       ) : (
         <SettingsColumns
           main={
-            <PeopleBox model={model} currency={currency} origin={origin} openSheet={openSheet} />
+            <PeopleBox
+              model={model}
+              currency={currency}
+              origin={origin}
+              openSheet={openSheet}
+              reorder={reorder}
+            />
           }
           side={<HouseholdBox model={model} currency={currency} />}
         />

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { accountHolders, portfolios, transactions, type txSourceEnum } from "@portfolio/db";
 import { portfolioInputSchema, portfolioPatchSchema } from "@portfolio/schema";
 import { flattenPortfolio } from "../lib/portfolio.js";
@@ -19,6 +19,20 @@ export async function portfoliosRoute(app: FastifyInstance) {
       .where(and(eq(accountHolders.id, holderId), eq(accountHolders.userId, userId)))
       .limit(1);
     return Boolean(h);
+  }
+
+  // A new depot, or one that changes holder, goes last in its holder's list (max + 1).
+  async function nextSortOrder(userId: string, holderId: string | null | undefined) {
+    const [row] = await app.db
+      .select({ next: sql<number>`coalesce(max(${portfolios.sortOrder}) + 1, 0)::int` })
+      .from(portfolios)
+      .where(
+        and(
+          eq(portfolios.userId, userId),
+          holderId ? eq(portfolios.accountHolderId, holderId) : isNull(portfolios.accountHolderId),
+        ),
+      );
+    return row?.next ?? 0;
   }
 
   // List the authenticated user's portfolios, with holder-derived fields flattened in.
@@ -63,7 +77,8 @@ export async function portfoliosRoute(app: FastifyInstance) {
       .from(portfolios)
       .leftJoin(accountHolders, eq(portfolios.accountHolderId, accountHolders.id))
       .leftJoin(txCounts, eq(portfolios.id, txCounts.portfolioId))
-      .where(eq(portfolios.userId, id));
+      .where(eq(portfolios.userId, id))
+      .orderBy(asc(portfolios.sortOrder), asc(portfolios.createdAt), asc(portfolios.id));
     request.timingName = "GET /portfolios";
     request.timingMeta = { portfolioCount: rows.length };
     return rows.map((r) => ({
@@ -91,6 +106,7 @@ export async function portfoliosRoute(app: FastifyInstance) {
       .insert(portfolios)
       .values({
         userId: id,
+        sortOrder: await nextSortOrder(id, input.accountHolderId),
         name: input.name,
         baseCurrency: input.baseCurrency,
         accountHolderId: input.accountHolderId ?? null,
@@ -131,9 +147,21 @@ export async function portfoliosRoute(app: FastifyInstance) {
       if (!(await holderOwnedOrNull(id, input.accountHolderId))) {
         return reply.code(404).send({ error: "account_holder_not_found" });
       }
+      let sortOrder: number | undefined;
+      if (input.accountHolderId !== undefined) {
+        const [current] = await app.db
+          .select({ holderId: portfolios.accountHolderId })
+          .from(portfolios)
+          .where(and(eq(portfolios.id, portfolioId), eq(portfolios.userId, id)))
+          .limit(1);
+        // Changing holder appends to the new holder's list; the same holder keeps its place.
+        if (current && current.holderId !== input.accountHolderId) {
+          sortOrder = await nextSortOrder(id, input.accountHolderId);
+        }
+      }
       const [updated] = await app.db
         .update(portfolios)
-        .set(input)
+        .set(sortOrder === undefined ? input : { ...input, sortOrder })
         .where(and(eq(portfolios.id, portfolioId), eq(portfolios.userId, id)))
         .returning();
       if (!updated) {

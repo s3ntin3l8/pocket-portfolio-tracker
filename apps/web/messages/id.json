@@ -3429,10 +3429,10 @@
     "rateLimitedTitle": "Terlalu banyak permintaan",
     "rateLimitedBody": "Server meminta kami melambat. Anda dapat mencoba lagi dalam {seconds} detik.",
     "rateLimitedBodyNoTime": "Server meminta kami melambat. Tunggu sebentar, lalu coba lagi.",
-    "healthProbe": "health: {path} \u2192 HTTP {status}",
-    "healthProbeService": "health: {path} \u2192 HTTP {status}, service={service}",
-    "healthProbeForeign": "health: {path} \u2192 HTTP {status}, service={service} (diharapkan {expected})",
-    "healthProbeNoResponse": "health: {path} \u2192 tidak ada respons"
+    "healthProbe": "health: {path} → HTTP {status}",
+    "healthProbeService": "health: {path} → HTTP {status}, service={service}",
+    "healthProbeForeign": "health: {path} → HTTP {status}, service={service} (diharapkan {expected})",
+    "healthProbeNoResponse": "health: {path} → tidak ada respons"
   },
   "FxMissing": {
     "title": "Kurs tidak tersedia.",
@@ -4115,7 +4115,16 @@
     "deletePerson": "Hapus {name}",
     "deletePersonLine": "{count, plural, =0 {{name} tidak punya depot.} other {# depot milik {name} beserta transaksinya tetap ada. Depot tersebut tidak punya pemilik sampai Anda menetapkannya; Akun mencantumkannya di Perlu perhatian.}}",
     "deletePersonConfirm": "Depot dan transaksinya tetap ada, tanpa pemilik, sampai Anda menetapkannya.",
-    "personDeleted": "Orang dihapus"
+    "personDeleted": "Orang dihapus",
+    "reorder": {
+      "start": "Urutkan",
+      "done": "Selesai",
+      "moveUp": "Pindahkan {name} ke atas",
+      "moveDown": "Pindahkan {name} ke bawah",
+      "drag": "Seret untuk mengurutkan {name}",
+      "moved": "{name} dipindah ke posisi {position} dari {total}",
+      "failed": "Urutan baru tidak dapat disimpan. Urutan dikembalikan."
+    }
   },
   "AdminView": {
     "subtitle": "Konfigurasi dan kesehatan server. Hanya terlihat oleh admin.",

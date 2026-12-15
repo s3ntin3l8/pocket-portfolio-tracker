@@ -393,6 +393,8 @@ export interface AccountHolder {
   churchTax: boolean | null;
   /** ISO-3166-1 alpha-2 tax residence (e.g. "DE"). Null = not configured. */
   taxResidence: string | null;
+  /** Display position among the user's holders (0-based). Display only. */
+  sortOrder: number;
   createdAt: string;
 }
 
@@ -1069,6 +1071,8 @@ export interface Portfolio {
   baseCurrency: string;
   /** The person this portfolio belongs to, or null when unassigned. */
   accountHolderId: string | null;
+  /** Display position among the holder's depots (0-based). Display only. */
+  sortOrder: number;
   /** "standard" | "child". Derived: "child" iff the linked holder is type "child". */
   portfolioType: "standard" | "child";
   /** Beneficiary birth year, derived from the linked holder, or null. */
@@ -3661,6 +3665,12 @@ export function createApiClient(config: ApiClientConfig) {
       request<AccountHolder>("PATCH", `/account-holders/${holderId}`, input),
     deleteAccountHolder: (holderId: string) =>
       request<void>("DELETE", `/account-holders/${holderId}`),
+    /** Sets the display order of the caller's holders from the position in `ids` (all of them). */
+    reorderAccountHolders: (ids: string[]) =>
+      request<void>("PUT", "/account-holders/order", { ids }),
+    /** Sets the display order of one holder's depots from the position in `ids` (all of them). */
+    reorderHolderPortfolios: (holderId: string, ids: string[]) =>
+      request<void>("PUT", `/account-holders/${holderId}/portfolios/order`, { ids }),
 
     getLossCarryforward: (holderId: string, taxYear: number) =>
       request<LossCarryforwardResponse>(

@@ -28,3 +28,9 @@ export const accountHolderPatchSchema = z
   })
   .partial();
 export type AccountHolderPatch = z.infer<typeof accountHolderPatchSchema>;
+
+/** A full ordering of a list the caller owns (account holders, or one holder's depots). */
+export const orderInputSchema = z.object({
+  ids: z.array(z.string().uuid()).max(500),
+});
+export type OrderInput = z.infer<typeof orderInputSchema>;

@@ -65,6 +65,7 @@ const holder = (id: string, over: Partial<AccountHolder> = {}): AccountHolder =>
   capitalGainsTaxRate: null,
   churchTax: false,
   taxResidence: "DE",
+  sortOrder: 0,
   createdAt: "2026-01-01T00:00:00Z",
   ...over,
 });
@@ -75,6 +76,7 @@ const pf = (id: string, over: Partial<Portfolio> = {}): Portfolio => ({
   name: `Depot ${id}`,
   baseCurrency: "EUR",
   accountHolderId: null,
+  sortOrder: 0,
   portfolioType: "standard",
   birthYear: null,
   brokerage: null,

@@ -40,6 +40,7 @@ const createAccountHolder = vi.fn(
     capitalGainsTaxRate: null,
     churchTax: null,
     taxResidence: null,
+    sortOrder: 0,
     createdAt: "2026-01-01T00:00:00.000Z",
   }),
 );
@@ -200,6 +201,7 @@ describe("PortfolioFormDialog", () => {
         capitalGainsTaxRate: null,
         churchTax: null,
         taxResidence: null,
+        sortOrder: 0,
         createdAt: "x",
       },
     ]);
@@ -578,6 +580,7 @@ describe("PortfolioFormDialog", () => {
         capitalGainsTaxRate: null,
         churchTax: null,
         taxResidence: null,
+        sortOrder: 0,
         createdAt: "2026-01-01T00:00:00.000Z",
       },
     ]);
@@ -626,6 +629,7 @@ describe("PortfolioFormDialog", () => {
         capitalGainsTaxRate: null,
         churchTax: null,
         taxResidence: null,
+        sortOrder: 0,
         createdAt: "2026-01-01T00:00:00.000Z",
       },
     ]);

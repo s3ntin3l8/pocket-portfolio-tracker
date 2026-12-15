@@ -1,4 +1,13 @@
-import { pgTable, uuid, text, numeric, boolean, timestamp, index } from "drizzle-orm/pg-core";
+import {
+  pgTable,
+  uuid,
+  text,
+  integer,
+  numeric,
+  boolean,
+  timestamp,
+  index,
+} from "drizzle-orm/pg-core";
 import { users } from "./users.js";
 import { accountHolders } from "./account-holders.js";
 
@@ -27,6 +36,8 @@ export const portfolios = pgTable(
     /** Where crypto in this portfolio is sold: `domestic` (PAKD/PPMSE) or `foreign`.
      *  Null follows `country`: ID is domestic, anything else is not estimated. */
     cryptoTaxVenue: text("crypto_tax_venue"),
+    /** Display order among the depots of one holder (0-based, ascending). Never enters a calculation. */
+    sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("portfolios_user_id_idx").on(t.userId)],

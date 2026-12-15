@@ -37,6 +37,7 @@ const holder = (id: string, over: Partial<AccountHolder> = {}): AccountHolder =>
   capitalGainsTaxRate: null,
   churchTax: null,
   taxResidence: null,
+  sortOrder: 0,
   createdAt: "2026-01-01T00:00:00Z",
   ...over,
 });
@@ -47,6 +48,7 @@ const pf = (id: string, over: Partial<Portfolio> = {}): Portfolio => ({
   name: id,
   baseCurrency: "EUR",
   accountHolderId: null,
+  sortOrder: 0,
   portfolioType: "standard",
   birthYear: null,
   brokerage: null,
@@ -202,11 +204,14 @@ describe("buildAccountsModel", () => {
     ibkr: ibkr(),
   });
 
-  it("groups depots under their person, largest first, self before child", () => {
-    expect(model.people.map((p) => p.holder.id)).toEqual(["me", "kid"]);
-    expect(model.people[0]!.depots.map((d) => d.portfolio.id)).toEqual(["b", "c", "a"]);
-    expect(model.people[0]!.total).toBe("600");
-    expect(model.people[0]!.share).toBeCloseTo(600 / 900);
+  const me = model.people.find((p) => p.holder.id === "me")!;
+  const kid = model.people.find((p) => p.holder.id === "kid")!;
+
+  it("keeps the order the API lists people and depots in (no re-sorting by value or type)", () => {
+    expect(model.people.map((p) => p.holder.id)).toEqual(["kid", "me"]);
+    expect(me.depots.map((d) => d.portfolio.id)).toEqual(["a", "b", "c"]);
+    expect(me.total).toBe("600");
+    expect(me.share).toBeCloseTo(600 / 900);
   });
 
   it("lists depots without a person apart, valued as unknown", () => {
@@ -215,9 +220,9 @@ describe("buildAccountsModel", () => {
   });
 
   it("allocates the FSA over German depots only", () => {
-    expect(model.people[0]!.fsa).toMatchObject({ allocated: "1100", over: "100" });
-    expect(model.people[0]!.fsa!.depots.map((d) => d.portfolioId)).toEqual(["b", "a"]);
-    expect(model.people[1]!.fsa).toMatchObject({ allocated: "1000", overAllocated: false });
+    expect(me.fsa).toMatchObject({ allocated: "1100", over: "100" });
+    expect(me.fsa!.depots.map((d) => d.portfolioId)).toEqual(["a", "b"]);
+    expect(kid.fsa).toMatchObject({ allocated: "1000", overAllocated: false });
   });
 
   it("collects what needs attention: an expired login, an over-allocation, no owner", () => {

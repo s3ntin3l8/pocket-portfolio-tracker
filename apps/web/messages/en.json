@@ -3429,10 +3429,10 @@
     "rateLimitedTitle": "Too many requests",
     "rateLimitedBody": "The server asked us to slow down. You can retry in {seconds} seconds.",
     "rateLimitedBodyNoTime": "The server asked us to slow down. Wait a moment, then retry.",
-    "healthProbe": "health: {path} \u2192 HTTP {status}",
-    "healthProbeService": "health: {path} \u2192 HTTP {status}, service={service}",
-    "healthProbeForeign": "health: {path} \u2192 HTTP {status}, service={service} (expected {expected})",
-    "healthProbeNoResponse": "health: {path} \u2192 no response"
+    "healthProbe": "health: {path} → HTTP {status}",
+    "healthProbeService": "health: {path} → HTTP {status}, service={service}",
+    "healthProbeForeign": "health: {path} → HTTP {status}, service={service} (expected {expected})",
+    "healthProbeNoResponse": "health: {path} → no response"
   },
   "FxMissing": {
     "title": "Exchange rate missing.",
@@ -4115,7 +4115,16 @@
     "deletePerson": "Delete {name}",
     "deletePersonLine": "{count, plural, =0 {{name} has no depots.} one {{name}'s depot and its transactions stay. It will have no owner until you assign one; Accounts lists it under Needs attention.} other {{name}'s # depots and their transactions stay. They will have no owner until you assign one; Accounts lists them under Needs attention.}}",
     "deletePersonConfirm": "Their depots and transactions stay, without an owner, until you assign one.",
-    "personDeleted": "Person deleted"
+    "personDeleted": "Person deleted",
+    "reorder": {
+      "start": "Reorder",
+      "done": "Done",
+      "moveUp": "Move {name} up",
+      "moveDown": "Move {name} down",
+      "drag": "Drag to reorder {name}",
+      "moved": "{name} moved to position {position} of {total}",
+      "failed": "Could not save the new order. It was put back."
+    }
   },
   "AdminView": {
     "subtitle": "Server configuration and health. Visible to admins only.",
