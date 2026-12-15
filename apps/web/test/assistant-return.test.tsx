@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import {
@@ -7,6 +7,7 @@ import {
   consumeAssistantReturn,
   scheduleAssistantReopen,
   setAssistantReturn,
+  shouldAssistantReopen,
 } from "@/lib/assistant-return";
 
 let currentPathname = "/transactions/import/imp1";
@@ -74,6 +75,61 @@ describe("assistant return", () => {
     );
 
     await waitFor(() => expect(screen.getByTestId("assistant-open")).toHaveTextContent("true"));
+  });
+
+  it("reopens AssistantProvider when the scheduled return target has the same pathname", async () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <AssistantProvider serverScope="all">
+          <OpenProbe />
+        </AssistantProvider>
+      </NextIntlClientProvider>,
+    );
+
+    expect(screen.getByTestId("assistant-open")).toHaveTextContent("false");
+
+    act(() => {
+      scheduleAssistantReopen("/en/transactions/import/imp1");
+    });
+
+    await waitFor(() => expect(screen.getByTestId("assistant-open")).toHaveTextContent("true"));
+  });
+
+  it("clears the pending reopen when navigation commits to a different route", async () => {
+    const { rerender } = render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <AssistantProvider serverScope="all">
+          <OpenProbe />
+        </AssistantProvider>
+      </NextIntlClientProvider>,
+    );
+
+    act(() => {
+      scheduleAssistantReopen("/holdings");
+    });
+
+    // Redirected to /transactions instead of /holdings: the pending reopen is cleared.
+    currentPathname = "/transactions";
+    rerender(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <AssistantProvider serverScope="all">
+          <OpenProbe />
+        </AssistantProvider>
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByTestId("assistant-open")).toHaveTextContent("false");
+    expect(shouldAssistantReopen("/holdings")).toBe(false);
+
+    // Visiting /holdings later does not reopen the assistant.
+    currentPathname = "/holdings";
+    rerender(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <AssistantProvider serverScope="all">
+          <OpenProbe />
+        </AssistantProvider>
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByTestId("assistant-open")).toHaveTextContent("false");
   });
 
   it("sets the return marker only when reviewPath is an import review page, clearing any stale marker otherwise", () => {

@@ -14,6 +14,8 @@ const LOCALE_PREFIX = new RegExp(`^/(?:${routing.locales.join("|")})(?=[/?]|$)`)
 
 let pending: AssistantReturnTarget | null = null;
 let pendingReopenPath: string | null = null;
+let reopenVersion = 0;
+const reopenListeners = new Set<() => void>();
 
 /** Strip a leading `/<locale>` segment so `useRouter().push` does not double-prefix it. */
 function stripLocalePrefix(path: string): string {
@@ -49,6 +51,19 @@ export function consumeAssistantReturn(importId: string): string | null {
  */
 export function scheduleAssistantReopen(returnTo: string): void {
   pendingReopenPath = stripLocalePrefix(returnTo).split(/[?#]/)[0] || "/";
+  reopenVersion += 1;
+  for (const listener of reopenListeners) listener();
+}
+
+export function subscribeAssistantReopen(listener: () => void): () => void {
+  reopenListeners.add(listener);
+  return () => {
+    reopenListeners.delete(listener);
+  };
+}
+
+export function getAssistantReopenVersion(): number {
+  return reopenVersion;
 }
 
 /**
@@ -69,7 +84,11 @@ export function consumeAssistantReopen(pathname: string | null | undefined): boo
   return true;
 }
 
+export function clearAssistantReopen(): void {
+  pendingReopenPath = null;
+}
+
 export function clearAssistantReturn(): void {
   pending = null;
-  pendingReopenPath = null;
+  clearAssistantReopen();
 }

@@ -8,12 +8,20 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import type { AssistantStatus } from "@portfolio/api-client";
 import { usePathname } from "@/i18n/navigation";
 import { useApiClient } from "@/lib/api";
-import { consumeAssistantReopen, shouldAssistantReopen } from "@/lib/assistant-return";
+import {
+  clearAssistantReopen,
+  consumeAssistantReopen,
+  getAssistantReopenVersion,
+  shouldAssistantReopen,
+  subscribeAssistantReopen,
+} from "@/lib/assistant-return";
 
 const AssistantHost = lazy(() => import("@/components/assistant/assistant-host"));
 
@@ -121,13 +129,27 @@ export function AssistantProvider({
   }, []);
   const closeAssistant = useCallback(() => setOpen(false), []);
 
+  const reopenVersion = useSyncExternalStore(
+    subscribeAssistantReopen,
+    getAssistantReopenVersion,
+    () => 0,
+  );
+  const prevPathnameRef = useRef(pathname);
+
   useEffect(() => {
-    if (!shouldAssistantReopen(pathname)) return;
+    const pathnameChanged = prevPathnameRef.current !== pathname;
+    prevPathnameRef.current = pathname;
+    if (!shouldAssistantReopen(pathname)) {
+      // Navigation committed to a different route (e.g. a redirect away from the return
+      // target): drop the stale reopen so it does not fire on a later unrelated visit.
+      if (pathnameChanged) clearAssistantReopen();
+      return;
+    }
     const id = setTimeout(() => {
       if (consumeAssistantReopen(pathname)) openAssistant();
     }, 0);
     return () => clearTimeout(id);
-  }, [pathname, openAssistant]);
+  }, [pathname, reopenVersion, openAssistant]);
 
   const value = useMemo(
     () => ({ available, status, isOpen: open, open: openAssistant, close: closeAssistant }),
