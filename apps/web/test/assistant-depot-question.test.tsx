@@ -202,7 +202,36 @@ describe("DepotQuestionCard & AssistantHost", () => {
         />
       </NextIntlClientProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    // Auto-retries once when directoryFailed transitions to true after mount.
     expect(onRetry).toHaveBeenCalledTimes(1);
+
+    // Does not loop if a retry clears and fails again; manual Try again still works.
+    rerender(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <DepotQuestionCard
+          question={{ portfolios: [{ id: uuid }, { id: "22222222-2222-4222-8222-222222222222" }] }}
+          depots={null}
+          directoryFailed={false}
+          onRetry={onRetry}
+          interactive
+          onChoose={onChoose}
+        />
+      </NextIntlClientProvider>,
+    );
+    rerender(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <DepotQuestionCard
+          question={{ portfolios: [{ id: uuid }, { id: "22222222-2222-4222-8222-222222222222" }] }}
+          depots={null}
+          directoryFailed
+          onRetry={onRetry}
+          interactive
+          onChoose={onChoose}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onRetry).toHaveBeenCalledTimes(2);
   });
 });

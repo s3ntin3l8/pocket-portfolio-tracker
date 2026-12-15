@@ -53,8 +53,8 @@ export function DepotQuestionCard({
 
   useEffect(() => {
     if (retriedOnMount.current) return;
-    retriedOnMount.current = true;
     if (interactive && !question.answered && directoryFailed && hasMissing && onRetry) {
+      retriedOnMount.current = true;
       onRetry();
     }
   }, [directoryFailed, hasMissing, interactive, onRetry, question.answered]);
