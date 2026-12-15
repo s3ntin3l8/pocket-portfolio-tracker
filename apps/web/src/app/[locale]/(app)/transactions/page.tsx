@@ -152,13 +152,7 @@ export default async function TransactionsPage({
       // The holder loader returns the complete filtered set, so counting drafts over it is exact
       // (and lets the table drop an empty `?status=draft` once the last draft is resolved).
       draftCount = txResult.rows.filter((r) => r.status === "draft").length;
-      monthCounts =
-        txResult.monthCounts ??
-        txResult.rows.reduce<Record<string, number>>((acc, r) => {
-          const k = r.executedAt.slice(0, 7);
-          acc[k] = (acc[k] ?? 0) + 1;
-          return acc;
-        }, {});
+      monthCounts = txResult.monthCounts;
     }
     anomalies = anomalyResult;
   } else {

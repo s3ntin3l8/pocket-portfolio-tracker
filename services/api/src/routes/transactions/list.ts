@@ -348,7 +348,7 @@ export function registerListRoutes(app: FastifyInstance) {
           request.portfolio.cashCounted ? "cash-in" : "cash-out",
         );
         const cached = await withDerivationCache(transactionsCache, ck, async () => {
-          const [merged, summaryRows] = await Promise.all([
+          const [merged, summaryRows, monthCounts] = await Promise.all([
             app.db
               .select({
                 ...getTableColumns(transactions),
@@ -368,6 +368,7 @@ export function registerListRoutes(app: FastifyInstance) {
               request.portfolio.baseCurrency,
               request.log,
             ),
+            countMonths(app, rowConditions),
           ]);
 
           let cnt: number;
@@ -383,7 +384,7 @@ export function registerListRoutes(app: FastifyInstance) {
               .then((r) => Number(r[0].count));
             _rows = [];
           }
-          return enrichRows(
+          const enriched = await enrichRows(
             app,
             _rows,
             cnt,
@@ -396,18 +397,18 @@ export function registerListRoutes(app: FastifyInstance) {
             request.log,
             t0,
           );
+          return { ...enriched, monthCounts };
         });
         const yearConditions = [eq(transactions.portfolioId, request.params.portfolioId)];
         if (instrumentIdFilter)
           yearConditions.push(eq(transactions.instrumentId, instrumentIdFilter));
-        const [years, draftCount, monthCounts] = await Promise.all([
+        const [years, draftCount] = await Promise.all([
           app.db
             .select({ year: sql<number>`DISTINCT EXTRACT(YEAR FROM ${transactions.executedAt})` })
             .from(transactions)
             .where(and(...yearConditions))
             .orderBy(sql`1 DESC`),
           countDrafts(app, conditions),
-          countMonths(app, rowConditions),
         ]);
         const yearList = years.map((r) => String(r.year));
         return {
@@ -416,7 +417,7 @@ export function registerListRoutes(app: FastifyInstance) {
           summary: cached.summary,
           years: yearList,
           draftCount,
-          monthCounts,
+          monthCounts: cached.monthCounts,
         };
       }
 
@@ -549,7 +550,7 @@ export function registerListRoutes(app: FastifyInstance) {
         [...cashOutsideIds].sort().join(","),
       );
       const cached = await withDerivationCache(networthTransactionsCache, ck, async () => {
-        const [merged, summaryRows] = await Promise.all([
+        const [merged, summaryRows, monthCounts] = await Promise.all([
           app.db
             .select({
               ...getTableColumns(transactions),
@@ -561,6 +562,7 @@ export function registerListRoutes(app: FastifyInstance) {
             .limit(pageSize)
             .offset((page - 1) * pageSize),
           computeConvertedSummary(app, summaryConditions(conditions), displayCurrency, request.log),
+          countMonths(app, rowConditions),
         ]);
 
         let total: number;
@@ -577,19 +579,18 @@ export function registerListRoutes(app: FastifyInstance) {
           rows = [];
         }
         const enriched = await enrichAggregateRows(app, rows, nameById, request.log);
-        return { rows: enriched, total, summary: summaryRows };
+        return { rows: enriched, total, summary: summaryRows, monthCounts };
       });
       const yearConditions = [inArray(transactions.portfolioId, pfIds)];
       if (instrumentIdFilter)
         yearConditions.push(eq(transactions.instrumentId, instrumentIdFilter));
-      const [years, draftCount, monthCounts] = await Promise.all([
+      const [years, draftCount] = await Promise.all([
         app.db
           .select({ year: sql<number>`DISTINCT EXTRACT(YEAR FROM ${transactions.executedAt})` })
           .from(transactions)
           .where(and(...yearConditions))
           .orderBy(sql`1 DESC`),
         countDrafts(app, conditions),
-        countMonths(app, rowConditions),
       ]);
       const yearList = years.map((r) => String(r.year));
       request.timingMeta = {
@@ -604,7 +605,7 @@ export function registerListRoutes(app: FastifyInstance) {
         summary: cached.summary,
         years: yearList,
         draftCount,
-        monthCounts,
+        monthCounts: cached.monthCounts,
       };
     }
 
