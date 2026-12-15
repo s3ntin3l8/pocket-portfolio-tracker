@@ -15,6 +15,7 @@ import { findCommittedDuplicates } from "../../../services/parsers/likely-duplic
 import { classifyMatchByParser } from "../../../services/parsers/dedup.js";
 import { isEnrichmentCapable, parserCarriesDocument } from "../../../services/import-policy.js";
 import { normalizeAccountNumber, portfolioMatchesAccount } from "../helpers.js";
+import { ownedPortfolio } from "../../helpers.js";
 
 export const csvBodySchema = z.object({
   content: z.string().min(1),
@@ -57,6 +58,60 @@ export const PARSER_TAG: Record<string, "dkb" | "csv" | "tr-csv" | "ibkr"> = {
   "tr-csv": "tr-csv",
   "ibkr-xml": "ibkr",
 };
+
+/** Display names of the broker-specific parsers, by CSV format and by stored parser tag. Generic
+ *  CSV and the vision providers have none. */
+const BROKER_BY_FORMAT: Record<string, string> = {
+  dkb: "DKB",
+  ibkr: "Interactive Brokers",
+  "ibkr-xml": "Interactive Brokers",
+  coinbase: "Coinbase",
+  "tr-csv": "Trade Republic",
+};
+const BROKER_BY_TAG: Record<string, string> = {
+  dkb: "DKB",
+  "dkb-pdf": "DKB",
+  "tr-csv": "Trade Republic",
+  "tr-pdf": "Trade Republic",
+  ibkr: "Interactive Brokers",
+};
+
+/** Broker name for a CSV format the caller resolved (`dkb`, `coinbase`, …); null for generic. */
+export function brokerForCsvFormat(format: string): string | null {
+  return BROKER_BY_FORMAT[format] ?? null;
+}
+
+/** Broker name for a stored `screenshot_imports.parser` tag; null for generic CSV and vision. */
+export function brokerForParserTag(tag: string | null | undefined): string | null {
+  return (tag && BROKER_BY_TAG[tag]) || null;
+}
+
+/** `{ id, status, createdAt }` of the import a duplicate upload matched. */
+export function existingImportSummary(imp: { id: string; status: string; createdAt: Date }) {
+  return { id: imp.id, status: imp.status, createdAt: imp.createdAt };
+}
+
+export type TargetPortfolio =
+  { ok: true; portfolioId: string | null } | { ok: false; status: 400 | 404; error: string };
+
+/** Validate the optional `portfolioId` of a parse request: a uuid the caller owns. */
+export async function resolveTargetPortfolio(
+  app: FastifyInstance,
+  userId: string,
+  raw: unknown,
+): Promise<TargetPortfolio> {
+  if (raw === undefined || raw === null || raw === "") return { ok: true, portfolioId: null };
+  const parsed = z.string().uuid().safeParse(raw);
+  if (!parsed.success) return { ok: false, status: 400, error: "invalid_portfolio_id" };
+  if (!(await ownedPortfolio(app, userId, parsed.data))) {
+    return { ok: false, status: 404, error: "portfolio_not_found" };
+  }
+  return { ok: true, portfolioId: parsed.data };
+}
+
+export function portfolioIdFromQuery(query: unknown): unknown {
+  return (query as { portfolioId?: unknown } | null)?.portfolioId;
+}
 
 export function isAcceptedMime(mimeType: string): boolean {
   return mimeType.startsWith("image/") || mimeType === "application/pdf";

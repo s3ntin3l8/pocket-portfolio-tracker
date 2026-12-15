@@ -11,6 +11,11 @@ import {
   resolveReuse,
   forceFromQuery,
   batchIdFromQuery,
+  brokerForCsvFormat,
+  brokerForParserTag,
+  existingImportSummary,
+  portfolioIdFromQuery,
+  resolveTargetPortfolio,
   matchAccountNumber,
   soleOwnedPortfolioId,
   annotateLikelyDuplicates,
@@ -25,6 +30,9 @@ export async function handleCsvUpload(
   const id = request.userId;
   const { content, filename, format } = csvBodySchema.parse(request.body);
   const force = forceFromQuery(request.query);
+  const target = await resolveTargetPortfolio(app, id, portfolioIdFromQuery(request.query));
+  if (!target.ok) return reply.code(target.status).send({ error: target.error });
+  const requestedPortfolioId = target.portfolioId;
   const contentHash = shortHash(content);
 
   request.log.info({ requestedFormat: format, bytes: content.length }, "csv import started");
@@ -51,8 +59,13 @@ export async function handleCsvUpload(
       errors: isDraft && parsed && Array.isArray(parsed.errors) ? parsed.errors : [],
       alreadyExists: isDraft,
       alreadyConfirmed: !isDraft,
+      existingImport: existingImportSummary(existing),
+      parser: existing.parser,
+      detectedBroker: brokerForParserTag(existing.parser),
+      portfolioId: existing.portfolioId,
       matchedPortfolioId,
-      suggestedPortfolioId: matchedPortfolioId ?? (await soleOwnedPortfolioId(app, id)),
+      suggestedPortfolioId:
+        matchedPortfolioId ?? existing.portfolioId ?? (await soleOwnedPortfolioId(app, id)),
     };
   }
 
@@ -66,7 +79,8 @@ export async function handleCsvUpload(
 
   const detected = result.accountNumber ?? null;
   const matchedPortfolioId = await matchAccountNumber(app, id, detected);
-  const candidate = matchedPortfolioId ?? (await soleOwnedPortfolioId(app, id));
+  const storedPortfolioId = matchedPortfolioId ?? requestedPortfolioId;
+  const candidate = storedPortfolioId ?? (await soleOwnedPortfolioId(app, id));
   await annotateLikelyDuplicates(app, result.drafts, candidate, PARSER_TAG[resolved] ?? "csv");
   const accountMismatch = candidate
     ? await accountMismatchVerdict(app, id, detected, candidate)
@@ -74,7 +88,7 @@ export async function handleCsvUpload(
 
   const imp = await insertDraftImport(app, {
     userId: id,
-    portfolioId: matchedPortfolioId ?? null,
+    portfolioId: storedPortfolioId,
     parser: PARSER_TAG[resolved] ?? "csv",
     parsedJson: result,
     contentHash,
@@ -105,6 +119,9 @@ export async function handleCsvUpload(
     drafts: result.drafts,
     contracts: [] as unknown[],
     errors: result.errors,
+    parser: imp.parser,
+    detectedBroker: brokerForCsvFormat(resolved),
+    portfolioId: imp.portfolioId,
     matchedPortfolioId,
     suggestedPortfolioId: candidate,
     accountMismatch,

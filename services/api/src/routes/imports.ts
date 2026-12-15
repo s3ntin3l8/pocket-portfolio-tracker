@@ -133,77 +133,117 @@ export async function importsRoute(app: FastifyInstance) {
     return removed.length;
   }
 
+  const loadImportList = (id: string) =>
+    withDerivationCache(importsCache, importListKey(id), async () => {
+      const rows = await app.db
+        .select({
+          id: screenshotImports.id,
+          portfolioId: screenshotImports.portfolioId,
+          parser: screenshotImports.parser,
+          status: screenshotImports.status,
+          confidence: screenshotImports.confidence,
+          parsedJson: screenshotImports.parsedJson,
+          batchId: screenshotImports.batchId,
+          createdAt: screenshotImports.createdAt,
+        })
+        .from(screenshotImports)
+        .where(eq(screenshotImports.userId, id))
+        .orderBy(desc(screenshotImports.createdAt));
+      const confirmedIds = rows.filter((r) => r.status === "confirmed").map((r) => r.id);
+      const allIds = rows.map((r) => r.id);
+      const syncImportIds = rows
+        .filter((r) => r.parser === "pytr" || r.parser === "ibkr")
+        .map((r) => r.id);
+      const [docByImport, filenameByImport, syncCountRows] = await Promise.all([
+        getDocumentSummariesForImports(app, confirmedIds),
+        getOriginalFilenamesForImports(app, allIds),
+        syncImportIds.length
+          ? app.db
+              .select({ importId: transactions.importId, n: count() })
+              .from(transactions)
+              .where(inArray(transactions.importId, syncImportIds))
+              .groupBy(transactions.importId)
+          : [],
+      ]);
+      const syncCountByImport = new Map(
+        (Array.isArray(syncCountRows) ? syncCountRows : []).map((r) => [r.importId, r.n]),
+      );
+      const result = rows.map((r) => {
+        const parsed = (r.parsedJson ?? {}) as { drafts?: unknown[] };
+        const document = r.status === "confirmed" ? (docByImport.get(r.id) ?? null) : null;
+        const isSync = r.parser === "pytr" || r.parser === "ibkr";
+        return {
+          id: r.id,
+          portfolioId: r.portfolioId,
+          parser: r.parser,
+          status: r.status,
+          confidence: r.confidence,
+          count: isSync
+            ? (syncCountByImport.get(r.id) ?? 0)
+            : Array.isArray(parsed.drafts)
+              ? parsed.drafts.length
+              : 0,
+          batchId: r.batchId,
+          createdAt: r.createdAt,
+          document,
+          originalFilename: filenameByImport.get(r.id) ?? null,
+        };
+      });
+      return { rows: result, importCount: rows.length };
+    });
+
   // List the current user's imports (newest first) — id, status, parser, draft count,
   // and document summary if one has been retained (#231). Cache key includes a per-user
   // version stamp so confirm/discard/undo can invalidate just this user's view without
   // touching another user's cache (see bumpImportListVersion).
-  app.get("/imports", { preHandler: app.authenticate }, async (request) => {
+  app.get("/imports", { preHandler: app.authenticate }, async (request, reply) => {
     const id = request.userId;
-    const { rows, importCount } = await withDerivationCache(
-      importsCache,
-      importListKey(id),
-      async () => {
-        const rows = await app.db
-          .select({
-            id: screenshotImports.id,
-            portfolioId: screenshotImports.portfolioId,
-            parser: screenshotImports.parser,
-            status: screenshotImports.status,
-            confidence: screenshotImports.confidence,
-            parsedJson: screenshotImports.parsedJson,
-            batchId: screenshotImports.batchId,
-            createdAt: screenshotImports.createdAt,
-          })
-          .from(screenshotImports)
-          .where(eq(screenshotImports.userId, id))
-          .orderBy(desc(screenshotImports.createdAt));
-        const confirmedIds = rows.filter((r) => r.status === "confirmed").map((r) => r.id);
-        const allIds = rows.map((r) => r.id);
-        const syncImportIds = rows
-          .filter((r) => r.parser === "pytr" || r.parser === "ibkr")
-          .map((r) => r.id);
-        const [docByImport, filenameByImport, syncCountRows] = await Promise.all([
-          getDocumentSummariesForImports(app, confirmedIds),
-          getOriginalFilenamesForImports(app, allIds),
-          syncImportIds.length
-            ? app.db
-                .select({ importId: transactions.importId, n: count() })
-                .from(transactions)
-                .where(inArray(transactions.importId, syncImportIds))
-                .groupBy(transactions.importId)
-            : [],
-        ]);
-        const syncCountByImport = new Map(
-          (Array.isArray(syncCountRows) ? syncCountRows : []).map((r) => [r.importId, r.n]),
-        );
-        const result = rows.map((r) => {
-          const parsed = (r.parsedJson ?? {}) as { drafts?: unknown[] };
-          const document = r.status === "confirmed" ? (docByImport.get(r.id) ?? null) : null;
-          const isSync = r.parser === "pytr" || r.parser === "ibkr";
-          return {
-            id: r.id,
-            portfolioId: r.portfolioId,
-            parser: r.parser,
-            status: r.status,
-            confidence: r.confidence,
-            count: isSync
-              ? (syncCountByImport.get(r.id) ?? 0)
-              : Array.isArray(parsed.drafts)
-                ? parsed.drafts.length
-                : 0,
-            batchId: r.batchId,
-            createdAt: r.createdAt,
-            document,
-            originalFilename: filenameByImport.get(r.id) ?? null,
-          };
-        });
-        return { rows: result, importCount: rows.length };
-      },
-    );
+    // `?batchId=` narrows to one upload batch; filtered after the cached per-user list.
+    const rawBatchId = (request.query as { batchId?: unknown } | null)?.batchId;
+    const batchFilter = rawBatchId === undefined ? null : z.string().uuid().safeParse(rawBatchId);
+    if (batchFilter && !batchFilter.success) {
+      return reply.code(400).send({ error: "invalid_batch_id" });
+    }
+    const { rows, importCount } = await loadImportList(id);
     request.timingName = "GET /imports";
     request.timingMeta = { importCount };
+    if (batchFilter?.success) {
+      return (rows as { batchId: string | null }[]).filter((r) => r.batchId === batchFilter.data);
+    }
     return rows;
   });
+
+  // Change a draft import's target depot. Touches only `portfolio_id`: the drafts' content and
+  // dedup keys stay as parsed, and confirm still re-checks the depot.
+  app.patch<{ Params: { importId: string } }>(
+    "/imports/:importId",
+    { preHandler: app.authenticate },
+    async (request, reply) => {
+      const id = request.userId;
+      const imp = await ownedImport(id, request.params.importId);
+      if (!imp) return reply.code(404).send({ error: "import_not_found" });
+      const { portfolioId } = z.object({ portfolioId: z.string().uuid() }).parse(request.body);
+      if (!(await ownedPortfolio(app, id, portfolioId))) {
+        return reply.code(404).send({ error: "portfolio_not_found" });
+      }
+      if (imp.status !== "draft") return reply.code(409).send({ error: "import_not_draft" });
+      const [updated] = await app.db
+        .update(screenshotImports)
+        .set({ portfolioId })
+        .where(
+          and(
+            eq(screenshotImports.id, imp.id),
+            eq(screenshotImports.userId, id),
+            eq(screenshotImports.status, "draft"),
+          ),
+        )
+        .returning({ id: screenshotImports.id });
+      if (!updated) return reply.code(409).send({ error: "import_not_draft" });
+      bumpImportListVersion(id);
+      const { rows } = await loadImportList(id);
+      return (rows as { id: string }[]).find((r) => r.id === imp.id);
+    },
+  );
 
   // Safety net: aggregate event types that reached the importer but have no mapping yet
   // (TR `unmapped_event_type` / `unparseable_event`), so a future gap is self-announcing on

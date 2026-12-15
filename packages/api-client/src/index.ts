@@ -2611,11 +2611,26 @@ export interface AccountMismatch {
   detected: string;
 }
 
+/** The earlier import a duplicate upload matched. */
+export interface ImportDuplicateRef {
+  id: string;
+  status: "draft" | "confirmed" | "discarded";
+  createdAt: string;
+}
+
 export interface CsvImportResult {
   importId: string;
   drafts: DraftTransaction[];
   contracts: ParsedGoldContract[];
   errors: ImportIssue[];
+  /** Parser tag stored on the import (the `parser` `GET /imports` lists): `dkb`, `tr-csv`,
+   *  `csv`, `dkb-pdf`, `tr-pdf`, or the vision provider's name. Absent on a report PDF. */
+  parser?: string;
+  /** Display name of a broker-specific parser (`"DKB"`, `"Trade Republic"`, …); null for
+   *  generic CSV and vision. */
+  detectedBroker?: string | null;
+  /** On a duplicate (`alreadyExists` / `alreadyConfirmed`): the import it matched. */
+  existingImport?: ImportDuplicateRef;
   /** True when the exact file was already uploaded and the existing draft was returned. */
   alreadyExists?: boolean;
   /** True when the exact file was already uploaded and fully confirmed. */
@@ -2630,8 +2645,9 @@ export interface CsvImportResult {
   /** A deterministic import whose account matched a portfolio was written straight
    *  into the transactions table as draft rows (no review step). `drafts` is then absent. */
   materialized?: boolean;
-  /** Target portfolio for a materialized import. */
-  portfolioId?: string;
+  /** The depot stored on the import: the parser's own match, else the requested one. For a
+   *  materialized import, its target portfolio. */
+  portfolioId?: string | null;
   /** Number of draft transactions materialized. */
   materializedCount?: number;
 }
@@ -2642,6 +2658,14 @@ export interface ScreenshotImportResult {
   /** Financed gold-purchase contracts (Pegadaian/Galeri 24 cicilan). */
   contracts: ParsedGoldContract[];
   errors: ImportIssue[];
+  /** Parser tag stored on the import (the `parser` `GET /imports` lists): `dkb`, `tr-csv`,
+   *  `csv`, `dkb-pdf`, `tr-pdf`, or the vision provider's name. Absent on a report PDF. */
+  parser?: string;
+  /** Display name of a broker-specific parser (`"DKB"`, `"Trade Republic"`, …); null for
+   *  generic CSV and vision. */
+  detectedBroker?: string | null;
+  /** On a duplicate (`alreadyExists` / `alreadyConfirmed`): the import it matched. */
+  existingImport?: ImportDuplicateRef;
   /** True when the exact image was already uploaded and the existing draft was returned. */
   alreadyExists?: boolean;
   /** True when the exact image was already uploaded and fully confirmed. */
@@ -2656,8 +2680,9 @@ export interface ScreenshotImportResult {
   /** A deterministic PDF whose account matched a portfolio was written straight
    *  into the transactions table as draft rows (no review step). `drafts` is then absent. */
   materialized?: boolean;
-  /** Target portfolio for a materialized import. */
-  portfolioId?: string;
+  /** The depot stored on the import: the parser's own match, else the requested one. For a
+   *  materialized import, its target portfolio. */
+  portfolioId?: string | null;
   /** Number of draft transactions materialized. */
   materializedCount?: number;
   /** Set when the uploaded PDF was recognized as an account-level report (e.g. the annual
@@ -3237,11 +3262,12 @@ function requestSignal(timeoutMs: number, external?: AbortSignal) {
 export type ApiClient = ReturnType<typeof createApiClient>;
 
 /** Build the upload query string for the CSV/screenshot routes from the `force` re-import
- *  flag and the optional per-upload-step `batchId` correlation id. */
-function uploadQuery(force: boolean, batchId?: string): string {
+ *  flag, the optional per-upload-step `batchId` correlation id and the optional target depot. */
+function uploadQuery(force: boolean, batchId?: string, portfolioId?: string): string {
   const params = new URLSearchParams();
   if (force) params.set("force", "true");
   if (batchId) params.set("batchId", batchId);
+  if (portfolioId) params.set("portfolioId", portfolioId);
   const qs = params.toString();
   return qs ? `?${qs}` : "";
 }
@@ -4232,19 +4258,25 @@ export function createApiClient(config: ApiClientConfig) {
       format: "auto" | "generic" | "dkb" | "ibkr" | "ibkr-xml" | "coinbase" | "tr-csv" = "auto",
       force = false,
       batchId?: string,
+      portfolioId?: string,
     ) =>
-      request<CsvImportResult>("POST", `/imports/csv${uploadQuery(force, batchId)}`, {
+      request<CsvImportResult>("POST", `/imports/csv${uploadQuery(force, batchId, portfolioId)}`, {
         content,
         filename,
         format,
       }),
-    importScreenshot: (file: File | Blob, force = false, batchId?: string) => {
+    importScreenshot: (
+      file: File | Blob,
+      force = false,
+      batchId?: string,
+      portfolioId?: string,
+    ) => {
       const form = new FormData();
       // name hint for filename preservation; mime comes from the file part itself.
       form.append("file", file, (file as File).name ?? "upload");
       return request<ScreenshotImportResult>(
         "POST",
-        `/imports/screenshot${uploadQuery(force, batchId)}`,
+        `/imports/screenshot${uploadQuery(force, batchId, portfolioId)}`,
         form,
       );
     },
@@ -4320,7 +4352,15 @@ export function createApiClient(config: ApiClientConfig) {
       request<{ annotations: DuplicateAnnotation[] }>("POST", `/imports/${importId}/duplicates`, {
         portfolioId,
       }),
-    listImports: () => request<ImportRecord[]>("GET", "/imports"),
+    /** `batchId` narrows the list to one upload batch. */
+    listImports: (batchId?: string) =>
+      request<ImportRecord[]>(
+        "GET",
+        batchId ? `/imports?batchId=${encodeURIComponent(batchId)}` : "/imports",
+      ),
+    /** Change a draft import's target depot (409 `import_not_draft` once it is not a draft). */
+    updateImportPortfolio: (importId: string, portfolioId: string) =>
+      request<ImportRecord>("PATCH", `/imports/${importId}`, { portfolioId }),
     /** Safety net: event types that reached the importer but have no mapping yet. */
     getUnmappedEventTypes: () => request<UnmappedEventType[]>("GET", "/imports/unmapped-types"),
     /** Admin: unmapped broker events of every user that has any. */
