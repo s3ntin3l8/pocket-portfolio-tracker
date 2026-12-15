@@ -149,6 +149,57 @@ describe("aggregateIncome", () => {
     expect(idr?.totalNative).toBe("650"); // 100+200+50+300
   });
 
+  it("breaks trailing-12-month income down by asset class and currency, summing to ttm", () => {
+    expect(stats.byAssetClassTtm).toHaveLength(3);
+    const ttmClassSum = stats.byAssetClassTtm.reduce((s, c) => s + Number(c.total), 0);
+    expect(String(ttmClassSum)).toBe(stats.ttm);
+    expect(stats.byAssetClassTtm.reduce((s, c) => s + c.pct, 0)).toBeCloseTo(1);
+    expect(stats.byAssetClassTtm.find((c) => c.assetClass === "equity")?.total).toBe("300");
+
+    expect(stats.byCurrencyTtm).toEqual([
+      { currency: "EUR", totalNative: "1", totalNormalized: "17000" },
+      { currency: "IDR", totalNative: "350", totalNormalized: "350" },
+    ]);
+    const ttmCurrencySum = stats.byCurrencyTtm.reduce((s, c) => s + Number(c.totalNormalized), 0);
+    expect(String(ttmCurrencySum)).toBe(stats.ttm);
+  });
+
+  it("excludes a payment just outside the 12-month window from TTM breakdowns", () => {
+    const boundary = aggregateIncome({
+      events: [
+        {
+          instrumentId: "a",
+          symbol: "A",
+          assetClass: "equity",
+          type: "dividend",
+          price: "100",
+          currency: "USD",
+          executedAt: d("2025-06-14"),
+        },
+        {
+          instrumentId: "b",
+          symbol: "B",
+          assetClass: "bond",
+          type: "coupon",
+          price: "40",
+          currency: "IDR",
+          executedAt: d("2025-06-15"),
+        },
+      ],
+      displayCurrency: "IDR",
+      fx,
+      now: NOW,
+    });
+    expect(boundary.ttm).toBe("40");
+    expect(boundary.byAssetClassTtm).toEqual([{ assetClass: "bond", total: "40", pct: 1 }]);
+    expect(boundary.byCurrencyTtm).toEqual([
+      { currency: "IDR", totalNative: "40", totalNormalized: "40" },
+    ]);
+    // Lifetime breakdowns still contain both.
+    expect(boundary.byAssetClass).toHaveLength(2);
+    expect(boundary.byCurrency).toHaveLength(2);
+  });
+
   it("handles an empty event list without dividing by zero", () => {
     const empty = aggregateIncome({ events: [], displayCurrency: "IDR", now: NOW });
     expect(empty.lifetimeTotal).toBe("0");
@@ -892,6 +943,8 @@ describe("aggregateIncome — non-instrument income (#1167)", () => {
   it("books the rest under the cash class, so the classes add up to the lifetime total", () => {
     const by = Object.fromEntries(stats.byAssetClass.map((c) => [c.assetClass, c.total]));
     expect(by).toEqual({ equity: "100", cash: "170030" }); // 50 + 170000 - 20
+    const byTtm = Object.fromEntries(stats.byAssetClassTtm.map((c) => [c.assetClass, c.total]));
+    expect(byTtm).toEqual({ equity: "100", cash: "170030" });
   });
 
   it("adds it to the per-currency totals in native and normalized terms", () => {
@@ -899,6 +952,7 @@ describe("aggregateIncome — non-instrument income (#1167)", () => {
     const eur = stats.byCurrency.find((c) => c.currency === "EUR");
     expect(idr).toMatchObject({ totalNative: "130", totalNormalized: "130" }); // 100 + 50 - 20
     expect(eur).toMatchObject({ totalNative: "10", totalNormalized: "170000" });
+    expect(stats.byCurrencyTtm).toEqual(stats.byCurrency);
   });
 
   it("is unchanged when there are none, and never feeds the dividend forecasts", () => {
@@ -917,6 +971,7 @@ describe("aggregateIncome — non-instrument income (#1167)", () => {
     });
     expect(negative.lifetimeTotal).toBe("-5");
     expect(negative.byAssetClass).toEqual([{ assetClass: "cash", total: "-5", pct: 0 }]);
+    expect(negative.byAssetClassTtm).toEqual([{ assetClass: "cash", total: "-5", pct: 0 }]);
     expect(negative.paymentCount).toBe(0);
     expect(negative.averagePerPayment).toBe("0");
   });
