@@ -382,6 +382,26 @@ describe("a known depot: the drafts are written into the ledger", () => {
     return (await loadDraftSummaries(getDb(), user!.id, [importId])).get(importId)!;
   }
 
+  it("reports hasDraft on the import from its rows, not from the confirmed record", async () => {
+    const { token, depot } = await setup("mat-has-draft");
+    const out = (
+      await propose(token, {
+        portfolioId: depot,
+        transactions: [BUY, { ...BUY, quantity: "7", executedAt: "2026-02-03" }],
+      })
+    ).json();
+    expect(out.materialized).toBe(true);
+    const detail = async () => (await get(token, `/imports/${out.importId}`)).json();
+    expect(await detail()).toMatchObject({ status: "confirmed", hasDraft: true });
+
+    // A partial confirm leaves a draft row: still waiting.
+    await resolve(token, depot, [out.transactionIds[0]], "confirm");
+    expect(await detail()).toMatchObject({ status: "confirmed", hasDraft: true });
+
+    await resolve(token, depot, [out.transactionIds[1]], "confirm");
+    expect(await detail()).toMatchObject({ status: "confirmed", hasDraft: false });
+  });
+
   it("lists them as marked drafts in Activity and counts them toward nothing", async () => {
     const { token, depot } = await setup("mat-list");
     const booked = (await propose(token, { transactions: [BUY] })).json();

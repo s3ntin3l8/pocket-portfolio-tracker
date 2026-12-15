@@ -1314,6 +1314,12 @@
           "click": "role=button[name=\"Bought 10 VWCE at €128.44 today\"]"
         },
         {
+          "click": "role=button[name=/^Into: Choose a depot/]"
+        },
+        {
+          "click": "role=menuitem >> nth=0"
+        },
+        {
           "click": "role=button[name=\"Send\"]"
         },
         {
@@ -1391,7 +1397,16 @@
       "tags": ["check", "audit"],
       "steps": [
         {
-          "click": "role=button[name=\"Open the assistant\"]"
+          "click": "role=button[name=\"Add transaction\"] >> visible=true >> nth=0"
+        },
+        {
+          "click": "role=menuitem[name=/Describe to the assistant/]"
+        },
+        {
+          "click": "role=button[name=/^Into: Choose a depot/]"
+        },
+        {
+          "click": "role=menuitem >> nth=0"
         },
         {
           "fill": "role=textbox[name=\"Message to the assistant\"]",

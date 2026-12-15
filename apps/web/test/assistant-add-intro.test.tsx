@@ -93,7 +93,7 @@ const client = {
     messages: stored,
   })),
   deleteAssistantConversation: vi.fn(async () => undefined),
-  getImport: vi.fn(async (_id: string) => ({ status: "confirmed" })),
+  getImport: vi.fn(async (_id: string) => ({ status: "confirmed", hasDraft: false })),
   confirmImport: vi.fn(async () => ({ confirmed: 1, transactions: [] })),
   discardImport: vi.fn(async () => undefined),
   checkImportDuplicates: vi.fn(async () => ({ annotations: [] })),
@@ -659,9 +659,19 @@ describe("a draft card whose import is closed elsewhere", () => {
     expect(within(card).getByRole("button", { name: A.draftCard.seeActivity })).toBeInTheDocument();
   });
 
+  it("keeps the card waiting when the record is confirmed but a ledger draft remains", async () => {
+    const card = await liveCard();
+    client.getImport.mockResolvedValueOnce({ status: "confirmed", hasDraft: true });
+    act(() => announceImportChanged("imp-1"));
+    await waitFor(() => expect(client.getImport).toHaveBeenCalledWith("imp-1"));
+    await act(async () => {});
+    expect(card).not.toHaveTextContent(A.draftCard.added);
+    expect(within(card).getByRole("button", { name: A.draftCard.review })).toBeInTheDocument();
+  });
+
   it("says Discarded when that is what the import says, and gone when it was cleared", async () => {
     const card = await liveCard();
-    client.getImport.mockResolvedValueOnce({ status: "discarded" });
+    client.getImport.mockResolvedValueOnce({ status: "discarded", hasDraft: false });
     act(() => announceImportChanged("imp-1"));
     await waitFor(() => expect(card).toHaveTextContent(A.draftCard.discarded));
 

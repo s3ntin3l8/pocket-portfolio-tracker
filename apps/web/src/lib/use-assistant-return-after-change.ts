@@ -28,8 +28,8 @@ export function useAfterDraftsChanged() {
       for (const id of ids) announceImportChanged(id);
       if (!marked || !ids.has(marked)) return;
       try {
-        const { status } = await api.getImport(marked);
-        if (status === "draft") return;
+        const { hasDraft } = await api.getImport(marked);
+        if (hasDraft) return;
       } catch {
         return; // can't tell: keep the marker, the assistant stays closed
       }

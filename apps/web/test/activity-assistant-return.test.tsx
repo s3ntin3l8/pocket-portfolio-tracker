@@ -9,7 +9,7 @@ vi.setConfig({ testTimeout: 20_000 });
 const refresh = vi.fn();
 const openAssistant = vi.fn();
 const resolveDraftTransactions = vi.fn(async () => ({ updated: 1 }));
-const getImport = vi.fn(async (_id: string) => ({ status: "confirmed" }));
+const getImport = vi.fn(async (_id: string) => ({ status: "confirmed", hasDraft: false }));
 const apiMock = {
   resolveDraftTransactions,
   getImport,
@@ -92,7 +92,7 @@ describe("Activity: assistant drafts", () => {
     openAssistant.mockClear();
     resolveDraftTransactions.mockClear();
     getImport.mockReset();
-    getImport.mockResolvedValue({ status: "confirmed" });
+    getImport.mockResolvedValue({ status: "confirmed", hasDraft: false });
   });
 
   it("tags a draft written by the assistant, and not the same row once booked", () => {
@@ -114,7 +114,7 @@ describe("Activity: assistant drafts", () => {
 
   it("keeps the marker and the assistant closed while the import still has a draft", async () => {
     setAssistantReturn("impX", "/en/assistant");
-    getImport.mockResolvedValue({ status: "draft" });
+    getImport.mockResolvedValue({ status: "confirmed", hasDraft: true });
     renderTable([row("t1"), row("t2")]);
     selectAllAndConfirm();
     await waitFor(() => expect(getImport).toHaveBeenCalled());

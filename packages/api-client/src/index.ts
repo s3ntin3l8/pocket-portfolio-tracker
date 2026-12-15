@@ -2801,6 +2801,8 @@ export interface ImportDetail {
   portfolioId: string | null;
   parser: string;
   status: "draft" | "confirmed" | "discarded";
+  /** A draft still waits: read from the ledger rows once written there (the record then says `confirmed`). */
+  hasDraft: boolean;
   drafts: DraftTransaction[];
   contracts: ParsedGoldContract[];
   errors: ImportIssue[];

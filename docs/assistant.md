@@ -392,7 +392,7 @@ In Activity a draft row written from a proposal (`viaAssistant`) carries a neutr
 assistant's icon beside its Draft tag; booked, the tag is gone. Every Activity path that confirms, discards or deletes
 draft rows (single row, batch, detail sheet) announces each changed import (`announceImportChanged`) so open cards
 re-read their status. When the return marker is set for an import and an action leaves it with no draft row
-(`GET /imports/:id` status is no longer `draft`), the marker is cleared and the assistant opens again, with the user
+(`GET /imports/:id` reports `hasDraft: false`, read from the ledger rows, since the record itself is already `confirmed` once drafts are written), the marker is cleared and the assistant opens again, with the user
 still on Activity behind it; a partial confirm keeps the marker, and leaving Activity with drafts open drops it.
 
 An unconfirmed draft that is not in the ledger yet (no depot yet, or a duplicate that needs a decision) can also be
