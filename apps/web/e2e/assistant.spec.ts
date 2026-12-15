@@ -323,7 +323,8 @@ test.describe("assistant panel", () => {
       // The proposal is in the ledger as a draft: Review draft lists it in Activity.
       await card.getByRole("button", { name: "Review draft" }).click();
       await expect(page).toHaveURL(/\/en\/transactions\?.*status=draft/);
-      await expect(page.getByText("Assistant", { exact: true }).first()).toBeVisible();
+      // The row's tag line is rendered for phone and desktop; only one is visible.
+      await expect(page.locator('span:visible:text-is("Assistant")').first()).toBeVisible();
 
       await page.getByRole("button", { name: "Select rows" }).click();
       await page.getByRole("button", { name: "Select all", exact: true }).click();
