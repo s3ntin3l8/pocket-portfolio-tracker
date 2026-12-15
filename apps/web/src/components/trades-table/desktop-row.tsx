@@ -33,6 +33,7 @@ export function DesktopRow({
 }) {
   const t = useTranslations("Trades");
   const locale = useLocale();
+  const atCost = tr.status === "open" && Boolean(tr.valuedAtCost);
   const ret = Number(tr.totalReturn);
   const realized = Number(tr.realizedPnL);
 
@@ -63,6 +64,13 @@ export function DesktopRow({
               <Badge variant={tr.status === "open" ? "default" : "outline"} className="shrink-0">
                 {t.has(`status_${tr.status}`) ? t(`status_${tr.status}`) : t("statusOther")}
               </Badge>
+              {atCost && (
+                <InfoTip label={t("detail.valuedAtCostNote")} focusable>
+                  <Badge variant="outline" className="shrink-0">
+                    {t("valuedAtCostBadge")}
+                  </Badge>
+                </InfoTip>
+              )}
             </div>
             <div className={cn(TABLE_SUBLABEL, "truncate")}>
               {tr.instrument?.displayName ?? tr.instrument?.name ?? tr.instrumentId}
@@ -104,16 +112,38 @@ export function DesktopRow({
       <TableCell className={cn(TABLE_VALUE, "whitespace-nowrap")}>
         {Number(tr.dividends) === 0 ? "—" : money(Number(tr.dividends))}
       </TableCell>
-      <TableCell className={cn(TABLE_VALUE_STRONG, "whitespace-nowrap", pnlToneClass(ret))}>
-        {signed(ret)}
-        {tr.totalReturnPct !== null && (
-          <div className={TABLE_SUBVALUE}>{formatPercent(tr.totalReturnPct, locale)}</div>
+      <TableCell
+        className={cn(TABLE_VALUE_STRONG, "whitespace-nowrap", pnlToneClass(atCost ? 0 : ret))}
+      >
+        {atCost ? (
+          <>
+            <span aria-hidden>—</span>
+            <span className="sr-only">{t("detail.valuedAtCostNote")}</span>
+          </>
+        ) : (
+          <>
+            {signed(ret)}
+            {tr.totalReturnPct !== null && (
+              <div className={TABLE_SUBVALUE}>{formatPercent(tr.totalReturnPct, locale)}</div>
+            )}
+          </>
         )}
       </TableCell>
       <TableCell
-        className={cn(TABLE_VALUE_STRONG, "whitespace-nowrap", pnlToneClass(tr.annualizedPct ?? 0))}
+        className={cn(
+          TABLE_VALUE_STRONG,
+          "whitespace-nowrap",
+          pnlToneClass(atCost ? 0 : (tr.annualizedPct ?? 0)),
+        )}
       >
-        {tr.annualizedPct === null ? "—" : formatPercent(tr.annualizedPct, locale)}
+        {atCost || tr.annualizedPct === null ? (
+          <>
+            <span aria-hidden>—</span>
+            {atCost && <span className="sr-only">{t("detail.valuedAtCostNote")}</span>}
+          </>
+        ) : (
+          formatPercent(tr.annualizedPct, locale)
+        )}
       </TableCell>
     </TableRow>
   );

@@ -1318,4 +1318,68 @@ describe("portfolio attribution and realizedByPortfolio", () => {
       { portfolioId: "pf-fixture", amount: "300", closed: 1, excluded: 0 },
     ]);
   });
+
+  it("flags open trades valued at cost when no market price is available, and false when priced or closed", () => {
+    const log = computeTrades({
+      transactions: [
+        {
+          instrumentId: "inst-unpriced",
+          type: "buy",
+          quantity: "10",
+          price: "100",
+          fees: "0",
+          currency: "EUR",
+          executedAt: new Date("2024-01-01"),
+        },
+        {
+          instrumentId: "inst-priced",
+          type: "buy",
+          quantity: "5",
+          price: "50",
+          fees: "0",
+          currency: "EUR",
+          executedAt: new Date("2024-01-02"),
+        },
+        {
+          instrumentId: "inst-closed",
+          type: "buy",
+          quantity: "4",
+          price: "25",
+          fees: "0",
+          currency: "EUR",
+          executedAt: new Date("2024-01-03"),
+        },
+        {
+          instrumentId: "inst-closed",
+          type: "sell",
+          quantity: "4",
+          price: "30",
+          fees: "0",
+          currency: "EUR",
+          executedAt: new Date("2024-02-01"),
+        },
+      ],
+      prices: {
+        "inst-priced": { price: "60", currency: "EUR" },
+      },
+      displayCurrency: "EUR",
+      fx: () => "1",
+      now: new Date("2024-06-01"),
+    });
+
+    const unpriced = log.trades.find((t) => t.instrumentId === "inst-unpriced");
+    const priced = log.trades.find((t) => t.instrumentId === "inst-priced");
+    const closed = log.trades.find((t) => t.instrumentId === "inst-closed");
+
+    expect(unpriced?.status).toBe("open");
+    expect(unpriced?.valuedAtCost).toBe(true);
+    expect(unpriced?.unrealizedPnL).toBe("0");
+
+    expect(priced?.status).toBe("open");
+    expect(priced?.valuedAtCost).toBe(false);
+    expect(priced?.unrealizedPnL).toBe("50");
+
+    expect(closed?.status).toBe("closed");
+    expect(closed?.valuedAtCost).toBe(false);
+  });
 });

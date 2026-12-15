@@ -71,6 +71,11 @@ export interface Trade {
   invested: string; // display currency (cost deployed, fees + financing incl.)
   realizedPnL: string; // display currency, method-aware
   unrealizedPnL: string; // display currency (open portion; "0" when closed/unpriced)
+  /** True on an open trade when no usable market price was available, so the open
+   *  portion fell back to cost basis (`unrealizedPnL` is "0", same source as
+   *  `HoldingValuation.valuedAtCost`). Optional — omitted on older fixtures;
+   *  `computeTrades` always sets it (`false` when closed or priced). */
+  valuedAtCost?: boolean;
   dividends: string; // display currency (instrument income within the holding window)
   totalReturn: string; // realized + unrealized + dividends, display currency
   totalReturnPct: number | null;

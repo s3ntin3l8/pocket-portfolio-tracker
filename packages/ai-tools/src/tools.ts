@@ -431,7 +431,8 @@ export function createTools(client: ApiClient, opts: CreateToolsOptions = {}): A
       "realized/dividends by year. Use it for 'what did I make selling X' or 'how did my closed trades do'. " +
       `At most ${MAX_TRADES} trades (newest first); the rest are counted in omitted. The headline totals and ` +
       "the by-year figures cover every trade in scope, not just the filtered rows (see totalsScope); a calendar " +
-      "year's realized P&L is realizedByYear. " +
+      "year's realized P&L is realizedByYear. Open trades with valuedAtCost=true have no usable market price " +
+      "and are valued at cost (no measured unrealized gain). " +
       BASIS_NOTE,
     inputSchema: z.object({
       portfolioId: optionalPortfolioId,
@@ -484,6 +485,7 @@ export function createTools(client: ApiClient, opts: CreateToolsOptions = {}): A
           symbol: t.instrument?.symbol ?? null,
           name: t.instrument ? (t.instrument.displayName ?? t.instrument.name) : null,
           status: t.status,
+          valuedAtCost: t.valuedAtCost ?? false,
           entryDate: t.entryDate,
           exitDate: t.exitDate,
           holdingDays: t.holdingDays,

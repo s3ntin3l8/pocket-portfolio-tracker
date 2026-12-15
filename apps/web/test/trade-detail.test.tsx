@@ -147,4 +147,40 @@ describe("TradeDetail, closed trade", () => {
     expect(within(row("Proceeds")).getByText("IDR 1,010,000")).toBeInTheDocument();
     expect(screen.queryByText("Income while held")).toBeNull();
   });
+
+  it("shows neutral dashes and the at-cost disclosure for an open trade valued at cost", () => {
+    const atCost: Trade = {
+      ...CLOSED,
+      instrumentId: "i-sbr",
+      status: "open",
+      exitDate: null,
+      avgExitPrice: null,
+      realizedPnL: "0",
+      unrealizedPnL: "0",
+      valuedAtCost: true,
+      dividends: "84000",
+      totalReturn: "84000",
+      totalReturnPct: 0.068,
+      annualizedPct: -0.2,
+      legs: [],
+    };
+    draw(atCost);
+    const lead = screen.getByTestId("trade-detail-lead");
+    expect(within(lead).getByText("Total return")).toBeInTheDocument();
+    expect(within(lead).getByText("—").className).toContain("text-muted-foreground");
+    expect(within(lead).getByText("—").className).not.toMatch(/success|destructive/);
+    expect(lead).toHaveTextContent("valued at cost: no market price, so no measured gain");
+    expect(within(lead).queryByText(/\+IDR 84,000/)).toBeNull();
+
+    const breakdown = screen.getByText("Breakdown").parentElement!;
+    expect(within(row("Unrealized P&L")).getByText("—")).toBeInTheDocument();
+    expect(within(row("Unrealized P&L")).getByText("—").className).not.toMatch(
+      /success|destructive/,
+    );
+    expect(within(row("Income collected")).getByText("IDR 84,000")).toBeInTheDocument();
+    expect(
+      within(within(breakdown).getByText("Total return").parentElement!).getByText("—"),
+    ).toBeInTheDocument();
+    expect(within(row("Annualized")).getByText("—")).toBeInTheDocument();
+  });
 });

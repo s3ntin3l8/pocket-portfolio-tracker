@@ -1236,6 +1236,40 @@ describe("trades, instruments and the other new tools", () => {
     expect(open.matching).toBe(1);
   });
 
+  it("get_trades projects valuedAtCost on open trades and documents it", async () => {
+    expect(byName("get_trades").description).toMatch(/valuedAtCost/);
+    const atCostLog = tradeLog();
+    atCostLog.trades = [
+      {
+        ...atCostLog.trades[2]!,
+        instrumentId: "i-sbr",
+        status: "open",
+        exitDate: null,
+        valuedAtCost: true,
+        unrealizedPnL: "0",
+        totalReturn: "84000",
+        totalReturnPct: 0.068,
+      },
+      atCostLog.trades[0]!,
+    ];
+    const atCostTools = createTools({
+      ...client,
+      getNetWorthTrades: async () => atCostLog as never,
+    });
+    const t = atCostTools.find((x) => x.name === "get_trades")!;
+    const out = (await t.handler(t.inputSchema.parse({}))) as {
+      trades: { status: string; valuedAtCost: boolean; instrumentId: string }[];
+    };
+    expect(out.trades.find((x) => x.instrumentId === "i-sbr")).toMatchObject({
+      status: "open",
+      valuedAtCost: true,
+    });
+    expect(out.trades.find((x) => x.instrumentId === I1)).toMatchObject({
+      status: "closed",
+      valuedAtCost: false,
+    });
+  });
+
   it("get_trades uses the portfolio or the all-portfolios endpoint, with method and basis", async () => {
     calls.length = 0;
     const t = byName("get_trades");
