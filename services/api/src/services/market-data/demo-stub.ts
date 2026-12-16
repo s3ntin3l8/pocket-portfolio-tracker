@@ -16,6 +16,9 @@ import { getDb } from "../../db/client.js";
  * seeded price with the seeded previous close before it, so the price box agrees with the
  * holdings pages. Candles are generated per request and never stored, so `prices` (sparklines,
  * YTD change) stays as seeded.
+ *
+ * The series is synthetic: it ignores seeded corporate actions (a split inside the range shows no
+ * step) and reaches back at most `MAX_DAYS`, also for `getHistoryFrom`.
  */
 
 export interface DemoPrice {
@@ -103,7 +106,7 @@ export function createDemoMarketProvider(lookup: DemoPriceLookup = dbLookup): Ma
       return {
         price: seeded.price,
         currency: ref.currency,
-        asOf: new Date().toISOString(),
+        asOf: new Date(todayMs()).toISOString(),
         previousClose: seeded.previousClose,
       };
     },

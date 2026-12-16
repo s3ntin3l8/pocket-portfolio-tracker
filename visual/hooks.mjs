@@ -110,9 +110,9 @@ const PNG_1X1 = Buffer.from(
 const NEW_SETTINGS = new Set(["assistantAttachments"]);
 const FILE_CHOOSER_SCENES = new Set(["assistant-attachment"]);
 
-// The demo's instrument lookup (`GET /instruments/lookup`) asks the live market-data providers
-// (Yahoo, JustETF, … reach the network from the demo), so a scene that shows the open result list
-// answers it from a fixed list instead. As live, providers repeat the saved XETRA listing (the
+// The demo's instrument lookup (`GET /instruments/lookup`) only knows the small fixture catalogue
+// (no network provider, `DEMO_MARKET_STUB`), so a scene that shows the open result list answers it
+// from a fixed list instead. As live, providers repeat the saved XETRA listing (the
 // list keeps the saved one) and one listing comes from two of them (the list shows it once).
 const VWCE_LISTING = {
   symbol: "VWCE",
