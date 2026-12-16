@@ -539,6 +539,9 @@ export async function startDemo({
       MARKET_DATA_TTL_MS: "999999999",
       // Same for FX: the seeded daily rates are the whole table; never fetch live ones.
       FX_PROVIDER: "none",
+      // Instrument history and fundamentals don't go through that cache: serve them from the
+      // seeded prices too, with no live provider. Refused outside this embedded database.
+      DEMO_MARKET_STUB: "1",
       // Playwright plus Next's background polling exceed the default 100 req/min.
       RATE_LIMIT_MAX: "100000",
       PORT: DEMO_API_PORT,

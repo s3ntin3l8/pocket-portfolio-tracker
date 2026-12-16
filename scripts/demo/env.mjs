@@ -105,6 +105,8 @@ export function assertDemoEnv(
   // rates over it and put a step in the aggregate history.
   if (api && env.FX_PROVIDER !== "none")
     problems.push("the API must use FX_PROVIDER=none (seeded rates only, no live lookups)");
+  if (api && env.DEMO_MARKET_STUB !== "1")
+    problems.push("the API must use DEMO_MARKET_STUB=1 (seeded market data only)");
   for (const key of ["HOME", "TMPDIR"])
     if (!env[key] || !inside(demoDir, env[key]))
       problems.push(`${key} must be inside the demo dir`);

@@ -10,6 +10,7 @@ import { getDb, getEncryption } from "../../db/client.js";
 import type { ProviderDescriptor, ResolvedSecret } from "./types.js";
 import { PROVIDER_REGISTRY, resolveProviderConfig } from "./registry.js";
 import { recordCall, clearUsageCache } from "./call-tracker.js";
+import { demoMarketProviderFromEnv } from "./demo-stub.js";
 
 let service: MarketDataService | null = null;
 
@@ -48,7 +49,11 @@ export async function resolveCredentials(
 export async function getMarketData(): Promise<MarketDataService> {
   if (service) return service;
   const providers: MarketDataProvider[] = [];
-  if (process.env.NODE_ENV !== "test") {
+  // The demo instance serves seeded data only: none of the network providers are registered.
+  const demo = demoMarketProviderFromEnv();
+  if (demo) {
+    providers.push(demo);
+  } else if (process.env.NODE_ENV !== "test") {
     const db = getDb();
     const [rows, credentials] = await Promise.all([
       db
