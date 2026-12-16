@@ -48,14 +48,14 @@ jobs:
       # Scene names, comma-separated (a space or a path would not mean the same thing):
       # - holdings: the landing list, with the app shell and navigation on every viewport.
       # - activity: the other main list (transaction rows, filters).
-      # - accounts-depot: a detail view. Not `instrument`: it shows a live quote, so it differs from a cached
-      #   base on every run (#1395).
+      # - instrument: a detail view, reached by navigating from a list (deterministic since #1639).
       # - add-sheet: phone only, the bottom navigation bar and its Add menu.
-      smoke-routes: "holdings,activity,accounts-depot,add-sheet"
+      smoke-routes: "holdings,activity,instrument,add-sheet"
       # drift-check needs the base cache; explicit so that turning it off cannot drop drift silently.
       base-cache: true
       pages: true
       node-version: "26"
-      # One side takes about 40 minutes since the redesign (604 shots), and a run without a cached base renders
-      # two (about 80). A lower limit cancels every main run before it files the base cache, so no run ever gets one (#1539).
-      timeout-minutes: 100
+      # One side takes 40-52 minutes (about 670 shots), and a run without a cached base renders two: up to 99
+      # minutes measured, and about 107 for a main run that a 100 minute limit cancelled. A cancelled main run files
+      # no base cache, so the runs after it render two sides again (#1539). Keep about 30% over the slowest run.
+      timeout-minutes: 140
