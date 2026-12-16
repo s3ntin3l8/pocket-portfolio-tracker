@@ -689,6 +689,16 @@ describe("startDemo clock and session hand-off", () => {
     expect(seen.webEnv.DEMO_CHAT_STUB).toBeUndefined();
   });
 
+  it("lifts the API's request and chat turn limits, so a full visual check isn't refused", async () => {
+    let apiEnv;
+    const boot = async (ctx) => {
+      apiEnv = ctx.apiEnv;
+    };
+    await startDemo({ quiet: true, boot }).then((d) => d.stop());
+    expect(apiEnv.RATE_LIMIT_MAX).toBe("100000");
+    expect(apiEnv.ASSISTANT_RATE_LIMIT_MAX).toBe("100000");
+  });
+
   it("gives the web app a long session only while the clock is frozen", async () => {
     // Auth.js stamps the session cookie's Expires from the server clock; frozen behind the
     // browser's, the default 30 days would hand out a cookie that is already expired.

@@ -75,6 +75,7 @@ describe("assertDemoEnv refuses a poisoned environment", () => {
           STORAGE_PROVIDER: "folder",
           STORAGE_FOLDER_PATH: path.join(demoDir, "s"),
           FX_PROVIDER: "none",
+          DEMO_MARKET_STUB: "1",
         },
         demoDir,
         { api: true, collect: true },
@@ -86,6 +87,18 @@ describe("assertDemoEnv refuses a poisoned environment", () => {
     const folder = { STORAGE_PROVIDER: "folder", STORAGE_FOLDER_PATH: path.join(demoDir, "s") };
     refuses(folder, { api: true });
     refuses({ ...folder, FX_PROVIDER: "frankfurter" }, { api: true });
+  });
+
+  it("an API env that may call live market-data providers", () => {
+    const env = {
+      ...base,
+      STORAGE_PROVIDER: "folder",
+      STORAGE_FOLDER_PATH: path.join(demoDir, "s"),
+      FX_PROVIDER: "none",
+    };
+    expect(assertDemoEnv(env, demoDir, { api: true, collect: true })).toEqual([
+      "the API must use DEMO_MARKET_STUB=1 (seeded market data only)",
+    ]);
   });
 
   it("throws unless collecting", () => {

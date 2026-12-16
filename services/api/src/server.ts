@@ -1,11 +1,14 @@
 import { buildApp } from "./app.js";
 import { demoChatProviderFromEnv } from "./services/chat/demo-stub.js";
+import { demoMarketProviderFromEnv } from "./services/market-data/demo-stub.js";
 import { startScheduler } from "./services/scheduler.js";
 
 async function start() {
   // Demo only (DEMO_CHAT_STUB=1, embedded database): a scripted chat provider, so the assistant
   // panel can be rendered without a key or a network. Null everywhere else.
   const chatProvider = demoChatProviderFromEnv();
+  // Demo only (DEMO_MARKET_STUB=1): refuse a misplaced flag at startup, not on the first request.
+  demoMarketProviderFromEnv();
   const app = await buildApp(chatProvider ? { chatProvider } : {});
 
   // Close the server (and DB via the onClose hook) on termination signals.

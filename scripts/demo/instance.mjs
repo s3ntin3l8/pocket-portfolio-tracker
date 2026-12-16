@@ -539,8 +539,14 @@ export async function startDemo({
       MARKET_DATA_TTL_MS: "999999999",
       // Same for FX: the seeded daily rates are the whole table; never fetch live ones.
       FX_PROVIDER: "none",
+      // Instrument history and fundamentals don't go through that cache: serve them from the
+      // seeded prices too, with no live provider. Refused outside this embedded database.
+      DEMO_MARKET_STUB: "1",
       // Playwright plus Next's background polling exceed the default 100 req/min.
       RATE_LIMIT_MAX: "100000",
+      // Chat turns have their own hourly budget (30 per user). Every assistant scene spends from
+      // the one demo user's, and a full visual check goes past it: the last scenes got a 429.
+      ASSISTANT_RATE_LIMIT_MAX: "100000",
       PORT: DEMO_API_PORT,
       HOST: "127.0.0.1",
       LOG_LEVEL: "warn",
