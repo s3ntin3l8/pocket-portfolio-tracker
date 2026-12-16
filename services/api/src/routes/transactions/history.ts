@@ -42,6 +42,7 @@ import {
   computeBenchmarkIndex,
   carryForwardBenchmark,
 } from "../../services/benchmark.js";
+import { valuationNow } from "../../lib/valuation-now.js";
 
 /**
  * Per-point FX for intraday (1D/7D) rows: each row converts at the rate of its own
@@ -269,7 +270,7 @@ export function registerHistoryRoutes(app: FastifyInstance) {
             "today",
             fxProvider,
           );
-          const asOf = new Date();
+          const asOf = valuationNow();
           flows.push({ amount: summary.netWorth, date: asOf });
 
           const rate = xirr(flows);

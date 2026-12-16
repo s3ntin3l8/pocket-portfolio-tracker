@@ -17,6 +17,7 @@ import { getFxRates, makeFxRateFn } from "../../../services/fx.js";
 import { boundaryFlows, excludeFxMissingInstruments, type KindedCashFlowPoint } from "./flows.js";
 import { instrumentMeta } from "./helpers.js";
 import { Decimal } from "decimal.js";
+import { valuationNow } from "../../../lib/valuation-now.js";
 
 export function enrichContributions(
   stats: ContributionStats,
@@ -63,7 +64,7 @@ export function enrichContributions(
   // xirr takes Number(amount) at its boundary (its Newton-Raphson iteration is
   // float-based), so the conversion here is a deliberate handoff to a float
   // algorithm — not a money computation in this file. #S2 leaves this alone.
-  const asOf = new Date();
+  const asOf = valuationNow();
   const allFlows: CashFlowPoint[] = [...flows, { amount: currentValueDec.toNumber(), date: asOf }];
   const rate = flows.length ? xirr(allFlows) : NaN;
   const xirrVal = Number.isFinite(rate) ? rate : null;
