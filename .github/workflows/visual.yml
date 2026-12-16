@@ -40,10 +40,13 @@ jobs:
     with:
       # Each push to main is checked against its parent: a change the merged PR did not show is drift.
       drift-check: true
+      # A push whose parent's render is not cached yet (merges closer together than a run takes) renders the parent
+      # too, so it still gets a verdict: two sides instead of one. When it succeeds it files both renders, so the
+      # next push that starts after it has finished renders one side again (#1625).
+      drift-on-miss: true
       # A PR renders only the scenes of its `visual-expect` marker (PR body, else the issue it closes) plus the
       # smoke set. It renders everything without a marker, with a name that is not a scene, or when it changes the
-      # render harness. Pushes to main always render everything, and drift-check there catches what was left out, but
-      # only when the parent commit's render is already cached; otherwise the run reports drift as not checked.
+      # render harness. Pushes to main always render everything, and drift-check there catches what was left out.
       narrow-prs: true
       # Scene names, comma-separated (a space or a path would not mean the same thing):
       # - holdings: the landing list, with the app shell and navigation on every viewport.
