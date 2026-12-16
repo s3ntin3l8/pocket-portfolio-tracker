@@ -29,6 +29,7 @@ export async function buildTradeLog(
   existingFxRates?: Record<string, string>,
   portfolioId?: string,
 ): Promise<TradeLog> {
+  const now = valuationNow();
   const currencies = new Set<string>(coreTxns.map((t) => t.currency));
   for (const p of Object.values(prices)) currencies.add(p.currency);
   const fx = makeFxRateFn(
@@ -58,7 +59,7 @@ export async function buildTradeLog(
         displayCurrency: target,
         fx: () => "1",
         method,
-        now: valuationNow(),
+        now,
         costBasisMode,
         instruments: instrumentsMeta,
       }).trades.filter((t) => droppedInstrumentIds.has(t.instrumentId)).length;
@@ -75,7 +76,7 @@ export async function buildTradeLog(
     instruments: instrumentsMeta,
     portfolioId,
     excludedCount,
-    now: valuationNow(),
+    now,
   });
 }
 

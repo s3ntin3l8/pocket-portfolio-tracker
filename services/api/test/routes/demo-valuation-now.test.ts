@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
-import { instruments, users } from "@portfolio/db";
+import { instruments, portfolioSnapshots, users } from "@portfolio/db";
 import { FixtureProvider, MarketDataService } from "@portfolio/market-data";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
@@ -31,6 +31,9 @@ async function figures(minutes: number) {
     openTrade: (await get(`/portfolios/${portfolioId}/trades`)).trades[0].annualizedPct,
     performance: (await get(`/portfolios/${portfolioId}/performance`)).xirr,
     netWorth: (await get("/networth")).xirr,
+    // The period figures weight each flow by its distance to "now".
+    periodXirr: (await get("/networth?period=ytd")).periodXirr,
+    periodPnLPct: (await get("/networth?period=ytd")).periodPnLPct,
     contributions: (await get(`/portfolios/${portfolioId}/contributions`)).xirr,
   };
 }
@@ -89,6 +92,24 @@ describe("annualized returns in the demo", () => {
       },
     });
     expect(res.statusCode).toBe(201);
+    // The opening value of the year, and a second buy inside it for the weighting to act on.
+    await app.db
+      .insert(portfolioSnapshots)
+      .values({ portfolioId, date: "2026-01-02", netWorth: "1100", currency: "EUR" });
+    const later = await app.inject({
+      method: "POST",
+      url: `/portfolios/${portfolioId}/transactions`,
+      headers,
+      payload: {
+        type: "buy",
+        instrumentId: instrument.id,
+        quantity: "5",
+        price: "120",
+        currency: "EUR",
+        executedAt: "2026-06-01T00:00:00.000Z",
+      },
+    });
+    expect(later.statusCode).toBe(201);
   });
 
   afterAll(async () => {
@@ -103,7 +124,8 @@ describe("annualized returns in the demo", () => {
     vi.stubEnv("DEMO_MARKET_STUB", "1");
     vi.stubEnv("DEMO_NOW", DEMO_NOW);
     const early = await figures(1);
-    for (const value of Object.values(early)) expect(value).toEqual(expect.any(Number));
+    for (const value of Object.values(early))
+      expect(Number.parseFloat(String(value))).not.toBeNaN();
     expect(await figures(40)).toEqual(early);
   });
 

@@ -56,7 +56,7 @@ export function registerNetworthRoutes(app: FastifyInstance) {
         ? (request.query.period as "ytd" | "1y" | "5y")
         : "max";
       // UTC calendar day (audit D9) — snapshot dates are UTC day keys.
-      const periodStart = periodStartFor(period, new Date());
+      const periodStart = periodStartFor(period, valuationNow());
 
       if (holderId != null) {
         const [holder] = await app.db
