@@ -15,6 +15,7 @@ import {
 import { getFxRates, makeFxRateFn } from "../../../services/fx.js";
 import type { InstrumentMeta } from "../../../services/valuation.js";
 import { corporateActionsFor } from "./helpers.js";
+import { valuationNow } from "../../../lib/valuation-now.js";
 
 export async function buildTradeLog(
   app: FastifyInstance,
@@ -57,6 +58,7 @@ export async function buildTradeLog(
         displayCurrency: target,
         fx: () => "1",
         method,
+        now: valuationNow(),
         costBasisMode,
         instruments: instrumentsMeta,
       }).trades.filter((t) => droppedInstrumentIds.has(t.instrumentId)).length;
@@ -73,6 +75,7 @@ export async function buildTradeLog(
     instruments: instrumentsMeta,
     portfolioId,
     excludedCount,
+    now: valuationNow(),
   });
 }
 

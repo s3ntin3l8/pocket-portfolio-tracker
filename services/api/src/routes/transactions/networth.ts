@@ -34,6 +34,7 @@ import {
   portfolioContributionStats,
   PORTFOLIO_VALUATION_CONCURRENCY,
 } from "./shared.js";
+import { valuationNow } from "../../lib/valuation-now.js";
 
 export function registerNetworthRoutes(app: FastifyInstance) {
   app.get<{ Querystring: { costBasis?: string; holderId?: string; period?: string } }>(
@@ -183,7 +184,7 @@ export function registerNetworthRoutes(app: FastifyInstance) {
         if (!isReadOnlyPat(request)) void enqueueInstrumentMetadata();
       }
 
-      const asOf = new Date();
+      const asOf = valuationNow();
       flows.push({ amount: aggregated.netWorth, date: asOf });
       const rate = xirr(flows);
 
