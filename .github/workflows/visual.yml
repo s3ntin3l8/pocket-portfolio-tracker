@@ -48,7 +48,7 @@ jobs:
       # Scene names, comma-separated (a space or a path would not mean the same thing):
       # - holdings: the landing list, with the app shell and navigation on every viewport.
       # - activity: the other main list (transaction rows, filters).
-      # - instrument: a detail view, reached by navigating from a list.
+      # - instrument: a detail view, reached by navigating from a list (deterministic since #1639).
       # - add-sheet: phone only, the bottom navigation bar and its Add menu.
       smoke-routes: "holdings,activity,instrument,add-sheet"
       # drift-check needs the base cache; explicit so that turning it off cannot drop drift silently.
