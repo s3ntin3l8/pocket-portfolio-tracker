@@ -25,6 +25,7 @@ jobs:
       image-name: "s3ntin3l8/${{ github.event.repository.name }}"
       push-release: true
       release-tag: ${{ needs.release-please.outputs.tag_name }}
+      cache-mode: "off"
     secrets: inherit
 
   build-docker-web:
@@ -39,6 +40,7 @@ jobs:
       image-name: "s3ntin3l8/${{ github.event.repository.name }}-web"
       push-release: true
       release-tag: ${{ needs.release-please.outputs.tag_name }}
+      cache-mode: "off"
       dockerfile: "apps/web/Dockerfile"
       build-args: |
         NEXT_PUBLIC_LOGODEV_TOKEN=${{ vars.NEXT_PUBLIC_LOGODEV_TOKEN }}

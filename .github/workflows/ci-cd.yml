@@ -153,6 +153,9 @@ jobs:
     with:
       image-name: "s3ntin3l8/${{ github.event.repository.name }}"
       push-edge: ${{ github.event_name == 'push' }}
+      # No layer cache: `COPY . .` precedes `npm ci`, so every commit invalidates the layers that cost time and a
+      # build restores almost nothing, while each merge wrote ~0.6 GB of `buildkit-blob` entries (#1614).
+      cache-mode: "off"
     secrets: inherit
 
   build-docker-web:
@@ -179,6 +182,9 @@ jobs:
     with:
       image-name: "s3ntin3l8/${{ github.event.repository.name }}-web"
       push-edge: ${{ github.event_name == 'push' }}
+      # No layer cache: `COPY . .` precedes `npm ci`, so every commit invalidates the layers that cost time and a
+      # build restores almost nothing, while each merge wrote ~0.6 GB of `buildkit-blob` entries (#1614).
+      cache-mode: "off"
       dockerfile: "apps/web/Dockerfile"
       build-args: |
         NEXT_PUBLIC_LOGODEV_TOKEN=${{ vars.NEXT_PUBLIC_LOGODEV_TOKEN }}

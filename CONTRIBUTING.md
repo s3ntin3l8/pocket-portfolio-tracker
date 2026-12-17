@@ -185,7 +185,9 @@ fallback, so without a bound each entry carries every earlier build's artifacts:
 `turbo.json` caps the local cache (CI's and your own). `actions-cache-prune.yml` (weekly, and when a PR
 closes) drops closed PRs' entries and any not restored for 7 days (visual-check base renders
 included; GitHub evicts those itself), and keeps the newest `turbo-` and `nextjs-` entry per ref;
-dispatch it with `dry-run` ticked to see what it would delete.
+dispatch it with `dry-run` ticked to see what it would delete. The two image builds do not use the Actions
+layer cache (`cache-mode: "off"` on every `docker-publish` caller): `COPY . .` precedes `npm ci`, so a build
+restored almost nothing while each merge wrote about 0.6 GB of `buildkit-blob` entries (#1614).
 Caller jobs invoking reusable workflows with write scopes **must declare a
 `permissions:` block** or the run fails at startup. `codeql`, `dependency-review`,
 `release-please`, `ghcr-cleanup` are also wired.
