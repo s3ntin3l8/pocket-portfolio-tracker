@@ -35,6 +35,7 @@ jobs:
     permissions:
       contents: write
       pages: write
+      id-token: write # the publish side's Pages deploy; validated at startup for the whole called workflow
       pull-requests: write
     uses: s3ntin3l8/.github/.github/workflows/visual-check.yml@main
     with:
