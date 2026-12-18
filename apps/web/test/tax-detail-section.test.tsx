@@ -119,6 +119,64 @@ describe("TaxHolderId", () => {
     expect(selfPay).toHaveTextContent("BBCA");
   });
 
+  it("lists the expected dividends and coupons with their final tax beside the self-pay box", () => {
+    const detail = {
+      ...idDetail,
+      indonesianFinalTax: {
+        ...idDetail.indonesianFinalTax,
+        expected: [
+          {
+            instrumentId: "b",
+            symbol: "SBR015T2",
+            kind: "coupon",
+            date: "2026-12-15",
+            currency: "IDR",
+            category: "bond_interest",
+            rate: "0.10",
+            gross: "59167",
+            tax: "5916.70",
+            withheldAtSource: true,
+            estimated: true,
+          },
+          {
+            instrumentId: "f",
+            symbol: "RDSN",
+            kind: "dividend",
+            date: "2026-12-20",
+            currency: "IDR",
+            category: "fund_distribution",
+            rate: "0",
+            gross: "100000",
+            tax: "0.00",
+            withheldAtSource: false,
+            estimated: true,
+          },
+        ],
+      },
+    } as unknown as TaxYearDetail;
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <TaxHolderId
+          detail={detail}
+          money={money}
+          currency="IDR"
+          locale="en"
+          year={2026}
+          holderKey="h1"
+          t={t}
+        />
+      </NextIntlClientProvider>,
+    );
+    const box = screen.getByRole("region", { name: "id.expected.title" });
+    expect(box).toHaveTextContent("SBR015T2");
+    expect(box).toHaveTextContent("id.expected.taxWithheld");
+    // A 0% category says so instead of showing a zero tax.
+    expect(box).toHaveTextContent("RDSN");
+    expect(box).toHaveTextContent("id.expected.notTaxed");
+    const titles = boxTitles();
+    expect(titles.indexOf("id.expected.title")).toBe(titles.indexOf("id.selfPay.title") + 1);
+  });
+
   it("says so when the breakdown is missing", () => {
     render(
       <TaxHolderId

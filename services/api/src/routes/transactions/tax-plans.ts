@@ -27,6 +27,7 @@ import {
   DE_TAX_ALLOWANCE_DEFAULT_EUR,
   buildTfRates,
   computeIndonesianFinalTaxFromTradeLog,
+  idExpectedForSources,
   convertLossCarryForward,
   foreignTaxCreditForYear,
   loadIdDepositFx,
@@ -326,6 +327,9 @@ export async function idTaxForYear(
   year: number,
   display: string,
   fxProvider: FxProvider | null | undefined,
+  /** Attach the rest-of-year `expected` payments (the Income forecast: costly, so only the
+   *  report asks; the year ledger does not). */
+  withExpected = false,
 ) {
   // The per-portfolio loadValuation returned fxRates for each portfolio's display
   // (its baseCurrency), not the networth-level `display`. Re-derive a display→
@@ -349,7 +353,7 @@ export async function idTaxForYear(
     idrAt: await loadIdGoldFx(app, incomeSources, plan.meta, display, fxProvider),
   }))();
   const loaders = await plan.idLoaders;
-  return computeIndonesianFinalTaxFromTradeLog({
+  const idTax = computeIndonesianFinalTaxFromTradeLog({
     tradeLog: plan.mergedLog,
     incomeSources,
     cryptoBooks: plan.perPortfolio.map((p) => ({
@@ -363,4 +367,14 @@ export async function idTaxForYear(
     displayCurrency: display,
     fxRates: displayRates,
   });
+  if (!withExpected) return idTax;
+  const expected = await idExpectedForSources(
+    app,
+    plan.perPortfolio,
+    plan.meta,
+    display,
+    displayRates,
+    year,
+  );
+  return { ...idTax, expected };
 }

@@ -498,6 +498,68 @@ export interface IdYearTax {
   tax: string;
 }
 
+/** One forecast payment, already in the report's currency (from the Income calendar). */
+export interface IdExpectedInput {
+  instrumentId: string;
+  symbol: string;
+  kind: "dividend" | "coupon";
+  /** Expected payment date (YYYY-MM-DD). */
+  date: string;
+  currency: string;
+  category: IdIncomeCategory;
+  gross: string;
+}
+
+/** One expected dividend or coupon with the final tax it will carry. Always an estimate. */
+export interface IdExpectedPayment {
+  instrumentId: string;
+  symbol: string;
+  kind: "dividend" | "coupon";
+  /** Expected payment date (YYYY-MM-DD); a projected one is the usual month, not a promise. */
+  date: string;
+  currency: string;
+  category: IdIncomeCategory;
+  /** The category's final rate; "0" for a fund distribution ("not taxed"); null for foreign
+   *  income (marginal rate, unknown). */
+  rate: string | null;
+  gross: string;
+  /** gross × rate; null for foreign income. */
+  tax: string | null;
+  /** True when the payer withholds the tax (bond coupons), so there is nothing to self-pay. */
+  withheldAtSource: boolean;
+  estimated: true;
+}
+
+/** Final tax on each expected payment by its category's rate, in date order. */
+export function idExpectedPayments(rows: IdExpectedInput[]): IdExpectedPayment[] {
+  // One payment per (instrument, date, kind, category): the same instrument in several depots
+  // is pooled, as the Income calendar shows it.
+  const pooled = new Map<string, IdExpectedInput>();
+  for (const r of rows) {
+    const key = `${r.instrumentId}:${r.date}:${r.kind}:${r.category}`;
+    const prev = pooled.get(key);
+    pooled.set(key, prev ? { ...prev, gross: D(prev.gross).plus(r.gross).toString() } : r);
+  }
+  return [...pooled.values()]
+    .map((r) => {
+      const rate = idIncomeTaxRate(r.category);
+      return {
+        instrumentId: r.instrumentId,
+        symbol: r.symbol,
+        kind: r.kind,
+        date: r.date,
+        currency: r.currency,
+        category: r.category,
+        rate,
+        gross: D(r.gross).toFixed(2),
+        tax: rate === null ? null : D(r.gross).times(rate).toFixed(2),
+        withheldAtSource: idIncomeWithheldAtSource(r.category),
+        estimated: true as const,
+      };
+    })
+    .sort((a, b) => a.date.localeCompare(b.date) || a.symbol.localeCompare(b.symbol));
+}
+
 export interface IndonesianFinalTaxInput {
   /** The selected tax year. */
   year: number;
@@ -552,6 +614,10 @@ export interface IndonesianFinalTax {
   taxWithheldAtSource: string;
   /** The part the investor pays (domestic dividends, unless reinvested). */
   taxToSelfPay: string;
+  /** Rest-of-year dividends and coupons still expected (current year only), each with the
+   *  final tax by its category's rate. Estimates from the Income forecast; absent when the
+   *  caller did not attach any. */
+  expected?: IdExpectedPayment[];
   /** Sorted newest year first. */
   byYear: IdYearTax[];
 }
@@ -1022,6 +1088,9 @@ export function mergeIndonesianFinalTax(parts: IndonesianFinalTax[]): Indonesian
     totalGoldTax: totalGoldTax.toFixed(2),
     income,
     ...incomeTotals(income, totalSalesTax, totalCryptoTax),
+    ...(parts.some((p) => p.expected)
+      ? { expected: idExpectedPayments(parts.flatMap((p) => p.expected ?? [])) }
+      : {}),
     byYear: [...years.entries()]
       .sort(([a], [b]) => b - a)
       .map(([year, v]) => ({

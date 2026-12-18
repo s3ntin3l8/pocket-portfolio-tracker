@@ -29,7 +29,7 @@ import { TaxByYear } from "@/components/reports/tax/tax-by-year";
 import { ForeignTaxByCountry, WithheldByKind } from "@/components/reports/tax/tax-withheld";
 import type { TaxYearDetail } from "@/lib/server-api";
 import type { TaxSummaryHolderWithCarryForward } from "@/lib/server-api/_shared";
-import { cn, formatMoney, formatMoneyWhole } from "@/lib/utils";
+import { cn, formatDate, formatMoney, formatMoneyWhole } from "@/lib/utils";
 import type { TaxDepotRef } from "@/lib/tax-depot-refs";
 
 /** Two boxes side by side from 760px; a lone one spans the row. */
@@ -304,6 +304,8 @@ export function TaxHolderId({
     (r) => !r.withheldAtSource && r.tax != null && Number(r.tax) > 0,
   );
 
+  const expected = idTax.expected ?? [];
+
   return (
     <>
       <SettingsColumns
@@ -368,6 +370,46 @@ export function TaxHolderId({
               )}
               <TaxNote>{t("id.notes.domestic_dividend")}</TaxNote>
             </TaxBox>
+            {expected.length > 0 && (
+              <TaxBox title={t("id.expected.title")}>
+                <ul className="grid">
+                  {expected.map((r) => (
+                    <li
+                      key={`${r.instrumentId}:${r.date}:${r.kind}`}
+                      className="flex min-w-0 items-baseline justify-between gap-3 border-t border-line py-2"
+                    >
+                      <span className="grid min-w-0">
+                        <span className="font-medium">{r.symbol}</span>
+                        <span className="text-body-sm text-muted-foreground">
+                          {r.kind === "coupon"
+                            ? t("id.expected.kind.coupon")
+                            : t("id.expected.kind.dividend")}{" "}
+                          · {formatDate(r.date, locale)}
+                        </span>
+                      </span>
+                      <span className="grid justify-items-end">
+                        <span className="tabular whitespace-nowrap font-medium">
+                          {formatMoney(Number(r.gross), r.currency, locale)}
+                        </span>
+                        <span className="text-body-sm text-muted-foreground">
+                          {r.tax === null
+                            ? t("id.expected.marginal")
+                            : r.rate === "0"
+                              ? t("id.expected.notTaxed")
+                              : t(
+                                  r.withheldAtSource
+                                    ? "id.expected.taxWithheld"
+                                    : "id.expected.tax",
+                                  { tax: formatMoney(Number(r.tax), r.currency, locale) },
+                                )}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <TaxNote>{t("id.expected.note")}</TaxNote>
+              </TaxBox>
+            )}
           </>
         }
         side={

@@ -2992,6 +2992,15 @@
         "none": "Tidak ada yang perlu dibayar sendiri di {year}.",
         "line": "Dividen · kotor {gross}"
       },
+      "expected": {
+        "title": "Perkiraan dividen & kupon",
+        "kind": { "coupon": "Kupon", "dividend": "Dividen" },
+        "tax": "pajak final {tax}",
+        "taxWithheld": "pajak final {tax} · dipotong",
+        "notTaxed": "tidak dipajaki",
+        "marginal": "dipajaki dengan tarif marginal Anda",
+        "note": "Masih diperkirakan hingga 31 Des, dihitung dari kepemilikan dan pembayaran sebelumnya. Jumlah dan tanggal bisa berbeda."
+      },
       "about": {
         "title": "Cara kerja pajak final",
         "foreignTitle": "Pendapatan luar negeri",

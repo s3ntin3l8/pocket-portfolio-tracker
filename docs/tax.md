@@ -446,6 +446,13 @@ in neither figure. The Tax page
 shows both in the hero card and labels each income row "withheld at source" or "you pay", so
 withheld tax doesn't read as tax still owed.
 
+`expected[]` (current year only, estimates) lists the dividends and coupons still to come until
+31 Dec, taken from the same forecast as the Income calendar (`buildIncomeStats().upcoming`), each
+with its category's final rate applied to the gross: `rate` "0" is a fund distribution ("not
+taxed"), `tax: null` is foreign income, `withheldAtSource` marks coupons the payer withholds. It is
+not part of `estimatedTax`, which stays what the ledger shows. `/networth/tax` and
+`/portfolios/:id/tax` carry it; the year ledger does not.
+
 The 0.1% is computed from quantity × price (fees excluded): the trade log's
 `nativeGrossProceeds`, converted into the report currency at the **sale date**.
 `grossProceeds` is that same figure at the valuation rate and stays the performance

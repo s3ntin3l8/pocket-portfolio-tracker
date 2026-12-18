@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  idExpectedPayments,
   indonesianFinalTax,
   mergeIndonesianFinalTax,
   classifyIdIncome,
@@ -1320,5 +1321,59 @@ describe("gold-bar PPh 22", () => {
     expect(result.estimatedTax).toBe("1000.00");
     expect(result.totalGoldTax).toBe("50000.00");
     expect(result.byYear[0]).toMatchObject({ tax: "1000.00" });
+  });
+});
+
+describe("idExpectedPayments", () => {
+  it("pools the same payment across depots into one row", () => {
+    const row = {
+      currency: "IDR",
+      kind: "coupon" as const,
+      instrumentId: "b",
+      symbol: "SBR015T2",
+      date: "2026-12-15",
+      category: "bond_interest" as const,
+    };
+    const out = idExpectedPayments([
+      { ...row, gross: "40000" },
+      { ...row, gross: "20000" },
+    ]);
+    expect(out).toHaveLength(1);
+    expect(out[0]!.gross).toBe("60000.00");
+    expect(out[0]!.tax).toBe("6000.00");
+  });
+
+  it("applies each category's final rate, sorted by date; fund distributions are not taxed", () => {
+    const base = { currency: "IDR", kind: "coupon" as const };
+    const out = idExpectedPayments([
+      {
+        ...base,
+        instrumentId: "f",
+        symbol: "RDSN",
+        date: "2026-12-20",
+        category: "fund_distribution",
+        gross: "100000",
+      },
+      {
+        ...base,
+        instrumentId: "b",
+        symbol: "SBR015T2",
+        date: "2026-12-15",
+        category: "bond_interest",
+        gross: "59167",
+      },
+      {
+        ...base,
+        instrumentId: "x",
+        symbol: "FOR",
+        date: "2026-12-16",
+        category: "foreign",
+        gross: "10",
+      },
+    ]);
+    expect(out.map((r) => r.symbol)).toEqual(["SBR015T2", "FOR", "RDSN"]);
+    expect(out[0]).toMatchObject({ tax: "5916.70", withheldAtSource: true, estimated: true });
+    expect(out[1]).toMatchObject({ rate: null, tax: null });
+    expect(out[2]).toMatchObject({ rate: "0", tax: "0.00", withheldAtSource: false });
   });
 });

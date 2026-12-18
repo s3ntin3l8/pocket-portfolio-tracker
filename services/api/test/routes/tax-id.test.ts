@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { generateKeyPair, SignJWT } from "jose";
 import { fxRates, instruments } from "@portfolio/db";
@@ -2129,5 +2129,127 @@ describe("Indonesian tax amounts convert at the payment or sale date", () => {
     expect(body.indonesianFinalTax.income.map((r) => r.symbol)).toEqual(["IDX-FX-KEEP"]);
     expect(body.indonesianFinalTax.totalIncomeGross).toBe("1000000.00");
     expect(body.fxMissingCurrencies).toContain("CHF");
+  });
+});
+
+describe("Indonesian expected dividends and coupons with their final tax", () => {
+  // The forecast only exists for the current year, so the test pins "today" (Date only).
+  const year = 2026;
+  // The bond pays on the 28th, so pinning today to a payment day asserts that day is kept.
+  const today = "2026-06-28";
+
+  beforeAll(async () => {
+    const kp = await generateKeyPair("ES256");
+    privateKey = kp.privateKey;
+    process.env.AUTHENTIK_ISSUER = ISSUER;
+    process.env.AUTHENTIK_AUDIENCE = AUDIENCE;
+    process.env.RATE_LIMIT_MAX = "10000";
+    app = await buildApp({ authKey: kp.publicKey });
+  });
+
+  afterAll(async () => {
+    await app.close();
+    closeDb();
+  });
+
+  it("lists the rest-of-year coupons with 10% final tax withheld at source", async () => {
+    const t = await token("tax-id-expected-1");
+    await setTaxRegime(t, "ID");
+    const portfolioId = await createPortfolio(t, { baseCurrency: "IDR", country: "ID" });
+    const [bond] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "SBR-EXPECTED",
+        market: "SBN",
+        assetClass: "bond" as "equity",
+        currency: "IDR",
+        name: "SBR expected",
+        faceValue: "1000000",
+        couponRate: "0.06",
+        couponSchedule: "monthly",
+        maturityDate: `${year + 14}-12-28`,
+      })
+      .returning();
+    await seedTransaction(app, portfolioId, auth(t), {
+      type: "buy",
+      instrumentId: bond!.id,
+      quantity: "1",
+      price: "1000000",
+      currency: "IDR",
+      executedAt: `${year - 1}-01-15T00:00:00.000Z`,
+    });
+
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${today}T12:00:00.000Z`));
+    let res: Awaited<ReturnType<typeof app.inject>>;
+    try {
+      res = await app.inject({
+        method: "GET",
+        url: `/portfolios/${portfolioId}/tax?year=${year}`,
+        headers: auth(t),
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(res.statusCode).toBe(200);
+    const expected = res.json().indonesianFinalTax.expected as {
+      symbol: string;
+      kind: string;
+      date: string;
+      category: string;
+      rate: string;
+      gross: string;
+      tax: string;
+      withheldAtSource: boolean;
+      estimated: boolean;
+    }[];
+    expect(expected.map((r) => r.date)).toEqual([
+      "2026-06-28",
+      "2026-07-28",
+      "2026-08-28",
+      "2026-09-28",
+      "2026-10-28",
+      "2026-11-28",
+      "2026-12-28",
+    ]);
+    for (const row of expected) {
+      expect(row).toMatchObject({
+        symbol: "SBR-EXPECTED",
+        kind: "coupon",
+        category: "bond_interest",
+        rate: "0.10",
+        gross: "5000.00",
+        tax: "500.00",
+        withheldAtSource: true,
+        estimated: true,
+      });
+    }
+
+    // Past years have no forecast.
+    const past = await app.inject({
+      method: "GET",
+      url: `/portfolios/${portfolioId}/tax?year=${year - 1}`,
+      headers: auth(t),
+    });
+    expect(past.json().indonesianFinalTax.expected).toEqual([]);
+
+    // /networth/tax carries the same rows per holder.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${today}T12:00:00.000Z`));
+    let nw: Awaited<ReturnType<typeof app.inject>>;
+    try {
+      nw = await app.inject({
+        method: "GET",
+        url: `/networth/tax?year=${year}`,
+        headers: auth(t),
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(nw.statusCode).toBe(200);
+    const holders = nw.json() as { indonesianFinalTax?: { expected?: unknown[] } }[];
+    expect(holders.flatMap((h) => h.indonesianFinalTax?.expected ?? [])).toHaveLength(
+      expected.length,
+    );
   });
 });
