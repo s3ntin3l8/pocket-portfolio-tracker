@@ -4,10 +4,15 @@ import { eq } from "drizzle-orm";
 import { Decimal } from "decimal.js";
 import { instruments, users } from "@portfolio/db";
 import { FixtureProvider, MarketDataService } from "@portfolio/market-data";
-import { netWorthResponseSchema } from "@portfolio/schema";
+import { netWorthResponseSchema, portfolioSummaryResponseSchema } from "@portfolio/schema";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
+
 import { overrideMarketData, invalidateMarketData } from "../../src/services/market-data.js";
+
+// A quote two days old: inside the stale-quote window, and not today, so the test tells the
+// price's own date from the day the request is served.
+const QUOTE_DAY = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
 
 // #1316: GET /networth returns, next to the merged holdings, every portfolio in scope with its
 // own unmerged rows — the same per-depot summaries the merge consumes, nothing re-derived.
@@ -68,7 +73,11 @@ describe("GET /networth byPortfolio (#1316)", () => {
     process.env.RATE_LIMIT_MAX = "10000";
     app = await buildApp({ authKey: kp.publicKey });
     // BYP_UNPRICED has no quote: valued at cost.
-    overrideMarketData(new MarketDataService([new FixtureProvider({ BYP_SHARED: "12" })]));
+    overrideMarketData(
+      new MarketDataService([
+        new FixtureProvider({ BYP_SHARED: "12" }, `${QUOTE_DAY}T10:00:00.000Z`),
+      ]),
+    );
 
     t = await token("by-portfolio-user");
     await app.inject({ method: "GET", url: "/me", headers: auth(t) });
@@ -248,9 +257,10 @@ describe("GET /networth byPortfolio (#1316)", () => {
       headers: auth(t),
     });
     expect(res.statusCode).toBe(200);
+    portfolioSummaryResponseSchema.parse(res.json());
     const rows = res.json().holdings as (Row & { priceAsOf?: string | null })[];
     const priced = rows.find((h) => h.instrumentId === shared)!;
-    expect(priced.priceAsOf).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
+    expect(priced.priceAsOf).toBe(QUOTE_DAY);
     const atCost = rows.find((h) => h.instrumentId === unpriced)!;
     expect(atCost.valuedAtCost).toBe(true);
     expect(atCost.priceAsOf).toBeNull();

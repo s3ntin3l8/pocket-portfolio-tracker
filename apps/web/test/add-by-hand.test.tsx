@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor, within } from "@testing-library/rea
 import { NextIntlClientProvider } from "next-intl";
 import { ApiError, type ImportDetail, type Instrument } from "@portfolio/api-client";
 import { onImportChanged } from "../src/lib/import-events";
+import { formatDate } from "../src/lib/utils";
 import messages from "../messages/en.json";
 import { AddShellProvider } from "../src/components/add-flow/slots";
 import {
@@ -534,7 +535,9 @@ describe("the form's context", () => {
     const held = await screen.findByRole("group", { name: tb.inYourDepots });
     fireEvent.click(within(held).getByRole("button", { name: /BBCA/u }));
     expect(
-      await screen.findByText(/You hold 46 in this depot · last price IDR 10,150 on /u),
+      await screen.findByText(
+        `You hold 46 in this depot · last price IDR 10,150 on ${formatDate("2026-12-17", "en")}`,
+      ),
     ).toBeInTheDocument();
     expect(getQuote).not.toHaveBeenCalled();
   });
