@@ -2135,7 +2135,8 @@ describe("Indonesian tax amounts convert at the payment or sale date", () => {
 describe("Indonesian expected dividends and coupons with their final tax", () => {
   // The forecast only exists for the current year, so the test pins "today" (Date only).
   const year = 2026;
-  const today = "2026-06-10";
+  // The bond pays on the 28th, so pinning today to a payment day asserts that day is kept.
+  const today = "2026-06-28";
 
   beforeAll(async () => {
     const kp = await generateKeyPair("ES256");
