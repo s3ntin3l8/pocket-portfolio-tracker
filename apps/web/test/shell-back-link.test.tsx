@@ -87,7 +87,8 @@ describe("the top bar's back control", () => {
     render(shell(<BackLink href="/reports" />));
     intersect(true);
     expect(barLink()).toBeNull();
-    expect(pageLink()).not.toHaveAttribute("inert");
+    expect(pageLink()).not.toHaveAttribute("aria-hidden");
+    expect(pageLink()).not.toHaveAttribute("tabindex");
     expect(wordmark()).not.toHaveClass("invisible");
   });
 
@@ -107,12 +108,18 @@ describe("the top bar's back control", () => {
     expect(bar.className).toContain("size-hit");
     expect(bar.className).not.toMatch(/animate-|transition-transform/);
     // Only one of the two is reachable; the wordmark keeps its box under the control.
-    expect(pageLink()).toHaveAttribute("inert");
+    // Hidden and out of the tab order, but never `inert`: an inert link strands a click already
+    // aimed at it until the scroller moves (#1651).
+    expect(pageLink()).toHaveAttribute("aria-hidden", "true");
+    expect(pageLink()).toHaveAttribute("tabindex", "-1");
+    expect(pageLink()).not.toHaveAttribute("inert");
+    expect(screen.getAllByRole("link", { name: "Back to reports" })).toHaveLength(1);
     expect(wordmark()).toHaveClass("invisible");
 
     intersect(true);
     expect(barLink()).toBeNull();
-    expect(pageLink()).not.toHaveAttribute("inert");
+    expect(pageLink()).not.toHaveAttribute("aria-hidden");
+    expect(pageLink()).not.toHaveAttribute("tabindex");
   });
 
   it("keeps the URL's scope, like the page's own link", () => {

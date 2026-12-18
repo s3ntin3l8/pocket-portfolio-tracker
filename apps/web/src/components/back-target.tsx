@@ -91,7 +91,11 @@ export const SHELL_BACK_ATTRIBUTE = "data-shell-back";
 
 /**
  * A back link that registers itself with the shell. While its stand-in shows in the top bar it
- * is `inert`, so only one of the two is in the tab order and the accessibility tree.
+ * is `aria-hidden` and out of the tab order, so only one of the two is in the tab order and the
+ * accessibility tree. It is deliberately not `inert`: the observer reports a link under the bar
+ * after the fact, and an inert link a click was already aimed at stays unclickable until the
+ * scroller moves, which strands that click (#1651). Hidden this way it can still be activated, and
+ * a click that scrolls it back out from under the bar reaches it.
  */
 export function BackTargetLink({
   href,
@@ -160,7 +164,14 @@ export function BackTargetLink({
   }, [away]);
 
   return (
-    <ScopeLink ref={ref} href={href} aria-label={label} className={className} inert={away}>
+    <ScopeLink
+      ref={ref}
+      href={href}
+      aria-label={label}
+      className={className}
+      aria-hidden={away || undefined}
+      tabIndex={away ? -1 : undefined}
+    >
       {children}
     </ScopeLink>
   );
