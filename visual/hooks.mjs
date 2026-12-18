@@ -581,7 +581,9 @@ export async function settle({ page, scene }) {
   // what makes the page's own back link leave the top bar's view: the bar swaps its wordmark for a
   // stand-in a frame or two later (an IntersectionObserver). Scroll first, here, so that swap has
   // happened by the time the steadiness check below passes, not after the capture has begun.
-  if (scene.target) await page.locator(scene.target).first().scrollIntoViewIfNeeded();
+  // A scene whose own steps open the target (instrument-income) has nothing to scroll to yet.
+  const target = scene.target ? page.locator(scene.target).first() : null;
+  if (target && (await target.count()) > 0) await target.scrollIntoViewIfNeeded();
   // Recharts' entrance animation, late font swaps and client refetches are not covered by reduced motion
   // or by network idle: wait until every element has held its box (transforms included) for 1.5 s.
   await page
