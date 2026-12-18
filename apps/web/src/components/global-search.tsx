@@ -248,7 +248,16 @@ export function GlobalSearch({
   // Keyboard: Cmd/Ctrl-K always (even from a field); everything else is a plain-page
   // shortcut and is ignored while typing or with any dialog/menu open (see
   // `shouldIgnoreShortcut`). `g` arms a chord: `g h`, `g a`, `g r`, `g i`, `g s`.
+  //
+  // The listener subscribes once and reads the navigation helpers through a ref. `scoped` and
+  // `entryHref` change identity whenever `useSearchParams()` does, which is any shallow URL
+  // write (range, year, a scope sync) right after a page lands; re-subscribing then ran the
+  // cleanup, which disarmed a pending `g` and lost the `h` that followed (#1592).
   const chordRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const navRef = useRef({ router, scoped, entryHref });
+  useEffect(() => {
+    navRef.current = { router, scoped, entryHref };
+  });
   useEffect(() => {
     function disarm() {
       if (chordRef.current) clearTimeout(chordRef.current);
@@ -271,7 +280,8 @@ export function GlobalSearch({
         const dest = GO_CHORDS[e.key.toLowerCase()];
         if (dest && !e.shiftKey) {
           e.preventDefault();
-          router.push(scoped(dest));
+          const nav = navRef.current;
+          nav.router.push(nav.scoped(dest));
         }
         return;
       }
@@ -283,7 +293,8 @@ export function GlobalSearch({
         setHelpOpen(true);
       } else if (!e.shiftKey && e.key === "n") {
         e.preventDefault();
-        router.push(entryHref("transaction"));
+        const nav = navRef.current;
+        nav.router.push(nav.entryHref("transaction"));
       } else if (!e.shiftKey && e.key === "g") {
         chordRef.current = setTimeout(disarm, CHORD_TIMEOUT_MS);
       }
@@ -293,7 +304,7 @@ export function GlobalSearch({
       document.removeEventListener("keydown", onKeyDown);
       disarm();
     };
-  }, [router, scoped, entryHref]);
+  }, []);
 
   const instruments = results?.instruments ?? [];
   const transactions = results?.transactions ?? [];

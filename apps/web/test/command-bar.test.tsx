@@ -289,6 +289,23 @@ describe("single-key shortcuts", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it("a pending chord survives a re-render with new search params (#1592)", () => {
+    const view = renderBar();
+    press("g");
+    // A shallow URL write gives the bar new `scoped`/`entryHref` callbacks; that must not
+    // re-subscribe the listener and disarm the `g`, and `h` must use the new scope.
+    search = "scope=all";
+    view.rerender(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <PageCommandsProvider>
+          <GlobalSearch />
+        </PageCommandsProvider>
+      </NextIntlClientProvider>,
+    );
+    press("h");
+    expect(push).toHaveBeenCalledWith("/holdings?scope=all");
+  });
+
   it("the chord expires", () => {
     vi.useFakeTimers();
     try {
