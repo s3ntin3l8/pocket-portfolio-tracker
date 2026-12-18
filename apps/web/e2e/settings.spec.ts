@@ -33,7 +33,12 @@ test("phones open a sub-page from the menu and come back", async ({ page }) => {
   await expect(page.locator("#investing")).toBeHidden();
   // The Sign-in box ends the Preferences sub-page.
   await expect(page.getByLabel("Login name")).toBeVisible();
-  await page.getByRole("link", { name: "Back to Settings" }).click();
+  // The page's own back link is the one to click, and only while the top bar shows no stand-in
+  // for it: once the link scrolls under the bar it turns inert, and a click already aimed at it
+  // waits on "element is inert" until the test times out (#1650). Two links share the name then,
+  // so the click is scoped to the page's own.
+  await expect(page.locator("[data-shell-back]")).toHaveCount(0);
+  await page.locator("#main").getByRole("link", { name: "Back to Settings" }).click();
   await expect(page).toHaveURL(/\/en\/settings$/);
 });
 
