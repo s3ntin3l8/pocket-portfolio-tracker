@@ -1,0 +1,477 @@
+{
+  "total": 18,
+  "changed": 4,
+  "new": 0,
+  "removed": 0,
+  "same": 14,
+  "health": {
+    "ok": true,
+    "console": 0,
+    "axe": 0,
+    "entries": []
+  },
+  "entries": [
+    {
+      "file": "activity.desktop.dark.png",
+      "scene": "activity",
+      "vp": "desktop",
+      "scheme": "dark",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "activity.desktop.light.png",
+      "scene": "activity",
+      "vp": "desktop",
+      "scheme": "light",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "activity.phone.dark.png",
+      "scene": "activity",
+      "vp": "phone",
+      "scheme": "dark",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "activity.phone.light.png",
+      "scene": "activity",
+      "vp": "phone",
+      "scheme": "light",
+      "result": "same",
+      "pixels": 2,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "add-sheet.phone.dark.png",
+      "scene": "add-sheet",
+      "vp": "phone",
+      "scheme": "dark",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "add-sheet.phone.light.png",
+      "scene": "add-sheet",
+      "vp": "phone",
+      "scheme": "light",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "holdings.desktop.dark.png",
+      "scene": "holdings",
+      "vp": "desktop",
+      "scheme": "dark",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "holdings.desktop.light.png",
+      "scene": "holdings",
+      "vp": "desktop",
+      "scheme": "light",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "holdings.phone.dark.png",
+      "scene": "holdings",
+      "vp": "phone",
+      "scheme": "dark",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "holdings.phone.light.png",
+      "scene": "holdings",
+      "vp": "phone",
+      "scheme": "light",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "instrument.desktop.dark.png",
+      "scene": "instrument",
+      "vp": "desktop",
+      "scheme": "dark",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "instrument.desktop.light.png",
+      "scene": "instrument",
+      "vp": "desktop",
+      "scheme": "light",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "instrument.phone.dark.png",
+      "scene": "instrument",
+      "vp": "phone",
+      "scheme": "dark",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "instrument.phone.light.png",
+      "scene": "instrument",
+      "vp": "phone",
+      "scheme": "light",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "trades-detail.desktop.dark.png",
+      "scene": "trades-detail",
+      "vp": "desktop",
+      "scheme": "dark",
+      "result": "changed",
+      "pixels": 40,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "region": {
+        "x": 1394,
+        "y": 584,
+        "width": 9,
+        "height": 10,
+        "share": 0
+      },
+      "text": {
+        "lines": [
+          "- text: Portfolio Trade Republic Kinderdepot Quantity 12 Avg buy price €110.63 Bought Jun 15, 2026 Holding period 122d …",
+          "+ text: Portfolio Trade Republic Kinderdepot Quantity 12 Avg buy price €110.63 Bought Jun 15, 2026 Holding period 122d …"
+        ],
+        "more": 0
+      },
+      "element": {
+        "label": "cell \"+3.72%\" (td.px-3)",
+        "x": 1257,
+        "y": 545,
+        "width": 141,
+        "height": 63
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "trades-detail.desktop.light.png",
+      "scene": "trades-detail",
+      "vp": "desktop",
+      "scheme": "light",
+      "result": "changed",
+      "pixels": 39,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "region": {
+        "x": 1394,
+        "y": 584,
+        "width": 9,
+        "height": 10,
+        "share": 0
+      },
+      "text": {
+        "lines": [
+          "- text: Portfolio Trade Republic Kinderdepot Quantity 12 Avg buy price €110.63 Bought Jun 15, 2026 Holding period 122d …",
+          "+ text: Portfolio Trade Republic Kinderdepot Quantity 12 Avg buy price €110.63 Bought Jun 15, 2026 Holding period 122d …"
+        ],
+        "more": 0
+      },
+      "element": {
+        "label": "cell \"+3.72%\" (td.px-3)",
+        "x": 1257,
+        "y": 545,
+        "width": 141,
+        "height": 63
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "trades-detail.phone.dark.png",
+      "scene": "trades-detail",
+      "vp": "phone",
+      "scheme": "dark",
+      "result": "changed",
+      "pixels": 53,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "region": {
+        "x": 352,
+        "y": 612,
+        "width": 9,
+        "height": 10,
+        "share": 0
+      },
+      "text": {
+        "lines": [
+          "- text: Portfolio Trade Republic Kinderdepot Quantity 12 Avg buy price €110.63 Bought Jun 15, 2026 Holding period 122d …",
+          "+ text: Portfolio Trade Republic Kinderdepot Quantity 12 Avg buy price €110.63 Bought Jun 15, 2026 Holding period 122d …"
+        ],
+        "more": 0
+      },
+      "element": {
+        "label": "span.tabular in dialog \"VWCE · Vanguard FTSE All-World\"",
+        "x": 312,
+        "y": 606,
+        "width": 62,
+        "height": 22
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "trades-detail.phone.light.png",
+      "scene": "trades-detail",
+      "vp": "phone",
+      "scheme": "light",
+      "result": "changed",
+      "pixels": 56,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "region": {
+        "x": 352,
+        "y": 612,
+        "width": 9,
+        "height": 10,
+        "share": 0
+      },
+      "text": {
+        "lines": [
+          "- text: Portfolio Trade Republic Kinderdepot Quantity 12 Avg buy price €110.63 Bought Jun 15, 2026 Holding period 122d …",
+          "+ text: Portfolio Trade Republic Kinderdepot Quantity 12 Avg buy price €110.63 Bought Jun 15, 2026 Holding period 122d …"
+        ],
+        "more": 0
+      },
+      "element": {
+        "label": "span.tabular in dialog \"VWCE · Vanguard FTSE All-World\"",
+        "x": 312,
+        "y": 606,
+        "width": 62,
+        "height": 22
+      },
+      "health": [],
+      "gate": []
+    }
+  ]
+}
