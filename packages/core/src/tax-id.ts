@@ -191,11 +191,12 @@ export interface IdDisposalInput {
    *  different instruments — e.g. dual-listed tickers or the `instrumentId.slice(0, 8)`
    *  fallback for unnamed instruments colliding with a real symbol. */
   instrumentId?: string | null;
-  /** Aggregate quantity/price fields + the individual consumed lots — all optional,
+  /** Aggregate quantity/price fields + the individual consumed FIFO lots — all optional,
    *  pure pass-through (not used in the 0.1% tax computation below, which only needs
-   *  `proceeds`). Populated by the web tier when a disposal spans multiple FIFO lots
-   *  (e.g. an ETF bought in several tranches, sold in one order) so the UI can show an
-   *  aggregate "avg buy → sell" row with a collapsible per-lot breakdown. */
+   *  `proceeds`). Produced by `computeIndonesianFinalTaxFromTradeLog` on every disposal
+   *  row (single-lot included), so `/portfolios/:id/tax` and `/networth/tax` agree. Basis:
+   *  lots sorted by `acqDate`; `buyPrice`/`avgBuyPrice` from the fee-free clean cost,
+   *  `sellPrice`/`proceeds` from the gross sale value; lot `gain` is gross minus clean cost. */
   quantity?: string;
   avgBuyPrice?: string;
   sellPrice?: string;

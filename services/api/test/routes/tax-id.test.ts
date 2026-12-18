@@ -383,6 +383,8 @@ describe("GET /networth/tax — Indonesian taxRegime (W2: surfaces ID payload re
         instrumentId: eq.id,
         quantity: "5",
         price,
+        // Fees must stay out of the lot's buy price and of the row's average buy price.
+        fees: "10",
         currency: "IDR",
         executedAt,
       });
@@ -392,6 +394,7 @@ describe("GET /networth/tax — Indonesian taxRegime (W2: surfaces ID payload re
       instrumentId: eq.id,
       quantity: "10",
       price: "150",
+      fees: "30",
       currency: "IDR",
       executedAt: "2025-06-15T00:00:00.000Z",
     });
@@ -401,7 +404,14 @@ describe("GET /networth/tax — Indonesian taxRegime (W2: surfaces ID payload re
       quantity: string;
       avgBuyPrice: string;
       sellPrice: string;
-      lots: { acqDate: string; quantity: string; buyPrice: string; sellPrice: string }[];
+      lots: {
+        acqDate: string;
+        quantity: string;
+        buyPrice: string;
+        sellPrice: string;
+        proceeds: string;
+        gain: string;
+      }[];
     };
     const pick = (body: { indonesianFinalTax: { disposals: Disposal[] } }) =>
       body.indonesianFinalTax.disposals.find((d) => d.instrumentId === eq.id);
@@ -416,9 +426,11 @@ describe("GET /networth/tax — Indonesian taxRegime (W2: surfaces ID payload re
     expect(nwRow?.quantity).toBe("10");
     expect(nwRow?.avgBuyPrice).toBe("110.00");
     expect(nwRow?.sellPrice).toBe("150.00");
-    expect(nwRow?.lots.map((l) => [l.acqDate, l.quantity, l.buyPrice, l.sellPrice])).toEqual([
-      ["2025-01-15", "5", "100.00", "150.00"],
-      ["2025-02-15", "5", "120.00", "150.00"],
+    expect(
+      nwRow?.lots.map((l) => [l.acqDate, l.quantity, l.buyPrice, l.sellPrice, l.proceeds, l.gain]),
+    ).toEqual([
+      ["2025-01-15", "5", "100.00", "150.00", "750.00", "250.00"],
+      ["2025-02-15", "5", "120.00", "150.00", "750.00", "150.00"],
     ]);
 
     const pf = await app.inject({
