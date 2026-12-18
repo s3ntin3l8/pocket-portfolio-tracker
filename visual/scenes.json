@@ -837,7 +837,7 @@
           "waitFor": "header [data-shell-back]"
         },
         {
-          "waitFor": "main a[inert]"
+          "waitFor": "main a[aria-hidden=\"true\"][tabindex=\"-1\"]"
         }
       ],
       "fullPage": false,
