@@ -394,7 +394,7 @@ export function TaxHolderId({
                         <span className="text-body-sm text-muted-foreground">
                           {r.tax === null
                             ? t("id.expected.marginal")
-                            : Number(r.tax) === 0
+                            : r.rate === "0"
                               ? t("id.expected.notTaxed")
                               : t(
                                   r.withheldAtSource

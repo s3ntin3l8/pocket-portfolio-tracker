@@ -1325,6 +1325,24 @@ describe("gold-bar PPh 22", () => {
 });
 
 describe("idExpectedPayments", () => {
+  it("pools the same payment across depots into one row", () => {
+    const row = {
+      currency: "IDR",
+      kind: "coupon" as const,
+      instrumentId: "b",
+      symbol: "SBR015T2",
+      date: "2026-12-15",
+      category: "bond_interest" as const,
+    };
+    const out = idExpectedPayments([
+      { ...row, gross: "40000" },
+      { ...row, gross: "20000" },
+    ]);
+    expect(out).toHaveLength(1);
+    expect(out[0]!.gross).toBe("60000.00");
+    expect(out[0]!.tax).toBe("6000.00");
+  });
+
   it("applies each category's final rate, sorted by date; fund distributions are not taxed", () => {
     const base = { currency: "IDR", kind: "coupon" as const };
     const out = idExpectedPayments([

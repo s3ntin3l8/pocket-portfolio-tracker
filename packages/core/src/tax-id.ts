@@ -532,7 +532,15 @@ export interface IdExpectedPayment {
 
 /** Final tax on each expected payment by its category's rate, in date order. */
 export function idExpectedPayments(rows: IdExpectedInput[]): IdExpectedPayment[] {
-  return rows
+  // One payment per (instrument, date, kind, category): the same instrument in several depots
+  // is pooled, as the Income calendar shows it.
+  const pooled = new Map<string, IdExpectedInput>();
+  for (const r of rows) {
+    const key = `${r.instrumentId}:${r.date}:${r.kind}:${r.category}`;
+    const prev = pooled.get(key);
+    pooled.set(key, prev ? { ...prev, gross: D(prev.gross).plus(r.gross).toString() } : r);
+  }
+  return [...pooled.values()]
     .map((r) => {
       const rate = idIncomeTaxRate(r.category);
       return {
@@ -1080,7 +1088,9 @@ export function mergeIndonesianFinalTax(parts: IndonesianFinalTax[]): Indonesian
     totalGoldTax: totalGoldTax.toFixed(2),
     income,
     ...incomeTotals(income, totalSalesTax, totalCryptoTax),
-    ...(parts.some((p) => p.expected) ? { expected: parts.flatMap((p) => p.expected ?? []) } : {}),
+    ...(parts.some((p) => p.expected)
+      ? { expected: idExpectedPayments(parts.flatMap((p) => p.expected ?? [])) }
+      : {}),
     byYear: [...years.entries()]
       .sort(([a], [b]) => b - a)
       .map(([year, v]) => ({

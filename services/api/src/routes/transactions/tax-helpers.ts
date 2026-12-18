@@ -1281,7 +1281,7 @@ export async function idExpectedForSources(
   for (const src of sources) {
     const { upcoming } = await buildIncomeStats(app, src.coreTxns, src.summary, display);
     for (const u of upcoming) {
-      if (!u.instrumentId || u.date <= today || u.date > yearEnd) continue;
+      if (!u.instrumentId || u.date < today || u.date > yearEnd) continue;
       const meta = metaById.get(u.instrumentId);
       const rate = u.currency === display ? 1 : rates.get(u.currency);
       if (rate === undefined) {
