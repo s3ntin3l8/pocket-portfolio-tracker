@@ -33,6 +33,11 @@ test("phones open a sub-page from the menu and come back", async ({ page }) => {
   await expect(page.locator("#investing")).toBeHidden();
   // The Sign-in box ends the Preferences sub-page.
   await expect(page.getByLabel("Login name")).toBeVisible();
+  // The route's cross-fade (a view transition, ~300 ms) is still running here: the assertions
+  // above pass while the page fades in. A click inside it is not a hit on the link, so Playwright
+  // retries with other scroll alignments, and the last one scrolls the link under the top bar,
+  // where it turns inert and the click waits on it until the test times out (#1650).
+  await page.waitForFunction(() => !document.activeViewTransition);
   await page.getByRole("link", { name: "Back to Settings" }).click();
   await expect(page).toHaveURL(/\/en\/settings$/);
 });
