@@ -101,6 +101,25 @@ test.describe("command bar", () => {
     });
   }
 
+  test("a pending g survives a URL param write between the two keys", async ({ page }) => {
+    await page.keyboard.press("g");
+    await page.keyboard.press("a");
+    await expect(page).toHaveURL(/\/en\/transactions/);
+    await page.keyboard.press("g");
+    // A shallow view-state write (`replaceUrlParam`, as the page's own range/year controls do)
+    // hands the shell a new `useSearchParams()` value, which re-renders the command bar. The
+    // chord armed above must outlive that, or `g h` is lost whenever the page writes its URL
+    // between the keys (#1592).
+    await page.evaluate(() => {
+      const url = new URL(window.location.href);
+      url.searchParams.set("year", "2025");
+      window.history.replaceState(window.history.state, "", url);
+    });
+    await expect(page).toHaveURL(/year=2025/);
+    await page.keyboard.press("h");
+    await expect(page).toHaveURL(/\/en\/holdings/);
+  });
+
   test("g <unknown> and a lone g do nothing", async ({ page }) => {
     await page.keyboard.press("g");
     await page.keyboard.press("z");
