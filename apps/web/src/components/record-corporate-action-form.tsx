@@ -25,7 +25,9 @@ import {
   PickedInstrument,
 } from "@/components/record-corporate-action/instrument-picker";
 import {
+  isPastDate,
   positionsOf,
+  useAsOfPositions,
   useDepotHoldings,
   type DepotPosition,
 } from "@/components/record-corporate-action/use-depot-holdings";
@@ -147,6 +149,11 @@ export function RecordCorporateActionForm({
   const instrumentId = isMerger ? from?.id : selected?.id;
   const byDepot = useDepotHoldings(client, depotIds, Boolean(instrumentId));
   const positions = positionsOf(byDepot, depotIds, instrumentId);
+  // A past ex-date reads each depot's quantity on that day; a failed read keeps today's.
+  const pastExDate = !isMerger && isPastDate(exDate, todayIso());
+  const asOfPositions = useAsOfPositions(client, instrumentId, exDate, pastExDate);
+  const asOfShown = pastExDate && asOfPositions !== false;
+  const shownPositions = asOfShown ? asOfPositions : positions;
   const depot = portfolios?.find((p) => p.id === portfolioId);
   const depotName = (id: string) => portfolios?.find((p) => p.id === id)?.name ?? "";
   const depotHolder = (id: string) => portfolios?.find((p) => p.id === id)?.accountHolder ?? null;
@@ -413,11 +420,12 @@ export function RecordCorporateActionForm({
         <WhatChanges
           type={type}
           ratio={ratio}
-          positions={positions}
+          positions={shownPositions}
           picked={Boolean(instrumentId)}
-          canRead={Boolean(client.getHoldings)}
-          readFailed={byDepot === false}
-          exDate={exDate}
+          canRead={Boolean(client.getHoldings) || asOfShown}
+          readFailed={byDepot === false && !asOfShown}
+          asOf={asOfShown}
+          pastExDate={pastExDate}
           symbol={selected?.symbol}
           merger={
             isMerger && from && to && portfolioId
@@ -499,7 +507,8 @@ function WhatChanges({
   picked,
   canRead,
   readFailed,
-  exDate,
+  asOf,
+  pastExDate,
   symbol,
   merger,
   depotName,
@@ -514,8 +523,10 @@ function WhatChanges({
   canRead: boolean;
   /** A depot's holdings could not be read: show no quantities rather than a wrong "not held". */
   readFailed: boolean;
-  /** The ex-date as typed (YYYY-MM-DD); a past one gets a note that quantities are today's. */
-  exDate: string;
+  /** `positions` are each depot's quantity on the (past) ex-date rather than today's. */
+  asOf: boolean;
+  /** The ex-date is already past: with today's quantities shown it gets a note saying so. */
+  pastExDate: boolean;
   symbol?: string;
   merger: {
     depotId: string;
@@ -575,7 +586,7 @@ function WhatChanges({
         </b>
         {positions.length === 0 ? (
           <span className="text-body-sm text-muted-foreground">
-            {t("whatChanges.notHeld", { symbol: symbol ?? "" })}
+            {t(asOf ? "whatChanges.notHeldAsOf" : "whatChanges.notHeld", { symbol: symbol ?? "" })}
           </span>
         ) : (
           positions.map((p) => (
@@ -591,7 +602,7 @@ function WhatChanges({
             />
           ))
         )}
-        {positions.length > 0 && /^\d{4}-\d{2}-\d{2}$/.test(exDate) && exDate < todayIso() && (
+        {positions.length > 0 && pastExDate && !asOf && (
           <span className="text-body-sm text-muted-foreground">{t("whatChanges.past")}</span>
         )}
       </>

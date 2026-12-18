@@ -1757,6 +1757,11 @@ export interface HoldingsIndex {
   byInstrument: Record<string, string[]>;
 }
 
+/** One depot's quantity of an instrument on a date (`GET /holdings/as-of`). */
+export interface HoldingsAsOf {
+  positions: { portfolioId: string; quantity: string }[];
+}
+
 /** Net worth aggregated across all of a user's portfolios. */
 export interface NetWorth {
   displayCurrency: string;
@@ -3565,6 +3570,13 @@ export function createApiClient(config: ApiClientConfig) {
     getHoldingsIndex: (opts?: RequestOptions) =>
       request<HoldingsIndex>("GET", "/holdings/index", undefined, opts).then((d) =>
         validated(holdingsIndexResponseSchema, "/holdings/index", d),
+      ),
+
+    /** Per-depot quantity of one instrument on `date` (YYYY-MM-DD), before that day's trades. */
+    getHoldingsAsOf: (instrumentId: string, date: string) =>
+      request<HoldingsAsOf>(
+        "GET",
+        `/holdings/as-of?${new URLSearchParams({ instrumentId, date }).toString()}`,
       ),
 
     getNetWorth: (

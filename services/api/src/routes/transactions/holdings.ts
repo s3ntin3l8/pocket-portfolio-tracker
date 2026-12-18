@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { Decimal } from "decimal.js";
-import { asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, lte } from "drizzle-orm";
+import { z } from "zod";
 import {
   dismissedAnomalies,
   ibkrConnections,
@@ -110,6 +111,74 @@ export function registerHoldingsRoutes(app: FastifyInstance) {
       instrumentCount: Object.keys(byInstrument).length,
     };
     return { byInstrument };
+  });
+
+  // Quantity of one instrument per depot on a date, for the event form's "What changes" (the
+  // only consumer). The same fold as the holdings (`computeHoldings`) over the depot's
+  // transactions up to the ex-date's midnight (as the fold orders them; later that day is not entitled) with the
+  // corporate actions already in force before it, so the figure is in the share terms of that
+  // day, not today's. Depots that held nothing are absent. GET, so a read-scoped token may call it.
+  const asOfQuery = z.object({
+    instrumentId: z.string().uuid(),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  });
+  app.get("/holdings/as-of", { preHandler: [app.authenticate] }, async (request, reply) => {
+    request.timingName = "GET /holdings/as-of";
+    const { instrumentId, date } = asOfQuery.parse(request.query);
+    const dayStart = new Date(`${date}T00:00:00.000Z`);
+    // V8 rolls a calendar-invalid date (2023-02-29) over instead of returning Invalid Date.
+    if (Number.isNaN(dayStart.getTime()) || dayStart.toISOString().slice(0, 10) !== date) {
+      return reply.code(400).send({ error: "invalid_date" });
+    }
+    // Same cutoff as the fold: it processes a transaction stamped at the ex-date's midnight
+    // before an action of that instant (so it is entitled, as saving the event would book it);
+    // anything later that day is excluded.
+    const asOf = dayStart;
+
+    const pfs = await app.db
+      .select({ id: portfolios.id })
+      .from(portfolios)
+      .where(eq(portfolios.userId, request.userId))
+      .orderBy(asc(portfolios.name), asc(portfolios.id));
+    if (pfs.length === 0) return { positions: [] };
+
+    const [rows, allCas] = await Promise.all([
+      app.db
+        .select()
+        .from(transactions)
+        .where(
+          and(
+            inArray(
+              transactions.portfolioId,
+              pfs.map((p) => p.id),
+            ),
+            eq(transactions.instrumentId, instrumentId),
+            lte(transactions.executedAt, asOf),
+          ),
+        ),
+      corporateActionsFor(app, [instrumentId]),
+    ]);
+    const inForce = allCas.filter((ca) => ca.exDate < dayStart);
+
+    const byPortfolio = new Map<string, typeof rows>();
+    for (const r of rows) {
+      const list = byPortfolio.get(r.portfolioId);
+      if (list) list.push(r);
+      else byPortfolio.set(r.portfolioId, [r]);
+    }
+    const positions: { portfolioId: string; quantity: string }[] = [];
+    for (const p of pfs) {
+      const mine = byPortfolio.get(p.id);
+      if (!mine || mine.length === 0) continue;
+      const cas = inForce.filter((ca) => ca.portfolioId == null || ca.portfolioId === p.id);
+      const h = computeHoldings(toCoreTxns(mine), cas, asOf).find(
+        (x) => x.instrumentId === instrumentId,
+      );
+      if (h && !new Decimal(h.quantity).isZero()) {
+        positions.push({ portfolioId: p.id, quantity: h.quantity });
+      }
+    }
+    return { positions };
   });
 
   app.get<{ Params: PortfolioParams }>(

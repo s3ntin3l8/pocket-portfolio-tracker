@@ -11,7 +11,7 @@ export type RecordCorpActionClient = Pick<
   "searchInstruments" | "lookupInstruments" | "createCorporateAction" | "createMerger"
 > &
   /** Reads each depot's holdings for "What changes"; without it that panel stays a hint. */
-  Partial<Pick<ApiClient, "getHoldings">>;
+  Partial<Pick<ApiClient, "getHoldings" | "getHoldingsAsOf">>;
 
 export const CA_TYPES = ["split", "bonus", "rights", "merger"] as const;
 export type CaType = (typeof CA_TYPES)[number];

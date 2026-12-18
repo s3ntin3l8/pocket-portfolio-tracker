@@ -415,6 +415,12 @@ describe("createApiClient request methods", () => {
       method: "GET",
       url: "/holdings/index",
     },
+    {
+      name: "getHoldingsAsOf",
+      call: (c) => c.getHoldingsAsOf("i1", "2025-03-01"),
+      method: "GET",
+      url: "/holdings/as-of?instrumentId=i1&date=2025-03-01",
+    },
     { name: "getNetWorth", call: (c) => c.getNetWorth(), method: "GET", url: "/networth" },
     {
       name: "getNetWorth total_paid",

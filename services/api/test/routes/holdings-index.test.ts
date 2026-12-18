@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
-import { instruments } from "@portfolio/db";
+import { corporateActions, instruments } from "@portfolio/db";
 import { holdingsIndexResponseSchema } from "@portfolio/schema";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
@@ -202,5 +202,93 @@ describe("GET /holdings/index", () => {
     });
     expect(readRes.statusCode).toBe(200);
     expect(readRes.json()).toEqual(body);
+  });
+
+  it("GET /holdings/as-of: the quantity on the ex-date, before later buys and with earlier splits applied", async () => {
+    const owner = await token("asof-owner");
+    const other = await token("asof-other");
+    const p1 = await createPortfolio(owner, "AsOf A");
+    const p2 = await createPortfolio(owner, "AsOf B");
+    const pOther = await createPortfolio(other, "AsOf Other");
+    const inst = await makeInstrument("ASOF");
+    const get = (t: string, instrumentId: string, date: string) =>
+      app.inject({
+        method: "GET",
+        url: `/holdings/as-of?instrumentId=${instrumentId}&date=${date}`,
+        headers: auth(t),
+      });
+
+    // 40 before the ex-date, 60 after it; p2 only bought after; another user's depot is never read.
+    await tx(owner, p1, {
+      type: "buy",
+      instrumentId: inst,
+      quantity: "40",
+      price: "10",
+      executedAt: "2024-01-10T00:00:00.000Z",
+    });
+    await tx(owner, p1, {
+      type: "buy",
+      instrumentId: inst,
+      quantity: "60",
+      price: "12",
+      executedAt: "2024-06-10T00:00:00.000Z",
+    });
+    await tx(owner, p2, {
+      type: "buy",
+      instrumentId: inst,
+      quantity: "5",
+      price: "12",
+      executedAt: "2024-06-10T00:00:00.000Z",
+    });
+    await tx(other, pOther, {
+      type: "buy",
+      instrumentId: inst,
+      quantity: "7",
+      price: "10",
+      executedAt: "2024-01-10T00:00:00.000Z",
+    });
+
+    const res = await get(owner, inst, "2024-03-01");
+    expect(res.statusCode).toBe(200);
+    // 40 before the ex-date; the 60 bought later are not part of the event, so the split's 2×
+    // takes 40 → 80 (the web multiplies the ratio onto this figure).
+    expect(res.json()).toEqual({ positions: [{ portfolioId: p1, quantity: "40" }] });
+
+    // An existing split before the date is already in force in that day's share terms.
+    await app.db
+      .insert(corporateActions)
+      .values({ instrumentId: inst, type: "split", ratio: "2", exDate: "2024-02-01" });
+    expect((await get(owner, inst, "2024-03-01")).json()).toEqual({
+      positions: [{ portfolioId: p1, quantity: "80" }],
+    });
+    // A later date also sees the 60 (and p2's 5), a split after the date is not applied yet.
+    expect((await get(owner, inst, "2024-01-20")).json()).toEqual({
+      positions: [{ portfolioId: p1, quantity: "40" }],
+    });
+    expect((await get(owner, inst, "2024-07-01")).json()).toEqual({
+      positions: [
+        { portfolioId: p1, quantity: "140" },
+        { portfolioId: p2, quantity: "5" },
+      ],
+    });
+    // A midnight-stamped buy on the ex-date is processed before the action (as the fold does).
+    expect((await get(owner, inst, "2024-06-10")).json()).toEqual({
+      positions: [
+        { portfolioId: p1, quantity: "140" },
+        { portfolioId: p2, quantity: "5" },
+      ],
+    });
+
+    // Read-scoped PAT may call it; bad input is a 400.
+    const patRes = await app.inject({
+      method: "POST",
+      url: "/me/tokens",
+      headers: auth(owner),
+      payload: { name: "read-asof", scope: "read" },
+    });
+    const pat = (patRes.json() as { token: string }).token;
+    expect((await get(pat, inst, "2024-03-01")).statusCode).toBe(200);
+    expect((await get(owner, inst, "not-a-date")).statusCode).toBe(400);
+    expect((await get(owner, inst, "2023-02-29")).statusCode).toBe(400);
   });
 });
