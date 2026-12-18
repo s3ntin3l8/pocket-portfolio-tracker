@@ -5,7 +5,8 @@ import { expect, test } from "@playwright/test";
  * forced to the offset where the page's own link meets the top bar (61px on this page), the link
  * is reported away and its stand-in shows. A click aimed at the page's link used to wait on
  * "element is inert" until the test timed out (9 of 11 runs hung); it now scrolls the link back
- * out from under the bar and completes. Deliberately no guard on the stand-in being absent.
+ * out from under the bar and completes. The test first waits for the stand-in to show, so the
+ * click is aimed at the hidden page link; keep that wait.
  */
 test("a click on the phone back link completes while it sits under the top bar", async ({
   page,
