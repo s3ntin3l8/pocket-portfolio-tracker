@@ -17,6 +17,7 @@ import type {
   IndonesianFinalTax,
   IdCashIncomeSource,
   IdDisposalInput,
+  IdDisposalLot,
   IdIncomeInput,
   IdIncomeTaxBasis,
   IdCryptoDisposalInput,
@@ -1067,6 +1068,7 @@ export function computeIndonesianFinalTaxFromTradeLog(input: {
     bases: Set<"recorded" | "estimated">;
     quantity: Decimal;
     cost: Decimal;
+    lots: IdDisposalLot[];
   };
   const disposalGroups = new Map<string, DisposalGroup>();
   for (const t of tradeLog.trades) {
@@ -1085,7 +1087,20 @@ export function computeIndonesianFinalTaxFromTradeLog(input: {
       const cost = figures.cleanCost;
       const existing = disposalGroups.get(key);
       const symbol = metaById.get(t.instrumentId)?.symbol ?? t.instrumentId.slice(0, 8);
+      // The FIFO leg itself, at the same statutory figures as the row (gross sale value and
+      // fee-free cost, converted at the sale date), so the lots add up to the row.
+      const lot: IdDisposalLot = {
+        acqDate: l.acqDate,
+        quantity: l.quantity,
+        buyPrice: qty.gt(0) ? cost.div(qty).toFixed(2) : ZERO,
+        sellPrice: qty.gt(0) ? figures.gross.div(qty).toFixed(2) : ZERO,
+        proceeds: figures.gross.toFixed(2),
+        gain: figures.gross.sub(cost).toFixed(2),
+        holdingDays: l.holdingDays,
+        longTerm: l.longTerm,
+      };
       if (existing) {
+        existing.lots.push(lot);
         existing.proceeds = existing.proceeds.add(decided.gross);
         existing.salesTax = existing.salesTax.add(decided.tax);
         existing.bases.add(decided.basis);
@@ -1101,6 +1116,7 @@ export function computeIndonesianFinalTaxFromTradeLog(input: {
           bases: new Set([decided.basis]),
           quantity: qty,
           cost,
+          lots: [lot],
         });
       }
     }
@@ -1118,6 +1134,7 @@ export function computeIndonesianFinalTaxFromTradeLog(input: {
       quantity: g.quantity.gt(0) ? g.quantity.toString() : ZERO,
       avgBuyPrice: g.quantity.gt(0) ? g.cost.div(g.quantity).toFixed(2) : ZERO,
       sellPrice: g.quantity.gt(0) ? g.proceeds.div(g.quantity).toFixed(2) : ZERO,
+      lots: g.lots.sort((a, b) => a.acqDate.localeCompare(b.acqDate)),
     };
   });
 

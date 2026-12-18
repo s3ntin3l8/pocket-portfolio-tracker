@@ -360,6 +360,88 @@ describe("GET /networth/tax — Indonesian taxRegime (W2: surfaces ID payload re
     closeDb();
   });
 
+  it("carries the FIFO lots of a two-lot sale on each disposal, same as /portfolios/:id/tax", async () => {
+    const t = await token("tax-id-nw-lots");
+    await setTaxRegime(t, "ID");
+    const [eq] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "IDX-LOTS",
+        market: "IDX",
+        assetClass: "equity",
+        currency: "IDR",
+        name: "IDX LOTS",
+      })
+      .returning();
+    const portfolioId = await createPortfolio(t, { baseCurrency: "IDR" });
+    for (const [executedAt, price] of [
+      ["2025-01-15T00:00:00.000Z", "100"],
+      ["2025-02-15T00:00:00.000Z", "120"],
+    ] as const) {
+      await seedTransaction(app, portfolioId, auth(t), {
+        type: "buy",
+        instrumentId: eq.id,
+        quantity: "5",
+        price,
+        // Fees must stay out of the lot's buy price and of the row's average buy price.
+        fees: "10",
+        currency: "IDR",
+        executedAt,
+      });
+    }
+    await seedTransaction(app, portfolioId, auth(t), {
+      type: "sell",
+      instrumentId: eq.id,
+      quantity: "10",
+      price: "150",
+      fees: "30",
+      currency: "IDR",
+      executedAt: "2025-06-15T00:00:00.000Z",
+    });
+
+    type Disposal = {
+      instrumentId: string;
+      quantity: string;
+      avgBuyPrice: string;
+      sellPrice: string;
+      lots: {
+        acqDate: string;
+        quantity: string;
+        buyPrice: string;
+        sellPrice: string;
+        proceeds: string;
+        gain: string;
+      }[];
+    };
+    const pick = (body: { indonesianFinalTax: { disposals: Disposal[] } }) =>
+      body.indonesianFinalTax.disposals.find((d) => d.instrumentId === eq.id);
+
+    const nw = await app.inject({
+      method: "GET",
+      url: "/networth/tax?year=2025",
+      headers: auth(t),
+    });
+    expect(nw.statusCode).toBe(200);
+    const nwRow = pick((nw.json() as never[])[0]);
+    expect(nwRow?.quantity).toBe("10");
+    expect(nwRow?.avgBuyPrice).toBe("110.00");
+    expect(nwRow?.sellPrice).toBe("150.00");
+    expect(
+      nwRow?.lots.map((l) => [l.acqDate, l.quantity, l.buyPrice, l.sellPrice, l.proceeds, l.gain]),
+    ).toEqual([
+      ["2025-01-15", "5", "100.00", "150.00", "750.00", "250.00"],
+      ["2025-02-15", "5", "120.00", "150.00", "750.00", "150.00"],
+    ]);
+
+    const pf = await app.inject({
+      method: "GET",
+      url: `/portfolios/${portfolioId}/tax?year=2025`,
+      headers: auth(t),
+    });
+    expect(pf.statusCode).toBe(200);
+    expect(pick(pf.json())).toEqual(nwRow);
+  });
+
   it("returns indonesianFinalTax on the holder entry when taxRegime='ID' (no FSA allocation required)", async () => {
     const t = await token("tax-id-nw-1");
     await setTaxRegime(t, "ID");
