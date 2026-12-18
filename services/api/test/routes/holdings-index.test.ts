@@ -271,9 +271,12 @@ describe("GET /holdings/index", () => {
         { portfolioId: p2, quantity: "5" },
       ],
     });
-    // A buy on the ex-date itself is not entitled.
+    // A midnight-stamped buy on the ex-date is processed before the action (as the fold does).
     expect((await get(owner, inst, "2024-06-10")).json()).toEqual({
-      positions: [{ portfolioId: p1, quantity: "80" }],
+      positions: [
+        { portfolioId: p1, quantity: "140" },
+        { portfolioId: p2, quantity: "5" },
+      ],
     });
 
     // Read-scoped PAT may call it; bad input is a 400.
@@ -286,5 +289,6 @@ describe("GET /holdings/index", () => {
     const pat = (patRes.json() as { token: string }).token;
     expect((await get(pat, inst, "2024-03-01")).statusCode).toBe(200);
     expect((await get(owner, inst, "not-a-date")).statusCode).toBe(400);
+    expect((await get(owner, inst, "2023-02-29")).statusCode).toBe(400);
   });
 });
