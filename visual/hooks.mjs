@@ -577,6 +577,11 @@ export async function settle({ page, scene }) {
   await page.evaluate(maskDemoValues).catch((err) => {
     throw new Error(`${scene.name}: ${err.message.split("\n")[0]}`);
   });
+  // A scene that shoots one element is captured after the page scrolls it into view, and that scroll is
+  // what makes the page's own back link leave the top bar's view: the bar swaps its wordmark for a
+  // stand-in a frame or two later (an IntersectionObserver). Scroll first, here, so that swap has
+  // happened by the time the steadiness check below passes, not after the capture has begun.
+  if (scene.target) await page.locator(scene.target).first().scrollIntoViewIfNeeded();
   // Recharts' entrance animation, late font swaps and client refetches are not covered by reduced motion
   // or by network idle: wait until every element has held its box (transforms included) for 1.5 s.
   await page
