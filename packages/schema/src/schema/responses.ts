@@ -112,6 +112,11 @@ export const holdingValuationResponseSchema = z.looseObject({
    * cannot be measured (docs/integrity.md › "Year-to-date price change").
    */
   ytdChangePct: decimalOutNullable,
+  /**
+   * The day (YYYY-MM-DD) of the market price the row is valued at; null when it has none.
+   * Only `/portfolios/:id/summary` serializes it.
+   */
+  priceAsOf: z.string().nullable().optional(),
   instrument: instrumentMetaResponseSchema.nullable(),
   lots: z
     .array(

@@ -1634,6 +1634,12 @@ export interface HoldingValuation extends Holding {
    * the period sanity gate.
    */
   ytdChangePct: string | null;
+  /**
+   * The day (YYYY-MM-DD) of the market price the row is valued at (a stored close's date, else
+   * the live quote's day); null for a row valued at cost, without an FX rate, or with an undated
+   * price. Only `/portfolios/:id/summary` carries it.
+   */
+  priceAsOf?: string | null;
   instrument: InstrumentMeta | null;
   /** Standing open FIFO lots (oldest first); undefined when the API didn't attach them. */
   lots?: LotView[];

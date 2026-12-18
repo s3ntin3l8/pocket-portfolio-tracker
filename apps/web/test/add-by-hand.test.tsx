@@ -512,6 +512,33 @@ describe("the form's context", () => {
     expect(getQuote).not.toHaveBeenCalled();
   });
 
+  it("dates a held instrument's last price from the summary's priceAsOf, without a quote", async () => {
+    const getQuote = vi.fn();
+    const client = makeClient({
+      getSummary: vi.fn(async () => ({
+        displayCurrency: "IDR",
+        holdings: [
+          {
+            instrumentId: "i1",
+            quantity: "46",
+            price: "10150",
+            currency: "IDR",
+            priceAsOf: "2026-12-17",
+          },
+        ],
+      })) as never,
+      getQuote: getQuote as never,
+    });
+    render(wrap(<AddTransactionForm client={client} portfolioId="p1" />));
+    fireEvent.change(screen.getByLabelText(m.instrument), { target: { value: "bbca" } });
+    const held = await screen.findByRole("group", { name: tb.inYourDepots });
+    fireEvent.click(within(held).getByRole("button", { name: /BBCA/u }));
+    expect(
+      await screen.findByText(/You hold 46 in this depot · last price IDR 10,150 on /u),
+    ).toBeInTheDocument();
+    expect(getQuote).not.toHaveBeenCalled();
+  });
+
   it("shows no converted total when no rate is known", async () => {
     const client = makeClient({
       getSummary: vi.fn(async () => ({ displayCurrency: "EUR", holdings: [] })) as never,

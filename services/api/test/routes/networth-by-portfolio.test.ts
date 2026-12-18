@@ -241,6 +241,21 @@ describe("GET /networth byPortfolio (#1316)", () => {
     expect(new Decimal(a.netWorth).add(b.netWorth).toString()).toBe(body.netWorth);
   });
 
+  it("/portfolios/:id/summary dates a market price and leaves a row valued at cost undated", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: `/portfolios/${pfA}/summary`,
+      headers: auth(t),
+    });
+    expect(res.statusCode).toBe(200);
+    const rows = res.json().holdings as (Row & { priceAsOf?: string | null })[];
+    const priced = rows.find((h) => h.instrumentId === shared)!;
+    expect(priced.priceAsOf).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
+    const atCost = rows.find((h) => h.instrumentId === unpriced)!;
+    expect(atCost.valuedAtCost).toBe(true);
+    expect(atCost.priceAsOf).toBeNull();
+  });
+
   it("?holderId= scopes byPortfolio to that holder's depots", async () => {
     const body = await getNetworth(auth(t), `?holderId=${holderB}`);
     expect(body.byPortfolio.map((d) => d.portfolioId)).toEqual([pfB]);
