@@ -202,14 +202,15 @@ export function registerHoldingsRoutes(app: FastifyInstance) {
       const id = request.userId;
       const { portfolioId } = request.params;
       const portfolio = request.portfolio;
-      const { summary, metaById, coreTxns, corporateActions, priceDates } = await loadValuation(
-        app,
-        portfolioId,
-        portfolio.baseCurrency,
-        await resolveCostBasisMode(app, id, request.query),
-        portfolio.cashCounted,
-        request.log,
-      );
+      const { summary, metaById, coreTxns, corporateActions, priceDates, priceAsOf } =
+        await loadValuation(
+          app,
+          portfolioId,
+          portfolio.baseCurrency,
+          await resolveCostBasisMode(app, id, request.query),
+          portfolio.cashCounted,
+          request.log,
+        );
       if (
         !isReadOnlyPat(request) &&
         (needsSectorEnrichment([...metaById.values()]) ||
@@ -231,6 +232,13 @@ export function registerHoldingsRoutes(app: FastifyInstance) {
           instrument: metaById.get(h.instrumentId) ?? null,
           sparkline: spark.get(h.instrumentId),
           ytdChangePct: ytdChangeFor(h, priceDates[h.instrumentId] ?? null, ytd),
+          // The day of the price the valuation used: a stored close's date, else the day of the
+          // live quote. Null for a row with no market price (at cost, no FX rate) or a price
+          // with no date (a bond at par).
+          priceAsOf:
+            h.valuedAtCost || h.fxMissing || h.price == null
+              ? null
+              : (priceDates[h.instrumentId] ?? priceAsOf[h.instrumentId]?.slice(0, 10) ?? null),
         })),
         allocation,
         ...(Object.keys(drift).length > 0 ? { drift } : {}),

@@ -14,7 +14,7 @@ export interface FormContext {
   /** What the depot holds of the picked instrument; null when unknown, "0" when none. */
   held: string | null;
   /** The picked instrument's last price; null when there is none. A held instrument's is the
-   *  depot's own valuation price (the summary carries no date, so `asOf` is null); another's
+   *  depot's own valuation price (dated by the summary's `priceAsOf`, null when undated); another's
    *  is a live quote with its date. */
   lastPrice: { price: string; asOf: string | null; currency: string } | null;
   /** The rate from the form's currency into the display currency on the form's date; null
@@ -51,7 +51,7 @@ export function useFormContext({
     portfolioId: string;
     displayCurrency: string;
     held: Map<string, string>;
-    prices: Map<string, { price: string; currency: string }>;
+    prices: Map<string, { price: string; currency: string; asOf: string | null }>;
   } | null>(null);
   const [quote, setQuote] = useState<{
     instrumentId: string;
@@ -107,7 +107,12 @@ export function useFormContext({
           prices: new Map(
             s.holdings.flatMap((h) =>
               h.price && h.currency && !h.valuedAtCost
-                ? [[h.instrumentId, { price: h.price, currency: h.currency }] as const]
+                ? [
+                    [
+                      h.instrumentId,
+                      { price: h.price, currency: h.currency, asOf: h.priceAsOf ?? null },
+                    ] as const,
+                  ]
                 : [],
             ),
           ),
@@ -180,7 +185,7 @@ export function useFormContext({
     heldIn,
     held: selected && ownSummary ? (ownSummary.held.get(selected.id) ?? "0") : null,
     lastPrice: valued
-      ? { ...valued, asOf: null }
+      ? valued
       : selected && quote?.instrumentId === selected.id
         ? quote.value
         : null,
