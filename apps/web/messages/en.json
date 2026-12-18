@@ -2992,6 +2992,15 @@
         "none": "Nothing to pay yourself in {year}.",
         "line": "Dividend · gross {gross}"
       },
+      "expected": {
+        "title": "Expected dividends & coupons",
+        "kind": { "coupon": "Coupon", "dividend": "Dividend" },
+        "tax": "final tax {tax}",
+        "taxWithheld": "final tax {tax} · withheld",
+        "notTaxed": "not taxed",
+        "marginal": "taxed at your marginal rate",
+        "note": "Still expected until 31 Dec, estimated from your holdings and past payments. The amounts and dates can differ."
+      },
       "about": {
         "title": "How final tax works",
         "foreignTitle": "Foreign income",

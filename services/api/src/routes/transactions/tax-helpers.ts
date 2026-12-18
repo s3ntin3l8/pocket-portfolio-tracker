@@ -18,6 +18,8 @@ import type {
   IdCashIncomeSource,
   IdDisposalInput,
   IdDisposalLot,
+  IdExpectedInput,
+  IdExpectedPayment,
   IdIncomeInput,
   IdIncomeTaxBasis,
   IdCryptoDisposalInput,
@@ -37,6 +39,7 @@ import {
   tryConvert,
   indonesianFinalTax,
   classifyIdIncome,
+  idExpectedPayments,
   incomeSourceCountry,
   isIndonesianInstrument,
   idCryptoVenue,
@@ -57,6 +60,7 @@ import {
 } from "../../services/fx.js";
 import type { InstrumentMeta } from "../../services/valuation.js";
 import { parseCouponRateSchedule } from "../../services/instruments.js";
+import { buildIncomeStats } from "./income-helpers.js";
 
 /** English label of income with no paying instrument, for the ID payload's `symbol`. Keyed by
  *  core's cash income types, so a type added there fails to compile until it has a label. */
@@ -1249,4 +1253,56 @@ export function computeIndonesianFinalTaxFromTradeLog(input: {
       toIdr,
     ),
   });
+}
+
+/**
+ * The dividends and coupons still expected in `year` with their final tax, from the same
+ * forecast the Income page's calendar draws (`buildIncomeStats().upcoming`). Only the current
+ * year has a forecast. A row whose currency has no rate is dropped and reported through
+ * `recordFxMissing`, never counted 1:1. `rates` are native → `display` rates.
+ */
+export async function idExpectedForSources(
+  app: FastifyInstance,
+  sources: {
+    coreTxns: CoreTransaction[];
+    summary: PortfolioSummary;
+    portfolioCountry: string | null;
+  }[],
+  metaById: Map<string, InstrumentMeta>,
+  display: string,
+  rates: Map<string, number>,
+  year: number,
+  now: Date = new Date(),
+): Promise<IdExpectedPayment[]> {
+  if (year !== now.getUTCFullYear()) return [];
+  const today = toDateKey(now);
+  const yearEnd = `${year}-12-31`;
+  const rows: IdExpectedInput[] = [];
+  for (const src of sources) {
+    const { upcoming } = await buildIncomeStats(app, src.coreTxns, src.summary, display);
+    for (const u of upcoming) {
+      if (!u.instrumentId || u.date <= today || u.date > yearEnd) continue;
+      const meta = metaById.get(u.instrumentId);
+      const rate = u.currency === display ? 1 : rates.get(u.currency);
+      if (rate === undefined) {
+        recordFxMissing([u.currency]);
+        continue;
+      }
+      rows.push({
+        instrumentId: u.instrumentId,
+        symbol: u.symbol || (meta?.symbol ?? u.instrumentId.slice(0, 8)),
+        kind: u.kind,
+        date: u.date,
+        currency: display,
+        category: classifyIdIncome({
+          type: u.kind,
+          currency: u.currency,
+          instrument: meta ?? { market: "", assetClass: "", isin: null },
+          portfolioCountry: src.portfolioCountry,
+        }),
+        gross: new Decimal(u.amount).mul(rate).toFixed(2),
+      });
+    }
+  }
+  return idExpectedPayments(rows);
 }

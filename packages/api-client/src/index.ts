@@ -660,6 +660,9 @@ export interface IndonesianFinalTax {
   taxWithheldAtSource: string;
   /** The part the investor pays (domestic dividends, unless reinvested ≥3 years). */
   taxToSelfPay: string;
+  /** Dividends and coupons still expected this year, each with its final tax (current year
+   *  only; from the Income forecast, so every row is an estimate). */
+  expected?: IdExpectedPayment[];
   byYear: {
     year: number;
     realized: string;
@@ -727,6 +730,26 @@ export interface IdIncomeRow {
   taxBasis: "recorded" | "estimated" | "mixed" | null;
   /** Foreign income only: foreign tax recorded as withheld. */
   foreignTaxWithheld: string | null;
+}
+
+/** One row of {@link IndonesianFinalTax.expected}: a dividend or coupon still to come this
+ *  year with the final tax it will carry. Always an estimate. */
+export interface IdExpectedPayment {
+  instrumentId: string;
+  symbol: string;
+  kind: "dividend" | "coupon";
+  /** Expected payment date (YYYY-MM-DD); for a projected dividend the usual month. */
+  date: string;
+  currency: string;
+  category: IdIncomeCategory;
+  /** The category's final rate; "0" is "not taxed" (fund distribution); null for foreign income. */
+  rate: string | null;
+  gross: string;
+  /** gross × rate; null for foreign income. */
+  tax: string | null;
+  /** True when the payer withholds it (bond coupons). */
+  withheldAtSource: boolean;
+  estimated: true;
 }
 
 /** One row of {@link IndonesianFinalTax.incomeByCategory}. */

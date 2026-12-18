@@ -49,6 +49,7 @@ import {
   restOfYearForecastGross,
   buildTfRates,
   computeIndonesianFinalTaxFromTradeLog,
+  idExpectedForSources,
   loadIdDepositFx,
   loadIdReportFx,
   loadIdGoldFx,
@@ -255,6 +256,14 @@ export function registerTaxRoutes(app: FastifyInstance) {
           displayCurrency: portfolio.baseCurrency,
           fxRates: makeIdFxRateMap(fxRates),
         });
+        idTax.expected = await idExpectedForSources(
+          app,
+          [{ coreTxns, summary: valuation.summary, portfolioCountry: portfolio.country }],
+          metaById,
+          portfolio.baseCurrency,
+          makeIdFxRateMap(fxRates),
+          year,
+        );
         request.timingName = "GET /portfolios/:id/tax";
         request.timingMeta = {
           portfolioId,
@@ -559,6 +568,7 @@ async function networthTax(
         year,
         display,
         isReadOnlyPat(request) ? null : undefined,
+        true,
       );
       return {
         holder: {
