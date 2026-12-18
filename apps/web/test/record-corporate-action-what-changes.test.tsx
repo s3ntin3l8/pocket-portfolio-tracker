@@ -213,4 +213,55 @@ describe("instrument event: What changes", () => {
     });
     expect(panel()).toHaveTextContent(m.whatChanges.past);
   });
+
+  describe("quantities on the ex-date", () => {
+    const exDateInput = () => screen.getByLabelText(m.exDate, { selector: "input" });
+    const asOf = (positions: { portfolioId: string; quantity: string }[]) =>
+      vi.fn(async () => ({ positions }));
+
+    it("shows each depot's quantity on a past ex-date, without the 'today's' note", async () => {
+      const getHoldingsAsOf = asOf([{ portfolioId: "p1", quantity: "40" }]);
+      renderForm(client({ getHoldingsAsOf } as Partial<RecordCorpActionClient>));
+      await pickBbri();
+      fireEvent.change(screen.getByLabelText(m.ratio), { target: { value: "2" } });
+      fireEvent.change(exDateInput(), { target: { value: "2020-01-02" } });
+      await waitFor(() => expect(panel()).toHaveTextContent("Stockbit"));
+      await waitFor(() => expect(panel()).toHaveTextContent("40 → 80"));
+      expect(panel()).not.toHaveTextContent("6,400");
+      expect(panel()).not.toHaveTextContent(m.whatChanges.past);
+      expect(getHoldingsAsOf).toHaveBeenCalledWith("i-bbri", "2020-01-02");
+    });
+
+    it("says nothing was held on the ex-date when the read comes back empty", async () => {
+      renderForm(client({ getHoldingsAsOf: asOf([]) } as Partial<RecordCorpActionClient>));
+      await pickBbri();
+      fireEvent.change(screen.getByLabelText(m.ratio), { target: { value: "2" } });
+      fireEvent.change(exDateInput(), { target: { value: "2020-01-02" } });
+      await waitFor(() => expect(panel()).toHaveTextContent("No depot held BBRI on the ex-date"));
+    });
+
+    it("keeps today's holdings for a future ex-date and never asks for an as-of figure", async () => {
+      const getHoldingsAsOf = asOf([{ portfolioId: "p1", quantity: "40" }]);
+      renderForm(client({ getHoldingsAsOf } as Partial<RecordCorpActionClient>));
+      await pickBbri();
+      fireEvent.change(screen.getByLabelText(m.ratio), { target: { value: "2" } });
+      fireEvent.change(exDateInput(), { target: { value: "2999-01-02" } });
+      await waitFor(() => expect(panel()).toHaveTextContent("6,400 → 12,800"));
+      expect(panel()).not.toHaveTextContent(m.whatChanges.past);
+      expect(getHoldingsAsOf).not.toHaveBeenCalled();
+    });
+
+    it("falls back to today's quantities and its note when the as-of read fails", async () => {
+      const getHoldingsAsOf = vi.fn(async () => {
+        throw new Error("500");
+      });
+      renderForm(client({ getHoldingsAsOf } as Partial<RecordCorpActionClient>));
+      await pickBbri();
+      fireEvent.change(screen.getByLabelText(m.ratio), { target: { value: "2" } });
+      fireEvent.change(exDateInput(), { target: { value: "2020-01-02" } });
+      await waitFor(() => expect(panel()).toHaveTextContent(m.whatChanges.past));
+      expect(panel()).toHaveTextContent("6,400 → 12,800");
+      expect(panel()).not.toHaveTextContent(m.whatChanges.notHeldAsOf.slice(0, 12));
+    });
+  });
 });

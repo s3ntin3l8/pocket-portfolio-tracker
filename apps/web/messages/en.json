@@ -1833,6 +1833,7 @@
       "bonus": "Every share receives {ratio} more; the total cost stays the same.",
       "rights": "Recording the rights issue changes no quantity. The shares you subscribe are added when you record that purchase.",
       "notHeld": "No depot holds {symbol} now, so no quantity changes.",
+      "notHeldAsOf": "No depot held {symbol} on the ex-date, so no quantity changes.",
       "mergerHint": "Pick both instruments and the shares out and in to see the change.",
       "mergerNeutral": "Cost basis carries over to {to}; no sale is booked.",
       "mergerTaxable": "The gain is realised at the market value, which becomes the cost basis of {to}.",

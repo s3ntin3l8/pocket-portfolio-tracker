@@ -70,3 +70,48 @@ export function positionsOf(
   }
   return out;
 }
+
+type AsOfClient = Partial<Pick<ApiClient, "getHoldingsAsOf">>;
+
+/** True for a complete `YYYY-MM-DD` strictly before today (UTC), i.e. an ex-date already past. */
+export function isPastDate(date: string, today: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(date) && date < today;
+}
+
+/**
+ * Each depot's quantity of `instrumentId` on `date`, from `GET /holdings/as-of` (the holdings fold
+ * over the transactions before that day, derived server-side). Only read while `enabled` (a
+ * picked instrument and a past ex-date). `null` while loading, `false` when the read failed or the
+ * client cannot make it — the panel then keeps today's quantities rather than showing none.
+ */
+export function useAsOfPositions(
+  client: AsOfClient,
+  instrumentId: string | undefined,
+  date: string,
+  enabled: boolean,
+): DepotPosition[] | null | false {
+  const [result, setResult] = useState<{
+    key: string;
+    positions: DepotPosition[] | false;
+  } | null>(null);
+  const key = `${instrumentId ?? ""}|${date}`;
+  const get = client.getHoldingsAsOf;
+  useEffect(() => {
+    if (!enabled || !instrumentId || !get) return;
+    let alive = true;
+    get(instrumentId, date).then(
+      (res) => {
+        if (alive) setResult({ key, positions: res.positions });
+      },
+      () => {
+        if (alive) setResult({ key, positions: false });
+      },
+    );
+    return () => {
+      alive = false;
+    };
+  }, [enabled, instrumentId, date, get, key]);
+  if (!enabled || !instrumentId) return null;
+  if (!get) return false;
+  return result?.key === key ? result.positions : null;
+}

@@ -1833,6 +1833,7 @@
       "bonus": "Setiap lembar menerima {ratio} tambahan; total harga perolehan tetap sama.",
       "rights": "Mencatat rights issue tidak mengubah jumlah. Saham yang Anda tebus ditambahkan saat Anda mencatat pembelian itu.",
       "notHeld": "Saat ini tidak ada depot yang memegang {symbol}, jadi tidak ada jumlah yang berubah.",
+      "notHeldAsOf": "Tidak ada depot yang memegang {symbol} pada tanggal ex, jadi tidak ada jumlah yang berubah.",
       "mergerHint": "Pilih kedua instrumen serta jumlah saham keluar dan masuk untuk melihat perubahannya.",
       "mergerNeutral": "Harga perolehan pindah ke {to}; tidak ada penjualan yang dicatat.",
       "mergerTaxable": "Keuntungan direalisasikan di nilai pasar, yang menjadi harga perolehan {to}.",
