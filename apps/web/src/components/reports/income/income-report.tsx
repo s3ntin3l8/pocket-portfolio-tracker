@@ -188,7 +188,7 @@ export function IncomeReportView({
       label: t("forecastNext12"),
       value: m(stats.forecastNextYear),
       sub:
-        cashInterestNext > 0
+        cashInterestNext !== 0
           ? `${t("stripForecast")} · ${t("stripForecastCashInterest", { amount: m(stats.forecastNextYearCashInterest) })}`
           : t("stripForecast"),
     },
@@ -230,7 +230,7 @@ export function IncomeReportView({
       label: t("nextYear"),
       value: Number(stats.forecastNextYear),
       forecast: true,
-      ...(cashInterestNext > 0 ? { forecastCashInterest: cashInterestNext } : {}),
+      ...(cashInterestNext !== 0 ? { forecastCashInterest: cashInterestNext } : {}),
     },
   ];
   const monthFmt = new Intl.DateTimeFormat(locale, {

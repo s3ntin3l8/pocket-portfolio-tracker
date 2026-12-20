@@ -2638,6 +2638,9 @@ describe("auth + portfolios + transactions", () => {
   });
 
   it("counts cash interest in the income totals and still shows it as a subtotal", async () => {
+    // Freeze the clock: the rest-of-year share depends on today, and the fixture's 2026 dates
+    // are year-bound.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-07-01T00:00:00Z") });
     const { fxRates } = await import("@portfolio/db");
     const t = await token("income-interest-user");
     await app.inject({ method: "GET", url: "/me", headers: auth(t) }); // upsert
@@ -2738,8 +2741,10 @@ describe("auth + portfolios + transactions", () => {
       expect(body.thisYear).toBe("288.76");
       // The forecasts carry the 42.04 of cash interest forward beside the securities' own.
       expect(body.forecastNextYearCashInterest).toBe("42.04");
-      expect(Number(body.forecastNextYear)).toBeGreaterThanOrEqual(42.04);
-      expect(Number(body.forecastRestOfYearCashInterest)).toBeGreaterThan(0);
+      // The fixture's dividend has quantity 0 (no next-year projection): only the interest remains.
+      expect(Number(body.forecastNextYear)).toBeCloseTo(42.04, 6);
+      // 183 of 365 days remain after 1 July: 42.04 × 183 / 365.
+      expect(Number(body.forecastRestOfYearCashInterest)).toBeCloseTo((42.04 * 183) / 365, 4);
       expect(body.ttm).toBe("288.76");
       expect(body.lifetimeTotal).toBe("288.76");
       expect(body.byYear).toEqual([

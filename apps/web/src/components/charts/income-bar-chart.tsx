@@ -67,7 +67,7 @@ export function ChartTooltip({
           dot: "var(--color-foreground)",
           dotOpacity: 0.24,
         },
-        ...(bar.forecastCashInterest
+        ...(bar.forecastCashInterest !== undefined
           ? [
               {
                 label: t("tooltipForecastCashInterest"),
