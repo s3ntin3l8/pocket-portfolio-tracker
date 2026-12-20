@@ -200,6 +200,29 @@ describe("TaxHolderId", () => {
     expect(screen.getByText("id.selfPay.none")).toBeInTheDocument();
   });
 
+  it("treats a payload without selfPay (an older API) as nothing to pay", () => {
+    const detail = {
+      ...idDetail,
+      indonesianFinalTax: { ...idDetail.indonesianFinalTax, selfPay: undefined },
+    } as unknown as TaxYearDetail;
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <section>
+          <TaxHolderId
+            detail={detail}
+            money={money}
+            currency="IDR"
+            locale="en"
+            year={2026}
+            holderKey="h1"
+            t={t}
+          />
+        </section>
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText("id.selfPay.none")).toBeInTheDocument();
+  });
+
   it("lists the expected dividends and coupons with their final tax beside the self-pay box", () => {
     const detail = {
       ...idDetail,

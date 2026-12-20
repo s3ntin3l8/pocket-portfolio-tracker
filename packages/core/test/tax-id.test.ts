@@ -1435,6 +1435,16 @@ describe("self-paid tax per payment", () => {
     expect(result.taxToSelfPay).toBe("20000.00");
   });
 
+  it("omits a payment whose tax rounds to 0.00 while the grouped total still counts it", () => {
+    const result = indonesianFinalTax({
+      ...empty,
+      income: [pay("t1", "BBRI", "2026-10-08", "0.04"), pay("t2", "BBRI", "2026-10-09", "0.04")],
+    });
+    // 0.004 per payment rounds to 0.00 and is not listed; the grouped 0.008 rounds to 0.01.
+    expect(result.selfPay).toEqual([]);
+    expect(result.taxToSelfPay).toBe("0.01");
+  });
+
   it("merges the parts' rows in date order", () => {
     const a = indonesianFinalTax({ ...empty, income: [pay("t2", "BBRI", "2026-11-02", "100000")] });
     const b = indonesianFinalTax({ ...empty, income: [pay("t1", "TLKM", "2026-10-02", "100000")] });
