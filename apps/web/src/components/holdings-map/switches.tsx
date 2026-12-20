@@ -8,7 +8,7 @@ import { BASES, BASIS_OPTION_KEY, VIEW_KEY, VIEW_PICK_KEY } from "./logic";
 import { MAP_VIEWS, type MapView } from "./model";
 
 /** A native select styled as a 44px pill (DESIGN.md "Picker"), so phones open their own picker. */
-function Picker<T extends string>({
+export function Picker<T extends string>({
   label,
   value,
   options,
