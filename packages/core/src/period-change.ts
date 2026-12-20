@@ -23,12 +23,6 @@ export interface PeriodPriceChangeInput {
    * exceeds the carry-forward window.
    */
   end: DatedPrice | null;
-  /**
-   * The date the end split factor is taken at. Defaults to `end.date`: a close carried forward
-   * from before a split is still in pre-split terms. The Insights movers pass the period end
-   * (`asOf`), their long-standing convention (#1334).
-   */
-  endFactorDate?: string;
   /** Splits and bonus issues (other action types do not adjust the price). */
   corporateActions: CorporateAction[];
   /** YYYY-MM-DD the move is measured up to. */
@@ -53,8 +47,8 @@ export type PeriodPriceChange =
  * depot holding the instrument.
  *
  * Each price is divided by `splitAdjustmentFactor` at its own point in time (the start price at
- * `start.date`, the end price at `endFactorDate`, by default its own date), so a 4:1 split during the period does not read as a
- * −75% move. Moves beyond `PERIOD_GAIN_MAX_PCT` / `PERIOD_LOSS_MAX_PCT` are rejected as data
+ * `start.date`, the end price at `end.date`), so a 4:1 split during the period does not read as a
+ * −75% move; a close carried forward from before a split stays in pre-split terms (#1334). Moves beyond `PERIOD_GAIN_MAX_PCT` / `PERIOD_LOSS_MAX_PCT` are rejected as data
  * artifacts (a missing split, a unit mismatch), never clamped.
  *
  * Shared by the Insights best/worst performers and the per-holding `ytdChangePct`: one arithmetic,
@@ -68,11 +62,7 @@ export function periodPriceChange(input: PeriodPriceChangeInput): PeriodPriceCha
     return { ok: false, reason: "stale" };
   }
   const saStart = splitAdjustmentFactor(corporateActions, instrumentId, start.date);
-  const saEnd = splitAdjustmentFactor(
-    corporateActions,
-    instrumentId,
-    input.endFactorDate ?? end.date,
-  );
+  const saEnd = splitAdjustmentFactor(corporateActions, instrumentId, end.date);
   if (saStart.isZero() || saEnd.isZero()) return { ok: false, reason: "invalid" };
   const adjustedStart = new Decimal(start.close).div(saStart);
   const adjustedEnd = new Decimal(end.close).div(saEnd);

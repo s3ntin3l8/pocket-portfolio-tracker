@@ -296,8 +296,6 @@ export async function computeConcentrationSection(
             : null,
           corporateActions: corpActions,
           asOf: latestDate,
-          // The end split factor at the period end, not at the close's own date (#1334).
-          endFactorDate: latestDate,
         });
         if (!move.ok) {
           if (move.reason === "stale") staleSkipped++;
