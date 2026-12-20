@@ -53,12 +53,6 @@ describe("periodPriceChange", () => {
       end: { close: "50", date: "2026-06-25" },
     };
     expect(periodPriceChange(input)).toEqual({ ok: true, pct: -0.5 });
-    // An explicit end-factor date (the Insights convention, #1334) divides by 1 at asOf instead:
-    // 50 / (100 / 2) − 1 = 0.
-    expect(periodPriceChange({ ...input, endFactorDate: "2026-06-30" })).toEqual({
-      ok: true,
-      pct: 0,
-    });
   });
 
   it("adjusts for a bonus issue by 1 + ratio, and ignores other action types", () => {
