@@ -224,13 +224,18 @@ export function ImportWorkspace({
       return;
     }
     // One file opens its review page; a batch opens the batch's page (read by `batchId`).
-    const batch = queue.batchId();
-    if (only || !batch) {
-      const first = only ?? rows[0]!;
-      const pid = depotFor(first.result!);
+    if (only) {
+      const pid = depotFor(only.result!);
       leave(
-        `/transactions/import/${first.result!.importId}${pid ? `?portfolio=${encodeURIComponent(pid)}` : ""}`,
+        `/transactions/import/${only.result!.importId}${pid ? `?portfolio=${encodeURIComponent(pid)}` : ""}`,
       );
+      return;
+    }
+    // The batch page reads `batchId`: without one, or with a row that reused an earlier import
+    // (it kept that import's own batch), it would miss drafts, so review inline instead.
+    const batch = queue.batchId();
+    if (!batch || rows.some((r) => r.result!.alreadyExists)) {
+      flow.loadOutcomes(queue.outcomes(), depotFor);
       return;
     }
     leave(`/transactions/import/batch/${encodeURIComponent(batch)}`);
@@ -691,6 +696,11 @@ function QueueItem({
           )}
           {depotLabel && row.status !== "reading" && (
             <span className="text-body-sm text-muted-foreground">{depotLabel}</span>
+          )}
+          {row.saveError && (
+            <span role="alert" className="text-body-sm text-destructive">
+              {t("saveReportError")}
+            </span>
           )}
           {row.depotError && (
             <span role="alert" className="text-body-sm text-destructive">

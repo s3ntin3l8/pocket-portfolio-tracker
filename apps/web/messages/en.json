@@ -1211,6 +1211,7 @@
       "newFilesInto": "New files go into",
       "importIntoFile": "Import {file} into",
       "depotError": "The depot could not be changed. Try again.",
+      "saveReportError": "The report could not be saved. Try again.",
       "saveReport": "Save to Documents",
       "detected": "detected",
       "notDetected": "not detected",

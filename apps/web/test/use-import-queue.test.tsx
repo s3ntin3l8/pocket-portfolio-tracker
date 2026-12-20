@@ -195,10 +195,8 @@ describe("useImportQueue", () => {
     expect(row(rows, "tr.pdf")).toMatchObject({ status: "added", addedCount: 5 });
     expect(onAdded).toHaveBeenCalledWith(5);
     expect(row(rows, "bad.png")).toMatchObject({ status: "failed", reason: "tooLarge" });
-    expect(row(rows, "report.pdf")).toMatchObject({
-      status: "failed",
-      reason: "reportSaveFailed",
-    });
+    // The row stays a report, so saving can be retried.
+    expect(row(rows, "report.pdf")).toMatchObject({ status: "report", saveError: true });
     expect(result.current.drafts).toBe(0);
   });
 

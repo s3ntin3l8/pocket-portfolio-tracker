@@ -60,6 +60,8 @@ export interface QueueRow {
   reportTitle?: string;
   /** What the report is, for its Documents entry (`report`). */
   report?: { category: DocumentCategory; taxYear?: number };
+  /** Saving the report failed (`report`): the row stays so it can be saved again. */
+  saveError?: boolean;
   /** The report is being saved (`report`). */
   reportSaving?: boolean;
   /** The depot the report was saved into (`report`); unset while it is not saved yet. */
@@ -356,7 +358,7 @@ export function useImportQueue({
       const file = files.current.get(id);
       if (!row || !file || row.status !== "report" || row.savedTo || row.reportSaving) return;
       const portfolioId = depots.current.get(id) ?? opts.current.getTargetPortfolioId();
-      patch(id, { reportSaving: true });
+      patch(id, { reportSaving: true, saveError: false });
       try {
         await opts.current.client.uploadDocument(file, {
           category: row.report?.category ?? "tax_report",
@@ -365,7 +367,7 @@ export function useImportQueue({
         });
         patch(id, { reportSaving: false, savedTo: portfolioId, portfolioId });
       } catch {
-        patch(id, { reportSaving: false, status: "failed", reason: "reportSaveFailed" });
+        patch(id, { reportSaving: false, saveError: true });
       }
     },
     [patch],

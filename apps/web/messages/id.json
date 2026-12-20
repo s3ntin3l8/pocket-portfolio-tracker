@@ -1211,6 +1211,7 @@
       "newFilesInto": "File baru masuk ke",
       "importIntoFile": "Impor {file} ke",
       "depotError": "Depot tidak dapat diubah. Coba lagi.",
+      "saveReportError": "Laporan tidak dapat disimpan. Coba lagi.",
       "saveReport": "Simpan ke Dokumen",
       "detected": "terdeteksi",
       "notDetected": "tidak terdeteksi",

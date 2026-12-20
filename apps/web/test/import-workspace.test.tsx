@@ -248,6 +248,19 @@ describe("ImportWorkspace, the queue", () => {
     expect(screen.queryByTestId("flow-review")).toBeNull();
   });
 
+  it("reviews a batch inline when a file reused an earlier draft import", async () => {
+    renderWorkspace(
+      makeClient({
+        "a.png": result("imp-a", { alreadyExists: true }),
+        "b.png": result("imp-b"),
+      }),
+    );
+    pick([png("a.png"), png("b.png")]);
+    fireEvent.click(await screen.findByRole("button", { name: "Review 2 drafts" }));
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByTestId("flow-review")).toBeInTheDocument();
+  });
+
   it("reviews a batch with a gold contract inline, in each file's own depot", async () => {
     const contract = { currency: "IDR", grams: "1" } as unknown as ImportContract;
     const onBusyChange = vi.fn();
