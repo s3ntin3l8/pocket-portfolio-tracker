@@ -5,6 +5,7 @@ import type {
   DuplicateResolution,
   ImportIssue,
   DocumentCategory,
+  ImportDuplicateRef,
 } from "@portfolio/api-client";
 
 export type { ImportIssue } from "@portfolio/api-client";
@@ -69,6 +70,12 @@ export interface ImportResult {
   errors: ImportIssue[];
   alreadyExists?: boolean;
   alreadyConfirmed?: boolean;
+  /** Display name of a broker-specific parser (`"DKB"`, …); null for generic CSV and vision. */
+  detectedBroker?: string | null;
+  /** On a duplicate: the import it matched. */
+  existingImport?: ImportDuplicateRef;
+  /** The depot stored on the import: the parser's own match, else the requested one. */
+  portfolioId?: string | null;
   matchedPortfolioId?: string | null;
   suggestedPortfolioId?: string | null;
   accountMismatch?: AccountMismatch | null;
@@ -106,13 +113,19 @@ export function stripUid(draft: ReviewDraft): ImportDraft {
 }
 
 export interface ImportClient {
-  importScreenshot(file: File | Blob, force?: boolean, batchId?: string): Promise<ImportResult>;
+  importScreenshot(
+    file: File | Blob,
+    force?: boolean,
+    batchId?: string,
+    portfolioId?: string,
+  ): Promise<ImportResult>;
   importCsv(
     content: string,
     filename?: string,
     format?: CsvFormat,
     force?: boolean,
     batchId?: string,
+    portfolioId?: string,
   ): Promise<ImportResult>;
   confirmImport(
     importId: string,

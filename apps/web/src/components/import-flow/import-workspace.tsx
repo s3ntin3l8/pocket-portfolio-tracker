@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   AlertCircle,
   AlertTriangle,
@@ -59,14 +59,15 @@ function hasFiles(e: DragEvent): boolean {
  * The Import body of the "+" overlay (STRUCTURE-add §C): the whole body is the drop target,
  * a screenshot can be pasted, and every file becomes a row in a queue that says truthfully
  * what happened to it. Nothing is booked here: "Review N drafts" hands the drafts to the
- * existing review (the review page for one file; the inline review for a batch of several
- * files or gold contracts, which the page does not show). Earlier drafts ("Waiting for
+ * existing review (the review page for one file, the batch page for several; the inline review
+ * for gold contracts, which the pages do not show). Earlier drafts ("Waiting for
  * review") and the broker connections ("Broker sync") sit in the side column from 1400px and
  * below the queue otherwise.
  *
- * One "Import into" depot per batch (the API takes no target per file yet): every row shows it
- * as its chip, except a row whose parse matched a depot by its account number, which shows that
- * one as "detected".
+ * Every row has its own depot: the batch's "New files go into" depot when the file was added, the
+ * one the parse matched by its account number ("detected"), or the row's own pick, which moves
+ * the draft import (`PATCH /imports/:id`). A batch of several files opens the batch review page;
+ * only a batch with gold contracts, which the pages do not show, stays inline.
  */
 export function ImportWorkspace({
   client,
@@ -115,6 +116,7 @@ export function ImportWorkspace({
   const queue = useImportQueue({
     client,
     getTargetPortfolioId: () => targetRef.current,
+    updateImportPortfolio: (id, portfolioId) => api.updateImportPortfolio(id, portfolioId),
     discardImport: (id) => api.discardImport(id),
     onAdded: () => router.refresh(),
   });
@@ -208,22 +210,30 @@ export function ImportWorkspace({
     router.push(href);
   }
 
-  const depotFor = (result: ImportResult) =>
-    byId.get(result.matchedPortfolioId ?? "")?.id ?? target;
+  // A depot picked for a file that has since been deleted falls back to the batch default.
+  const liveDepot = (id: string | undefined) => (id && byId.has(id) ? id : target);
+  const depotFor = (result: ImportResult) => liveDepot(queue.depotOf(result.importId));
 
   function review() {
     const rows = queue.reviewRows;
     const only = rows.length === 1 ? rows[0]! : null;
-    // The review page shows one import's drafts; a batch, or gold contracts (which it does not
-    // show), stay in the inline review that handles them.
-    if (only && (only.result!.contracts ?? []).length === 0) {
-      const pid = depotFor(only.result!);
+    const hasContracts = rows.some((r) => (r.result!.contracts ?? []).length > 0);
+    // Gold contracts are not shown by the review pages: they stay in the inline review.
+    if (hasContracts) {
+      flow.loadOutcomes(queue.outcomes(), depotFor);
+      return;
+    }
+    // One file opens its review page; a batch opens the batch's page (read by `batchId`).
+    const batch = queue.batchId();
+    if (only || !batch) {
+      const first = only ?? rows[0]!;
+      const pid = depotFor(first.result!);
       leave(
-        `/transactions/import/${only.result!.importId}${pid ? `?portfolio=${encodeURIComponent(pid)}` : ""}`,
+        `/transactions/import/${first.result!.importId}${pid ? `?portfolio=${encodeURIComponent(pid)}` : ""}`,
       );
       return;
     }
-    flow.loadOutcomes(queue.outcomes(), (result) => result.matchedPortfolioId ?? target);
+    leave(`/transactions/import/batch/${encodeURIComponent(batch)}`);
   }
 
   const line = [
@@ -316,6 +326,17 @@ export function ImportWorkspace({
               {t("choose")}
             </Button>
           </div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="text-body-sm text-muted-foreground">{t("newFilesInto")}</span>
+            <PortfolioPicker
+              portfolios={portfolios}
+              value={target}
+              onChange={setTarget}
+              ariaLabel={t("newFilesInto")}
+              depotCodes={depotCodes.size > 0 ? depotCodes : undefined}
+              triggerClassName="h-auto min-h-hit max-w-[16rem] rounded-pill bg-muted py-1.5 pl-3 pr-3 text-body-sm font-medium shadow-none"
+            />
+          </div>
           <ul aria-label={t("listLabel")} className="grid">
             {queue.rows.map((row) => (
               <QueueItem
@@ -326,17 +347,18 @@ export function ImportWorkspace({
                     ? byId.get(row.result.matchedPortfolioId)
                     : undefined
                 }
-                savedTo={row.savedTo ? byId.get(row.savedTo) : undefined}
+                depot={byId.get(liveDepot(row.portfolioId))}
                 depotPicker={
                   <PortfolioPicker
                     portfolios={portfolios}
-                    value={target}
-                    onChange={setTarget}
-                    ariaLabel={t("importInto")}
+                    value={liveDepot(row.portfolioId)}
+                    onChange={(id) => void queue.setDepot(row.id, id)}
+                    ariaLabel={t("importIntoFile", { file: row.file.name })}
                     depotCodes={depotCodes.size > 0 ? depotCodes : undefined}
                     triggerClassName="h-auto min-h-hit max-w-[16rem] rounded-pill bg-muted py-1.5 pl-3 pr-3 text-body-sm font-medium shadow-none"
                   />
                 }
+                onSaveReport={() => void queue.saveReport(row.id)}
                 onRemove={() => queue.remove(row.id)}
                 onImportAnyway={() => queue.importAnyway(row.id)}
               />
@@ -491,6 +513,7 @@ function Accepted() {
 function StatusLine({ row }: { row: QueueRow }) {
   const t = useTranslations("Import.workspace");
   const tImport = useTranslations("Import");
+  const format = useFormatter();
   const ink = "size-4 shrink-0 mt-0.5";
   let icon: ReactNode;
   let text: string;
@@ -524,14 +547,26 @@ function StatusLine({ row }: { row: QueueRow }) {
       icon = <Check className={ink} aria-hidden />;
       text = t("status.added", { count: row.addedCount ?? 0 });
       break;
-    case "report":
-      icon = <Check className={ink} aria-hidden />;
-      text = t("status.report", { title: row.reportTitle ?? row.file.name });
+    case "report": {
+      const title = row.reportTitle ?? row.file.name;
+      icon = row.savedTo ? (
+        <Check className={ink} aria-hidden />
+      ) : (
+        <FileText className={ink} aria-hidden />
+      );
+      text = row.savedTo ? t("status.report", { title }) : t("status.reportPending", { title });
       break;
-    case "duplicate":
+    }
+    case "duplicate": {
       icon = <Copy className={ink} aria-hidden />;
-      text = t("status.duplicate");
+      const at = row.result?.existingImport?.createdAt;
+      const when = at ? new Date(at) : null;
+      text =
+        when && !Number.isNaN(when.getTime())
+          ? t("status.duplicateOn", { date: format.dateTime(when, { dateStyle: "medium" }) })
+          : t("status.duplicate");
       break;
+    }
     case "same":
       icon = <Copy className={ink} aria-hidden />;
       text = t("status.same");
@@ -570,30 +605,47 @@ function StatusLine({ row }: { row: QueueRow }) {
 function QueueItem({
   row,
   detected,
-  savedTo,
+  depot,
   depotPicker,
   onRemove,
   onImportAnyway,
+  onSaveReport,
 }: {
   row: QueueRow;
+  /** The depot the file's account number matched, if any. */
   detected: SidePortfolio | undefined;
-  /** A report's depot: where it was saved, which the batch picker no longer changes. */
-  savedTo: SidePortfolio | undefined;
+  /** The depot the row's drafts or document land in. */
+  depot: SidePortfolio | undefined;
   depotPicker: ReactNode;
   onRemove: () => void;
   onImportAnyway: () => void;
+  onSaveReport: () => void;
 }) {
   const t = useTranslations("Import.workspace");
   const Icon = KIND_ICON[row.kind as QueueFileKind];
   const kind = t(KIND_KEY[row.kind]);
-  const what = detected?.brokerage ? t("kindBroker", { kind, broker: detected.brokerage }) : kind;
+  const broker = row.result?.detectedBroker ?? detected?.brokerage;
+  const what = broker ? t("kindBroker", { kind, broker }) : kind;
   // Only rows whose content goes into a depot: drafts, rows read straight in, a saved report.
   const showDepot =
     row.status === "reading" ||
     row.status === "drafts" ||
     row.status === "added" ||
     row.status === "report";
-  const fixed = detected ?? (row.status === "report" ? savedTo : undefined);
+  // Every depot is changeable per file until it is written: a draft import, or a report that is
+  // not saved yet. A file read straight in (`added`), a saved report or one still being read
+  // shows its depot as a fixed chip.
+  const fixed =
+    row.status === "drafts" || (row.status === "report" && !row.savedTo && !row.reportSaving)
+      ? undefined
+      : depot;
+  const depotLabel = detected
+    ? detected.id === row.portfolioId
+      ? t("detected")
+      : null
+    : row.status === "report"
+      ? null
+      : t("notDetected");
   return (
     <li
       className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-t border-border py-3 last:border-b"
@@ -634,12 +686,15 @@ function QueueItem({
                 {fixed.name}
               </span>
             </span>
-          ) : row.status === "report" ? null : (
+          ) : row.status === "reading" ? null : (
             depotPicker
           )}
-          {row.status !== "report" && (
-            <span className="text-body-sm text-muted-foreground">
-              {detected ? t("detected") : t("notDetected")}
+          {depotLabel && row.status !== "reading" && (
+            <span className="text-body-sm text-muted-foreground">{depotLabel}</span>
+          )}
+          {row.depotError && (
+            <span role="alert" className="text-body-sm text-destructive">
+              {t("depotError")}
             </span>
           )}
         </span>
@@ -647,6 +702,18 @@ function QueueItem({
       <span className="col-start-2 col-end-3">
         <StatusLine row={row} />
       </span>
+      {row.status === "report" && !row.savedTo && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onSaveReport}
+          disabled={row.reportSaving}
+          className="min-h-hit"
+        >
+          {t("saveReport")}
+        </Button>
+      )}
       {row.status === "duplicate" && (
         <Button
           type="button"

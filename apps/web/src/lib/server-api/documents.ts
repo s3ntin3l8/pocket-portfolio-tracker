@@ -57,11 +57,12 @@ export async function loadDocuments(category?: DocumentCategory): Promise<InboxD
   }
 }
 
-export async function loadImports(): Promise<ImportRecord[]> {
+/** The imports one upload batch created (`GET /imports?batchId=`), or every import. */
+export async function loadImports(batchId?: string): Promise<ImportRecord[]> {
   const api = await getServerApi();
   if (!api) return [];
   try {
-    return await api.listImports();
+    return await api.listImports(batchId);
   } catch {
     return [];
   }

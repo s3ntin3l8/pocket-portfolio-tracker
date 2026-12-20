@@ -20,15 +20,16 @@ export function useImportClient(): ImportClient {
   const api = useApiClient();
   return useMemo<ImportClient>(
     () => ({
-      importScreenshot: (file, force, batchId) =>
-        api.importScreenshot(file, force, batchId) as unknown as Promise<ImportResult>,
-      importCsv: (content, filename, format, force, batchId) =>
+      importScreenshot: (file, force, batchId, portfolioId) =>
+        api.importScreenshot(file, force, batchId, portfolioId) as unknown as Promise<ImportResult>,
+      importCsv: (content, filename, format, force, batchId, portfolioId) =>
         api.importCsv(
           content,
           filename,
           format,
           force,
           batchId,
+          portfolioId,
         ) as unknown as Promise<ImportResult>,
       confirmImport: (
         importId,
