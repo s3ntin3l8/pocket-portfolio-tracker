@@ -282,6 +282,8 @@ export {
   type IdIncomeInput,
   type IdIncomeTax,
   type IdIncomeTaxBasis,
+  type IdSelfPayRow,
+  idSelfPayDueDate,
   type IdYearInput,
   type IdYearTax,
 } from "./tax-id.js";

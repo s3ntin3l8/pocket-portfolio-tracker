@@ -299,10 +299,9 @@ export function TaxHolderId({
 
   const domesticIncome = idTax.income.filter((r) => r.category !== "foreign");
   const foreignIncome = idTax.income.filter((r) => r.category === "foreign");
-  // Tax the payer does not withhold (domestic dividends): the rows the API marks so.
-  const selfPayRows = domesticIncome.filter(
-    (r) => !r.withheldAtSource && r.tax != null && Number(r.tax) > 0,
-  );
+  // Tax the payer does not withhold (domestic dividends): one row per payment, with its
+  // due date, as the API lists them.
+  const selfPayRows = idTax.selfPay ?? [];
 
   const expected = idTax.expected ?? [];
 
@@ -350,19 +349,22 @@ export function TaxHolderId({
                 <ul className="grid">
                   {selfPayRows.map((r) => (
                     <li
-                      key={`${r.instrumentId ?? r.symbol}:${r.category}:${r.currency}`}
+                      key={r.transactionId}
                       className="flex min-w-0 items-baseline justify-between gap-3 border-t border-line py-2"
                     >
                       <span className="grid min-w-0">
                         <span className="font-medium">{r.symbol}</span>
                         <span className="text-body-sm text-muted-foreground">
-                          {t("id.selfPay.line", {
-                            gross: formatMoney(Number(r.gross), r.currency, locale),
-                          })}
+                          {t("id.selfPay.paid", { date: formatDate(r.paidOn, locale) })}
                         </span>
                       </span>
-                      <span className="tabular whitespace-nowrap font-medium">
-                        {formatMoney(Number(r.tax), r.currency, locale)}
+                      <span className="grid justify-items-end">
+                        <span className="tabular whitespace-nowrap font-medium">
+                          {formatMoney(Number(r.tax), r.currency, locale)}
+                        </span>
+                        <span className="text-body-sm text-muted-foreground">
+                          {t("id.selfPay.due", { date: formatDate(r.dueDate, locale) })}
+                        </span>
                       </span>
                     </li>
                   ))}

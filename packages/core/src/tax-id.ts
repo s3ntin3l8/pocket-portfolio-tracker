@@ -420,6 +420,11 @@ export interface IdIncomeInput {
   reinvested?: boolean;
   /** Sale date (YYYY-MM-DD) of a bond discount. Selects the 15% → 10% cutover. */
   on?: string;
+  /** The income transaction's id and payment date (YYYY-MM-DD). Together they let a
+   *  self-paid row appear in {@link IndonesianFinalTax.selfPay}; absent, it is only in the
+   *  per-instrument `income`. */
+  transactionId?: string;
+  paidOn?: string;
   /** Bank interest only: the paying portfolio's whole cash balance (every currency) in IDR
    *  just before the interest was credited — see {@link idDepositBalanceIdr}. null or
    *  absent when it can't be known; the interest is then taxed at the full rate. */
@@ -496,6 +501,40 @@ export interface IdYearTax {
   foreignIncome: string;
   /** Sales tax + final tax on the Indonesian income. */
   tax: string;
+}
+
+/** One self-paid payment: the tax the investor pays themselves on a single income
+ *  transaction (a domestic dividend), with the date it is due. */
+export interface IdSelfPayRow {
+  transactionId: string;
+  instrumentId: string | null;
+  symbol: string;
+  currency: string;
+  /** Payment date (YYYY-MM-DD). */
+  paidOn: string;
+  gross: string;
+  tax: string;
+  /** The 15th of the month after the payment (YYYY-MM-DD). */
+  dueDate: string;
+}
+
+/** The 15th of the month following `date` (YYYY-MM-DD): when final tax the investor pays
+ *  themselves is due. */
+export function idSelfPayDueDate(date: string): string {
+  const y = Number(date.slice(0, 4));
+  const m = Number(date.slice(5, 7));
+  const ny = m === 12 ? y + 1 : y;
+  const nm = m === 12 ? 1 : m + 1;
+  return `${String(ny).padStart(4, "0")}-${String(nm).padStart(2, "0")}-15`;
+}
+
+function sortSelfPay(rows: IdSelfPayRow[]): IdSelfPayRow[] {
+  return rows.sort(
+    (a, b) =>
+      a.paidOn.localeCompare(b.paidOn) ||
+      a.symbol.localeCompare(b.symbol) ||
+      a.transactionId.localeCompare(b.transactionId),
+  );
 }
 
 /** One forecast payment, already in the report's currency (from the Income calendar). */
@@ -614,6 +653,10 @@ export interface IndonesianFinalTax {
   taxWithheldAtSource: string;
   /** The part the investor pays (domestic dividends, unless reinvested). */
   taxToSelfPay: string;
+  /** The selected year's self-paid tax, one row per payment with its due date, oldest first.
+   *  Each row's tax is rounded per payment, so the rows can differ from {@link taxToSelfPay} by
+   *  cents (and payments without an id or date, or a tax under 0.005, are not listed). */
+  selfPay: IdSelfPayRow[];
   /** Rest-of-year dividends and coupons still expected (current year only), each with the
    *  final tax by its category's rate. Estimates from the Income forecast; absent when the
    *  caller did not attach any. */
@@ -952,6 +995,7 @@ export function indonesianFinalTax(input: IndonesianFinalTaxInput): IndonesianFi
 
   // Tax is decided per transaction (recorded vs. estimated), then grouped for display.
   const groups = new Map<string, IncomeAcc>();
+  const selfPay: IdSelfPayRow[] = [];
   const incomeByYear = new Map<number, { income: Decimal; foreign: Decimal; tax: Decimal }>();
   for (const r of input.income) {
     const rowTax = incomeRowTax(r);
@@ -964,6 +1008,25 @@ export function indonesianFinalTax(input: IndonesianFinalTaxInput): IndonesianFi
     }
     incomeByYear.set(r.year, y);
     if (r.year !== input.year) continue;
+
+    if (
+      rowTax &&
+      !idIncomeWithheldAtSource(r.category) &&
+      rowTax.tax.toDecimalPlaces(2).gt(0) &&
+      r.transactionId &&
+      r.paidOn
+    ) {
+      selfPay.push({
+        transactionId: r.transactionId,
+        instrumentId: r.instrumentId ?? null,
+        symbol: r.symbol,
+        currency: r.currency,
+        paidOn: r.paidOn,
+        gross: D(r.gross).toFixed(2),
+        tax: rowTax.tax.toFixed(2),
+        dueDate: idSelfPayDueDate(r.paidOn),
+      });
+    }
 
     // Cash rows group per paying portfolio, type and own currency: EUR and USD interest stay
     // two rows even though both are reported in the display currency, and so does interest
@@ -1039,6 +1102,7 @@ export function indonesianFinalTax(input: IndonesianFinalTaxInput): IndonesianFi
     totalGoldTax: totalGoldTax.toFixed(2),
     income,
     ...incomeTotals(income, totalSalesTax, totalCryptoTax),
+    selfPay: sortSelfPay(selfPay),
     byYear,
   };
 }
@@ -1088,6 +1152,7 @@ export function mergeIndonesianFinalTax(parts: IndonesianFinalTax[]): Indonesian
     totalGoldTax: totalGoldTax.toFixed(2),
     income,
     ...incomeTotals(income, totalSalesTax, totalCryptoTax),
+    selfPay: sortSelfPay(parts.flatMap((p) => p.selfPay ?? [])),
     ...(parts.some((p) => p.expected)
       ? { expected: idExpectedPayments(parts.flatMap((p) => p.expected ?? [])) }
       : {}),

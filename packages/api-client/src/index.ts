@@ -660,6 +660,8 @@ export interface IndonesianFinalTax {
   taxWithheldAtSource: string;
   /** The part the investor pays (domestic dividends, unless reinvested ≥3 years). */
   taxToSelfPay: string;
+  /** The self-paid tax, one row per payment with its due date, oldest first. */
+  selfPay: IdSelfPayRow[];
   /** Dividends and coupons still expected this year, each with its final tax (current year
    *  only; from the Income forecast, so every row is an estimate). */
   expected?: IdExpectedPayment[];
@@ -730,6 +732,21 @@ export interface IdIncomeRow {
   taxBasis: "recorded" | "estimated" | "mixed" | null;
   /** Foreign income only: foreign tax recorded as withheld. */
   foreignTaxWithheld: string | null;
+}
+
+/** One row of {@link IndonesianFinalTax.selfPay}: the tax on one payment the investor pays
+ *  themselves (a domestic dividend). */
+export interface IdSelfPayRow {
+  transactionId: string;
+  instrumentId: string | null;
+  symbol: string;
+  currency: string;
+  /** Payment date (YYYY-MM-DD). */
+  paidOn: string;
+  gross: string;
+  tax: string;
+  /** The 15th of the month after the payment (YYYY-MM-DD). */
+  dueDate: string;
 }
 
 /** One row of {@link IndonesianFinalTax.expected}: a dividend or coupon still to come this

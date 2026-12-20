@@ -2991,7 +2991,8 @@
       "selfPay": {
         "title": "Tax you pay yourself",
         "none": "Nothing to pay yourself in {year}.",
-        "line": "Dividend · gross {gross}"
+        "paid": "Dividend · paid {date}",
+        "due": "due {date}"
       },
       "expected": {
         "title": "Expected dividends & coupons",

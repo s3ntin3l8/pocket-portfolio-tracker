@@ -1188,6 +1188,8 @@ export function computeIndonesianFinalTaxFromTradeLog(input: {
         currency: displayCurrency,
         category,
         year: t.executedAt.getUTCFullYear(),
+        transactionId: t.id,
+        paidOn: toDateKey(t.executedAt),
         gross: net.add(recordedTax).toFixed(2),
         recordedTax: recordedTax.toFixed(2),
         ...(t.idReinvested ? { reinvested: true } : {}),

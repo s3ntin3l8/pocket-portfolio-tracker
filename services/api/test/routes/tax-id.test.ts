@@ -151,7 +151,7 @@ describe("GET /portfolios/:id/tax — Indonesian taxRegime", () => {
       currency: "EUR",
       executedAt: "2025-06-15T00:00:00.000Z",
     });
-    await seedTransaction(app, portfolioId, auth(t), {
+    const dividend = await seedTransaction(app, portfolioId, auth(t), {
       type: "dividend",
       instrumentId: equity.id,
       quantity: "0",
@@ -188,6 +188,19 @@ describe("GET /portfolios/:id/tax — Indonesian taxRegime", () => {
       }),
     ]);
     expect(id.taxToSelfPay).toBe("20.00");
+    // One entry per self-paid payment, due on the 15th of the following month.
+    expect(id.selfPay).toEqual([
+      {
+        transactionId: dividend.id,
+        instrumentId: equity.id,
+        symbol: "IDX-AUDIT",
+        currency: "EUR",
+        paidOn: "2025-05-01",
+        gross: "200.00",
+        tax: "20.00",
+        dueDate: "2025-06-15",
+      },
+    ]);
     expect(id.taxWithheldAtSource).toBe("1.50");
     // Estimated = salesTax + dividendTax = 1.50 + 20.00 = 21.50
     expect(id.estimatedTax).toBe("21.50");
@@ -440,6 +453,75 @@ describe("GET /networth/tax — Indonesian taxRegime (W2: surfaces ID payload re
     });
     expect(pf.statusCode).toBe(200);
     expect(pick(pf.json())).toEqual(nwRow);
+  });
+
+  it("lists each self-paid dividend with its due date on /networth/tax, a December one due in January", async () => {
+    const t = await token("tax-id-nw-selfpay");
+    await setTaxRegime(t, "ID");
+    const [eq] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "IDX-SELFPAY",
+        market: "IDX",
+        assetClass: "equity",
+        currency: "IDR",
+        name: "IDX Self Pay",
+      })
+      .returning();
+    const [bond] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "ORI-SELFPAY",
+        market: "IDX",
+        assetClass: "bond",
+        currency: "IDR",
+        name: "ORI Self Pay",
+      })
+      .returning();
+    const portfolioId = await createPortfolio(t, { baseCurrency: "IDR", country: "ID" });
+    const pay = (instrumentId: string, type: "dividend" | "coupon", price: string, at: string) =>
+      seedTransaction(app, portfolioId, auth(t), {
+        type,
+        instrumentId,
+        quantity: "0",
+        price,
+        currency: "IDR",
+        executedAt: at,
+      });
+    const dec = await pay(eq.id, "dividend", "300000", "2025-12-20T00:00:00.000Z");
+    const oct = await pay(eq.id, "dividend", "100000", "2025-10-08T00:00:00.000Z");
+    // Withheld at source (bond coupon) and a payment of another year are not self-paid.
+    await pay(bond.id, "coupon", "500000", "2025-10-09T00:00:00.000Z");
+    await pay(eq.id, "dividend", "50000", "2024-10-08T00:00:00.000Z");
+
+    const res = await app.inject({
+      method: "GET",
+      url: "/networth/tax?year=2025",
+      headers: auth(t),
+    });
+    expect(res.statusCode).toBe(200);
+    const [entry] = res.json() as Array<{
+      indonesianFinalTax: { selfPay: Array<Record<string, unknown>>; taxToSelfPay: string };
+    }>;
+    // Oldest first, one per payment (not one per instrument).
+    expect(entry!.indonesianFinalTax.selfPay).toEqual([
+      expect.objectContaining({
+        transactionId: oct.id,
+        symbol: "IDX-SELFPAY",
+        paidOn: "2025-10-08",
+        gross: "100000.00",
+        tax: "10000.00",
+        dueDate: "2025-11-15",
+      }),
+      expect.objectContaining({
+        transactionId: dec.id,
+        paidOn: "2025-12-20",
+        gross: "300000.00",
+        tax: "30000.00",
+        dueDate: "2026-01-15",
+      }),
+    ]);
+    expect(entry!.indonesianFinalTax.taxToSelfPay).toBe("40000.00");
   });
 
   it("returns indonesianFinalTax on the holder entry when taxRegime='ID' (no FSA allocation required)", async () => {
@@ -1883,6 +1965,8 @@ describe("Indonesian crypto sales tax by venue", () => {
     expect(id.totalIncomeGross).toBe("1800000.00");
     expect(id.totalIncomeTax).toBe("50000.00");
     expect(id.taxToSelfPay).toBe("0.00");
+    // An attested reinvestment owes nothing, so it is not a payment to make.
+    expect(id.selfPay).toEqual([]);
     expect(id.foreignIncomeGross).toBe("115.00");
     expect(id.foreignTaxWithheld).toBe("15.00");
     expect(id.income.find((r: { category: string }) => r.category === "foreign").exemption).toBe(
@@ -1923,6 +2007,14 @@ describe("Indonesian crypto sales tax by venue", () => {
       ]),
     );
     expect(restored.taxToSelfPay).toBe("100000.00");
+    expect(restored.selfPay).toEqual([
+      expect.objectContaining({
+        transactionId: flagged.id,
+        paidOn: "2025-04-10",
+        tax: "100000.00",
+        dueDate: "2025-05-15",
+      }),
+    ]);
     expect(restored.totalIncomeGross).toBe("1800000.00");
   });
 });
