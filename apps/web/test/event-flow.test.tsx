@@ -59,6 +59,25 @@ function renderOverlay(defaultPortfolioId = "p1") {
 }
 
 describe("EventFlow in the add overlay", () => {
+  it("hands the merger's depot picker the host's depot codes", () => {
+    const code = { owner: "code-blue", country: "code-red", depot: "code-green" } as const;
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <Dialog open>
+          <AddOverlay flow="event" onFlowChange={vi.fn()} onClose={vi.fn()}>
+            <EventFlow
+              portfolios={[{ ...PORTFOLIOS[0]!, depotCode: code, country: "DE" }, PORTFOLIOS[1]!]}
+              defaultPortfolioId="p1"
+              isAdmin={false}
+            />
+          </AddOverlay>
+        </Dialog>
+      </NextIntlClientProvider>,
+    );
+    const trigger = screen.getByRole("button", { name: /Main depot · Sample Investor · Germany/ });
+    expect(trigger.querySelectorAll("[data-token]")).toHaveLength(3);
+  });
+
   it("names the merger's depot in the header line and puts What changes in the side column", () => {
     renderOverlay();
     expect(document.querySelector("[data-add-line]")).toHaveTextContent(
