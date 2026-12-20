@@ -34,8 +34,7 @@ function descNullsLast(a: Decimal | number | null, b: Decimal | number | null): 
 const valueOf = (r: HoldingRow) => parseDecimal(r.holding.marketValueDisplay) ?? null;
 
 /** Gain vs cost in percent; null for a row with no measured gain (at cost, no FX rate, partial). */
-export const gainOf = (r: HoldingRow): Decimal | null =>
-  isUnmeasured(r) ? null : costGainPct(r.holding);
+const gainOf = (r: HoldingRow): Decimal | null => (isUnmeasured(r) ? null : costGainPct(r.holding));
 
 const nameOf = (r: HoldingRow) =>
   r.holding.instrument?.displayName ?? r.holding.instrument?.name ?? r.holding.instrumentId;
