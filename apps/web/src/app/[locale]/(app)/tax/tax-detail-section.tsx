@@ -301,7 +301,7 @@ export function TaxHolderId({
   const foreignIncome = idTax.income.filter((r) => r.category === "foreign");
   // Tax the payer does not withhold (domestic dividends): one row per payment, with its
   // due date, as the API lists them.
-  const selfPayRows = idTax.selfPay;
+  const selfPayRows = idTax.selfPay ?? [];
 
   const expected = idTax.expected ?? [];
 

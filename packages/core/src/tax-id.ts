@@ -654,7 +654,8 @@ export interface IndonesianFinalTax {
   /** The part the investor pays (domestic dividends, unless reinvested). */
   taxToSelfPay: string;
   /** The selected year's self-paid tax, one row per payment with its due date, oldest first.
-   *  The rows add up to {@link taxToSelfPay} (payments without an id or date excepted). */
+   *  Each row's tax is rounded per payment, so the rows can differ from {@link taxToSelfPay} by
+   *  cents (and payments without an id or date, or a tax under 0.005, are not listed). */
   selfPay: IdSelfPayRow[];
   /** Rest-of-year dividends and coupons still expected (current year only), each with the
    *  final tax by its category's rate. Estimates from the Income forecast; absent when the
@@ -1011,7 +1012,7 @@ export function indonesianFinalTax(input: IndonesianFinalTaxInput): IndonesianFi
     if (
       rowTax &&
       !idIncomeWithheldAtSource(r.category) &&
-      rowTax.tax.gt(0) &&
+      rowTax.tax.toDecimalPlaces(2).gt(0) &&
       r.transactionId &&
       r.paidOn
     ) {
