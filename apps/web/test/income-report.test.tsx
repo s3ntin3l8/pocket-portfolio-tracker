@@ -265,6 +265,17 @@ describe("IncomeReportView", () => {
     expect(screen.queryByText(/cash interest, at the last 12 months' level/)).toBeNull();
   });
 
+  it("renders no NaN when an older API omits the cash-interest fields", () => {
+    const {
+      forecastNextYearCashInterest: _a,
+      forecastRestOfYearCashInterest: _b,
+      ...older
+    } = stats();
+    wrap(<IncomeReportView stats={older} depots={depots} olderYears={[]} />);
+    expect(document.body.textContent).not.toMatch(/NaN/);
+    expect(screen.queryByText(/cash interest, at the last 12 months' level/)).toBeNull();
+  });
+
   it("draws the per-year chart with next year's forecast and the calendar in the lead box", () => {
     wrap(<IncomeReportView stats={stats()} depots={depots} olderYears={[]} />);
     // Two years plus next year's forecast.
