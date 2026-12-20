@@ -117,6 +117,25 @@ export interface PortfolioRealized {
   excluded: number; // trades dropped for a missing FX rate
 }
 
+/**
+ * A trade left out of the trade log because its currency has no FX rate (audit B2). Every
+ * amount is in the trade's own `currency`, never converted, and none of it is in any total
+ * of the log — it exists so the report can list the trade instead of hiding it.
+ */
+export interface ExcludedTrade {
+  /** Portfolio the trade belongs to; set when the log was built for one portfolio. */
+  portfolioId?: string;
+  instrumentId: string;
+  /** The trade's own currency (the unit of `invested`, `realizedPnL` and `dividends`). */
+  currency: string;
+  status: "open" | "closed";
+  entryDate: string; // YYYY-MM-DD
+  exitDate: string | null; // YYYY-MM-DD, null while open
+  invested: string; // own currency, fees + financing incl.
+  realizedPnL: string; // own currency, method-aware
+  dividends: string; // own currency
+}
+
 export interface TradeLog {
   displayCurrency: string;
   method: TradeMethod;
@@ -145,6 +164,10 @@ export interface TradeLog {
    *  Optional on hand-written fixtures; computeTrades (when portfolioId is given) and
    *  mergeTradeLogs always set it. */
   realizedByPortfolio?: PortfolioRealized[];
+  /** Trades dropped for a missing FX rate, in their own currency and outside every total
+   *  above. Set by the API's `buildTradeLog` and `mergeTradeLogs`; absent on
+   *  `computeTrades`' own output and hand-written fixtures. */
+  excludedForFx?: ExcludedTrade[];
 }
 
 export interface ComputeTradesInput {

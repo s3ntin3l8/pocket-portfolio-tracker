@@ -87,7 +87,7 @@ export function mergeTradeLogs(
       closed,
       excluded,
     }));
-  return finalizeLog(
+  const log = finalizeLog(
     trades,
     dividendsByYear,
     bonusesByYear,
@@ -96,4 +96,6 @@ export function mergeTradeLogs(
     incomeByInstrumentYear,
     realizedByPortfolio,
   );
+  log.excludedForFx = logs.flatMap((l) => l.excludedForFx ?? []);
+  return log;
 }

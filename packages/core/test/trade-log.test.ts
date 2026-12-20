@@ -1319,6 +1319,38 @@ describe("portfolio attribution and realizedByPortfolio", () => {
     ]);
   });
 
+  it("mergeTradeLogs concatenates the trades excluded for a missing FX rate", () => {
+    const excluded = (portfolioId: string) => ({
+      portfolioId,
+      instrumentId: `inst-${portfolioId}`,
+      currency: "CAD",
+      status: "closed" as const,
+      entryDate: "2024-01-10",
+      exitDate: "2024-09-02",
+      invested: "275.4",
+      realizedPnL: "29.1",
+      dividends: "0",
+    });
+    const empty = computeTrades({
+      transactions: [],
+      prices: {},
+      displayCurrency: "EUR",
+      fx: () => "1",
+    });
+    const merged = mergeTradeLogs(
+      [
+        { ...empty, excludedForFx: [excluded("a")] },
+        empty,
+        { ...empty, excludedForFx: [excluded("b")] },
+      ],
+      "EUR",
+      "average",
+    );
+    expect(merged.excludedForFx?.map((t) => t.portfolioId)).toEqual(["a", "b"]);
+    expect(merged.totalRealized).toBe("0");
+    expect(mergeTradeLogs([empty], "EUR", "average").excludedForFx).toEqual([]);
+  });
+
   it("flags open trades valued at cost when no market price is available, and false when priced or closed", () => {
     const log = computeTrades({
       transactions: [

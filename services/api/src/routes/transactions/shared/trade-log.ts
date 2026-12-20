@@ -6,6 +6,7 @@ import {
   type TradeMethod,
   type CostBasisMode,
   type TradeLog,
+  type ExcludedTrade,
   type CorporateAction,
   type DriftRow,
   computeTrades,
@@ -45,14 +46,16 @@ export async function buildTradeLog(
   // Exclude instruments/cash rows whose currency has no FX rate (audit B2): the misses
   // are recorded into the request scope and reported as `fxMissingCurrencies`.
   const { convertible } = partitionConvertible(coreTxns, target, fx, (id) => prices[id]?.currency);
-  let excludedCount = 0;
+  let excludedForFx: ExcludedTrade[] = [];
   if (convertible.length < coreTxns.length) {
     const convertibleSet = new Set(convertible);
     const droppedInstrumentIds = new Set(
       coreTxns.filter((t) => t.instrumentId && !convertibleSet.has(t)).map((t) => t.instrumentId!),
     );
     if (droppedInstrumentIds.size > 0) {
-      excludedCount = computeTrades({
+      // Identity FX on purpose: the amounts are read back as the trade's own currency
+      // (`trade.currency`), never as the display currency, and feed no total.
+      excludedForFx = computeTrades({
         transactions: coreTxns,
         corporateActions: cas,
         prices: {},
@@ -62,10 +65,22 @@ export async function buildTradeLog(
         now,
         costBasisMode,
         instruments: instrumentsMeta,
-      }).trades.filter((t) => droppedInstrumentIds.has(t.instrumentId)).length;
+      })
+        .trades.filter((t) => droppedInstrumentIds.has(t.instrumentId))
+        .map((t) => ({
+          ...(portfolioId !== undefined ? { portfolioId } : {}),
+          instrumentId: t.instrumentId,
+          currency: t.currency,
+          status: t.status,
+          entryDate: t.entryDate,
+          exitDate: t.exitDate,
+          invested: t.invested,
+          realizedPnL: t.realizedPnL,
+          dividends: t.dividends,
+        }));
     }
   }
-  return computeTrades({
+  const log = computeTrades({
     transactions: convertible,
     corporateActions: cas,
     prices,
@@ -75,15 +90,21 @@ export async function buildTradeLog(
     costBasisMode,
     instruments: instrumentsMeta,
     portfolioId,
-    excludedCount,
+    excludedCount: excludedForFx.length,
     now,
   });
+  log.excludedForFx = excludedForFx;
+  return log;
 }
 
 export function attachInstruments(log: TradeLog, meta: Map<string, InstrumentMeta>) {
   return {
     ...log,
     trades: log.trades.map((t) => ({
+      ...t,
+      instrument: meta.get(t.instrumentId) ?? null,
+    })),
+    excludedForFx: (log.excludedForFx ?? []).map((t) => ({
       ...t,
       instrument: meta.get(t.instrumentId) ?? null,
     })),
