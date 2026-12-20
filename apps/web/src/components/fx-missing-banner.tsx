@@ -55,7 +55,7 @@ export function FxMissingBanner({
   );
 }
 
-/** One entry per instrument and currency: its trade counts and the realized P&L (own currency). */
+/** One entry per instrument and currency: its trade counts and the closed trades' realized P&L (own currency). */
 function excludedItems(excluded: ExcludedTrade[]) {
   const byKey = new Map<
     string,
@@ -72,7 +72,7 @@ function excludedItems(excluded: ExcludedTrade[]) {
     };
     if (tr.status === "closed") cur.closed += 1;
     else cur.open += 1;
-    cur.realized += Number(tr.realizedPnL);
+    if (tr.status === "closed") cur.realized += Number(tr.realizedPnL);
     byKey.set(key, cur);
   }
   return [...byKey.values()];

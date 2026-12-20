@@ -187,18 +187,34 @@ export default async function TradesPage({
       t("totalReturn"),
       t("csv.currency"),
     ],
-    rows: log.trades.map((tr) => [
-      symbolOf(tr),
-      tr.status,
-      tr.entryDate,
-      tr.exitDate ?? "",
-      tr.holdingDays,
-      tr.invested,
-      tr.realizedPnL,
-      tr.dividends,
-      tr.totalReturn,
-      currency,
-    ]),
+    rows: log.trades
+      .map((tr) => [
+        symbolOf(tr),
+        tr.status,
+        tr.entryDate,
+        tr.exitDate ?? "",
+        tr.holdingDays,
+        tr.invested,
+        tr.realizedPnL,
+        tr.dividends,
+        tr.totalReturn,
+        currency,
+      ])
+      .concat(
+        // Excluded for a missing FX rate: native amounts in their own currency, no total return.
+        excluded.map((tr) => [
+          tr.instrument?.symbol ?? tr.instrumentId.slice(0, 8),
+          tr.status,
+          tr.entryDate,
+          tr.exitDate ?? "",
+          "",
+          tr.invested,
+          tr.realizedPnL,
+          tr.dividends,
+          "",
+          tr.currency,
+        ]),
+      ),
   };
   const exportCsv = (
     <>
@@ -427,6 +443,7 @@ export default async function TradesPage({
         aside={
           <span className="text-body-sm text-muted-foreground">
             {t("ledger.count", { closed: closed.length, open })}
+            {excluded.length > 0 && ` · ${t("byDepot.excludedSuffix", { count: excluded.length })}`}
           </span>
         }
       >
