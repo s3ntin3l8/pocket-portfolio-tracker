@@ -446,6 +446,10 @@ in neither figure. The Tax page
 shows both in the hero card and labels each income row "withheld at source" or "you pay", so
 withheld tax doesn't read as tax still owed.
 
+`selfPay[]` lists the selected year's `taxToSelfPay` one payment at a time (transaction id,
+instrument, `paidOn`, gross, tax, and `dueDate`, the 15th of the following month), oldest first. It
+is what the "Tax you pay yourself" box draws. Whether the tax was actually paid is not tracked.
+
 `expected[]` (current year only, estimates) lists the dividends and coupons still to come until
 31 Dec, taken from the same forecast as the Income calendar (`buildIncomeStats().upcoming`), each
 with its category's final rate applied to the gross: `rate` "0" is a fund distribution ("not

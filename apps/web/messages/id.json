@@ -2991,7 +2991,8 @@
       "selfPay": {
         "title": "Pajak yang Anda bayar sendiri",
         "none": "Tidak ada yang perlu dibayar sendiri di {year}.",
-        "line": "Dividen · kotor {gross}"
+        "paid": "Dividen · dibayar {date}",
+        "due": "jatuh tempo {date}"
       },
       "expected": {
         "title": "Perkiraan dividen & kupon",

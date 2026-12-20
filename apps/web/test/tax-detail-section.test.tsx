@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import { TaxHolderDe, TaxHolderId } from "../src/app/[locale]/(app)/tax/tax-detail-section";
@@ -67,6 +67,18 @@ const idDetail = {
     estimatedTax: "26400",
     taxWithheldAtSource: "0",
     taxToSelfPay: "26400",
+    selfPay: [
+      {
+        transactionId: "t1",
+        instrumentId: "bbca",
+        symbol: "BBCA",
+        currency: "IDR",
+        paidOn: "2026-10-08",
+        gross: "264000",
+        tax: "26400.00",
+        dueDate: "2026-11-15",
+      },
+    ],
     byYear: [],
   },
 } as unknown as TaxYearDetail;
@@ -117,6 +129,75 @@ describe("TaxHolderId", () => {
     // A domestic dividend's tax is the holder's to pay: listed under tier 2.
     const selfPay = screen.getByRole("region", { name: "id.selfPay.title" });
     expect(selfPay).toHaveTextContent("BBCA");
+  });
+
+  it("lists each self-paid payment with its tax and due date, one row per payment", () => {
+    const base = idDetail.indonesianFinalTax!;
+    const detail = {
+      ...idDetail,
+      indonesianFinalTax: {
+        ...base,
+        selfPay: [
+          ...base.selfPay,
+          {
+            transactionId: "t2",
+            instrumentId: "bbca",
+            symbol: "BBCA",
+            currency: "IDR",
+            paidOn: "2026-12-20",
+            gross: "100000",
+            tax: "10000.00",
+            dueDate: "2027-01-15",
+          },
+        ],
+      },
+    } as unknown as TaxYearDetail;
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <section>
+          <TaxHolderId
+            detail={detail}
+            money={money}
+            currency="IDR"
+            locale="en"
+            year={2026}
+            holderKey="h1"
+            t={t}
+          />
+        </section>
+      </NextIntlClientProvider>,
+    );
+    const rows = within(screen.getByRole("region", { name: "id.selfPay.title" })).getAllByRole(
+      "listitem",
+    );
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent("id.selfPay.paid");
+    expect(rows[0]).toHaveTextContent("id.selfPay.due");
+    expect(rows[0]).toHaveTextContent("26,400");
+    expect(rows[1]).toHaveTextContent("10,000");
+  });
+
+  it("says nothing is to pay when no payment is listed", () => {
+    const detail = {
+      ...idDetail,
+      indonesianFinalTax: { ...idDetail.indonesianFinalTax, selfPay: [] },
+    } as unknown as TaxYearDetail;
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <section>
+          <TaxHolderId
+            detail={detail}
+            money={money}
+            currency="IDR"
+            locale="en"
+            year={2026}
+            holderKey="h1"
+            t={t}
+          />
+        </section>
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText("id.selfPay.none")).toBeInTheDocument();
   });
 
   it("lists the expected dividends and coupons with their final tax beside the self-pay box", () => {

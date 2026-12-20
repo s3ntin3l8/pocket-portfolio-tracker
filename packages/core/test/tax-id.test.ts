@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   idExpectedPayments,
+  idSelfPayDueDate,
   indonesianFinalTax,
   mergeIndonesianFinalTax,
   classifyIdIncome,
@@ -1375,5 +1376,76 @@ describe("idExpectedPayments", () => {
     expect(out[0]).toMatchObject({ tax: "5916.70", withheldAtSource: true, estimated: true });
     expect(out[1]).toMatchObject({ rate: null, tax: null });
     expect(out[2]).toMatchObject({ rate: "0", tax: "0.00", withheldAtSource: false });
+  });
+});
+
+describe("self-paid tax per payment", () => {
+  const pay = (id: string, symbol: string, paidOn: string, gross: string) =>
+    row({
+      instrumentId: symbol.toLowerCase(),
+      symbol,
+      category: "domestic_dividend",
+      gross,
+      transactionId: id,
+      paidOn,
+    });
+
+  it("lists one row per payment, oldest first, due on the 15th of the next month", () => {
+    const result = indonesianFinalTax({
+      ...empty,
+      income: [
+        pay("t3", "BBRI", "2026-12-20", "300000"),
+        pay("t1", "BBRI", "2026-10-08", "100000"),
+        pay("t2", "TLKM", "2026-10-08", "200000"),
+        // A payment of another year, a coupon (withheld) and a fund distribution (0%) are not listed.
+        { ...pay("t0", "BBRI", "2025-10-08", "50000"), year: 2025 },
+        row({
+          symbol: "ORI",
+          category: "bond_interest",
+          gross: "500000",
+          transactionId: "c1",
+          paidOn: "2026-10-09",
+        }),
+        row({
+          symbol: "RD",
+          category: "fund_distribution",
+          gross: "9000",
+          transactionId: "f1",
+          paidOn: "2026-10-09",
+        }),
+      ],
+    });
+    expect(result.selfPay.map((r) => [r.transactionId, r.paidOn, r.tax, r.dueDate])).toEqual([
+      ["t1", "2026-10-08", "10000.00", "2026-11-15"],
+      ["t2", "2026-10-08", "20000.00", "2026-11-15"],
+      ["t3", "2026-12-20", "30000.00", "2027-01-15"],
+    ]);
+    expect(result.taxToSelfPay).toBe("60000.00");
+  });
+
+  it("leaves out a reinvested dividend and rows without an id or date", () => {
+    const result = indonesianFinalTax({
+      ...empty,
+      income: [
+        { ...pay("t1", "BBRI", "2026-10-08", "100000"), reinvested: true },
+        row({ symbol: "TLKM", category: "domestic_dividend", gross: "200000" }),
+      ],
+    });
+    expect(result.selfPay).toEqual([]);
+    expect(result.taxToSelfPay).toBe("20000.00");
+  });
+
+  it("merges the parts' rows in date order", () => {
+    const a = indonesianFinalTax({ ...empty, income: [pay("t2", "BBRI", "2026-11-02", "100000")] });
+    const b = indonesianFinalTax({ ...empty, income: [pay("t1", "TLKM", "2026-10-02", "100000")] });
+    expect(mergeIndonesianFinalTax([a, b]).selfPay.map((r) => r.transactionId)).toEqual([
+      "t1",
+      "t2",
+    ]);
+  });
+
+  it("rolls December over to January of the next year", () => {
+    expect(idSelfPayDueDate("2026-12-31")).toBe("2027-01-15");
+    expect(idSelfPayDueDate("2026-01-31")).toBe("2026-02-15");
   });
 });
