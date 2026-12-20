@@ -6,7 +6,7 @@ import { FileText, Plus } from "lucide-react";
 import type { InboxDocument } from "@portfolio/api-client";
 import { BentoBox } from "@/components/holdings/bento-box";
 import { Button } from "@/components/ui/button";
-import { useSaveToast } from "@/components/ui/save-toast";
+import { showSaveToast, useSaveToast } from "@/components/ui/save-toast";
 import { EmptyState } from "@/components/empty-state";
 import { DepotName, depotCodesById } from "@/components/transactions-table/row-parts";
 import { ReportDetailLink } from "@/components/reports/frame/report-detail";
@@ -29,7 +29,11 @@ import {
   DocumentDetailOverlay,
   UploadDocumentOverlay,
   failureToast,
+  type DocumentFiling,
 } from "./document-overlays";
+
+/** How long the "File it under …" offer stays: longer than a plain confirmation, it asks for a decision. */
+const FILE_OFFER_MS = 8000;
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
@@ -123,22 +127,43 @@ export function DocumentsReport({
         ...(taxYear == null ? {} : { taxYear }),
       });
       // The API keeps one copy per file: the same PDF again stores nothing and keeps the depot
-      // and year it was filed under, so say that instead of "uploaded".
+      // and year it was filed under, so say that instead of "uploaded", and offer to file it
+      // where the sheet pointed (the response carries the stored copy's depot and year).
       if (res.duplicate) {
-        const existing = documents.find((d) => d.id === res.id);
-        toast.done(
-          existing
-            ? t("uploadDuplicateAt", {
-                place: [
-                  (existing.portfolioId && depots.get(existing.portfolioId)?.name) ??
-                    existing.portfolioLabel,
-                  existing.taxYear ?? t("noYear"),
-                ]
-                  .filter(Boolean)
-                  .join(" · "),
-              })
-            : t("uploadDuplicate"),
-        );
+        const known = documents.find((d) => d.id === res.id);
+        // The list's own copy of the row when this scope has it, else what the API says.
+        const storedDepotId = known ? known.portfolioId : res.portfolioId;
+        const storedYear = known ? known.taxYear : res.taxYear;
+        const placeOf = (depotId: string | null, year: number | null) =>
+          [
+            (depotId && depots.get(depotId)?.name) ??
+              (depotId === known?.portfolioId ? known?.portfolioLabel : null),
+            year ?? t("noYear"),
+          ]
+            .filter(Boolean)
+            .join(" · ");
+        const moves = storedDepotId !== portfolioId || (taxYear != null && storedYear !== taxYear);
+        const message =
+          storedDepotId || known
+            ? t("uploadDuplicateAt", { place: placeOf(storedDepotId, storedYear) })
+            : t("uploadDuplicate");
+        if (moves) {
+          showSaveToast({
+            message,
+            duration: FILE_OFFER_MS,
+            action: {
+              label: t("fileUnder", { place: placeOf(portfolioId, taxYear ?? storedYear) }),
+              onAction: () =>
+                void handleUpdate(
+                  res.id,
+                  { portfolioId: storedDepotId, taxYear: storedYear },
+                  { portfolioId, taxYear: taxYear ?? storedYear },
+                ),
+            },
+          });
+        } else {
+          toast.done(message);
+        }
         return true;
       }
       toast.done(t("uploadSuccess"));
@@ -154,6 +179,54 @@ export function DocumentsReport({
       return false;
     }
   }
+
+  /**
+   * Files a document under another depot and/or year, then offers Undo (which files it back
+   * where it was). `from` is the filing to restore.
+   */
+  async function handleUpdate(
+    id: string,
+    from: { portfolioId: string | null; taxYear: number | null },
+    to: DocumentFiling,
+    withUndo = true,
+  ) {
+    try {
+      const updated = await api.updateDocument(id, {
+        portfolioId: to.portfolioId,
+        taxYear: to.taxYear,
+      });
+      const inScope =
+        scopedPortfolioIds == null ||
+        (updated.portfolioId != null && scopedPortfolioIds.includes(updated.portfolioId));
+      setDocuments((prev) => {
+        const rest = prev.filter((d) => d.id !== id);
+        return inScope ? [...rest, updated].sort(byStoredAtDesc) : rest;
+      });
+      toast.saved(
+        withUndo && from.portfolioId
+          ? () =>
+              void handleUpdate(
+                id,
+                to,
+                { portfolioId: from.portfolioId!, taxYear: from.taxYear },
+                false,
+              )
+          : undefined,
+      );
+      router.refresh();
+      return true;
+    } catch {
+      failureToast(
+        t("updateError"),
+        tToast("retry"),
+        () => void handleUpdate(id, from, to, withUndo),
+      );
+      return false;
+    }
+  }
+
+  const handleEdit = (doc: InboxDocument, filing: DocumentFiling) =>
+    handleUpdate(doc.id, { portfolioId: doc.portfolioId, taxYear: doc.taxYear }, filing);
 
   async function handleDelete(doc: InboxDocument) {
     try {
@@ -179,7 +252,13 @@ export function DocumentsReport({
 
   const overlays = (
     <>
-      <DocumentDetailOverlay documents={documents} depots={depots} onDownload={handleDownload} />
+      <DocumentDetailOverlay
+        documents={documents}
+        depots={depots}
+        years={uploadYears}
+        onDownload={handleDownload}
+        onUpdate={handleEdit}
+      />
       <DeleteDocumentOverlay documents={documents} depots={depots} onDelete={handleDelete} />
       <UploadDocumentOverlay
         portfolios={scopeDepots}

@@ -29,18 +29,34 @@ const refresh = vi.fn();
 const listDocuments = vi.fn(
   async (_category?: string, _portfolioId?: string): Promise<InboxDocument[]> => [],
 );
-const uploadDocument = vi.fn(async (..._args: unknown[]) => ({ id: "new", duplicate: false }));
+const uploadDocument = vi.fn(async (..._args: unknown[]) => ({
+  id: "new",
+  duplicate: false,
+  portfolioId: "a" as string | null,
+  taxYear: null as number | null,
+}));
 const getDocumentUrl = vi.fn(async () => ({ url: "https://x/doc.pdf" }));
 const deleteDocument = vi.fn(async (_id: string) => undefined);
 const toastDone = vi.fn();
+const toastSaved = vi.fn();
+const showToast = vi.fn();
+const updateDocument = vi.fn(
+  async (id: string, patch: Record<string, unknown>) => ({ id, ...patch }) as InboxDocument,
+);
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ refresh, push: vi.fn() }) }));
 vi.mock("@/lib/api", () => ({
-  useApiClient: () => ({ listDocuments, uploadDocument, getDocumentUrl, deleteDocument }),
+  useApiClient: () => ({
+    listDocuments,
+    uploadDocument,
+    getDocumentUrl,
+    deleteDocument,
+    updateDocument,
+  }),
 }));
 vi.mock("@/components/ui/save-toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../src/components/ui/save-toast")>()),
-  useSaveToast: () => ({ done: toastDone, saved: vi.fn(), failed: vi.fn() }),
-  showSaveToast: vi.fn(),
+  useSaveToast: () => ({ done: toastDone, saved: toastSaved, failed: vi.fn() }),
+  showSaveToast: (...args: unknown[]) => showToast(...args),
 }));
 
 import { DocumentsReport } from "../src/components/reports/documents/documents-report";
@@ -67,6 +83,9 @@ beforeEach(() => {
     getDocumentUrl,
     deleteDocument,
     toastDone,
+    toastSaved,
+    showToast,
+    updateDocument,
   ])
     f.mockClear();
 });
@@ -236,7 +255,12 @@ describe("DocumentsReport", () => {
   });
 
   it("says so when the PDF is already in Pocket instead of reporting an upload", async () => {
-    uploadDocument.mockResolvedValueOnce({ id: "b24", duplicate: true });
+    uploadDocument.mockResolvedValueOnce({
+      id: "b24",
+      duplicate: true,
+      portfolioId: "b",
+      taxYear: 2024,
+    });
     renderReport();
     fireEvent.click(screen.getByRole("link", { name: "Upload the Bank B report for 2025" }));
     const dialog = await screen.findByRole("dialog", { name: "Upload a document" });
@@ -245,10 +269,108 @@ describe("DocumentsReport", () => {
     await act(async () => {
       fireEvent.click(within(dialog).getByRole("button", { name: "Upload" }));
     });
-    expect(toastDone).toHaveBeenCalledWith(
-      "This PDF is already in Pocket, filed under Bank B · 2024. Nothing was changed.",
+    // The year differs from the stored copy's, so the toast offers to re-file it.
+    expect(showToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: "This PDF is already in Pocket, filed under Bank B · 2024. Nothing was changed.",
+        action: expect.objectContaining({ label: "File it under Bank B · 2025" }),
+      }),
     );
     expect(toastDone).not.toHaveBeenCalledWith("Document uploaded");
+  });
+
+  it("offers to file a duplicate under the sheet's depot and year, and does so on click", async () => {
+    const noYear = doc({ id: "n1", taxYear: null, originalFilename: "old.pdf" });
+    uploadDocument.mockResolvedValueOnce({
+      id: "n1",
+      duplicate: true,
+      portfolioId: "a",
+      taxYear: null,
+    });
+    updateDocument.mockResolvedValueOnce({ ...noYear, taxYear: 2025, portfolioId: "b" });
+    renderReport({ initialDocuments: [noYear, ...DOCS] });
+    fireEvent.click(screen.getByRole("link", { name: "Upload the Bank B report for 2025" }));
+    const dialog = await screen.findByRole("dialog", { name: "Upload a document" });
+    const file = new File([new Uint8Array([1])], "old.pdf", { type: "application/pdf" });
+    fireEvent.change(within(dialog).getByLabelText("Choose a PDF"), { target: { files: [file] } });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Upload" }));
+    });
+    const offer = showToast.mock.calls[0][0];
+    expect(offer.message).toContain("filed under Broker A · No year");
+    expect(offer.action.label).toBe("File it under Bank B · 2025");
+    await act(async () => offer.action.onAction());
+    expect(updateDocument).toHaveBeenCalledWith("n1", { portfolioId: "b", taxYear: 2025 });
+    expect(toastSaved).toHaveBeenCalledWith(expect.any(Function));
+  });
+
+  it("does not offer anything when the duplicate is already filed where the sheet pointed", async () => {
+    uploadDocument.mockResolvedValueOnce({
+      id: "b24",
+      duplicate: true,
+      portfolioId: "b",
+      taxYear: 2024,
+    });
+    realReplace(null, "", "/en/reports/documents?upload=b~2024");
+    renderReport();
+    const dialog = await screen.findByRole("dialog", { name: "Upload a document" });
+    const file = new File([new Uint8Array([1])], "bank_2024.pdf", { type: "application/pdf" });
+    fireEvent.change(within(dialog).getByLabelText("Choose a PDF"), { target: { files: [file] } });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Upload" }));
+    });
+    expect(showToast).not.toHaveBeenCalled();
+    expect(toastDone).toHaveBeenCalledWith(expect.stringContaining("filed under Bank B · 2024"));
+  });
+
+  it("edits a document's depot and year from its details, with Undo", async () => {
+    const noYear = doc({ id: "n1", taxYear: null, originalFilename: "old.pdf" });
+    updateDocument.mockResolvedValueOnce({ ...noYear, taxYear: 2025, portfolioId: "b" });
+    realReplace(null, "", "/en/reports/documents?doc=n1");
+    renderReport({ initialDocuments: [noYear, ...DOCS] });
+    const dialog = await screen.findByRole("dialog", { name: "old.pdf" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Edit" }));
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Portfolio" }), {
+      target: { value: "b" },
+    });
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Tax year" }), {
+      target: { value: "2025" },
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    });
+    expect(updateDocument).toHaveBeenCalledWith("n1", { portfolioId: "b", taxYear: 2025 });
+    expect(toastSaved).toHaveBeenCalledTimes(1);
+    // The details now read the new filing, and the grid's cell is in without a reload.
+    expect(within(dialog).getByText("2025")).toBeInTheDocument();
+    // (the open dialog hides the page behind it from the accessibility tree)
+    expect(
+      within(screen.getByTestId("coverage-grid")).getByRole("link", {
+        name: /^Bank B 2025: open the report/,
+        hidden: true,
+      }),
+    ).toBeInTheDocument();
+
+    // Undo files it back where it was.
+    updateDocument.mockResolvedValueOnce({ ...noYear });
+    await act(async () => toastSaved.mock.calls[0][0]());
+    expect(updateDocument).toHaveBeenLastCalledWith("n1", { portfolioId: "a", taxYear: null });
+    expect(within(dialog).getByText("No year")).toBeInTheDocument();
+  });
+
+  it("keeps the edit open and says so when saving fails", async () => {
+    updateDocument.mockRejectedValueOnce(new Error("boom"));
+    realReplace(null, "", "/en/reports/documents?doc=a24");
+    renderReport();
+    const dialog = await screen.findByRole("dialog", { name: "Steuerbericht_2024.pdf" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Edit" }));
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    });
+    expect(showToast).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "Could not file the document", tone: "failure" }),
+    );
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeInTheDocument();
   });
 
   it("starts the upload sheet empty again after it closed", async () => {

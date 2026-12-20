@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { documentUploadFieldsSchema } from "@portfolio/schema";
 import { ownedPortfolio } from "../helpers.js";
 import { shortHash } from "../../services/parsers/hash.js";
-import { storeInboxDocument } from "../../storage/inbox.js";
+import { getInboxDocument, storeInboxDocument } from "../../storage/inbox.js";
 import { fieldValue } from "./helpers.js";
 
 export async function handleUploadDocument(
@@ -73,10 +73,14 @@ export async function handleUploadDocument(
     "inbox document uploaded",
   );
   reply.code(result.duplicate ? 200 : 201);
+  // A duplicate keeps the depot and year it was filed under, so report those (not the request's)
+  // for the caller to offer re-filing it.
+  const stored = result.duplicate ? await getInboxDocument(app, result.documentId) : null;
   return {
     id: result.documentId,
     duplicate: Boolean(result.duplicate),
     category,
-    taxYear: taxYear ?? null,
+    taxYear: stored ? stored.taxYear : (taxYear ?? null),
+    portfolioId: stored ? stored.portfolioId : portfolioId,
   };
 }

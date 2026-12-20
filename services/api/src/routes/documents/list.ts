@@ -9,7 +9,7 @@ import { parsePagination, cacheKey } from "../helpers.js";
 
 const documentsCache = createStore<{ rows: unknown[]; total: number }>();
 
-function renderRow(
+export function renderRow(
   d: {
     id: string;
     category: string | null;
