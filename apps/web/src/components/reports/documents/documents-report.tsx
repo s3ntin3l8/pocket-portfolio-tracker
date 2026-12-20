@@ -186,13 +186,13 @@ export function DocumentsReport({
    */
   async function handleUpdate(
     id: string,
-    from: { portfolioId: string | null; taxYear: number | null },
+    from: { portfolioId?: string | null; taxYear: number | null },
     to: DocumentFiling,
     withUndo = true,
   ) {
     try {
       const updated = await api.updateDocument(id, {
-        portfolioId: to.portfolioId,
+        portfolioId: to.portfolioId ?? undefined,
         taxYear: to.taxYear,
       });
       const inScope =
@@ -203,12 +203,13 @@ export function DocumentsReport({
         return inScope ? [...rest, updated].sort(byStoredAtDesc) : rest;
       });
       toast.saved(
-        withUndo && from.portfolioId
+        // A depot can't be cleared, so Undo only exists when the depot is restorable or untouched.
+        withUndo && (from.portfolioId || to.portfolioId === undefined)
           ? () =>
               void handleUpdate(
                 id,
                 to,
-                { portfolioId: from.portfolioId!, taxYear: from.taxYear },
+                { portfolioId: from.portfolioId ?? undefined, taxYear: from.taxYear },
                 false,
               )
           : undefined,

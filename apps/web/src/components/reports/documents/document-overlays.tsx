@@ -45,7 +45,8 @@ function depotNode(doc: InboxDocument, depots: Map<string, DocumentsDepot>) {
 
 /** The filing a document can be moved to: any depot of the user, a tax year or none. */
 export interface DocumentFiling {
-  portfolioId: string;
+  /** Omitted to leave the depot untouched (a legacy document without one). */
+  portfolioId?: string;
   taxYear: number | null;
 }
 
@@ -83,7 +84,7 @@ export function DocumentDetailOverlay({
   async function save(doc: InboxDocument, e: { portfolioId: string; year: string }) {
     setBusy(true);
     const ok = await onUpdate(doc, {
-      portfolioId: e.portfolioId,
+      portfolioId: e.portfolioId || undefined,
       taxYear: e.year === "none" ? null : Number(e.year),
     });
     setBusy(false);
@@ -108,7 +109,10 @@ export function DocumentDetailOverlay({
               <Button variant="outline" onClick={() => setEdit(null)}>
                 {t("cancel")}
               </Button>
-              <Button disabled={busy || !edit.portfolioId} onClick={() => void save(doc, edit)}>
+              <Button
+                disabled={busy || (!edit.portfolioId && !doc.portfolioId && doc.taxYear == null)}
+                onClick={() => void save(doc, edit)}
+              >
                 {busy && <Spinner size="sm" />}
                 {t("saveFiling")}
               </Button>

@@ -9,7 +9,8 @@ import { renderRow } from "./list.js";
 /**
  * PATCH /documents/:documentId — file a stored document under another depot and/or tax year.
  * Write-scoped like every PATCH (a read-scoped token is refused by the auth gate); owner only;
- * the target depot must be one of the caller's portfolios.
+ * the target depot must be one of the caller's portfolios. Tax reports only (a receipt stays
+ * with its transaction); a depot can be changed but not cleared.
  */
 export async function handleUpdateDocument(
   app: FastifyInstance,
@@ -23,6 +24,8 @@ export async function handleUpdateDocument(
   const doc = await getInboxDocument(app, (request.params as { documentId: string }).documentId);
   if (!doc) return reply.code(404).send({ error: "document_not_found" });
   if (doc.userId !== request.userId) return reply.code(403).send({ error: "forbidden" });
+  // Receipts belong to a transaction/import: moving one would split it from its transaction.
+  if (doc.category !== "tax_report") return reply.code(404).send({ error: "document_not_found" });
 
   if (portfolioId && !(await ownedPortfolio(app, request.userId, portfolioId))) {
     return reply.code(404).send({ error: "portfolio_not_found" });

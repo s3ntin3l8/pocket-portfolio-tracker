@@ -505,6 +505,16 @@ describe("PATCH /documents/:documentId", () => {
     expect(res.json()).toMatchObject({ error: "portfolio_not_found" });
   });
 
+  it("404s a receipt: it stays with its transaction", async () => {
+    const { t, portfolioId } = await setup("doc-patch-receipt");
+    const other = await secondPortfolio(t);
+    const id = ((await upload(t, portfolioId, { category: "receipt" })).json() as { id: string })
+      .id;
+    const res = await patch(t, id, { portfolioId: other });
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toMatchObject({ error: "document_not_found" });
+  });
+
   it("404s an unknown document and 400s an empty or invalid body", async () => {
     const { t, portfolioId } = await setup("doc-patch-bad");
     const id = ((await upload(t, portfolioId)).json() as { id: string }).id;
