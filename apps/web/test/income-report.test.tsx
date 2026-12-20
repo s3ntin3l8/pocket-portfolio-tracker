@@ -86,7 +86,9 @@ const stats = (over: Partial<IncomeStats> = {}): IncomeStats => ({
   deltaAbs: "-50",
   deltaPct: -0.25,
   forecastNextYear: "260",
+  forecastNextYearCashInterest: "0",
   forecastRestOfYear: "50",
+  forecastRestOfYearCashInterest: "0",
   forecastFullYear: "200",
   lifetimeTotal: "500",
   byInstrument: [
@@ -244,6 +246,34 @@ describe("IncomeReportView", () => {
     );
     const strip = screen.getByRole("region", { name: "Income at a glance" });
     expect(within(strip).getByText("Not available right now")).toBeInTheDocument();
+  });
+
+  it("names the cash-interest part of the Next year figure only when there is one", () => {
+    const { unmount } = wrap(
+      <IncomeReportView
+        stats={stats({ forecastNextYearCashInterest: "40" })}
+        depots={depots}
+        olderYears={[]}
+      />,
+    );
+    const strip = screen.getByRole("region", { name: "Income at a glance" });
+    expect(
+      within(strip).getByText(/cash interest, at the last 12 months' level/),
+    ).toBeInTheDocument();
+    unmount();
+    wrap(<IncomeReportView stats={stats()} depots={depots} olderYears={[]} />);
+    expect(screen.queryByText(/cash interest, at the last 12 months' level/)).toBeNull();
+  });
+
+  it("renders no NaN when an older API omits the cash-interest fields", () => {
+    const {
+      forecastNextYearCashInterest: _a,
+      forecastRestOfYearCashInterest: _b,
+      ...older
+    } = stats();
+    wrap(<IncomeReportView stats={older} depots={depots} olderYears={[]} />);
+    expect(document.body.textContent).not.toMatch(/NaN/);
+    expect(screen.queryByText(/cash interest, at the last 12 months' level/)).toBeNull();
   });
 
   it("draws the per-year chart with next year's forecast and the calendar in the lead box", () => {

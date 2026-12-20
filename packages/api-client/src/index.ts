@@ -2364,8 +2364,12 @@ export interface IncomeStats {
   deltaAbs: string;
   deltaPct: number | null;
   forecastNextYear: string;
+  /** Cash interest inside `forecastNextYear`: the last twelve months' cash interest carried forward. */
+  forecastNextYearCashInterest?: string;
   /** Projected income from now to Dec 31 of the current year. */
   forecastRestOfYear: string;
+  /** Cash interest inside `forecastRestOfYear` (the carried-forward year's remaining share). */
+  forecastRestOfYearCashInterest?: string;
   /** thisYear actuals + forecastRestOfYear (complete current-year outlook). */
   forecastFullYear: string;
   lifetimeTotal: string;

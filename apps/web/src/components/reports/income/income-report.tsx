@@ -161,6 +161,9 @@ export function IncomeReportView({
   const projected = Number(stats.forecastRestOfYear);
   const fullYear = Number(stats.forecastFullYear);
   const lastYear = Number(stats.lastYear);
+  const cashInterestRaw = Number(stats.forecastNextYearCashInterest ?? "0");
+  // An older API omits the field: NaN must read as no cash interest, not render as €NaN.
+  const cashInterestNext = Number.isFinite(cashInterestRaw) ? cashInterestRaw : 0;
   const vsLast = lastYear > 0 ? (fullYear - lastYear) / lastYear : null;
   const dayFmt = new Intl.DateTimeFormat(locale, {
     day: "numeric",
@@ -186,7 +189,10 @@ export function IncomeReportView({
       key: "next-year",
       label: t("forecastNext12"),
       value: m(stats.forecastNextYear),
-      sub: t("stripForecast"),
+      sub:
+        cashInterestNext !== 0
+          ? `${t("stripForecast")} · ${t("stripForecastCashInterest", { amount: m(stats.forecastNextYearCashInterest ?? "0") })}`
+          : t("stripForecast"),
     },
     {
       key: "lifetime",
@@ -222,7 +228,12 @@ export function IncomeReportView({
       value: Number(y.total),
       ...(y.year === currentYear ? { projected } : {}),
     })),
-    { label: t("nextYear"), value: Number(stats.forecastNextYear), forecast: true },
+    {
+      label: t("nextYear"),
+      value: Number(stats.forecastNextYear),
+      forecast: true,
+      ...(cashInterestNext !== 0 ? { forecastCashInterest: cashInterestNext } : {}),
+    },
   ];
   const monthFmt = new Intl.DateTimeFormat(locale, {
     month: "short",

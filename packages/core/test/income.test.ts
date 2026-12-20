@@ -330,6 +330,61 @@ describe("aggregateIncome — forecastRestOfYear / forecastFullYear", () => {
   });
 });
 
+describe("aggregateIncome — cash interest in the forecasts", () => {
+  const now = d("2026-07-01");
+  const other = (
+    over: Partial<NonNullable<Parameters<typeof aggregateIncome>[0]["otherEvents"]>[number]>,
+  ) => ({
+    type: "interest",
+    amount: "100",
+    currency: "EUR",
+    executedAt: d("2026-03-01"),
+    instrumentId: null,
+    ...over,
+  });
+  const run = (otherEvents: ReturnType<typeof other>[]) =>
+    aggregateIncome({
+      events: [],
+      otherEvents,
+      displayCurrency: "EUR",
+      fx: () => "1",
+      now,
+      projectedDividendsNextYear: [{ amount: "30", currency: "EUR" }],
+      projectedDividends: [{ amount: "10", currency: "EUR" }],
+    });
+
+  it("carries the last twelve months' cash interest into next year and the rest of this one", () => {
+    const r = run([other({}), other({ amount: "50", executedAt: d("2025-08-01") })]);
+    expect(r.forecastNextYearCashInterest).toBe("150");
+    expect(r.forecastNextYear).toBe("180");
+    // 2026-07-01 → Dec 31 is 183 days of 365.
+    expect(Number(r.forecastRestOfYearCashInterest)).toBeCloseTo((150 * 183) / 365, 8);
+    expect(Number(r.forecastRestOfYear)).toBeCloseTo(10 + (150 * 183) / 365, 8);
+    expect(Number(r.forecastFullYear)).toBeCloseTo(100 + 10 + (150 * 183) / 365, 8);
+  });
+
+  it("leaves out old interest, bonuses, tax debits and an instrument's interest", () => {
+    const r = run([
+      other({ amount: "70", executedAt: d("2025-06-30") }),
+      other({ type: "bonus_cash", amount: "20" }),
+      other({ type: "tax", amount: "-5" }),
+      other({ amount: "9", instrumentId: "bond" }),
+    ]);
+    expect(r.forecastNextYearCashInterest).toBe("0");
+    expect(r.forecastRestOfYearCashInterest).toBe("0");
+    expect(r.forecastNextYear).toBe("30");
+    expect(r.forecastRestOfYear).toBe("10");
+  });
+
+  it("is zero without cash interest and leaves the forecasts as they were", () => {
+    const r = run([]);
+    expect(r.forecastNextYearCashInterest).toBe("0");
+    expect(r.forecastRestOfYearCashInterest).toBe("0");
+    expect(r.forecastNextYear).toBe("30");
+    expect(r.forecastRestOfYear).toBe("10");
+  });
+});
+
 describe("projectDividends", () => {
   // Fixed "now" → source window = (2025-06-15, 2025-12-31]; horizon end = 2026-12-31.
   const NOW = d("2026-06-15");
@@ -955,11 +1010,13 @@ describe("aggregateIncome — non-instrument income (#1167)", () => {
     expect(stats.byCurrencyTtm).toEqual(stats.byCurrency);
   });
 
-  it("is unchanged when there are none, and never feeds the dividend forecasts", () => {
+  it("is unchanged when there are none; only the cash interest feeds the forecast", () => {
     const without = aggregateIncome({ events: [dividend], displayCurrency: "IDR", fx, now: NOW });
     expect(without.lifetimeTotal).toBe("100");
-    // The run-rate forecast reads only dividends: interest and bonuses do not inflate it.
-    expect(stats.forecastNextYear).toBe(without.forecastNextYear);
+    // The dividend run-rate is untouched; the 50 of cash interest is carried forward, the bonus
+    // and the tax debit are not.
+    expect(stats.forecastNextYearCashInterest).toBe("50");
+    expect(Number(stats.forecastNextYear)).toBe(Number(without.forecastNextYear) + 50);
   });
 
   it("does not divide by a non-positive total when tax debits outweigh income", () => {

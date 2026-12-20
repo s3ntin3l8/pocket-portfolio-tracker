@@ -338,7 +338,7 @@ export async function buildIncomeStats(
 
   // Income that is not an instrument's payment: account interest, a broker bonus, and the
   // standalone tax debit (Vorabpauschale) that reduces income. It belongs in the TOTALS, so this
-  // page agrees with the summary's income, but not in the per-instrument bars or the forecasts.
+  // page agrees with the summary's income, and (as a trailing-twelve-month carry-forward, interest only) in the forecasts, but not in the per-instrument bars or yields.
   const otherEvents = otherTxns
     .map((t) => ({
       type: t.type,
