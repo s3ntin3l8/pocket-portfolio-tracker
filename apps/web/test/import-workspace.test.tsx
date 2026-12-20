@@ -261,6 +261,19 @@ describe("ImportWorkspace, the queue", () => {
     expect(screen.getByTestId("flow-review")).toBeInTheDocument();
   });
 
+  it("reviews a batch inline when no batch id can be made (insecure context)", async () => {
+    vi.stubGlobal("crypto", { ...globalThis.crypto, randomUUID: undefined });
+    try {
+      renderWorkspace(makeClient({ "a.png": result("imp-a"), "b.png": result("imp-b") }));
+      pick([png("a.png"), png("b.png")]);
+      fireEvent.click(await screen.findByRole("button", { name: "Review 2 drafts" }));
+      expect(push).not.toHaveBeenCalled();
+      expect(screen.getByTestId("flow-review")).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("reviews a batch with a gold contract inline, in each file's own depot", async () => {
     const contract = { currency: "IDR", grams: "1" } as unknown as ImportContract;
     const onBusyChange = vi.fn();

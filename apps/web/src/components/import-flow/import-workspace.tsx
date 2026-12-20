@@ -60,14 +60,15 @@ function hasFiles(e: DragEvent): boolean {
  * a screenshot can be pasted, and every file becomes a row in a queue that says truthfully
  * what happened to it. Nothing is booked here: "Review N drafts" hands the drafts to the
  * existing review (the review page for one file, the batch page for several; the inline review
- * for gold contracts, which the pages do not show). Earlier drafts ("Waiting for
+ * for gold contracts, which the pages do not show, for a batch without a batch id, and for one
+ * with a file that reused an earlier import, which kept that import's own batch). Earlier drafts ("Waiting for
  * review") and the broker connections ("Broker sync") sit in the side column from 1400px and
  * below the queue otherwise.
  *
  * Every row has its own depot: the batch's "New files go into" depot when the file was added, the
  * one the parse matched by its account number ("detected"), or the row's own pick, which moves
  * the draft import (`PATCH /imports/:id`). A batch of several files opens the batch review page;
- * only a batch with gold contracts, which the pages do not show, stays inline.
+ * it stays inline only for the cases above.
  */
 export function ImportWorkspace({
   client,
