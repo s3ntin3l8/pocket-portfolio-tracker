@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { DocumentCategory } from "@portfolio/api-client";
 import { classifyImportError, type ImportSkipReason } from "@/lib/import-errors";
 import { announceImportChanged } from "@/lib/import-events";
 import { IMPORT_CONCURRENCY } from "@/lib/promise-pool";
@@ -28,7 +29,8 @@ export function fileKind(file: File): QueueFileKind {
  * - `drafts`: parsed into a draft import (drafts and/or gold contracts) that goes to review;
  * - `added`: a deterministic file whose account matched a depot, written straight in as
  *   draft rows (`materialized`), nothing to review here;
- * - `report`: an account-level report (a tax certificate), saved to Documents instead;
+ * - `report`: an account-level report (a tax certificate): its depot is chosen on the row and
+ *   it is saved to Documents on request (`savedTo` is set once it was);
  * - `duplicate`: the same file was imported and confirmed before (`alreadyConfirmed`);
  * - `same`: the same file as another row of this queue (the API answered with that row's
  *   import), so its drafts are reviewed once, under the other row;
@@ -49,9 +51,20 @@ export interface QueueRow {
   provider?: string;
   /** Rows written straight in (`added`). */
   addedCount?: number;
+  /** The depot this file's drafts or document land in: the batch's "Import into" when the
+   *  file was added, then the depot the API stored on the import, or the user's pick. */
+  portfolioId?: string;
+  /** The last depot change was refused: the row shows the depot it still has. */
+  depotError?: boolean;
   /** The report's title (`report`). */
   reportTitle?: string;
-  /** The depot the report was saved into (`report`). */
+  /** What the report is, for its Documents entry (`report`). */
+  report?: { category: DocumentCategory; taxYear?: number };
+  /** Saving the report failed (`report`): the row stays so it can be saved again. */
+  saveError?: boolean;
+  /** The report is being saved (`report`). */
+  reportSaving?: boolean;
+  /** The depot the report was saved into (`report`); unset while it is not saved yet. */
   savedTo?: string;
 }
 
@@ -80,8 +93,10 @@ function heldImportId(row: Partial<QueueRow>): string | null {
 
 export interface UseImportQueueOptions {
   client: ImportClient;
-  /** The batch's "Import into" depot when a report is saved to Documents. */
+  /** The batch's "Import into" depot: the default depot of each file that is added. */
   getTargetPortfolioId: () => string;
+  /** Changes a draft import's depot (`PATCH /imports/:id`). */
+  updateImportPortfolio?: (importId: string, portfolioId: string) => Promise<unknown>;
   /** Discards a draft import (removing a parsed file). */
   discardImport?: (importId: string) => Promise<unknown>;
   /** Files written straight in: the caller refreshes and tells the user. */
@@ -102,6 +117,7 @@ const nextRowId = () => `file-${++rowCounter}`;
 export function useImportQueue({
   client,
   getTargetPortfolioId,
+  updateImportPortfolio,
   discardImport,
   onAdded,
 }: UseImportQueueOptions) {
@@ -116,6 +132,8 @@ export function useImportQueue({
   // Rows removed while their parse was still running: the result is discarded on arrival.
   const removed = useRef(new Set<string>());
   const files = useRef(new Map<string, File>());
+  // The depot each file is read for and lands in (a row's own pick, else the batch default).
+  const depots = useRef(new Map<string, string>());
   // Which row holds each draft import. The same bytes get the same import back from the API
   // (file-level dedup), so a second row for one file must not count, review or discard it again.
   const holders = useRef(new Map<string, string>());
@@ -136,9 +154,15 @@ export function useImportQueue({
   }, []);
 
   // The latest callbacks, read by the pool without restarting it.
-  const opts = useRef({ client, getTargetPortfolioId, discardImport, onAdded });
+  const opts = useRef({
+    client,
+    getTargetPortfolioId,
+    updateImportPortfolio,
+    discardImport,
+    onAdded,
+  });
   useEffect(() => {
-    opts.current = { client, getTargetPortfolioId, discardImport, onAdded };
+    opts.current = { client, getTargetPortfolioId, updateImportPortfolio, discardImport, onAdded };
   });
 
   const patch = useCallback((id: string, next: Partial<QueueRow>) => {
@@ -148,39 +172,48 @@ export function useImportQueue({
 
   const parse = useCallback(async (id: string, force: boolean): Promise<Partial<QueueRow>> => {
     const file = files.current.get(id)!;
-    const { client: c, getTargetPortfolioId: target } = opts.current;
+    const { client: c } = opts.current;
+    const requested = depots.current.get(id) ?? opts.current.getTargetPortfolioId();
     try {
       const result = isCsvFile(file)
-        ? await c.importCsv(await fileToText(file), file.name, "auto", force, batchId.current)
-        : await c.importScreenshot(file, force, batchId.current);
+        ? await c.importCsv(
+            await fileToText(file),
+            file.name,
+            "auto",
+            force,
+            batchId.current,
+            requested || undefined,
+          )
+        : await c.importScreenshot(file, force, batchId.current, requested || undefined);
       if (result.isReport) {
-        // Removed while it was read, or the overlay closed: the file is not saved anywhere.
+        // Read only: the depot is picked on the row and the file saved to Documents on request.
         if (removed.current.has(id) || !mounted.current) return { status: "empty" };
-        const portfolioId = target();
-        try {
-          await c.uploadDocument(file, {
+        return {
+          status: "report",
+          reportTitle: result.reportTitle ?? file.name,
+          report: {
             category: result.reportCategory ?? "tax_report",
             taxYear: result.reportTaxYear ?? undefined,
-            portfolioId,
-          });
-          return {
-            status: "report",
-            reportTitle: result.reportTitle ?? file.name,
-            savedTo: portfolioId,
-          };
-        } catch {
-          return { status: "failed", reason: "reportSaveFailed" };
-        }
+          },
+        };
       }
-      if (result.alreadyConfirmed) return { status: "duplicate", result };
+      // Where the file lands: the depot the API stored (its own account match, else ours).
+      const portfolioId = result.portfolioId ?? result.matchedPortfolioId ?? requested;
+      if (portfolioId) depots.current.set(id, portfolioId);
+      if (result.alreadyConfirmed) return { status: "duplicate", result, portfolioId };
       if (result.materialized) {
         opts.current.onAdded?.(result.materializedCount ?? 0);
-        return { status: "added", addedCount: result.materializedCount ?? 0, result };
+        return {
+          status: "added",
+          addedCount: result.materializedCount ?? 0,
+          result,
+          portfolioId,
+        };
       }
       if (result.drafts.length === 0 && (result.contracts ?? []).length === 0) {
-        return { status: "empty", result };
+        return { status: "empty", result, portfolioId };
       }
-      return { status: "drafts", result };
+      return { status: "drafts", result, portfolioId };
     } catch (err) {
       const info = classifyImportError(err);
       return { status: "failed", reason: info.reason, provider: info.provider };
@@ -265,10 +298,18 @@ export function useImportQueue({
     (list: File[]) => {
       if (list.length === 0) return;
       batchId.current ??= newBatchId();
+      const defaultDepot = opts.current.getTargetPortfolioId();
       const added: QueueRow[] = list.map((file) => {
         const id = nextRowId();
         files.current.set(id, file);
-        return { id, file, kind: fileKind(file), status: "reading" };
+        if (defaultDepot) depots.current.set(id, defaultDepot);
+        return {
+          id,
+          file,
+          kind: fileKind(file),
+          status: "reading",
+          portfolioId: defaultDepot || undefined,
+        };
       });
       setRows((prev) => [...prev, ...added]);
       pending.current.push(...added.map((r) => ({ id: r.id, force: false })));
@@ -285,6 +326,51 @@ export function useImportQueue({
       pump();
     },
     [patch, pump],
+  );
+
+  /** Changes one file's depot: a draft import is moved with `PATCH /imports/:id` (and keeps
+   *  the old depot when that is refused); a report only remembers it until it is saved. */
+  const setDepot = useCallback(
+    async (id: string, portfolioId: string) => {
+      const row = rowsRef.current.find((r) => r.id === id);
+      if (!row || row.portfolioId === portfolioId) return;
+      const before = row.portfolioId;
+      const importId = heldImportId(row);
+      depots.current.set(id, portfolioId);
+      patch(id, { portfolioId, depotError: false });
+      if (!importId) return;
+      try {
+        await opts.current.updateImportPortfolio?.(importId, portfolioId);
+      } catch {
+        // Only undo our own change: a later pick on the row stands.
+        if (depots.current.get(id) !== portfolioId) return;
+        if (before) depots.current.set(id, before);
+        patch(id, { portfolioId: before, depotError: true });
+      }
+    },
+    [patch],
+  );
+
+  /** Saves a report to Documents in the depot its row shows. */
+  const saveReport = useCallback(
+    async (id: string) => {
+      const row = rowsRef.current.find((r) => r.id === id);
+      const file = files.current.get(id);
+      if (!row || !file || row.status !== "report" || row.savedTo || row.reportSaving) return;
+      const portfolioId = depots.current.get(id) ?? opts.current.getTargetPortfolioId();
+      patch(id, { reportSaving: true, saveError: false });
+      try {
+        await opts.current.client.uploadDocument(file, {
+          category: row.report?.category ?? "tax_report",
+          taxYear: row.report?.taxYear,
+          portfolioId,
+        });
+        patch(id, { reportSaving: false, savedTo: portfolioId, portfolioId });
+      } catch {
+        patch(id, { reportSaving: false, saveError: true });
+      }
+    },
+    [patch],
   );
 
   const remove = useCallback(
@@ -308,6 +394,7 @@ export function useImportQueue({
       setRows((prev) => prev.filter((r) => r.id !== id));
       pending.current = pending.current.filter((j) => j.id !== id);
       files.current.delete(id);
+      depots.current.delete(id);
     },
     [patch, discard],
   );
@@ -326,10 +413,19 @@ export function useImportQueue({
       result: r.result!,
     }));
 
+  /** The depot a draft import's row shows (the inline review's target for it). */
+  const depotOf = (importId: string) =>
+    rows.find((r) => r.result?.importId === importId)?.portfolioId;
+
   return {
     rows,
     addFiles,
     remove,
+    setDepot,
+    saveReport,
+    depotOf,
+    /** The correlation id of this queue's uploads (`GET /imports?batchId=`). */
+    batchId: () => batchId.current,
     importAnyway,
     reading,
     drafts,

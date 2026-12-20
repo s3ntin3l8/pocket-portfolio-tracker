@@ -1734,6 +1734,7 @@
       "steps": [
         { "click": "role=dialog >> role=button[name=\"Choose files\"] >> visible=true" },
         { "waitFor": "role=listitem >> text=\"2 transactions found\"" },
+        { "waitFor": "role=button[name=\"Import orders.csv into\"]" },
         { "waitFor": "role=button[name=\"Review 2 drafts\"]" }
       ],
       "mask": ["[data-import-sync]"],
@@ -1747,6 +1748,7 @@
       "steps": [
         { "click": "[aria-label=\"Files: PDF or CSV\"]" },
         { "waitFor": "role=listitem >> text=\"2 transactions found\"" },
+        { "waitFor": "role=button[name=\"Import orders.csv into\"]" },
         { "waitFor": "role=button[name=\"Review 2 drafts\"]" }
       ],
       "mask": ["[data-import-sync]"],

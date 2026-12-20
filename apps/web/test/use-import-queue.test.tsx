@@ -39,20 +39,28 @@ function deferredClient() {
     name: string;
     force?: boolean;
     batchId?: string;
+    portfolioId?: string;
     resolve: (r: ImportResult) => void;
     reject: (e: unknown) => void;
   }[] = [];
-  const parse = (name: string, force?: boolean, batchId?: string) =>
+  const parse = (name: string, force?: boolean, batchId?: string, portfolioId?: string) =>
     new Promise<ImportResult>((resolve, reject) =>
-      calls.push({ name, force, batchId, resolve, reject }),
+      calls.push({ name, force, batchId, portfolioId, resolve, reject }),
     );
   const client: ImportClient = {
-    importScreenshot: vi.fn((file: File | Blob, force?: boolean, batchId?: string) =>
-      parse((file as File).name, force, batchId),
+    importScreenshot: vi.fn(
+      (file: File | Blob, force?: boolean, batchId?: string, portfolioId?: string) =>
+        parse((file as File).name, force, batchId, portfolioId),
     ),
     importCsv: vi.fn(
-      (_c: string, filename?: string, _f?: unknown, force?: boolean, batchId?: string) =>
-        parse(filename ?? "", force, batchId),
+      (
+        _c: string,
+        filename?: string,
+        _f?: unknown,
+        force?: boolean,
+        batchId?: string,
+        portfolioId?: string,
+      ) => parse(filename ?? "", force, batchId, portfolioId),
     ),
     confirmImport: vi.fn(),
     materializeImport: vi.fn(),
@@ -77,15 +85,17 @@ function holdNextDiscard(discardImport: ReturnType<typeof setup>["discardImport"
 
 function setup(client: ImportClient, extra: { onAdded?: (n: number) => void } = {}) {
   const discardImport = vi.fn(async () => undefined);
+  const updateImportPortfolio = vi.fn(async (_importId: string, _portfolioId: string) => ({}));
   const hook = renderHook(() =>
     useImportQueue({
       client,
       getTargetPortfolioId: () => "p1",
+      updateImportPortfolio,
       discardImport,
       onAdded: extra.onAdded,
     }),
   );
-  return { ...hook, discardImport };
+  return { ...hook, discardImport, updateImportPortfolio };
 }
 
 const row = (rows: QueueRow[], name: string) => rows.find((r) => r.file.name === name)!;
@@ -157,11 +167,8 @@ describe("useImportQueue", () => {
       status: "report",
       reportTitle: "Tax certificate 2025",
     });
-    expect(client.uploadDocument).toHaveBeenCalledWith(expect.any(File), {
-      category: "tax_report",
-      taxYear: undefined,
-      portfolioId: "p1",
-    });
+    // A report is read, not saved: its depot is picked on the row first.
+    expect(client.uploadDocument).not.toHaveBeenCalled();
     expect(result.current.reading).toBe(0);
     expect(result.current.drafts).toBe(2);
     expect(result.current.duplicates).toBe(1);
@@ -183,14 +190,13 @@ describe("useImportQueue", () => {
       calls[1]!.reject(new ApiError(413, "{}"));
       calls[2]!.resolve(ok("", { isReport: true }));
     });
+    await act(async () => result.current.saveReport(result.current.rows[2]!.id));
     const rows = result.current.rows;
     expect(row(rows, "tr.pdf")).toMatchObject({ status: "added", addedCount: 5 });
     expect(onAdded).toHaveBeenCalledWith(5);
     expect(row(rows, "bad.png")).toMatchObject({ status: "failed", reason: "tooLarge" });
-    expect(row(rows, "report.pdf")).toMatchObject({
-      status: "failed",
-      reason: "reportSaveFailed",
-    });
+    // The row stays a report, so saving can be retried.
+    expect(row(rows, "report.pdf")).toMatchObject({ status: "report", saveError: true });
     expect(result.current.drafts).toBe(0);
   });
 
@@ -450,13 +456,63 @@ describe("useImportQueue", () => {
     expect(client.uploadDocument).not.toHaveBeenCalled();
   });
 
-  it("records the depot a report was saved to", async () => {
+  it("saves a report to the depot picked on its row, only when asked", async () => {
     const { client, calls } = deferredClient();
     const { result } = setup(client);
     act(() => result.current.addFiles([pdf("certificate.pdf")]));
     await waitFor(() => expect(calls).toHaveLength(1));
-    await act(async () => calls[0]!.resolve(ok("", { isReport: true })));
-    expect(result.current.rows[0]).toMatchObject({ status: "report", savedTo: "p1" });
+    await act(async () =>
+      calls[0]!.resolve(
+        ok("", { isReport: true, reportCategory: "tax_report", reportTaxYear: 2025 }),
+      ),
+    );
+    const id = result.current.rows[0]!.id;
+    expect(result.current.rows[0]).toMatchObject({ status: "report", portfolioId: "p1" });
+    expect(result.current.rows[0]!.savedTo).toBeUndefined();
+    expect(client.uploadDocument).not.toHaveBeenCalled();
+
+    await act(async () => result.current.setDepot(id, "p2"));
+    await act(async () => result.current.saveReport(id));
+    expect(client.uploadDocument).toHaveBeenCalledWith(expect.any(File), {
+      category: "tax_report",
+      taxYear: 2025,
+      portfolioId: "p2",
+    });
+    expect(result.current.rows[0]).toMatchObject({ status: "report", savedTo: "p2" });
+  });
+
+  it("reads each file for its own depot and moves a draft import with PATCH", async () => {
+    const { client, calls } = deferredClient();
+    const { result, updateImportPortfolio } = setup(client);
+    act(() => result.current.addFiles([png("a.png"), png("b.png")]));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls.map((c) => c.portfolioId)).toEqual(["p1", "p1"]);
+    await act(async () => {
+      calls[0]!.resolve(ok("i1", { portfolioId: "p1" }));
+      calls[1]!.resolve(ok("i2", { portfolioId: "p1" }));
+    });
+    const [a, b] = result.current.rows;
+    await act(async () => result.current.setDepot(b!.id, "p2"));
+    expect(updateImportPortfolio).toHaveBeenCalledTimes(1);
+    expect(updateImportPortfolio).toHaveBeenCalledWith("i2", "p2");
+    expect(result.current.rows.find((r) => r.id === a!.id)!.portfolioId).toBe("p1");
+    expect(result.current.rows.find((r) => r.id === b!.id)!.portfolioId).toBe("p2");
+    expect(result.current.depotOf("i2")).toBe("p2");
+    expect(typeof result.current.batchId()).toBe("string");
+  });
+
+  it("takes the depot the API stored, and keeps the old one when a change is refused", async () => {
+    const { client, calls } = deferredClient();
+    const { result, updateImportPortfolio } = setup(client);
+    act(() => result.current.addFiles([png("a.png")]));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    await act(async () =>
+      calls[0]!.resolve(ok("i1", { matchedPortfolioId: "p3", portfolioId: "p3" })),
+    );
+    expect(result.current.rows[0]!.portfolioId).toBe("p3");
+    updateImportPortfolio.mockRejectedValueOnce(new Error("409"));
+    await act(async () => result.current.setDepot(result.current.rows[0]!.id, "p2"));
+    expect(result.current.rows[0]).toMatchObject({ portfolioId: "p3", depotError: true });
   });
 
   it("starts nothing new once the overlay is closed", async () => {
