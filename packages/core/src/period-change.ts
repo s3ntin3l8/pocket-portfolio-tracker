@@ -25,8 +25,7 @@ export interface PeriodPriceChangeInput {
   end: DatedPrice | null;
   /**
    * The date the end split factor is taken at. Defaults to `end.date`: a close carried forward
-   * from before a split is still in pre-split terms. The Insights movers pass the period end
-   * (`asOf`), their long-standing convention (#1334).
+   * from before a split is still in pre-split terms (the Insights movers use it too, #1334).
    */
   endFactorDate?: string;
   /** Splits and bonus issues (other action types do not adjust the price). */

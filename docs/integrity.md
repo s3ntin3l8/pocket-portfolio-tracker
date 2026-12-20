@@ -111,8 +111,9 @@ gate are shared. The Insights movers keep their own inputs, so the two figures c
 
 - Insights takes the latest close on or before the period boundary, so a close dated 1 January
   (crypto, gold) is its start; `ytdChangePct` takes the last close strictly before 1 January.
-- Insights takes the start split factor at the boundary and the end factor at the period end
-  (`endFactorDate`), even for a close carried forward over a split (#1334).
+- Insights takes the end split factor at the end close's own date, like `ytdChangePct`, so a
+  close carried forward over a split stays in pre-split terms (a manual bond price is dated
+  today). It used to take it at the period end, which read such a close as post-split (#1334).
 
 The `ytd` ledger covers it: a split during the year held in two depots, an instrument first priced
 in March, a stale feed, a gate failure, a missing FX rate, a split inside a silent-feed window, an

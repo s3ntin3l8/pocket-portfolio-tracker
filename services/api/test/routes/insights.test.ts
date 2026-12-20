@@ -619,6 +619,122 @@ describe("GET /insights", () => {
       expect(body.bestWorstMonthly.worst.pct).toBeCloseTo(0, 6);
     });
 
+    it("takes the end split factor at a carried-forward close's own date (#1334)", async () => {
+      const t = await token("insights-split-carried-user");
+      const create = await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers: auth(t),
+        payload: { name: "Split Carried Test", baseCurrency: "IDR" },
+      });
+      const portfolioId = create.json().id;
+
+      // Two instruments held before and during Jan 2026.
+      const [instA] = await app.db
+        .insert(instruments)
+        .values({
+          symbol: "SPLITC",
+          name: "Split Co",
+          assetClass: "equity",
+          unit: "shares",
+          market: "IDX",
+          sector: null,
+          currency: "IDR",
+        })
+        .returning({ id: instruments.id });
+      const [instB] = await app.db
+        .insert(instruments)
+        .values({
+          symbol: "NORMALC",
+          name: "Normal Co",
+          assetClass: "equity",
+          unit: "shares",
+          market: "IDX",
+          sector: null,
+          currency: "IDR",
+        })
+        .returning({ id: instruments.id });
+
+      await app.db.insert(transactions).values({
+        portfolioId,
+        instrumentId: instA.id,
+        type: "buy",
+        quantity: "10",
+        price: "100",
+        currency: "IDR",
+        executedAt: new Date("2025-12-15"),
+      });
+      await app.db.insert(transactions).values({
+        portfolioId,
+        instrumentId: instB.id,
+        type: "buy",
+        quantity: "10",
+        price: "50",
+        currency: "IDR",
+        executedAt: new Date("2025-12-15"),
+      });
+
+      // Inst A's last close (Jan 26, 50) is pre-split; the 2:1 split is ex-dated Jan 28, after it
+      // and before the period end (Jan 31, B's close). The close is 5 days old: within the
+      // carry-forward window, so A still ranks.
+      await app.db.insert(corporateActions).values({
+        instrumentId: instA.id,
+        type: "split",
+        ratio: "2",
+        exDate: "2026-01-28",
+      });
+
+      await app.db.insert(prices).values([
+        { instrumentId: instA.id, date: "2025-12-15", close: "100", currency: "IDR" },
+        // A genuine -50% move, quoted in pre-split terms.
+        { instrumentId: instA.id, date: "2026-01-26", close: "50", currency: "IDR" },
+        { instrumentId: instB.id, date: "2025-12-15", close: "50", currency: "IDR" },
+        { instrumentId: instB.id, date: "2026-01-31", close: "75", currency: "IDR" },
+      ]);
+
+      await app.db.insert(portfolioSnapshots).values([
+        {
+          portfolioId,
+          date: "2026-01-01",
+          netWorth: "1500",
+          marketValue: "1500",
+          effectiveFlow: "1500",
+          currency: "IDR",
+        },
+        {
+          portfolioId,
+          date: "2026-01-15",
+          netWorth: "1500",
+          marketValue: "1500",
+          effectiveFlow: "0",
+          currency: "IDR",
+        },
+        {
+          portfolioId,
+          date: "2026-01-31",
+          netWorth: "1250",
+          marketValue: "1250",
+          effectiveFlow: "0",
+          currency: "IDR",
+        },
+      ]);
+
+      const res = await app.inject({ method: "GET", url: "/insights?range=all", headers: auth(t) });
+      expect(res.statusCode).toBe(200);
+      const body = res.json();
+
+      // Both prices are pre-split, so both divide by the factor 2 (end factor at the close's own
+      // date, Jan 26): A = (50/2) / (100/2) - 1 = -50%. Taking the end factor at the period end
+      // (1) would read (50/1) / (100/2) - 1 = 0%.
+      // B = 75/50 - 1 = +50%
+      // Best = B (+50%), worst = A (-50%)
+      expect(body.bestWorstMonthly.best).not.toBeNull();
+      expect(body.bestWorstMonthly.best.instrumentId).toBe(instB.id);
+      expect(body.bestWorstMonthly.best.pct).toBeCloseTo(0.5, 6);
+      expect(body.bestWorstMonthly.worst.instrumentId).toBe(instA.id);
+      expect(body.bestWorstMonthly.worst.pct).toBeCloseTo(-0.5, 6);
+    });
+
     it("returns null for both best/worst when fewer than 2 held instruments have a period-start price", async () => {
       const t = await token("insights-period-user-edge");
       const create = await app.inject({
