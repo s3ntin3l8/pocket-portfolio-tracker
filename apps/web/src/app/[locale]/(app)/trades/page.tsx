@@ -115,7 +115,9 @@ export default async function TradesPage({
     return frame(<DataState status={result.status} retryAfter={retryAfterOf(result)} />);
   }
 
-  if (!log || log.trades.length === 0) {
+  const excluded = log?.excludedForFx ?? [];
+
+  if (!log || (log.trades.length === 0 && excluded.length === 0)) {
     return frame(
       <EmptyState
         headingLevel={2}
@@ -209,7 +211,7 @@ export default async function TradesPage({
 
   return frame(
     <>
-      <FxMissingBanner currencies={log.fxMissingCurrencies} />
+      <FxMissingBanner currencies={log.fxMissingCurrencies} excluded={excluded} />
 
       <ReportStrip
         label={t("strip.label")}
@@ -437,6 +439,7 @@ export default async function TradesPage({
             totalReturn: log.totalReturn,
           }}
           depots={depots}
+          excluded={excluded}
         />
       </ReportLedger>
     </>,

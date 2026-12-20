@@ -185,6 +185,32 @@ describe("missing FX rate → 200 + fxMissingCurrencies, never 1:1 (audit B2)", 
       ]),
     );
 
+    // …but it is listed, in USD as booked and never converted, outside every total.
+    expect(trades.json().excludedForFx).toEqual([
+      expect.objectContaining({
+        portfolioId: usdPf,
+        currency: "USD",
+        status: "open",
+        entryDate: "2025-02-01",
+        exitDate: null,
+        invested: "400",
+        realizedPnL: "10",
+        dividends: "7",
+        instrument: expect.objectContaining({ symbol: "FXUSD" }),
+      }),
+    ]);
+    expect(trades.json().trades).toEqual([
+      expect.objectContaining({ portfolioId: eurPf, currency: "EUR" }),
+    ]);
+    const single = await app.inject({
+      method: "GET",
+      url: `/portfolios/${usdPf}/trades`,
+      headers: auth(t),
+    });
+    // In its own currency the depot needs no rate: the trade is a regular row, not excluded.
+    expect(single.json().excludedForFx).toEqual([]);
+    expect(single.json().trades).toHaveLength(1);
+
     const income = await app.inject({ method: "GET", url: "/networth/income", headers: auth(t) });
     expect(income.json().fxMissingCurrencies).toEqual(["USD"]);
   });

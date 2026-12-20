@@ -4,7 +4,7 @@ import { gainLossTextClass } from "@/lib/reports/report-colour";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations, useLocale } from "next-intl";
-import type { Trade } from "@portfolio/api-client";
+import type { ExcludedTrade, Trade } from "@portfolio/api-client";
 import type { RealizedDepotMeta } from "@/components/reports/trades/realized-by-depot";
 import {
   Table,
@@ -29,6 +29,7 @@ import {
 import { FilterBar } from "./trades-table/filter-bar";
 import { DesktopRow } from "./trades-table/desktop-row";
 import { MobileRow } from "./trades-table/mobile-row";
+import { ExcludedDesktopRow, ExcludedMobileRow } from "./trades-table/excluded-rows";
 
 export interface TradesTableProps {
   trades: Trade[];
@@ -38,9 +39,12 @@ export interface TradesTableProps {
   totals?: { realized: string; income: string; totalReturn: string };
   /** Depot names and codes keyed by portfolioId, for the Trade details overlay. */
   depots?: Record<string, RealizedDepotMeta>;
+  /** Trades left out for a missing FX rate: listed after the rest with amounts in their own
+   *  currency, in none of the totals, never sorted or filtered by gain or loss. */
+  excluded?: ExcludedTrade[];
 }
 
-export function TradesTable({ trades, currency, totals, depots }: TradesTableProps) {
+export function TradesTable({ trades, currency, totals, depots, excluded = [] }: TradesTableProps) {
   const t = useTranslations("Trades");
   const locale = useLocale();
   const { sortKey, sortDir, toggle, sort } = useTableSort<Trade>(COLS);
@@ -61,14 +65,14 @@ export function TradesTable({ trades, currency, totals, depots }: TradesTablePro
 
   const yearOptions = useMemo(() => {
     const years = new Set<string>();
-    for (const tr of trades) {
+    for (const tr of [...trades, ...excluded]) {
       if (tr.entryDate) years.add(tr.entryDate.slice(0, 4));
       if (tr.exitDate) years.add(tr.exitDate.slice(0, 4));
     }
     // A deep-linked year stays pickable even when no trade falls in it.
     if (yearFilter) years.add(yearFilter);
     return [...years].sort().reverse();
-  }, [trades, yearFilter]);
+  }, [trades, excluded, yearFilter]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -94,6 +98,21 @@ export function TradesTable({ trades, currency, totals, depots }: TradesTablePro
     });
   }, [trades, statusFilter, yearFilter, pnlFilter, query]);
   const visible = useMemo(() => sort(filtered), [filtered, sort]);
+  // An excluded trade has no converted return, so a Gain or Loss filter has nothing to match.
+  const visibleExcluded = useMemo(() => {
+    if (pnlFilter !== "all") return [];
+    const q = query.trim().toLowerCase();
+    return excluded.filter((tr) => {
+      if (statusFilter !== "all" && tr.status !== statusFilter) return false;
+      if (yearFilter && tr.entryDate?.slice(0, 4) !== yearFilter) {
+        if (tr.exitDate?.slice(0, 4) !== yearFilter) return false;
+      }
+      if (!q) return true;
+      const symbol = tr.instrument?.symbol?.toLowerCase() ?? "";
+      const name = (tr.instrument?.displayName ?? tr.instrument?.name ?? "").toLowerCase();
+      return symbol.includes(q) || name.includes(q);
+    });
+  }, [excluded, statusFilter, yearFilter, pnlFilter, query]);
 
   return (
     <div className="space-y-3">
@@ -109,7 +128,7 @@ export function TradesTable({ trades, currency, totals, depots }: TradesTablePro
         setQuery={setQuery}
       />
 
-      {visible.length === 0 ? (
+      {visible.length === 0 && visibleExcluded.length === 0 ? (
         <p className="py-8 text-center text-body-sm text-muted-foreground">{t("noMatches")}</p>
       ) : (
         <div>
@@ -207,6 +226,12 @@ export function TradesTable({ trades, currency, totals, depots }: TradesTablePro
                     currency={currency}
                   />
                 ))}
+                {visibleExcluded.map((tr) => (
+                  <ExcludedDesktopRow
+                    key={`${tr.portfolioId}:${tr.instrumentId}:${tr.entryDate}`}
+                    tr={tr}
+                  />
+                ))}
               </TableBody>
               {totals && (
                 <TableFooter>
@@ -248,6 +273,12 @@ export function TradesTable({ trades, currency, totals, depots }: TradesTablePro
                 tr={tr}
                 detailKey={detailKeys.get(tr)!}
                 currency={currency}
+              />
+            ))}
+            {visibleExcluded.map((tr) => (
+              <ExcludedMobileRow
+                key={`${tr.portfolioId}:${tr.instrumentId}:${tr.entryDate}`}
+                tr={tr}
               />
             ))}
           </div>

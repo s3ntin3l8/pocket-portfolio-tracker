@@ -2658,6 +2658,7 @@
     "status_open": "Terbuka",
     "status_closed": "Tertutup",
     "statusOther": "Tidak diketahui",
+    "excludedNoRate": "tidak ada kurs {currency}",
     "valuedAtCostBadge": "nilai biaya",
     "searchPlaceholder": "Cari transaksi…",
     "searchClear": "Hapus pencarian",
@@ -3447,7 +3448,11 @@
   },
   "FxMissing": {
     "title": "Kurs tidak tersedia.",
-    "body": "Tidak ada kurs untuk {currencies}, sehingga jumlah dalam mata uang tersebut tidak dihitung dalam total di sini, alih-alih dikonversi 1:1. Jumlah tersebut akan disertakan setelah kurs tersedia."
+    "body": "Tidak ada kurs untuk {currencies}, sehingga jumlah dalam mata uang tersebut tidak dihitung dalam total di sini, alih-alih dikonversi 1:1. Jumlah tersebut akan disertakan setelah kurs tersedia.",
+    "excludedLead": "{items} tidak dihitung dalam setiap total maupun grafik per tahun.",
+    "excludedClosed": "{count, plural, other {# transaksi selesai}}",
+    "excludedOpen": "{count, plural, other {# transaksi terbuka}}",
+    "excludedRealized": "{amount} terealisasi"
   },
   "A11y": {
     "back": "Kembali",

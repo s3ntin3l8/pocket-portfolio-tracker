@@ -2578,6 +2578,23 @@ export interface PortfolioRealized {
   excluded: number;
 }
 
+/**
+ * A trade left out of the log's totals because its currency has no FX rate. Every amount is
+ * in the trade's own `currency`, never converted.
+ */
+export interface ExcludedTrade {
+  portfolioId?: string;
+  instrumentId: string;
+  currency: string;
+  status: "open" | "closed";
+  entryDate: string; // YYYY-MM-DD
+  exitDate: string | null;
+  invested: string;
+  realizedPnL: string;
+  dividends: string;
+  instrument: InstrumentMeta | null;
+}
+
 /** The trade log for a scope: round-trip trades + tax-by-year breakdowns. */
 export interface TradeLog {
   /**
@@ -2600,6 +2617,8 @@ export interface TradeLog {
    * Purely informational — NOT included in totalReturn or totalDividends. */
   bonusesByYear: YearAmount[];
   realizedByPortfolio: PortfolioRealized[];
+  /** Trades dropped for a missing FX rate, in their own currency, outside every total. */
+  excludedForFx?: ExcludedTrade[];
 }
 
 /** A draft transaction matched a transaction already committed to the candidate portfolio

@@ -167,6 +167,7 @@ export {
   type YearTax,
   type InstrumentYearTax,
   type PortfolioRealized,
+  type ExcludedTrade,
   type ComputeTradesInput,
 } from "./trade-log.js";
 export {

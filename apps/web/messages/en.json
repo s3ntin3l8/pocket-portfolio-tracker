@@ -2658,6 +2658,7 @@
     "status_open": "Open",
     "status_closed": "Closed",
     "statusOther": "Unknown",
+    "excludedNoRate": "no {currency} rate",
     "valuedAtCostBadge": "at cost",
     "searchPlaceholder": "Search trades…",
     "searchClear": "Clear search",
@@ -3447,7 +3448,11 @@
   },
   "FxMissing": {
     "title": "Exchange rate missing.",
-    "body": "No exchange rate is available for {currencies}, so {count, plural, one {amounts in that currency are} other {amounts in those currencies are}} left out of the totals here instead of being converted 1:1. They'll be included once a rate is available."
+    "body": "No exchange rate is available for {currencies}, so {count, plural, one {amounts in that currency are} other {amounts in those currencies are}} left out of the totals here instead of being converted 1:1. They'll be included once a rate is available.",
+    "excludedLead": "{items} {count, plural, one {is} other {are}} left out of every total and the per-year chart.",
+    "excludedClosed": "{count, plural, one {# closed trade} other {# closed trades}}",
+    "excludedOpen": "{count, plural, one {# open trade} other {# open trades}}",
+    "excludedRealized": "{amount} realized"
   },
   "A11y": {
     "back": "Back",
