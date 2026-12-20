@@ -24,8 +24,12 @@ FX-date rule each uses), and the integrity rules below check it against those en
 **What `income` contains.** Every income row `/income`'s totals count: instrument payments
 (dividends, coupons), all `interest` rows **including cash (account) interest**, broker bonuses
 (`bonus_cash`), minus standalone tax debits. That is the Tax page's "investment income" scope for
-interest; the Income page's per-instrument views (bars, yields, forecasts) leave cash interest
-out, but its totals and `byYear` do not. `income.cashInterest` is the part of `net` that is
+interest; the Income page's per-instrument views (bars, yields) leave cash interest
+out, but its totals and `byYear` do not. The forecasts count it: `forecastNextYear` adds the
+trailing twelve months' cash interest (`forecastNextYearCashInterest`, carried forward as is), and
+`forecastRestOfYear` adds that sum × days left in the year ÷ days in the year
+(`forecastRestOfYearCashInterest`), so the forecast bars draw the same income as the past bars.
+Bonuses and tax debits are not projected. `income.cashInterest` is the part of `net` that is
 account interest (an `interest` row with no paying instrument), already inside `net`, so a page
 can label it without re-deriving.
 

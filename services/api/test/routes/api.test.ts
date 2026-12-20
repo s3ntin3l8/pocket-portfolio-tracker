@@ -2736,6 +2736,10 @@ describe("auth + portfolios + transactions", () => {
 
       // The headline is the one income figure (#1167): dividend + all interest = 246.72 + 42.04.
       expect(body.thisYear).toBe("288.76");
+      // The forecasts carry the 42.04 of cash interest forward beside the securities' own.
+      expect(body.forecastNextYearCashInterest).toBe("42.04");
+      expect(Number(body.forecastNextYear)).toBeGreaterThanOrEqual(42.04);
+      expect(Number(body.forecastRestOfYearCashInterest)).toBeGreaterThan(0);
       expect(body.ttm).toBe("288.76");
       expect(body.lifetimeTotal).toBe("288.76");
       expect(body.byYear).toEqual([

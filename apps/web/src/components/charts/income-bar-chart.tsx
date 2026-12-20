@@ -26,6 +26,8 @@ export interface IncomeBar {
   projected?: number;
   /** Drawn muted/translucent to read as a projection, not actual income. */
   forecast?: boolean;
+  /** The part of a forecast bar that is cash interest, assumed at the last twelve months' level. */
+  forecastCashInterest?: number;
 }
 
 /** One labeled row in the tooltip breakdown — a colored dot (omitted for the
@@ -65,6 +67,14 @@ export function ChartTooltip({
           dot: "var(--color-foreground)",
           dotOpacity: 0.24,
         },
+        ...(bar.forecastCashInterest
+          ? [
+              {
+                label: t("tooltipForecastCashInterest"),
+                value: money(bar.forecastCashInterest),
+              },
+            ]
+          : []),
       ]
     : [
         { label: t("tooltipReceived"), value: money(bar.value), dot: "var(--color-success)" },

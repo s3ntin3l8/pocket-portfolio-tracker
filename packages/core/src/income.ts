@@ -95,7 +95,11 @@ export interface IncomeStats {
   deltaAbs: string;
   deltaPct: number | null;
   forecastNextYear: string;
+  /** Cash interest inside `forecastNextYear`: the trailing twelve months carried forward. */
+  forecastNextYearCashInterest: string;
   forecastRestOfYear: string;
+  /** Cash interest inside `forecastRestOfYear`: the carried-forward year's share still to come. */
+  forecastRestOfYearCashInterest: string;
   forecastFullYear: string;
   lifetimeTotal: string;
   byInstrument: InstrumentIncome[];
@@ -128,8 +132,9 @@ export interface AggregateIncomeInput {
   /**
    * Non-instrument income, counted in every TOTAL (lifetime, per year/month, trailing year, this
    * and last year, per currency, the "cash" class) so that the page agrees with the summary's
-   * income, but never in the per-instrument bars, the yields or the dividend forecasts, which are
-   * about securities.
+   * income, but never in the per-instrument bars or the yields, which are about securities. Cash
+   * interest (an `interest` row with no instrument) also feeds the forecasts, carried forward at
+   * the trailing twelve months' level; bonuses and tax debits are not projected.
    */
   otherEvents?: OtherIncomeEntry[];
   displayCurrency: string;
@@ -251,6 +256,8 @@ export function aggregateIncome(input: AggregateIncomeInput): IncomeStats {
   // to 100%, whatever interest and bonuses sit beside them).
   const securitiesLifetime = lifetime;
   let otherCount = 0;
+  // Account/cash interest of the trailing twelve months: what the forecasts carry forward.
+  let ttmCashInterest = ZERO();
   // What the payments alone add up to: the tax debit reduces the totals but is not a payment,
   // so it is out of the average's numerator as it is out of its denominator.
   let paymentsTotal = lifetime;
@@ -276,6 +283,9 @@ export function aggregateIncome(input: AggregateIncomeInput): IncomeStats {
     const inTtm = e.executedAt >= ttmStart;
     addToBreakdowns("cash", e.currency, e.amount, amount, inTtm);
     if (inTtm) ttm = ttm.add(amount);
+    if (inTtm && e.type === "interest" && e.instrumentId == null) {
+      ttmCashInterest = ttmCashInterest.add(amount);
+    }
     if (e.executedAt.getUTCFullYear() === currentYear) thisYear = thisYear.add(amount);
     else if (e.executedAt.getUTCFullYear() === currentYear - 1) lastYear = lastYear.add(amount);
   }
@@ -319,7 +329,15 @@ export function aggregateIncome(input: AggregateIncomeInput): IncomeStats {
       : // Fallback to the scaled on-position TTM: zero for sold-out instruments,
         // reflecting that no future income is expected from a closed position.
         ttmDividends;
-  const forecast = nextYearDividendForecast.add(couponForecast);
+  // Cash interest has no schedule: assume the last twelve months repeat. The rest of this year is
+  // the share of the year still ahead, by whole UTC days.
+  const forecastNextYearCashInterest = ttmCashInterest;
+  const msPerDay = 86_400_000;
+  const todayUtc = Date.UTC(currentYear, now.getUTCMonth(), now.getUTCDate());
+  const daysLeft = Math.max(0, (Date.UTC(currentYear, 11, 31) - todayUtc) / msPerDay);
+  const daysInYear = (Date.UTC(currentYear + 1, 0, 1) - Date.UTC(currentYear, 0, 1)) / msPerDay;
+  const forecastRestOfYearCashInterest = ttmCashInterest.mul(daysLeft).div(daysInYear);
+  const forecast = nextYearDividendForecast.add(couponForecast).add(forecastNextYearCashInterest);
 
   const restOfYearCouponSum = (input.restOfYearCoupons ?? []).reduce(
     (s, c) => s.add(convert(c.amount, c.currency, displayCurrency, fx)),
@@ -329,7 +347,9 @@ export function aggregateIncome(input: AggregateIncomeInput): IncomeStats {
     (s, d) => s.add(convert(d.amount, d.currency, displayCurrency, fx)),
     ZERO(),
   );
-  const forecastRestOfYear = restOfYearCouponSum.add(projectedDividendSum);
+  const forecastRestOfYear = restOfYearCouponSum
+    .add(projectedDividendSum)
+    .add(forecastRestOfYearCashInterest);
   const forecastFullYear = thisYear.add(forecastRestOfYear);
 
   const count = events.length + otherCount;
@@ -353,7 +373,9 @@ export function aggregateIncome(input: AggregateIncomeInput): IncomeStats {
     deltaAbs: deltaAbs.toString(),
     deltaPct: lastYear.isZero() ? null : deltaAbs.div(lastYear).toNumber(),
     forecastNextYear: forecast.toString(),
+    forecastNextYearCashInterest: forecastNextYearCashInterest.toString(),
     forecastRestOfYear: forecastRestOfYear.toString(),
+    forecastRestOfYearCashInterest: forecastRestOfYearCashInterest.toString(),
     forecastFullYear: forecastFullYear.toString(),
     lifetimeTotal: lifetime.toString(),
     byInstrument: [...byInstrument.entries()]
