@@ -51,6 +51,55 @@ test("upload into a missing cell, open it, delete it", async ({ page }) => {
   await expect(ledger.getByText("e2e_statement_2025.pdf")).toHaveCount(0);
 });
 
+test("a document without a year is filed from its details and fills its cell", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/en/reports/documents");
+  const grid = page.getByTestId("coverage-grid");
+  const missing = grid.getByRole("link", {
+    name: "Upload the Interactive Brokers report for 2025",
+  });
+  await missing.click();
+  const sheet = page.getByRole("dialog", { name: "Upload a document" });
+  // An upload that kept no year, as the old inbox upload made them.
+  await sheet.getByRole("combobox", { name: "Tax year" }).selectOption("none");
+  await sheet.getByLabel("Choose a PDF").setInputFiles({
+    name: "e2e_noyear.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\n%e2e-noyear\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"),
+  });
+  await sheet.getByRole("button", { name: "Upload" }).click();
+  await expect(page.getByText("Document uploaded")).toBeVisible();
+  await expect(sheet).toBeHidden();
+  // It does not fill its depot's 2025 cell.
+  await expect(missing).toBeVisible();
+
+  const ledger = page.getByTestId("documents-ledger");
+  await ledger.getByRole("link", { name: "e2e_noyear.pdf" }).first().click();
+  const details = page.getByRole("dialog", { name: "e2e_noyear.pdf" });
+  await details.getByRole("button", { name: "Edit" }).click();
+  await details.getByRole("combobox", { name: "Tax year" }).selectOption("2025");
+  await details.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByText("Saved")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeVisible();
+
+  // The cell turns in without a reload.
+  await page.keyboard.press("Escape");
+  await expect(details).toBeHidden();
+  await expect(
+    grid.getByRole("link", { name: /^Interactive Brokers 2025: open the report/ }),
+  ).toBeVisible();
+  await expect(missing).toHaveCount(0);
+
+  // Clean up so the demo data is left as it was found.
+  await ledger.getByRole("link", { name: "Delete e2e_noyear.pdf" }).first().click();
+  await page
+    .getByRole("dialog", { name: "Delete this document?" })
+    .getByRole("button", { name: "Delete" })
+    .click();
+  await expect(page.getByText("Document deleted")).toBeVisible();
+  await expect(missing).toBeVisible();
+});
+
 test("phones: the grid shows depot codes with the names listed under it", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/en/reports/documents");

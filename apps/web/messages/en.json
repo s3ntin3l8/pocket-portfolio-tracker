@@ -361,6 +361,11 @@
     "deleteNamed": "Delete {name}",
     "uploadDuplicate": "This PDF is already in Pocket. Nothing was changed.",
     "uploadDuplicateAt": "This PDF is already in Pocket, filed under {place}. Nothing was changed.",
+    "edit": "Edit",
+    "saveFiling": "Save",
+    "editNote": "Moves the document to another depot or tax year. Only where it is filed changes; the PDF stays as it is.",
+    "fileUnder": "File it under {place}",
+    "updateError": "Could not file the document",
     "pickDepot": "Choose a depot",
     "fileNotPdf": "This file is not a PDF. Choose a PDF.",
     "fileTooLarge": "This PDF is larger than 25 MB."

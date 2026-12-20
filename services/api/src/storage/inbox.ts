@@ -206,6 +206,28 @@ export async function listInboxDocuments(
   return (rows as InboxDocumentMeta[]).sort((a, b) => b.storedAt.getTime() - a.storedAt.getTime());
 }
 
+/**
+ * Re-file an inbox document under another depot and/or tax year (only the fields given).
+ * The storage key keeps its original year segment: it is an opaque handle, read back from the
+ * row, so the object never moves. IDOR guard (owner, and an owned target portfolio) is the
+ * caller's responsibility.
+ */
+export async function updateInboxDocument(
+  app: AppLikeDb,
+  documentId: string,
+  patch: { taxYear?: number | null; portfolioId?: string },
+): Promise<InboxDocumentMeta | null> {
+  const set: { taxYear?: number | null; portfolioId?: string } = {};
+  if (patch.taxYear !== undefined) set.taxYear = patch.taxYear;
+  if (patch.portfolioId !== undefined) set.portfolioId = patch.portfolioId;
+  const [row] = await db(app)
+    .update(documents)
+    .set(set)
+    .where(eq(documents.id, documentId))
+    .returning();
+  return (row as InboxDocumentMeta) ?? null;
+}
+
 /** Fetch a single inbox document by id. IDOR guard is the caller's responsibility. */
 export async function getInboxDocument(
   app: AppLikeDb,

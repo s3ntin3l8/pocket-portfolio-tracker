@@ -43,22 +43,53 @@ function depotNode(doc: InboxDocument, depots: Map<string, DocumentsDepot>) {
   return name ? <DepotName name={name} code={d?.code} /> : "—";
 }
 
-/** One document's details (`?doc=<id>`): file, depot, year, source, added; Download and Delete. */
+/** The filing a document can be moved to: any depot of the user, a tax year or none. */
+export interface DocumentFiling {
+  /** Omitted to leave the depot untouched (a legacy document without one). */
+  portfolioId?: string;
+  taxYear: number | null;
+}
+
+/**
+ * One document's details (`?doc=<id>`): file, depot, year, source, added; Edit (depot and tax
+ * year, saved through the shared save toast), Download and Delete.
+ */
 export function DocumentDetailOverlay({
   documents,
   depots,
+  years,
   onDownload,
+  onUpdate,
 }: {
   documents: InboxDocument[];
   depots: Map<string, DocumentsDepot>;
+  /** Tax years offered when editing, newest first. */
+  years: number[];
   onDownload: (doc: InboxDocument) => void;
+  /** Files the document under another depot and/or year; resolves true when it is saved. */
+  onUpdate: (doc: InboxDocument, filing: DocumentFiling) => Promise<boolean>;
 }) {
   const t = useTranslations("TaxReports");
   const locale = useLocale();
+  const { value } = useReportDetail("doc");
+  const [edit, setEdit] = useState<{ id: string; portfolioId: string; year: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  // A closed overlay forgets its edit, so reopening a document starts on its details.
+  if (value === null && edit !== null) setEdit(null);
   const df = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
   const find = (id: string) => documents.find((d) => d.id === id);
   const depotName = (doc: InboxDocument) =>
     (doc.portfolioId ? depots.get(doc.portfolioId)?.name : undefined) ?? doc.portfolioLabel;
+
+  async function save(doc: InboxDocument, e: { portfolioId: string; year: string }) {
+    setBusy(true);
+    const ok = await onUpdate(doc, {
+      portfolioId: e.portfolioId || undefined,
+      taxYear: e.year === "none" ? null : Number(e.year),
+    });
+    setBusy(false);
+    if (ok) setEdit(null);
+  }
 
   return (
     <ReportDetailOverlay
@@ -72,12 +103,46 @@ export function DocumentDetailOverlay({
       footer={(id) => {
         const doc = find(id);
         if (!doc) return null;
+        if (edit?.id === id) {
+          return (
+            <>
+              <Button variant="outline" onClick={() => setEdit(null)}>
+                {t("cancel")}
+              </Button>
+              <Button
+                // A document with no depot can only change its year: nothing to send otherwise.
+                disabled={
+                  busy ||
+                  (!edit.portfolioId &&
+                    !doc.portfolioId &&
+                    edit.year === (doc.taxYear == null ? "none" : String(doc.taxYear)))
+                }
+                onClick={() => void save(doc, edit)}
+              >
+                {busy && <Spinner size="sm" />}
+                {t("saveFiling")}
+              </Button>
+            </>
+          );
+        }
         return (
           <>
             <Button asChild variant="outline">
               <ReportDetailLink param="delete" value={doc.id}>
                 {t("delete")}
               </ReportDetailLink>
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() =>
+                setEdit({
+                  id: doc.id,
+                  portfolioId: doc.portfolioId ?? "",
+                  year: doc.taxYear == null ? "none" : String(doc.taxYear),
+                })
+              }
+            >
+              {t("edit")}
             </Button>
             <Button onClick={() => onDownload(doc)}>
               <Download aria-hidden />
@@ -90,6 +155,50 @@ export function DocumentDetailOverlay({
       {(id) => {
         const doc = find(id);
         if (!doc) return null;
+        if (edit?.id === id) {
+          const options = new Set(years);
+          if (doc.taxYear != null) options.add(doc.taxYear);
+          const yearList = [...options].sort((a, b) => b - a);
+          // The document's own depot stays listed even when it is no longer among the depots.
+          const depotList = [...depots.values()];
+          return (
+            <>
+              <label className="grid gap-1.5 text-body-sm font-medium">
+                {t("kvPortfolio")}
+                <Select
+                  value={edit.portfolioId}
+                  onChange={(ev) => setEdit({ ...edit, portfolioId: ev.target.value })}
+                >
+                  {edit.portfolioId === "" && (
+                    <option value="" disabled>
+                      {t("pickDepot")}
+                    </option>
+                  )}
+                  {depotList.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {depotOptionLabel(d)}
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <label className="grid gap-1.5 text-body-sm font-medium">
+                {t("kvYear")}
+                <Select
+                  value={edit.year}
+                  onChange={(ev) => setEdit({ ...edit, year: ev.target.value })}
+                >
+                  {yearList.map((y) => (
+                    <option key={y} value={String(y)}>
+                      {y}
+                    </option>
+                  ))}
+                  <option value="none">{t("noYear")}</option>
+                </Select>
+              </label>
+              <p className={NOTE}>{t("editNote")}</p>
+            </>
+          );
+        }
         return (
           <>
             <div

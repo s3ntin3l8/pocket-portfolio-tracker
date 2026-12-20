@@ -4,6 +4,7 @@
  *   - POST /documents (multipart) stores a retained row + a storage object
  *   - POST /documents rejects non-PDF uploads
  *   - GET /documents/:id/url returns a signed URL, 403s for another user's document
+ *   - PATCH /documents/:id re-files a document (owner, write scope, owned depot)
  *   - DELETE /documents/:id removes both the row and the storage object
  *
  * Uses buildApp({ storage: makeTrackingStorage() }) — same pattern as
@@ -442,5 +443,114 @@ describe("DELETE /documents/:documentId", () => {
       headers: auth(userB.t),
     });
     expect(res.statusCode).toBe(403);
+  });
+});
+
+describe("PATCH /documents/:documentId", () => {
+  const patch = (t: string, id: string, payload: Record<string, unknown>) =>
+    app.inject({ method: "PATCH", url: `/documents/${id}`, headers: auth(t), payload });
+
+  async function secondPortfolio(t: string) {
+    const res = await app.inject({
+      method: "POST",
+      url: "/portfolios",
+      headers: auth(t),
+      payload: { name: "Second", baseCurrency: "IDR" },
+    });
+    return (res.json() as { id: string }).id;
+  }
+
+  it("gives a document without a year one, and moves it to another depot", async () => {
+    const { t, portfolioId } = await setup("doc-patch-1");
+    const other = await secondPortfolio(t);
+    const id = ((await upload(t, portfolioId)).json() as { id: string }).id;
+
+    const yearRes = await patch(t, id, { taxYear: 2024 });
+    expect(yearRes.statusCode).toBe(200);
+    expect(yearRes.json()).toMatchObject({ id, taxYear: 2024, portfolioId });
+
+    const moved = await patch(t, id, { portfolioId: other });
+    expect(moved.json()).toMatchObject({
+      id,
+      taxYear: 2024,
+      portfolioId: other,
+      portfolioLabel: "Second",
+    });
+
+    const list = await app.inject({ method: "GET", url: "/documents", headers: auth(t) });
+    expect(list.json()).toEqual([
+      expect.objectContaining({ id, taxYear: 2024, portfolioId: other }),
+    ]);
+
+    const cleared = await patch(t, id, { taxYear: null });
+    expect(cleared.json()).toMatchObject({ taxYear: null, portfolioId: other });
+  });
+
+  it("returns 403 for another user's document and leaves it unchanged", async () => {
+    const a = await setup("doc-patch-idor-a");
+    const b = await setup("doc-patch-idor-b");
+    const id = ((await upload(a.t, a.portfolioId)).json() as { id: string }).id;
+    const res = await patch(b.t, id, { taxYear: 2020 });
+    expect(res.statusCode).toBe(403);
+    const list = await app.inject({ method: "GET", url: "/documents", headers: auth(a.t) });
+    expect((list.json() as Array<{ taxYear: number | null }>)[0].taxYear).toBeNull();
+  });
+
+  it("refuses a portfolio that is not the caller's with 404", async () => {
+    const a = await setup("doc-patch-foreign-a");
+    const b = await setup("doc-patch-foreign-b");
+    const id = ((await upload(b.t, b.portfolioId)).json() as { id: string }).id;
+    const res = await patch(b.t, id, { portfolioId: a.portfolioId });
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toMatchObject({ error: "portfolio_not_found" });
+  });
+
+  it("404s a receipt: it stays with its transaction", async () => {
+    const { t, portfolioId } = await setup("doc-patch-receipt");
+    const other = await secondPortfolio(t);
+    const id = ((await upload(t, portfolioId, { category: "receipt" })).json() as { id: string })
+      .id;
+    const res = await patch(t, id, { portfolioId: other });
+    expect(res.statusCode).toBe(404);
+    expect(res.json()).toMatchObject({ error: "document_not_found" });
+  });
+
+  it("404s an unknown document and 400s an empty or invalid body", async () => {
+    const { t, portfolioId } = await setup("doc-patch-bad");
+    const id = ((await upload(t, portfolioId)).json() as { id: string }).id;
+    expect(
+      (await patch(t, "00000000-0000-4000-8000-000000000000", { taxYear: 2024 })).statusCode,
+    ).toBe(404);
+    expect((await patch(t, id, {})).statusCode).toBe(400);
+    expect((await patch(t, id, { taxYear: 1800 })).statusCode).toBe(400);
+    expect((await patch(t, id, { portfolioId: "nope" })).statusCode).toBe(400);
+  });
+
+  it("refuses a read-scoped token with 403 and a write-scoped one may patch", async () => {
+    const { t, portfolioId } = await setup("doc-patch-pat");
+    const id = ((await upload(t, portfolioId)).json() as { id: string }).id;
+    const mint = async (scope: "read" | "write") =>
+      (
+        await app.inject({
+          method: "POST",
+          url: "/me/tokens",
+          headers: auth(t),
+          payload: { name: scope, scope },
+        })
+      ).json().token as string;
+
+    const read = await patch(await mint("read"), id, { taxYear: 2023 });
+    expect(read.statusCode).toBe(403);
+    const write = await patch(await mint("write"), id, { taxYear: 2023 });
+    expect(write.statusCode).toBe(200);
+    expect(write.json()).toMatchObject({ taxYear: 2023 });
+  });
+
+  it("a duplicate upload reports the stored depot and year, not the request's", async () => {
+    const { t, portfolioId } = await setup("doc-patch-dup");
+    const other = await secondPortfolio(t);
+    await upload(t, portfolioId);
+    const again = await upload(t, other, { taxYear: "2025" });
+    expect(again.json()).toMatchObject({ duplicate: true, taxYear: null, portfolioId });
   });
 });

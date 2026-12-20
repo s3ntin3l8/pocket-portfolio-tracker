@@ -4572,8 +4572,16 @@ export function createApiClient(config: ApiClientConfig) {
         duplicate: boolean;
         category: DocumentCategory;
         taxYear: number | null;
+        /** Where the stored copy is filed: for a duplicate, the existing row's depot. */
+        portfolioId: string | null;
       }>("POST", "/documents", form);
     },
+    /** File a stored inbox document under another depot and/or tax year (`taxYear: null`
+     *  clears it). `portfolioId` must be one of the caller's portfolios. */
+    updateDocument: (
+      documentId: string,
+      patch: { taxYear?: number | null; portfolioId?: string },
+    ) => request<InboxDocument>("PATCH", `/documents/${documentId}`, patch),
     /** Delete an inbox document (removes the stored file too). */
     deleteDocument: (documentId: string) => request<void>("DELETE", `/documents/${documentId}`),
     /**
