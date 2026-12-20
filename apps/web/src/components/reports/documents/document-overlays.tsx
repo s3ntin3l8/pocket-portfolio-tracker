@@ -110,7 +110,13 @@ export function DocumentDetailOverlay({
                 {t("cancel")}
               </Button>
               <Button
-                disabled={busy || (!edit.portfolioId && !doc.portfolioId && doc.taxYear == null)}
+                // A document with no depot can only change its year: nothing to send otherwise.
+                disabled={
+                  busy ||
+                  (!edit.portfolioId &&
+                    !doc.portfolioId &&
+                    edit.year === (doc.taxYear == null ? "none" : String(doc.taxYear)))
+                }
                 onClick={() => void save(doc, edit)}
               >
                 {busy && <Spinner size="sm" />}

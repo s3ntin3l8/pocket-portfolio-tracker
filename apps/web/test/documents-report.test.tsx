@@ -358,6 +358,39 @@ describe("DocumentsReport", () => {
     expect(within(dialog).getByText("No year")).toBeInTheDocument();
   });
 
+  it("files a document without a depot under a year alone, with Undo", async () => {
+    const legacy = doc({
+      id: "l1",
+      taxYear: null,
+      portfolioId: null,
+      portfolioLabel: null,
+      originalFilename: "legacy.pdf",
+    });
+    updateDocument.mockResolvedValueOnce({ ...legacy, taxYear: 2025 });
+    realReplace(null, "", "/en/reports/documents?doc=l1");
+    renderReport({ initialDocuments: [legacy, ...DOCS] });
+    const dialog = await screen.findByRole("dialog", { name: "legacy.pdf" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Edit" }));
+    // Nothing changed yet, so there is nothing to save.
+    expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Tax year" }), {
+      target: { value: "2025" },
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    });
+    expect(updateDocument).toHaveBeenCalledWith("l1", { portfolioId: undefined, taxYear: 2025 });
+    expect(toastSaved).toHaveBeenCalledTimes(1);
+    expect(toastSaved.mock.calls[0][0]).toBeTypeOf("function");
+
+    updateDocument.mockResolvedValueOnce({ ...legacy });
+    await act(async () => toastSaved.mock.calls[0][0]());
+    expect(updateDocument).toHaveBeenLastCalledWith("l1", {
+      portfolioId: undefined,
+      taxYear: null,
+    });
+  });
+
   it("keeps the edit open and says so when saving fails", async () => {
     updateDocument.mockRejectedValueOnce(new Error("boom"));
     realReplace(null, "", "/en/reports/documents?doc=a24");
