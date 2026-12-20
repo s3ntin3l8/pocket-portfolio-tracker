@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useSearchParams } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
 import { SearchX } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { DepotCodeLegend, type DepotCodeLegendPortfolio } from "@/components/depot-code";
@@ -9,6 +10,16 @@ import { ToolbarSearch } from "@/components/table-toolbar";
 import { CHIP_BASE, CHIP_ACTIVE, CHIP_INACTIVE } from "@/components/ui/table";
 import { DepotHeaderRow, PositionRow, PositionsHeader } from "@/components/holdings/position-row";
 import { BoxHeading } from "@/components/holdings/bento-box";
+import { Picker } from "@/components/holdings-map/switches";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import {
+  DEFAULT_HOLDINGS_SORT,
+  HOLDINGS_SORTS,
+  parseHoldingsSort,
+  sortRows,
+  type HoldingsSort,
+} from "@/lib/holdings-sort";
+import { replaceUrlParam } from "@/lib/url-state";
 import { isUnmeasured, type DepotGroup, type PositionRowData } from "@/lib/holdings-bento";
 import { noDisplayFigures } from "@/lib/fx-missing";
 import { instrumentLogoTransitionName } from "@/lib/instrument-logo-transition";
@@ -16,7 +27,8 @@ import { cn } from "@/lib/utils";
 
 /**
  * The Positions box: every position grouped by depot, largest depot first, largest position
- * first inside it (DESIGN.md "Position row"). Above the list the asset-class chips, the "needs a
+ * first inside it (DESIGN.md "Position row"), or in the order of the sort control (`?sort=`: value,
+ * gain vs cost, name, share) — the sort moves rows inside a depot only. Above the list the asset-class chips, the "needs a
  * price or FX rate" chip (`?filter=at-cost` opens with it on), search, and CSV export; filters
  * narrow the rows inside each depot and hide a depot with none left, while the depot header keeps
  * the depot's full value. Search is client-local: every row is already loaded.
@@ -48,6 +60,9 @@ export function PositionsList({
   const t = useTranslations("Holdings");
   const tb = useTranslations("HoldingsBento");
   const tc = useTranslations("AssetClass");
+  const locale = useLocale();
+  const search = useSearchParams();
+  const [sort, setSort] = useState<HoldingsSort>(() => parseHoldingsSort(search?.get("sort")));
   const [query, setQuery] = useState("");
   const [assetClass, setAssetClass] = useState("all");
   const [atCostOnly, setAtCostOnly] = useState(initialAtCostOnly);
@@ -79,7 +94,7 @@ export function PositionsList({
     return (inst?.symbol ?? "").toLowerCase().includes(q) || name.includes(q);
   };
   const groups = depots
-    .map((d) => ({ depot: d, rows: d.rows.filter(keep) }))
+    .map((d) => ({ depot: d, rows: sortRows(d.rows.filter(keep), sort, locale) }))
     .filter((g) => g.rows.length > 0);
 
   // One morph name per instrument per page: only its first row carries it.
@@ -88,6 +103,11 @@ export function PositionsList({
     if (r.kind !== "holding" || seen.has(r.holding.instrumentId)) return undefined;
     seen.add(r.holding.instrumentId);
     return instrumentLogoTransitionName(r.holding.instrumentId);
+  };
+
+  const onSort = (next: HoldingsSort) => {
+    setSort(next);
+    replaceUrlParam("sort", next === DEFAULT_HOLDINGS_SORT ? null : next);
   };
 
   const showHeaders = depots.length > 1 || depots[0]?.portfolioId !== null;
@@ -101,14 +121,20 @@ export function PositionsList({
         className,
       )}
     >
-      <div className="grid gap-1 px-1.5 tab:px-0">
-        <BoxHeading id="positions-heading">{tb("positions")}</BoxHeading>
-        <p className="text-body-sm text-muted-foreground">
-          {tb("positionsSummary", { positions: positionCount, depots: depots.length })}
-        </p>
-        {legend && shownDepots.length > 1 && (
-          <DepotCodeLegend portfolios={legend} shown={shownDepots} className="mt-1" />
-        )}
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2 px-1.5 tab:px-0">
+        <div className="grid min-w-0 flex-1 basis-48 gap-1">
+          <BoxHeading id="positions-heading">{tb("positions")}</BoxHeading>
+          <p className="text-body-sm text-muted-foreground">
+            {tb(sort === DEFAULT_HOLDINGS_SORT ? "positionsSummary" : "positionsSummarySorted", {
+              positions: positionCount,
+              depots: depots.length,
+            })}
+          </p>
+          {legend && shownDepots.length > 1 && (
+            <DepotCodeLegend portfolios={legend} shown={shownDepots} className="mt-1" />
+          )}
+        </div>
+        <SortControl sort={sort} onSort={onSort} />
       </div>
 
       <div className="flex flex-col gap-2 px-1.5 tab:flex-row tab:items-center tab:px-0">
@@ -205,3 +231,54 @@ export function PositionsList({
     </section>
   );
 }
+
+/**
+ * The sort control in the box header: a segmented switch from 760px (when the box is wide enough
+ * for it), a native select pill below (DESIGN.md "Switches and pickers").
+ */
+function SortControl({ sort, onSort }: { sort: HoldingsSort; onSort: (s: HoldingsSort) => void }) {
+  const tb = useTranslations("HoldingsBento");
+  return (
+    <>
+      <ToggleGroup
+        value={sort}
+        onValueChange={onSort}
+        aria-label={tb("sortBy")}
+        className="hidden shrink-0 tab:@min-[34rem]:inline-flex"
+      >
+        <span
+          aria-hidden
+          className="inline-flex items-center pr-1 pl-4 text-body-sm font-semibold tracking-label text-muted-foreground uppercase"
+        >
+          {tb("sort")}
+        </span>
+        {HOLDINGS_SORTS.map((s) => (
+          <ToggleGroupItem key={s} value={s}>
+            {tb(SORT_KEY[s])}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <div className="flex w-44 shrink-0 tab:@min-[34rem]:hidden">
+        <Picker
+          label={tb("sortBy")}
+          value={sort}
+          onChange={onSort}
+          options={HOLDINGS_SORTS.map((s) => ({ value: s, label: tb(SORT_PICK_KEY[s]) }))}
+        />
+      </div>
+    </>
+  );
+}
+
+const SORT_KEY = {
+  value: "sortValue",
+  gain: "sortGain",
+  name: "sortName",
+  share: "sortShare",
+} as const;
+const SORT_PICK_KEY = {
+  value: "sortPickValue",
+  gain: "sortPickGain",
+  name: "sortPickName",
+  share: "sortPickShare",
+} as const;

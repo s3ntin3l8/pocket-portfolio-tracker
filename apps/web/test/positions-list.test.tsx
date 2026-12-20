@@ -194,4 +194,78 @@ describe("PositionsList", () => {
     expect(screen.queryByRole("heading", { level: 3 })).toBeNull();
     expect(symbols()).toHaveLength(3);
   });
+
+  describe("sort", () => {
+    const SORT_DEPOTS = [
+      group("tr", "Trade Republic", [
+        pos("tr", "a", "VWCE", "etf", { marketValueDisplay: "300", unrealizedPnLDisplay: "0" }),
+        pos("tr", "b", "MSFT", "equity", { marketValueDisplay: "200", unrealizedPnLDisplay: "60" }),
+        pos("tr", "e", "AAPL", "equity", { marketValueDisplay: "100", valuedAtCost: true }),
+        { kind: "cash", key: "tr:cash:EUR", currency: "EUR", value: "50", share: 5 },
+      ]),
+      group("sb", "Stockbit", [
+        pos("sb", "c", "BBRI", "equity", { unrealizedPnLDisplay: "20" }),
+        pos("sb", "d", "ANTM", "equity", { unrealizedPnLDisplay: "-5" }),
+      ]),
+    ];
+    const sortSelect = () => screen.getByRole("combobox", { name: "Sort positions by" });
+
+    it("opens by value and offers value, gain, name and share", () => {
+      renderList({ depots: SORT_DEPOTS });
+      expect(sortSelect()).toHaveValue("value");
+      expect(
+        within(sortSelect())
+          .getAllByRole("option")
+          .map((o) => o.getAttribute("value")),
+      ).toEqual(["value", "gain", "name", "share"]);
+      expect(screen.getByRole("radiogroup", { name: "Sort positions by" })).toBeInTheDocument();
+      expect(symbols()).toEqual(["VWCE", "MSFT", "AAPL", "cash", "BBRI", "ANTM"]);
+    });
+
+    it("reorders inside each depot only: depots stay put and cash stays last", () => {
+      renderList({ depots: SORT_DEPOTS });
+      fireEvent.change(sortSelect(), { target: { value: "gain" } });
+      // MSFT +60/90? gain = pnl / cost: MSFT 60/90, VWCE 0, AAPL (at cost) after measured.
+      expect(symbols()).toEqual(["MSFT", "VWCE", "AAPL", "cash", "BBRI", "ANTM"]);
+      expect(
+        screen
+          .getAllByRole("rowgroup", { name: /Trade Republic|Stockbit/ })
+          .map((g) => g.getAttribute("aria-label")),
+      ).toEqual(["Trade Republic", "Stockbit"]);
+      fireEvent.change(sortSelect(), { target: { value: "name" } });
+      expect(symbols()).toEqual(["AAPL", "MSFT", "VWCE", "cash", "ANTM", "BBRI"]);
+      expect(screen.getByText("5 positions in 2 depots")).toBeInTheDocument();
+      fireEvent.change(sortSelect(), { target: { value: "value" } });
+      expect(symbols()).toEqual(["VWCE", "MSFT", "AAPL", "cash", "BBRI", "ANTM"]);
+      expect(screen.getByText("5 positions in 2 depots, largest first")).toBeInTheDocument();
+    });
+
+    it("keeps search, asset-class chips and the at-cost chip working under a sort", () => {
+      renderList({ depots: SORT_DEPOTS });
+      fireEvent.change(sortSelect(), { target: { value: "name" } });
+      fireEvent.click(screen.getByRole("button", { name: "Stocks" }));
+      expect(symbols()).toEqual(["AAPL", "MSFT", "ANTM", "BBRI"]);
+      fireEvent.change(screen.getByPlaceholderText("Search holdings…"), {
+        target: { value: "bb" },
+      });
+      expect(symbols()).toEqual(["BBRI"]);
+      fireEvent.change(screen.getByPlaceholderText("Search holdings…"), { target: { value: "" } });
+      fireEvent.click(screen.getByRole("button", { name: "Needs price or FX rate (1)" }));
+      expect(symbols()).toEqual(["AAPL"]);
+    });
+
+    it("writes ?sort= without a history entry and omits the default", () => {
+      const replace = vi.spyOn(window.history, "replaceState");
+      const push = vi.spyOn(window.history, "pushState");
+      renderList({ depots: SORT_DEPOTS });
+      fireEvent.change(sortSelect(), { target: { value: "share" } });
+      expect(window.location.search).toBe("?sort=share");
+      fireEvent.change(sortSelect(), { target: { value: "value" } });
+      expect(window.location.search).toBe("");
+      expect(replace).toHaveBeenCalled();
+      expect(push).not.toHaveBeenCalled();
+      replace.mockRestore();
+      push.mockRestore();
+    });
+  });
 });

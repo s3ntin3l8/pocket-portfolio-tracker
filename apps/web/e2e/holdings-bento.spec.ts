@@ -97,6 +97,8 @@ async function bentoProblems(page: Page): Promise<string[]> {
     const labels = [
       ...main.querySelectorAll("section h2"),
       ...main.querySelectorAll("section button"),
+      ...main.querySelectorAll("section select"),
+      ...main.querySelectorAll("section [role=radio]"),
       ...main.querySelectorAll("section a[class*='min-h-hit'][class*='rounded-pill']"),
     ]
       .filter(visible)
@@ -142,6 +144,41 @@ for (const locale of LOCALES) {
       await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => bentoProblems(page), { message: `${width}px` }).toEqual([]);
     }
+  });
+}
+
+const SORT_BY = { en: "Sort positions by", id: "Urutkan posisi menurut" };
+
+for (const locale of LOCALES) {
+  test(`the positions sort control is there, fits and follows ?sort= (${locale})`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/${locale}/holdings?sort=gain`);
+    const label = SORT_BY[locale];
+    await expect(page.getByRole("radiogroup", { name: label })).toBeVisible();
+    await expect(
+      page.getByRole("radiogroup", { name: label }).getByRole("radio", { checked: true }),
+    ).toHaveText(/gain|untung/i);
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      const segmented = page.getByRole("radiogroup", { name: label });
+      const picker = page.getByRole("combobox", { name: label });
+      // The segmented switch from 760px, the native select pill on a phone: one of them.
+      await expect(segmented.or(picker)).toBeVisible();
+      if (width <= 390) await expect(picker).toBeVisible();
+      if (width >= 1200) await expect(segmented).toBeVisible();
+      await expect.poll(() => bentoProblems(page), { message: `${width}px sort` }).toEqual([]);
+    }
+    // A change rewrites the URL in place: no new history entry, and the default is left out.
+    await page.setViewportSize({ width: 390, height: 900 });
+    const history = await page.evaluate(() => window.history.length);
+    const picker = page.getByRole("combobox", { name: label });
+    await picker.selectOption("name");
+    await expect(page).toHaveURL(/sort=name/);
+    await picker.selectOption("value");
+    await expect(page).not.toHaveURL(/sort=/);
+    expect(await page.evaluate(() => window.history.length)).toBe(history);
   });
 }
 
