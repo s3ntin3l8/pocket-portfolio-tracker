@@ -2799,7 +2799,9 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
     const meta = instMeta.get(lp.instrumentId);
     if (!meta || !lp.previousClose) continue;
     // Leave SHOP without a pre-year close so "This year" renders an unmeasured priced cell.
-    const start = meta.symbol === "SHOP" ? shopStart : seriesStart;
+    // On the first days of January (when `seriesEnd <= shopStart`), fall back to `seriesStart`
+    // so SHOP still has at least 2 closes for a sparkline; PRIVBOND stays unmeasured (at cost).
+    const start = meta.symbol === "SHOP" && seriesEnd > shopStart ? shopStart : seriesStart;
     if (start > seriesEnd) continue;
     const isFlat =
       meta.symbol === "ORI020" ||
@@ -2969,9 +2971,10 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
   // `valuePortfolio` call, same summary fields per column — so the job's first run
   // doesn't put a visible step into the history chart on the seed date (#989). The
   // valuation reads the `lastPrices`/FX/corporate-action rows inserted above; the stub
-  // quote service throws so a missing price row fails the seed instead of reaching a
-  // live provider. The flows convert with the seeded, triangular `fx_rates` rows above
-  // (#1006/#1021), which cover every day since before the first transaction.
+  // quote service throws for every instrument except the at-cost bond so any other
+  // missing price row fails the seed instead of reaching a live provider. The flows
+  // convert with the seeded, triangular `fx_rates` rows above (#1006/#1021), which
+  // cover every day since before the first transaction.
 
   // Allow only the intentionally unpriced at-cost bond to miss the cache and fall back to
   // cost basis, matching the live valuation path without hitting any network provider.

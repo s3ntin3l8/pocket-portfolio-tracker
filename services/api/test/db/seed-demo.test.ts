@@ -389,6 +389,34 @@ describe("seedDemo — daily closes, YTD changes, sparklines, and at-cost positi
       vi.useRealTimers();
     }
   }, 60_000);
+
+  it("keeps a sparkline for SHOP on the first days of January", async () => {
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(
+      new Error("seed-demo must not hit the network"),
+    );
+    // On Jan 3, `seriesEnd` (Jan 2) equals `shopStart` (Jan 2), which would otherwise leave 1 close.
+    const now = new Date("2026-01-03T10:00:00.000Z");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(now);
+      await ensureDb();
+      await seedDemo(undefined, now);
+      const db = getDb();
+
+      const [shop] = await db.select().from(instruments).where(eq(instruments.symbol, "SHOP"));
+      const shopCloses = await db
+        .select()
+        .from(prices)
+        .where(eq(prices.instrumentId, shop!.id))
+        .orderBy(asc(prices.date));
+      expect(shopCloses[0]!.date).toBe("2025-12-27");
+      expect(shopCloses.at(-1)!.date).toBe("2026-01-02");
+      const sparks = await loadSparklines(db, [shop!.id]);
+      expect(sparks.get(shop!.id)?.length).toBeGreaterThanOrEqual(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 60_000);
 });
 
 describe("demoPriceSeries", () => {
