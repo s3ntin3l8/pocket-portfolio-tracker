@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { AlertTriangle, ChevronDown, ListChecks, Search, X } from "lucide-react";
+import { AlertTriangle, ListChecks, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Picker } from "@/components/ui/picker";
 import { InfoTip } from "@/components/ui/tooltip";
 import { SEGMENTED, SEGMENT_ITEM } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
@@ -13,50 +14,6 @@ type TypeKey = "all" | "buy" | "sell" | "income";
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 /** A field's only boundary is its outline, so it is the >= 3:1 `line-strong` (DESIGN.md Neutral). */
 const OUTLINE = "shadow-[inset_0_0_0_1px_var(--line-strong)]";
-
-/**
- * A picker (DESIGN.md "Switches and pickers"): a native select styled as a 44px pill, so phones
- * open their own picker. Activity-local on purpose: the shared toolbar pieces still serve the
- * other tables at their older size.
- */
-function Picker({
-  label,
-  value,
-  onChange,
-  options,
-  className,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: readonly { value: string; label: string }[];
-  className?: string;
-}) {
-  return (
-    <span className={cn("relative flex min-w-0", className)}>
-      <select
-        aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={cn(
-          "h-hit w-full min-w-0 cursor-pointer appearance-none truncate rounded-pill bg-card pl-4 pr-9 text-body-sm font-medium text-foreground",
-          OUTLINE,
-          FOCUS,
-        )}
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <ChevronDown
-        aria-hidden
-        className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-      />
-    </span>
-  );
-}
 
 /**
  * Activity's filters (issue #1323). From a 672px content width the type is a segmented switch

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { pickerTrigger } from "./picker-helpers";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import type { MapData, MapPosition } from "../src/components/holdings-map/model";
@@ -141,7 +142,7 @@ describe("HoldingsMap", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Big Broker, .*zoom in$/ }));
     const groupBy = document.querySelector('[data-slot="toggle-group"][aria-label="Group by"]');
     expect(groupBy).not.toBeNull();
-    expect(screen.getByRole("combobox", { name: "Group by" })).toBeInTheDocument();
+    expect(pickerTrigger("Group by")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: "Person" }));
     expect(window.location.search).toBe("?view=person");
     const groups = [...document.querySelectorAll<HTMLElement>("[data-group-id]")].map(

@@ -91,6 +91,7 @@ const PORTFOLIOS = [
   { id: "p2", name: "DKB", brokerage: null, accountHolder: null },
 ];
 
+import { choose, openPicker, pickerTrigger } from "./picker-helpers";
 import { TransactionsTable, txNetAmount, type TxRow } from "../src/components/transactions-table";
 
 const ROWS: TxRow[] = [
@@ -894,11 +895,9 @@ describe("TransactionsTable", () => {
         </NextIntlClientProvider>,
       );
       // The chip count is the server's, not the 1 draft that happens to be loaded.
-      const draftSelect = screen.getByRole("combobox", {
-        name: messages.Transactions.filterDraftLabel,
-      });
-      expect(draftSelect).toHaveTextContent("Drafts only (30)");
-      fireEvent.change(draftSelect, { target: { value: "drafts" } });
+      openPicker(messages.Transactions.filterDraftLabel);
+      expect(screen.getByRole("menuitemradio", { name: "Drafts only (30)" })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("menuitemradio", { name: "Drafts only (30)" }));
       expect(push).toHaveBeenCalledWith("/transactions?status=draft&page=1");
     });
 
@@ -936,11 +935,10 @@ describe("TransactionsTable", () => {
           <TransactionsTable rows={[]} total={0} draftCount={0} statusFilter="draft" />
         </NextIntlClientProvider>,
       );
-      const draftSelect = screen.getByRole("combobox", {
-        name: messages.Transactions.filterDraftLabel,
-      });
-      expect(draftSelect).toHaveValue("drafts");
-      fireEvent.change(draftSelect, { target: { value: "all" } });
+      expect(pickerTrigger(messages.Transactions.filterDraftLabel)).toHaveTextContent(
+        "Drafts only (0)",
+      );
+      choose(messages.Transactions.filterDraftLabel, messages.Transactions.draftShowAll);
       expect(push).toHaveBeenCalledWith("/transactions?page=1");
     });
 
@@ -1248,7 +1246,7 @@ describe("TransactionsTable", () => {
           />
         </NextIntlClientProvider>,
       );
-      expect(screen.getByLabelText(messages.Transactions.filterYear)).toBeInTheDocument();
+      expect(pickerTrigger(messages.Transactions.filterYear)).toBeInTheDocument();
     });
 
     it("hides the year chip when the server reports only one year", () => {
@@ -1257,7 +1255,11 @@ describe("TransactionsTable", () => {
           <TransactionsTable rows={FILTER_ROWS} years={["2026"]} total={FILTER_ROWS.length} />
         </NextIntlClientProvider>,
       );
-      expect(screen.queryByLabelText(messages.Transactions.filterYear)).toBeNull();
+      expect(
+        screen.queryByRole("button", {
+          name: new RegExp(`^${messages.Transactions.filterYear}: `),
+        }),
+      ).toBeNull();
     });
   });
 
@@ -1823,10 +1825,9 @@ describe("TransactionsTable", () => {
 
       // Before turning on "Show flagged only": accumulatedRows has 2 rows, 1 is a draft
       // (NON_FLAGGED_DRAFT). draftCount = 1.
-      const draftSelect = screen.getByRole("combobox", {
-        name: messages.Transactions.filterDraftLabel,
-      });
-      expect(draftSelect.querySelector('option[value="drafts"]')?.textContent).toContain("1");
+      openPicker(messages.Transactions.filterDraftLabel);
+      expect(screen.getByRole("menuitemradio", { name: /Drafts only \(1\)/ })).toBeInTheDocument();
+      fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
 
       // Turn on "Show flagged only" — flaggedRows has a1 (normal) + draft-flag (draft).
       // draftCount should now be 1 (draft-flag), not 2 (which it would be if sourced from
@@ -1834,11 +1835,10 @@ describe("TransactionsTable", () => {
       fireEvent.click(screen.getByRole("button", { name: messages.Anomalies.showFlagged }));
       await waitFor(() => expect(screen.getAllByText("Bank Central Asia")).toHaveLength(2));
 
-      // Re-query the select after the re-render.
-      const draftSelectAfter = screen.getByRole("combobox", {
-        name: messages.Transactions.filterDraftLabel,
-      });
-      expect(draftSelectAfter.querySelector('option[value="drafts"]')?.textContent).toContain("1");
+      // Re-open the picker after the re-render.
+      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+      openPicker(messages.Transactions.filterDraftLabel);
+      expect(screen.getByRole("menuitemradio", { name: /Drafts only \(1\)/ })).toBeInTheDocument();
     });
   });
 
@@ -2101,7 +2101,9 @@ describe("TransactionsTable", () => {
 
       // Page 1 has zero drafts — the draft filter should NOT be visible initially.
       expect(
-        screen.queryByRole("combobox", { name: messages.Transactions.filterDraftLabel }),
+        screen.queryByRole("button", {
+          name: new RegExp(`^${messages.Transactions.filterDraftLabel}: `),
+        }),
       ).toBeNull();
 
       // Load page 2 which contains a draft row.
@@ -2109,9 +2111,7 @@ describe("TransactionsTable", () => {
       await waitFor(() => expect(spy).toHaveBeenCalled());
 
       // Now that the draft is accumulated, the filter must appear.
-      expect(
-        screen.getByRole("combobox", { name: messages.Transactions.filterDraftLabel }),
-      ).toBeInTheDocument();
+      expect(pickerTrigger(messages.Transactions.filterDraftLabel)).toBeInTheDocument();
 
       vi.unstubAllGlobals();
     });
@@ -2164,14 +2164,13 @@ describe("TransactionsTable", () => {
       await waitFor(() => expect(spy).toHaveBeenCalled());
 
       // The filter should show the correct draft count (2).
-      const draftSelect = screen.getByRole("combobox", {
-        name: messages.Transactions.filterDraftLabel,
-      });
-      expect(draftSelect).toBeInTheDocument();
-      expect(draftSelect).toHaveValue("all");
+      expect(pickerTrigger(messages.Transactions.filterDraftLabel)).toHaveTextContent(
+        messages.Transactions.draftShowAll,
+      );
       // The option text includes the count.
-      const draftOption = draftSelect.querySelector('option[value="drafts"]');
-      expect(draftOption?.textContent).toContain("2");
+      openPicker(messages.Transactions.filterDraftLabel);
+      expect(screen.getByRole("menuitemradio", { name: /Drafts only \(2\)/ })).toBeInTheDocument();
+      fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
 
       vi.unstubAllGlobals();
     });
@@ -2194,10 +2193,7 @@ describe("TransactionsTable", () => {
 
       // Switch to drafts filter — 1 draft loaded, but total (26) > accumulatedRows.length
       // is now false (26 === 26), so Load more hides.
-      fireEvent.change(
-        screen.getByRole("combobox", { name: messages.Transactions.filterDraftLabel }),
-        { target: { value: "drafts" } },
-      );
+      choose(messages.Transactions.filterDraftLabel, /Drafts only/);
 
       // All pages loaded — Load more should be hidden.
       expect(screen.queryByRole("button", { name: tb.loadMore })).toBeNull();
@@ -2313,10 +2309,7 @@ describe("TransactionsTable", () => {
       );
 
       // Switch to drafts filter.
-      fireEvent.change(
-        screen.getByRole("combobox", { name: messages.Transactions.filterDraftLabel }),
-        { target: { value: "drafts" } },
-      );
+      choose(messages.Transactions.filterDraftLabel, /Drafts only/);
 
       // 10 drafts visible, all fit in one page — but total (30) > accumulatedRows (10),
       // so Load More must stay visible to allow loading more pages.

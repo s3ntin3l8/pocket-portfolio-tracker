@@ -1,11 +1,10 @@
 "use client";
 
 import { useMemo } from "react";
-import { ChevronDown } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { FeeKind, FeesReport, Transaction } from "@portfolio/api-client";
-import { Select } from "@/components/ui/select";
+import { Picker } from "@/components/ui/picker";
 import { ExportCsvButton } from "@/components/export-csv-button";
 import { buildPeriodHref } from "@/components/period-select";
 import { usePathname, useRouter } from "@/i18n/navigation";
@@ -40,36 +39,27 @@ export function CostsYearSelect({
   }, [years, currentYear, value]);
 
   return (
-    <label className="relative inline-flex min-w-0">
-      <span className="sr-only">{t("yearLabel")}</span>
-      <Select
-        value={value == null ? ALL_YEARS : String(value)}
-        onChange={(e) =>
-          router.replace(
-            buildPeriodHref(
-              pathname,
-              searchParams?.toString() ?? "",
-              "year",
-              e.target.value,
-              String(currentYear),
-            ),
-            { scroll: false },
-          )
-        }
-        className="min-w-0 cursor-pointer appearance-none pr-9 font-semibold"
-      >
-        {options.map((y) => (
-          <option key={y} value={String(y)}>
-            {y}
-          </option>
-        ))}
-        <option value={ALL_YEARS}>{t("allYears")}</option>
-      </Select>
-      <ChevronDown
-        aria-hidden
-        className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-      />
-    </label>
+    <Picker
+      label={t("yearLabel")}
+      value={value == null ? ALL_YEARS : String(value)}
+      onChange={(next) =>
+        router.replace(
+          buildPeriodHref(
+            pathname,
+            searchParams?.toString() ?? "",
+            "year",
+            next,
+            String(currentYear),
+          ),
+          { scroll: false },
+        )
+      }
+      options={[
+        ...options.map((y) => ({ value: String(y), label: String(y) })),
+        { value: ALL_YEARS, label: t("allYears") },
+      ]}
+      className="w-auto text-base font-semibold sm:text-body-sm"
+    />
   );
 }
 

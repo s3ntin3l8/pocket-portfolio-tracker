@@ -163,8 +163,8 @@ for (const locale of LOCALES) {
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 900 });
       const segmented = page.getByRole("radiogroup", { name: label });
-      const picker = page.getByRole("combobox", { name: label });
-      // The segmented switch from 760px, the native select pill on a phone: one of them.
+      const picker = page.getByRole("button", { name: new RegExp(`^${label}: `) });
+      // The segmented switch from 760px, the picker pill on a phone: one of them.
       await expect(segmented.or(picker)).toBeVisible();
       if (width <= 390) await expect(picker).toBeVisible();
       if (width >= 1200) await expect(segmented).toBeVisible();
@@ -173,10 +173,12 @@ for (const locale of LOCALES) {
     // A change rewrites the URL in place: no new history entry, and the default is left out.
     await page.setViewportSize({ width: 390, height: 900 });
     const history = await page.evaluate(() => window.history.length);
-    const picker = page.getByRole("combobox", { name: label });
-    await picker.selectOption("name");
+    const picker = page.getByRole("button", { name: new RegExp(`^${label}: `) });
+    await picker.click();
+    await page.getByRole("menuitemradio", { name: /name|nama/i }).click();
     await expect(page).toHaveURL(/sort=name/);
-    await picker.selectOption("value");
+    await picker.click();
+    await page.getByRole("menuitemradio", { name: /value|nilai/i }).click();
     await expect(page).not.toHaveURL(/sort=/);
     expect(await page.evaluate(() => window.history.length)).toBe(history);
   });

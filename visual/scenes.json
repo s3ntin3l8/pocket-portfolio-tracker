@@ -83,6 +83,20 @@
       "tags": ["presentation", "check", "audit"]
     },
     {
+      "name": "activity-picker-open",
+      "path": "/en/transactions",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=/^Type/]"
+        },
+        {
+          "waitFor": "role=menu"
+        }
+      ],
+      "viewports": ["phone"]
+    },
+    {
       "name": "activity-long-symbol",
       "path": "/en/transactions?q=Likuid",
       "tags": ["check", "audit"]

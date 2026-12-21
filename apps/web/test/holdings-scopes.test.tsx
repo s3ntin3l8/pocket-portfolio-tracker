@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { openPicker, pickerTrigger } from "./picker-helpers";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import idMessages from "../messages/id.json";
@@ -218,8 +219,8 @@ describe("MapSwitches", () => {
         onBasis={() => {}}
       />,
     );
-    expect(screen.queryByRole("combobox", { name: "Group by" })).toBeNull();
-    expect(screen.getByRole("combobox", { name: "Colour by" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Group by: / })).toBeNull();
+    expect(pickerTrigger("Colour by")).toBeInTheDocument();
   });
 
   it("offers only the scope's groupings", () => {
@@ -233,13 +234,9 @@ describe("MapSwitches", () => {
         onBasis={() => {}}
       />,
     );
-    const picker = screen.getByRole("combobox", { name: "Group by" });
-    expect(
-      within(picker)
-        .getAllByRole("option")
-        .map((o) => o.getAttribute("value")),
-    ).toEqual(["depot", "type"]);
-    fireEvent.change(picker, { target: { value: "type" } });
+    openPicker("Group by");
+    expect(screen.getAllByRole("menuitemradio")).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole("menuitemradio")[1]!);
     expect(onView).toHaveBeenCalledWith("type");
   });
 });
