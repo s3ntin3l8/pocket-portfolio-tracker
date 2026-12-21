@@ -34,8 +34,11 @@ test("details overlay: Back closes it, × leaves a clean URL", async ({ page }) 
   await page.goto("/en/trades");
   await expect(page.getByRole("region", { name: "Realized P&L at a glance" })).toBeVisible();
   const open = page.getByRole("link", { name: "Show trade detail" }).filter({ visible: true });
-  await open.first().click();
-  await expect(page).toHaveURL(/[?&]trade=/);
+  // A click before hydration is a no-op, so retry the click until the overlay's URL shows.
+  await expect(async () => {
+    await open.first().click();
+    await expect(page).toHaveURL(/[?&]trade=/, { timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("dialog")).toBeHidden();
@@ -55,12 +58,11 @@ test("details overlay: a deep link opens it and Escape closes it in place", asyn
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/en/trades");
   await expect(page.getByRole("region", { name: "Realized P&L at a glance" })).toBeVisible();
-  await page
-    .getByRole("link", { name: "Show trade detail" })
-    .filter({ visible: true })
-    .first()
-    .click();
-  await expect(page).toHaveURL(/[?&]trade=/);
+  const open = page.getByRole("link", { name: "Show trade detail" }).filter({ visible: true });
+  await expect(async () => {
+    await open.first().click();
+    await expect(page).toHaveURL(/[?&]trade=/, { timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   const deepLink = page.url();
   await page.goto("/en/trades");
   await page.goto(deepLink);
