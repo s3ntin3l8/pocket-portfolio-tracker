@@ -7,6 +7,19 @@ on:
     branches: ["main"]
 
 jobs:
+  # File-size ratchet (github.com/s3ntin3l8/filelength): no tracked source file
+  # may pass 1200 code lines; files already over are recorded in
+  # .filelength-baseline.json and may only shrink. `strict` makes the check fail
+  # rather than pass quietly when it cannot compare against the base branch.
+  file-length:
+    name: File length
+    permissions:
+      contents: read
+    uses: s3ntin3l8/.github/.github/workflows/file-length.yml@main
+    with:
+      version: v0.3.0
+      strict: true
+
   test-node:
     permissions:
       contents: read
