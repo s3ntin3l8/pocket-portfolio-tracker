@@ -1354,6 +1354,19 @@ describe("TransactionSourcesSection (edit mode, #230)", () => {
     open.mockRestore();
   });
 
+  it("download button does not submit the surrounding edit form", () => {
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    renderEditForm([SOURCE_WITH_DOC], true);
+    const submitted = vi.fn((e: Event) => e.preventDefault());
+    document.addEventListener("submit", submitted);
+    const btn = screen.getByRole("button", { name: ms.download });
+    expect(btn).toHaveAttribute("type", "button");
+    fireEvent.click(btn);
+    document.removeEventListener("submit", submitted);
+    expect(submitted).not.toHaveBeenCalled();
+    open.mockRestore();
+  });
+
   it("shows no download button when no document is available for the source", () => {
     renderEditForm([SOURCE_NO_DOC], false);
     expect(screen.queryByRole("button", { name: ms.download })).toBeNull();

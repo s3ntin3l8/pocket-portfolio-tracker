@@ -3,6 +3,7 @@
 import { ChevronDown } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
+import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 /**
@@ -63,17 +64,17 @@ export function PeriodSelect({
   return (
     <label className={cn("relative inline-flex min-w-0", className)}>
       <span className="sr-only">{label}</span>
-      <select
+      <Select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-hit w-full min-w-0 cursor-pointer appearance-none rounded-pill bg-card pl-4 pr-9 text-body-sm font-semibold text-foreground shadow-[inset_0_0_0_1px_var(--line-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="min-w-0 cursor-pointer appearance-none pr-9 font-semibold"
       >
         {options.map((o) => (
           <option key={o} value={o}>
             {o}
           </option>
         ))}
-      </select>
+      </Select>
       <ChevronDown
         aria-hidden
         className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"

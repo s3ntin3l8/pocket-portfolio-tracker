@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { CHIP_ACTIVE, CHIP_BASE, CHIP_INACTIVE } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { FOCUS, LABEL, OUTLINE } from "./parts";
@@ -175,29 +176,14 @@ export function FilterBar(props: FilterBarProps) {
               props.needsReviewOnly ? CHIP_ACTIVE : OUTLINE,
             )}
           >
-            <input
-              type="checkbox"
-              role="switch"
-              className="peer sr-only"
+            <Switch
               checked={props.needsReviewOnly}
-              onChange={(e) => props.onNeedsReviewChange(e.target.checked)}
-            />
-            <span
-              aria-hidden
+              onCheckedChange={props.onNeedsReviewChange}
               className={cn(
-                "relative h-5 w-9 shrink-0 rounded-pill",
-                props.needsReviewOnly
-                  ? "bg-pill-foreground"
-                  : "bg-card-2 shadow-[inset_0_0_0_1px_var(--line-strong)]",
+                props.needsReviewOnly &&
+                  "[&_[data-slot=switch-track]]:bg-pill-foreground [&_[data-slot=switch-thumb]]:bg-pill forced-colors:[&_[data-slot=switch-track]]:bg-[Highlight] forced-colors:[&_[data-slot=switch-thumb]]:bg-[HighlightText]",
               )}
-            >
-              <span
-                className={cn(
-                  "absolute top-1 size-3 rounded-pill",
-                  props.needsReviewOnly ? "left-5 bg-pill" : "left-1 bg-muted-foreground",
-                )}
-              />
-            </span>
+            />
             {t("needsReview")}
           </label>
         </div>

@@ -58,10 +58,14 @@ export function YearFilterDropdown({
         <button
           type="button"
           aria-label={label}
-          className="flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-input bg-card pl-3 pr-2.5 text-xs font-semibold text-foreground transition-colors hover:bg-muted/50 focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className={cn(
+            CHIP_BASE,
+            CHIP_INACTIVE,
+            "shrink-0 cursor-pointer gap-1.5 pr-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+          )}
         >
           {value ?? allLabel}
-          <ChevronDown className="size-3.5 shrink-0 text-text-2" />
+          <ChevronDown className="size-4 shrink-0 text-text-2" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-[9rem]">

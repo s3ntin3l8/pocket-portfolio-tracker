@@ -313,14 +313,15 @@ export function TransactionDetailSheet({
                 </p>
               </div>
               <InfoTip label={t("sourcesSection.download")}>
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  size="icon"
                   aria-label={t("sourcesSection.download")}
                   onClick={() => void downloadReceipt()}
-                  className="flex size-8 shrink-0 items-center justify-center rounded-sm border border-input bg-background text-foreground transition-colors hover:bg-secondary"
+                  className="shrink-0"
                 >
-                  <Download className="size-4" />
-                </button>
+                  <Download />
+                </Button>
               </InfoTip>
             </div>
           </div>
@@ -395,20 +396,12 @@ export function TransactionDetailSheet({
         ) : (
           <div className={FOOTER_ROW}>
             {onEdit ? (
-              <Button
-                variant="outline"
-                className={cn(FOOTER_BUTTON, "border-border bg-card hover:bg-secondary")}
-                onClick={() => onEdit(tx)}
-              >
+              <Button variant="outline" className={FOOTER_BUTTON} onClick={() => onEdit(tx)}>
                 <Pencil className="size-4" />
                 {tm("edit")}
               </Button>
             ) : (
-              <Button
-                variant="outline"
-                className={cn(FOOTER_BUTTON, "border-border bg-card hover:bg-secondary")}
-                asChild
-              >
+              <Button variant="outline" className={FOOTER_BUTTON} asChild>
                 <Link href={`/transactions/${tx.id}/edit`}>
                   <Pencil className="size-4" />
                   {tm("edit")}
@@ -417,7 +410,7 @@ export function TransactionDetailSheet({
             )}
             <Button
               variant="outline"
-              className={cn(FOOTER_BUTTON, "border-border bg-card hover:bg-secondary")}
+              className={FOOTER_BUTTON}
               aria-label={td("label")}
               onClick={() => setConfirmingDelete(true)}
             >

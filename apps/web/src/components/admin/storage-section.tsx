@@ -13,11 +13,11 @@ import { BentoBox } from "@/components/holdings/bento-box";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useSaveToast } from "@/components/ui/save-toast";
 import { Field } from "@/components/admin-storage/field";
 import { SecretCell } from "@/components/admin-storage/secret-cell";
 import { SettingsColumns } from "@/components/settings-frame/settings-frame";
-import { cn } from "@/lib/utils";
 import type { AdminFormat } from "./format";
 import { SourceTag } from "./bits";
 
@@ -349,29 +349,18 @@ function StorageForm({
             </span>
             <SourceTag source={saved.activeProviderSource} />
           </div>
-          <div
-            role="radiogroup"
+          <ToggleGroup
             aria-labelledby={providerLabel}
-            className="grid max-w-[40rem] grid-cols-2 rounded-pill p-0.5 shadow-[inset_0_0_0_1px_var(--line-strong)]"
+            value={provider}
+            onValueChange={setProvider}
+            className="grid max-w-[40rem] grid-cols-2"
           >
             {options.map((o) => (
-              <button
-                key={o.value}
-                type="button"
-                role="radio"
-                aria-checked={provider === o.value}
-                onClick={() => setProvider(o.value)}
-                className={cn(
-                  "min-h-hit rounded-pill px-3 text-body-sm font-semibold uppercase tracking-label transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                  provider === o.value
-                    ? "bg-pill text-pill-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
+              <ToggleGroupItem key={o.value} value={o.value}>
                 {o.label}
-              </button>
+              </ToggleGroupItem>
             ))}
-          </div>
+          </ToggleGroup>
         </div>
 
         {provider === "folder" ? (
