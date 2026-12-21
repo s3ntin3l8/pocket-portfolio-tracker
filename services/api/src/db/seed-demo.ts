@@ -9,6 +9,7 @@ import {
   portfolios,
   instruments,
   transactions,
+  prices,
   lastPrices,
   fxRates,
   portfolioSnapshots,
@@ -129,6 +130,50 @@ function dec(n: number, digits = 2): string {
 function pseudoRandom(seed: number): number {
   const x = Math.sin(seed * 12.9898) * 43758.5453;
   return x - Math.floor(x);
+}
+
+/**
+ * Deterministic daily close series for a demo instrument, bridged in log space so the last
+ * row (`end`) equals `previousClose` verbatim and the path stays smooth for sparklines.
+ * `ytdTarget` is the approximate return from `start` to `end` (negative for losses).
+ */
+export function demoPriceSeries(args: {
+  start: string;
+  end: string;
+  previousClose: string;
+  ytdTarget: number;
+  noise: number;
+  seed: number;
+}): { date: string; close: string }[] {
+  const DAY_MS = 86_400_000;
+  const startMs = Date.parse(`${args.start}T00:00:00.000Z`);
+  const endMs = Date.parse(`${args.end}T00:00:00.000Z`);
+  const days = Math.round((endMs - startMs) / DAY_MS);
+  if (days < 0) return [];
+  const endClose = Number(args.previousClose);
+  if (days === 0 || endClose <= 0) {
+    return [{ date: args.end, close: args.previousClose }];
+  }
+  const startLog = Math.log(endClose / (1 + args.ytdTarget));
+  const endLog = Math.log(endClose);
+  const cum: number[] = [0];
+  for (let i = 1; i <= days; i++) {
+    const shock = args.noise * (pseudoRandom(args.seed + i * 31) - 0.5);
+    cum.push(cum[i - 1]! + Math.log(1 + shock));
+  }
+  const out: { date: string; close: string }[] = [];
+  for (let i = 0; i <= days; i++) {
+    const date = toDateKey(new Date(startMs + i * DAY_MS));
+    if (i === days) {
+      out.push({ date, close: args.previousClose });
+      continue;
+    }
+    const f = i / days;
+    const targetLog = startLog + (endLog - startLog) * f;
+    const bridge = targetLog - cum[days]! * f;
+    out.push({ date, close: dec(Math.exp(cum[i]! + bridge), 2) });
+  }
+  return out;
 }
 
 /**
@@ -774,6 +819,7 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
     "ORI023",
     "GSRT",
     "SBR015T2",
+    "PRIVBOND",
     "VWCE",
     "IWDA",
     "VFV",
@@ -800,6 +846,7 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
     ori023,
     gsrt,
     sbr015t2,
+    privBond,
     vwce,
     iwda,
     vfv,
@@ -925,6 +972,17 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
             { from: couponDate(3), rate: "0.0725" },
           ],
         },
+      },
+      {
+        // An unlisted bond with no faceValue, manualPrice, lastPrices or prices row, so
+        // valuation falls back to cost basis and the holdings map shows a hatched "at cost" cell.
+        symbol: "PRIVBOND",
+        market: "XETRA",
+        assetClass: "bond",
+        unit: "units",
+        currency: "EUR",
+        name: "Private Corporate Note 2029",
+        displayName: "Private Note 2029",
       },
       {
         symbol: "VWCE",
@@ -1581,6 +1639,20 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
   // Trade Republic (EUR) — VWCE Sparplan + manual ETF/US-equity buys.
   // =========================================================================
 
+  // --- Unpriced bond (valued at cost) in Trade Republic ---
+  // No faceValue, manualPrice, lastPrices or prices row: exercises the cost-basis fallback
+  // and renders one hatched "at cost" cell on the holdings map.
+  txRows.push({
+    portfolioId: trPortfolio.id,
+    instrumentId: privBond.id,
+    type: "buy",
+    quantity: "1",
+    price: "1500.00",
+    fees: "0",
+    currency: "EUR",
+    executedAt: daysAgo(400),
+  });
+
   // --- VWCE (Vanguard FTSE All-World) — 48-month Sparplan (2021-2025) ---
   for (let i = 0; i < 48; i++) {
     const monthsAgo = 48 - i;
@@ -2076,6 +2148,7 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
       payoffAfter: 10,
     },
   ] as const;
+  const goldPlanInsts: { id: string; symbol: string; assetClass: string; currency: string }[] = [];
   for (const plan of GOLD_PLANS) {
     const [inst] = await db
       .insert(instruments)
@@ -2088,6 +2161,7 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
         name: plan.goldName,
       })
       .returning();
+    goldPlanInsts.push(inst!);
     await db.insert(lastPrices).values({
       instrumentId: inst!.id,
       ...GOLD_PLAN_PRICE,
@@ -2647,7 +2721,7 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
     exDate: isoDate(daysAgo(1950)),
     terms: "4-for-1 stock split",
   });
-  await db.insert(lastPrices).values([
+  const lastPriceRows: (typeof lastPrices.$inferInsert)[] = [
     { instrumentId: bbca.id, price: "10150", previousClose: "10025", currency: "IDR", asOf },
     { instrumentId: bbri.id, price: "4850", previousClose: "4780", currency: "IDR", asOf },
     { instrumentId: byon.id, price: "1280", previousClose: "1250", currency: "IDR", asOf },
@@ -2675,7 +2749,100 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
       const [, , price, previousClose] = US_BASKET.find(([symbol]) => symbol === inst.symbol)!;
       return { instrumentId: inst.id, price, previousClose, currency: "USD", asOf };
     }),
-  ]);
+  ];
+  await db.insert(lastPrices).values(lastPriceRows);
+
+  // --- Daily closes (`prices`) for YTD change and sparklines (#1343) ---
+  // Runs from 5 days before 1 January of the demo year through yesterday, ending verbatim
+  // on each instrument's `lastPrices.previousClose`. `SHOP` starts on 2 January instead, so
+  // "This year" also keeps a priced position with no pre-year close (hatched unmeasured).
+  // `PRIVBOND` has neither `lastPrices` nor `prices` rows (valued at cost on every basis).
+  const demoYear = now.getUTCFullYear();
+  const seriesStart = `${demoYear - 1}-12-27`;
+  const shopStart = `${demoYear}-01-02`;
+  const seriesEnd = isoDate(daysAgo(1));
+  const instMeta = new Map<string, { symbol: string; assetClass: string }>(
+    [
+      bbca,
+      bbri,
+      byon,
+      goto_,
+      tlkm,
+      ori020,
+      ori023,
+      gsrt,
+      sbr015t2,
+      vwce,
+      iwda,
+      vfv,
+      aapl,
+      msft,
+      xau,
+      rdSaham,
+      longFund,
+      ...basket,
+      ...goldPlanInsts,
+    ].map((i) => [i.id, { symbol: i.symbol, assetClass: i.assetClass }]),
+  );
+  const priceSeriesInputs = [
+    ...lastPriceRows,
+    ...goldPlanInsts.map((i) => ({
+      instrumentId: i.id,
+      price: GOLD_PLAN_PRICE.price,
+      previousClose: GOLD_PLAN_PRICE.previousClose,
+      currency: i.currency,
+      asOf,
+    })),
+  ];
+  const priceRows: (typeof prices.$inferInsert)[] = [];
+  for (const [idx, lp] of priceSeriesInputs.entries()) {
+    const meta = instMeta.get(lp.instrumentId);
+    if (!meta || !lp.previousClose) continue;
+    // Leave SHOP without a pre-year close so "This year" renders an unmeasured priced cell.
+    // On the first days of January (when `seriesEnd <= shopStart`), fall back to `seriesStart`
+    // so SHOP still has at least 2 closes for a sparkline; PRIVBOND stays unmeasured (at cost).
+    const start = meta.symbol === "SHOP" && seriesEnd > shopStart ? shopStart : seriesStart;
+    if (start > seriesEnd) continue;
+    const isFlat =
+      meta.symbol === "ORI020" ||
+      meta.symbol === "GSRT" ||
+      meta.symbol === "SBR015T2" ||
+      meta.symbol === LONG_SYMBOL_FUND;
+    let ytdTarget = 0;
+    let noise = 0;
+    if (!isFlat) {
+      if (meta.symbol === "ORI023") {
+        ytdTarget = 0.008;
+        noise = 0.001;
+      } else if (meta.assetClass === "gold") {
+        ytdTarget = 0.19;
+        noise = 0.012;
+      } else {
+        const r = pseudoRandom(idx * 19 + meta.symbol.charCodeAt(0) * 7 + meta.symbol.length * 13);
+        ytdTarget = idx % 3 === 1 ? -(0.03 + r * 0.19) : 0.04 + r * 0.34;
+        noise = 0.018;
+      }
+    }
+    const series = demoPriceSeries({
+      start,
+      end: seriesEnd,
+      previousClose: lp.previousClose,
+      ytdTarget,
+      noise,
+      seed: idx * 1000 + meta.symbol.charCodeAt(0) * 17,
+    });
+    for (const pt of series) {
+      priceRows.push({
+        instrumentId: lp.instrumentId,
+        date: pt.date,
+        close: pt.close,
+        currency: lp.currency,
+      });
+    }
+  }
+  for (let i = 0; i < priceRows.length; i += 1000) {
+    await db.insert(prices).values(priceRows.slice(i, i + 1000));
+  }
 
   // --- FX rates — daily history 2020-today for every currency pair the
   // seeded holdings actually need. See fx.ts: rows are (base=from, quote=to,
@@ -2804,14 +2971,28 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
   // `valuePortfolio` call, same summary fields per column — so the job's first run
   // doesn't put a visible step into the history chart on the seed date (#989). The
   // valuation reads the `lastPrices`/FX/corporate-action rows inserted above; the stub
-  // quote service throws so a missing price row fails the seed instead of reaching a
-  // live provider. The flows convert with the seeded, triangular `fx_rates` rows above
-  // (#1006/#1021), which cover every day since before the first transaction.
+  // quote service throws for every instrument except the at-cost bond so any other
+  // missing price row fails the seed instead of reaching a live provider. The flows
+  // convert with the seeded, triangular `fx_rates` rows above (#1006/#1021), which
+  // cover every day since before the first transaction.
 
-  // Every member access throws, so any provider path a future valuation adds fails with
-  // this message too, not an `undefined is not a function`.
+  // Allow only the intentionally unpriced at-cost bond to miss the cache and fall back to
+  // cost basis, matching the live valuation path without hitting any network provider.
+  // Any other missing lastPrices row or unexpected member access still fails the seed.
+  const unpricedIds = new Set<string>([privBond.id]);
   const offlineQuotes = new Proxy({} as MarketDataService, {
     get(_target, prop) {
+      if (prop === "getQuotes") {
+        return async (refs: { id: string; ref: { symbol: string } }[]) => {
+          const unexpected = refs.filter((r) => !unpricedIds.has(r.id));
+          if (unexpected.length > 0) {
+            throw new Error(
+              `seed-demo: unexpected quote lookup for ${unexpected.map((r) => r.ref.symbol).join(", ")} — every seeded instrument except the at-cost position needs a fresh lastPrices row`,
+            );
+          }
+          return {};
+        };
+      }
       throw new Error(
         `seed-demo: valuation reached the quote service (${String(prop)}) — every seeded instrument needs a fresh lastPrices row`,
       );
