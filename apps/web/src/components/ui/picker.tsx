@@ -18,7 +18,9 @@ import { cn } from "@/lib/utils";
  *
  * Native selects stay native inside forms (`add-transaction-form/*`, `admin/ai-section.tsx`,
  * `import-review/map-dialog.tsx`, `ui/select.tsx`): their option lists are long and they carry
- * form semantics, so the system picker is the better control there.
+ * form semantics, so the system picker is the better control there. Page-level native selects
+ * also remain outside this primitive's six pickers: the Insights composition view picker, the
+ * Reports Documents ledger Year/Depot filters and the Accounts dialogs.
  *
  * The trigger is a button named by `label` plus the current value ("Year: 2025"); Radix gives
  * arrow keys, Home/End, type-ahead, Enter and Escape, and returns focus to the trigger on close.
@@ -56,7 +58,13 @@ export function Picker<T extends string>({
         align="start"
         className="min-w-(--radix-dropdown-menu-trigger-width) max-w-[calc(100vw-16px)] max-h-[60vh] overflow-y-auto"
       >
-        <DropdownMenuRadioGroup value={value} onValueChange={(v) => onChange(v as T)}>
+        <DropdownMenuRadioGroup
+          value={value}
+          onValueChange={(v) => {
+            // A native select never fires change for the option already chosen; Radix does.
+            if (v !== value) onChange(v as T);
+          }}
+        >
           {options.map((o) => (
             <DropdownMenuRadioItem key={o.value} value={o.value}>
               {o.label}

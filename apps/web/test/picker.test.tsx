@@ -42,6 +42,14 @@ describe("Picker", () => {
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   });
 
+  it("does not call onChange when the checked option is chosen again", async () => {
+    const onChange = setup();
+    openPicker("Year");
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "2025" }));
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it("closes on Escape without a change and returns focus to the trigger", async () => {
     const onChange = setup();
     const trigger = openPicker("Year");
