@@ -37,10 +37,13 @@ test("from Tax to the figures, a line's parts in the overlay, Back closes it", a
 test("the year select offers finished years only", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/en/tax/return");
-  const select = page.getByRole("combobox", { name: "Tax year" });
-  // `allTextContents` doesn't wait: let the page replace its loading skeleton first.
-  await expect(select.locator("option").first()).toHaveText(String(lastYear));
-  const options = await select.locator("option").allTextContents();
+  const picker = page.getByRole("button", { name: `Tax year: ${lastYear}` });
+  // Wait for the page to replace its loading skeleton before reading the menu.
+  await expect(picker).toBeVisible();
+  await picker.click();
+  const items = page.getByRole("menuitemradio");
+  await expect(items.first()).toHaveText(String(lastYear));
+  const options = await items.allTextContents();
   expect(options[0]).toBe(String(lastYear));
   expect(options.map(Number).every((y) => y <= lastYear)).toBe(true);
 });
