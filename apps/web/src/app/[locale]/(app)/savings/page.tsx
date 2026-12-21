@@ -4,7 +4,8 @@ import { DataState } from "@/components/data-state";
 import { ReportFrame } from "@/components/reports/frame/report-frame";
 import { SavingsReport } from "@/components/reports/savings/savings-report";
 import { retryAfterOf } from "@/lib/data-status";
-import { loadContributions, loadHoldings, loadNetWorth } from "@/lib/server-api";
+import { savingsCashOf } from "@/lib/savings-cash";
+import { loadContributions, loadNetWorth } from "@/lib/server-api";
 import { loadSavingsDepots } from "@/lib/server-api/savings";
 import { loadYearLedger } from "@/lib/server-api/years";
 
@@ -20,10 +21,9 @@ export default async function SavingsPage({ params }: { params: Promise<{ locale
   setRequestLocale(locale);
   const t = await getTranslations("Savings");
 
-  const [result, depots, holdingsResult, netWorthResult, yearsResult] = await Promise.all([
+  const [result, depots, netWorthResult, yearsResult] = await Promise.all([
     loadContributions(),
     loadSavingsDepots(),
-    loadHoldings(),
     loadNetWorth(),
     loadYearLedger(),
   ]);
@@ -82,7 +82,9 @@ export default async function SavingsPage({ params }: { params: Promise<{ locale
       singleDepot={depots?.single ?? false}
       scopeMonthly={depots?.scopeMonthly ?? null}
       cash={
-        holdingsResult.status === "ok" && holdingsResult.cashTracked ? holdingsResult.cash : null
+        netWorthResult.status === "ok"
+          ? savingsCashOf(netWorthResult.data, depots?.scopePortfolios)
+          : null
       }
       currentYear={currentYear}
     />,
