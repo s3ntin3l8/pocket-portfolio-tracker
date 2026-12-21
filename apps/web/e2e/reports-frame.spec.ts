@@ -32,6 +32,7 @@ test("phones: no pill row, a back link to the hub and the eyebrow", async ({ pag
 test("details overlay: Back closes it, × leaves a clean URL", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/en/trades");
+  await expect(page.getByRole("region", { name: "Realized P&L at a glance" })).toBeVisible();
   const open = page.getByRole("link", { name: "Show trade detail" }).filter({ visible: true });
   await open.first().click();
   await expect(page).toHaveURL(/[?&]trade=/);
@@ -53,6 +54,7 @@ test("details overlay: Back closes it, × leaves a clean URL", async ({ page }) 
 test("details overlay: a deep link opens it and Escape closes it in place", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/en/trades");
+  await expect(page.getByRole("region", { name: "Realized P&L at a glance" })).toBeVisible();
   await page
     .getByRole("link", { name: "Show trade detail" })
     .filter({ visible: true })
