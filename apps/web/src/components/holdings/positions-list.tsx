@@ -10,7 +10,7 @@ import { ToolbarSearch } from "@/components/table-toolbar";
 import { CHIP_BASE, CHIP_ACTIVE, CHIP_INACTIVE } from "@/components/ui/table";
 import { DepotHeaderRow, PositionRow, PositionsHeader } from "@/components/holdings/position-row";
 import { BoxHeading } from "@/components/holdings/bento-box";
-import { Picker } from "@/components/holdings-map/switches";
+import { Picker } from "@/components/ui/picker";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   DEFAULT_HOLDINGS_SORT,
@@ -234,7 +234,7 @@ export function PositionsList({
 
 /**
  * The sort control in the box header: a segmented switch from 760px (when the box is wide enough
- * for it), a native select pill below (DESIGN.md "Switches and pickers").
+ * for it), the app's own picker below (DESIGN.md "Switches and pickers").
  */
 function SortControl({ sort, onSort }: { sort: HoldingsSort; onSort: (s: HoldingsSort) => void }) {
   const tb = useTranslations("HoldingsBento");

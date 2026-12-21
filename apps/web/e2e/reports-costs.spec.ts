@@ -32,10 +32,11 @@ test("open a cost row, close it with Back, switch the year", async ({ page }) =>
   await expect(detail).toBeHidden();
   await expect(page).not.toHaveURL(/tx=/);
 
-  const year = page.getByRole("combobox", { name: "Year" });
-  await expect(year).toHaveValue("all");
-  const option = await year.locator("option").first().getAttribute("value");
-  await year.selectOption(option!);
+  const year = page.getByRole("button", { name: /^Year: / });
+  await expect(year).toHaveText("All years");
+  await year.click();
+  // The first option is this year, the default: it drops the param.
+  await page.getByRole("menuitemradio").first().click();
   await expect(page).not.toHaveURL(/year=all/);
 
   // The overlay's link opens Activity with the transaction's detail sheet open,

@@ -541,8 +541,17 @@ An alert on a pill is an icon plus words in its accessible name.
 
 - **Segmented switch:** a pill outline holding uppercase options; the selected option is an ink
   pill, inset 3px so the switch stays 44px. From 760px.
-- **Picker:** below 760px each segmented switch is a native select styled as a pill, so phones
-  show their own picker.
+- **Picker** (`ui/picker.tsx`): below 760px each segmented switch is a 44px pill showing the
+  selected label and a chevron, opening the app's own menu (the same `DropdownMenu` as the depot
+  picker and scope switcher) with one radio item per option and a check mark on the selected one.
+  The menu is at least as wide as the pill, at most the viewport minus 16px, scrolls inside itself
+  beyond 60% of the viewport height and uses the `pop-in` / `pop-out` tokens. It is a button named
+  by its label and the current value; arrow keys, Home/End, type-ahead, Enter and Escape work and
+  focus returns to the pill on close. A native select would open the phone's system menu, which
+  the page cannot style or time. Native selects stay in forms (Add transaction, the admin AI
+  section, the import map dialog, `ui/select.tsx`), where the option lists are long and the system
+  picker is the better control. Three page-level groups are also still native: the Insights
+  composition view picker, the Reports Documents ledger Year/Depot filters and the Accounts dialogs.
 - **On/off switch:** a small track (ink when on) that is always named by its label. The drawn
   track stays 20×36px; the `Switch` primitive itself carries a 44×44px target (`touch-target`),
   and `ToggleRow` is at least 44px tall so that target stays inside its row. On touch screens the

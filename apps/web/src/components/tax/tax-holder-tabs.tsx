@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ChevronDown } from "lucide-react";
+import { Picker } from "@/components/ui/picker";
 import { SEGMENTED, SEGMENT_ITEM } from "@/components/ui/toggle-group";
 import { cn } from "@/lib/utils";
 import { replaceUrlParam } from "@/lib/url-state";
@@ -50,11 +50,8 @@ export function TaxHolderTabs({
   return <Ctx.Provider value={{ active, setActive }}>{children}</Ctx.Provider>;
 }
 
-const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
-const OUTLINE = "shadow-[inset_0_0_0_1px_var(--line-strong)]";
-
 /**
- * The holder switch: a segmented switch from 760px, a native picker below it (DESIGN.md
+ * The holder switch: a segmented switch from 760px, the app's own picker below it (DESIGN.md
  * "Switches and pickers"). One tree; CSS picks the form.
  */
 export function TaxHolderSwitch({
@@ -88,28 +85,13 @@ export function TaxHolderSwitch({
           </button>
         ))}
       </div>
-      <span className={cn("relative flex min-w-0 flex-1 tab:hidden", className)}>
-        <select
-          aria-label={label}
-          value={active ?? ""}
-          onChange={(e) => setActive(e.target.value)}
-          className={cn(
-            "h-hit w-full min-w-0 cursor-pointer appearance-none truncate rounded-pill bg-card pl-4 pr-9 text-body-sm font-medium text-foreground",
-            OUTLINE,
-            FOCUS,
-          )}
-        >
-          {holders.map((h) => (
-            <option key={h.id} value={h.id}>
-              {h.name}
-            </option>
-          ))}
-        </select>
-        <ChevronDown
-          aria-hidden
-          className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-        />
-      </span>
+      <Picker
+        label={label}
+        value={active ?? ""}
+        onChange={setActive}
+        options={holders.map((h) => ({ value: h.id, label: h.name }))}
+        className={cn("flex-1 tab:hidden", className)}
+      />
     </>
   );
 }

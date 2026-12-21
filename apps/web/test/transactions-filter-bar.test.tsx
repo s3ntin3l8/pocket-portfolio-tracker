@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
+import { choose, pickerTrigger } from "./picker-helpers";
 import { FilterBar } from "../src/components/transactions-table/filter-bar";
 
 const t = messages.Transactions;
@@ -43,31 +44,37 @@ describe("Activity FilterBar", () => {
     fireEvent.click(screen.getByRole("button", { name: t.filterAll }));
     expect(props.onNavigateWithParam).toHaveBeenCalledWith("type", undefined);
 
-    const picker = screen.getByRole("combobox", { name: t.filterType });
-    expect(picker).toHaveValue("sell");
-    fireEvent.change(picker, { target: { value: "income" } });
+    expect(pickerTrigger(t.filterType)).toHaveTextContent(b.chipSells);
+    choose(t.filterType, b.chipIncome);
     expect(props.onNavigateWithParam).toHaveBeenCalledWith("type", "income");
+  });
+
+  it("renders no native select, so a phone shows the app's own menu", () => {
+    renderBar({ draftCount: 2 });
+    expect(document.querySelector("select")).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
   });
 
   it("treats an unknown type as All", () => {
     renderBar({ typeFilter: "investments" });
-    expect(screen.getByRole("combobox", { name: t.filterType })).toHaveValue("all");
+    expect(pickerTrigger(t.filterType)).toHaveTextContent(t.filterAll);
   });
 
   it("picks a year, and clears it with All years", () => {
     const props = renderBar({ yearFilterProp: "2025" });
-    const year = screen.getByRole("combobox", { name: t.filterYear });
-    expect(year).toHaveValue("2025");
-    fireEvent.change(year, { target: { value: "all" } });
+    expect(pickerTrigger(t.filterYear)).toHaveTextContent("2025");
+    choose(t.filterYear, t.allYears);
     expect(props.onNavigateWithParam).toHaveBeenCalledWith("year", undefined);
-    fireEvent.change(year, { target: { value: "2026" } });
+    choose(t.filterYear, "2026");
     expect(props.onNavigateWithParam).toHaveBeenCalledWith("year", "2026");
   });
 
   it("hides the year picker for a single year and the drafts picker without drafts", () => {
     renderBar({ yearOptions: ["2026"] });
-    expect(screen.queryByRole("combobox", { name: t.filterYear })).toBeNull();
-    expect(screen.queryByRole("combobox", { name: t.filterDraftLabel })).toBeNull();
+    expect(screen.queryByRole("button", { name: new RegExp(`^${t.filterYear}: `) })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: new RegExp(`^${t.filterDraftLabel}: `) }),
+    ).toBeNull();
   });
 
   it("toggles needs review, naming it in full while showing only the count on phones", () => {

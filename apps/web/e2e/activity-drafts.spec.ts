@@ -76,9 +76,10 @@ test("confirming the last drafts returns to the full list", async ({ page }) => 
     const id = await seedDepot(page, depot, 2);
     await page.goto(`/en/transactions?scope=p:${id}`);
     await expect(detailButtons(page)).toHaveCount(3);
-    // Retried: the server-rendered select can be changed before React listens to it.
+    // Retried: the server-rendered picker can be used before React listens to it.
     await expect(async () => {
-      await page.getByRole("combobox", { name: "Draft filter" }).selectOption("drafts");
+      await page.getByRole("button", { name: /^Draft filter: / }).click();
+      await page.getByRole("menuitemradio", { name: /^Drafts only/ }).click();
       await expect(page).toHaveURL(/status=draft/, { timeout: 2000 });
     }).toPass({ timeout: 20_000 });
     await expect(detailButtons(page)).toHaveCount(2);

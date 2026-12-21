@@ -214,16 +214,25 @@ test.describe("holdings map, phone", () => {
     await page.goto("/id/holdings");
     await expect(box(page).locator("[data-cell-id]").first()).toBeVisible();
     const sectionSize = await size(section(page));
-    const colour = page.getByRole("combobox", { name: "Warnai menurut" });
-    const group = page.getByRole("combobox", { name: "Kelompokkan menurut" });
+    const colour = page.getByRole("button", { name: /^Warnai menurut: / });
+    const group = page.getByRole("button", { name: /^Kelompokkan menurut: / });
+    // The pickers open the app's own menu; the options are named by their Indonesian labels.
+    const pick = async (trigger: typeof colour, option: string) => {
+      await trigger.click();
+      await page.getByRole("menuitemradio", { name: option, exact: true }).click();
+    };
     for (const [g, c] of [
-      ["person", "day"],
-      ["type", "ytd"],
-      ["depot", "cost"],
+      ["Per orang", "Hari ini"],
+      ["Per jenis", "Tahun ini"],
+      ["Per depot", "vs biaya"],
     ] as const) {
-      await group.selectOption(g);
-      await colour.selectOption(c);
-      await expect(page).toHaveURL(g === "depot" ? /holdings(?!.*view=)/ : new RegExp(`view=${g}`));
+      await pick(group, g);
+      await pick(colour, c);
+      await expect(page).toHaveURL(
+        g === "Per depot"
+          ? /holdings(?!.*view=)/
+          : new RegExp(`view=${g === "Per orang" ? "person" : "type"}`),
+      );
       expect(await size(section(page))).toEqual(sectionSize);
     }
   });

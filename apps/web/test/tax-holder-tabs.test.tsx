@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { choose } from "./picker-helpers";
 import {
   TaxHolderPane,
   TaxHolderSwitch,
@@ -40,9 +41,7 @@ describe("TaxHolderTabs", () => {
   it("switches with the phone picker too, and keeps a hidden pane's input", () => {
     renderTabs();
     fireEvent.change(screen.getByLabelText("field h1"), { target: { value: "120" } });
-    fireEvent.change(screen.getByRole("combobox", { name: "Account holder" }), {
-      target: { value: "h2" },
-    });
+    choose("Account holder", "Second");
     expect(pane("h2")).not.toHaveAttribute("hidden");
     // Hidden, not unmounted: what was typed is still there.
     expect(screen.getByLabelText("field h1", { selector: "input" })).toHaveValue("120");
@@ -51,7 +50,7 @@ describe("TaxHolderTabs", () => {
   it("has no switch for a single holder", () => {
     renderTabs([holders[0]!]);
     expect(screen.queryByRole("group", { name: "Account holder" })).toBeNull();
-    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Account holder: / })).toBeNull();
     expect(pane("h1")).not.toHaveAttribute("hidden");
   });
 

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { choose, openPicker } from "./picker-helpers";
 import { NextIntlClientProvider } from "next-intl";
 import type { FeesReport, Transaction } from "@portfolio/api-client";
 import messages from "../messages/en.json";
@@ -252,21 +253,24 @@ describe("CostsReport", () => {
 
 describe("Costs controls", () => {
   it("switches the year through the URL, this year being the default", () => {
-    render(
+    const ui = (value: number | null) => (
       <NextIntlClientProvider locale="en" messages={messages}>
-        <CostsYearSelect value={2026} years={[2024, 2025, 2026]} currentYear={2026} />
-      </NextIntlClientProvider>,
+        <CostsYearSelect value={value} years={[2024, 2025, 2026]} currentYear={2026} />
+      </NextIntlClientProvider>
     );
-    const select = screen.getByRole("combobox", { name: "Year" }) as HTMLSelectElement;
-    expect([...select.options].map((o) => o.textContent)).toEqual([
+    const { rerender } = render(ui(2026));
+    openPicker("Year");
+    expect(screen.getAllByRole("menuitemradio").map((o) => o.textContent)).toEqual([
       "2026",
       "2025",
       "2024",
       "All years",
     ]);
-    fireEvent.change(select, { target: { value: "all" } });
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "All years" }));
     expect(replace).toHaveBeenCalledWith("/reports/costs?year=all", { scroll: false });
-    fireEvent.change(select, { target: { value: "2026" } });
+    // The page re-renders with the new year; picking this year again is then a change.
+    rerender(ui(null));
+    choose("Year", "2026");
     expect(replace).toHaveBeenLastCalledWith("/reports/costs", { scroll: false });
   });
 

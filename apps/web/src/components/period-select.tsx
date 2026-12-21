@@ -1,10 +1,9 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { usePathname, useRouter } from "@/i18n/navigation";
-import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { Picker } from "@/components/ui/picker";
 
 /**
  * The URL for switching a period param: `next === defaultValue` drops the param (the
@@ -59,26 +58,15 @@ export function PeriodSelect({
     );
   }
 
-  // A picker (DESIGN.md "Switches and pickers"): a native select styled as a 44px pill, so
-  // phones open their own picker. The label is for assistive tech; the year speaks for itself.
+  // A picker (DESIGN.md "Switches and pickers"): the label is for assistive tech; the year
+  // speaks for itself.
   return (
-    <label className={cn("relative inline-flex min-w-0", className)}>
-      <span className="sr-only">{label}</span>
-      <Select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="min-w-0 cursor-pointer appearance-none pr-9 font-semibold"
-      >
-        {options.map((o) => (
-          <option key={o} value={o}>
-            {o}
-          </option>
-        ))}
-      </Select>
-      <ChevronDown
-        aria-hidden
-        className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-      />
-    </label>
+    <Picker
+      label={label}
+      value={value}
+      onChange={onChange}
+      options={options.map((o) => ({ value: o, label: o }))}
+      className={cn("w-auto text-base font-semibold sm:text-body-sm", className)}
+    />
   );
 }

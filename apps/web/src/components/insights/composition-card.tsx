@@ -109,7 +109,7 @@ function ShareRows({
 
 /**
  * Composition (sketch "Composition"): the allocation by class, currency, region, country, sector
- * or industry, picked with a segmented switch (a native picker where the six options do not fit:
+ * or industry, picked with a segmented switch (a picker where the six options do not fit:
  * below the 72rem desktop column). Each view is an ink
  * share bar and the groups with value and share; a group opens the positions in it (back with
  * "‹ All"). "Set targets" opens the target dialog for the dimension in view.

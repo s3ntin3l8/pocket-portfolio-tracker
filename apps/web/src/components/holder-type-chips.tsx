@@ -8,7 +8,7 @@ const TYPES: AccountHolderType[] = ["self", "child", "other"];
 
 /**
  * Segmented chip control for the account-holder type (reference: Self / Child / Other) —
- * replaces the native `<select>` in both the portfolio and holder create/edit sheets.
+ * replaces a native select in both the portfolio and holder create/edit sheets.
  *
  * Built on the shared `ui/toggle-group` primitive (a Radix `ToggleGroup`), so it is a real
  * radio group: `role="radiogroup"` with `aria-checked` on the options and the radio keyboard
