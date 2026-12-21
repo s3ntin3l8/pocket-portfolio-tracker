@@ -11,6 +11,7 @@ import {
   fxRates,
   instruments,
   lastPrices,
+  prices,
   portfolios,
   portfolioSnapshots,
   transactions,
@@ -24,6 +25,8 @@ import { getFxRatesForDates } from "../../src/services/fx.js";
 import type { FxProvider } from "../../src/services/fx.js";
 import { valuePortfolio } from "../../src/services/valuation.js";
 import { recordDailySnapshots } from "../../src/services/snapshots.js";
+import { loadYtdInputs, ytdChangeFor } from "../../src/services/ytd-change.js";
+import { loadSparklines } from "../../src/services/sparklines.js";
 import {
   benchmarkClosesInCurrency,
   clearBenchmarkFetchCache,
@@ -41,6 +44,7 @@ process.env.SEED_DEMO_EMAIL = "seed-demo-admin-test@example.com";
 process.env.SEED_DEMO_PASSWORD = "bootstrap-password"; // pragma: allowlist secret
 const {
   seedDemo,
+  demoPriceSeries,
   demoSnapshotWalk,
   demoBenchmarkWalk,
   DEMO_GSPC_YEAR_END_CLOSES,
@@ -184,10 +188,10 @@ describe("seedDemo — snapshot history anchored to the live valuation (#989)", 
       .limit(1);
     const now = new Date(asOf);
 
-    let quoteCalls = 0;
+    const requestedSymbols: string[] = [];
     const stub = {
-      getQuotes: async () => {
-        quoteCalls++;
+      getQuotes: async (refs: { ref: { symbol: string } }[]) => {
+        requestedSymbols.push(...refs.map((r) => r.ref.symbol));
         return {};
       },
     } as unknown as MarketDataService;
@@ -254,9 +258,177 @@ describe("seedDemo — snapshot history anchored to the live valuation (#989)", 
       expect(new Decimal(r.effectiveFlow).eq(before[i].effectiveFlow)).toBe(true);
     }
 
-    expect(quoteCalls).toBe(0);
+    // Only the intentionally unpriced at-cost bond misses the lastPrices cache.
+    expect(requestedSymbols.length).toBeGreaterThan(0);
+    expect(new Set(requestedSymbols)).toEqual(new Set(["PRIVBOND"]));
     expect(fetchSpy).not.toHaveBeenCalled();
   }, 60_000);
+});
+
+describe("seedDemo — daily closes, YTD changes, sparklines, and at-cost position (#1343)", () => {
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await getDb().delete(users).where(eq(users.email, "seed-demo-admin-test@example.com"));
+    await closeDb();
+  });
+
+  it("seeds daily closes matching previousClose, real YTD gains/losses, unmeasured SHOP, and at-cost PRIVBOND", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValue(new Error("seed-demo must not hit the network"));
+    const now = new Date("2026-10-15T10:00:00.000Z");
+    // `readThroughQuotes` checks `lastPrices.asOf` freshness against the wall clock.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(now);
+      await ensureDb();
+      await seedDemo(undefined, now);
+      const db = getDb();
+
+      const [user] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, "seed-demo-admin-test@example.com"));
+      const pfs = await db.select().from(portfolios).where(eq(portfolios.userId, user!.id));
+      const stub = { getQuotes: async () => ({}) } as unknown as MarketDataService;
+
+      const allHoldings: {
+        symbol: string;
+        instrumentId: string;
+        valuedAtCost?: boolean;
+        price: string | null;
+        fxMissing?: boolean;
+        priceDate: string | null;
+      }[] = [];
+      for (const p of pfs) {
+        const v = await valuePortfolio(
+          db,
+          stub,
+          24 * 60 * 60 * 1000,
+          p.id,
+          p.baseCurrency,
+          undefined,
+          p.cashCounted,
+          undefined,
+          now,
+        );
+        for (const h of v.summary.holdings) {
+          if (new Decimal(h.quantity).isZero()) continue;
+          allHoldings.push({
+            symbol: v.metaById.get(h.instrumentId)?.symbol ?? h.instrumentId,
+            instrumentId: h.instrumentId,
+            valuedAtCost: h.valuedAtCost,
+            price: h.price,
+            fxMissing: h.fxMissing,
+            priceDate: v.priceDates[h.instrumentId] ?? null,
+          });
+        }
+      }
+
+      // Exactly one holding is valued at cost: PRIVBOND.
+      const atCost = allHoldings.filter((h) => h.valuedAtCost);
+      expect(atCost.map((h) => h.symbol)).toEqual(["PRIVBOND"]);
+
+      // YTD changes: most holdings are measured with both gains and losses; SHOP and PRIVBOND are null.
+      const ids = [...new Set(allHoldings.map((h) => h.instrumentId))];
+      const ytdInputs = await loadYtdInputs(db, ids, now);
+      const bySymbol = new Map(
+        allHoldings.map((h) => [h.symbol, ytdChangeFor(h, h.priceDate, ytdInputs)]),
+      );
+      expect(bySymbol.get("PRIVBOND")).toBeNull();
+      expect(bySymbol.get("SHOP")).toBeNull();
+
+      const measured = [...bySymbol.entries()]
+        .filter(([, v]) => v !== null)
+        .map(([, v]) => Number(v));
+      expect(measured.length).toBeGreaterThan(20);
+      expect(measured.some((v) => v > 0)).toBe(true);
+      expect(measured.some((v) => v < 0)).toBe(true);
+
+      // Pre-year close exists for measured instruments, ending on yesterday = lastPrices.previousClose.
+      const [nvda] = await db.select().from(instruments).where(eq(instruments.symbol, "NVDA"));
+      const [nvdaLp] = await db
+        .select()
+        .from(lastPrices)
+        .where(eq(lastPrices.instrumentId, nvda!.id));
+      const nvdaCloses = await db
+        .select()
+        .from(prices)
+        .where(eq(prices.instrumentId, nvda!.id))
+        .orderBy(asc(prices.date));
+      expect(nvdaCloses[0]!.date).toBe("2025-12-27");
+      expect(nvdaCloses.at(-1)!.date).toBe("2026-10-14");
+      expect(nvdaCloses.at(-1)!.close).toBe(nvdaLp!.previousClose);
+
+      // Sparklines return 30 recent closes ending on yesterday's previousClose.
+      const sparks = await loadSparklines(db, [nvda!.id]);
+      expect(sparks.get(nvda!.id)).toHaveLength(30);
+      expect(sparks.get(nvda!.id)!.at(-1)).toBe(Number(nvdaLp!.previousClose));
+
+      // SHOP has recent closes (sparkline works) but none before 2026-01-01.
+      const [shop] = await db.select().from(instruments).where(eq(instruments.symbol, "SHOP"));
+      const shopCloses = await db
+        .select()
+        .from(prices)
+        .where(eq(prices.instrumentId, shop!.id))
+        .orderBy(asc(prices.date));
+      expect(shopCloses[0]!.date).toBe("2026-01-02");
+      expect(shopCloses.at(-1)!.date).toBe("2026-10-14");
+
+      // PRIVBOND has no rows in prices or lastPrices.
+      const [priv] = await db.select().from(instruments).where(eq(instruments.symbol, "PRIVBOND"));
+      expect(await db.select().from(prices).where(eq(prices.instrumentId, priv!.id))).toHaveLength(
+        0,
+      );
+      expect(
+        await db.select().from(lastPrices).where(eq(lastPrices.instrumentId, priv!.id)),
+      ).toHaveLength(0);
+
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  }, 60_000);
+});
+
+describe("demoPriceSeries", () => {
+  it("ends verbatim on previousClose and spans the date range smoothly", () => {
+    const series = demoPriceSeries({
+      start: "2025-12-27",
+      end: "2026-01-05",
+      previousClose: "123.45",
+      ytdTarget: 0.1,
+      noise: 0.01,
+      seed: 42,
+    });
+    expect(series).toHaveLength(10);
+    expect(series[0]!.date).toBe("2025-12-27");
+    expect(series.at(-1)).toEqual({ date: "2026-01-05", close: "123.45" });
+    expect(Number(series[0]!.close)).toBeCloseTo(123.45 / 1.1, 1);
+  });
+
+  it("handles zero-day and reversed ranges cleanly", () => {
+    expect(
+      demoPriceSeries({
+        start: "2026-01-05",
+        end: "2026-01-05",
+        previousClose: "50.00",
+        ytdTarget: 0,
+        noise: 0,
+        seed: 1,
+      }),
+    ).toEqual([{ date: "2026-01-05", close: "50.00" }]);
+    expect(
+      demoPriceSeries({
+        start: "2026-01-06",
+        end: "2026-01-05",
+        previousClose: "50.00",
+        ytdTarget: 0,
+        noise: 0,
+        seed: 1,
+      }),
+    ).toEqual([]);
+  });
 });
 
 describe("seedDemo — FX rates (#989, #1006)", () => {
