@@ -147,7 +147,7 @@ subjects into `CHANGELOG.md` permanently.
 
 `main` requires a PR (no direct pushes, no admin bypass) and these status
 checks: `test-node / lint-and-test`, `test-python`,
-`dependency-review / dependency-review`, and CodeQL's
+`dependency-review / dependency-review`, `File length / File length`, and CodeQL's
 `analyze / Analyze (javascript-typescript)`. A clean local run of the
 commands above should mean a clean CI run.
 
