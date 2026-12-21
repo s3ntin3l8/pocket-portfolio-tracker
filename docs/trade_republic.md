@@ -78,11 +78,12 @@ one-tap Renew, and a push notification (`docs/notifications.md`) is sent once wh
 (tag `tr-login`, opens Holdings). There is deliberately no early warning: the cap is fixed, so a
 warning would only move the same daily step earlier.
 
-Not used on purpose: Trade Republic's own web app re-logs in with the PIN only (an
+Decided against, on purpose: Trade Republic's own web app re-logs in with the PIN only (an
 `X-TR-OTP-Less` login) after 2 hours of inactivity. Doing that from the server would mean logging in
 with the stored PIN without the in-app confirmation, so a leaked database and key could open the
-brokerage account without the phone. It has not been tried and should not be added without that
-trade-off being decided.
+brokerage account without the phone. That is a security downgrade, so an expired login is always
+restored with an approval in the TR app. It has not been tried; do not add it without reopening this
+decision.
 
 ## Expired login and one-tap renew
 
