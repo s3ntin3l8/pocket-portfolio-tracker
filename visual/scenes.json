@@ -91,21 +91,13 @@
       "name": "activity-reconciliation",
       "path": "/en/transactions?scope=p:3e5d0181-bfb2-4706-bba8-611354027fdb",
       "tags": ["check", "audit"],
-      "steps": [
-        {
-          "waitFor": "role=link[name=\"Open connection\"]"
-        }
-      ]
+      "steps": [{ "waitFor": "role=link[name=\"Open connection\"]" }]
     },
     {
       "name": "activity-reconciliation-id",
       "path": "/id/transactions?scope=p:3e5d0181-bfb2-4706-bba8-611354027fdb",
       "tags": ["check", "audit"],
-      "steps": [
-        {
-          "waitFor": "role=link[name=\"Buka koneksi\"]"
-        }
-      ]
+      "steps": [{ "waitFor": "role=link[name=\"Buka koneksi\"]" }]
     },
     {
       "name": "activity-reconciliation-dismissed",
@@ -113,12 +105,8 @@
       "path": "/en/transactions?scope=p:3e5d0181-bfb2-4706-bba8-611354027fdb",
       "tags": ["check", "audit"],
       "steps": [
-        {
-          "click": "role=button[name=\"Hide until the gap changes\"]"
-        },
-        {
-          "waitFor": "role=button[name=/dismissed · Show again/]"
-        }
+        { "click": "role=button[name=\"Hide until the gap changes\"]" },
+        { "waitFor": "role=button[name=/dismissed · Show again/]" }
       ]
     },
     {
@@ -230,43 +218,27 @@
       "name": "reports-gold-plan",
       "path": "/en/reports/gold?plan=71054d40-8a7b-425f-98ea-a93def1077f7",
       "tags": ["check", "audit"],
-      "steps": [
-        {
-          "waitFor": "[data-report-detail=plan]"
-        }
-      ]
+      "steps": [{ "waitFor": "[data-report-detail=plan]" }]
     },
     {
       "name": "reports-gold-plan-paid-off",
       "path": "/en/reports/gold?plan=7fd389bf-e15a-4c01-83d8-1b92251f29c9",
       "tags": ["check", "audit"],
-      "steps": [
-        {
-          "waitFor": "[data-report-detail=plan]"
-        }
-      ],
+      "steps": [{ "waitFor": "[data-report-detail=plan]" }],
       "viewports": ["desktop"]
     },
     {
       "name": "reports-gold-payoff",
       "path": "/en/reports/gold?payoff=71054d40-8a7b-425f-98ea-a93def1077f7",
       "tags": ["check", "audit"],
-      "steps": [
-        {
-          "waitFor": "[data-report-detail=payoff]"
-        }
-      ],
+      "steps": [{ "waitFor": "[data-report-detail=payoff]" }],
       "viewports": ["phone"]
     },
     {
       "name": "reports-gold-undo",
       "path": "/en/reports/gold?undo=7fd389bf-e15a-4c01-83d8-1b92251f29c9",
       "tags": ["check", "audit"],
-      "steps": [
-        {
-          "waitFor": "[data-report-detail=undo]"
-        }
-      ],
+      "steps": [{ "waitFor": "[data-report-detail=undo]" }],
       "viewports": ["desktop"]
     },
     {
@@ -484,28 +456,14 @@
       "serial": true,
       "path": "/en/tax?year=2025",
       "tags": ["check", "audit"],
-      "steps": [
-        {
-          "click": "a[href*='wh='] >> nth=0"
-        },
-        {
-          "waitFor": "[data-report-detail=wh]"
-        }
-      ]
+      "steps": [{ "click": "a[href*='wh='] >> nth=0" }, { "waitFor": "[data-report-detail=wh]" }]
     },
     {
       "name": "tax-country",
       "serial": true,
       "path": "/en/tax?year=2025",
       "tags": ["check", "audit"],
-      "steps": [
-        {
-          "click": "a[href*='cty='] >> nth=0"
-        },
-        {
-          "waitFor": "[data-report-detail=cty]"
-        }
-      ]
+      "steps": [{ "click": "a[href*='cty='] >> nth=0" }, { "waitFor": "[data-report-detail=cty]" }]
     },
     {
       "name": "tax-by-year",
@@ -726,12 +684,8 @@
       "path": "/en/accounts",
       "tags": ["check", "audit"],
       "steps": [
-        {
-          "click": "role=button[name=\"Reorder\"]"
-        },
-        {
-          "waitFor": "role=button[name=\"Done\"]"
-        }
+        { "click": "role=button[name=\"Reorder\"]" },
+        { "waitFor": "role=button[name=\"Done\"]" }
       ]
     },
     {
@@ -1677,9 +1631,7 @@
         {
           "waitFor": "role=dialog[name=\"Import files\"] >> role=heading[name=\"Waiting for review\"]"
         },
-        {
-          "waitFor": "role=dialog >> role=heading[name=\"Broker sync\"]"
-        }
+        { "waitFor": "role=dialog >> role=heading[name=\"Broker sync\"]" }
       ],
       "mask": ["[data-import-sync]"],
       "viewports": ["desktop", "w1024", "phone"]
@@ -1690,18 +1642,10 @@
       "path": "/en/transactions?add=import",
       "tags": ["check", "audit"],
       "steps": [
-        {
-          "click": "role=dialog >> role=button[name=\"Choose files\"] >> visible=true"
-        },
-        {
-          "waitFor": "role=listitem >> text=\"2 transactions found\""
-        },
-        {
-          "waitFor": "role=button[name=\"Import orders.csv into\"]"
-        },
-        {
-          "waitFor": "role=button[name=\"Review 2 drafts\"]"
-        }
+        { "click": "role=dialog >> role=button[name=\"Choose files\"] >> visible=true" },
+        { "waitFor": "role=listitem >> text=\"2 transactions found\"" },
+        { "waitFor": "role=button[name=\"Import orders.csv into\"]" },
+        { "waitFor": "role=button[name=\"Review 2 drafts\"]" }
       ],
       "mask": ["[data-import-sync]"],
       "viewports": ["desktop"]
@@ -1712,18 +1656,10 @@
       "path": "/en/transactions?add=import",
       "tags": ["check", "audit"],
       "steps": [
-        {
-          "click": "[aria-label=\"Files: PDF or CSV\"]"
-        },
-        {
-          "waitFor": "role=listitem >> text=\"2 transactions found\""
-        },
-        {
-          "waitFor": "role=button[name=\"Import orders.csv into\"]"
-        },
-        {
-          "waitFor": "role=button[name=\"Review 2 drafts\"]"
-        }
+        { "click": "[aria-label=\"Files: PDF or CSV\"]" },
+        { "waitFor": "role=listitem >> text=\"2 transactions found\"" },
+        { "waitFor": "role=button[name=\"Import orders.csv into\"]" },
+        { "waitFor": "role=button[name=\"Review 2 drafts\"]" }
       ],
       "mask": ["[data-import-sync]"],
       "viewports": ["phone"]
@@ -1733,18 +1669,10 @@
       "path": "/en/transactions?add=import",
       "tags": ["check", "audit"],
       "steps": [
-        {
-          "waitFor": "role=dialog >> role=heading[name=\"Broker sync\"]"
-        },
-        {
-          "waitFor": "[data-import-sync] >> role=link[name=\"Renew login\"]"
-        },
-        {
-          "waitFor": "[data-import-sync] >> role=button[name=\"Sync now\"]"
-        },
-        {
-          "hover": "[data-import-sync] >> role=heading[name=\"Broker sync\"]"
-        }
+        { "waitFor": "role=dialog >> role=heading[name=\"Broker sync\"]" },
+        { "waitFor": "[data-import-sync] >> role=link[name=\"Renew login\"]" },
+        { "waitFor": "[data-import-sync] >> role=button[name=\"Sync now\"]" },
+        { "hover": "[data-import-sync] >> role=heading[name=\"Broker sync\"]" }
       ],
       "viewports": ["desktop", "w1024"]
     },

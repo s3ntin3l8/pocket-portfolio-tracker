@@ -260,7 +260,7 @@ function DialogContent({
             ? cn(
                 // Phone: a full-height page. From `tab:`: a panel along the right edge.
                 "inset-0 h-full max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 shadow-none",
-                "tab:left-auto tab:w-[clamp(34rem,40vw,40rem)] tab:border-l tab:shadow-modal min-[1400px]:w-[min(50vw,54rem)]!",
+                "tab:left-auto tab:w-[clamp(34rem,40vw,40rem)] tab:border-l min-[1400px]:w-[min(50vw,54rem)]!",
                 DIALOG_SAFE_TOP.tab,
                 !structured && cn("p-6", SAFE_TOP_PADDED.tab, SAFE_EDGES_PADDED),
               )

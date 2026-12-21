@@ -486,9 +486,10 @@ shadow tokens for cards and hairlines are deliberately empty.
   inset, written as a literal in `holdings-map/details.tsx`.
 - **Sheet up** (`0 -12px 32px`, 0.22 light, 0.5 dark, `shadow-sheet-up`): a sheet rising from
   the bottom edge.
-- **Everything else is flat.** A surface over a scrim (a dialog, the full-height sheet) takes no
-  shadow: the scrim separates it. A floating surface without a scrim (tooltip, command palette,
-  a row being dragged, the phone selection bar) uses Floating. The switch thumb is separated by
+- **Everything else is flat.** A surface over a scrim (a dialog, the add-flow and report side
+  panels, the full-height sheet) takes no shadow: the scrim separates it. The command palette is
+  the exception: it keeps Floating over its scrim, as a search popover. A floating surface
+  without a scrim (tooltip, a row being dragged, the phone selection bar) uses Floating. The switch thumb is separated by
   its track and contrast, the sticky desktop selection bar by `material-chrome` and its border.
   `test/shadow-vocabulary.test.ts` fails on
   `shadow-sm|md|lg|xl|2xl` in `src`.
