@@ -7,6 +7,7 @@ const depot = (over: Partial<Portfolio> = {}) =>
 
 const base = {
   displayCurrency: "EUR",
+  cash: { EUR: "1200.00" },
   cashDisplay: { EUR: "1200.00" },
   cashTracked: true,
   fxMissingCurrencies: [] as string[],
@@ -51,10 +52,22 @@ describe("savingsCashOf", () => {
     expect(savingsCashOf(base as unknown as NetWorth, undefined)).toBeNull();
   });
 
-  it("carries the currencies left out for a missing rate", () => {
+  it("names only cash currencies left out for a missing rate", () => {
+    const out = savingsCashOf(
+      {
+        ...base,
+        cash: { EUR: "1200.00", USD: "5.00", JPY: "0" },
+        fxMissingCurrencies: ["USD", "JPY", "CHF"],
+      } as unknown as NetWorth,
+      [depot()],
+    );
+    expect(out?.fxMissingCurrencies).toEqual(["USD"]);
+  });
+
+  it("does not surface a missing holding currency as missing cash", () => {
     const out = savingsCashOf({ ...base, fxMissingCurrencies: ["USD"] } as unknown as NetWorth, [
       depot(),
     ]);
-    expect(out?.fxMissingCurrencies).toEqual(["USD"]);
+    expect(out?.fxMissingCurrencies).toEqual([]);
   });
 });

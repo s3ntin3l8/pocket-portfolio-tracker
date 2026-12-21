@@ -4,7 +4,7 @@ import type { CashDepotRow } from "@/components/savings/cash-on-hand-card";
 /** What `loadNetWorth` answers on success, narrowed to what the cash card reads. */
 type CashSource = Pick<
   NetWorth,
-  "displayCurrency" | "cashDisplay" | "cashTracked" | "byPortfolio" | "fxMissingCurrencies"
+  "displayCurrency" | "cash" | "cashDisplay" | "cashTracked" | "byPortfolio"
 >;
 
 export interface SavingsCash {
@@ -25,7 +25,11 @@ export function savingsCashOf(
   netWorth: CashSource,
   scopePortfolios: Portfolio[] | undefined,
 ): SavingsCash | null {
-  const fxMissingCurrencies = netWorth.fxMissingCurrencies ?? [];
+  // `netWorth.fxMissingCurrencies` also names holding, income and liability currencies; only a
+  // currency holding a positive native cash balance that `cashDisplay` lacks is cash left out.
+  const fxMissingCurrencies = Object.entries(netWorth.cash ?? {})
+    .filter(([currency, amount]) => Number(amount) > 0 && !(currency in netWorth.cashDisplay))
+    .map(([currency]) => currency);
   if (netWorth.byPortfolio) {
     return {
       displayCurrency: netWorth.displayCurrency,

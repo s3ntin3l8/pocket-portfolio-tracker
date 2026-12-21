@@ -85,7 +85,7 @@ export function SavingsReport({
   singleDepot: boolean;
   /** Active plans per month in the display currency (the projection's monthly seed). */
   scopeMonthly: string | null;
-  /** Cash per depot and currency (display currency), or null when `/networth` has no per-depot split. */
+  /** Cash per depot and currency (display currency), or null when neither a per-depot split nor a single depot is known. */
   cash: { displayCurrency: string; rows: CashDepotRow[]; fxMissingCurrencies?: string[] } | null;
   currentYear: number;
 }) {
