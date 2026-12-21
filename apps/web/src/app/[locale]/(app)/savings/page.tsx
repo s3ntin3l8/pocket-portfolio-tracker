@@ -4,6 +4,7 @@ import { DataState } from "@/components/data-state";
 import { ReportFrame } from "@/components/reports/frame/report-frame";
 import { SavingsReport } from "@/components/reports/savings/savings-report";
 import { retryAfterOf } from "@/lib/data-status";
+import { savingsCashOf } from "@/lib/savings-cash";
 import { loadContributions, loadNetWorth } from "@/lib/server-api";
 import { loadSavingsDepots } from "@/lib/server-api/savings";
 import { loadYearLedger } from "@/lib/server-api/years";
@@ -81,19 +82,8 @@ export default async function SavingsPage({ params }: { params: Promise<{ locale
       singleDepot={depots?.single ?? false}
       scopeMonthly={depots?.scopeMonthly ?? null}
       cash={
-        netWorthResult.status === "ok" && netWorthResult.data.byPortfolio
-          ? {
-              displayCurrency: netWorthResult.data.displayCurrency,
-              rows: netWorthResult.data.byPortfolio.flatMap((p) =>
-                Object.entries(p.cashDisplay).map(([currency, amount]) => ({
-                  depotId: p.portfolioId,
-                  name: p.name,
-                  currency,
-                  amount,
-                  cashCounted: p.cashCounted,
-                })),
-              ),
-            }
+        netWorthResult.status === "ok"
+          ? savingsCashOf(netWorthResult.data, depots?.scopePortfolios)
           : null
       }
       currentYear={currentYear}

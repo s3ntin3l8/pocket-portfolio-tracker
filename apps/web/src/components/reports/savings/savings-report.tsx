@@ -86,7 +86,7 @@ export function SavingsReport({
   /** Active plans per month in the display currency (the projection's monthly seed). */
   scopeMonthly: string | null;
   /** Cash per depot and currency (display currency), or null when `/networth` has no per-depot split. */
-  cash: { displayCurrency: string; rows: CashDepotRow[] } | null;
+  cash: { displayCurrency: string; rows: CashDepotRow[]; fxMissingCurrencies?: string[] } | null;
   currentYear: number;
 }) {
   const t = useTranslations("SavingsReport");
@@ -374,6 +374,7 @@ export function SavingsReport({
               <CashOnHandCard
                 rows={cash.rows.map((r) => ({ ...r, code: r.code ?? codes.get(r.depotId) }))}
                 displayCurrency={cash.displayCurrency}
+                fxMissingCurrencies={cash.fxMissingCurrencies}
                 locale={locale}
                 tone="side"
                 className="max-desk:order-4"

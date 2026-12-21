@@ -14,10 +14,19 @@ const row = (over: Partial<CashDepotRow>): CashDepotRow => ({
   ...over,
 });
 
-function renderCard(rows: CashDepotRow[], locale: "en" | "id" = "en") {
+function renderCard(
+  rows: CashDepotRow[],
+  locale: "en" | "id" = "en",
+  fxMissingCurrencies?: string[],
+) {
   return render(
     <NextIntlClientProvider locale={locale} messages={locale === "en" ? messages : idMessages}>
-      <CashOnHandCard rows={rows} displayCurrency="EUR" locale={locale} />
+      <CashOnHandCard
+        rows={rows}
+        displayCurrency="EUR"
+        locale={locale}
+        fxMissingCurrencies={fxMissingCurrencies}
+      />
     </NextIntlClientProvider>,
   );
 }
@@ -72,6 +81,12 @@ describe("CashOnHandCard", () => {
     ]);
     expect(screen.getAllByText(/earns/)).toHaveLength(1);
     expect(screen.getByText(/earns 2\.25% p\.a\./)).toBeInTheDocument();
+  });
+
+  it("names a cash currency left out for a missing rate, even with no row to show", () => {
+    renderCard([], "en", ["USD"]);
+    expect(screen.getByText("Cash on hand")).toBeInTheDocument();
+    expect(screen.getByText(/USD/)).toBeInTheDocument();
   });
 
   it("renders Indonesian copy", () => {
