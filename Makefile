@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help install install-hooks web-env pytr-venv vapid-keys services services-down dev dev-web dev-setup seed-demo seed-demo-login demo screenshots screenshots-landing screenshots-audit visual-check integrity dev-reset test test-coverage lint typecheck format build clean prod prod-build prod-down prod-logs prod-ps dev-clean-legacy-volumes
+.PHONY: help install install-hooks file-length file-length-update web-env pytr-venv vapid-keys services services-down dev dev-web dev-setup seed-demo seed-demo-login demo screenshots screenshots-landing screenshots-audit visual-check integrity dev-reset test test-coverage lint typecheck format build clean prod prod-build prod-down prod-logs prod-ps dev-clean-legacy-volumes
 
 # Both compose files now pin an explicit `name:` (docker-compose.yml -> pocket-dev,
 # docker-compose.prod.yml -> pocket-portfolio-tracker) so the dev and prod stacks never
@@ -37,6 +37,15 @@ install: ## Install dependencies
 install-hooks: ## Install pre-commit hooks (requires pre-commit installed)
 	pre-commit install
 	pre-commit install --hook-type pre-push
+
+# File-size ratchet (needs Go; CI and the pre-commit hook use the same release).
+FILELENGTH ?= GOTOOLCHAIN=auto go run github.com/s3ntin3l8/filelength/cmd/filelength@v0.3.0
+
+file-length: ## Fail if a file passes 1200 code lines or a baselined file grows
+	$(FILELENGTH)
+
+file-length-update: ## Lower or drop .filelength-baseline.json entries after a split (never raises one)
+	$(FILELENGTH) -update
 
 web-env: ## Link root .env into apps/web so Next.js (cwd=apps/web) can read it
 	ln -sf ../../.env apps/web/.env.local

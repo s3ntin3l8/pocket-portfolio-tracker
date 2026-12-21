@@ -34,6 +34,7 @@ This repo's domain invariants live in `.claude/skills/pocket/SKILL.md`: the cash
 
 ## Repo specifics
 
+- **File size:** no tracked `.ts`, `.tsx`, `.py` or `.sql` file (tests included) may exceed 1200 code lines (blank and comment-only lines excluded). The shared [`filelength`](https://github.com/s3ntin3l8/filelength) tool enforces it as a ratchet: files already over are recorded in `.filelength-baseline.json` at their current size and may only shrink, so **new code goes in a sibling file** and a baseline entry is never raised. After a split run `make file-length-update` to lower or drop the entry. The check runs as the `filelength` pre-commit hook, `make file-length` (needs Go) and the `File length` CI job, which also refuses an added or raised entry. Generated code, `.d.ts` files and `node_modules` are not measured.
 - **Full gate before pushing:** `npm run lint && npm run typecheck && npm run test:coverage && npm run format:check`.
   - `test:coverage` enforces the 70% coverage gate locally; plain `npm test` does not.
   - `npm run format` fixes a failing `format:check`.

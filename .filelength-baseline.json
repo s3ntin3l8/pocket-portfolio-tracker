@@ -1,0 +1,22 @@
+{
+  "limit": 1200,
+  "note": "The ratchet: each file already over the limit is recorded at its code-line count and may only shrink. Entries are lowered or removed with `filelength -update`, never raised. Code lines exclude blank and comment-only lines.",
+  "files": {
+    "apps/web/test/add-transaction-form.test.tsx": 1386,
+    "apps/web/test/server-api.test.ts": 1462,
+    "apps/web/test/tax-cards.test.tsx": 1215,
+    "apps/web/test/transactions-table.test.tsx": 1995,
+    "packages/ai-tools/test/tools.test.ts": 1351,
+    "packages/api-client/src/index.ts": 3118,
+    "packages/core/test/tax-id.test.ts": 1339,
+    "packages/core/test/tax.test.ts": 1353,
+    "packages/core/test/trade-log.test.ts": 1260,
+    "packages/market-data/test/index.test.ts": 3171,
+    "services/api/python/test_tr_export.py": 1238,
+    "services/api/src/db/seed-demo.ts": 2615,
+    "services/api/test/routes/api.test.ts": 3939,
+    "services/api/test/routes/imports.test.ts": 2766,
+    "services/api/test/routes/tax-id.test.ts": 2163,
+    "services/api/test/services/pytr-sync.test.ts": 1428
+  }
+}
