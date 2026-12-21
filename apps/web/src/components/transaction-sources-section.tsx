@@ -105,6 +105,7 @@ export function TransactionSourcesSection({
               {!readOnly && src.hasDocument && (
                 <InfoTip label={t("sourcesSection.download")}>
                   <Button
+                    type="button"
                     variant="outline"
                     size="icon"
                     aria-label={t("sourcesSection.download")}

@@ -56,7 +56,7 @@ export function CostsYearSelect({
             { scroll: false },
           )
         }
-        className="min-w-0 cursor-pointer appearance-none pr-9 text-body-sm font-semibold"
+        className="min-w-0 cursor-pointer appearance-none pr-9 font-semibold"
       >
         {options.map((y) => (
           <option key={y} value={String(y)}>

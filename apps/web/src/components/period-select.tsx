@@ -67,7 +67,7 @@ export function PeriodSelect({
       <Select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="min-w-0 cursor-pointer appearance-none pr-9 text-body-sm font-semibold"
+        className="min-w-0 cursor-pointer appearance-none pr-9 font-semibold"
       >
         {options.map((o) => (
           <option key={o} value={o}>

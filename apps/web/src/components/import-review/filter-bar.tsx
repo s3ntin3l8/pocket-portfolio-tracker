@@ -181,7 +181,7 @@ export function FilterBar(props: FilterBarProps) {
               onCheckedChange={props.onNeedsReviewChange}
               className={cn(
                 props.needsReviewOnly &&
-                  "[&_[data-slot=switch-track]]:bg-pill-foreground [&_[data-slot=switch-thumb]]:bg-pill",
+                  "[&_[data-slot=switch-track]]:bg-pill-foreground [&_[data-slot=switch-thumb]]:bg-pill forced-colors:[&_[data-slot=switch-track]]:bg-[Highlight] forced-colors:[&_[data-slot=switch-thumb]]:bg-[HighlightText]",
               )}
             />
             {t("needsReview")}
