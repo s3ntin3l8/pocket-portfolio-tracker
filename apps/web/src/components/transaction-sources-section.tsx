@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import { InfoTip } from "@/components/ui/tooltip";
 import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -103,19 +104,16 @@ export function TransactionSourcesSection({
               </div>
               {!readOnly && src.hasDocument && (
                 <InfoTip label={t("sourcesSection.download")}>
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
+                    size="icon"
                     aria-label={t("sourcesSection.download")}
                     disabled={downloading === src.id}
                     onClick={() => void downloadSource(src.id)}
-                    className="flex size-9 shrink-0 items-center justify-center rounded-sm border border-input bg-background text-foreground transition-colors hover:bg-secondary disabled:opacity-50"
+                    className="shrink-0"
                   >
-                    {downloading === src.id ? (
-                      <Spinner size="sm" />
-                    ) : (
-                      <Download className="size-[17px]" />
-                    )}
-                  </button>
+                    {downloading === src.id ? <Spinner size="sm" /> : <Download />}
+                  </Button>
                 </InfoTip>
               )}
             </div>

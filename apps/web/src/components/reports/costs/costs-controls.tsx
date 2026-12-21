@@ -5,6 +5,7 @@ import { ChevronDown } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import type { FeeKind, FeesReport, Transaction } from "@portfolio/api-client";
+import { Select } from "@/components/ui/select";
 import { ExportCsvButton } from "@/components/export-csv-button";
 import { buildPeriodHref } from "@/components/period-select";
 import { usePathname, useRouter } from "@/i18n/navigation";
@@ -41,7 +42,7 @@ export function CostsYearSelect({
   return (
     <label className="relative inline-flex min-w-0">
       <span className="sr-only">{t("yearLabel")}</span>
-      <select
+      <Select
         value={value == null ? ALL_YEARS : String(value)}
         onChange={(e) =>
           router.replace(
@@ -55,7 +56,7 @@ export function CostsYearSelect({
             { scroll: false },
           )
         }
-        className="h-hit w-full min-w-0 cursor-pointer appearance-none rounded-pill bg-card pl-4 pr-9 text-body-sm font-semibold text-foreground shadow-[inset_0_0_0_1px_var(--line-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="min-w-0 cursor-pointer appearance-none pr-9 text-body-sm font-semibold"
       >
         {options.map((y) => (
           <option key={y} value={String(y)}>
@@ -63,7 +64,7 @@ export function CostsYearSelect({
           </option>
         ))}
         <option value={ALL_YEARS}>{t("allYears")}</option>
-      </select>
+      </Select>
       <ChevronDown
         aria-hidden
         className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"

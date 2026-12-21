@@ -21,7 +21,6 @@ import { EmptyState } from "@/components/empty-state";
 import { useApiClient } from "@/lib/api";
 import { DEFAULT_HERO_RANGE, HERO_RANGES, RANGE_PARAM } from "@/lib/chart-range";
 import { replaceUrlParam } from "@/lib/url-state";
-import { cn } from "@/lib/utils";
 
 type ChartMode = "performance" | "value";
 
@@ -284,24 +283,9 @@ export function NetWorthHistoryChart({
     <div className="space-y-3" aria-busy={loading}>
       <div className="flex items-center justify-between gap-2">
         {/* Mode toggle */}
-        <ToggleGroup
-          value={effectiveMode}
-          onValueChange={setMode}
-          aria-label={t("modeLabel")}
-          className="overflow-hidden rounded-md border border-border text-xs"
-        >
+        <ToggleGroup value={effectiveMode} onValueChange={setMode} aria-label={t("modeLabel")}>
           {(["performance", "value"] as ChartMode[]).map((m) => (
-            <ToggleGroupItem
-              key={m}
-              value={m}
-              disabled={intraday && m === "performance"}
-              className={cn(
-                "px-3 py-1 font-medium",
-                effectiveMode === m
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-accent",
-              )}
-            >
+            <ToggleGroupItem key={m} value={m} disabled={intraday && m === "performance"}>
               {t(m === "performance" ? "modePerformance" : "modeValue")}
             </ToggleGroupItem>
           ))}
