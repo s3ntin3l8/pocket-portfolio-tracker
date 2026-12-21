@@ -2,44 +2,81 @@ import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
-import { CashOnHandCard } from "../src/components/savings/cash-on-hand-card";
+import idMessages from "../messages/id.json";
+import { CashOnHandCard, type CashDepotRow } from "../src/components/savings/cash-on-hand-card";
 
-function renderCard(cash: Record<string, string>) {
+const row = (over: Partial<CashDepotRow>): CashDepotRow => ({
+  depotId: "d1",
+  name: "Tagesgeld",
+  currency: "EUR",
+  amount: "1000",
+  cashCounted: false,
+  ...over,
+});
+
+function renderCard(rows: CashDepotRow[], locale: "en" | "id" = "en") {
   return render(
-    <NextIntlClientProvider locale="en" messages={messages}>
-      <CashOnHandCard cash={cash} locale="en" />
+    <NextIntlClientProvider locale={locale} messages={locale === "en" ? messages : idMessages}>
+      <CashOnHandCard rows={rows} displayCurrency="EUR" locale={locale} />
     </NextIntlClientProvider>,
   );
 }
 
 describe("CashOnHandCard", () => {
-  it("renders nothing when there's no positive idle cash", () => {
-    const { container } = renderCard({ IDR: "0", EUR: "-50" });
+  it("renders nothing when no depot has positive cash", () => {
+    const { container } = renderCard([row({ amount: "0" }), row({ depotId: "d2", amount: "-5" })]);
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("renders one row per currency with a positive balance", () => {
-    renderCard({ IDR: "1850000", EUR: "300" });
-    expect(screen.getByText("IDR")).toBeInTheDocument();
-    expect(screen.getByText("EUR")).toBeInTheDocument();
+  it("renders one row per depot with cash: code, name and currency", () => {
+    renderCard([
+      row({ depotId: "a", name: "DKB Tagesgeld", cashCounted: true }),
+      row({ depotId: "b", name: "Broker", currency: "USD", amount: "200" }),
+      row({ depotId: "c", name: "Empty", amount: "0" }),
+    ]);
+    expect(screen.getByText("DKB Tagesgeld")).toBeInTheDocument();
+    expect(screen.getByText("· EUR")).toBeInTheDocument();
+    expect(screen.getByText("Broker")).toBeInTheDocument();
+    expect(screen.getByText("· USD")).toBeInTheDocument();
+    expect(screen.queryByText(/Empty/)).not.toBeInTheDocument();
   });
 
-  it("excludes zero/negative-balance currencies from the row list", () => {
-    renderCard({ IDR: "1850000", USD: "0" });
-    expect(screen.queryByText("USD")).not.toBeInTheDocument();
+  it("keeps a single row for a one-depot scope", () => {
+    renderCard([row({})]);
+    expect(screen.getAllByText("Tagesgeld")).toHaveLength(1);
   });
 
-  it("computes a real idle-cash nudge estimate from the total (not a hardcoded figure)", () => {
-    renderCard({ IDR: "1000000" });
-    // 4% p.a. of Rp 1,000,000 = Rp 40,000/yr.
-    expect(screen.getByText(/4%/)).toBeInTheDocument();
-    expect(screen.getByText(/Rp\s*40,000|IDR\s*40,000/)).toBeInTheDocument();
+  it("never calls savings-depot cash idle: no nudge when all cash is inside the boundary", () => {
+    renderCard([row({ cashCounted: true })]);
+    expect(screen.queryByText(/sitting idle/)).not.toBeInTheDocument();
+    expect(screen.getByText("Counted in this depot's value")).toBeInTheDocument();
   });
 
-  it("joins multi-currency totals with a middle dot rather than summing raw numbers", () => {
-    renderCard({ IDR: "1000000", EUR: "100" });
-    // The header total should show both currencies, not a single mixed figure.
-    const totals = screen.getAllByText(/·/);
-    expect(totals.length).toBeGreaterThan(0);
+  it("nudge counts only cash outside the boundary and says so", () => {
+    renderCard([
+      row({ depotId: "a", cashCounted: true, amount: "5000" }),
+      row({ depotId: "b", name: "Broker", amount: "1000" }),
+    ]);
+    expect(
+      screen.getByText(/€1,000\.00 outside your savings depots is sitting idle/),
+    ).toBeInTheDocument();
+    // 4% assumption of the idle cash only: €40.
+    expect(screen.getByText(/€40\.00\/yr/)).toBeInTheDocument();
+    expect(screen.getByText("Outside the depot's value")).toBeInTheDocument();
+  });
+
+  it("shows 'earns X% p.a.' only where a rate is reported, never an estimate", () => {
+    renderCard([
+      row({ depotId: "a", name: "With rate", cashCounted: true, ratePct: "2.25" }),
+      row({ depotId: "b", name: "No rate", cashCounted: true }),
+    ]);
+    expect(screen.getAllByText(/earns/)).toHaveLength(1);
+    expect(screen.getByText(/earns 2\.25% p\.a\./)).toBeInTheDocument();
+  });
+
+  it("renders Indonesian copy", () => {
+    renderCard([row({ cashCounted: true })], "id");
+    expect(screen.getByText("Kas per depo")).toBeInTheDocument();
+    expect(screen.getByText("Dihitung dalam nilai depo ini")).toBeInTheDocument();
   });
 });

@@ -12,7 +12,7 @@ import {
   LazyContributionsChart as ContributionsChart,
   LazySavingsChart as SavingsChart,
 } from "@/components/charts/lazy";
-import { CashOnHandCard } from "@/components/savings/cash-on-hand-card";
+import { CashOnHandCard, type CashDepotRow } from "@/components/savings/cash-on-hand-card";
 import {
   ReportBreakdown,
   ReportBreakdowns,
@@ -85,8 +85,8 @@ export function SavingsReport({
   singleDepot: boolean;
   /** Active plans per month in the display currency (the projection's monthly seed). */
   scopeMonthly: string | null;
-  /** Cash balances by currency, or null when cash is not tracked in this scope. */
-  cash: Record<string, string> | null;
+  /** Cash per depot and currency (display currency), or null when `/networth` has no per-depot split. */
+  cash: { displayCurrency: string; rows: CashDepotRow[] } | null;
   currentYear: number;
 }) {
   const t = useTranslations("SavingsReport");
@@ -372,7 +372,8 @@ export function SavingsReport({
             />
             {cash && (
               <CashOnHandCard
-                cash={cash}
+                rows={cash.rows.map((r) => ({ ...r, code: r.code ?? codes.get(r.depotId) }))}
+                displayCurrency={cash.displayCurrency}
                 locale={locale}
                 tone="side"
                 className="max-desk:order-4"

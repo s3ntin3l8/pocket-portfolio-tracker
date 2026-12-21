@@ -177,7 +177,18 @@ function renderReport(overrides: Partial<Parameters<typeof SavingsReport>[0]> = 
         allDepots={[]}
         scopeMonthly="200"
         singleDepot={false}
-        cash={{ EUR: "250" }}
+        cash={{
+          displayCurrency: "EUR",
+          rows: [
+            {
+              depotId: "d1",
+              name: "Broker One",
+              currency: "EUR",
+              amount: "250",
+              cashCounted: false,
+            },
+          ],
+        }}
         currentYear={2026}
         {...overrides}
       />,
