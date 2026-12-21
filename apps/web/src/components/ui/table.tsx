@@ -80,7 +80,7 @@ function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
   return (
     <tfoot
       className={cn(
-        "border-t-2 border-line bg-card-2 text-body-sm font-bold [&_tr]:border-0 [&_tr]:hover:bg-transparent",
+        "border-t-2 border-line bg-card-2 text-body-sm font-medium [&_tr]:border-0 [&_tr]:hover:bg-transparent",
         className,
       )}
       {...props}
@@ -140,10 +140,10 @@ function TableCell({
 // Shared cell-typography convention (sourced from the Holdings table, the most fully-realized
 // instance). Not baked into TableCell itself since weight/role varies by column — compose with
 // `cn()` (e.g. `cn(TABLE_VALUE, "text-text-mute")` for a de-emphasized secondary number).
-export const TABLE_LABEL = "text-sm font-bold";
+export const TABLE_LABEL = "text-sm font-medium";
 export const TABLE_SUBLABEL = "text-xs font-medium text-text-2";
 export const TABLE_VALUE = `${TABLE_NUMERIC} whitespace-nowrap text-body-sm font-medium`;
-export const TABLE_VALUE_STRONG = `${TABLE_NUMERIC} whitespace-nowrap text-body-sm font-bold`;
+export const TABLE_VALUE_STRONG = `${TABLE_NUMERIC} whitespace-nowrap text-body-sm font-medium`;
 export const TABLE_SUBVALUE = "text-micro font-semibold";
 
 // Shared filter-chip pill spec, used by the toolbar filter rows above a table (Activity,

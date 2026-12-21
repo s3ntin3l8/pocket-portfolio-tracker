@@ -31,7 +31,7 @@ export function AnomalyBadge({ count, className }: { count: number; className?: 
   return (
     <span
       className={cn(
-        "flex h-4 min-w-4 items-center justify-center rounded-pill bg-foreground px-1 text-micro font-bold text-primary-foreground",
+        "flex h-4 min-w-4 items-center justify-center rounded-pill bg-foreground px-1 text-micro font-semibold text-primary-foreground",
         className,
       )}
     >

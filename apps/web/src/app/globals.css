@@ -298,11 +298,9 @@
   --font-mono: var(--font-jost), system-ui, sans-serif;
   --font-mono--font-feature-settings: "tnum" 1;
   /* Jost is loaded at 300/400/500/600 only (layout.tsx) and DESIGN.md's heaviest weight is 600.
-     `font-bold` (700) would make the browser synthesise a smeared faux bold, so the utility is
-     pinned to 600 here; the extrabold and black utilities are not used (test/font-weights.test.ts
-     fails any utility that asks for a weight Jost is not loaded at). Call sites still saying
-     `font-bold` move to semibold/medium in a follow-up. */
-  --font-weight-bold: 600;
+     A 700 weight would make the browser synthesise a smeared faux bold, so the bold utility is
+     not used: emphasis is font-medium (500), labels font-semibold (600). test/font-weights.test.ts
+     fails any utility that asks for a weight Jost is not loaded at. */
 
   /* Radius scale. Named steps from DESIGN.md: cell 2px (map cells), tile 0.4rem (map tiles,
      logos), strip 0.9rem, box 1.15rem (cards, dialogs), pill (every control). The older steps
@@ -341,7 +339,7 @@
      text-base (16) / text-lg (18) stay as-is; these fill the gaps. Floor is 11px — never
      use text-[Npx]. Line heights are whole pixels (a fractional
      box puts text on a half pixel, where raster rounding differs between renders; #1221).
-     Headings: page h1 = font-bold (PageHeader), section h2 =
+     Headings: page h1 = PageHeader, section h2 =
      text-base font-semibold, card title = font-semibold (CardTitle). */
   --text-micro: 0.6875rem; /* 11px: badges, axis ticks, eyebrow labels */
   --text-micro--line-height: 0.9375rem; /* 15px */

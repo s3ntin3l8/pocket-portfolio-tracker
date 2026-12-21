@@ -126,8 +126,8 @@ function GainExplainerText({ gain }: { gain: GainSummary }) {
             key={f.key}
             className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 border-t border-line pt-3 first:border-t-0 first:pt-0"
           >
-            <dt className="text-sm font-bold">{t(f.label)}</dt>
-            <dd className="tabular text-sm font-bold">
+            <dt className="text-sm font-medium">{t(f.label)}</dt>
+            <dd className="tabular text-sm font-medium">
               {formatNetWorth(gain[f.key], gain.displayCurrency, locale)}
             </dd>
             <dd className="col-span-2 mt-0.5 text-xs text-text-2">{t(f.def)}</dd>
