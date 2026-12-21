@@ -305,7 +305,7 @@ export function TransactionDetailSheet({
                 })()}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-body-sm font-bold text-foreground">
+                <p className="truncate text-body-sm font-medium text-foreground">
                   {t.has(`sources.${tx.source}`) ? t(`sources.${tx.source}`) : t("sourcesOther")}
                 </p>
                 <p className="mt-0.5 text-xs font-medium text-text-2">
@@ -469,7 +469,9 @@ export function TransactionDetailSheet({
               <BadgeIcon className="size-[22px]" strokeWidth={2.2} />
             </span>
             <div className="min-w-0 flex-1">
-              <DialogTitle className="truncate text-lg font-bold leading-none">{title}</DialogTitle>
+              <DialogTitle className="truncate text-lg font-semibold leading-none">
+                {title}
+              </DialogTitle>
               <p className="truncate text-xs font-medium text-text-2">{subtitle}</p>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">

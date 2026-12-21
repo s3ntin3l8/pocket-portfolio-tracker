@@ -407,7 +407,7 @@ export function RecordCorporateActionForm({
             <Button
               type="submit"
               disabled={busy}
-              className="h-auto w-full py-[15px] text-body font-bold"
+              className="h-auto w-full py-[15px] text-body font-semibold"
             >
               {busy && <Spinner size="sm" />}
               {submitLabel}
@@ -453,7 +453,7 @@ export function RecordCorporateActionForm({
                 type="submit"
                 form={formId}
                 disabled={busy}
-                className="h-auto px-[26px] py-[13px] text-body-sm font-bold"
+                className="h-auto px-[26px] py-[13px] text-body-sm font-semibold"
               >
                 {busy && <Spinner size="sm" />}
                 {submitLabel}
@@ -466,7 +466,7 @@ export function RecordCorporateActionForm({
                   type="submit"
                   form={formId}
                   disabled={busy}
-                  className="h-auto w-full py-[15px] text-body font-bold"
+                  className="h-auto w-full py-[15px] text-body font-semibold"
                 >
                   {busy && <Spinner size="sm" />}
                   {submitLabel}

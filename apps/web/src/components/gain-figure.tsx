@@ -45,10 +45,10 @@ export function GainFigure({
   if (layout === "inline") {
     return (
       <p className={cn("tabular", className)}>
-        {pct != null && <span className={cn("font-bold", colour, pctClassName)}>{pct}</span>}
+        {pct != null && <span className={cn("font-medium", colour, pctClassName)}>{pct}</span>}
         {pct != null && amount != null && " "}
         {amount != null && (
-          <span className={cn("font-bold", colour, amountClassName)}>{amount}</span>
+          <span className={cn("font-medium", colour, amountClassName)}>{amount}</span>
         )}{" "}
         <span className="font-medium text-text-2">{label}</span>
       </p>
@@ -59,10 +59,10 @@ export function GainFigure({
     <div className={className}>
       <div className="flex flex-wrap items-baseline gap-x-2">
         {amount != null && (
-          <p className={cn("tabular text-lg font-bold", colour, amountClassName)}>{amount}</p>
+          <p className={cn("tabular text-lg font-medium", colour, amountClassName)}>{amount}</p>
         )}
         {pct != null && (
-          <p className={cn("tabular text-body-sm font-bold", colour, pctClassName)}>{pct}</p>
+          <p className={cn("tabular text-body-sm font-medium", colour, pctClassName)}>{pct}</p>
         )}
       </div>
       <BasisLabel>{label}</BasisLabel>

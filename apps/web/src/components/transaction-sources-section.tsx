@@ -68,7 +68,7 @@ export function TransactionSourcesSection({
 
   return (
     <div>
-      <p className="mb-2 ml-0.5 text-xs font-bold uppercase tracking-label text-text-2">
+      <p className="mb-2 ml-0.5 text-xs font-semibold uppercase tracking-label text-text-2">
         {t("sourcesSection.title")}
       </p>
       <div className="divide-y divide-line overflow-hidden rounded-xl border border-border bg-card">
@@ -90,7 +90,7 @@ export function TransactionSourcesSection({
                 <Icon className="size-5" strokeWidth={1.9} />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-body-sm font-bold text-foreground">{label}</p>
+                <p className="text-body-sm font-medium text-foreground">{label}</p>
                 <p className="truncate text-xs font-medium text-text-2">
                   {t("sourcesSection.importedAt", { date: df.format(new Date(src.createdAt)) })}
                   {src.filename ? ` · ${src.filename}` : ""}

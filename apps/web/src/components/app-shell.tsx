@@ -130,7 +130,7 @@ export function AppShell({
                 {/* Skip link: first focusable element; jumps past the top bar to <main>. */}
                 <a
                   href="#main"
-                  className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-card focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-foreground focus:shadow-card focus:outline-none focus:ring-2 focus:ring-ring"
+                  className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-lg focus:bg-card focus:px-4 focus:py-2.5 focus:text-sm focus:font-semibold focus:text-foreground focus:shadow-card focus:outline-none focus:ring-2 focus:ring-ring"
                 >
                   {tA("skipToContent")}
                 </a>

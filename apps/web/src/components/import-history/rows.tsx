@@ -221,7 +221,7 @@ export function DesktopRow({
           >
             <Icon className="size-3.5" strokeWidth={2} />
           </span>
-          <span className="min-w-0 truncate text-body-sm font-bold" title={label}>
+          <span className="min-w-0 truncate text-body-sm font-medium" title={label}>
             {label}
           </span>
         </span>
@@ -314,7 +314,7 @@ export function MobileRow({
         <Icon className="size-5" strokeWidth={1.9} />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-body-sm font-bold" title={label}>
+        <p className="truncate text-body-sm font-medium" title={label}>
           {label}
         </p>
         <div className="flex min-w-0 items-center gap-1.5 text-micro font-medium text-text-2">

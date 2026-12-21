@@ -139,7 +139,7 @@ export function HeroGlanceCard({
             exit="vt-tick-out"
             default="none"
           >
-            <p className="tabular mt-1 text-hero font-bold leading-tight text-foreground">
+            <p className="tabular mt-1 text-hero font-light leading-tight text-foreground">
               {formatNetWorth(netWorth, currency, locale)}
             </p>
           </ViewTransition>

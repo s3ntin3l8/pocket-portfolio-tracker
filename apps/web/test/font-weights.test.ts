@@ -55,11 +55,18 @@ describe("font weights", () => {
     expect(loaded).toEqual([300, 400, 500, 600]);
   });
 
-  it("compiles font-bold to 600, the heaviest loaded weight", async () => {
+  it("compiles semibold to 600, the heaviest loaded weight, with no override of bold", async () => {
     const weights = await compiledWeights();
-    expect(weights.bold).toBe(600);
     expect(weights.semibold).toBe(600);
+    expect(css).not.toMatch(/--font-weight-bold/);
   }, 30_000);
+
+  it("does not use font-bold anywhere", () => {
+    const users = sources
+      .filter(([, code]) => /(?<![\w-])font-bold(?![\w-])/.test(code))
+      .map(([file]) => file);
+    expect(users).toEqual([]);
+  });
 
   it("never asks for a weight Jost is not loaded at", async () => {
     const weights = await compiledWeights();
