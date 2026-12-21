@@ -47,7 +47,7 @@ export function SortableAdminRow({
     <Tag
       ref={setNodeRef}
       style={style}
-      className={cn(className, isDragging && "relative z-10 bg-card opacity-90 shadow-lg")}
+      className={cn(className, isDragging && "relative z-10 bg-card opacity-90 shadow-modal")}
     >
       {children({ handleProps: { attrs: attributes, listeners }, isDragging })}
     </Tag>

@@ -242,7 +242,7 @@ function SheetContent({
           side === "bottom" &&
             "bottom-0 left-0 right-0 mx-auto max-h-[90dvh] w-full max-w-[520px] rounded-t-xl shadow-sheet-up",
           side === "full" &&
-            "bottom-0 left-0 right-0 mx-auto h-[100dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-none bg-card shadow-xl",
+            "bottom-0 left-0 right-0 mx-auto h-[100dvh] w-full max-w-none overflow-y-auto overscroll-contain rounded-none bg-card",
           className,
         )}
         {...props}

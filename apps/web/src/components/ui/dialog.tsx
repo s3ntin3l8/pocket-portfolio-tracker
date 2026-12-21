@@ -245,7 +245,7 @@ function DialogContent({
       />
       <DialogPrimitive.Content
         className={cn(
-          "fixed z-50 border-border bg-card text-card-foreground shadow-lg",
+          "fixed z-50 border-border bg-card text-card-foreground",
           panel
             ? "data-[state=open]:max-tab:animate-page-in data-[state=closed]:max-tab:animate-page-out data-[state=open]:tab:animate-drawer-in data-[state=closed]:tab:animate-drawer-out"
             : sheet
@@ -274,7 +274,7 @@ function DialogContent({
                 ? cn(
                     // Mobile: a full-height page. Desktop: a panel along the right edge.
                     "inset-0 h-full max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 shadow-none",
-                    "md:left-auto md:w-[min(34rem,100%)] md:border-l md:shadow-lg",
+                    "md:left-auto md:w-[min(34rem,100%)] md:border-l",
                     DIALOG_SAFE_TOP.md,
                     !structured && cn("p-6", SAFE_TOP_PADDED.md, SAFE_EDGES_PADDED),
                   )
@@ -283,7 +283,7 @@ function DialogContent({
                       // Mobile: full screen, no card chrome — a page, not a modal.
                       "inset-0 h-full max-h-none w-full max-w-none translate-x-0 translate-y-0 rounded-none border-0 shadow-none",
                       // Desktop: centered card at the size tier's width.
-                      "md:inset-auto md:left-1/2 md:top-1/2 md:h-auto md:w-[calc(100%-2rem)] md:max-h-[88vh] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:border md:shadow-lg",
+                      "md:inset-auto md:left-1/2 md:top-1/2 md:h-auto md:w-[calc(100%-2rem)] md:max-h-[88vh] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-xl md:border",
                       DIALOG_SAFE_TOP.md,
                       !structured && cn("p-6", SAFE_TOP_PADDED.md, SAFE_EDGES_PADDED),
                       SIZE_CLASS[size],
