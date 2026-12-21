@@ -830,11 +830,9 @@
   --brand-ground: #0b0b0c; /* the always-dark panel: the dark ground */
   --brand-raised: #202023; /* a card on it: the dark raised surface (white text 15:1) */
   --onb-panel: #ffffff; /* form-side surface (dark: the dark surface) */
-  --shadow-onb-menu: 0 12px 32px rgba(0, 0, 0, 0.14);
 }
 .dark {
   --onb-panel: #151517;
-  --shadow-onb-menu: 0 12px 32px rgba(0, 0, 0, 0.5);
 }
 
 @theme inline {
@@ -843,7 +841,6 @@
   --color-brand-raised: var(--brand-raised);
   --color-onb-panel: var(--onb-panel);
 
-  --shadow-onb-menu: var(--shadow-onb-menu);
   /* Flat: the old green glows under CTAs, the brand card and the done badge are gone. */
   --shadow-cta: 0 0 #0000;
   --shadow-cta-lg: 0 0 #0000;

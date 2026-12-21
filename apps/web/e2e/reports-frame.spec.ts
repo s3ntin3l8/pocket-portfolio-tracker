@@ -31,30 +31,44 @@ test("phones: no pill row, a back link to the hub and the eyebrow", async ({ pag
 
 test("details overlay: Back closes it, × leaves a clean URL", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/en/dev/reports-kit");
-  await page.getByRole("link", { name: /Bond fund/ }).click();
-  await expect(page).toHaveURL(/[?&]row=b/);
-  await expect(page.getByRole("dialog", { name: "Bond fund" })).toBeVisible();
+  await page.goto("/en/trades");
+  await expect(page.getByRole("region", { name: "Realized P&L at a glance" })).toBeVisible();
+  const open = page.getByRole("link", { name: "Show trade detail" }).filter({ visible: true });
+  // A click before hydration is a no-op, so retry the click until the overlay's URL shows.
+  await expect(async () => {
+    await open.first().click();
+    await expect(page).toHaveURL(/[?&]trade=/, { timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  await expect(page.getByRole("dialog")).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("dialog")).toBeHidden();
-  await expect(page).not.toHaveURL(/row=/);
-  await expect(page).toHaveURL(/\/en\/dev\/reports-kit/);
+  await expect(page).not.toHaveURL(/trade=/);
+  await expect(page).toHaveURL(/\/en\/trades/);
 
-  await page.getByRole("link", { name: /Bond fund/ }).click();
-  await expect(page.getByRole("dialog", { name: "Bond fund" })).toBeVisible();
+  await open.first().click();
+  await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("button", { name: "Close details" }).click();
   await expect(page.getByRole("dialog")).toBeHidden();
-  await expect(page).not.toHaveURL(/row=/);
+  await expect(page).not.toHaveURL(/trade=/);
   await page.reload();
   await expect(page.getByRole("dialog")).toBeHidden();
 });
 
 test("details overlay: a deep link opens it and Escape closes it in place", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/en/dev/reports-kit?row=a");
-  await expect(page.getByRole("dialog", { name: "World equity ETF" })).toBeVisible();
+  await page.goto("/en/trades");
+  await expect(page.getByRole("region", { name: "Realized P&L at a glance" })).toBeVisible();
+  const open = page.getByRole("link", { name: "Show trade detail" }).filter({ visible: true });
+  await expect(async () => {
+    await open.first().click();
+    await expect(page).toHaveURL(/[?&]trade=/, { timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  const deepLink = page.url();
+  await page.goto("/en/trades");
+  await page.goto(deepLink);
+  await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
-  await expect(page).not.toHaveURL(/row=/);
-  await expect(page).toHaveURL(/\/en\/dev\/reports-kit/);
+  await expect(page).not.toHaveURL(/trade=/);
+  await expect(page).toHaveURL(/\/en\/trades/);
 });

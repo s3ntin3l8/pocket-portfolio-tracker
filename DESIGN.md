@@ -487,6 +487,13 @@ shadow tokens for cards and hairlines are deliberately empty.
   inset, written as a literal in `holdings-map/details.tsx`.
 - **Sheet up** (`0 -12px 32px`, 0.22 light, 0.5 dark, `shadow-sheet-up`): a sheet rising from
   the bottom edge.
+- **Everything else is flat.** A surface over a scrim (a dialog, the add-flow and report side
+  panels, the full-height sheet) takes no shadow: the scrim separates it. The command palette is
+  the exception: it keeps Floating over its scrim, as a search popover. A floating surface
+  without a scrim (tooltip, a row being dragged, the phone selection bar) uses Floating. The switch thumb is separated by
+  its track and contrast, the sticky desktop selection bar by `material-chrome` and its border.
+  `test/shadow-vocabulary.test.ts` fails on
+  `shadow-sm|md|lg|xl|2xl` in `src`.
 
 ### Materials
 
@@ -779,12 +786,7 @@ size follows the system setting. `test/pinch-zoom.test.ts` guards the scope.
 Places where the shipped code does not yet follow this file. Each is a bug in the code, not an
 exception to the rule; remove the entry when it is fixed.
 
-- **Floating shadow:** `Dialog`, the phone selection bar and the switch thumb use Tailwind's
-  `shadow-lg`, the full-height sheet `shadow-xl` and the tooltip `shadow-md`, instead of the
-  vocabulary above. (The bottom sheet's `shadow-sheet-up` is correct.)
 - **Two grid triggers:** the frame grid switches at the 1200px viewport, the bento at a 72rem
   content width, so with the assistant docked they collapse at different window widths.
 - **Two ink step scales:** Holdings share bars (100/75/55/40/28/18%) and report kinds
   (`NEUTRAL_STEPS`, 100/62/40/24/12%).
-- **Leftovers:** the development kits (`/dev/settings-kit`, `/dev/reports-kit`) and their
-  scenes are still in place.

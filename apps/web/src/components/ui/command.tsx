@@ -42,7 +42,7 @@ function CommandDialog({
         <DialogPrimitive.Content
           aria-describedby={undefined}
           onCloseAutoFocus={restoreFocus}
-          className="fixed left-1/2 top-[20%] z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-card shadow-xl"
+          className="fixed left-1/2 top-[20%] z-50 w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 overflow-hidden rounded-xl border border-border bg-card shadow-modal"
         >
           <DialogPrimitive.Title className="sr-only">{tA("search")}</DialogPrimitive.Title>
           {children}

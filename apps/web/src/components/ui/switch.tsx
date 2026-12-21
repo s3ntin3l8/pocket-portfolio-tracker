@@ -28,7 +28,7 @@ function Switch({ className, ...props }: React.ComponentProps<typeof SwitchPrimi
       />
       <SwitchPrimitive.Thumb
         data-slot="switch-thumb"
-        className="pointer-events-none relative block h-4 w-4 rounded-full bg-background shadow-lg ring-0 transition-transform data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0 forced-colors:bg-[CanvasText] forced-colors:data-[state=checked]:bg-[HighlightText]"
+        className="pointer-events-none relative block h-4 w-4 rounded-full bg-background ring-0 transition-transform data-[state=checked]:translate-x-4 data-[state=unchecked]:translate-x-0 forced-colors:bg-[CanvasText] forced-colors:data-[state=checked]:bg-[HighlightText]"
       />
     </SwitchPrimitive.Root>
   );

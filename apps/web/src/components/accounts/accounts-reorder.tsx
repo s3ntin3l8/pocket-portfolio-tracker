@@ -254,7 +254,7 @@ export function ReorderRow({
         transform: CSS.Translate.toString(transform),
         transition: reduced ? undefined : transition,
       }}
-      className={cn(className, isDragging && "relative z-10 rounded-tile bg-card shadow-lg")}
+      className={cn(className, isDragging && "relative z-10 rounded-tile bg-card shadow-modal")}
     >
       {children({ attributes, listeners })}
     </Tag>
