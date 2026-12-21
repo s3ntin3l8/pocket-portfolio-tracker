@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
-import { instruments } from "@portfolio/db";
+import { instruments, fxRates } from "@portfolio/db";
 import { FixtureProvider, MarketDataService } from "@portfolio/market-data";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
@@ -644,6 +644,18 @@ describe("contribution analytics", () => {
     expect(selfRes.totalContributed).toBe("500");
     expect(selfRes.birthYear).toBeNull();
     expect(selfRes.portfolioType).toBe("standard");
+    expect(selfRes.byPortfolio).toEqual([
+      { portfolioId: selfPf, netContributed: "500", fxMissingCurrencies: [] },
+    ]);
+
+    // childRes carries only the child holder's depots in byPortfolio.
+    expect(childRes.byPortfolio).toHaveLength(2);
+    expect(childRes.byPortfolio).toEqual(
+      expect.arrayContaining([
+        { portfolioId: childPf1, netContributed: "1000", fxMissingCurrencies: [] },
+        { portfolioId: childPf2, netContributed: "2000", fxMissingCurrencies: [] },
+      ]),
+    );
 
     // Unknown / other-user holder → 404.
     const bad = await app.inject({
@@ -652,6 +664,91 @@ describe("contribution analytics", () => {
       headers: auth(t),
     });
     expect(bad.statusCode).toBe(404);
+  });
+
+  it("returns byPortfolio on /networth/contributions for a mixed boundary + missing-FX scope", async () => {
+    const t = await token("byportfolio");
+    await app.inject({ method: "GET", url: "/me", headers: auth(t) });
+    await app.inject({
+      method: "PATCH",
+      url: "/me",
+      headers: auth(t),
+      payload: { displayCurrency: "EUR" },
+    });
+
+    const today = new Date().toISOString().slice(0, 10);
+    await app.db
+      .insert(fxRates)
+      .values({ base: "USD", quote: "EUR", date: today, rate: "0.9" })
+      .onConflictDoNothing();
+
+    // Cash-outside depot: buys in EUR (1000) + deposit (ignored outside boundary).
+    const outsidePf = await createPortfolio(t, "Outside Depot", false);
+    const [inst] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "BPTST",
+        market: "XETRA",
+        assetClass: "equity",
+        currency: "EUR",
+        name: "ByPortfolio Test ETF",
+      })
+      .returning();
+    await postTx(t, outsidePf, {
+      type: "deposit",
+      price: "5000",
+      currency: "EUR",
+      executedAt: "2026-01-01T00:00:00.000Z",
+    });
+    await postTx(t, outsidePf, {
+      type: "buy",
+      instrumentId: inst.id,
+      quantity: "10",
+      price: "100",
+      currency: "EUR",
+      executedAt: "2026-01-05T00:00:00.000Z",
+    });
+
+    // Cash-inside depot: deposit in USD (1000 * 0.9 = 900 EUR).
+    const insidePf = await createPortfolio(t, "Inside Depot", true);
+    await postTx(t, insidePf, {
+      type: "deposit",
+      price: "1000",
+      currency: "USD",
+      executedAt: "2026-01-10T00:00:00.000Z",
+    });
+
+    // Missing-FX depot: deposit in ZZZ (no FX rate into EUR → excluded, never 1:1).
+    const missingFxPf = await createPortfolio(t, "Missing FX Depot", true);
+    await postTx(t, missingFxPf, {
+      type: "deposit",
+      price: "9999",
+      currency: "ZZZ",
+      executedAt: "2026-01-15T00:00:00.000Z",
+    });
+
+    const res = await app.inject({
+      method: "GET",
+      url: "/networth/contributions",
+      headers: auth(t),
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.displayCurrency).toBe("EUR");
+    expect(body.netContributed).toBe("1900");
+    expect(body.byPortfolio).toHaveLength(3);
+    expect(body.byPortfolio).toEqual(
+      expect.arrayContaining([
+        { portfolioId: outsidePf, netContributed: "1000", fxMissingCurrencies: [] },
+        { portfolioId: insidePf, netContributed: "900", fxMissingCurrencies: [] },
+        { portfolioId: missingFxPf, netContributed: "0", fxMissingCurrencies: ["ZZZ"] },
+      ]),
+    );
+    const sum = body.byPortfolio.reduce(
+      (acc: number, row: { netContributed: string }) => acc + Number(row.netContributed),
+      0,
+    );
+    expect(sum).toBe(Number(body.netContributed));
   });
 });
 

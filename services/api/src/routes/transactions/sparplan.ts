@@ -10,6 +10,7 @@ import {
 import { getFxRates, makeFxRateFn } from "../../services/fx.js";
 import {
   type SparplanStats,
+  type PortfolioSummary,
   mergeSparplanStats,
   detectSparplans,
   rebalancingDrift,
@@ -45,6 +46,65 @@ import {
 import { mapPool } from "../../lib/promise-pool.js";
 import { withDerivationCache } from "../../lib/derivation-cache.js";
 import { Decimal } from "decimal.js";
+
+function computeTargetDrift(
+  summary: PortfolioSummary,
+  targetRows: { targetKey: string; targetPct: string }[],
+  activeMonthlyTotalDisplay: string,
+): {
+  drift: DriftRow[];
+  contributionSplit: ReturnType<typeof contributionSplit>;
+  targetedTotal: Decimal;
+} | null {
+  if (targetRows.length === 0) return null;
+
+  // Build a market-value map from summary holdings keyed by instrumentId.
+  const valueByInstrument = new Map<string, string>();
+  for (const h of summary.holdings) {
+    if (h.marketValueDisplay !== null) {
+      valueByInstrument.set(h.instrumentId, h.marketValueDisplay);
+    } else if (h.costBasisDisplay !== null) {
+      // Unpriced: weighted at cost. An `fxMissing` holding has neither figure in the display
+      // currency, so it carries no weight (its native cost must not stand in for one).
+      valueByInstrument.set(h.instrumentId, h.costBasisDisplay);
+    }
+  }
+
+  const targets = targetRows.map((r) => ({
+    key: r.targetKey,
+    targetPct: Number(r.targetPct),
+  }));
+
+  // Compute total value across only the targeted instruments to normalise pct
+  // correctly: targets sum to 100 over the targeted sleeves, so actual pct must too.
+  // Decimal here so chained additions (e.g. a 3-sleeve target) never accumulate
+  // float drift before `rebalancingDrift` consumes the result — #B12.
+  const targetedIds = new Set(targets.map((t) => t.key));
+  const targetedTotal = [...targetedIds].reduce((acc, key) => {
+    return acc.plus(new Decimal(valueByInstrument.get(key) ?? "0"));
+  }, new Decimal(0));
+
+  // Build AllocationSlice-compatible objects with pct normalised over targeted total.
+  // pct itself is a float ratio, but its inputs (value / targetedTotal) are Decimal.
+  const slices = targets.map((t) => {
+    const value = valueByInstrument.get(t.key) ?? "0";
+    const valueDec = new Decimal(value);
+    const pct = targetedTotal.gt(0) ? valueDec.div(targetedTotal).mul(100).toNumber() : 0;
+    return { key: t.key, value, pct };
+  });
+
+  const drift: DriftRow[] = rebalancingDrift(slices, targets);
+
+  // Contribution split: allocate `activeMonthlyTotalDisplay` across sleeves.
+  const sleeves = targets.map((t) => ({
+    key: t.key,
+    value: valueByInstrument.get(t.key) ?? "0",
+    targetPct: t.targetPct,
+  }));
+  const split = contributionSplit(sleeves, activeMonthlyTotalDisplay);
+
+  return { drift, contributionSplit: split, targetedTotal };
+}
 
 export function registerSparplanRoutes(app: FastifyInstance) {
   // Sparplan detection for a single portfolio (in its base currency).
@@ -89,55 +149,12 @@ export function registerSparplanRoutes(app: FastifyInstance) {
           ),
         );
 
-      if (targetRows.length === 0) {
+      const targetDrift = computeTargetDrift(summary, targetRows, stats.activeMonthlyTotalDisplay);
+      if (!targetDrift) {
         request.timingMeta = { portfolioId, hasTargets: false };
         return stats;
       }
-
-      // Build a market-value map from summary holdings keyed by instrumentId.
-      const valueByInstrument = new Map<string, string>();
-      for (const h of summary.holdings) {
-        if (h.marketValueDisplay !== null) {
-          valueByInstrument.set(h.instrumentId, h.marketValueDisplay);
-        } else if (h.costBasisDisplay !== null) {
-          // Unpriced: weighted at cost. An `fxMissing` holding has neither figure in the display
-          // currency, so it carries no weight (its native cost must not stand in for one).
-          valueByInstrument.set(h.instrumentId, h.costBasisDisplay);
-        }
-      }
-
-      const targets = targetRows.map((r) => ({
-        key: r.targetKey,
-        targetPct: Number(r.targetPct),
-      }));
-
-      // Compute total value across only the targeted instruments to normalise pct
-      // correctly: targets sum to 100 over the targeted sleeves, so actual pct must too.
-      // Decimal here so chained additions (e.g. a 3-sleeve target) never accumulate
-      // float drift before `rebalancingDrift` consumes the result — #B12.
-      const targetedIds = new Set(targets.map((t) => t.key));
-      const targetedTotal = [...targetedIds].reduce((acc, key) => {
-        return acc.plus(new Decimal(valueByInstrument.get(key) ?? "0"));
-      }, new Decimal(0));
-
-      // Build AllocationSlice-compatible objects with pct normalised over targeted total.
-      // pct itself is a float ratio, but its inputs (value / targetedTotal) are Decimal.
-      const slices = targets.map((t) => {
-        const value = valueByInstrument.get(t.key) ?? "0";
-        const valueDec = new Decimal(value);
-        const pct = targetedTotal.gt(0) ? valueDec.div(targetedTotal).mul(100).toNumber() : 0;
-        return { key: t.key, value, pct };
-      });
-
-      const drift: DriftRow[] = rebalancingDrift(slices, targets);
-
-      // Contribution split: allocate `activeMonthlyTotalDisplay` across sleeves.
-      const sleeves = targets.map((t) => ({
-        key: t.key,
-        value: valueByInstrument.get(t.key) ?? "0",
-        targetPct: t.targetPct,
-      }));
-      const split = contributionSplit(sleeves, stats.activeMonthlyTotalDisplay);
+      const { drift, contributionSplit: split, targetedTotal } = targetDrift;
 
       // Phase D: tax-aware trade recommendations when ?includeSales=true.
       if (!includeSales) {
@@ -351,7 +368,7 @@ export function registerSparplanRoutes(app: FastifyInstance) {
       const costBasisMode = await resolveCostBasisMode(app, id);
       const result = await withDerivationCache(
         networthSparplanCache,
-        cacheKey(id, display, holderId ?? ""),
+        cacheKey(id, display, holderId ?? "", costBasisMode ?? ""),
         async () => {
           // Detect per portfolio in the display currency, then merge (not concatenate).
           // Independent per portfolio — bounded-concurrency instead of a serial `for` await
@@ -360,7 +377,7 @@ export function registerSparplanRoutes(app: FastifyInstance) {
             pfs,
             PORTFOLIO_VALUATION_CONCURRENCY,
             async (p) => {
-              const { coreTxns } = await loadValuation(
+              const { coreTxns, summary } = await loadValuation(
                 app,
                 p.id,
                 display,
@@ -370,12 +387,35 @@ export function registerSparplanRoutes(app: FastifyInstance) {
               const ccys = [...new Set(coreTxns.map((t) => t.currency))];
               const rates = await getFxRates(app.db, ccys, display);
               const fx = makeFxRateFn(rates, display);
-              // Exclude rows with no FX rate (audit B2) — reported as fxMissingCurrencies.
-              const { convertible } = partitionConvertible(coreTxns, display, fx);
-              return detectSparplans({ txns: convertible, displayCurrency: display, fx });
+              // Same fxMissing instruments out as the summary the drift is computed against (B2).
+              const { convertible } = partitionConvertible(
+                excludeFxMissingInstruments(coreTxns, summary),
+                display,
+                fx,
+              );
+              const stats = detectSparplans({ txns: convertible, displayCurrency: display, fx });
+              const targetRows = await app.db
+                .select({
+                  targetKey: allocationTargets.targetKey,
+                  targetPct: allocationTargets.targetPct,
+                })
+                .from(allocationTargets)
+                .where(
+                  and(
+                    eq(allocationTargets.userId, id),
+                    eq(allocationTargets.portfolioId, p.id),
+                    eq(allocationTargets.dimension, "instrument"),
+                  ),
+                );
+              const targetDrift = computeTargetDrift(
+                summary,
+                targetRows,
+                stats.activeMonthlyTotalDisplay,
+              );
+              return { portfolioId: p.id, stats, targetDrift };
             },
           );
-          const perPortfolio: SparplanStats[] = portfolioResults;
+          const perPortfolio: SparplanStats[] = portfolioResults.map((r) => r.stats);
           const allInstrumentIds = new Set<string>();
           for (const stats of perPortfolio) {
             for (const plan of stats.plans) allInstrumentIds.add(plan.instrumentId);
@@ -383,14 +423,24 @@ export function registerSparplanRoutes(app: FastifyInstance) {
 
           const merged = mergeSparplanStats(perPortfolio, display);
           const meta = await instrumentMeta(app, [...allInstrumentIds]);
-          // TODO Phase B: networth instrument drift — complex (multiple portfolios, base currencies).
-          // Drift + contributionSplit are only wired on the portfolio-scoped endpoint for MVP.
-          return {
-            ...merged,
-            plans: merged.plans.map((p) => ({
+          const enrichPlans = (plans: SparplanStats["plans"]) =>
+            plans.map((p) => ({
               ...p,
               symbol: meta.get(p.instrumentId)?.symbol ?? null,
               name: meta.get(p.instrumentId)?.name ?? null,
+            }));
+          return {
+            ...merged,
+            plans: enrichPlans(merged.plans),
+            byPortfolio: portfolioResults.map(({ portfolioId, stats, targetDrift }) => ({
+              portfolioId,
+              displayCurrency: display,
+              plans: enrichPlans(stats.plans),
+              activeMonthlyTotalDisplay: stats.activeMonthlyTotalDisplay,
+              activePlanCount: stats.activePlanCount,
+              ...(targetDrift
+                ? { drift: targetDrift.drift, contributionSplit: targetDrift.contributionSplit }
+                : {}),
             })),
           };
         },

@@ -106,7 +106,7 @@ export function SavingsPlans({ groups, single }: { groups: PlanGroup[]; single: 
       <div className="grid gap-4" data-testid="savings-plan-groups">
         {withPlans.map((g) => {
           const data = g.data!;
-          // Each depot's plans answer in that depot's own currency.
+          // In multi-depot scopes, plans answer in the display currency; single-depot uses the depot's.
           const currency = data.displayCurrency;
           const { active, colorByKey, nameByKey } = sleevesOf(data);
           const stopped = data.plans.filter((p) => p.status === "stopped");

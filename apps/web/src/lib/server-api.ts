@@ -59,6 +59,7 @@ import type {
 } from "@portfolio/api-client";
 import {
   getServerApi,
+  getContributionsCached,
   listPortfoliosCached,
   getSelectedPortfolioId,
   getScopeSelection,
@@ -101,7 +102,7 @@ export async function loadContributions(): Promise<ContributionsView> {
     const holderId = selected ? undefined : await resolveHolderScope(portfolios);
     const data = selected
       ? await api.getPortfolioContributions(selected.id)
-      : await api.getContributions(holderId);
+      : await getContributionsCached(holderId);
     let valueHistory: PerformancePoint[] = [];
     try {
       valueHistory = (
