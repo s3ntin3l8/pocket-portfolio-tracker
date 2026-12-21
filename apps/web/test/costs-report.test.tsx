@@ -253,11 +253,12 @@ describe("CostsReport", () => {
 
 describe("Costs controls", () => {
   it("switches the year through the URL, this year being the default", () => {
-    render(
+    const ui = (value: number | null) => (
       <NextIntlClientProvider locale="en" messages={messages}>
-        <CostsYearSelect value={2026} years={[2024, 2025, 2026]} currentYear={2026} />
-      </NextIntlClientProvider>,
+        <CostsYearSelect value={value} years={[2024, 2025, 2026]} currentYear={2026} />
+      </NextIntlClientProvider>
     );
+    const { rerender } = render(ui(2026));
     openPicker("Year");
     expect(screen.getAllByRole("menuitemradio").map((o) => o.textContent)).toEqual([
       "2026",
@@ -267,6 +268,8 @@ describe("Costs controls", () => {
     ]);
     fireEvent.click(screen.getByRole("menuitemradio", { name: "All years" }));
     expect(replace).toHaveBeenCalledWith("/reports/costs?year=all", { scroll: false });
+    // The page re-renders with the new year; picking this year again is then a change.
+    rerender(ui(null));
     choose("Year", "2026");
     expect(replace).toHaveBeenLastCalledWith("/reports/costs", { scroll: false });
   });
