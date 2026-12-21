@@ -360,8 +360,9 @@ green "+0.00".
 **Body Font:** Jost (with system-ui, sans-serif)
 
 There is no separate mono face: `font-mono` resolves to Jost, and every figure in the app uses
-tabular numerals (set on `body`). Jost is loaded at 300, 400, 500 and 600 only; `font-bold` is
-pinned to 600 so the browser never synthesises a faux bold.
+tabular numerals (set on `body`). Jost is loaded at 300, 400, 500 and 600 only; the bold utility
+(`font-bold`) is not used, so the browser never synthesises a faux bold: emphasis is `font-medium`,
+labels `font-semibold`, hero and display figures `font-light`.
 
 **Character:** One geometric sans for everything. Size and weight do the work: a light, large
 total; regular body; small uppercase labels with wide tracking. Figures use tabular numerals so
