@@ -1,5 +1,6 @@
 import type { Portfolio, SparplanStats } from "@portfolio/api-client";
 import {
+  getContributionsCached,
   getSelectedPortfolioId,
   getServerApi,
   listPortfoliosCached,
@@ -8,12 +9,11 @@ import {
 
 /**
  * Reports › Savings, per depot (STRUCTURE-reports round 7/8): the savings plans grouped by depot
- * (each group with its own targets) and net contributed per depot. The scope endpoints have no
- * per-depot split (`/sparplan` plans carry no `portfolioId`, `/contributions` no `byPortfolio`),
- * so each depot in scope is read from its own `/portfolios/:id/…` route, in parallel. Those
- * routes answer in the DEPOT's currency (not the user's display currency), so their figures are
- * shown in that currency and never summed or compared across currencies. A depot whose request
- * fails is listed as unavailable, never as zero.
+ * (each group with its own targets) and net contributed per depot. In multi-depot scopes (`all`
+ * or `h:<id>`), both come from the scope endpoints' `byPortfolio` splits in the user's display
+ * currency — zero per-depot requests. When a single depot is selected (`p:<id>`), plans come
+ * from that depot's own `/portfolios/:id/sparplan`. A depot missing from the scope response is
+ * listed as unavailable, never as zero.
  */
 
 export interface SavingsDepotPlans {
@@ -65,29 +65,47 @@ export async function loadSavingsDepots(): Promise<SavingsDepotsData | null> {
       : allPortfolios;
   const single = scopePortfolios.length === 1;
 
-  const [planResults, contributionResults, scopePlans] = await Promise.all([
-    Promise.allSettled(scopePortfolios.map((p) => api.getPortfolioSparplan(p.id))),
-    single
-      ? Promise.resolve([])
-      : Promise.allSettled(scopePortfolios.map((p) => api.getPortfolioContributions(p.id))),
-    // Each depot answers in its own currency. The monthly seed must be in the same currency as
-    // `loadContributions`' figures, so it comes from the same kind of route: the depot's when a
-    // depot is selected, else the scope's (display currency), even when the scope has one depot.
-    selected ? Promise.resolve(null) : api.getSparplan(holderId).catch(() => null),
-  ]);
+  const [singlePlans, scopePlans, scopeContributions] = selected
+    ? await Promise.all([
+        api.getPortfolioSparplan(selected.id).catch(() => null),
+        Promise.resolve(null),
+        Promise.resolve(null),
+      ])
+    : await Promise.all([
+        Promise.resolve(null),
+        api.getSparplan(holderId).catch(() => null),
+        single ? Promise.resolve(null) : getContributionsCached(holderId).catch(() => null),
+      ]);
 
-  const plans = scopePortfolios.map((portfolio, i) => {
-    const r = planResults[i]!;
-    return { portfolio, data: r.status === "fulfilled" ? r.value : null };
-  });
-  const contributions = contributionResults.map((r, i) => ({
-    portfolio: scopePortfolios[i]!,
-    netContributed: r.status === "fulfilled" ? r.value.netContributed : null,
-    currency: r.status === "fulfilled" ? r.value.displayCurrency : null,
-    fxMissingCurrencies: r.status === "fulfilled" ? (r.value.fxMissingCurrencies ?? []) : [],
-  }));
+  const plansByPortfolio = new Map(
+    (scopePlans?.byPortfolio ?? []).map(({ portfolioId, ...stats }) => [portfolioId, stats]),
+  );
+  const plans: SavingsDepotPlans[] = selected
+    ? [{ portfolio: selected, data: singlePlans }]
+    : scopePortfolios.map((portfolio) => ({
+        portfolio,
+        data: plansByPortfolio.get(portfolio.id) ?? null,
+      }));
+
+  const contributionsByPortfolio = new Map(
+    (scopeContributions?.byPortfolio ?? []).map((b) => [b.portfolioId, b]),
+  );
+  const displayCurrency = scopeContributions?.displayCurrency ?? null;
+  const contributions: SavingsDepotContribution[] =
+    selected || single
+      ? []
+      : scopePortfolios.map((portfolio) => {
+          const entry = contributionsByPortfolio.get(portfolio.id);
+          return {
+            portfolio,
+            netContributed: entry ? entry.netContributed : null,
+            currency: entry ? displayCurrency : null,
+            fxMissingCurrencies: entry ? entry.fxMissingCurrencies : [],
+          };
+        });
+
   const scopeMonthly = selected
-    ? (plans[0]?.data?.activeMonthlyTotalDisplay ?? null)
+    ? (singlePlans?.activeMonthlyTotalDisplay ?? null)
     : (scopePlans?.activeMonthlyTotalDisplay ?? null);
   return { scopePortfolios, allPortfolios, single, plans, contributions, scopeMonthly };
 }

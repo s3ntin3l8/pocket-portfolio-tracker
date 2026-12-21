@@ -125,7 +125,7 @@ export function registerContributionsRoutes(app: FastifyInstance) {
         networthContributionsCache,
         cacheKey(id, display, holderId ?? "", costBasisMode ?? ""),
         async () => {
-          const { summaries, loaded, perPortfolio } = await networthContributionStats(
+          const { summaries, loaded, perPortfolio, byPortfolio } = await networthContributionStats(
             app,
             pfs,
             display,
@@ -139,14 +139,17 @@ export function registerContributionsRoutes(app: FastifyInstance) {
           );
           const flows: CashFlowPoint[] = flowsByPortfolio.flat();
           const aggregated = aggregatePortfolios(summaries, display);
-          return enrichContributions(
-            mergeContributionStats(perPortfolio, display),
-            aggregated.netWorth,
-            flows,
-            holderBirthYear,
-            holderPortfolioType,
-            { retirementAge },
-          );
+          return {
+            ...enrichContributions(
+              mergeContributionStats(perPortfolio, display),
+              aggregated.netWorth,
+              flows,
+              holderBirthYear,
+              holderPortfolioType,
+              { retirementAge },
+            ),
+            byPortfolio,
+          };
         },
       );
       request.timingName = "GET /networth/contributions";
@@ -200,17 +203,26 @@ export async function networthContributionStats(
     display,
   );
   // Exclude rows with no FX rate (audit B2) — reported as fxMissingCurrencies.
-  const perPortfolio = loaded.map(({ txns, boundary, corporateActions }) =>
-    contributionStats({
-      txns: partitionConvertible(txns, display, fx).convertible,
+  const fxMissingByPortfolio: string[][] = [];
+  const perPortfolio = loaded.map(({ txns, boundary, corporateActions }, i) => {
+    const { convertible, missing } = partitionConvertible(txns, display, fx);
+    const summaryMissing = summaries[i]!.fxMissingCurrencies;
+    fxMissingByPortfolio.push([...new Set([...summaryMissing, ...missing])].sort());
+    return contributionStats({
+      txns: convertible,
       displayCurrency: display,
       fx,
       boundary,
       corporateActions,
-    }),
-  );
+    });
+  });
+  const byPortfolio = pfs.map((p, i) => ({
+    portfolioId: p.id,
+    netContributed: perPortfolio[i]!.netContributed,
+    fxMissingCurrencies: fxMissingByPortfolio[i]!,
+  }));
   // Every confirmed transaction in scope, before the FX-missing exclusion (it depends on today's
   // rate): what "the first transaction" means for a caller like the year ledger.
   const confirmedTxns = perPortfolioLoad.flatMap((r) => r.rawTxns);
-  return { summaries, loaded, perPortfolio, allTxns: confirmedTxns };
+  return { summaries, loaded, perPortfolio, byPortfolio, allTxns: confirmedTxns };
 }

@@ -362,7 +362,28 @@ describe("SavingsReport", () => {
     expect(screen.getByTestId("depot-fx-missing")).toHaveTextContent("USD");
   });
 
-  it("keeps each depot in its own currency and draws no bars across currencies", () => {
+  it("draws a stacked share bar in neutral steps with share % when depots share one currency", () => {
+    renderReport({
+      depots: [
+        { id: "d1", name: "Broker One", netContributed: 2000, currency: "EUR" },
+        { id: "d2", name: "Broker Two", netContributed: 1000, currency: "EUR" },
+      ],
+    });
+    const bar = screen.getByTestId("savings-by-depot-bar");
+    const segments = bar.querySelectorAll("span");
+    expect(segments).toHaveLength(2);
+    expect(segments[0]!.getAttribute("style")).toContain("var(--foreground)");
+    expect(segments[1]!.getAttribute("style")).toContain("62%");
+    expect(parseFloat(segments[1]!.style.width)).toBeCloseTo(100 / 3, 2);
+
+    const box = screen.getByTestId("savings-by-depot");
+    expect(within(box).getByText("€2,000.00")).toBeInTheDocument();
+    expect(within(box).getByText("€1,000.00")).toBeInTheDocument();
+    expect(within(box).getByText("66.7%")).toBeInTheDocument();
+    expect(within(box).getByText("33.3%")).toBeInTheDocument();
+  });
+
+  it("keeps each depot in its own currency and draws no bar across currencies", () => {
     renderReport({
       depots: [
         { id: "d1", name: "Broker One", netContributed: 2000, currency: "EUR" },
@@ -372,7 +393,7 @@ describe("SavingsReport", () => {
     const box = screen.getByTestId("savings-by-depot");
     expect(within(box).getByText("€2,000.00")).toBeInTheDocument();
     expect(within(box).getByText(/IDR\s15,000,000/)).toBeInTheDocument();
-    expect(box.querySelectorAll("[aria-hidden].h-1\\.5")).toHaveLength(0);
+    expect(screen.queryByTestId("savings-by-depot-bar")).toBeNull();
     expect(screen.getByText(/in the depot's own currency/)).toBeInTheDocument();
   });
 

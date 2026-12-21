@@ -19,6 +19,7 @@ import type {
   CorporateAction,
   InsightsResponse,
   TaxSummaryHolder,
+  ContributionStats,
 } from "@portfolio/api-client";
 import {
   SELECTED_PORTFOLIO_COOKIE,
@@ -218,6 +219,14 @@ const getNetWorthCached = cache(
     const api = await getServerApi();
     if (!api) throw new Error("api unavailable");
     return api.getNetWorth(costBasis, holderId, period);
+  },
+);
+
+const getContributionsCached = cache(
+  async (holderId: string | undefined): Promise<ContributionStats> => {
+    const api = await getServerApi();
+    if (!api) throw new Error("api unavailable");
+    return api.getContributions(holderId);
   },
 );
 
@@ -655,6 +664,7 @@ export {
   getSummaryCached,
   getPerformanceCached,
   getNetWorthCached,
+  getContributionsCached,
   getRawScope,
   ID_ALL_PORTFOLIOS_ID,
   toApiRange,

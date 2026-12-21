@@ -5,7 +5,7 @@ import { DepotName } from "@/components/transactions-table/row-parts";
 import { ReportBreakdown } from "@/components/reports/frame/report-slots";
 import type { DepotCode as DepotCodeValue } from "@/lib/holdings-map/depot-code";
 import { neutralStepStyle } from "@/lib/reports/report-colour";
-import { cn, formatMoney, formatMoneyCompact } from "@/lib/utils";
+import { cn, formatMoney, formatMoneyCompact, formatPercentPoints } from "@/lib/utils";
 
 /**
  * "Contributed per year": `/years`' `netContributed` per calendar year, as neutral columns
@@ -78,15 +78,15 @@ export interface DepotContribution {
   code?: DepotCodeValue;
   /** Null when this depot's figures could not be read. */
   netContributed: number | null;
-  /** The depot's own currency (`/portfolios/:id/contributions` answers in it). */
+  /** The currency of this figure (display currency on scope routes, depot currency otherwise). */
   currency: string | null;
-  /** Currencies with no rate into the depot's currency: left out of its figure, and said so. */
+  /** Currencies with no rate into `currency`: left out of this depot's figure, and said so. */
   fxMissingCurrencies?: string[];
 }
 
-/** "By depot": each depot's own net contributed on its own boundary, in the depot's own
- *  currency. Neutral bars scaled to the largest depot are drawn only when every depot shares one
- *  currency: amounts in different currencies are never compared. */
+/** "By depot": each depot's own net contributed on its own boundary, in the display currency.
+ *  When every depot shares one currency, draws a stacked share bar in neutral steps with share %
+ *  alongside each row; otherwise lists each depot in its own currency without a bar. */
 export function ContributedByDepot({
   depots,
   className,
@@ -101,43 +101,76 @@ export function ContributedByDepot({
   const sorted = oneCurrency
     ? [...depots].sort((a, b) => (b.netContributed ?? -Infinity) - (a.netContributed ?? -Infinity))
     : depots;
-  const max = oneCurrency ? Math.max(0, ...depots.map((d) => d.netContributed ?? 0)) : 0;
+  const total = oneCurrency
+    ? sorted.reduce(
+        (sum, d) =>
+          sum + (d.netContributed !== null && d.netContributed > 0 ? d.netContributed : 0),
+        0,
+      )
+    : 0;
   return (
     <ReportBreakdown title={t("byDepotTitle")} className={className}>
       <p className="-mt-2 text-body-sm text-muted-foreground">
         {oneCurrency ? t("byDepotDesc") : t("byDepotDescMixed")}
       </p>
-      <ul className="grid" data-testid="savings-by-depot">
-        {sorted.map((d) => (
-          <li key={d.id} className="grid gap-1.5 border-t border-line py-2 first:border-t-0">
-            <span className="flex min-w-0 items-center justify-between gap-3">
-              <DepotName name={d.name} code={d.code} className="text-body" />
+      {oneCurrency && total > 0 && (
+        <div
+          aria-hidden
+          className="flex h-2 w-full gap-0.5 overflow-hidden rounded-pill"
+          data-testid="savings-by-depot-bar"
+        >
+          {sorted.map((d, i) =>
+            d.netContributed !== null && d.netContributed > 0 ? (
               <span
-                className={cn(
-                  "tabular shrink-0",
-                  d.netContributed === null && "text-body-sm text-muted-foreground",
+                key={d.id}
+                className="h-full"
+                style={{ width: `${(d.netContributed / total) * 100}%`, ...neutralStepStyle(i) }}
+              />
+            ) : null,
+          )}
+        </div>
+      )}
+      <ul className="grid" data-testid="savings-by-depot">
+        {sorted.map((d, i) => {
+          const sharePct =
+            oneCurrency && total > 0 && d.netContributed !== null && d.netContributed > 0
+              ? (d.netContributed / total) * 100
+              : null;
+          return (
+            <li key={d.id} className="grid gap-1 border-t border-line py-2 first:border-t-0">
+              <span className="flex min-w-0 items-center gap-2">
+                {sharePct !== null && (
+                  <span
+                    aria-hidden
+                    className="size-2.5 shrink-0 rounded-cell"
+                    style={neutralStepStyle(i)}
+                  />
                 )}
-              >
-                {d.netContributed === null || d.currency === null
-                  ? t("depotUnavailable")
-                  : formatMoney(d.netContributed, d.currency, locale)}
-              </span>
-            </span>
-            {d.fxMissingCurrencies && d.fxMissingCurrencies.length > 0 && (
-              <span className="text-body-sm text-muted-foreground" data-testid="depot-fx-missing">
-                {t("depotFxMissing", { currencies: d.fxMissingCurrencies.join(", ") })}
-              </span>
-            )}
-            {d.netContributed !== null && d.netContributed > 0 && max > 0 && (
-              <span aria-hidden className="h-1.5 overflow-hidden rounded-pill bg-muted">
+                <DepotName name={d.name} code={d.code} className="min-w-0 flex-1 text-body" />
                 <span
-                  className="block h-full rounded-pill"
-                  style={{ ...neutralStepStyle(1), width: `${(d.netContributed / max) * 100}%` }}
-                />
+                  className={cn(
+                    "tabular shrink-0",
+                    d.netContributed === null && "text-body-sm text-muted-foreground",
+                  )}
+                >
+                  {d.netContributed === null || d.currency === null
+                    ? t("depotUnavailable")
+                    : formatMoney(d.netContributed, d.currency, locale)}
+                </span>
+                {sharePct !== null && (
+                  <span className="tabular w-12 shrink-0 text-right text-body-sm text-muted-foreground">
+                    {formatPercentPoints(sharePct, locale, 1)}
+                  </span>
+                )}
               </span>
-            )}
-          </li>
-        ))}
+              {d.fxMissingCurrencies && d.fxMissingCurrencies.length > 0 && (
+                <span className="text-body-sm text-muted-foreground" data-testid="depot-fx-missing">
+                  {t("depotFxMissing", { currencies: d.fxMissingCurrencies.join(", ") })}
+                </span>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </ReportBreakdown>
   );

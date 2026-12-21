@@ -2434,6 +2434,15 @@ export interface ContributionStats {
   /** User's target retirement age for the "to retirement" forecast target. */
   retirementAge: number | null;
   asOf: string;
+  /**
+   * Per-portfolio net contributed on each portfolio's own boundary, in `displayCurrency`.
+   * Present on `GET /networth/contributions` (and `?holderId=`).
+   */
+  byPortfolio?: {
+    portfolioId: string;
+    netContributed: string;
+    fxMissingCurrencies: string[];
+  }[];
 }
 
 /** One recurring-amount tier within a detected Sparplan's history (native currency). */
@@ -2487,6 +2496,16 @@ export interface SparplanContributionSplit {
   sharePct: number;
 }
 
+export interface SparplanPortfolioStats {
+  portfolioId: string;
+  displayCurrency: string;
+  plans: DetectedPlan[];
+  activeMonthlyTotalDisplay: string;
+  activePlanCount: number;
+  drift?: DriftRow[];
+  contributionSplit?: SparplanContributionSplit[];
+}
+
 export interface SparplanStats {
   displayCurrency: string;
   plans: DetectedPlan[];
@@ -2496,6 +2515,11 @@ export interface SparplanStats {
    */
   activeMonthlyTotalDisplay: string;
   activePlanCount: number;
+  /**
+   * Per-portfolio sparplan detection (with each depot's `drift` and `contributionSplit`),
+   * in `displayCurrency`. Present on `GET /networth/sparplan` (and `?holderId=`).
+   */
+  byPortfolio?: SparplanPortfolioStats[];
   /**
    * Per-instrument drift rows when instrument targets are set for this portfolio.
    * Only present on the portfolio-scoped endpoint (GET /portfolios/:id/sparplan).

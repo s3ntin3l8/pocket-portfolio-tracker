@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
-import { instruments } from "@portfolio/db";
+import { eq } from "drizzle-orm";
+import { allocationTargets, instruments } from "@portfolio/db";
 import { toDateKey } from "@portfolio/core";
 import { FixtureProvider, MarketDataService } from "@portfolio/market-data";
 import { buildApp } from "../../src/app.js";
@@ -237,5 +238,105 @@ describe("sparplan detection", () => {
     // Active monthly total = €150 + €150 = €300, not €150.
     expect(Number(body.activeMonthlyTotalDisplay)).toBeCloseTo(300, 0);
     expect(body.activePlanCount).toBe(2);
+
+    // byPortfolio keeps each depot's plans separate in the display currency.
+    expect(body.byPortfolio).toHaveLength(2);
+    const entryA = body.byPortfolio.find((b: { portfolioId: string }) => b.portfolioId === pfA);
+    const entryB = body.byPortfolio.find((b: { portfolioId: string }) => b.portfolioId === pfB);
+    expect(entryA).toBeDefined();
+    expect(entryB).toBeDefined();
+    expect(entryA.displayCurrency).toBe("EUR");
+    expect(entryA.plans).toHaveLength(1);
+    expect(Number(entryA.activeMonthlyTotalDisplay)).toBeCloseTo(150, 0);
+    expect(entryA.activePlanCount).toBe(1);
+    expect(entryB.displayCurrency).toBe("EUR");
+    expect(entryB.plans).toHaveLength(1);
+    expect(Number(entryB.activeMonthlyTotalDisplay)).toBeCloseTo(150, 0);
+    expect(entryB.activePlanCount).toBe(1);
+  });
+
+  it("GET /networth/sparplan includes per-depot drift and contributionSplit and excludes missing-FX depots", async () => {
+    const t = await token("aggdrift");
+    await app.inject({ method: "GET", url: "/me", headers: auth(t) });
+    await app.inject({
+      method: "PATCH",
+      url: "/me",
+      headers: auth(t),
+      payload: { displayCurrency: "EUR" },
+    });
+
+    const pfTargets = await createPortfolio(t, "Targeted Depot");
+    const pfMissingFx = await createPortfolio(t, "Missing FX Depot");
+
+    const [vwce] = await app.db
+      .select()
+      .from(instruments)
+      .where(eq(instruments.symbol, "VWCE"))
+      .limit(1);
+    const [zzzInst] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "ZZZETF",
+        market: "XETRA",
+        assetClass: "equity",
+        currency: "ZZZ",
+        name: "No FX ETF",
+      })
+      .returning();
+
+    const months = recentMonths(4);
+    for (const d of months) {
+      await postTx(t, pfTargets, {
+        type: "savings_plan",
+        instrumentId: vwce.id,
+        quantity: "1",
+        price: "120.00",
+        currency: "EUR",
+        executedAt: d,
+      });
+      await postTx(t, pfMissingFx, {
+        type: "savings_plan",
+        instrumentId: zzzInst.id,
+        quantity: "1",
+        price: "100.00",
+        currency: "ZZZ",
+        executedAt: d,
+      });
+    }
+
+    await app.db.insert(allocationTargets).values({
+      userId: (await app.inject({ method: "GET", url: "/me", headers: auth(t) })).json().id,
+      portfolioId: pfTargets,
+      dimension: "instrument",
+      targetKey: vwce.id,
+      targetPct: "100",
+    });
+
+    const res = await app.inject({
+      method: "GET",
+      url: "/networth/sparplan",
+      headers: auth(t),
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.byPortfolio).toHaveLength(2);
+
+    const targeted = body.byPortfolio.find(
+      (b: { portfolioId: string }) => b.portfolioId === pfTargets,
+    );
+    expect(targeted.displayCurrency).toBe("EUR");
+    expect(targeted.plans).toHaveLength(1);
+    expect(targeted.drift).toHaveLength(1);
+    expect(targeted.drift[0].key).toBe(vwce.id);
+    expect(targeted.contributionSplit).toHaveLength(1);
+    expect(Number(targeted.contributionSplit[0].amount)).toBeCloseTo(120, 0);
+
+    const missingFx = body.byPortfolio.find(
+      (b: { portfolioId: string }) => b.portfolioId === pfMissingFx,
+    );
+    expect(missingFx.plans).toHaveLength(0);
+    expect(missingFx.activeMonthlyTotalDisplay).toBe("0");
+    expect(body.fxMissingCurrencies).toContain("ZZZ");
+    expect(res.headers["x-fx-missing-currencies"]).toContain("ZZZ");
   });
 });
