@@ -55,7 +55,7 @@ function makeTrackingStorage(): StorageProvider & {
 }
 
 /** Build a raw multipart/form-data payload with a file part plus optional text fields.
- *  Mirrors the helper in imports.test.ts (avoids form-auto-content's ESM/CJS interop issue). */
+ *  Mirrors the helper in imports-fixture.ts (avoids form-auto-content's ESM/CJS interop issue). */
 function multipartUpload(
   buf: Buffer,
   contentType: string,
