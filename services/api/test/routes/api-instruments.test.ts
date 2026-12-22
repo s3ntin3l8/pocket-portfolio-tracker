@@ -1,0 +1,222 @@
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
+import { app, token, adminToken, auth, setupApiApp, teardownApiApp } from "./api-fixture.js";
+
+describe("auth + portfolios + transactions", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  beforeAll(async () => {
+    await setupApiApp();
+  });
+
+  afterAll(async () => {
+    await teardownApiApp();
+  });
+
+  it("finds-or-creates and searches instruments", async () => {
+    const t = await token("user-a");
+
+    // First POST creates; a second with the same (market, symbol) returns the same row.
+    const create = await app.inject({
+      method: "POST",
+      url: "/instruments",
+      headers: auth(t),
+      payload: {
+        symbol: "TLKM",
+        market: "IDX",
+        assetClass: "equity",
+        currency: "idr",
+        name: "Telkom Indonesia",
+      },
+    });
+    expect(create.statusCode).toBe(201);
+    const tlkm = create.json();
+    expect(tlkm.symbol).toBe("TLKM");
+    expect(tlkm.currency).toBe("IDR"); // normalised
+
+    const again = await app.inject({
+      method: "POST",
+      url: "/instruments",
+      headers: auth(t),
+      payload: {
+        symbol: "TLKM",
+        market: "IDX",
+        assetClass: "equity",
+        currency: "IDR",
+        name: "Telkom (dup)",
+      },
+    });
+    expect(again.json().id).toBe(tlkm.id); // same instrument, not a duplicate
+
+    // Search matches symbol or name, case-insensitively.
+    const search = await app.inject({
+      method: "GET",
+      url: "/instruments?q=telkom",
+      headers: auth(t),
+    });
+    expect(search.statusCode).toBe(200);
+    expect(search.json().some((i: { id: string }) => i.id === tlkm.id)).toBe(true);
+  });
+
+  it("lists the configured gold buyback sources", async () => {
+    const t = await token("user-a");
+    const res = await app.inject({
+      method: "GET",
+      url: "/instruments/gold-sources",
+      headers: auth(t),
+    });
+    expect(res.statusCode).toBe(200);
+    // Antam, Galeri24 and UBS are always configured; with no DB override all appear as gold sources.
+    expect(res.json()).toContainEqual({ market: "ANTAM", label: "Antam buyback" });
+    expect(res.json()).toContainEqual({ market: "GALERI24", label: "Galeri24 buyback" });
+    expect(res.json()).toContainEqual({ market: "UBS", label: "UBS buyback (via Galeri24)" });
+  });
+
+  it("looks up instrument metadata from market data (auto-discovery)", async () => {
+    const t = await token("user-a");
+
+    // Tests use the FixtureProvider, whose catalogue stands in for the live providers.
+    const byTicker = await app.inject({
+      method: "GET",
+      url: "/instruments/lookup?q=BBCA",
+      headers: auth(t),
+    });
+    expect(byTicker.statusCode).toBe(200);
+    expect(byTicker.json()).toContainEqual(
+      expect.objectContaining({
+        symbol: "BBCA",
+        name: "Bank Central Asia Tbk",
+        assetClass: "equity",
+        currency: "IDR",
+        market: "IDX",
+      }),
+    );
+
+    // An ISIN routes through resolveISIN.
+    const byIsin = await app.inject({
+      method: "GET",
+      url: "/instruments/lookup?q=ID1000109507",
+      headers: auth(t),
+    });
+    expect(byIsin.json()[0]).toMatchObject({ symbol: "BBCA", isin: "ID1000109507" });
+
+    // A no-match still returns 200 + [].
+    const miss = await app.inject({
+      method: "GET",
+      url: "/instruments/lookup?q=ZZZZZ",
+      headers: auth(t),
+    });
+    expect(miss.statusCode).toBe(200);
+    expect(miss.json()).toEqual([]);
+
+    // A blank query is rejected by validation.
+    const blank = await app.inject({
+      method: "GET",
+      url: "/instruments/lookup?q=",
+      headers: auth(t),
+    });
+    expect(blank.statusCode).toBe(400);
+  });
+
+  it("patches an instrument's ISIN and WKN (admin only)", async () => {
+    const t = await token("user-a");
+    const admin = await adminToken("instrument-admin");
+    const create = await app.inject({
+      method: "POST",
+      url: "/instruments",
+      headers: auth(t),
+      payload: {
+        symbol: "SIE",
+        market: "XETRA",
+        assetClass: "equity",
+        currency: "EUR",
+        name: "Siemens AG",
+      },
+    });
+    const inst = create.json();
+
+    // A non-admin (even the instrument's own creator) is rejected.
+    const forbidden = await app.inject({
+      method: "PATCH",
+      url: `/instruments/${inst.id}`,
+      headers: auth(t),
+      payload: { isin: "DE0007236101", wkn: "723610" },
+    });
+    expect(forbidden.statusCode).toBe(403);
+
+    const patch = await app.inject({
+      method: "PATCH",
+      url: `/instruments/${inst.id}`,
+      headers: auth(admin),
+      payload: { isin: "DE0007236101", wkn: "723610" },
+    });
+    expect(patch.statusCode).toBe(200);
+    expect(patch.json()).toMatchObject({ id: inst.id, isin: "DE0007236101", wkn: "723610" });
+  });
+
+  it("patches an instrument's market (corrects a mis-mapped import)", async () => {
+    const t = await token("user-a");
+    const admin = await adminToken("instrument-admin");
+    const create = await app.inject({
+      method: "POST",
+      url: "/instruments",
+      headers: auth(t),
+      payload: {
+        symbol: "AMZN",
+        market: "PE",
+        assetClass: "equity",
+        currency: "USD",
+        name: "Amazon",
+      },
+    });
+    const inst = create.json();
+
+    const patch = await app.inject({
+      method: "PATCH",
+      url: `/instruments/${inst.id}`,
+      headers: auth(admin),
+      payload: { market: "US" },
+    });
+    expect(patch.statusCode).toBe(200);
+    expect(patch.json()).toMatchObject({ id: inst.id, market: "US" });
+  });
+
+  it("returns 409 when patching an instrument with an ISIN already owned by another row", async () => {
+    const t = await token("user-a");
+    const admin = await adminToken("instrument-admin");
+    const isin = "DE000SAP0011";
+    await app.inject({
+      method: "POST",
+      url: "/instruments",
+      headers: auth(t),
+      payload: {
+        symbol: "SAP",
+        market: "XETRA",
+        assetClass: "equity",
+        currency: "EUR",
+        name: "SAP SE",
+        isin,
+      },
+    });
+    const row2 = await app.inject({
+      method: "POST",
+      url: "/instruments",
+      headers: auth(t),
+      payload: {
+        symbol: "SAP2",
+        market: "XETRA",
+        assetClass: "equity",
+        currency: "EUR",
+        name: "SAP Clone",
+      },
+    });
+    const conflict = await app.inject({
+      method: "PATCH",
+      url: `/instruments/${row2.json().id}`,
+      headers: auth(admin),
+      payload: { isin },
+    });
+    expect(conflict.statusCode).toBe(409);
+  });
+});

@@ -14,7 +14,7 @@
     "packages/market-data/test/index.test.ts": 3171,
     "services/api/python/test_tr_export.py": 1238,
     "services/api/src/db/seed-demo.ts": 2615,
-    "services/api/test/routes/api.test.ts": 3939,
+    "services/api/test/routes/api.test.ts": 2267,
     "services/api/test/routes/imports.test.ts": 2766,
     "services/api/test/routes/tax-id.test.ts": 2163,
     "services/api/test/services/pytr-sync.test.ts": 1428
