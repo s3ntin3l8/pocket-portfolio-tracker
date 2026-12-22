@@ -9,7 +9,6 @@
     "packages/ai-tools/test/tools.test.ts": 1351,
     "packages/api-client/src/index.ts": 3117,
     "packages/core/test/tax-id.test.ts": 1339,
-    "packages/core/test/tax.test.ts": 1353,
     "packages/core/test/trade-log.test.ts": 1260,
     "packages/market-data/test/index.test.ts": 3171,
     "services/api/python/test_tr_export.py": 1238,
