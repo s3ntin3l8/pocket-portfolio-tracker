@@ -4,7 +4,6 @@
   "files": {
     "apps/web/test/add-transaction-form.test.tsx": 1386,
     "apps/web/test/server-api.test.ts": 1462,
-    "apps/web/test/tax-cards.test.tsx": 1215,
     "apps/web/test/transactions-table.test.tsx": 1995,
     "packages/ai-tools/test/tools.test.ts": 1351,
     "packages/api-client/src/index.ts": 3117,
