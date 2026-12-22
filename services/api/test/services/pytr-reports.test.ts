@@ -5,7 +5,7 @@
  *
  * Uses a real buildApp() (embedded PGlite) for app.db + an in-memory tracking
  * StorageProvider, and a minimal PytrRunner mock (only downloadDocuments is exercised) —
- * mirrors the runnerWith() pattern in pytr-sync.test.ts.
+ * mirrors the runnerWith() pattern in pytr-sync-helpers.ts.
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
