@@ -29,6 +29,7 @@ export function allocationBreakdown(
   const holdingsByCcy = new Map<string, Decimal>();
 
   let holdingsTotal = new Decimal(0);
+  let unattributedHoldings = new Decimal(0);
 
   const pricedHoldings: Array<{
     instrumentId: string;
@@ -87,7 +88,13 @@ export function allocationBreakdown(
     // cost currency — attribute them there too, or the residual below would count
     // them a second time as "cash" (audit B7).
     const holdingCcy = h.currency ?? h.costCurrency;
-    if (holdingCcy != null) {
+    if (h.costCurrencyMixed) {
+      // A merged row whose depots carry different cost currencies: its value sits in
+      // `exposureByCurrency` split across currencies the row no longer names (an at-cost depot
+      // books under its cost currency, even beside a priced one that gives the row a currency).
+      // Remember it so the residual below does not book it again as cash (#1302).
+      unattributedHoldings = unattributedHoldings.add(mv);
+    } else if (holdingCcy != null) {
       add(holdingsByCcy, holdingCcy, mv);
     }
 
@@ -100,14 +107,26 @@ export function allocationBreakdown(
     });
   }
 
-  let cashTotal = new Decimal(0);
-  for (const [ccy, exposureDisplay] of Object.entries(summary.exposureByCurrency)) {
-    const holdingsInCcy = holdingsByCcy.get(ccy) ?? new Decimal(0);
-    const cashInCcy = new Decimal(exposureDisplay).sub(holdingsInCcy);
-    if (cashInCcy.gt(0)) {
-      add(byRegion, currencyToRegion(ccy), cashInCcy);
-      cashTotal = cashTotal.add(cashInCcy);
+  // Cash per currency. Normally the exposure not explained by a holding's currency; a merged
+  // mixed-cost-currency at-cost row hides its currency split, so the residual cannot tell its
+  // value from cash — then take the exact cash from `cashDisplay` instead (#1302).
+  const cashByCcy = new Map<string, Decimal>();
+  if (unattributedHoldings.gt(0) && summary.cashDisplay) {
+    for (const [ccy, amount] of Object.entries(summary.cashDisplay)) {
+      const c = new Decimal(amount);
+      if (c.gt(0)) cashByCcy.set(ccy, c);
     }
+  } else {
+    for (const [ccy, exposureDisplay] of Object.entries(summary.exposureByCurrency)) {
+      const r = new Decimal(exposureDisplay).sub(holdingsByCcy.get(ccy) ?? new Decimal(0));
+      if (r.gt(0)) cashByCcy.set(ccy, r);
+    }
+  }
+
+  let cashTotal = new Decimal(0);
+  for (const [ccy, cashInCcy] of cashByCcy) {
+    add(byRegion, currencyToRegion(ccy), cashInCcy);
+    cashTotal = cashTotal.add(cashInCcy);
   }
   if (cashTotal.gt(0)) {
     add(byAssetClass, "cash", cashTotal);

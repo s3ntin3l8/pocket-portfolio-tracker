@@ -6,6 +6,7 @@ import {
   marketToRegion,
   countryToRegion,
   summarizePortfolio,
+  aggregatePortfolios,
   type CoreTransaction,
   type AllocationInstrumentMeta,
   type PortfolioSummary,
@@ -1082,5 +1083,88 @@ describe("allocationBreakdown — at-cost holdings (audit B7)", () => {
     expect(Number(cash?.value)).toBeCloseTo(16_000_000, 0);
     const assetTotal = result.byAssetClass.reduce((s, sl) => s + Number(sl.value), 0);
     expect(assetTotal).toBeCloseTo(32_000_000, 0);
+  });
+});
+
+describe("allocationBreakdown — merged at-cost row with mixed cost currencies (#1302)", () => {
+  it("is not booked a second time as cash", () => {
+    const depot = (currency: string) =>
+      summarizePortfolio({
+        transactions: [
+          tx({ instrumentId: XETR, type: "buy", quantity: "10", price: "100", currency }),
+        ],
+        prices: {},
+        displayCurrency: "EUR",
+        fx: () => "1",
+        cashCounted: true,
+      });
+    const merged = aggregatePortfolios([depot("EUR"), depot("USD")], "EUR");
+    const row = merged.holdings[0]!;
+    expect(row.costCurrencyMixed).toBe(true);
+    expect(row.valuedAtCost).toBe(true);
+
+    const result = allocationBreakdown(merged, instruments);
+    expect(result.byAssetClass.find((s) => s.key === "cash")).toBeUndefined();
+    const assetTotal = result.byAssetClass.reduce((s, sl) => s + Number(sl.value), 0);
+    expect(assetTotal).toBeCloseTo(2000, 6);
+    expect(result.byAssetClass.reduce((s, sl) => s + sl.pct, 0)).toBeCloseTo(100, 1);
+  });
+
+  it("attributes the cash alongside the mixed row to its own currency", () => {
+    const eur = summarizePortfolio({
+      transactions: [
+        tx({ type: "deposit", instrumentId: null, quantity: "1", price: "2000", currency: "EUR" }),
+        tx({ instrumentId: XETR, type: "buy", quantity: "10", price: "100", currency: "EUR" }),
+      ],
+      prices: {},
+      displayCurrency: "EUR",
+      fx: () => "1",
+      cashCounted: true,
+    });
+    const usd = summarizePortfolio({
+      transactions: [
+        tx({ instrumentId: XETR, type: "buy", quantity: "10", price: "100", currency: "USD" }),
+      ],
+      prices: {},
+      displayCurrency: "EUR",
+      fx: () => "1",
+      cashCounted: true,
+    });
+    const merged = aggregatePortfolios([eur, usd], "EUR");
+    expect(merged.holdings[0]!.costCurrencyMixed).toBe(true);
+    const cashEur = Number(merged.cashDisplay.EUR ?? 0);
+    const result = allocationBreakdown(merged, instruments);
+    const cash = result.byAssetClass.find((s) => s.key === "cash");
+    expect(Number(cash?.value ?? 0)).toBeCloseTo(cashEur, 6);
+    const na = result.byRegion.find((s) => s.key === "North America");
+    expect(Number(na?.value ?? 0)).toBe(0);
+  });
+
+  it("does not book the at-cost depot's value as cash beside a priced depot (partial at cost)", () => {
+    const priced = summarizePortfolio({
+      transactions: [
+        tx({ instrumentId: XETR, type: "buy", quantity: "10", price: "100", currency: "EUR" }),
+      ],
+      prices: { [XETR]: { price: "110", currency: "EUR" } },
+      displayCurrency: "EUR",
+      fx: () => "1",
+      cashCounted: true,
+    });
+    const atCost = summarizePortfolio({
+      transactions: [
+        tx({ instrumentId: XETR, type: "buy", quantity: "10", price: "100", currency: "USD" }),
+      ],
+      prices: {},
+      displayCurrency: "EUR",
+      fx: () => "1",
+      cashCounted: true,
+    });
+    const merged = aggregatePortfolios([priced, atCost], "EUR");
+    expect(merged.holdings[0]!.costCurrencyMixed).toBe(true);
+
+    const result = allocationBreakdown(merged, instruments);
+    expect(result.byAssetClass.find((s) => s.key === "cash")).toBeUndefined();
+    const assetTotal = result.byAssetClass.reduce((s, sl) => s + Number(sl.value), 0);
+    expect(assetTotal).toBeCloseTo(2100, 6);
   });
 });

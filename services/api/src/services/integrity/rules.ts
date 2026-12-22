@@ -85,6 +85,8 @@ export interface HoldingBody {
   unrealizedPnLDisplay: string | null;
   valuedAtCost?: boolean;
   fxMissing?: boolean;
+  /** Merged row whose open depots carry different cost currencies (`costCurrency` is null). */
+  costCurrencyMixed?: boolean;
 }
 
 export interface GainBody {
@@ -461,7 +463,8 @@ export function checkFxMissingDisclosed(b: IntegrityBodies): Finding[] {
     }
     // The inverse also holds for a holding's own currencies.
     for (const h of v.holdings) {
-      if (!h.fxMissing) continue;
+      // A merged row with mixed cost currencies names none of them (#1302): the check needs them.
+      if (!h.fxMissing || h.costCurrencyMixed) continue;
       const ccys = [h.currency, h.costCurrency].filter((c): c is string => !!c);
       if (ccys.length > 0 && !ccys.some((c) => v.fxMissingCurrencies.includes(c))) {
         out.push({

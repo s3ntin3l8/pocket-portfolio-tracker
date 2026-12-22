@@ -232,7 +232,10 @@ export function PositionRow({
   const nativeCcy = h.currency ?? currency;
   const qtyPrice =
     h.price !== null ? `${qty} × ${formatMoney(Number(h.price), nativeCcy, locale)}` : qty;
-  const avgCost = formatMoney(Number(h.avgCost), h.costCurrency ?? nativeCcy, locale);
+  // A row merged across depots with different cost currencies has no one avg cost (#1302).
+  const avgCost = h.costCurrencyMixed
+    ? "—"
+    : formatMoney(Number(h.avgCost), h.costCurrency ?? nativeCcy, locale);
 
   return (
     <div role="row" className={base} data-testid="position-row">

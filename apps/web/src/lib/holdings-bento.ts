@@ -21,6 +21,7 @@ import { noDisplayFigures } from "@/lib/fx-missing";
 export type PositionRowHolding = DepotHolding & {
   instrument: InstrumentMeta | null;
   valuedAtCostPartial?: boolean;
+  costCurrencyMixed?: boolean;
 };
 
 /** One row of the positions list: a holding, or a cash balance of the depot. */

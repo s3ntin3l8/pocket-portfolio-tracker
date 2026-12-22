@@ -1671,6 +1671,7 @@
     "lotsTotal": "Total",
     "lotAvg": "Avg",
     "lotsCount": "{count, plural, one {# lot} other {# lots}} · {currency}",
+    "lotsCountMixed": "{count, plural, one {# lot} other {# lots}}",
     "marketValueLabel": "Market value",
     "portfolioWeightLabel": "Portfolio weight",
     "heldIn": "Held in",

@@ -35,6 +35,15 @@ describe("holdings export", () => {
     expect(col("PriceCurrency")).toBe("USD");
   });
 
+  it("leaves avg cost and its currency empty when depots mix cost currencies (#1302)", () => {
+    const row = holdingExportRow(
+      { ...holding, costCurrency: null, costCurrencyMixed: true } as HoldingValuation,
+      "EUR",
+    );
+    expect(row[HOLDINGS_EXPORT_HEADERS.indexOf("AvgCost")]).toBe("");
+    expect(row[HOLDINGS_EXPORT_HEADERS.indexOf("AvgCostCurrency")]).toBe("");
+  });
+
   it("puts the cash currency under PriceCurrency", () => {
     const row = cashExportRow("Cash", "USD", "10", undefined, "EUR");
     expect(row[HOLDINGS_EXPORT_HEADERS.indexOf("PriceCurrency")]).toBe("USD");

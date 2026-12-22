@@ -117,6 +117,18 @@ describe("PositionRow", () => {
     expect(container.querySelector("[data-shade]")!.getAttribute("data-shade")).toBe("unmeasured");
   });
 
+  it("shows a dash instead of an avg cost for a row with mixed cost currencies (#1302)", () => {
+    wrap(
+      <PositionRow
+        row={holdingRow({ costCurrency: null, costCurrencyMixed: true, avgCost: "123.4567" })}
+        currency="EUR"
+      />,
+    );
+    const row = screen.getByTestId("position-row");
+    expect(row).not.toHaveTextContent("123");
+    expect(row).toHaveTextContent("—");
+  });
+
   it("shows a dash and the no-FX tag for a row without an exchange rate", () => {
     wrap(
       <PositionRow

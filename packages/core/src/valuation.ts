@@ -53,6 +53,13 @@ export interface HoldingValuation extends Holding {
    */
   valuedAtCostPartial?: boolean;
   /**
+   * On a row merged across depots (`aggregatePortfolios`) only: the depots with an open position
+   * carry more than one distinct cost currency, so the native `costBasis`/`avgCost` are a sum of
+   * mixed currencies and NOT meaningful (`costCurrency` is null). Use the display-currency
+   * fields instead. Closed depots and null currencies are ignored. Undefined otherwise (#1302).
+   */
+  costCurrencyMixed?: boolean;
+  /**
    * True when this holding's quote or cost currency has no known FX rate into the
    * display currency (audit B2). The display-currency fields (`marketValueDisplay`,
    * `costBasisDisplay`, `unrealizedPnLDisplay`) are then all null (the native `costBasis` and
@@ -514,6 +521,9 @@ export function aggregatePortfolios(
     atCostTally.set(h.instrumentId, t);
   };
 
+  // Per merged instrument: distinct cost currencies over depots with an open position.
+  const costCurrencies = new Map<string, Set<string>>();
+
   for (const s of summaries) {
     netWorth = netWorth.add(s.netWorth);
     for (const c of s.fxMissingCurrencies ?? []) fxMissingCurrencies.add(c);
@@ -539,6 +549,11 @@ export function aggregatePortfolios(
     for (const h of s.holdings) {
       const ex = holdings.get(h.instrumentId);
       tally(h);
+      if (h.costCurrency !== null && !new Decimal(h.quantity).isZero()) {
+        const set = costCurrencies.get(h.instrumentId) ?? new Set<string>();
+        set.add(h.costCurrency);
+        costCurrencies.set(h.instrumentId, set);
+      }
       if (!ex) {
         holdings.set(h.instrumentId, { ...h });
         continue;
@@ -587,6 +602,14 @@ export function aggregatePortfolios(
   // doesn't). The merged row is "at cost" only when every valued depot is; a mix has a real,
   // partly measured P&L and is flagged `valuedAtCostPartial` instead (#1193).
   for (const [id, h] of holdings) {
+    const open = costCurrencies.get(id);
+    if (open && open.size > 1) {
+      h.costCurrency = null;
+      h.costCurrencyMixed = true;
+    } else if (open?.size === 1) {
+      // The open depots' currency, not a closed depot's that happened to come last.
+      h.costCurrency = [...open][0]!;
+    }
     const t = atCostTally.get(id);
     if (!t || t.atCost === 0) {
       h.valuedAtCost = undefined;

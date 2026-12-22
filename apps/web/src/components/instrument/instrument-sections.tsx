@@ -76,20 +76,24 @@ export async function InstrumentLotsSection({ id }: { id: string }) {
   if (!holding || lots.length === 0) return null;
   // Lot unit cost / cost are qty × price + fees in the trade (cost) currency, not the quote's.
   const lotCurrency = holding.costCurrency ?? holding.currency ?? data.instrument.currency;
+  // A merged row whose depots bought in different currencies has no single lot currency (#1302).
+  const mixed = holding.costCurrencyMixed === true || mixedCostCurrency(scope.depots ?? []);
   return (
     <BentoBox
       title={t("openLots")}
       aside={
         <span className="shrink-0 text-body-sm text-muted-foreground">
-          {t("lotsCount", { count: lots.length, currency: lotCurrency })}
+          {mixed
+            ? t("lotsCountMixed", { count: lots.length })
+            : t("lotsCount", { count: lots.length, currency: lotCurrency })}
         </span>
       }
     >
       <InstrumentLotsTable
         lots={lots}
-        currency={lotCurrency}
+        currency={mixed ? null : lotCurrency}
         // A total over depots that bought in different currencies would add unlike amounts.
-        total={mixedCostCurrency(scope.depots ?? []) ? null : lotsTotal(lots, holding)}
+        total={mixed ? null : lotsTotal(lots, holding)}
       />
     </BentoBox>
   );

@@ -29,6 +29,7 @@ export function holdingExportRow(
     | "quantity"
     | "avgCost"
     | "costCurrency"
+    | "costCurrencyMixed"
     | "currency"
     | "price"
     | "marketValueDisplay"
@@ -44,8 +45,9 @@ export function holdingExportRow(
     h.instrument?.assetClass ?? "",
     Number(h.quantity),
     h.instrument?.unit ?? "",
-    h.avgCost,
-    h.costCurrency ?? h.currency ?? currency,
+    // Mixed cost currencies across depots: the native avg cost is not one amount (#1302).
+    h.costCurrencyMixed ? "" : h.avgCost,
+    h.costCurrencyMixed ? "" : (h.costCurrency ?? h.currency ?? currency),
     h.price ?? "",
     h.currency ?? currency,
     h.marketValueDisplay ?? "",

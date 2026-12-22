@@ -1650,6 +1650,11 @@ export interface HoldingValuation extends Holding {
    */
   valuedAtCostPartial?: boolean;
   /**
+   * Merged all-portfolios row only: open depots carry different cost currencies, so native
+   * `costBasis`/`avgCost` are a mixed sum (`costCurrency` is null): use the display figures (#1302).
+   */
+  costCurrencyMixed?: boolean;
+  /**
    * True when this holding's currency has no known FX rate into the display currency
    * (audit B2). For a wholly unconvertible holding the display-currency fields are null and it
    * is excluded from totals rather than converted 1:1. Undefined when FX resolved normally.
@@ -1764,12 +1769,10 @@ export interface PortfolioPerformance {
 /**
  * A holding row of one {@link NetWorthPortfolio}: no `instrument` or `sparkline` (join on
  * `instrumentId` with the merged `NetWorth.holdings`, which carry them) and no
- * `valuedAtCostPartial` (merged rows only).
+ * `valuedAtCostPartial` / `costCurrencyMixed` (merged rows only).
  */
-export type DepotHolding = Omit<
-  HoldingValuation,
-  "instrument" | "sparkline" | "valuedAtCostPartial"
->;
+type MergedOnlyKey = "valuedAtCostPartial" | "costCurrencyMixed";
+export type DepotHolding = Omit<HoldingValuation, "instrument" | "sparkline" | MergedOnlyKey>;
 
 /**
  * One portfolio of {@link NetWorth.byPortfolio}: that depot's own valuation in the response's

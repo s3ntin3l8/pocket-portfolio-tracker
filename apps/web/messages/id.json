@@ -1671,6 +1671,7 @@
     "lotsTotal": "Total",
     "lotAvg": "Rata-rata",
     "lotsCount": "{count} lot · {currency}",
+    "lotsCountMixed": "{count} lot",
     "marketValueLabel": "Nilai pasar",
     "portfolioWeightLabel": "Bobot portofolio",
     "heldIn": "Disimpan di",
