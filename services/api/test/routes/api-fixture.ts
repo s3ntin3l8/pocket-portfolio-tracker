@@ -63,12 +63,13 @@ export async function teardownApiApp() {
 // Cases read `user-a`'s first portfolio. The single-file suite created it in an
 // earlier case; a suite without that case seeds it here.
 export async function seedUserAPortfolio() {
-  await app.inject({
+  const res = await app.inject({
     method: "POST",
     url: "/portfolios",
     headers: auth(await token("user-a")),
     payload: { name: "Stockbit", baseCurrency: "idr", brokerage: "Stockbit" },
   });
+  if (res.statusCode !== 201) throw new Error(`seed portfolio failed: ${res.body}`);
 }
 
 // The BBCA position (100 @ 9500) "records a transaction and derives holdings" left behind.
@@ -80,7 +81,7 @@ export async function seedUserAHolding() {
     .insert(instruments)
     .values({ symbol: "BBCA", market: "IDX", assetClass: "equity", currency: "IDR", name: "BCA" })
     .returning();
-  await app.inject({
+  const res = await app.inject({
     method: "POST",
     url: `/portfolios/${portfolioId}/transactions`,
     headers,
@@ -93,4 +94,5 @@ export async function seedUserAHolding() {
       executedAt: "2026-01-15T03:00:00.000Z",
     },
   });
+  if (res.statusCode !== 201) throw new Error(`seed transaction failed: ${res.body}`);
 }
