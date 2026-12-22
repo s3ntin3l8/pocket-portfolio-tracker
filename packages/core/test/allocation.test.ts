@@ -1109,4 +1109,34 @@ describe("allocationBreakdown — merged at-cost row with mixed cost currencies 
     expect(assetTotal).toBeCloseTo(2000, 6);
     expect(result.byAssetClass.reduce((s, sl) => s + sl.pct, 0)).toBeCloseTo(100, 1);
   });
+
+  it("attributes the cash alongside the mixed row to its own currency", () => {
+    const eur = summarizePortfolio({
+      transactions: [
+        tx({ type: "deposit", instrumentId: null, quantity: "1", price: "2000", currency: "EUR" }),
+        tx({ instrumentId: XETR, type: "buy", quantity: "10", price: "100", currency: "EUR" }),
+      ],
+      prices: {},
+      displayCurrency: "EUR",
+      fx: () => "1",
+      cashCounted: true,
+    });
+    const usd = summarizePortfolio({
+      transactions: [
+        tx({ instrumentId: XETR, type: "buy", quantity: "10", price: "100", currency: "USD" }),
+      ],
+      prices: {},
+      displayCurrency: "EUR",
+      fx: () => "1",
+      cashCounted: true,
+    });
+    const merged = aggregatePortfolios([eur, usd], "EUR");
+    expect(merged.holdings[0]!.costCurrencyMixed).toBe(true);
+    const cashEur = Number(merged.cashDisplay.EUR ?? 0);
+    const result = allocationBreakdown(merged, instruments);
+    const cash = result.byAssetClass.find((s) => s.key === "cash");
+    expect(Number(cash?.value ?? 0)).toBeCloseTo(cashEur, 6);
+    const na = result.byRegion.find((s) => s.key === "North America");
+    expect(Number(na?.value ?? 0)).toBe(0);
+  });
 });

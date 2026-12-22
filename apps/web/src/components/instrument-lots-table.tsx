@@ -79,7 +79,8 @@ export function InstrumentLotsTable({
   total = null,
 }: {
   lots: LotView[];
-  currency: string;
+  /** Null when the depots bought in different currencies: amounts print as bare numbers. */
+  currency: string | null;
   total?: LotsTotal | null;
 }) {
   const t = useTranslations("Instrument");
@@ -91,7 +92,9 @@ export function InstrumentLotsTable({
   if (lots.length === 0) return null;
 
   const sorted = sort(lots);
-  const money = (v: string | number) => formatMoney(Number(v), currency, locale);
+  const plainFmt = new Intl.NumberFormat(locale, { maximumFractionDigits: 4 });
+  const money = (v: string | number) =>
+    currency == null ? plainFmt.format(Number(v)) : formatMoney(Number(v), currency, locale);
   const row = "min-h-hit items-center border-t border-line px-1 py-2 @min-[24rem]:py-1";
 
   return (

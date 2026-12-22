@@ -106,29 +106,26 @@ export function allocationBreakdown(
     });
   }
 
-  const residuals = new Map<string, Decimal>();
-  let residualSum = new Decimal(0);
-  for (const [ccy, exposureDisplay] of Object.entries(summary.exposureByCurrency)) {
-    const holdingsInCcy = holdingsByCcy.get(ccy) ?? new Decimal(0);
-    const r = new Decimal(exposureDisplay).sub(holdingsInCcy);
-    if (r.gt(0)) {
-      residuals.set(ccy, r);
-      residualSum = residualSum.add(r);
+  // Cash per currency. Normally the exposure not explained by a holding's currency; a merged
+  // mixed-cost-currency at-cost row hides its currency split, so the residual cannot tell its
+  // value from cash — then take the exact cash from `cashDisplay` instead (#1302).
+  const cashByCcy = new Map<string, Decimal>();
+  if (unattributedHoldings.gt(0) && summary.cashDisplay) {
+    for (const [ccy, amount] of Object.entries(summary.cashDisplay)) {
+      const c = new Decimal(amount);
+      if (c.gt(0)) cashByCcy.set(ccy, c);
+    }
+  } else {
+    for (const [ccy, exposureDisplay] of Object.entries(summary.exposureByCurrency)) {
+      const r = new Decimal(exposureDisplay).sub(holdingsByCcy.get(ccy) ?? new Decimal(0));
+      if (r.gt(0)) cashByCcy.set(ccy, r);
     }
   }
-  // Take the mixed-currency holdings' value out of the residuals pro rata (their exact
-  // currency split is not carried on the merged row).
-  const keep = unattributedHoldings.gt(0)
-    ? Decimal.max(0, residualSum.sub(unattributedHoldings)).div(residualSum)
-    : new Decimal(1);
 
   let cashTotal = new Decimal(0);
-  for (const [ccy, residual] of residuals) {
-    const cashInCcy = residual.mul(keep);
-    if (cashInCcy.gt(0)) {
-      add(byRegion, currencyToRegion(ccy), cashInCcy);
-      cashTotal = cashTotal.add(cashInCcy);
-    }
+  for (const [ccy, cashInCcy] of cashByCcy) {
+    add(byRegion, currencyToRegion(ccy), cashInCcy);
+    cashTotal = cashTotal.add(cashInCcy);
   }
   if (cashTotal.gt(0)) {
     add(byAssetClass, "cash", cashTotal);

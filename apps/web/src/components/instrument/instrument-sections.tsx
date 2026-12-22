@@ -83,13 +83,15 @@ export async function InstrumentLotsSection({ id }: { id: string }) {
       title={t("openLots")}
       aside={
         <span className="shrink-0 text-body-sm text-muted-foreground">
-          {t("lotsCount", { count: lots.length, currency: lotCurrency })}
+          {mixed
+            ? t("lotsCountMixed", { count: lots.length })
+            : t("lotsCount", { count: lots.length, currency: lotCurrency })}
         </span>
       }
     >
       <InstrumentLotsTable
         lots={lots}
-        currency={lotCurrency}
+        currency={mixed ? null : lotCurrency}
         // A total over depots that bought in different currencies would add unlike amounts.
         total={mixed ? null : lotsTotal(lots, holding)}
       />

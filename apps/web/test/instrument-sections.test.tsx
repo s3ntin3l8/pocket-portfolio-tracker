@@ -54,9 +54,9 @@ vi.mock("@/components/instrument/instrument-position-body", () => ({
   },
 }));
 vi.mock("@/components/instrument-lots-table", () => ({
-  InstrumentLotsTable: (p: { lots: unknown[]; currency: string; total: unknown }) => (
+  InstrumentLotsTable: (p: { lots: unknown[]; currency: string | null; total: unknown }) => (
     <div data-testid="lots">
-      {p.lots.length}|{p.currency}|{p.total === null ? "no-total" : "total"}
+      {p.lots.length}|{String(p.currency)}|{p.total === null ? "no-total" : "total"}
     </div>
   ),
 }));
@@ -384,7 +384,20 @@ describe("Instrument sections", () => {
       depots: [{ costCurrency: "EUR" }, { costCurrency: "USD" }],
     });
     render(await InstrumentLotsSection({ id: "i1" }));
-    expect(screen.getByTestId("lots")).toHaveTextContent("2|USD|no-total");
+    expect(screen.getByTestId("lots")).toHaveTextContent("2|null|no-total");
+  });
+
+  it("open lots of a merged mixed-cost-currency row carry no single currency", async () => {
+    data.scopeOnce.mockResolvedValueOnce({
+      holding: {
+        ...holding,
+        costCurrencyMixed: true,
+        lots: [{ acqDate: "2024-01-01", qty: "1", unitCost: "10", cost: "10" }],
+      },
+      displayCurrency: "EUR",
+    });
+    render(await InstrumentLotsSection({ id: "i1" }));
+    expect(screen.getByTestId("lots")).toHaveTextContent("1|null|no-total");
   });
 
   it("position body gets the holding, its depots, the scope currency and the weight", async () => {
