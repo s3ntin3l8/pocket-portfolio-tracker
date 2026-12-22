@@ -88,13 +88,14 @@ export function allocationBreakdown(
     // cost currency — attribute them there too, or the residual below would count
     // them a second time as "cash" (audit B7).
     const holdingCcy = h.currency ?? h.costCurrency;
-    if (holdingCcy != null) {
-      add(holdingsByCcy, holdingCcy, mv);
-    } else if (h.costCurrencyMixed) {
-      // A merged at-cost row whose depots carry different cost currencies: its value sits in
-      // `exposureByCurrency` split across those currencies, which the merged row no longer
-      // names. Remember it so the residual below does not book it again as cash (#1302).
+    if (h.costCurrencyMixed) {
+      // A merged row whose depots carry different cost currencies: its value sits in
+      // `exposureByCurrency` split across currencies the row no longer names (an at-cost depot
+      // books under its cost currency, even beside a priced one that gives the row a currency).
+      // Remember it so the residual below does not book it again as cash (#1302).
       unattributedHoldings = unattributedHoldings.add(mv);
+    } else if (holdingCcy != null) {
+      add(holdingsByCcy, holdingCcy, mv);
     }
 
     holdingsTotal = holdingsTotal.add(mv);

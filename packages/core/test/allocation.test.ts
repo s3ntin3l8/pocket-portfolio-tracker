@@ -1139,4 +1139,32 @@ describe("allocationBreakdown — merged at-cost row with mixed cost currencies 
     const na = result.byRegion.find((s) => s.key === "North America");
     expect(Number(na?.value ?? 0)).toBe(0);
   });
+
+  it("does not book the at-cost depot's value as cash beside a priced depot (partial at cost)", () => {
+    const priced = summarizePortfolio({
+      transactions: [
+        tx({ instrumentId: XETR, type: "buy", quantity: "10", price: "100", currency: "EUR" }),
+      ],
+      prices: { [XETR]: { price: "110", currency: "EUR" } },
+      displayCurrency: "EUR",
+      fx: () => "1",
+      cashCounted: true,
+    });
+    const atCost = summarizePortfolio({
+      transactions: [
+        tx({ instrumentId: XETR, type: "buy", quantity: "10", price: "100", currency: "USD" }),
+      ],
+      prices: {},
+      displayCurrency: "EUR",
+      fx: () => "1",
+      cashCounted: true,
+    });
+    const merged = aggregatePortfolios([priced, atCost], "EUR");
+    expect(merged.holdings[0]!.costCurrencyMixed).toBe(true);
+
+    const result = allocationBreakdown(merged, instruments);
+    expect(result.byAssetClass.find((s) => s.key === "cash")).toBeUndefined();
+    const assetTotal = result.byAssetClass.reduce((s, sl) => s + Number(sl.value), 0);
+    expect(assetTotal).toBeCloseTo(2100, 6);
+  });
 });

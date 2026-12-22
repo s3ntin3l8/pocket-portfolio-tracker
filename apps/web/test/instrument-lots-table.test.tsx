@@ -6,7 +6,11 @@ import type { LotView } from "@portfolio/api-client";
 import { InstrumentLotsTable } from "../src/components/instrument-lots-table";
 import type { LotsTotal } from "../src/lib/instrument-position";
 
-function renderTable(lots: LotView[], currency = "IDR", total: LotsTotal | null = null) {
+function renderTable(
+  lots: LotView[],
+  currency: string | null = "IDR",
+  total: LotsTotal | null = null,
+) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <InstrumentLotsTable lots={lots} currency={currency} total={total} />
@@ -38,6 +42,16 @@ describe("InstrumentLotsTable", () => {
     // Quantity (with the narrow layout's price inline), unit price, cost.
     expect(cells[1]).toHaveTextContent(/9,500/);
     expect(cells[2]).toHaveTextContent(/475,000/);
+  });
+
+  it("prints bare numbers without a currency symbol when the currency is null, and still sorts", () => {
+    renderTable(TWO, null);
+    const cells = within(bodyRows()[0]!).getAllByRole("cell");
+    expect(cells[1]).toHaveTextContent(/9,500/);
+    expect(cells[2]).toHaveTextContent(/475,000/);
+    expect(bodyRows()[0]!.textContent).not.toMatch(/Rp|IDR|\$|€/);
+    fireEvent.click(screen.getByRole("button", { name: /Cost/i }));
+    expect(bodyRows()[0]).toHaveTextContent("194,000");
   });
 
   it("renders nothing when there are no open lots", () => {
