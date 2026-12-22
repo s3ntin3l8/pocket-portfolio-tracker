@@ -1,12 +1,11 @@
 import { type ApiClient } from "@portfolio/api-client";
-import {} from "vitest";
 import { createTools } from "../src/index.js";
 
 // Fixtures deliberately carry every sensitive key so the walker proves none survive.
 export const P1 = "11111111-1111-1111-1111-111111111111";
 export const H1 = "22222222-2222-2222-2222-222222222222";
 export const I1 = "33333333-3333-3333-3333-333333333333";
-export const leaky = { accountNumber: "DE00-SECRET", iban: "DE89370400440532013000", userId: "u1" };
+const leaky = { accountNumber: "DE00-SECRET", iban: "DE89370400440532013000", userId: "u1" };
 export const holding = (over: Record<string, unknown> = {}) => ({
   instrumentId: "i1",
   quantity: "10",
@@ -126,7 +125,7 @@ export function tradeLog() {
 }
 
 export const calls: string[] = [];
-export const rec =
+const rec =
   <T>(name: string, value: T) =>
   async (...args: unknown[]) => {
     calls.push(
