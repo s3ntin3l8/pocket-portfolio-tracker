@@ -1,4 +1,5 @@
 import type { Logger, ParserImage, ParseResult, ScreenshotParser } from "./types.js";
+import { visionFetch } from "./request.js";
 import { anthropicMediaBlock } from "../ai/media-blocks.js";
 import {
   EXTRACTION_PROMPT,
@@ -58,7 +59,7 @@ export class ClaudeVisionParser implements ScreenshotParser {
     // base64 data + media type and are read by the same vision model.
     const mediaBlock = anthropicMediaBlock(image.mimeType, image.data.toString("base64"));
 
-    const res = await this.doFetch(`${this.baseUrl}/v1/messages`, {
+    const res = await visionFetch(this.doFetch, `${this.baseUrl}/v1/messages`, {
       method: "POST",
       headers: {
         "content-type": "application/json",

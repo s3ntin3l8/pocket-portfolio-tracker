@@ -180,7 +180,10 @@ export async function handleScreenshotUpload(
     }
   }
   try {
-    parsed ??= await parser.parse({ data: buf, mimeType }, request.log);
+    if (!parsed) {
+      parsed = await parser.parse({ data: buf, mimeType }, request.log);
+      parserTag = parser.answeredBy ?? parser.name;
+    }
   } catch (err) {
     const message = (err as Error)?.message ?? "";
     const m = /vision_error_(\d+)$/.exec(message);

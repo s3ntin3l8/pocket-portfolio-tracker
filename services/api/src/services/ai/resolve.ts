@@ -2,10 +2,11 @@ import { aiProviderSettings, aiTaskSettings, providerCredentials } from "@portfo
 import { getDb, getEncryption } from "../../db/client.js";
 import type { AttachmentSupport, ChatProvider } from "../chat/types.js";
 import type { ResolvedSecret } from "../market-data/types.js";
-import type { ScreenshotParser } from "../parsers/types.js";
+import type { Logger, ScreenshotParser } from "../parsers/types.js";
 import { deriveTask, OFF, type TaskSetting } from "./derive.js";
+import { FallbackScreenshotParser } from "./fallback-parser.js";
 import { listModels } from "./models.js";
-import { AI_TASKS, env, findProvider, type AiTask } from "./registry.js";
+import { AI_TASKS, env, findProvider, isLocalProvider, type AiTask } from "./registry.js";
 
 /** `provider_credentials` rows of the AI providers are stored as `ai:<provider id>`. */
 export const AI_CREDENTIAL_PREFIX = "ai:";
@@ -95,7 +96,16 @@ export async function loadAiConfig(): Promise<AiConfig> {
   const tasks = new Map<AiTask, TaskSetting>();
   for (const r of taskRows) {
     if ((AI_TASKS as readonly string[]).includes(r.task)) {
-      tasks.set(r.task as AiTask, { provider: r.provider, model: r.model, effort: r.effort });
+      const fallback =
+        r.fallbackProvider && r.fallbackModel
+          ? { provider: r.fallbackProvider, model: r.fallbackModel }
+          : null;
+      tasks.set(r.task as AiTask, {
+        provider: r.provider,
+        model: r.model,
+        effort: r.effort,
+        fallback,
+      });
     }
   }
   return {
@@ -107,20 +117,78 @@ export async function loadAiConfig(): Promise<AiConfig> {
   };
 }
 
-export interface ResolvedTask extends TaskSetting {
+export interface ResolvedFallback {
+  provider: string;
+  model: string;
+  /** Would be called: runnable, and allowed by the local-or-nothing rule. */
+  usable: boolean;
+  local: boolean;
+}
+
+export interface ResolvedTask extends Omit<TaskSetting, "fallback"> {
   task: AiTask;
   /** Runnable now: a known provider with a credential and a model. */
   usable: boolean;
+  fallback: ResolvedFallback | null;
 }
 
-export function resolveTask(task: AiTask, cfg: AiConfig): ResolvedTask {
+/**
+ * Local or nothing: a task whose primary is on the operator's own network must never fall back
+ * to a provider that is not. Both are judged by the URL they have now, since it can be repointed
+ * after the fallback was saved. An unknown fallback provider is not local. A primary URL that
+ * is not http(s) (an env value without a scheme) can't be judged, so it is treated as local.
+ */
+export function fallbackLeavesNetwork(
+  primary: string | null,
+  fallback: string,
+  cfg: AiConfig,
+): boolean {
+  const isLocal = (id: string | null) => {
+    const d = findProvider(id);
+    return Boolean(d && isLocalProvider(d, cfg.credentials.get(d.id)) === true);
+  };
+  const p = findProvider(primary);
+  const url = p?.baseUrl(cfg.credentials.get(p.id));
+  const unjudged = Boolean(url && !/^https?:\/\//i.test(url));
+  return (unjudged || isLocal(primary)) && !isLocal(fallback);
+}
+
+function resolveFallback(
+  task: AiTask,
+  setting: TaskSetting,
+  cfg: AiConfig,
+  log?: Logger,
+): ResolvedFallback | null {
+  if (!setting.fallback) return null;
+  const { provider, model } = setting.fallback;
+  const d = findProvider(provider);
+  const secret = d && cfg.credentials.get(d.id);
+  const blocked = fallbackLeavesNetwork(setting.provider, provider, cfg);
+  if (blocked) {
+    log?.warn(
+      { task, provider: setting.provider, fallback: provider },
+      "ignoring a non-local fallback of a local AI provider",
+    );
+  }
+  return {
+    provider,
+    model,
+    usable: !blocked && Boolean(d && model && d.isConfigured(secret)),
+    local: Boolean(d && isLocalProvider(d, secret) === true),
+  };
+}
+
+export function resolveTask(task: AiTask, cfg: AiConfig, log?: Logger): ResolvedTask {
   const stored = cfg.tasks.get(task);
   const setting = stored ?? (cfg.envFallback ? deriveTask(task, cfg.credentials) : OFF);
   const d = findProvider(setting.provider);
   return {
     task,
-    ...setting,
+    provider: setting.provider,
+    model: setting.model,
+    effort: setting.effort,
     usable: Boolean(d && setting.model && d.isConfigured(cfg.credentials.get(d.id))),
+    fallback: resolveFallback(task, setting, cfg, log),
   };
 }
 
@@ -152,14 +220,21 @@ class OffVisionParser implements ScreenshotParser {
 /**
  * The parser for the vision task, built per call (a few tiny queries per upload) so an admin
  * change applies immediately, without a restart. A task that is off or has no model gets an
- * inert parser named after the selected provider, or "off".
+ * inert parser named after the selected provider, or "off". With a usable fallback, a runnable
+ * primary is wrapped so a retryable failure goes to the fallback once.
  */
-export async function resolveScreenshotParser(): Promise<ScreenshotParser> {
+export async function resolveScreenshotParser(log?: Logger): Promise<ScreenshotParser> {
   const cfg = await loadAiConfig();
-  const t = resolveTask("vision", cfg);
+  const t = resolveTask("vision", cfg, log);
   const d = findProvider(t.provider);
   if (!d || !t.model) return new OffVisionParser(d?.id ?? "off");
-  return d.createVision(cfg.credentials.get(d.id), t.model);
+  const primary = d.createVision(cfg.credentials.get(d.id), t.model);
+  const fallback = t.fallback?.usable ? findProvider(t.fallback.provider) : undefined;
+  if (!fallback || !primary.isConfigured()) return primary;
+  return new FallbackScreenshotParser(
+    primary,
+    fallback.createVision(cfg.credentials.get(fallback.id), t.fallback!.model),
+  );
 }
 
 /** The provider that answers chat, or null when chat is off or not usable. */

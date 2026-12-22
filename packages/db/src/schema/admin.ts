@@ -50,6 +50,9 @@ export const aiTaskSettings = pgTable("ai_task_settings", {
   provider: text("provider"),
   model: text("model"),
   effort: text("effort"),
+  /** Used once when the primary fails retryably (vision only so far); both null = none. */
+  fallbackProvider: text("fallback_provider"),
+  fallbackModel: text("fallback_model"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }).enableRLS();
 

@@ -1,4 +1,5 @@
 import type { Logger, ParserImage, ParseResult, ScreenshotParser } from "./types.js";
+import { visionFetch } from "./request.js";
 import { openAiImagePart } from "../ai/media-blocks.js";
 import {
   EXTRACTION_PROMPT,
@@ -57,7 +58,7 @@ export class OpenRouterVisionParser implements ScreenshotParser {
     const t0 = Date.now();
 
     const imagePart = openAiImagePart(image.mimeType, image.data.toString("base64"));
-    const res = await this.doFetch(`${this.baseUrl}/chat/completions`, {
+    const res = await visionFetch(this.doFetch, `${this.baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
         "content-type": "application/json",

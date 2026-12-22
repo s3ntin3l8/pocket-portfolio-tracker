@@ -24,6 +24,11 @@ export const aiTaskUpdateSchema = z.object({
   model: z.string().trim().min(1).max(200).nullable().optional(),
   /** Claude only; null/absent clears it. */
   effort: aiEffortSchema.nullable().optional(),
+  /** Tried once when the primary fails retryably; absent = unchanged, null = clear. */
+  fallback: z
+    .object({ provider: z.string().min(1), model: z.string().trim().min(1).max(200) })
+    .nullable()
+    .optional(),
 });
 export type AiTaskUpdate = z.infer<typeof aiTaskUpdateSchema>;
 

@@ -188,7 +188,7 @@ A read-scoped token may chat: the route is declared `config: { scope: "read" }` 
 ## Providers
 
 The assistant uses exactly **one provider and one model**, chosen in **Admin → AI providers**. There is no priority
-list and no fallback: if the chosen provider is switched off, no longer connected, or has no model, chat is
+list and chat has no fallback (document reading can have one, see [Fallback](#fallback-document-reading)): if the chosen provider is switched off, no longer connected, or has no model, chat is
 unavailable (`503`) rather than silently going to another provider, so a "keep it local" setup (Ollama) cannot start
 sending data to a cloud provider. The setting is read per request, so a change applies immediately.
 
@@ -206,6 +206,21 @@ be loaded. A credential is an encrypted DB value, else the provider's env var; s
 | `ollama`            | `OLLAMA_BASE_URL`                                             | tool-calling quality depends on the model. `local` is derived from the URL (loopback, private ranges, `.local`/`.internal`, single-label/Docker names), so a remote URL is reported as not local                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `openai-compatible` | `OPENAI_COMPAT_BASE_URL` (+ optional `OPENAI_COMPAT_API_KEY`) | any server speaking the OpenAI dialect: LM Studio (`http://host:1234`), vLLM, llama.cpp, LocalAI, a LiteLLM proxy. The URL is taken with or without `/v1`; the key is optional and sent as a Bearer token (also by the **Test** button and the model list, `GET /v1/models`). The model list reports no vision/tool capabilities, so pick a model that supports them; there is no default model. `local` is derived from the URL, as for Ollama. Documents: images only, as for Ollama. **Never auto-selected**: it is not part of the default order, so a URL alone changes nothing; select it per task in the UI, or pin it at first start with `SCREENSHOT_PARSER` / `CHAT_PROVIDER=openai-compatible` (plus `OPENAI_COMPAT_VISION_MODEL` / `OPENAI_COMPAT_CHAT_MODEL`) |
 | `gemini`            | `GEMINI_API_KEY`                                              | Gemini `generateContent` with function calling, streamed. The model's parts (including thought signatures) are replayed verbatim between tool rounds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+
+### Fallback (document reading)
+
+The vision task may store one **fallback** provider and model (`PATCH /admin/ai/tasks/vision` with
+`fallback: { provider, model }`; `null` clears it, leaving it out keeps it, and switching the task off clears it).
+The admin page has no picker for it yet. Chat has no fallback.
+
+- **When it fires:** the primary answers `429` or `5xx`, or the request itself fails (network error, abort, timeout).
+  The fallback is tried once. Nothing else falls back: not another `4xx` (a bad key included), an unsupported PDF, or
+  an answer that can't be read. The import records the provider that answered. If both fail, the error describes the
+  primary's failure.
+- **Local or nothing:** a local primary (`local`, derived from its URL) never falls back to a provider that is not
+  local. Saving such a pair is refused (`fallback_not_local`), and because a URL can be repointed afterwards, a stored
+  fallback that breaks the rule is also ignored at request time (`usable: false`, logged).
+- **Data:** the document goes to the fallback provider unredacted, exactly as to the primary.
 
 ### Seeding the task settings
 
@@ -326,7 +341,8 @@ progress note and then waits until the client aborts (the mid-answer scene).
 ## Privacy
 
 Tool results (derived figures and holding names — never account numbers, IBANs, holder names or transaction memos)
-are sent to the selected provider. `GET /assistant/status` exposes `local` so the UI can disclose this. Logs record
+are sent to the selected provider. An imported document goes to the vision provider, and on a failure to its
+[fallback](#fallback-document-reading), if one is stored. `GET /assistant/status` exposes `local` so the UI can disclose this. Logs record
 the provider, model, token usage and latency — not message or tool content. The one exception to "no account numbers"
 is a document the user attaches themselves (opt-in, see [Attachments](#attachments-opt-in)).
 

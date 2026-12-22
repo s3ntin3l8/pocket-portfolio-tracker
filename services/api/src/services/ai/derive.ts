@@ -8,6 +8,8 @@ export interface TaskSetting {
   model: string | null;
   /** Claude chat only. */
   effort: string | null;
+  /** The stored fallback; env-derived settings never have one. */
+  fallback?: { provider: string; model: string } | null;
 }
 
 export const OFF: TaskSetting = { provider: null, model: null, effort: null };
