@@ -4,10 +4,10 @@ import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import { TransactionsTable, type TxRow } from "../src/components/transactions-table";
 
-// 98 tests, several rendering large tables / paginated drafts: ~5s each under CPU load,
-// which trips vitest's default 5s timeout on busy hosts and CI shards. Per-file only.
-// TODO: promote to a setupFiles entry if a second file needs this; if the slow path
-// persists, trim the heavy fixtures (manyRows, paginated drafts) or shard the file.
+// The transactions-table suites render large tables / paginated drafts: ~5s per test under CPU
+// load, which trips vitest's default 5s timeout on busy hosts and CI shards. Set here so that it
+// applies to every file importing these helpers; if the slow path persists, trim the heavy
+// fixtures (manyRows, paginated drafts).
 vi.setConfig({ testTimeout: 20_000 });
 export const refresh = vi.fn();
 export const push = vi.fn();
@@ -48,8 +48,8 @@ export const previewMergeTransactions = vi.fn(async () => ({
 }));
 export const mergeTransactions = vi.fn(async () => ({ survivorId: "m1" }));
 // "Show flagged only" fetches the flagged rows by id (#562) instead of filtering only
-// already-rendered rows — each test in the flagged-filter suite below points these at
-// its own fixture via `.mockImplementation`.
+// already-rendered rows — each test in the flagged-filter suite (transactions-table.test.tsx)
+// points these at its own fixture via `.mockImplementation`.
 const listTransactionsByIds = vi.fn(async (_portfolioId: string, _ids: string[]) => [] as TxRow[]);
 export const listNetworthTransactionsByIds = vi.fn(async (_ids: string[]) => [] as TxRow[]);
 export const listMatchingTransactionKeys = vi.fn(
