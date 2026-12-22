@@ -79,7 +79,7 @@ export function InstrumentPositionBody({
   const costCurrency = holding.costCurrency ?? holding.currency ?? instrumentCurrency;
   // Depots that bought in different currencies: the merged native cost basis and average cost
   // add unlike currencies, so only the display-currency cost (converted per depot) is shown.
-  const mixed = mixedCostCurrency(depots);
+  const mixed = Boolean(holding.costCurrencyMixed) || mixedCostCurrency(depots);
 
   return (
     <div className="grid gap-3">

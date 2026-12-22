@@ -114,8 +114,9 @@ function compactHolding(h: HoldingValuation) {
     name: h.instrument?.displayName ?? h.instrument?.name ?? null,
     assetClass: h.instrument?.assetClass ?? null,
     quantity: h.quantity,
-    avgCost: h.avgCost,
-    costBasis: h.costBasis,
+    // Null when open depots carry different cost currencies: the native sum is meaningless.
+    avgCost: h.costCurrencyMixed ? null : h.avgCost,
+    costBasis: h.costCurrencyMixed ? null : h.costBasis,
     costCurrency: h.costCurrency,
     price: h.price,
     currency: h.currency,
@@ -126,6 +127,7 @@ function compactHolding(h: HoldingValuation) {
     ytdChangePct: h.ytdChangePct,
     valuedAtCost: h.valuedAtCost ?? false,
     valuedAtCostPartial: h.valuedAtCostPartial ?? false,
+    costCurrencyMixed: h.costCurrencyMixed ?? false,
     fxMissing: h.fxMissing ?? false,
   };
 }

@@ -102,6 +102,7 @@ export const holdingValuationResponseSchema = z.looseObject({
   unrealizedPnLDisplay: decimalOutNullable,
   valuedAtCost: z.boolean().optional(),
   valuedAtCostPartial: z.boolean().optional(),
+  costCurrencyMixed: z.boolean().optional(),
   fxMissing: z.boolean().optional(),
   previousClose: decimalOutNullable,
   dayChange: decimalOutNullable,
@@ -161,12 +162,13 @@ export const portfolioSummaryResponseSchema = z.looseObject(valuationShape);
 /**
  * A holding row of one `byPortfolio` depot: the holding row without `instrument`, `sparkline`
  * (both per instrument, already on the merged `holdings`: a consumer joins on `instrumentId`)
- * and `valuedAtCostPartial` (merged rows only).
+ * and `valuedAtCostPartial` / `costCurrencyMixed` (merged rows only).
  */
 export const depotHoldingResponseSchema = holdingValuationResponseSchema.omit({
   instrument: true,
   sparkline: true,
   valuedAtCostPartial: true,
+  costCurrencyMixed: true,
 });
 
 /**
