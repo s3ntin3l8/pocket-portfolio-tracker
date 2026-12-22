@@ -287,6 +287,16 @@ describe("integrity rules", () => {
     expect(rules(b)).not.toContain("FX_MISSING_DISCLOSED");
   });
 
+  it("FX_MISSING_DISCLOSED: a costCurrencyMixed fxMissing row is skipped (#1302)", () => {
+    const b = bodies();
+    b.networth.holdings[0]!.fxMissing = true;
+    b.networth.fxMissingCurrencies = ["USD"];
+    expect(rules(b)).toContain("FX_MISSING_DISCLOSED");
+    b.networth.holdings[0]!.costCurrencyMixed = true;
+    b.networth.holdings[0]!.costCurrency = null;
+    expect(rules(b)).not.toContain("FX_MISSING_DISCLOSED");
+  });
+
   it("VALUED_AT_COST_NO_GAIN: a valued-at-cost holding reports a gain", () => {
     const b = bodies();
     b.networth.holdings[0]!.valuedAtCost = true;

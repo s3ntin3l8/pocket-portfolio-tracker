@@ -29,6 +29,7 @@ export function allocationBreakdown(
   const holdingsByCcy = new Map<string, Decimal>();
 
   let holdingsTotal = new Decimal(0);
+  let unattributedHoldings = new Decimal(0);
 
   const pricedHoldings: Array<{
     instrumentId: string;
@@ -89,6 +90,11 @@ export function allocationBreakdown(
     const holdingCcy = h.currency ?? h.costCurrency;
     if (holdingCcy != null) {
       add(holdingsByCcy, holdingCcy, mv);
+    } else if (h.costCurrencyMixed) {
+      // A merged at-cost row whose depots carry different cost currencies: its value sits in
+      // `exposureByCurrency` split across those currencies, which the merged row no longer
+      // names. Remember it so the residual below does not book it again as cash (#1302).
+      unattributedHoldings = unattributedHoldings.add(mv);
     }
 
     holdingsTotal = holdingsTotal.add(mv);
@@ -100,10 +106,25 @@ export function allocationBreakdown(
     });
   }
 
-  let cashTotal = new Decimal(0);
+  const residuals = new Map<string, Decimal>();
+  let residualSum = new Decimal(0);
   for (const [ccy, exposureDisplay] of Object.entries(summary.exposureByCurrency)) {
     const holdingsInCcy = holdingsByCcy.get(ccy) ?? new Decimal(0);
-    const cashInCcy = new Decimal(exposureDisplay).sub(holdingsInCcy);
+    const r = new Decimal(exposureDisplay).sub(holdingsInCcy);
+    if (r.gt(0)) {
+      residuals.set(ccy, r);
+      residualSum = residualSum.add(r);
+    }
+  }
+  // Take the mixed-currency holdings' value out of the residuals pro rata (their exact
+  // currency split is not carried on the merged row).
+  const keep = unattributedHoldings.gt(0)
+    ? Decimal.max(0, residualSum.sub(unattributedHoldings)).div(residualSum)
+    : new Decimal(1);
+
+  let cashTotal = new Decimal(0);
+  for (const [ccy, residual] of residuals) {
+    const cashInCcy = residual.mul(keep);
     if (cashInCcy.gt(0)) {
       add(byRegion, currencyToRegion(ccy), cashInCcy);
       cashTotal = cashTotal.add(cashInCcy);
