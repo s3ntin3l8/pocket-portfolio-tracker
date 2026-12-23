@@ -27,6 +27,7 @@ in AGENTS.md › Conventions and `docs/` (`tax.md`, `integrity.md`, `mcp.md`, `a
   a red flag. The same goes for estimated Vorabpauschale: `estimateVorabRows` adds
   `estimated: true` rows on read. A broker row for the same (instrument, year) wins only if it
   carries a `vorabBase`. A missing price or Basiszins means no row, never a 0 row.
+- **A `corporate_actions` row with a `portfolioId` is depot-scoped:** every reader must filter to `portfolio_id IS NULL OR` its own depot before calling `packages/core`, which never looks at it.
 - **Cash and liabilities on the value side go through `netWorthInputs`**
   (`packages/core/src/valuation.ts`). The live valuation and the backfill both write
   `portfolio_snapshots` through it. Computing cash or loans inline in a route or job is the

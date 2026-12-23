@@ -258,7 +258,14 @@ export function registerTaxRoutes(app: FastifyInstance) {
         });
         idTax.expected = await idExpectedForSources(
           app,
-          [{ coreTxns, summary: valuation.summary, portfolioCountry: portfolio.country }],
+          [
+            {
+              portfolioId,
+              coreTxns,
+              summary: valuation.summary,
+              portfolioCountry: portfolio.country,
+            },
+          ],
           metaById,
           portfolio.baseCurrency,
           makeIdFxRateMap(fxRates),

@@ -211,7 +211,7 @@ export async function loadNetworthTaxPlans(
         "fifo",
         ctx.costBasisMode,
         metaById,
-        undefined,
+        pCas,
         pFxRates,
       );
       const deTxns = partitionConvertible(
