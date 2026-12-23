@@ -14,6 +14,7 @@ const getTrConnection = vi.fn<() => Promise<TrConnection>>(async () => ({
   lastError: null,
   lastReconciliation: null,
   syncing: false,
+  autoBookSynced: false,
 }));
 const getIbkrConnection = vi.fn<() => Promise<IbkrConnection>>(async () => ({
   status: "connected",
@@ -23,6 +24,7 @@ const getIbkrConnection = vi.fn<() => Promise<IbkrConnection>>(async () => ({
   lastError: null,
   lastReconciliation: null,
   syncing: false,
+  autoBookSynced: false,
 }));
 
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ refresh }) }));
@@ -80,6 +82,7 @@ describe("PortfolioSyncWatcher", () => {
       lastError: "boom",
       lastReconciliation: null,
       syncing: false,
+      autoBookSynced: false,
     });
     renderWatcher({ trSync: { initialSyncing: true } });
     await waitFor(() => expect(getTrConnection).toHaveBeenCalled(), { timeout: 8000 });

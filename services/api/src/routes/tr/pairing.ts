@@ -9,7 +9,7 @@ import {
   PytrUnavailableError,
 } from "../../services/pytr/runner.js";
 import { sanitizeConnectionError } from "../../lib/sanitize-error.js";
-import { getConnection, lookupPortfolio, wasConnectedBefore } from "./_shared.js";
+import { getConnection, lookupPortfolio, serialize, wasConnectedBefore } from "./_shared.js";
 
 const connectBodySchema = z.object({
   phone: z.string().min(3),
@@ -17,6 +17,8 @@ const connectBodySchema = z.object({
   portfolioId: z.guid(),
   wafToken: z.string().min(1).optional(),
 });
+
+const settingsBodySchema = z.strictObject({ autoBookSynced: z.boolean() });
 
 // Authenticator-app (TOTP) pairings send the 6-digit code here. The strict pattern also keeps
 // anything but digits (newlines included) out of the login process's stdin.
@@ -138,6 +140,20 @@ export function registerPairingRoutes(app: FastifyInstance) {
 
     reply.code(202);
     return { status: "awaiting_2fa", method: started.method };
+  });
+
+  // Connection settings.
+  app.patch("/tr/connection", { preHandler: app.authenticate }, async (request, reply) => {
+    const id = request.userId;
+    const { autoBookSynced } = settingsBodySchema.parse(request.body);
+    const [conn] = await app.db
+      .update(trConnections)
+      // `updatedAt` stays: it is the lease of a running sync's claim.
+      .set({ autoBookSynced })
+      .where(eq(trConnections.userId, id))
+      .returning();
+    if (!conn) return reply.code(404).send({ error: "no_connection" });
+    return serialize(conn, app.pytr.pairingMethod(id));
   });
 
   // Abort an in-flight pairing WITHOUT forgetting the saved credentials (DELETE

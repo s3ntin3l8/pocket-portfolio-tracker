@@ -167,6 +167,23 @@ Two confirm-time rules apply to the duplicate flags in the import review:
 - A per-row `"import"` resolution ("Add anyway") clears a match against a confirmed transaction only,
   **never a pending (draft) one**. A pending match needs "skip" or "enrich".
 
+## Booking automatically
+
+Each connection has a setting, `autoBookSynced`, **off by default**
+(`PATCH /tr/connection` with `{ "autoBookSynced": true }`; a read-only token gets 403).
+With it off, every synced row is a draft you confirm. With it on, a sync books a newly
+written row directly only when all of these hold:
+
+- the draft carries no `attention` entry (such as a missing cost basis);
+- its confidence is not below the "needs review" threshold;
+- it is not a `transfer_in` with price 0.
+
+Booking goes through the same function as confirming in Activity (resolved-events ledger,
+recompute of the affected days). Everything else stays a draft: rows that fail a condition,
+and likely duplicates, which are merged or re-staged as described above. Drafts written
+before you turned the setting on are not booked. Deleting the sync's import removes its
+booked rows, and a later cancellation by the broker removes a booked row like any other.
+
 ## Event mapping
 
 `mapper.ts` maps TR's timeline event taxonomy (validated against a real 912-event

@@ -21,6 +21,7 @@ const api = {
     lastError: null,
     lastReconciliation: null,
     syncing: false,
+    autoBookSynced: false,
   })),
 };
 
@@ -37,6 +38,7 @@ const base: TrConnection = {
   lastError: "Trade Republic session expired",
   lastReconciliation: null,
   syncing: false,
+  autoBookSynced: false,
 };
 
 function renderBanner(connection: TrConnection | null) {
@@ -80,6 +82,7 @@ describe("TrConnectionBanner", () => {
       lastError: null,
       lastReconciliation: null,
       syncing: false,
+      autoBookSynced: false,
     });
     renderBanner(base);
     fireEvent.click(screen.getByRole("button", { name: "Renew" }));

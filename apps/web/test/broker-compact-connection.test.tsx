@@ -18,6 +18,7 @@ const TR_CONNECTED: TrConnection = {
   lastError: null,
   lastReconciliation: RECON,
   syncing: false,
+  autoBookSynced: false,
 };
 
 const IBKR_CONNECTED: IbkrConnection = {
@@ -28,6 +29,7 @@ const IBKR_CONNECTED: IbkrConnection = {
   lastError: null,
   lastReconciliation: RECON,
   syncing: false,
+  autoBookSynced: false,
 };
 
 function trClient(): TrConnectClient {

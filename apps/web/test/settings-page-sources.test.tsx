@@ -51,6 +51,7 @@ const tr = (status: TrConnection["status"], portfolioId: string | null = "p1"): 
   lastError: null,
   lastReconciliation: null,
   syncing: false,
+  autoBookSynced: false,
 });
 const ibkr = (status: IbkrConnection["status"]): IbkrConnection => ({
   status,
@@ -60,6 +61,7 @@ const ibkr = (status: IbkrConnection["status"]): IbkrConnection => ({
   lastError: null,
   lastReconciliation: null,
   syncing: false,
+  autoBookSynced: false,
 });
 
 async function renderSources(t: TrConnection | null, i: IbkrConnection | null) {

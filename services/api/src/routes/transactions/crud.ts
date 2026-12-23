@@ -10,6 +10,7 @@ import {
 import { transactionInputSchema } from "@portfolio/schema";
 import { toDateKey } from "@portfolio/core";
 import { enqueueRecompute } from "../../services/scheduler.js";
+import { confirmDraftRows } from "../../services/confirm-drafts.js";
 import { bumpImportListVersion } from "../../lib/derivation-cache.js";
 import { reassignTransactions } from "../../services/reassign.js";
 import { mergeTransactions, previewMerge, MergeBlockedError } from "../../services/merge.js";
@@ -414,80 +415,14 @@ export function registerCrudRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const { portfolioId } = request.params;
       const { ids, action } = resolveDraftsSchema.parse(request.body);
-      const nextStatus = action === "confirm" ? "normal" : "archived";
-      const resolution = action === "confirm" ? "confirmed" : "discarded";
-
-      // The status change and the ledger entry are one transaction: a crash between them
-      // used to leave a `normal` row with no ledger entry, so the broker event re-surfaced
-      // on the next sync and the trade was imported twice.
-      const txResult = await app.db.transaction(async (tx) => {
-        // Same gate as POST /imports/:id/confirm (audit B4): a synced inbound depot transfer
-        // with no carried cost basis (price 0) can't be confirmed until the user edits the
-        // draft's price — it would otherwise land at zero cost basis. All-or-nothing, so a
-        // batch confirm never half-applies. Checked inside the transaction with FOR UPDATE
-        // so a concurrent edit cannot slip past it.
-        if (action === "confirm") {
-          const blocked = await tx
-            .select({ id: transactions.id })
-            .from(transactions)
-            .where(
-              and(
-                eq(transactions.portfolioId, portfolioId),
-                eq(transactions.status, "draft"),
-                eq(transactions.type, "transfer_in"),
-                lte(transactions.price, "0"),
-                inArray(transactions.id, ids),
-              ),
-            )
-            .for("update");
-          if (blocked.length > 0) {
-            return { blocked: blocked.map((r) => r.id) } as const;
-          }
-        }
-
-        const rows = await tx
-          .update(transactions)
-          .set({ status: nextStatus })
-          .where(
-            and(
-              eq(transactions.portfolioId, portfolioId),
-              eq(transactions.status, "draft"),
-              inArray(transactions.id, ids),
-            ),
-          )
-          .returning({
-            id: transactions.id,
-            source: transactions.source,
-            externalId: transactions.externalId,
-            executedAt: transactions.executedAt,
-          });
-
-        const ledgerRows = rows
-          .filter((r) => (r.source === "pytr" || r.source === "ibkr") && r.externalId)
-          .map((r) => ({
-            portfolioId,
-            source: r.source as "pytr" | "ibkr",
-            eventId: r.externalId as string,
-            resolution,
-          }));
-        if (ledgerRows.length > 0) {
-          await tx.insert(trResolvedEvents).values(ledgerRows).onConflictDoNothing();
-        }
-        return { updated: rows } as const;
-      });
-
-      if ("blocked" in txResult) {
+      const result = await confirmDraftRows(app.db, { portfolioId, ids, action });
+      if ("blocked" in result) {
         return reply.code(400).send({
           error: "transfer_cost_basis_required",
-          transactionIds: txResult.blocked,
+          transactionIds: result.blocked,
         });
       }
-
-      const updated = txResult.updated;
-      const days = new Set(updated.map((r) => toDateKey(r.executedAt)));
-      for (const day of days) await enqueueRecompute(portfolioId, day);
-
-      return { updated: updated.length };
+      return result;
     },
   );
 

@@ -342,6 +342,7 @@ describe("44px hit areas (#1379)", () => {
       lastError: null,
       lastReconciliation: null,
       syncing: false,
+      autoBookSynced: false,
     };
     const { unmount } = render(
       <NextIntlClientProvider locale="en" messages={messages}>
@@ -404,6 +405,7 @@ describe("44px hit areas (#1379)", () => {
             lastError: null,
             lastReconciliation: null,
             syncing: false,
+            autoBookSynced: false,
           }}
         />
       </NextIntlClientProvider>,

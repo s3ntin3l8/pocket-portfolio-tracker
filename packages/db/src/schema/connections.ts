@@ -21,6 +21,7 @@ export const trConnections = pgTable("tr_connections", {
   lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
   lastError: text("last_error"),
   syncing: boolean("syncing").notNull().default(false),
+  autoBookSynced: boolean("auto_book_synced").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }).enableRLS();
@@ -56,6 +57,7 @@ export const ibkrConnections = pgTable("ibkr_connections", {
   lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
   lastError: text("last_error"),
   syncing: boolean("syncing").notNull().default(false),
+  autoBookSynced: boolean("auto_book_synced").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }).enableRLS();

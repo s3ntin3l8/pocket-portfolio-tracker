@@ -22,6 +22,7 @@ import { applyCancellations, isCancelled } from "../cancellation.js";
 import { downloadNewDraftDocuments } from "../documents.js";
 import { fetchReportDocuments } from "../reports.js";
 import { materializeDrafts } from "../../materialize-drafts.js";
+import { autoBookSyncedRows } from "../../confirm-drafts.js";
 import { enrichTransactionsFromStoredDocuments } from "../../enrichment.js";
 import { finalizeReceipts, linkTrReceiptsToTransactions } from "../../../storage/receipts.js";
 import type { DB } from "../../../db/client.js";
@@ -352,6 +353,14 @@ export async function syncTrConnection(
     } else {
       materializedDrafts = res.written.length;
       materializedWritten = res.written.map((r) => ({ id: r.id, externalId: r.externalId }));
+      if (connection.autoBookSynced) {
+        await autoBookSyncedRows(db, {
+          portfolioId,
+          drafts: draftsToMaterialize,
+          written: materializedWritten,
+          log,
+        });
+      }
       // Events that collapsed into an existing (cross-source) row are represented
       // already — record them resolved so the next sync doesn't re-process them. Only a
       // *successful* enrichment collapses an event: a failed one stays unresolved and

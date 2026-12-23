@@ -1,0 +1,2 @@
+ALTER TABLE "ibkr_connections" ADD COLUMN "auto_book_synced" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "tr_connections" ADD COLUMN "auto_book_synced" boolean DEFAULT false NOT NULL;
