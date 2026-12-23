@@ -251,7 +251,14 @@ const year = (over: Partial<YearLedger["years"][number]>): YearLedger["years"][n
   year: 2025,
   ytd: false,
   netContributed: "0",
-  income: { net: "200", taxWithheld: "21.2", gross: "221.20", payments: 4, cashInterest: "0" },
+  income: {
+    net: "200",
+    taxWithheld: "21.2",
+    gross: "221.20",
+    payments: 4,
+    cashInterest: "0",
+    expectedRestOfYear: null,
+  },
   realizedGains: "612.40",
   fees: { order: "0", savingsPlan: "0", account: "0", financing: "0", other: "0", total: "0" },
   tax: { estimated: "0.00", allowanceUsed: "833.60", unavailable: null, partial: false },
@@ -323,7 +330,14 @@ describe("TaxByYear", () => {
         ledger={ledger([
           year({
             realizedGains: "0",
-            income: { net: "0", taxWithheld: "0", gross: "0", payments: 0, cashInterest: "0" },
+            income: {
+              net: "0",
+              taxWithheld: "0",
+              gross: "0",
+              payments: 0,
+              cashInterest: "0",
+              expectedRestOfYear: null,
+            },
           }),
         ])}
       />,

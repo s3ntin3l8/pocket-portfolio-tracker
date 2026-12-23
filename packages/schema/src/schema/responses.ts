@@ -552,6 +552,8 @@ export const yearLedgerResponseSchema = z.looseObject({
         payments: z.number().int().nonnegative(),
         /** Of `net`: account interest (no paying instrument), already inside `net`. */
         cashInterest: decimalOut,
+        /** Income still expected by 31 Dec (`/income`'s `forecastRestOfYear`); null off the ytd row. */
+        expectedRestOfYear: decimalOutNullable,
       }),
       realizedGains: decimalOut,
       fees: z.looseObject(feeTotalsShape),

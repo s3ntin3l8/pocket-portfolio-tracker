@@ -26,6 +26,12 @@ import type { Ledger } from "../ledger.js";
 // ALLOWANCE USED (DE, allowance 10): 2024 counted 50 → 10.00; 2025 280 → 10.00; 2026 0 → 0.00.
 // CASH INTEREST (of income.net, interest with no paying instrument): 2025 the 30; else 0. The
 //   bonus is not interest, and the 2024 dividend is an instrument's payment.
+// EXPECTED REST OF YEAR (ytd row only, /income's forecastRestOfYear on 2026-03-15):
+//   dividends: none. A's only dividend (2024-06-01) is older than the last twelve months, which
+//   is what the projection repeats. Coupons: no bond. Cash interest: the trailing twelve months'
+//   30 (2025-07-01) × days left ÷ days in the year. Left after 03-15: 16 (rest of March) + 30 +
+//   31 + 30 + 31 + 31 + 30 + 31 + 30 + 31 = 291 of 365. So 30 × 291 / 365.
+//   Finished years: null.
 // SNAPSHOTS (net worth = market value, no cash inside) and TWR (growth = (V − flow) / V_prev):
 //   2024-02-01 V 1,000 flow 1,000 (first point)   2024-12-31 V 1,100 → g 1.1
 //   2025-03-01 V 750 flow −750 → g 1,500 / 1,100  2025-12-31 V 800 → g 800 / 750
@@ -145,6 +151,7 @@ export const yearsExpected = {
       ytd: false,
       netContributed: "1000",
       income: { net: "40", taxWithheld: "10", gross: "50", payments: 1, cashInterest: "0" },
+      expectedRestOfYear: null,
       allowanceUsed: "10.00",
       realizedGains: "0",
       feesTotal: "0",
@@ -157,6 +164,7 @@ export const yearsExpected = {
       ytd: false,
       netContributed: "-500",
       income: { net: "47", taxWithheld: "3", gross: "50", payments: 2, cashInterest: "30" },
+      expectedRestOfYear: null,
       allowanceUsed: "10.00",
       realizedGains: "250",
       feesTotal: "5",
@@ -169,6 +177,7 @@ export const yearsExpected = {
       ytd: true,
       netContributed: "100",
       income: { net: "0", taxWithheld: "0", gross: "0", payments: 0, cashInterest: "0" },
+      expectedRestOfYear: { numerator: "8730", denominator: "365" },
       allowanceUsed: "0.00",
       realizedGains: "0",
       feesTotal: "0",

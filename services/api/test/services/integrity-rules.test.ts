@@ -840,6 +840,36 @@ describe("integrity rules", () => {
     }
   });
 
+  it("YEARS_EXPECTED_INCOME: the ytd row differs from /income's forecast", () => {
+    const withExpected = () => {
+      const b = bodies();
+      const [done, ytd] = b.years!.years;
+      done!.ytd = false;
+      done!.income.expectedRestOfYear = null;
+      ytd!.ytd = true;
+      ytd!.income.expectedRestOfYear = "7";
+      b.networthParity.income.forecastRestOfYear = "7";
+      return b;
+    };
+    expect(rules(withExpected())).toEqual([]);
+    for (const mutate of [
+      (b: IntegrityBodies) => (b.years!.years[1]!.income.expectedRestOfYear = "8"),
+      (b: IntegrityBodies) => (b.years!.years[1]!.income.expectedRestOfYear = null),
+      (b: IntegrityBodies) => (b.years!.years[0]!.income.expectedRestOfYear = "0"),
+    ]) {
+      const b = withExpected();
+      mutate(b);
+      expect(rules(b)).toEqual(["YEARS_EXPECTED_INCOME"]);
+    }
+    // The one-portfolio ledger is held to that portfolio's own /income.
+    const p = withExpected();
+    p.portfolios[0]!.years = structuredClone(p.years!);
+    p.portfolios[0]!.parity.income.forecastRestOfYear = "6";
+    expect(runIntegrity(p).findings.map((f) => [f.rule, f.scope])).toEqual([
+      ["YEARS_EXPECTED_INCOME", `portfolio:${p.portfolios[0]!.id}`],
+    ]);
+  });
+
   it("YEARS_NET_WORTH: the year end is not the year's last history point", () => {
     const b = bodies();
     b.years!.years[1]!.netWorthYearEnd = { value: "1200", date: "2026-06-30" };

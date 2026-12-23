@@ -163,6 +163,7 @@
       "heading": "Money by year",
       "description": "What went in, what came back, what it is worth. Open a year to read it across every report.",
       "legendIncome": "Income received",
+      "legendExpected": "Expected",
       "legendNeutral": "Contributed, costs, tax, value",
       "columns": {
         "year": "Year",

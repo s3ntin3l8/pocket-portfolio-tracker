@@ -503,6 +503,7 @@ describe("table names", () => {
                   gross: "168",
                   payments: 2,
                   cashInterest: "0",
+                  expectedRestOfYear: null,
                 },
                 realizedGains: "240",
                 fees: {

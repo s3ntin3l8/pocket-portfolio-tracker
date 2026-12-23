@@ -1237,6 +1237,18 @@ describe("years: one row per calendar year, each figure its source endpoint's", 
         want.income.cashInterest,
         `${label} income.cashInterest`,
       );
+      if (want.expectedRestOfYear === null) {
+        expect(got.income.expectedRestOfYear, `${label} expected`).toBeNull();
+      } else {
+        expectDecimal(
+          got.income.expectedRestOfYear,
+          new Decimal(want.expectedRestOfYear.numerator)
+            .div(want.expectedRestOfYear.denominator)
+            .toString(),
+          `${label} expected`,
+          "1e-15",
+        );
+      }
       expect(got.tax.allowanceUsed, `${label} allowanceUsed`).toBe(want.allowanceUsed);
       expectDecimal(got.realizedGains, want.realizedGains, `${label} realized`, ROUNDING);
       expectDecimal(got.fees.total, want.feesTotal, `${label} fees`);
@@ -1273,6 +1285,9 @@ describe("years: one row per calendar year, each figure its source endpoint's", 
       const inc = income.byYear.find((b: { year: string }) => b.year === y);
       expectDecimal(row.income.net, inc?.total ?? "0", `${y} income`);
       expectDecimal(row.income.taxWithheld, inc?.taxWithheld ?? "0", `${y} income tax`);
+      expect(row.income.expectedRestOfYear, `${y} expected`).toBe(
+        row.ytd ? income.forecastRestOfYear : null,
+      );
       const realized = trades.realizedByYear.find((r: { year: number }) => r.year === row.year);
       expectDecimal(row.realizedGains, realized?.amount ?? "0", `${y} realized`);
       const tax = (await get(l, `/networth/tax?year=${y}`))[0].allowanceUsage.estimatedTax;
@@ -1299,6 +1314,12 @@ describe("years: one row per calendar year, each figure its source endpoint's", 
       unavailable: "holder_level",
       partial: false,
     });
+    const pfIncome = await get(l, `/portfolios/${l.portfolioIds.depot}/income`);
+    expect(
+      pf.years.map(
+        (y: { income: { expectedRestOfYear: string | null } }) => y.income.expectedRestOfYear,
+      ),
+    ).toEqual([null, null, pfIncome.forecastRestOfYear]);
     expectDecimal(pf.years[1].realizedGains, "250", "portfolio realized", ROUNDING);
     expect(pf.years[1].netWorthYearEnd).toEqual({ value: "800", date: "2025-12-31" });
   });

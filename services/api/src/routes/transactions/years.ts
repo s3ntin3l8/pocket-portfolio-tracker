@@ -47,6 +47,9 @@ export interface YearRow {
     payments: number;
     /** Of `net`: account interest (no paying instrument). Already inside `net`. */
     cashInterest: string;
+    /** `/income`'s `forecastRestOfYear`: income still expected by 31 Dec, on top of `net`. Null
+     *  for every finished year. Its bond-coupon part is before withholding (docs/years.md). */
+    expectedRestOfYear: string | null;
   };
   realizedGains: string;
   /** The year's costs by kind (`/fees`' `byYear`; all zero in a year without any). */
@@ -102,6 +105,8 @@ interface Sources {
     taxWithheld: string;
     cashInterest: string;
   }[];
+  /** `/income`'s `forecastRestOfYear`, from the same stats as `incomeByYear`. */
+  forecastRestOfYear: string;
   tradeLog: Pick<TradeLog, "realizedByYear">;
   feesByYear: (FeeTotals & { year: number })[];
   /** Tax for a year, or null with a reason. */
@@ -142,6 +147,7 @@ async function assemble(s: Sources): Promise<YearLedger> {
           gross: net.add(tax).toString(),
           payments: income?.paymentCount ?? 0,
           cashInterest: income?.cashInterest ?? "0",
+          expectedRestOfYear: year === current ? s.forecastRestOfYear : null,
         },
         realizedGains: s.tradeLog.realizedByYear.find((r) => r.year === year)?.amount ?? "0",
         fees: feeTotalsOf(s.feesByYear.find((f) => f.year === year)),
@@ -358,6 +364,7 @@ export function registerYearsRoutes(app: FastifyInstance) {
             firstYear: firstYearOf([contrib.allTxns]),
             contributions: mergeContributionStats(contrib.perPortfolio, display),
             incomeByYear: incomeStats.byYear,
+            forecastRestOfYear: incomeStats.forecastRestOfYear,
             tradeLog,
             feesByYear: fees.byYear,
             taxFor,
@@ -429,6 +436,7 @@ export function registerYearsRoutes(app: FastifyInstance) {
             firstYear: firstYearOf([coreTxns]),
             contributions: contrib,
             incomeByYear: incomeStats.byYear,
+            forecastRestOfYear: incomeStats.forecastRestOfYear,
             // The per-portfolio trades cache stores the attached log loosely typed.
             tradeLog: tradeLog as unknown as Pick<TradeLog, "realizedByYear">,
             feesByYear: fees.byYear,

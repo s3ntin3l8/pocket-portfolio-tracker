@@ -163,6 +163,7 @@
       "heading": "Uang per tahun",
       "description": "Apa yang masuk, apa yang kembali, berapa nilainya. Buka satu tahun untuk membacanya di semua laporan.",
       "legendIncome": "Pendapatan diterima",
+      "legendExpected": "Diperkirakan",
       "legendNeutral": "Setoran, biaya, pajak, nilai",
       "columns": {
         "year": "Tahun",

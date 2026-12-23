@@ -444,6 +444,44 @@ describe("Money by year", () => {
     expect(within(total).getByText("€950.00")).toBeInTheDocument();
   });
 
+  it("hatches the ytd row's expected income after the received segment, and nowhere else", () => {
+    const ledger = sampleLedger();
+    const years = ledger.years.map((y) =>
+      y.ytd ? { ...y, income: { ...y.income, net: "20", expectedRestOfYear: "60" } } : y,
+    );
+    const view = (expectedRestOfYear: string | null) => (
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <YearLedgerSection
+          ledger={{
+            ...ledger,
+            years: years.map((y) =>
+              y.ytd ? { ...y, income: { ...y.income, expectedRestOfYear } } : y,
+            ),
+          }}
+          documents={[]}
+          depots={[]}
+          currentYear={2026}
+        />
+      </NextIntlClientProvider>
+    );
+    const { container, rerender } = render(view("60"));
+    const segments = (year: number, kind: string) =>
+      [
+        ...container.querySelectorAll<HTMLElement>(
+          `[data-year-row="${year}"] [data-segment="${kind}"]`,
+        ),
+      ].map((e) => e.style.width);
+    // Scale: the largest of 40, 47 and 20 + 60 = 80.
+    expect(segments(2026, "expected")).toEqual(["75%"]);
+    expect(segments(2026, "actual")).toContain("25%");
+    expect(segments(2025, "expected")).toEqual([]);
+    expect(segments(2024, "expected")).toEqual([]);
+    expect(screen.getByText("Expected")).toBeInTheDocument();
+
+    rerender(view(null));
+    expect(segments(2026, "expected")).toEqual([]);
+  });
+
   it("tones realized gains and losses, marks a partial estimate and says the basis", () => {
     render(<Ledger />);
     const y2025 = document.querySelector("[data-year-row='2025']") as HTMLElement;

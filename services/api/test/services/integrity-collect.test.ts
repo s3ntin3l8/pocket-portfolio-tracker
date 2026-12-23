@@ -48,7 +48,7 @@ function getter(
     if (url.endsWith("/trades"))
       return over.trades ?? { displayCurrency: "EUR", totalRealized: "0" };
     if (url.endsWith("/income")) {
-      return over.income ?? { displayCurrency: "EUR", lifetimeTotal: "0" };
+      return over.income ?? { displayCurrency: "EUR", lifetimeTotal: "0", forecastRestOfYear: "0" };
     }
     if (url.endsWith("/anomalies")) return { anomalies: [] };
     if (url.endsWith("/fees")) {
@@ -79,6 +79,7 @@ function getter(
     if (url === "/insights?range=all") return over.insights ?? insights();
     if (url.startsWith("/networth/tax/summary?year=")) return over.taxSummary ?? [];
     if (url === "/networth/years") return over.years ?? { currency: "EUR", years: [] };
+    if (url === "/portfolios/p1/years") return { currency: "EUR", years: [] };
     if (url.startsWith("/networth/tax?year=")) return over.tax ?? [];
     throw new Error(`unexpected ${url}`);
   };
