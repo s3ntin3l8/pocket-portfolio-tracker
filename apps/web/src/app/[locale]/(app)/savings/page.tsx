@@ -83,7 +83,7 @@ export default async function SavingsPage({ params }: { params: Promise<{ locale
       scopeMonthly={depots?.scopeMonthly ?? null}
       cash={
         netWorthResult.status === "ok"
-          ? savingsCashOf(netWorthResult.data, depots?.scopePortfolios)
+          ? savingsCashOf(netWorthResult.data, depots?.scopePortfolios, depots?.allPortfolios)
           : null
       }
       currentYear={currentYear}

@@ -23,6 +23,7 @@ const MAIN: Portfolio = {
   allowNegativeCash: false,
   documentRetention: false,
   taxAllowanceAnnual: null,
+  cashInterestRatePct: null,
   country: null,
   cryptoTaxVenue: null,
 };

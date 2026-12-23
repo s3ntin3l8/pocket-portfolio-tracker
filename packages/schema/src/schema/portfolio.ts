@@ -13,6 +13,11 @@ const portfolioFields = {
   allowNegativeCash: z.boolean(),
   documentRetention: z.boolean(),
   taxAllowanceAnnual: decimalString.nullable(),
+  /** Stated annual interest rate on the depot's cash, in percent (0 to 100), or null. A label
+   *  only: it never enters a calculation. */
+  cashInterestRatePct: decimalString
+    .refine((v) => Number(v) >= 0 && Number(v) <= 100, "must be between 0 and 100")
+    .nullable(),
   /** Where the account is held (ISO 3166-1 alpha-2), or null when unset. Decides the
    *  Indonesian tax classification of cash interest (docs/tax.md). */
   country: countryCode.nullable(),
@@ -31,6 +36,7 @@ export const portfolioInputSchema = z.object({
   allowNegativeCash: portfolioFields.allowNegativeCash.default(false),
   documentRetention: portfolioFields.documentRetention.default(false),
   taxAllowanceAnnual: portfolioFields.taxAllowanceAnnual.optional(),
+  cashInterestRatePct: portfolioFields.cashInterestRatePct.optional(),
   country: portfolioFields.country.optional(),
   cryptoTaxVenue: portfolioFields.cryptoTaxVenue.optional(),
 });

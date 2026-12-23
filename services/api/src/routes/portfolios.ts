@@ -117,6 +117,7 @@ export async function portfoliosRoute(app: FastifyInstance) {
         allowNegativeCash: input.allowNegativeCash,
         documentRetention: input.documentRetention,
         taxAllowanceAnnual: input.taxAllowanceAnnual ?? null,
+        cashInterestRatePct: input.cashInterestRatePct ?? null,
         country: input.country ?? null,
         cryptoTaxVenue: input.cryptoTaxVenue ?? null,
       })

@@ -26,8 +26,8 @@ describe("savingsCashOf", () => {
       [depot(), depot({ id: "b" })],
     );
     expect(out?.rows).toEqual([
-      { depotId: "a", name: "A", currency: "EUR", amount: "10", cashCounted: true },
-      { depotId: "a", name: "A", currency: "USD", amount: "5", cashCounted: true },
+      { depotId: "a", name: "A", currency: "EUR", amount: "10", cashCounted: true, ratePct: null },
+      { depotId: "a", name: "A", currency: "USD", amount: "5", cashCounted: true, ratePct: null },
     ]);
   });
 
@@ -37,9 +37,34 @@ describe("savingsCashOf", () => {
       displayCurrency: "EUR",
       fxMissingCurrencies: [],
       rows: [
-        { depotId: "d1", name: "Tagesgeld", currency: "EUR", amount: "1200.00", cashCounted: true },
+        {
+          depotId: "d1",
+          name: "Tagesgeld",
+          currency: "EUR",
+          amount: "1200.00",
+          cashCounted: true,
+          ratePct: null,
+        },
       ],
     });
+  });
+
+  it("gives every row of a depot that depot's stored rate, and null without one", () => {
+    const netWorth = {
+      ...base,
+      byPortfolio: [
+        { portfolioId: "a", name: "A", cashCounted: true, cashDisplay: { EUR: "10", USD: "5" } },
+        { portfolioId: "b", name: "B", cashCounted: true, cashDisplay: { EUR: "3" } },
+      ],
+    } as unknown as NetWorth;
+    const depots = [depot({ id: "a", cashInterestRatePct: "2.5" }), depot({ id: "b" })];
+    const out = savingsCashOf(netWorth, depots, depots);
+    expect(out?.rows.map((r) => r.ratePct)).toEqual(["2.5", "2.5", null]);
+  });
+
+  it("takes the selected depot's rate for a one-depot scope", () => {
+    const out = savingsCashOf(base as unknown as NetWorth, [depot({ cashInterestRatePct: "2.5" })]);
+    expect(out?.rows[0]?.ratePct).toBe("2.5");
   });
 
   it("has no rows for a one-depot scope whose cash is not tracked", () => {

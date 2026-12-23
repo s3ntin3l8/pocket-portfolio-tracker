@@ -36,6 +36,8 @@ export interface Portfolio {
    *  no FSA has been submitted for this depot. The holder's taxAllowanceAnnual cap must not
    *  be exceeded in aggregate across all the holder's portfolios. */
   taxAllowanceAnnual: string | null;
+  /** User-stated annual interest rate on the depot's cash, in percent. A label only. */
+  cashInterestRatePct: string | null;
   /** Where the account is held (ISO 3166-1 alpha-2, e.g. "ID"), or null when unset. Under the
    *  Indonesian tax regime it decides whether cash interest is domestic (20% final) or foreign
    *  income; unset falls back to the currency (IDR = domestic). */

@@ -19,11 +19,13 @@ export interface SavingsCash {
  * reads `/networth`'s `byPortfolio[].cashDisplay`. A one-depot scope is a portfolio summary
  * without `byPortfolio`, so its single row comes from the summary's own `cashDisplay` and the
  * selected depot (`scopePortfolios`), the same fallback the holdings map uses. Null when neither
- * the split nor a depot to attach the cash to is known.
+ * the split nor a depot to attach the cash to is known. Each row carries its depot's stored
+ * `cashInterestRatePct`, looked up in `allPortfolios` for the multi-depot split.
  */
 export function savingsCashOf(
   netWorth: CashSource,
   scopePortfolios: Portfolio[] | undefined,
+  allPortfolios: Portfolio[] | undefined = scopePortfolios,
 ): SavingsCash | null {
   // `netWorth.fxMissingCurrencies` also names holding, income and liability currencies; only a
   // currency holding a positive native cash balance that `cashDisplay` lacks is cash left out.
@@ -31,6 +33,7 @@ export function savingsCashOf(
     .filter(([currency, amount]) => Number(amount) > 0 && !(currency in netWorth.cashDisplay))
     .map(([currency]) => currency);
   if (netWorth.byPortfolio) {
+    const rates = new Map(allPortfolios?.map((p) => [p.id, p.cashInterestRatePct]));
     return {
       displayCurrency: netWorth.displayCurrency,
       fxMissingCurrencies,
@@ -41,6 +44,7 @@ export function savingsCashOf(
           currency,
           amount,
           cashCounted: p.cashCounted,
+          ratePct: rates.get(p.portfolioId) ?? null,
         })),
       ),
     };
@@ -57,6 +61,7 @@ export function savingsCashOf(
           currency,
           amount,
           cashCounted: only.cashCounted,
+          ratePct: only.cashInterestRatePct ?? null,
         }))
       : [],
   };

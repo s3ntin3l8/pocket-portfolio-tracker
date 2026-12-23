@@ -87,6 +87,7 @@ const pf = (id: string, over: Partial<Portfolio> = {}): Portfolio => ({
   allowNegativeCash: false,
   documentRetention: false,
   taxAllowanceAnnual: null,
+  cashInterestRatePct: null,
   country: "DE",
   cryptoTaxVenue: null,
   transactionCount: 3,
@@ -427,6 +428,28 @@ describe("depot page sections", () => {
     fireEvent.keyDown(field, { key: "Enter" });
     await waitFor(() =>
       expect(apiMock.updatePortfolio).toHaveBeenCalledWith("1", { taxAllowanceAnnual: null }),
+    );
+  });
+
+  it("the cash rate field saves a rate, clears to null and rejects an invalid value", async () => {
+    apiMock.updatePortfolio.mockResolvedValue({});
+    intl(<DepotAccounting portfolio={depot} showFsa={false} lead />);
+    const field = screen.getByLabelText("Interest rate on cash");
+    for (const invalid of ["-1", "101", "abc"]) {
+      fireEvent.change(field, { target: { value: invalid } });
+      fireEvent.keyDown(field, { key: "Enter" });
+      expect(screen.getByText("Enter a rate between 0 and 100.")).toBeInTheDocument();
+    }
+    expect(apiMock.updatePortfolio).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: "2.5" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await waitFor(() =>
+      expect(apiMock.updatePortfolio).toHaveBeenCalledWith("1", { cashInterestRatePct: "2.5" }),
+    );
+    fireEvent.change(field, { target: { value: "" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await waitFor(() =>
+      expect(apiMock.updatePortfolio).toHaveBeenCalledWith("1", { cashInterestRatePct: null }),
     );
   });
 

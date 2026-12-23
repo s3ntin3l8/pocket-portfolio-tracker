@@ -38,6 +38,9 @@ type Origin = "settings" | null;
 /** A decimal amount of 0 or more, or empty (no allocation). */
 export const FSA_AMOUNT = /^\d+(\.\d{1,2})?$/;
 
+/** A percentage from 0 to 100, as the API accepts it. */
+const isCashRate = (v: string) => /^\d+(\.\d+)?$/.test(v) && Number(v) <= 100;
+
 /**
  * The broker connection, with every state the existing flows have (connect, awaiting approval,
  * code, connected with Sync now / Re-process / Re-import / Disconnect, expired with Renew). The
@@ -138,7 +141,12 @@ export function DepotAccounting({
 }: {
   portfolio: Pick<
     Portfolio,
-    "id" | "cashCounted" | "allowNegativeCash" | "documentRetention" | "taxAllowanceAnnual"
+    | "id"
+    | "cashCounted"
+    | "allowNegativeCash"
+    | "documentRetention"
+    | "taxAllowanceAnnual"
+    | "cashInterestRatePct"
   >;
   showFsa: boolean;
   /** No connection box: Accounting is the page's lead box. */
@@ -171,6 +179,12 @@ export function DepotAccounting({
     value: portfolio.taxAllowanceAnnual ?? "",
     save: (v) => patch({ taxAllowanceAnnual: v.trim() === "" ? null : v.trim() }),
     validate: (v) => (v.trim() === "" || FSA_AMOUNT.test(v.trim()) ? null : t("amountInvalid")),
+    onSaved: refresh,
+  });
+  const rate = useAutoSaveField({
+    value: portfolio.cashInterestRatePct ?? "",
+    save: (v) => patch({ cashInterestRatePct: v.trim() === "" ? null : v.trim() }),
+    validate: (v) => (v.trim() === "" || isCashRate(v.trim()) ? null : t("cashRateInvalid")),
     onSaved: refresh,
   });
 
@@ -213,6 +227,29 @@ export function DepotAccounting({
           checked={docs.value}
           onCheckedChange={(v) => void docs.commit(v)}
         />
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="min-w-0 flex-1 basis-56 space-y-0.5">
+            <Label htmlFor={`${uid}-rate`}>{tf("cashInterestRate")}</Label>
+            <p id={`${uid}-rate-hint`} className="text-body-sm text-muted-foreground">
+              {rate.error ?? t("cashRateFieldHint")}
+            </p>
+          </div>
+          <div className="relative w-36">
+            <Input
+              id={`${uid}-rate`}
+              inputMode="decimal"
+              className="pr-8 text-right tabular"
+              aria-describedby={`${uid}-rate-hint`}
+              {...rate.inputProps}
+            />
+            <span
+              aria-hidden
+              className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-body-sm text-muted-foreground"
+            >
+              %
+            </span>
+          </div>
+        </div>
         {showFsa && (
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <div className="min-w-0 flex-1 basis-56 space-y-0.5">
