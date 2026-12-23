@@ -62,6 +62,8 @@ export async function fetchReportDocuments(opts: {
         userId: connection.userId,
         portfolioId,
         category: "tax_report",
+        // Every ref extractReportDocuments() returns is an annual tax report.
+        kind: "annual_tax_report",
         taxYear: ref?.taxYear ?? null,
         buf,
         mimeType,

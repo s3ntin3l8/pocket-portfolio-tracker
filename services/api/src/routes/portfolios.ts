@@ -1,6 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
-import { accountHolders, portfolios, transactions, type txSourceEnum } from "@portfolio/db";
+import {
+  accountHolders,
+  instruments,
+  portfolios,
+  transactions,
+  type txSourceEnum,
+} from "@portfolio/db";
 import { portfolioInputSchema, portfolioPatchSchema } from "@portfolio/schema";
 import { flattenPortfolio } from "../lib/portfolio.js";
 import { mapPool } from "../lib/promise-pool.js";
@@ -38,9 +44,11 @@ export async function portfoliosRoute(app: FastifyInstance) {
   // List the authenticated user's portfolios, with holder-derived fields flattened in.
   // A single grouped subquery over the user's transactions computes both `transactionCount`
   // (so the delete-confirm UI can state how much data it will remove) and `sourceCounts`
-  // (so Accounts can classify how each depot's transactions arrive) in one pass.
+  // (so Accounts can classify how each depot's transactions arrive) in one pass, plus the depot
+  // facts the Documents coverage grid needs, over confirmed rows only (not draft/archived).
   app.get("/portfolios", { preHandler: app.authenticate }, async (request) => {
     const id = request.userId;
+    const confirmed = sql`${transactions.status} in ('normal', 'cash_neutral')`;
     const txCounts = app.db
       .select({
         portfolioId: transactions.portfolioId,
@@ -56,9 +64,26 @@ export async function portfoliosRoute(app: FastifyInstance) {
         pytr: sql<number>`count(*) filter (where ${transactions.source} = 'pytr')::int`.as("pytr"),
         pdf: sql<number>`count(*) filter (where ${transactions.source} = 'pdf')::int`.as("pdf"),
         ibkr: sql<number>`count(*) filter (where ${transactions.source} = 'ibkr')::int`.as("ibkr"),
+        firstDate: sql<
+          string | null
+        >`to_char(min(${transactions.executedAt}) filter (where ${confirmed}) at time zone 'UTC', 'YYYY-MM-DD')`.as(
+          "first_date",
+        ),
+        confirmedCount: sql<number>`count(*) filter (where ${confirmed})::int`.as(
+          "confirmed_count",
+        ),
+        instrumentCount:
+          sql<number>`count(${transactions.instrumentId}) filter (where ${confirmed})::int`.as(
+            "instrument_count",
+          ),
+        goldCount:
+          sql<number>`count(*) filter (where ${confirmed} and ${instruments.assetClass} = 'gold')::int`.as(
+            "gold_count",
+          ),
       })
       .from(transactions)
       .innerJoin(portfolios, eq(transactions.portfolioId, portfolios.id))
+      .leftJoin(instruments, eq(transactions.instrumentId, instruments.id))
       .where(eq(portfolios.userId, id))
       .groupBy(transactions.portfolioId)
       .as("tx_counts");
@@ -73,6 +98,10 @@ export async function portfoliosRoute(app: FastifyInstance) {
         pytr: txCounts.pytr,
         pdf: txCounts.pdf,
         ibkr: txCounts.ibkr,
+        firstDate: txCounts.firstDate,
+        confirmedCount: txCounts.confirmedCount,
+        instrumentCount: txCounts.instrumentCount,
+        goldCount: txCounts.goldCount,
       })
       .from(portfolios)
       .leftJoin(accountHolders, eq(portfolios.accountHolderId, accountHolders.id))
@@ -92,6 +121,12 @@ export async function portfoliosRoute(app: FastifyInstance) {
         pdf: Number(r.pdf ?? 0),
         ibkr: Number(r.ibkr ?? 0),
       } satisfies Record<(typeof txSourceEnum.enumValues)[number], number>,
+      firstTransactionDate: r.firstDate ?? null,
+      // A depot whose instrument rows are all gold (a gold savings plan) gets no annual tax
+      // report; a cash-only one is expected to (the data can't say otherwise).
+      annualTaxReportExpected:
+        Number(r.confirmedCount ?? 0) > 0 &&
+        !(Number(r.instrumentCount) > 0 && Number(r.goldCount) === Number(r.instrumentCount)),
     }));
   });
 

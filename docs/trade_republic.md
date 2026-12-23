@@ -262,7 +262,7 @@ Two independent, best-effort document paths, both non-fatal on failure:
 - **Account-level tax reports** (`reports.ts`) — TR's annual "Jährlicher Steuerbericht" and
   its legacy-named siblings never become a draft transaction (they carry no cash/share
   movement); instead their attached PDF is fetched into the user's tax-reports inbox
-  (`storeInboxDocument`, category `tax_report`) every sync, independent of the
+  (`storeInboxDocument`, category `tax_report`, kind `annual_tax_report`) every sync, independent of the
   `documentRetention` toggle. Idempotent per `(userId, sourceEventId)`.
 
 ## Sync schedule

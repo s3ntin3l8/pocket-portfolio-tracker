@@ -3,6 +3,7 @@ import type {
   ParsedGoldContract,
   ImportIssue,
   DocumentCategory,
+  DocumentKind,
 } from "@portfolio/schema";
 
 /** A draft transaction matched a transaction already committed to the candidate portfolio
@@ -184,6 +185,8 @@ export interface DocumentUrlResponse {
 export interface InboxDocument {
   id: string;
   category: string;
+  /** What a tax report is; null on receipts. */
+  kind: DocumentKind | null;
   taxYear: number | null;
   /** "pytr" for a TR postbox fetch, "upload" for a user upload. */
   source: string | null;

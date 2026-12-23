@@ -75,8 +75,7 @@ afterAll(async () => {
   delete process.env.RATE_LIMIT_MAX;
 });
 
-/** Register a user (upserts via /me, satisfying documents.userId's FK) and return their id. */
-async function ensureUser(sub: string): Promise<string> {
+async function authFor(sub: string): Promise<{ authorization: string }> {
   const token = await new SignJWT({ email: `${sub}@test.example` })
     .setProtectedHeader({ alg: "ES256" })
     .setSubject(sub)
@@ -85,11 +84,12 @@ async function ensureUser(sub: string): Promise<string> {
     .setIssuedAt()
     .setExpirationTime("1h")
     .sign(privateKey);
-  const res = await app.inject({
-    method: "GET",
-    url: "/me",
-    headers: { authorization: `Bearer ${token}` },
-  });
+  return { authorization: `Bearer ${token}` };
+}
+
+/** Register a user (upserts via /me, satisfying documents.userId's FK) and return their id. */
+async function ensureUser(sub: string): Promise<string> {
+  const res = await app.inject({ method: "GET", url: "/me", headers: await authFor(sub) });
   return (res.json() as { id: string }).id;
 }
 
@@ -172,10 +172,18 @@ describe("fetchReportDocuments", () => {
     expect(docs).toHaveLength(1);
     expect(docs[0]).toMatchObject({
       category: "tax_report",
+      kind: "annual_tax_report",
       taxYear: 2025,
       source: "pytr",
       portfolioId,
     });
+
+    const res = await app.inject({
+      method: "GET",
+      url: "/documents?category=tax_report",
+      headers: await authFor("fetch-1"),
+    });
+    expect(res.json()).toEqual([expect.objectContaining({ kind: "annual_tax_report" })]);
   });
 
   it("is idempotent: a second fetch with the same sourceEventId stores nothing new", async () => {

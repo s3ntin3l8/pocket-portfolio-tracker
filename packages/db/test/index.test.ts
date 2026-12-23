@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
@@ -5,7 +6,7 @@ import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
 import { eq } from "drizzle-orm";
-import { schema, users, portfolios, instruments, transactions } from "../src/index.js";
+import { schema, users, portfolios, instruments, transactions, documents } from "../src/index.js";
 
 const migrationsFolder = path.resolve(import.meta.dirname, "../drizzle");
 
@@ -122,6 +123,36 @@ describe("@portfolio/db schema", () => {
 
     await db.insert(transactions).values(row);
     await expect(db.insert(transactions).values(row)).rejects.toThrow();
+  });
+
+  it("0112 backfills existing tax reports to annual_tax_report, not receipts", async () => {
+    const [user] = await db
+      .insert(users)
+      .values({ authSub: "authentik|kind", email: "kind@example.com" })
+      .returning();
+    const rows = await db
+      .insert(documents)
+      .values(
+        ["tax_report", "receipt"].map((category) => ({
+          userId: user.id,
+          storageKey: `k/${category}`,
+          mimeType: "application/pdf",
+          category,
+        })),
+      )
+      .returning();
+    const file = readdirSync(migrationsFolder).find((f) => f.startsWith("0112_"))!;
+    const statements = readFileSync(path.join(migrationsFolder, file), "utf8").split(
+      "--> statement-breakpoint",
+    );
+    await client.query(statements[1]);
+
+    const after = await db.select().from(documents).where(eq(documents.userId, user.id));
+    expect(Object.fromEntries(after.map((d) => [d.category, d.kind]))).toEqual({
+      tax_report: "annual_tax_report",
+      receipt: null,
+    });
+    expect(rows.map((d) => d.kind)).toEqual([null, null]);
   });
 
   // Supabase's Data API exposes any public table without RLS to the anon role; see

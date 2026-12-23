@@ -196,7 +196,8 @@ export async function seedAccounts(
   // Annual tax reports in the inbox (Reports › Documents, the coverage grid): rows only, no
   // stored file, so the grid and list render but a download in the demo has nothing to serve.
   // Gaps on purpose: Interactive Brokers and Bibit have no 2025 report, and Pegadaian (gold)
-  // has none at all. Fixed dates, so the page reads the same on every run.
+  // has none at all. The year-end Depotauszug is a depot statement, kind `other`, not a report.
+  // Fixed dates, so the page reads the same on every run.
   const DEMO_DOCS: [typeof trPortfolio, number, string, "pytr" | "upload", number, string][] = [
     [trPortfolio, 2022, "Steuerbericht_2022.pdf", "pytr", 166_012, "2023-02-04"],
     [trPortfolio, 2023, "Steuerbericht_2023.pdf", "pytr", 179_340, "2024-02-05"],
@@ -222,6 +223,7 @@ export async function seedAccounts(
       status: "retained",
       source,
       category: "tax_report",
+      kind: filename.startsWith("Depotauszug") ? "other" : "annual_tax_report",
       taxYear,
       storedAt: new Date(`${stored}T09:00:00Z`),
     })),

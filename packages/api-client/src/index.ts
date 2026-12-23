@@ -19,6 +19,7 @@ import type {
   StorageSettingsUpdate,
   StorageSecretInput,
   DocumentCategory,
+  DocumentKind,
   BondCouponRateSchedule,
 } from "@portfolio/schema";
 
@@ -39,7 +40,7 @@ export type { BondCouponRateSchedule, BondRatePeriod } from "@portfolio/schema";
 export type { ImportIssue, ParsedGoldContract, ProviderCredentialInput } from "@portfolio/schema";
 export type { ImportStrategy, ImportSettingsUpdate } from "@portfolio/schema";
 export type { StorageSettingsUpdate, StorageSecretInput } from "@portfolio/schema";
-export type { DocumentCategory } from "@portfolio/schema";
+export type { DocumentCategory, DocumentKind } from "@portfolio/schema";
 export * from "./types-admin.js";
 export * from "./types-user.js";
 export * from "./types-tax.js";
@@ -1333,27 +1334,34 @@ export function createApiClient(config: ApiClientConfig) {
      *  document must be associated with the account it covers. */
     uploadDocument: (
       file: File | Blob,
-      opts: { category?: DocumentCategory; taxYear?: number; portfolioId: string },
+      opts: {
+        category?: DocumentCategory;
+        taxYear?: number;
+        portfolioId: string;
+        kind?: DocumentKind;
+      },
     ) => {
       const form = new FormData();
       form.append("file", file, (file as File).name ?? "document.pdf");
       if (opts.category) form.append("category", opts.category);
       if (opts.taxYear != null) form.append("taxYear", String(opts.taxYear));
       form.append("portfolioId", opts.portfolioId);
+      if (opts.kind) form.append("kind", opts.kind);
       return request<{
         id: string;
         duplicate: boolean;
         category: DocumentCategory;
+        kind: DocumentKind | null;
         taxYear: number | null;
         /** Where the stored copy is filed: for a duplicate, the existing row's depot. */
         portfolioId: string | null;
       }>("POST", "/documents", form);
     },
-    /** File a stored inbox document under another depot and/or tax year (`taxYear: null`
+    /** File a stored inbox document under another depot, tax year and/or kind (`taxYear: null`
      *  clears it). `portfolioId` must be one of the caller's portfolios. */
     updateDocument: (
       documentId: string,
-      patch: { taxYear?: number | null; portfolioId?: string },
+      patch: { taxYear?: number | null; portfolioId?: string; kind?: DocumentKind },
     ) => request<InboxDocument>("PATCH", `/documents/${documentId}`, patch),
     /** Delete an inbox document (removes the stored file too). */
     deleteDocument: (documentId: string) => request<void>("DELETE", `/documents/${documentId}`),

@@ -24,7 +24,7 @@ import type { FastifyInstance } from "fastify";
 import { documents } from "@portfolio/db";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { schema } from "@portfolio/db";
-import type { DocumentCategory } from "@portfolio/schema";
+import type { DocumentCategory, DocumentKind } from "@portfolio/schema";
 import { extFromMime } from "./naming.js";
 import { sanitiseFilename } from "./receipts.js";
 
@@ -59,6 +59,8 @@ export interface StoreInboxDocumentOptions {
    *  comment: every inbox document must be associated with an account). */
   portfolioId: string;
   category: DocumentCategory;
+  /** What a tax report is; null for a receipt. */
+  kind: DocumentKind | null;
   taxYear?: number | null;
   buf: Buffer;
   mimeType: string;
@@ -77,6 +79,7 @@ export interface InboxDocumentMeta {
   userId: string;
   portfolioId: string | null;
   category: string;
+  kind: DocumentKind | null;
   taxYear: number | null;
   storageKey: string;
   mimeType: string;
@@ -103,6 +106,7 @@ export async function storeInboxDocument(
     userId,
     portfolioId,
     category,
+    kind,
     taxYear,
     buf,
     mimeType,
@@ -141,6 +145,7 @@ export async function storeInboxDocument(
         sizeBytes: buf.byteLength,
         status: "retained",
         category,
+        kind,
         taxYear: taxYear ?? null,
         source: source ?? null,
         sourceEventId: sourceEventId ?? null,
@@ -207,7 +212,7 @@ export async function listInboxDocuments(
 }
 
 /**
- * Re-file an inbox document under another depot and/or tax year (only the fields given).
+ * Re-file an inbox document under another depot, tax year and/or kind (only the fields given).
  * The storage key keeps its original year segment: it is an opaque handle, read back from the
  * row, so the object never moves. IDOR guard (owner, and an owned target portfolio) is the
  * caller's responsibility.
@@ -215,11 +220,12 @@ export async function listInboxDocuments(
 export async function updateInboxDocument(
   app: AppLikeDb,
   documentId: string,
-  patch: { taxYear?: number | null; portfolioId?: string },
+  patch: { taxYear?: number | null; portfolioId?: string; kind?: DocumentKind },
 ): Promise<InboxDocumentMeta | null> {
-  const set: { taxYear?: number | null; portfolioId?: string } = {};
+  const set: typeof patch = {};
   if (patch.taxYear !== undefined) set.taxYear = patch.taxYear;
   if (patch.portfolioId !== undefined) set.portfolioId = patch.portfolioId;
+  if (patch.kind !== undefined) set.kind = patch.kind;
   const [row] = await db(app)
     .update(documents)
     .set(set)

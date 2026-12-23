@@ -812,3 +812,24 @@ regime only" caveat. **Keep that text in sync with this document** when the rule
   `portfolios.taxAllowanceAnnual`, `lossCarryforward`, `instruments.partialExemptionRate`.
 - `apps/web/src/app/[locale]/(app)/tax/`, `apps/web/src/app/[locale]/(app)/reports/` —
   the pages that render both regimes.
+
+## Documents inbox and report coverage
+
+Tax PDFs live in the documents inbox (`GET /documents?category=tax_report`, `POST /documents`,
+`PATCH /documents/:id`, `DELETE /documents/:id`). Each tax report has a `kind`:
+
+- `annual_tax_report`: the depot's annual tax report (Jahressteuerbescheinigung, TR
+  Steuerbericht, bukti potong). Trade Republic fetches and uploads without a `kind` get this;
+  rows that existed before the field did were backfilled to it.
+- `other`: any other account-level document (a year-end depot statement, an ex-post cost report).
+
+Receipts have `kind: null`. A wrongly filed upload is corrected with `PATCH /documents/:id`
+(`{ "kind": "other" }`).
+
+`GET /portfolios` carries two facts per depot for the coverage grid, both derived on read from
+confirmed transactions (status `normal` or `cash_neutral`):
+
+- `firstTransactionDate`: the UTC date (`YYYY-MM-DD`) of the earliest one, or `null`.
+- `annualTaxReportExpected`: `false` for a depot without any, and for one whose transactions
+  with an instrument are all on gold instruments (a gold savings plan issues no annual tax
+  report); `true` otherwise, including a cash-only depot.

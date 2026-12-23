@@ -30,6 +30,8 @@ export const documents = pgTable(
     sourceEventId: text("source_event_id"),
     category: text("category").notNull().default("receipt"),
     taxYear: integer("tax_year"),
+    // "annual_tax_report" | "other" on tax_report rows; null on receipts.
+    kind: text("kind"),
     storedAt: timestamp("stored_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

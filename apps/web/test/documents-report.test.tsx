@@ -108,6 +108,7 @@ function doc(p: Partial<InboxDocument>): InboxDocument {
   return {
     id: "x",
     category: "tax_report",
+    kind: "annual_tax_report",
     taxYear: 2025,
     source: "upload",
     originalFilename: "report.pdf",
