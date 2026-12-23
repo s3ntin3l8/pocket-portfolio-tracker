@@ -1,9 +1,11 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
+import { eq, sql } from "drizzle-orm";
 import { instruments, loans, transactions } from "@portfolio/db";
 import { paginatedTransactionsResponseSchema } from "@portfolio/schema";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
+import { feeFilterCondition } from "../../src/routes/transactions/list.js";
 
 // The fee filter's edge cases (docs/fees.md "Fee kind on each transaction"): a row matches a kind
 // when any of its cost parts has it; `hasFees` must be a boolean.
@@ -144,4 +146,61 @@ describe("fee filter", () => {
     expect(bad.statusCode).toBe(400);
     expect(bad.json()).toEqual({ error: "invalid_fee_kind" });
   });
+
+  it("does not re-resolve the filter on a cache hit", async () => {
+    // The columns of the candidate query `feeFilterCondition` runs.
+    const candidate = "fees,id,loanId,price,savingsPlanId,status,type";
+    const select = vi.spyOn(app.db, "select");
+    const candidateQueries = () =>
+      select.mock.calls.filter(([f]) => f && Object.keys(f).sort().join() === candidate).length;
+    try {
+      for (const url of [
+        `/portfolios/${pf}/transactions?page=1&pageSize=49&hasFees=true`,
+        "/networth/transactions?page=1&pageSize=49&hasFees=true",
+      ]) {
+        select.mockClear();
+        const first = await app.inject({ method: "GET", url, headers });
+        expect(first.json().total, url).toBe(2);
+        expect(candidateQueries(), url).toBe(1);
+        select.mockClear();
+        const second = await app.inject({ method: "GET", url, headers });
+        expect(candidateQueries(), url).toBe(0);
+        expect(second.json(), url).toEqual(first.json());
+      }
+    } finally {
+      select.mockRestore();
+    }
+  });
+
+  it("filters more rows than the driver takes bind parameters", async () => {
+    const created = await app.inject({
+      method: "POST",
+      url: "/portfolios",
+      headers,
+      payload: { name: "Many fees", baseCurrency: "IDR", cashCounted: true },
+    });
+    const big: string = created.json().id;
+    const total = 65_536;
+    // Seeded in one statement: the same rows through drizzle's `values` take minutes.
+    await app.db.execute(sql`
+      INSERT INTO transactions (portfolio_id, type, quantity, price, currency, executed_at)
+      SELECT ${big}::uuid, 'fee', 0, 1, 'IDR', '2025-04-01T10:00:00Z'
+      FROM generate_series(1, ${total}::int)
+    `);
+
+    const res = await app.inject({
+      method: "GET",
+      url: `/portfolios/${big}/transactions?page=1&pageSize=5&hasFees=true`,
+      headers,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().total).toBe(total);
+
+    // PGlite may be laxer about the limit than a real server, so check the statement itself.
+    const condition = await feeFilterCondition(app, [eq(transactions.portfolioId, big)], {
+      kind: null,
+    });
+    const built = app.db.select().from(transactions).where(condition).toSQL();
+    expect(built.params).toHaveLength(1);
+  }, 120_000);
 });

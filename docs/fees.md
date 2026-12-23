@@ -50,7 +50,9 @@ its cost parts has it, so a loan `fee` leg with its own `fees` matches both `fin
 `other` (its `feeKind` label is `financing`), exactly the parts the report sums. The filter
 combines with the other filters, and the list's `total` and summary follow it, as they follow
 `type` or `year`. SQL narrows the candidates (a non-zero `fees` or a `fee` row); each candidate is
-then classified by `feeParts` from the columns it reads.
+then classified by `feeParts` from the columns it reads. The matching ids go back into the list
+query as one array parameter, so their number is not bounded by the driver's bind-parameter limit,
+and a cached list page does not re-resolve them.
 
 Two differences from the report are the list's own rules, not the classifier's: the list shows
 drafts and archived rows (with their `status`; its summary counts confirmed rows only), which the

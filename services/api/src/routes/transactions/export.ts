@@ -4,7 +4,7 @@ import { instruments, portfolios, transactions } from "@portfolio/db";
 import { txRowToCore } from "../../services/tx-core.js";
 import { csvStream, EXPORT_BATCH_SIZE, type ExportRow } from "../../services/transactions-csv.js";
 import {
-  feeFilterCondition,
+  withFeeCondition,
   hideCashRows,
   listFilterConditions,
   parseFeeFilter,
@@ -98,7 +98,7 @@ async function withFeeFilter(
 ): Promise<SQL[] | "invalid"> {
   const filter = parseFeeFilter(query);
   if (filter === "invalid") return "invalid";
-  return filter ? [...conditions, await feeFilterCondition(app, conditions, filter)] : conditions;
+  return withFeeCondition(app, conditions, filter);
 }
 
 /** The filters of `query`, plus the draft filter the list applies to its rows. */
