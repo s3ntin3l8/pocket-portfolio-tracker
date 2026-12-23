@@ -16,7 +16,7 @@ repos:
 
   # File-size ratchet: no file over 1200 code lines may grow (.filelength-baseline.json).
   - repo: https://github.com/s3ntin3l8/filelength
-    rev: v0.3.0
+    rev: v0.4.0
     hooks:
       - id: filelength
 
