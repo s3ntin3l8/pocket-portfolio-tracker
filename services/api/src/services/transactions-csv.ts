@@ -25,9 +25,13 @@ export const CSV_COLUMNS = [
 export const EXPORT_BATCH_SIZE = 500;
 
 /** UTF-8 byte order mark, so spreadsheet apps read the file as UTF-8. */
-const BOM = "\uFEFF";
+export const CSV_BOM = "\uFEFF";
 
 const NUMERIC = /^-?\d+(\.\d+)?([eE][-+]?\d+)?$/;
+
+/** A value a spreadsheet would read as a formula gets a leading apostrophe (see `csvCell`). */
+export const formulaGuard = (v: string): string =>
+  /^[=+\-@\t\r]/.test(v) && !NUMERIC.test(v) ? `'${v}` : v;
 
 /**
  * One CSV cell (RFC 4180): quoted when it holds a comma, a quote or a line break, quotes
@@ -36,8 +40,7 @@ const NUMERIC = /^-?\d+(\.\d+)?([eE][-+]?\d+)?$/;
  * amount stays a number).
  */
 export function csvCell(value: string | null | undefined): string {
-  let v = value ?? "";
-  if (/^[=+\-@\t\r]/.test(v) && !NUMERIC.test(v)) v = `'${v}`;
+  const v = formulaGuard(value ?? "");
   return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
 
@@ -102,7 +105,7 @@ export function csvStream(
       try {
         if (!started) {
           started = true;
-          this.push(`${BOM}${csvLine([...CSV_COLUMNS])}`);
+          this.push(`${CSV_BOM}${csvLine([...CSV_COLUMNS])}`);
           return;
         }
         if (done) {

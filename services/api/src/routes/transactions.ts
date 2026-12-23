@@ -13,6 +13,7 @@ import { registerYearsRoutes } from "./transactions/years.js";
 import { registerGoldRoutes } from "./transactions/gold.js";
 import { registerTaxRoutes } from "./transactions/tax.js";
 import { registerContributionsRoutes } from "./transactions/contributions.js";
+import { registerContributionsExportRoutes } from "./transactions/contributions-export.js";
 import { registerSparplanRoutes } from "./transactions/sparplan.js";
 import { registerHistoryRoutes } from "./transactions/history.js";
 import { registerNetworthRoutes } from "./transactions/networth.js";
@@ -30,6 +31,7 @@ export async function transactionsRoute(app: FastifyInstance) {
   registerGoldRoutes(app);
   registerTaxRoutes(app);
   registerContributionsRoutes(app);
+  registerContributionsExportRoutes(app);
   registerSparplanRoutes(app);
   registerHistoryRoutes(app);
   registerNetworthRoutes(app);
