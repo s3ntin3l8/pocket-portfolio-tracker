@@ -171,6 +171,11 @@ refusing a price-0 `transfer_in` with 400 `transfer_cost_basis_required` (#818).
   - `contentHash`.
   - The `(portfolioId, source, externalId)` unique index with `onConflictDoNothing`.
   - The count-aware cross-source `(instrument, type, day, qty, price)` fingerprint.
+- At review and confirm, two rules on top of those levels (#1388):
+  - A **same record** (same `externalId` and source as a confirmed row, `dedup/same-record.ts`) is
+    flagged `sameRecord` and is not a duplicate the user can override: no "Add anyway".
+  - A per-row `"import"` resolution clears a confirmed-row match only, **never a pending one**;
+    that needs `"skip"` or `"enrich"`.
 - AI write tools are only offered to write-scoped credentials (`createTools(client, { write })`).
 - Assistant model output is untrusted: its Markdown never renders images or raw HTML.
 

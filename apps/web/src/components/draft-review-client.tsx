@@ -136,6 +136,7 @@ export function DraftReviewClient({
         const likelyDuplicate: LikelyDuplicate | null = ann
           ? {
               kind: ann.kind,
+              sameRecord: ann.sameRecord,
               source: ann.matchedSource,
               executedAt: ann.matchedExecutedAt,
               matchedTransactionId: ann.matchedTransactionId,

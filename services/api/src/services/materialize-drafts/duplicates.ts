@@ -2,6 +2,7 @@ import { and, eq, gte, lte } from "drizzle-orm";
 import { transactions } from "@portfolio/db";
 import type { ParsedTransaction } from "@portfolio/schema";
 import { findCrossSourceDuplicates, classifyMatchBySource } from "../parsers/dedup.js";
+import { isSameRecord, sameRecordKeys } from "../parsers/dedup/same-record.js";
 import { getStagedDocumentId } from "../../storage/receipts.js";
 import { CONFIRMED_TX_STATUSES, isEnrichmentCapable } from "../import-policy.js";
 import type { ResolvedDraft } from "./instruments.js";
@@ -105,9 +106,7 @@ export async function classifyDraftDuplicates(
   );
   const pendingRows = rows.filter((r) => r.status === "draft");
 
-  const committedExtKeys = new Set(
-    confirmedRows.filter((r) => r.externalId).map((r) => `${r.source}|${r.externalId}`),
-  );
+  const committedExtKeys = sameRecordKeys(confirmedRows);
 
   const toCandidate = (r: (typeof rows)[number]): CommittedCandidate => ({
     id: r.id,
@@ -132,7 +131,7 @@ export async function classifyDraftDuplicates(
     ({ draftIndex }) => {
       const d = resolved[draftIndex].draft;
       const prospectiveExtId = d.externalId ?? `import:${importId}:${draftIndex}`;
-      return !committedExtKeys.has(`${source}|${prospectiveExtId}`);
+      return !isSameRecord(committedExtKeys, source, prospectiveExtId);
     },
   );
 

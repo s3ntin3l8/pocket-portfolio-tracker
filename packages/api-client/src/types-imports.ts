@@ -15,6 +15,8 @@ export interface LikelyDuplicate {
    *   → amber warning badge; excluded from default "Confirm all", blocks with 409.
    */
   kind: "enrichment" | "duplicate";
+  /** The match is the very same broker record: Confirm never writes it again (#1388). */
+  sameRecord?: boolean;
   /** Source of the already-committed transaction (e.g. "csv", "screenshot"). */
   source: string | null;
   /** When the already-committed transaction executed (ISO date). */
@@ -31,6 +33,8 @@ export interface DuplicateAnnotation {
   /** Index into the import's stored draft list (parsedJson.drafts). */
   draftIndex: number;
   kind: "enrichment" | "duplicate";
+  /** See {@link LikelyDuplicate.sameRecord}. */
+  sameRecord?: boolean;
   matchedTransactionId: string;
   matchedSource: string | null;
   matchedExecutedAt: string;

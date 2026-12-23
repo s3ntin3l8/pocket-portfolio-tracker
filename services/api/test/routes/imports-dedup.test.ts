@@ -109,6 +109,7 @@ describe("import dedup + account mismatch (#196, #197)", () => {
     const dkbDraft = r2.json().drafts[0];
     expect(dkbDraft.likelyDuplicate).toBeTruthy();
     expect(dkbDraft.likelyDuplicate.source).toBe("screenshot");
+    expect(dkbDraft.likelyDuplicate.sameRecord).toBeUndefined();
     expect(dkbDraft.likelyDuplicate.executedAt.slice(0, 10)).toBe("2026-06-15");
 
     await a.close();

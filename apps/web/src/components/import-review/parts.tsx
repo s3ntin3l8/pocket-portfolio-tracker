@@ -40,7 +40,9 @@ export function isLowConfidence(d: Pick<ImportDraft, "confidence">): boolean {
 /**
  * What Confirm does with the drafts (the same predicate `useImportConfirm` sends): a plain
  * duplicate is left out, an enrichment is folded into the existing transaction, everything
- * else is added. A duplicate the user chose to "Add anyway" is added too. A transfer without its cost basis is added too, but only once the price is in:
+ * else is added. A duplicate the user chose to "Add anyway" is added too, unless it is the very
+ * same broker record (`sameRecord`, also counted apart: it cannot be added). A transfer without its
+ * cost basis is added too, but only once the price is in:
  * until then the server refuses the whole confirm. Cost basis and attention count only the drafts
  * Confirm sends, so a skipped duplicate never claims to block it.
  */
@@ -51,6 +53,7 @@ export function confirmOutcome(
   let added = 0;
   let addedAnyway = 0;
   let duplicates = 0;
+  let sameRecords = 0;
   let enrichments = 0;
   let costBasis = 0;
   let lowConfidence = 0;
@@ -59,8 +62,10 @@ export function confirmOutcome(
     const kind = d.likelyDuplicate?.kind;
     // A plain duplicate is not sent, so it can neither block Confirm nor need attention —
     // unless the user chose "Add anyway": then it is added like any other draft.
-    if (kind === "duplicate" && !(d.uid && addAnyway.has(d.uid))) {
+    const sameRecord = d.likelyDuplicate?.sameRecord;
+    if (kind === "duplicate" && (sameRecord || !(d.uid && addAnyway.has(d.uid)))) {
       duplicates++;
+      if (sameRecord) sameRecords++;
       continue;
     }
     if (kind === "enrichment") enrichments++;
@@ -72,7 +77,16 @@ export function confirmOutcome(
     if (low) lowConfidence++;
     if (cb || low) attention++;
   }
-  return { added, addedAnyway, duplicates, enrichments, costBasis, lowConfidence, attention };
+  return {
+    added,
+    addedAnyway,
+    duplicates,
+    sameRecords,
+    enrichments,
+    costBasis,
+    lowConfidence,
+    attention,
+  };
 }
 
 /** Quantity without trailing zeros, grouped for the locale. */
@@ -178,7 +192,9 @@ export function DraftFlag({
   onViewMatch?: (transactionId: string) => void;
 }) {
   const t = useTranslations("Import.review");
+  const tc = useTranslations("Import.review.card");
   const match = useMatchLabel();
+  const sameRecord = draft.likelyDuplicate?.sameRecord;
   const kind = draft.likelyDuplicate?.kind;
   const matchedId = draft.likelyDuplicate?.matchedTransactionId;
   // Named per draft, as the row's Edit and Remove are, so two flagged rows stay apart.
@@ -186,7 +202,9 @@ export function DraftFlag({
   if (kind === "duplicate" || kind === "enrichment") {
     const Icon = kind === "duplicate" ? ArrowLeftRight : Plus;
     let action: ReactNode = null;
-    if (kind === "duplicate" && onToggleAddAnyway) {
+    if (kind === "duplicate" && sameRecord) {
+      action = <span>{tc("duplicateSub")}</span>;
+    } else if (kind === "duplicate" && onToggleAddAnyway) {
       action = (
         <button
           type="button"
@@ -213,7 +231,7 @@ export function DraftFlag({
     return (
       <span className="inline-flex flex-wrap items-center gap-x-1.5 text-body-sm text-muted-foreground">
         <Icon aria-hidden className="size-3.5 shrink-0" />
-        {t(kind, match(draft))}
+        {t(kind === "duplicate" && sameRecord ? "sameRecord" : kind, match(draft))}
         {kind === "duplicate" && addAnyway ? (
           <>
             <span aria-hidden>·</span>
