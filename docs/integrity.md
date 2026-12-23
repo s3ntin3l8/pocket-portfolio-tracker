@@ -63,6 +63,16 @@ touch every cost basis in the app, and every golden ledger, for no gain. Instead
 The `twr-v-pair` ledger covers the TWR chain's V-pair rule (`neutralizeVPairs`, #1263): a one-day
 artifact snapshot and its rebound chain as neutral instead of leaving a permanent step.
 
+### Last update
+
+**Definition.** `lastUpdatedAt` on each `byPortfolio[]` entry of `GET /networth` and on
+`GET /portfolios/:id/summary` (not on the `/networth` top level) is the newest of that depot's
+latest confirmed transaction `executedAt` (status `normal` or `cash_neutral`, never one dated in
+the future) and the latest `lastSyncAt` of a Trade Republic or Interactive Brokers connection
+bound to it. ISO timestamp, `null` with neither. Prices are not part of it (shared market data
+that moves daily), and neither is `createdAt` or the request time. The web shows its UTC day.
+Loaded by `loadDepotLastUpdated` (`services/depot-last-updated.ts`).
+
 ### Year-to-date price change
 
 **Definition.** `ytdChangePct` on every holding row of `GET /networth` (merged rows and each

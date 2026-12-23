@@ -116,6 +116,7 @@ function depotsOf(netWorth: NetWorth, selected: Portfolio | null): NetWorthPortf
       accountHolderId: selected.accountHolderId,
       country: selected.country,
       cashCounted: selected.cashCounted,
+      lastUpdatedAt: netWorth.lastUpdatedAt ?? null,
       netWorth: "0",
       totalMarketValue: "0",
       totalUnrealizedPnL: "0",

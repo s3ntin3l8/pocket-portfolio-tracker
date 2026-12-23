@@ -154,6 +154,8 @@ const valuationShape = {
   allocation: allocationBreakdownResponseSchema.optional(),
   drift: z.record(z.string(), z.array(driftRowResponseSchema)).optional(),
   gain: gainSummaryResponseSchema.optional(),
+  /** One depot's last update (ISO; see `netWorthPortfolioResponseSchema`). Summary only. */
+  lastUpdatedAt: z.string().nullable().optional(),
 };
 
 /** `GET /portfolios/:id/summary`. */
@@ -183,6 +185,11 @@ export const netWorthPortfolioResponseSchema = z.looseObject({
   accountHolderId: z.string().nullable(),
   country: z.string().nullable(),
   cashCounted: z.boolean(),
+  /**
+   * The newest of the depot's latest confirmed, not future-dated transaction and its broker's
+   * last sync (ISO); null with neither. Never the request time.
+   */
+  lastUpdatedAt: z.string().nullable(),
   netWorth: decimalOut,
   totalMarketValue: decimalOut,
   totalUnrealizedPnL: decimalOut,

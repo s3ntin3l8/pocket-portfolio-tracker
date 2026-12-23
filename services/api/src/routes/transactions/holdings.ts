@@ -11,6 +11,7 @@ import {
 } from "@portfolio/db";
 import { toCoreTxns } from "../../services/tx-core.js";
 import { netManualAdjustments } from "../../services/pytr/reconcile.js";
+import { loadDepotLastUpdated } from "../../services/depot-last-updated.js";
 import { loadSparklines } from "../../services/sparklines.js";
 import { loadYtdInputs, ytdChangeFor } from "../../services/ytd-change.js";
 import { needsSectorEnrichment, needsNameEnrichment } from "../../services/instrument-metadata.js";
@@ -296,10 +297,12 @@ export function registerHoldingsRoutes(app: FastifyInstance) {
       const instrumentIds = summary.holdings.map((h) => h.instrumentId);
       const spark = await loadSparklines(app.db, instrumentIds);
       const ytd = await loadYtdInputs(app.db, instrumentIds, new Date());
+      const lastUpdated = await loadDepotLastUpdated(app.db, [portfolioId]);
       request.timingName = "GET /portfolios/:id/summary";
       request.timingMeta = { portfolioId, holdingCount: summary.holdings.length };
       return {
         ...summary,
+        lastUpdatedAt: lastUpdated.get(portfolioId) ?? null,
         holdings: summary.holdings.map((h) => ({
           ...h,
           instrument: metaById.get(h.instrumentId) ?? null,

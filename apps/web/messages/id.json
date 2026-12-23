@@ -3925,7 +3925,7 @@
     "personTotal": "Total orang",
     "personCounts": "{depots} depot · {positions} posisi",
     "positionsByValue": "Posisi menurut nilai",
-    "lastSync": "Sinkronisasi terakhir",
+    "lastUpdate": "Pembaruan terakhir",
     "loginExpired": "Login kedaluwarsa, sinkronisasi dijeda",
     "loginExpiredShort": "login kedaluwarsa",
     "currencies": "Mata uang",
