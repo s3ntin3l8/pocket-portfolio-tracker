@@ -68,7 +68,7 @@ async function aiView(app: FastifyInstance) {
   });
 
   const tasks = AI_TASKS.map((task) => {
-    const t = resolveTask(task, cfg);
+    const t = resolveTask(task, cfg, app.log);
     const { provider, model, effort, usable, fallback } = t;
     return { task, provider, model, effort, usable, fallback };
   });

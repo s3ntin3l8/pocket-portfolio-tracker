@@ -9,6 +9,7 @@ import { desc, eq, like } from "drizzle-orm";
 import { adminAuditLog, aiTaskSettings, providerCredentials } from "@portfolio/db";
 import { buildApp } from "../../src/app.js";
 import { closeDb, getDb } from "../../src/db/client.js";
+import { FallbackScreenshotParser } from "../../src/services/ai/fallback-parser.js";
 
 const ISSUER = "https://auth.test/application/o/portfolio/";
 const AUDIENCE = "portfolio-tracker";
@@ -169,6 +170,7 @@ describe("vision fallback provider", () => {
     ["429", 429],
     ["a failed request", new TypeError("fetch failed")],
     ["a timeout", new DOMException("timed out", "TimeoutError")],
+    ["an aborted request", new DOMException("aborted", "AbortError")],
   ])("falls back once when the primary answers %s", async (_label, failure) => {
     expect((await setVision(CLAUDE, GEMINI)).statusCode).toBe(200);
     stubProviders({ claude: failure });
@@ -212,6 +214,27 @@ describe("vision fallback provider", () => {
     expect((await importImage()).statusCode).toBe(502);
     expect(calls).toEqual(["claude"]);
   });
+
+  it.each(["ollama_pdf_not_supported", "claude_parser_not_configured"])(
+    "does not fall back on %s",
+    async (code) => {
+      const parse = vi.fn();
+      const parser = new FallbackScreenshotParser(
+        {
+          name: "primary",
+          isConfigured: () => true,
+          parse: async () => {
+            throw new Error(code);
+          },
+        },
+        { name: "secondary", isConfigured: () => true, parse },
+      );
+      await expect(parser.parse({ data: Buffer.from(""), mimeType: "image/png" })).rejects.toThrow(
+        code,
+      );
+      expect(parse).not.toHaveBeenCalled();
+    },
+  );
 
   it("describes the primary's failure when both fail", async () => {
     await setVision(CLAUDE, GEMINI);
