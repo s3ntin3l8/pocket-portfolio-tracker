@@ -12,9 +12,12 @@ import type {
 import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Spinner } from "@/components/ui/spinner";
-import { formatDateTime } from "@/lib/utils";
 import { SettingsGroup } from "@/components/settings-page/parts";
-import { setIntegrityReport, useIntegrityReport } from "@/components/settings-page/integrity-store";
+import {
+  setIntegrityReport,
+  useCheckedDate,
+  useIntegrityReport,
+} from "@/components/settings-page/integrity-store";
 
 /** The slice of the API client this panel needs (injectable for tests). */
 export type IntegrityCheckClient = Pick<ApiClient, "getIntegrityReport">;
@@ -45,20 +48,25 @@ export function IntegrityCheckPanel({
   const t = useTranslations("Settings");
   const tp = useTranslations("SettingsPage");
   const locale = useLocale();
+  const checkedDate = useCheckedDate(locale);
   const shared = useIntegrityReport();
-  const [state, setState] = useState<State>(() =>
-    shared ? { status: "done", report: shared } : { status: "idle" },
-  );
+  // Only the run in progress is local; the report itself is always the shared one.
+  const [runState, setRunState] = useState<"idle" | "running" | "error">("idle");
+  const state: State =
+    runState !== "idle"
+      ? { status: runState }
+      : shared
+        ? { status: "done", report: shared }
+        : { status: "idle" };
 
   async function run() {
-    if (state.status === "running") return;
-    setState({ status: "running" });
+    if (runState === "running") return;
+    setRunState("running");
     try {
-      const report = await client.getIntegrityReport();
-      setIntegrityReport(report);
-      setState({ status: "done", report });
+      setIntegrityReport(await client.getIntegrityReport());
+      setRunState("idle");
     } catch {
-      setState({ status: "error" });
+      setRunState("error");
     }
   }
 
@@ -110,7 +118,7 @@ export function IntegrityCheckPanel({
               </p>
               <p className="text-body-sm text-muted-foreground">
                 {tp("integrityMeta", {
-                  when: formatDateTime(state.report.checkedAt, locale),
+                  when: checkedDate(state.report.checkedAt),
                   rules: state.report.rulesRun.length,
                   portfolios: state.report.portfolioCount,
                 })}

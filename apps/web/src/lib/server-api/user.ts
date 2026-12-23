@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import type { User, UserPreferences, ApiToken } from "@portfolio/api-client";
+import type { User, UserPreferences, ApiToken, IntegrityReport } from "@portfolio/api-client";
 import { classifyFailure, type DataFailure } from "@/lib/data-status";
 import { getServerApi, meCached } from "./_shared";
 
@@ -59,5 +59,19 @@ export async function loadApiTokens(): Promise<ApiToken[]> {
     return await api.listApiTokens();
   } catch {
     return [];
+  }
+}
+
+/**
+ * The last data-check result. Null when the checks never ran and also when the load failed:
+ * both read as "not run yet", never as an error or an all-clear.
+ */
+export async function loadLastIntegrityReport(): Promise<IntegrityReport | null> {
+  const api = await getServerApi();
+  if (!api) return null;
+  try {
+    return await api.getLastIntegrityReport();
+  } catch {
+    return null;
   }
 }

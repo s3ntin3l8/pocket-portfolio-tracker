@@ -1,12 +1,26 @@
 import { describe, it, expect, expectTypeOf, beforeAll, afterAll, vi } from "vitest";
+import { integrityResults } from "@portfolio/db";
 import { closeDb } from "../../src/db/client.js";
 import type { IntegrityAbstention, IntegrityFinding } from "@portfolio/api-client";
-import { RULES, type Abstention, type Finding } from "../../src/services/integrity/index.js";
+import {
+  collectBodies,
+  RULES,
+  type Abstention,
+  type Finding,
+} from "../../src/services/integrity/index.js";
+import type * as Integrity from "../../src/services/integrity/index.js";
 import { buildIntegrityApp, loadLedger, type App, type LoadedLedger } from "../integrity/ledger.js";
+import { eurBasic } from "../integrity/ledgers/eur-basic.js";
 import { degraded } from "../integrity/ledgers/degraded.js";
 import { multiBase } from "../integrity/ledgers/multi-base.js";
 
 // GET /me/integrity: the invariants run in-process with the caller's own credential.
+
+// The real collector, wrapped so a test can assert that reading the stored result never runs it.
+vi.mock("../../src/services/integrity/index.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof Integrity>();
+  return { ...actual, collectBodies: vi.fn(actual.collectBodies) };
+});
 
 let app: App;
 let sign: (sub: string) => Promise<string>;
@@ -124,6 +138,73 @@ describe("GET /me/integrity", () => {
     expect(res.statusCode).toBe(200);
     const rules = (res.json().findings as { rule: string }[]).map((f) => f.rule);
     expect(rules).toContain("NW_SUM_PORTFOLIOS");
+  });
+});
+
+describe("GET /me/integrity/last", () => {
+  const last = (headers: Record<string, string>) =>
+    app.inject({ method: "GET", url: "/me/integrity/last", headers });
+  const run = (headers: Record<string, string>) =>
+    app.inject({ method: "GET", url: "/me/integrity", headers });
+  const rows = async () => (await app.db.select().from(integrityResults)).length;
+  let a: LoadedLedger;
+  let b: LoadedLedger;
+
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(eurBasic.asOf) });
+    a = await loadLedger(app, sign, { ...eurBasic, name: "last-a" });
+    b = await loadLedger(app, sign, { ...eurBasic, name: "last-b" });
+  }, 60_000);
+
+  it("is 204 with no body before the checks ever ran", async () => {
+    const res = await last(a.headers);
+    expect(res.statusCode).toBe(204);
+    expect(res.body).toBe("");
+  });
+
+  it("serves the stored report without running the checks", async () => {
+    const ran = (await run(a.headers)).json();
+    vi.mocked(collectBodies).mockClear();
+    const res = await last(a.headers);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual(ran);
+    expect(collectBodies).not.toHaveBeenCalled();
+  });
+
+  it("keeps one row per user: a second run replaces the first", async () => {
+    const before = await rows();
+    vi.setSystemTime(new Date(new Date(eurBasic.asOf).getTime() + 60_000));
+    const second = (await run(a.headers)).json();
+    expect((await last(a.headers)).json()).toEqual(second);
+    expect(second.checkedAt).toBe(new Date().toISOString());
+    expect(await rows()).toBe(before);
+  });
+
+  it("leaves the stored result alone when a run cannot collect", async () => {
+    const stored = (await last(a.headers)).json();
+    vi.mocked(collectBodies).mockRejectedValueOnce(new Error("/networth -> 500"));
+    expect((await run(a.headers)).statusCode).toBe(502);
+    expect((await last(a.headers)).json()).toEqual(stored);
+  });
+
+  it("never returns another user's report", async () => {
+    expect((await last(b.headers)).statusCode).toBe(204);
+  });
+
+  it("is readable with a read-scoped personal access token", async () => {
+    const created = await app.inject({
+      method: "POST",
+      url: "/me/tokens",
+      headers: a.headers,
+      payload: { name: "integrity-last", scope: "read" },
+    });
+    const res = await last({ authorization: `Bearer ${created.json().token as string}` });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual((await last(a.headers)).json());
+  });
+
+  it("requires authentication", async () => {
+    expect((await last({})).statusCode).toBe(401);
   });
 });
 

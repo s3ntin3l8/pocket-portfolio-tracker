@@ -282,6 +282,21 @@ expected vs. actual. Whether the rule or the number is wrong is for you to decid
 rule's definition above, and if the app is wrong, reproduce it as a golden ledger. Findings
 contain amounts: keep the output local; don't paste it into issues or PRs.
 
+### The stored result
+
+Every successful `GET /me/integrity` stores the whole report as the caller's last result (table
+`integrity_results`, one row per user, replaced by the next run, deleted with the user). A run
+that answers 502 `integrity_collect_failed` leaves the previous result as it was. A run with a
+read-scoped PAT is stored too, with its own `abstentions` (cached-only FX), so it is shown as a
+run that skipped data, never as an all-clear.
+
+`GET /me/integrity/last` returns that stored report (200), or 204 with no body if the checks never
+ran. It runs nothing, reads only the caller's own row, and a read-scoped PAT may call it. The
+result is only as fresh as its `checkedAt`; nothing re-runs the checks on a schedule.
+
+Settings loads the stored result (`getLastIntegrityReport()`), so the status row, the phone
+Maintenance tile and the Maintenance panel show it on arrival.
+
 The same check is reachable from two more places, both through the typed client's
 `getIntegrityReport()` (long timeout: it values every portfolio):
 

@@ -8,14 +8,14 @@ import { Link } from "@/i18n/navigation";
 import { useApiClient } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
 import { useAutoSaveField } from "@/lib/use-auto-save";
-import { cn, formatDateTime } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useSaveToast } from "@/components/ui/save-toast";
 import { signOutAndClearCaches } from "@/components/sign-out-button";
 import { ChangePassword } from "@/components/change-password";
 import { SettingRow, SideBox } from "@/components/settings-page/parts";
-import { useIntegrityReport } from "@/components/settings-page/integrity-store";
+import { useCheckedDate, useIntegrityReport } from "@/components/settings-page/integrity-store";
 
 export const ACCOUNTS_HREF = "/accounts?from=settings";
 
@@ -220,11 +220,12 @@ export function SignInBox({
   );
 }
 
-/** The data-check summary of this session, shared by the side row and the phone tile. */
+/** The last data-check summary, shared by the side row and the phone tile. */
 export function useDataCheckStatus() {
   const tp = useTranslations("SettingsPage");
   const locale = useLocale();
   const report = useIntegrityReport();
+  const checkedDate = useCheckedDate(locale);
   if (!report) return { title: tp("checksNotRun"), detail: tp("checksNotRunHint"), alert: false };
   const failed = report.findings.length;
   // An abstention is not a pass: "all clear" only when nothing was skipped, the same rule as the
@@ -237,7 +238,7 @@ export function useDataCheckStatus() {
   else title = tp("checksSkipped", { count: skipped });
   return {
     title,
-    detail: tp("checksCheckedAt", { when: formatDateTime(report.checkedAt, locale) }),
+    detail: tp("checksCheckedAt", { when: checkedDate(report.checkedAt) }),
     alert: failed > 0,
   };
 }

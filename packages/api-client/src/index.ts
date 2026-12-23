@@ -417,6 +417,9 @@ export function createApiClient(config: ApiClientConfig) {
      */
     getIntegrityReport: () =>
       request<IntegrityReport>("GET", "/me/integrity", undefined, { timeoutMs: LONG_TIMEOUT_MS }),
+    /** The last stored report, or null if the checks never ran. Runs nothing. */
+    getLastIntegrityReport: async () =>
+      (await request<IntegrityReport | undefined>("GET", "/me/integrity/last")) ?? null,
     getPreferences: () => request<UserPreferences>("GET", "/me/preferences"),
     putPreferences: (
       prefs: Partial<{

@@ -922,6 +922,24 @@ describe("listTransactions truncation marker (audit E13)", () => {
   });
 });
 
+describe("getLastIntegrityReport", () => {
+  const client = (status: number, body: unknown) =>
+    createApiClient({
+      baseUrl: "http://api.test",
+      getToken: () => "tok",
+      fetch: mockFetch(() => ({ status, body })) as unknown as typeof fetch,
+    });
+
+  it("returns the stored report", async () => {
+    const report = { checkedAt: "2026-06-30T12:00:00.000Z", findings: [] };
+    await expect(client(200, report).getLastIntegrityReport()).resolves.toEqual(report);
+  });
+
+  it("returns null on 204", async () => {
+    await expect(client(204, undefined).getLastIntegrityReport()).resolves.toBeNull();
+  });
+});
+
 describe("getIntegrityReport", () => {
   const report = {
     checkedAt: "2026-06-30T12:00:00.000Z",
