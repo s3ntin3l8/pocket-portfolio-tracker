@@ -7,7 +7,7 @@ import { getInboxDocument, updateInboxDocument } from "../../storage/inbox.js";
 import { renderRow } from "./list.js";
 
 /**
- * PATCH /documents/:documentId — file a stored document under another depot and/or tax year.
+ * PATCH /documents/:documentId — file a stored document under another depot, tax year and/or kind.
  * Write-scoped like every PATCH (a read-scoped token is refused by the auth gate); owner only;
  * the target depot must be one of the caller's portfolios. Tax reports only (a receipt stays
  * with its transaction); a depot can be changed but not cleared.
@@ -19,7 +19,7 @@ export async function handleUpdateDocument(
 ) {
   const parsed = documentUpdateSchema.safeParse(request.body);
   if (!parsed.success) return reply.code(400).send({ error: "invalid_body" });
-  const { taxYear, portfolioId } = parsed.data;
+  const { taxYear, portfolioId, kind } = parsed.data;
 
   const doc = await getInboxDocument(app, (request.params as { documentId: string }).documentId);
   if (!doc) return reply.code(404).send({ error: "document_not_found" });
@@ -31,13 +31,14 @@ export async function handleUpdateDocument(
     return reply.code(404).send({ error: "portfolio_not_found" });
   }
 
-  const updated = await updateInboxDocument(app, doc.id, { taxYear, portfolioId });
+  const updated = await updateInboxDocument(app, doc.id, { taxYear, portfolioId, kind });
   if (!updated) return reply.code(404).send({ error: "document_not_found" });
   request.log.info(
     {
       documentId: doc.id,
       taxYear: { from: doc.taxYear, to: updated.taxYear },
       portfolioId: { from: doc.portfolioId, to: updated.portfolioId },
+      kind: { from: doc.kind, to: updated.kind },
     },
     "inbox document updated",
   );

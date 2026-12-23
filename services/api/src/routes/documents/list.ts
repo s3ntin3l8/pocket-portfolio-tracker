@@ -13,6 +13,7 @@ export function renderRow(
   d: {
     id: string;
     category: string | null;
+    kind: string | null;
     taxYear: number | null;
     source: string | null;
     originalFilename: string | null;
@@ -26,6 +27,7 @@ export function renderRow(
   return {
     id: d.id,
     category: d.category,
+    kind: d.kind,
     taxYear: d.taxYear,
     source: d.source,
     originalFilename: d.originalFilename,

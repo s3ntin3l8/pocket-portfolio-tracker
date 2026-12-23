@@ -554,3 +554,58 @@ describe("PATCH /documents/:documentId", () => {
     expect(again.json()).toMatchObject({ duplicate: true, taxYear: null, portfolioId });
   });
 });
+
+describe("document kind", () => {
+  const list = async (t: string) =>
+    (
+      await app.inject({ method: "GET", url: "/documents?category=tax_report", headers: auth(t) })
+    ).json() as Array<{ kind: string | null; taxYear: number | null }>;
+
+  it("defaults an upload to annual_tax_report and keeps an explicit other", async () => {
+    const a = await setup("doc-kind-default");
+    const res = await upload(a.t, a.portfolioId);
+    expect(res.json()).toMatchObject({ kind: "annual_tax_report" });
+    expect(await list(a.t)).toEqual([expect.objectContaining({ kind: "annual_tax_report" })]);
+
+    const b = await setup("doc-kind-other");
+    const other = await upload(b.t, b.portfolioId, { kind: "other" });
+    expect(other.json()).toMatchObject({ kind: "other" });
+    expect(await list(b.t)).toEqual([expect.objectContaining({ kind: "other" })]);
+  });
+
+  it("stores no kind for a receipt", async () => {
+    const { t, portfolioId } = await setup("doc-kind-receipt");
+    const res = await upload(t, portfolioId, { category: "receipt", kind: "other" });
+    expect(res.json()).toMatchObject({ category: "receipt", kind: null });
+    const docs = await app.inject({
+      method: "GET",
+      url: "/documents?category=receipt",
+      headers: auth(t),
+    });
+    expect(docs.json()).toEqual([expect.objectContaining({ kind: null })]);
+  });
+
+  it("rejects an unknown kind, and a duplicate reports the stored one", async () => {
+    const { t, portfolioId } = await setup("doc-kind-bad");
+    const bad = await upload(t, portfolioId, { kind: "statement" });
+    expect(bad.statusCode).toBe(400);
+    expect(bad.json()).toMatchObject({ error: "invalid_fields" });
+    await upload(t, portfolioId, { kind: "other" });
+    const again = await upload(t, portfolioId);
+    expect(again.json()).toMatchObject({ duplicate: true, kind: "other" });
+  });
+
+  it("PATCH changes only the kind", async () => {
+    const { t, portfolioId } = await setup("doc-kind-patch");
+    const id = ((await upload(t, portfolioId, { taxYear: "2024" })).json() as { id: string }).id;
+    const patch = (payload: Record<string, unknown>) =>
+      app.inject({ method: "PATCH", url: `/documents/${id}`, headers: auth(t), payload });
+
+    const res = await patch({ kind: "other" });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ id, kind: "other", taxYear: 2024, portfolioId });
+    expect((await patch({ kind: null })).statusCode).toBe(400);
+    expect((await patch({ kind: "statement" })).statusCode).toBe(400);
+    expect((await patch({})).statusCode).toBe(400);
+  });
+});

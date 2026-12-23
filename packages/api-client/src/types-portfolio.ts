@@ -52,6 +52,12 @@ export interface Portfolio {
   /** Per-source transaction counts in the portfolio. Populated only by the list endpoint
    *  (GET /portfolios); omitted on create/edit responses. */
   sourceCounts?: Record<TxSource, number>;
+  /** UTC date (YYYY-MM-DD) of the earliest confirmed transaction, or null for a depot without
+   *  one. Derived on read. Populated only by GET /portfolios. */
+  firstTransactionDate?: string | null;
+  /** False for a depot with no confirmed transaction, or whose confirmed instrument rows are
+   *  all gold; true otherwise. Derived on read. Populated only by GET /portfolios. */
+  annualTaxReportExpected?: boolean;
 }
 
 /** Transaction provenance stored on each `transactions.source` row (`txSourceEnum`). */

@@ -40,11 +40,13 @@ export async function handleUploadDocument(
     category: fieldValue(part.fields.category),
     taxYear: fieldValue(part.fields.taxYear),
     portfolioId: fieldValue(part.fields.portfolioId),
+    kind: fieldValue(part.fields.kind),
   });
   if (!parsedFields.success) {
     return reply.code(400).send({ error: "invalid_fields" });
   }
   const { category, taxYear, portfolioId: requestedPortfolioId } = parsedFields.data;
+  const kind = category === "tax_report" ? parsedFields.data.kind : null;
 
   const portfolio = await ownedPortfolio(app, id, requestedPortfolioId);
   if (!portfolio) return reply.code(404).send({ error: "portfolio_not_found" });
@@ -55,6 +57,7 @@ export async function handleUploadDocument(
     userId: id,
     portfolioId,
     category,
+    kind,
     taxYear: taxYear ?? null,
     buf,
     mimeType,
@@ -73,13 +76,14 @@ export async function handleUploadDocument(
     "inbox document uploaded",
   );
   reply.code(result.duplicate ? 200 : 201);
-  // A duplicate keeps the depot and year it was filed under, so report those (not the request's)
+  // A duplicate keeps the depot, year and kind it was filed under, so report those (not the request's)
   // for the caller to offer re-filing it.
   const stored = result.duplicate ? await getInboxDocument(app, result.documentId) : null;
   return {
     id: result.documentId,
     duplicate: Boolean(result.duplicate),
     category,
+    kind: stored ? stored.kind : kind,
     taxYear: stored ? stored.taxYear : (taxYear ?? null),
     portfolioId: stored ? stored.portfolioId : portfolioId,
   };
