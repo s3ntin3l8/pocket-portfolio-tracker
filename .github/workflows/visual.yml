@@ -59,7 +59,9 @@ jobs:
       base-cache: true
       pages: true
       node-version: "26"
-      # One side takes 40-52 minutes (about 670 shots), and a run without a cached base renders two: up to 99
-      # minutes measured, and about 107 for a main run that a 100 minute limit cancelled. A cancelled main run files
-      # no base cache, so the runs after it render two sides again (#1539). Keep about 30% over the slowest run.
-      timeout-minutes: 140
+      # At 638 shots a side the job took 39-52 minutes with a cached base and 79-109 rendering both sides. The
+      # variant rule (AGENTS.md) brought a side to 420 shots, which projects to about 30 minutes, and 72 for both
+      # sides (projected from the slowest run above, not yet measured: re-check after a few main runs). A cancelled
+      # main run files no base cache, so the runs after it render two sides again (#1539). Keep about 30% over the
+      # slowest run.
+      timeout-minutes: 95
