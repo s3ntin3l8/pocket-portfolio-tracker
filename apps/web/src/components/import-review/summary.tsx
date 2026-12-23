@@ -27,7 +27,6 @@ export function useOutcomeRows(outcome: ConfirmOutcome, mappingCount: number): O
       key: "added",
       count: outcome.added,
       label: t("added", { count: outcome.added }),
-      // Marked "Add anyway": still skipped if it is the very same broker record (#1388).
       note:
         outcome.addedAnyway > 0 ? t("addedAnywayNote", { count: outcome.addedAnyway }) : undefined,
     },
@@ -35,7 +34,9 @@ export function useOutcomeRows(outcome: ConfirmOutcome, mappingCount: number): O
       key: "skipped",
       count: outcome.duplicates,
       label: t("skipped", { count: outcome.duplicates }),
-      note: t("skippedNote"),
+      // "Add anyway" is not offered on the very same record, so don't point at it when
+      // every skipped draft is one.
+      note: outcome.duplicates > outcome.sameRecords ? t("skippedNote") : undefined,
     },
     {
       key: "enrich",

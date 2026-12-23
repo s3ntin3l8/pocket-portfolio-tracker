@@ -228,10 +228,11 @@ export async function annotateLikelyDuplicates(
   // have enriched (or vice versa) and the import silently loses a trade.
   const importHasDocument = parserCarriesDocument(importParser);
 
-  for (const { draftIndex, matched } of await findCommittedDuplicates(
+  for (const { draftIndex, matched, sameRecord } of await findCommittedDuplicates(
     app.db,
     portfolioId,
     drafts,
+    importParser,
   )) {
     const draft = drafts[draftIndex];
     const hasTaxComponents = draft.taxComponents && Object.keys(draft.taxComponents).length > 0;
@@ -245,6 +246,7 @@ export async function annotateLikelyDuplicates(
       source: matched.source,
       executedAt: matched.executedAt,
       matchedTransactionId: matched.id,
+      ...(kind === "duplicate" && sameRecord ? { sameRecord: true } : {}),
     };
   }
 }

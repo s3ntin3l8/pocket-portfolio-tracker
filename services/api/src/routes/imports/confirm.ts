@@ -18,6 +18,8 @@ import {
   type CommittedCandidate,
   type TxRow,
 } from "../../services/materialize-drafts.js";
+import { parserToTxSource } from "../../services/parsers/dedup.js";
+import type { TxSource } from "../../services/materialize-drafts/types.js";
 import { writeGoldContracts } from "./gold-contracts.js";
 import { finalizeConfirmedImport } from "./finalize.js";
 import { bumpImportListVersion } from "../../lib/derivation-cache.js";
@@ -148,20 +150,9 @@ export function registerConfirmImportRoute(app: FastifyInstance) {
       // rollup treat it correctly. ISIN resolution uses the same EU/OpenFIGI path since
       // IBKR carries ISINs in the Flex data (global, not EU-only, but the code path works).
       const isIbkr = imp.parser === "ibkr";
-      // pytr is its own source; DKB/TR PDFs get the new "pdf" source; IBKR gets "ibkr";
-      // DKB-CSV and TR-CSV exports are CSV; everything else (LLM vision) is screenshot.
-      const source =
-        imp.parser === "ai"
-          ? "manual" // AI-assisted entry: user-confirmed typed data, no document (see parserToTxSource)
-          : isPytr
-            ? "pytr"
-            : isIbkr
-              ? "ibkr"
-              : isDkbPdf || isTrPdf
-                ? "pdf"
-                : imp.parser === "csv" || isDkb || isTrCsv
-                  ? "csv"
-                  : "screenshot";
+      // The same mapping the advisory duplicate annotators use, so their same-record flag and
+      // this gate agree on the source.
+      const source = parserToTxSource(imp.parser ?? "") as TxSource;
       // DKB, Trade Republic, and IBKR all carry ISINs in their exports — use the
       // OpenFIGI ISIN-resolution path for all of them.
       const isEu = isDkb || isPytr || isTrCsv || isDkbPdf || isTrPdf || isIbkr;

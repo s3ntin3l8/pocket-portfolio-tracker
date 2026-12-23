@@ -231,6 +231,17 @@ Flex statements are end-of-day — intraday data is not available. The tracker s
 
 ---
 
+## Duplicate handling in review
+
+Two confirm-time rules apply to the duplicate flags in the import review:
+
+- A **same record** (the same `externalId` from the same source as a confirmed transaction) is not a
+  duplicate you can override. The review offers no "Add anyway": the unique index would skip the write.
+- A per-row `"import"` resolution ("Add anyway") clears a match against a confirmed transaction only,
+  **never a pending (draft) one**. A pending match needs "skip" or "enrich".
+
+---
+
 ## Troubleshooting
 
 | Symptom                              | Likely cause                                                                                                      |

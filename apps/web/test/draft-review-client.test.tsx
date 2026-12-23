@@ -321,6 +321,34 @@ describe("DraftReviewClient", () => {
     expect(await screen.findByRole("dialog", { name: "tx tx-9" })).toBeInTheDocument();
   });
 
+  it("carries sameRecord from the annotations onto the draft (#1388)", async () => {
+    checkImportDuplicates.mockResolvedValueOnce({
+      annotations: [
+        {
+          draftIndex: 0,
+          kind: "duplicate",
+          sameRecord: true,
+          matchedTransactionId: "tx-9",
+          matchedSource: "csv",
+          matchedExecutedAt: "2026-03-01",
+        },
+      ],
+    } as never);
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <DraftReviewClient importId="imp1" initialPortfolioId="pf-1" drafts={[DRAFT]} />
+      </NextIntlClientProvider>,
+    );
+    expect(
+      await within(screen.getByRole("table")).findByText(/^The very same record/),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: new RegExp(`^${messages.Import.review.addAnyway}:`),
+      }),
+    ).toBeNull();
+  });
+
   it("keeps a marked duplicate through the account-mismatch retry (#1362)", async () => {
     const flagged: ImportDraft = {
       ...DRAFT,

@@ -158,6 +158,15 @@ excludes cash (see `AGENTS.md`'s "one boundary per portfolio"). Unknown/unmapped
 types are never excluded by this filter — they always surface as attention gaps. Flipping
 a portfolio's boundary re-stages any previously-excluded events on the next sync.
 
+### Duplicate handling in review
+
+Two confirm-time rules apply to the duplicate flags in the import review:
+
+- A **same record** (the same `externalId` from the same source as a confirmed transaction) is not a
+  duplicate you can override. The review offers no "Add anyway": the unique index would skip the write.
+- A per-row `"import"` resolution ("Add anyway") clears a match against a confirmed transaction only,
+  **never a pending (draft) one**. A pending match needs "skip" or "enrich".
+
 ## Event mapping
 
 `mapper.ts` maps TR's timeline event taxonomy (validated against a real 912-event

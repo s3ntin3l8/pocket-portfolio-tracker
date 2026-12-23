@@ -1,8 +1,9 @@
-import { and, eq, gte, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { instruments, transactions } from "@portfolio/db";
 import type { ParsedTransaction } from "@portfolio/schema";
 import type { DB } from "../../db/client.js";
-import { findCrossSourceDuplicates } from "./dedup.js";
+import { findCrossSourceDuplicates, parserToTxSource } from "./dedup.js";
+import { isSameRecord, sameRecordKeys } from "./dedup/same-record.js";
 import { CONFIRMED_TX_STATUSES } from "../import-policy.js";
 
 /** Best-effort instrument identity for upload-time dedup, before instruments are resolved:
@@ -31,6 +32,7 @@ interface CommittedTx {
   price: string;
   executedAt: Date | string;
   source: string | null;
+  externalId: string | null;
 }
 
 /**
@@ -44,12 +46,16 @@ interface CommittedTx {
  * normalised name (see {@link uploadIdentity}). Each committed row is consumed by at most
  * one draft (count-aware). Returns one entry per matched draft; the caller decides how to
  * classify (`enrichment` vs `duplicate`) and what to do with each match.
+ *
+ * `sameRecord` says the draft is the very same broker record as some confirmed row — not
+ * necessarily the matched one — under the source `importParser` would write.
  */
 export async function findCommittedDuplicates(
   dbClient: DB,
   portfolioId: string,
   drafts: ParsedTransaction[],
-): Promise<Array<{ draftIndex: number; matched: CommittedTx }>> {
+  importParser: string,
+): Promise<Array<{ draftIndex: number; matched: CommittedTx; sameRecord: boolean }>> {
   if (drafts.length === 0) return [];
 
   // Bounded by the drafts' date range (±1 day covers the fingerprint's trade-vs-settlement
@@ -67,6 +73,7 @@ export async function findCommittedDuplicates(
       quantity: transactions.quantity,
       price: transactions.price,
       source: transactions.source,
+      externalId: transactions.externalId,
       status: transactions.status,
       isin: instruments.isin,
       wkn: instruments.wkn,
@@ -97,6 +104,7 @@ export async function findCommittedDuplicates(
       price: r.price,
       executedAt: r.executedAt,
       source: r.source,
+      externalId: r.externalId,
     }));
   const draftCandidates = drafts.map((d) => ({
     key: uploadIdentity(d.isin, d.wkn, d.name),
@@ -106,5 +114,30 @@ export async function findCommittedDuplicates(
     executedAt: d.executedAt,
   }));
 
-  return findCrossSourceDuplicates(draftCandidates, committed);
+  const matches = findCrossSourceDuplicates(draftCandidates, committed);
+
+  // Looked up by id rather than taken from `committed`: the unique index that makes the write
+  // a no-op has no date bound.
+  const externalIds = matches
+    .map((m) => drafts[m.draftIndex].externalId)
+    .filter((id): id is string => !!id);
+  const recordKeys = sameRecordKeys(
+    externalIds.length === 0
+      ? []
+      : await dbClient
+          .select({ source: transactions.source, externalId: transactions.externalId })
+          .from(transactions)
+          .where(
+            and(
+              eq(transactions.portfolioId, portfolioId),
+              inArray(transactions.externalId, externalIds),
+              inArray(transactions.status, [...CONFIRMED_TX_STATUSES]),
+            ),
+          ),
+  );
+  const source = parserToTxSource(importParser);
+  return matches.map((m) => ({
+    ...m,
+    sameRecord: isSameRecord(recordKeys, source, drafts[m.draftIndex].externalId),
+  }));
 }

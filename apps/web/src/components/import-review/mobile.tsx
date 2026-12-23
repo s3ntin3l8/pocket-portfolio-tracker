@@ -109,7 +109,17 @@ function DraftCard({
   // can be both, and the desktop row shows both, so the card does too.
   let note: React.ReactNode = null;
   const matchedId = draft.likelyDuplicate?.matchedTransactionId;
-  if (kind === "duplicate") {
+  if (kind === "duplicate" && draft.likelyDuplicate?.sameRecord) {
+    note = (
+      <Note
+        icon={<ArrowLeftRight />}
+        title={t("review.sameRecord", match(draft))}
+        sub={tc("duplicateSub")}
+        selected={selected}
+        action={null}
+      />
+    );
+  } else if (kind === "duplicate") {
     note = (
       <Note
         icon={<ArrowLeftRight />}

@@ -486,7 +486,9 @@ export async function importsRoute(app: FastifyInstance) {
       const drafts: ParsedTransaction[] = Array.isArray(parsed.drafts) ? parsed.drafts : [];
       if (drafts.length === 0) return { annotations: [] };
 
-      const matches = await findCommittedDuplicates(app.db, portfolioId, drafts);
+      // `parserToTxSource` needs the raw tag as the confirm gate reads it: no tag is a
+      // screenshot there, so the same-record check must not default it to "csv".
+      const matches = await findCommittedDuplicates(app.db, portfolioId, drafts, imp.parser ?? "");
 
       // Classify against the import's *raw* parser tag — `classifyMatchByParser` converts it
       // to a tx source internally, so passing an already-converted source here would
@@ -498,7 +500,7 @@ export async function importsRoute(app: FastifyInstance) {
       const isoDay = (v: Date | string) =>
         (v instanceof Date ? v.toISOString() : new Date(v).toISOString()).slice(0, 10);
 
-      const annotations = matches.map(({ draftIndex, matched }) => {
+      const annotations = matches.map(({ draftIndex, matched, sameRecord }) => {
         const d = drafts[draftIndex];
         const hasTaxComponents = d.taxComponents && Object.keys(d.taxComponents).length > 0;
         const draftHasEnrichment = isEnrichmentCapable({
@@ -513,6 +515,7 @@ export async function importsRoute(app: FastifyInstance) {
         return {
           draftIndex,
           kind,
+          ...(kind === "duplicate" && sameRecord ? { sameRecord: true } : {}),
           matchedTransactionId: matched.id,
           matchedSource: matched.source,
           matchedExecutedAt: isoDay(matched.executedAt),

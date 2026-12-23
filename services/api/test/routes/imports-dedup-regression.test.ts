@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { screenshotImports, transactions, transactionSources, portfolios } from "@portfolio/db";
 import { buildApp } from "../../src/app.js";
 import { getDb, closeDb } from "../../src/db/client.js";
+import { parserToTxSource } from "../../src/services/parsers/dedup.js";
 import type { ParsedTransaction } from "@portfolio/schema";
 
 /**
@@ -745,5 +746,170 @@ describe("import dedup regressions", () => {
 
     expect(res.statusCode).toBe(201);
     expect(res.json().confirmed).toBe(1);
+  });
+
+  describe("same record vs economic duplicate (#1388)", () => {
+    /** A committed pytr row (`source="pytr"`, `externalId="ev-1"`). */
+    async function setup(sub: string) {
+      const t = await token(sub);
+      const pid = await makePortfolio(t);
+      const uid = await userIdFor(pid);
+      await commitTrade({
+        t,
+        userId: uid,
+        portfolioId: pid,
+        parser: "pytr",
+        draft: { ...TRADE, externalId: "ev-1" },
+      });
+      return { t, pid, uid };
+    }
+
+    async function annotations(t: string, importId: string, portfolioId: string) {
+      return app.inject({
+        method: "POST",
+        url: `/imports/${importId}/duplicates`,
+        headers: auth(t),
+        payload: { portfolioId },
+      });
+    }
+
+    it("an upload re-importing a committed row stores the draft with sameRecord", async () => {
+      const t = await token("reg-same-upload");
+      const pid = await makePortfolio(t);
+      const csv = (valuation: string) =>
+        [
+          "Datum der Erstellung;Depotnummer;Wertpapierbezeichnung;WKN;ISIN;Einstiegskurs;Bewertungskurs;Stückzahl;Absoluter Gewinn;Relativer Gewinn;Assetklasse",
+          `15.06.2026;506740786;"AMAZON.COM INC.";906866;US0231351067;"81,37 €";"${valuation} €";5;"643,65 €";158.2%;Aktien`,
+        ].join("\n");
+      const upload = (valuation: string) =>
+        app.inject({
+          method: "POST",
+          url: "/imports/csv",
+          headers: auth(t),
+          payload: { content: csv(valuation), format: "dkb" },
+        });
+
+      const first = await upload("210,10");
+      const conf = await app.inject({
+        method: "POST",
+        url: `/imports/${first.json().importId}/confirm`,
+        headers: auth(t),
+        payload: { portfolioId: pid, transactions: first.json().drafts },
+      });
+      expect(conf.statusCode).toBe(201);
+
+      // An overlapping export: another file (no contentHash hit), the same broker record.
+      const second = await upload("211,00");
+      expect(second.statusCode).toBe(201);
+      const stored = await app.inject({
+        method: "GET",
+        url: `/imports/${second.json().importId}`,
+        headers: auth(t),
+      });
+      expect(stored.json().drafts[0].externalId).toBe(first.json().drafts[0].externalId);
+      expect(stored.json().drafts[0].likelyDuplicate).toMatchObject({
+        kind: "duplicate",
+        sameRecord: true,
+      });
+    });
+
+    it.each([
+      ["the same record", "pytr", "ev-1", true],
+      ["another source with that externalId", "ai", "ev-1", undefined],
+      ["another externalId", "pytr", "ev-2", undefined],
+      ["no externalId", "pytr", undefined, undefined],
+    ])("/duplicates: %s", async (_label, parser, externalId, sameRecord) => {
+      const { t, pid, uid } = await setup("reg-same-annotate");
+      const importId = await stageImport({
+        userId: uid,
+        portfolioId: pid,
+        parser,
+        drafts: [{ ...TRADE, externalId }],
+      });
+      const res = await annotations(t, importId, pid);
+      expect(res.statusCode).toBe(200);
+      const [ann] = res.json().annotations;
+      expect(ann.kind).toBe("duplicate");
+      expect(ann.sameRecord).toBe(sameRecord);
+    });
+
+    it("/duplicates is 404 for another user's import", async () => {
+      const { pid, uid } = await setup("reg-same-owner");
+      const importId = await stageImport({
+        userId: uid,
+        portfolioId: pid,
+        parser: "pytr",
+        drafts: [{ ...TRADE, externalId: "ev-1" }],
+      });
+      const other = await token("reg-same-intruder");
+      const res = await annotations(other, importId, await makePortfolio(other));
+      expect(res.statusCode).toBe(404);
+      expect(res.json().error).toBe("import_not_found");
+    });
+
+    it.each([
+      ["writes an economic duplicate", "ev-2", 2],
+      ["writes nothing for the same record", "ev-1", 1],
+    ])("a per-row 'import' %s", async (_label, externalId, expected) => {
+      const { t, pid, uid } = await setup("reg-same-confirm");
+      const draft = { ...TRADE, externalId };
+      const importId = await stageImport({
+        userId: uid,
+        portfolioId: pid,
+        parser: "pytr",
+        drafts: [draft],
+      });
+      const res = await confirmImport({
+        t,
+        importId,
+        portfolioId: pid,
+        transactions: [draft],
+        resolutions: [{ draftIndex: 0, action: "import" }],
+      });
+      expect(res.statusCode).toBe(201);
+      expect(await rowsIn(pid)).toHaveLength(expected);
+    });
+
+    it("a per-row 'import' does not clear a pending match; 'skip' does", async () => {
+      const { t, pid, uid } = await setup("reg-pending-import");
+      await getDb()
+        .update(transactions)
+        .set({ status: "draft" })
+        .where(eq(transactions.portfolioId, pid));
+      const draft = { ...TRADE, externalId: "ev-2" };
+      const importId = await stageImport({
+        userId: uid,
+        portfolioId: pid,
+        parser: "pytr",
+        drafts: [draft],
+      });
+      const confirmWith = (action: "import" | "skip") =>
+        confirmImport({
+          t,
+          importId,
+          portfolioId: pid,
+          transactions: [draft],
+          resolutions: [{ draftIndex: 0, action }],
+        });
+
+      const blocked = await confirmWith("import");
+      expect(blocked.statusCode).toBe(409);
+      expect(blocked.json().duplicates[0].pending).toBe(true);
+
+      const skipped = await confirmWith("skip");
+      expect(skipped.statusCode).toBeLessThan(300);
+      expect(await rowsIn(pid)).toHaveLength(1);
+    });
+
+    it.each(["pytr", "ibkr", "dkb-pdf", "tr-pdf", "csv", "dkb", "tr-csv", "ai", "screenshot"])(
+      "confirm writes the source parserToTxSource(%s) names",
+      async (parser) => {
+        const t = await token("reg-parity");
+        const pid = await makePortfolio(t);
+        const uid = await userIdFor(pid);
+        const row = await commitTrade({ t, userId: uid, portfolioId: pid, parser });
+        expect(row.source).toBe(parserToTxSource(parser));
+      },
+    );
   });
 });

@@ -30,6 +30,17 @@ const base: ImportDraft = {
 };
 
 describe("confirmOutcome", () => {
+  it("never counts the very same record as added, even with a mark", () => {
+    const likelyDuplicate = {
+      kind: "duplicate" as const,
+      source: "csv",
+      executedAt: "2026-02-01",
+      sameRecord: true,
+    };
+    const outcome = confirmOutcome([{ ...base, uid: "a", likelyDuplicate }], new Set(["a"]));
+    expect(outcome).toMatchObject({ added: 0, addedAnyway: 0, duplicates: 1, sameRecords: 1 });
+  });
+
   it("counts what Confirm adds, skips and folds in, and what needs attention", () => {
     const outcome = confirmOutcome([
       base,
@@ -43,6 +54,7 @@ describe("confirmOutcome", () => {
       added: 3,
       addedAnyway: 0,
       duplicates: 1,
+      sameRecords: 0,
       enrichments: 1,
       costBasis: 1,
       lowConfidence: 2,

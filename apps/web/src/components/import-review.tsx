@@ -35,8 +35,9 @@ export type { ImportReviewProps } from "./import-review/types";
  *
  * "Add anyway" on a draft flagged as already imported (#1362) does not confirm anything by
  * itself: it marks the draft, kept here in client state, so the next Confirm includes it. Its
- * notice then reads "Added on Confirm unless already recorded" with an Undo (the server still
- * skips the very same broker record), and the summary's skipped count drops. Confirm sends the marked drafts with the rest, each with an explicit "import"
+ * notice then reads "Will be added on Confirm" with an Undo, and the summary's skipped count
+ * drops. The very same broker record offers no "Add anyway": the server never writes it twice.
+ * Confirm sends the marked drafts with the rest, each with an explicit "import"
  * resolution (`useImportConfirm`), so imports stay drafts until Confirm and the server's
  * dedup still applies. "View" on an enrichment opens the transaction it will enrich.
  */
@@ -113,6 +114,7 @@ export function ImportReview({
           .filter(
             (d) =>
               d.likelyDuplicate?.kind === "duplicate" &&
+              !d.likelyDuplicate.sameRecord &&
               addAnywayMarks.has(d.uid) &&
               addAnywayMarks.get(d.uid) === d.likelyDuplicate.matchedTransactionId,
           )

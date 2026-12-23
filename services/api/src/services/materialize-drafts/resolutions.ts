@@ -49,7 +49,9 @@ export type DuplicateDecisions = {
  *      path expresses this by not sending the draft at all; the materialise path sends it
  *      with this disposition, because there the draft array is the server's own and stays
  *      stable across the retry.
- *    - `"import"` — the draft is written even though it duplicates an existing trade.
+ *    - `"import"` — the draft is written even though it duplicates an existing trade. It
+ *      clears a **plain** match only, never a pending one (rule 3): the upload-time flag
+ *      reflects confirmed rows, so the user may never have seen the pending row.
  *    - `"enrich"` — the draft is folded into the matched transaction.
  *
  * `mode` covers the one case where there is no user to ask: a **broker sync** has no
@@ -109,7 +111,6 @@ export function decideDuplicates(args: {
   for (const { draftIndex, action } of resolutions) {
     if (action !== "import") continue;
     plainByIndex.delete(draftIndex);
-    pendingByIndex.delete(draftIndex);
   }
 
   // A plain duplicate can be cleared by the blanket acknowledgement (historical

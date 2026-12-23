@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { ImportReview } from "../src/components/import-review";
 import type { ReviewDraft } from "../src/components/import-flow/types";
 import messages from "../messages/en.json";
+import idMessages from "../messages/id.json";
 
 const DRAFTS: ReviewDraft[] = [
   {
@@ -537,14 +538,55 @@ describe("ImportReview — inbound transfer without cost basis (audit B4)", () =
       expect(
         table().getByRole("button", { name: `${tr.undoAddAnyway}: Antam Gold` }),
       ).toBeInTheDocument();
-      expect(
-        summary().getByText("1 of them added anyway, unless already recorded."),
-      ).toBeInTheDocument();
+      expect(summary().getByText("1 of them added anyway.")).toBeInTheDocument();
       expect(
         table().getByRole("button", { name: new RegExp(`^${tr.undoAddAnyway}:`) }),
       ).toHaveAttribute("aria-pressed", "true");
       fireEvent.click(endRow().getByRole("button", { name: messages.Import.confirm }));
       expect(onConfirm).toHaveBeenCalledWith(undefined, ["a"]);
+    });
+
+    const sameRecord: ReviewDraft = {
+      ...dup,
+      likelyDuplicate: { ...dup.likelyDuplicate!, sameRecord: true },
+    };
+
+    it.each([
+      ["en", messages, "The very same record, already imported · CSV · 8 Feb"],
+      ["id", idMessages, /^Catatan yang sama persis, sudah diimpor · CSV · 8 /],
+    ])("offers no Add anyway on the very same record (%s)", (locale, msgs, notice) => {
+      render(
+        <NextIntlClientProvider locale={locale} messages={msgs}>
+          <ImportReview drafts={[sameRecord]} {...handlers()} />
+        </NextIntlClientProvider>,
+      );
+      const { addAnyway, card, summary: sum } = msgs.Import.review;
+      expect(screen.queryByRole("button", { name: new RegExp(`^${addAnyway}:`) })).toBeNull();
+      // Table row and card both carry the notice, still skipped.
+      expect(screen.getAllByText(notice)).toHaveLength(2);
+      expect(screen.getAllByText(card.duplicateSub)).toHaveLength(2);
+      expect(screen.queryByText(sum.skippedNote)).toBeNull();
+    });
+
+    it("ignores a stale mark once the draft is found to be the same record", () => {
+      const { onConfirm, rerender } = renderReview([dup]);
+      fireEvent.click(table().getByRole("button", { name: new RegExp(`^${tr.addAnyway}:`) }));
+      rerender([sameRecord]);
+      expect(pills()).toContain("1already imported, skipped");
+      fireEvent.click(endRow().getByRole("button", { name: messages.Import.confirm }));
+      expect(onConfirm).toHaveBeenCalledWith(undefined, []);
+    });
+
+    it("words a marked economic duplicate plainly in Indonesian", () => {
+      render(
+        <NextIntlClientProvider locale="id" messages={idMessages}>
+          <ImportReview drafts={[dup]} {...handlers()} />
+        </NextIntlClientProvider>,
+      );
+      const { addAnyway, willAdd } = idMessages.Import.review;
+      fireEvent.click(screen.getAllByRole("button", { name: new RegExp(`^${addAnyway}:`) })[0]!);
+      expect(willAdd).toBe("Akan ditambahkan saat Konfirmasi");
+      expect(screen.getAllByText(willAdd)).toHaveLength(2);
     });
 
     it("marks a duplicate from its card, and Undo puts it back to skipped", () => {
