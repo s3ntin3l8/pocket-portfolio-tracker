@@ -1298,6 +1298,20 @@ export function createApiClient(config: ApiClientConfig) {
       return requestBlob("GET", `${base}${qs ? `?${qs}` : ""}`);
     },
 
+    /**
+     * Net contributed and month-end value per month with one column per depot, as a CSV file
+     * (docs/contributions-export.md): one depot (in its base currency) when `portfolioId` is
+     * given, else every portfolio, or one account holder's with `holderId` (display currency).
+     * Returns a Blob (text/csv) ready to save.
+     */
+    exportContributionsCsv: (opts: { portfolioId?: string; holderId?: string } = {}) => {
+      if (opts.portfolioId) {
+        return requestBlob("GET", `/portfolios/${opts.portfolioId}/contributions/export`);
+      }
+      const qs = opts.holderId ? `?${new URLSearchParams({ holderId: opts.holderId })}` : "";
+      return requestBlob("GET", `/networth/contributions/export${qs}`);
+    },
+
     // --- Tax-reports inbox: account-level documents (TR postbox fetch + user uploads) that
     // don't belong to any single transaction — see storage/inbox.ts on the API side. -------
     /** List the current user's inbox documents, newest first (defaults to tax reports).

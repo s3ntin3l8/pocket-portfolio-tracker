@@ -1006,6 +1006,29 @@ describe("exportTransactionsCsv", () => {
   });
 });
 
+describe("contributions CSV export", () => {
+  it("returns the Blob of the depot, holder or all-portfolios route", async () => {
+    const urls: string[] = [];
+    const blob = new Blob(["month\r\n"]);
+    const fetchImpl = vi.fn(async (url: string) => {
+      urls.push(url);
+      return { ok: true, status: 200, blob: async () => blob } as unknown as Response;
+    });
+    const client = createApiClient({
+      baseUrl: "http://api.test",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+    await expect(client.exportContributionsCsv()).resolves.toBe(blob);
+    await client.exportContributionsCsv({ holderId: "h1" });
+    await client.exportContributionsCsv({ portfolioId: "p1" });
+    expect(urls).toEqual([
+      "http://api.test/networth/contributions/export",
+      "http://api.test/networth/contributions/export?holderId=h1",
+      "http://api.test/portfolios/p1/contributions/export",
+    ]);
+  });
+});
+
 describe("fee filters and the fees year", () => {
   it("sends hasFees / feeKind and ?year=", async () => {
     const urls: string[] = [];
