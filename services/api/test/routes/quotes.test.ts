@@ -50,6 +50,19 @@ function stubService(
   return new MarketDataService([provider]);
 }
 
+/** Quotes in whatever currency the ref asks for, as TwelveData does, recording each ref. */
+function echoService(refs: InstrumentRef[]): MarketDataService {
+  const provider: MarketDataProvider = {
+    name: "echo",
+    supports: () => true,
+    getQuote: async (ref: InstrumentRef) => {
+      refs.push(ref);
+      return { price: "7000", currency: ref.currency, asOf: new Date().toISOString() };
+    },
+  };
+  return new MarketDataService([provider]);
+}
+
 describe("GET /quotes", () => {
   beforeAll(async () => {
     const kp = await generateKeyPair("ES256");
@@ -562,5 +575,52 @@ describe("GET /quotes", () => {
     expect(res.statusCode).toBe(404);
     expect(res.json()).toEqual({ error: "quote_unavailable" });
     expect(counter.n).toBe(1);
+  });
+
+  it("prices a catalog instrument with its own asset class and currency, not the query's", async () => {
+    const symbol = `OWN-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    const [inst] = await app.db
+      .insert(instruments)
+      .values({
+        symbol,
+        market: "IDX",
+        assetClass: "equity",
+        currency: "IDR",
+        name: "Own Currency Co",
+      })
+      .returning();
+
+    const refs: InstrumentRef[] = [];
+    overrideMarketData(echoService(refs));
+
+    const t = await token("quotes-own-currency");
+    const res = await app.inject({
+      method: "GET",
+      url: `/quotes?symbol=${symbol}&market=IDX&assetClass=crypto&currency=USD`,
+      headers: auth(t),
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(refs).toEqual([{ symbol, market: "IDX", assetClass: "equity", currency: "IDR" }]);
+    expect(res.json()).toMatchObject({ assetClass: "equity", currency: "IDR" });
+    const rows = await app.db.select().from(lastPrices).where(eq(lastPrices.instrumentId, inst.id));
+    expect(rows.map((r) => r.currency)).toEqual(["IDR"]);
+  });
+
+  it("passes the query's asset class and currency when no catalog instrument matches", async () => {
+    const symbol = `FREE-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    const refs: InstrumentRef[] = [];
+    overrideMarketData(echoService(refs));
+
+    const t = await token("quotes-uncataloged-ref");
+    const res = await app.inject({
+      method: "GET",
+      url: `/quotes?symbol=${symbol}&market=CRYPTO&assetClass=crypto&currency=USD`,
+      headers: auth(t),
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(refs).toEqual([{ symbol, market: "CRYPTO", assetClass: "crypto", currency: "USD" }]);
+    expect(res.json()).toMatchObject({ assetClass: "crypto", currency: "USD" });
   });
 });
