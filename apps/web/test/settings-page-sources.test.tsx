@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import type * as React from "react";
+import { createTranslator } from "next-intl";
 import type { IbkrConnection, TrConnection } from "@portfolio/api-client";
+import type { ServerStatus } from "../src/components/settings-page/status";
+import en from "../messages/en.json";
+import id from "../messages/id.json";
 
 vi.mock("@/i18n/navigation", () => ({
   Link: ({
@@ -93,17 +97,29 @@ describe("ConnectedSources", () => {
 });
 
 describe("serverStatusLine", () => {
-  const tp = ((key: string, values?: { count?: number }) =>
-    values ? `${key}(${values.count})` : key) as never;
+  const line = (locale: "en" | "id", status: ServerStatus) =>
+    serverStatusLine(
+      status,
+      createTranslator({
+        locale,
+        messages: locale === "en" ? en : id,
+        namespace: "SettingsPage",
+      }) as never,
+    );
+  const busy = { failed: 1, late: 1, attention: 4, schedulerOff: false };
+  const clear = { failed: 0, late: 0, attention: 0, schedulerOff: false };
 
-  it("names what needs attention", () => {
-    expect(serverStatusLine({ failed: 1, attention: 2, schedulerOff: true }, tp)).toBe(
-      "serverSchedulerOff · serverFailed(1) · needAttention(2)",
+  it("names what needs attention, in the Admin page's order", () => {
+    expect(line("en", busy)).toBe("1 job failed · 1 job late · 4 need attention");
+    expect(line("id", busy)).toBe("1 tugas gagal · 1 tugas terlambat · 4 perlu perhatian");
+    expect(line("en", { ...clear, late: 2, schedulerOff: true })).toBe(
+      "Scheduler not running · 2 jobs late",
     );
   });
 
-  it("says no job failed when nothing needs attention", () => {
-    expect(serverStatusLine({ failed: 0, attention: 0, schedulerOff: false }, tp)).toBe("serverOk");
+  it("says all jobs are on time when nothing needs attention", () => {
+    expect(line("en", clear)).toBe("All jobs on time");
+    expect(line("id", clear)).toBe("Semua tugas tepat waktu");
   });
 });
 

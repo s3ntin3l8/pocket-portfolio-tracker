@@ -134,11 +134,12 @@ async function attempt<T>(load: () => Promise<T>): Promise<AdminLoaded<T>> {
 }
 
 /**
- * The server's "now" for Admin page renders. When `DEMO_NOW` is set (the demo harness), pin to it
- * instead of reading the ticking demo clock (and mark it pinned so the client skips its minute
- * tick) so the jobs timeline and relative times stay deterministic across captures.
+ * The server's "now" for Admin page renders and Settings' Server status. When `DEMO_NOW` is set
+ * (the demo harness), pin to it instead of reading the ticking demo clock (and mark it pinned so
+ * the client skips its minute tick) so the jobs timeline and relative times stay deterministic
+ * across captures.
  */
-function serverNow(): { now: string; nowPinned: boolean } {
+export function serverNow(): { now: string; nowPinned: boolean } {
   const demoNow = process.env.DEMO_NOW;
   if (demoNow) {
     const parsed = Date.parse(demoNow);

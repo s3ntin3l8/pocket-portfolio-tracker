@@ -12,6 +12,7 @@ import {
   loadPortfoliosList,
   loadPreferences,
   loadTrConnection,
+  serverNow,
 } from "@/lib/server-api";
 import { authViaKey } from "@/lib/auth-label";
 import { isDevAuthBypass } from "@/lib/dev-auth";
@@ -84,7 +85,7 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
     ? await Promise.all([loadAdminJobs(), loadAdminUnmappedEventTypes()])
     : [null, []];
   const server = me?.isAdmin
-    ? serverStatus(jobs?.status === "ok" ? jobs : null, unmapped.length)
+    ? serverStatus(jobs?.status === "ok" ? jobs : null, unmapped.length, new Date(serverNow().now))
     : null;
   const serverLine = server ? serverStatusLine(server, tp) : null;
   const serverAlert = serverNeedsAttention(server);
@@ -307,11 +308,12 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
 
 type Translate = Awaited<ReturnType<typeof getTranslations<"SettingsPage">>>;
 
-/** "1 job failed · 4 need attention", or "No failed jobs". */
+/** "1 job failed · 1 job late · 4 need attention", or "All jobs on time". */
 export function serverStatusLine(status: ServerStatus, tp: Translate): string {
   const parts = [
     status.schedulerOff ? tp("serverSchedulerOff") : null,
     status.failed > 0 ? tp("serverFailed", { count: status.failed }) : null,
+    status.late > 0 ? tp("serverLate", { count: status.late }) : null,
     status.attention > 0 ? tp("needAttention", { count: status.attention }) : null,
   ].filter((p): p is string => p !== null);
   return parts.length > 0 ? parts.join(" · ") : tp("serverOk");

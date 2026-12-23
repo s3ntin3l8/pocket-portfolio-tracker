@@ -65,6 +65,7 @@ import {
 } from "../src/components/settings-page/side";
 import { SettingsPhoneMenu } from "../src/components/settings-page/menu";
 import { IntegritySeed, setIntegrityReport } from "../src/components/settings-page/integrity-store";
+import { serverNeedsAttention, serverStatus } from "../src/components/settings-page/status";
 
 const P = messages.SettingsPage;
 const S = messages.Settings;
@@ -332,7 +333,7 @@ describe("SettingsPhoneMenu", () => {
       <SettingsPhoneMenu
         identity={{ name: "Sample Investor", email: "investor@example.com" }}
         accounts={{ counts: "1 person · 1 depot", attention: null }}
-        server={{ line: "No failed jobs", alert: false }}
+        server={{ line: "All jobs on time", alert: false }}
         values={values}
         version={<a href="https://example.com">v1</a>}
       />,
@@ -421,5 +422,54 @@ describe("the stored data-check result", () => {
     expect(screen.getAllByText("Data checks: 2 failed")).toHaveLength(2);
     act(() => setIntegrityReport({ ...report(0), checkedAt: "2026-07-01T12:00:00.000Z" }));
     expect(screen.getByText(P.checksClear)).toBeInTheDocument();
+  });
+});
+
+describe("late jobs", () => {
+  // Nothing failed or unmapped: one daily job that has not run since yesterday.
+  const status = serverStatus(
+    {
+      schedulerAvailable: true,
+      jobs: [
+        {
+          name: "j",
+          label: "J",
+          description: "",
+          cron: "0 6 * * *",
+          lastRunAt: "2026-06-29T06:00:30.000Z",
+          lastStatus: "completed",
+        },
+      ],
+    },
+    0,
+    new Date("2026-06-30T12:00:00.000Z"),
+  );
+  const alert = serverNeedsAttention(status);
+
+  it("marks the Admin pill", () => {
+    wrap(
+      <SettingsView active={null} sections={sections} menu={null} admin={{ alert }} side={side} />,
+    );
+    expect(
+      screen.getByRole("link", {
+        name: `${messages.SettingsFrame.adminPill}, ${P.needsAttention}`,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("marks the phone Admin tile", () => {
+    wrap(
+      <SettingsPhoneMenu
+        identity={null}
+        accounts={{ counts: "1 person · 1 depot", attention: null }}
+        server={{ line: "1 job late", alert }}
+        values={{ displayCurrency: "EUR", investing: "i", assistant: "a" }}
+        version={null}
+      />,
+    );
+    // The alert mark is the icon beside the status line (the chevron is the other one).
+    expect(
+      screen.getByText("1 job late").parentElement!.querySelector(".lucide-triangle-alert"),
+    ).not.toBeNull();
   });
 });
