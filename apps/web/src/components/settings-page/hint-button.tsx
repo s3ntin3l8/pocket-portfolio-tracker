@@ -22,7 +22,12 @@ export function HintButton({ setting, hint }: { setting: string; hint: string })
           <CircleHelp className="size-5" aria-hidden />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" aria-label={name} className="text-body-sm tab:hidden">
+      <PopoverContent
+        align="start"
+        collisionPadding={16}
+        aria-label={name}
+        className="text-body-sm tab:hidden"
+      >
         {hint}
       </PopoverContent>
     </Popover>
