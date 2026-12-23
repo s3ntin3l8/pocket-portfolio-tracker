@@ -71,7 +71,7 @@ latest confirmed transaction `executedAt` (status `normal` or `cash_neutral`, ne
 the future) and the latest `lastSyncAt` of a Trade Republic or Interactive Brokers connection
 bound to it. ISO timestamp, `null` with neither. Prices are not part of it (shared market data
 that moves daily), and neither is `createdAt` or the request time. The web shows its UTC day.
-Loaded by `loadDepotLastUpdated` (`services/depot-last-updated.ts`).
+Loaded by `loadDepotLastUpdated` (`services/api/src/services/depot-last-updated.ts`).
 
 ### Year-to-date price change
 

@@ -2,6 +2,7 @@ import { and, inArray, lte, max } from "drizzle-orm";
 import { ibkrConnections, trConnections, transactions } from "@portfolio/db";
 import type { DB } from "../db/client.js";
 import { valuationNow } from "../lib/valuation-now.js";
+import { CONFIRMED_TX_STATUSES } from "./import-policy.js";
 
 /**
  * "Last update" per depot: the newest of its latest confirmed transaction (`executedAt`, status
@@ -25,7 +26,7 @@ export async function loadDepotLastUpdated(
       .where(
         and(
           inArray(transactions.portfolioId, portfolioIds),
-          inArray(transactions.status, ["normal", "cash_neutral"]),
+          inArray(transactions.status, [...CONFIRMED_TX_STATUSES]),
           lte(transactions.executedAt, now),
         ),
       )
