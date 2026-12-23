@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: ["main"]
 
+# A new push to a pull request cancels the older run of that pull request. `run_id`
+# gives every other run its own group, so those are never cancelled or dropped.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # File-size ratchet (github.com/s3ntin3l8/filelength): no tracked source file
   # may pass 1200 code lines; files already over are recorded in
@@ -60,6 +66,9 @@ jobs:
     # (services/api/python/tr_export.py); its unit tests run under pytest, which the
     # Node reusable workflow doesn't cover. tr_export imports pytr lazily, so the tests
     # need only pytest (not the full requirements.txt / pytr).
+    # Skipped on a release-please pull request (versions, changelog, lockfiles only):
+    # the push to main already tested that code. A skipped required check passes.
+    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.user.login == 'github-actions[bot]' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release-please--')) }}
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -77,6 +86,8 @@ jobs:
     # The Playwright suite (apps/web/e2e) drives a real browser against a real API +
     # web stack on a throwaway PGlite database. It needs its own job: the shared
     # reusable workflow is pinned by SHA in another repo and exposes no e2e input.
+    # Skipped on a release-please pull request, like test-python.
+    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.user.login == 'github-actions[bot]' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release-please--')) }}
     permissions:
       contents: read
     # Pinned because of a runner image regression, not a Playwright gap: on
