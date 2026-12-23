@@ -333,7 +333,7 @@ describe("SettingsPhoneMenu", () => {
       <SettingsPhoneMenu
         identity={{ name: "Sample Investor", email: "investor@example.com" }}
         accounts={{ counts: "1 person · 1 depot", attention: null }}
-        server={{ line: "No failed jobs", alert: false }}
+        server={{ line: "All jobs on time", alert: false }}
         values={values}
         version={<a href="https://example.com">v1</a>}
       />,
