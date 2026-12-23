@@ -6,7 +6,7 @@ import {
   IntegrityCheckPanel,
   type IntegrityCheckClient,
 } from "../src/components/integrity-check-panel";
-import { setIntegrityReport } from "../src/components/settings-page/integrity-store";
+import { IntegritySeed, setIntegrityReport } from "../src/components/settings-page/integrity-store";
 import messages from "../messages/en.json";
 import idMessages from "../messages/id.json";
 
@@ -259,5 +259,32 @@ describe("IntegrityCheckPanel", () => {
     expect(screen.getByText("1 check failed")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: m.integrityRerun })).toBeEnabled();
     expect(get).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("IntegrityCheckPanel with a stored result", () => {
+  beforeEach(() => setIntegrityReport(null));
+
+  it("lists the findings on arrival; Run again replaces them", async () => {
+    const get = vi.fn(async () => report({ checkedAt: "2026-07-01T12:00:00.000Z" }));
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <IntegritySeed report={report({ findings: [finding(), finding({ scope: "p" })] })}>
+          <IntegrityCheckPanel client={{ getIntegrityReport: get }} />
+        </IntegritySeed>
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getAllByText("NW_SUM_PORTFOLIOS")).toHaveLength(2);
+    expect(get).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: m.integrityRerun }));
+    await waitFor(() => expect(screen.queryByText("NW_SUM_PORTFOLIOS")).toBeNull());
+    expect(get).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers a first run, and no result, when nothing is stored", () => {
+    renderPanel(vi.fn());
+    expect(screen.getByRole("button", { name: m.integrityRun })).toBeEnabled();
+    expect(screen.getByText(m.integrityHint)).toBeInTheDocument();
   });
 });

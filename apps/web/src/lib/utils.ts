@@ -359,10 +359,10 @@ export function formatMonth(month: string, locale = "en"): string {
  * Locale-formatted date of an ISO instant ("2024-03-01T10:00:00Z"). An instant, so it
  * renders in the reader's own timezone — unlike the calendar dates above.
  */
-export function formatDateTime(instant: string, locale = "en"): string {
+export function formatDateTime(instant: string, locale = "en", timeZone?: string): string {
   const d = new Date(instant);
   if (Number.isNaN(d.getTime())) return instant;
-  return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(d);
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone }).format(d);
 }
 
 /** Locale-formatted plain number with a fixed number of decimals (percentage-point gaps, …). */

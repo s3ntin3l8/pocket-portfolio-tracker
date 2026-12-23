@@ -7,6 +7,7 @@ import {
   loadAdminUnmappedEventTypes,
   loadApiTokens,
   loadIbkrConnection,
+  loadLastIntegrityReport,
   loadMe,
   loadPortfoliosList,
   loadPreferences,
@@ -47,6 +48,7 @@ import {
   SettingRow,
   SettingsGroup,
 } from "@/components/settings-page/parts";
+import { IntegritySeed } from "@/components/settings-page/integrity-store";
 import { AccountsBox, DataChecksRow, ServerBox, SignInBox } from "@/components/settings-page/side";
 import { SettingsPhoneMenu } from "@/components/settings-page/menu";
 import { SettingsView, type SettingsSectionView } from "@/components/settings-page/settings-view";
@@ -67,7 +69,7 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
   const t = await getTranslations("Settings");
   const tp = await getTranslations("SettingsPage");
 
-  const [me, prefs, tokens, tr, ibkr, portfoliosResult, holders] = await Promise.all([
+  const [me, prefs, tokens, tr, ibkr, portfoliosResult, holders, lastChecks] = await Promise.all([
     loadMe(),
     loadPreferences(),
     loadApiTokens(),
@@ -75,6 +77,7 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
     loadIbkrConnection(),
     loadPortfoliosList(),
     loadAccountHolders(),
+    loadLastIntegrityReport(),
   ]);
   // Admin status only for admins (`loadMe` may fail: then no Admin pill or Server box).
   const [jobs, unmapped] = me?.isAdmin
@@ -270,33 +273,35 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
   );
 
   return (
-    <SettingsView
-      active={active}
-      sections={sections}
-      menu={menu}
-      admin={me?.isAdmin ? { alert: serverAlert } : null}
-      side={{
-        accounts: <AccountsBox key="accounts" counts={counts} attention={attention} />,
-        server: me?.isAdmin ? (
-          <ServerBox key="server" line={serverLine} alert={serverAlert} />
-        ) : null,
-        signIn: me ? (
-          <SignInBox
-            key="sign-in"
-            name={me.name}
-            email={me.email}
-            authLine={t(authViaKey(me.authSub, isDevAuthBypass()), { email: me.email })}
-            passwordAvailable={passwordAvailable}
-          />
-        ) : null,
-        dataChecks: <DataChecksRow key="data-checks" />,
-        version: (
-          <div key="version" className="px-1">
-            {version}
-          </div>
-        ),
-      }}
-    />
+    <IntegritySeed report={lastChecks}>
+      <SettingsView
+        active={active}
+        sections={sections}
+        menu={menu}
+        admin={me?.isAdmin ? { alert: serverAlert } : null}
+        side={{
+          accounts: <AccountsBox key="accounts" counts={counts} attention={attention} />,
+          server: me?.isAdmin ? (
+            <ServerBox key="server" line={serverLine} alert={serverAlert} />
+          ) : null,
+          signIn: me ? (
+            <SignInBox
+              key="sign-in"
+              name={me.name}
+              email={me.email}
+              authLine={t(authViaKey(me.authSub, isDevAuthBypass()), { email: me.email })}
+              passwordAvailable={passwordAvailable}
+            />
+          ) : null,
+          dataChecks: <DataChecksRow key="data-checks" />,
+          version: (
+            <div key="version" className="px-1">
+              {version}
+            </div>
+          ),
+        }}
+      />
+    </IntegritySeed>
   );
 }
 

@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { IntegrityReport } from "@portfolio/api-client";
@@ -62,7 +64,7 @@ import {
   SignInBox,
 } from "../src/components/settings-page/side";
 import { SettingsPhoneMenu } from "../src/components/settings-page/menu";
-import { setIntegrityReport } from "../src/components/settings-page/integrity-store";
+import { IntegritySeed, setIntegrityReport } from "../src/components/settings-page/integrity-store";
 
 const P = messages.SettingsPage;
 const S = messages.Settings;
@@ -363,5 +365,61 @@ describe("SettingsPhoneMenu", () => {
     expect(screen.getByRole("link", { name: /Server/ })).toHaveAttribute("href", "/admin");
     expect(screen.getByText("1 job failed")).toBeInTheDocument();
     expect(screen.getByText("Data checks: 1 failed")).toBeInTheDocument();
+  });
+});
+
+describe("the stored data-check result", () => {
+  const ui = (seed: IntegrityReport | null) => (
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <IntegritySeed report={seed}>
+        <DataChecksRow />
+        <SettingsPhoneMenu
+          identity={null}
+          accounts={{ counts: "1 person", attention: null }}
+          server={null}
+          values={{ displayCurrency: "EUR", investing: "", assistant: "" }}
+          version={null}
+        />
+      </IntegritySeed>
+    </NextIntlClientProvider>
+  );
+  const tile = () => document.querySelector('a[href="/settings/maintenance"]')!;
+
+  it("shows on arrival in the side row and the phone tile", () => {
+    render(ui(report(2)));
+    expect(screen.getAllByText("Data checks: 2 failed")).toHaveLength(2);
+    expect(screen.getByText("Checked Jun 30, 2026")).toBeInTheDocument();
+    expect(tile().querySelector(".lucide-triangle-alert")).not.toBeNull();
+  });
+
+  it("says not run yet, and claims no all-clear, when there is none", () => {
+    render(ui(null));
+    // The side row says so; the phone tile carries a status only when something failed.
+    expect(screen.getByText(P.checksNotRun)).toBeInTheDocument();
+    expect(tile()).not.toHaveTextContent("Data checks");
+    expect(screen.queryByText(P.checksClear)).toBeNull();
+    expect(screen.queryByText(P.checksNoMismatch)).toBeNull();
+    expect(tile().querySelector(".lucide-triangle-alert")).toBeNull();
+  });
+
+  it("is in the server HTML and hydrates without a mismatch", async () => {
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(ui(report(2)));
+    expect(container.textContent).toContain("Data checks: 2 failed");
+    expect(container.textContent).not.toContain(P.checksNotRun);
+    const onRecoverableError = vi.fn();
+    const root = await act(async () =>
+      hydrateRoot(container, ui(report(2)), { onRecoverableError }),
+    );
+    expect(onRecoverableError).not.toHaveBeenCalled();
+    act(() => root.unmount());
+  });
+
+  it("keeps the newer of the stored result and this session's run", () => {
+    render(ui(report(2)));
+    act(() => setIntegrityReport({ ...report(1), checkedAt: "2026-06-29T12:00:00.000Z" }));
+    expect(screen.getAllByText("Data checks: 2 failed")).toHaveLength(2);
+    act(() => setIntegrityReport({ ...report(0), checkedAt: "2026-07-01T12:00:00.000Z" }));
+    expect(screen.getByText(P.checksClear)).toBeInTheDocument();
   });
 });

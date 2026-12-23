@@ -28,10 +28,20 @@ vi.mock("next-intl/server", () => ({
   }),
 }));
 
-// The page's loaders are not needed for these pieces.
-vi.mock("@/lib/server-api", () => ({}));
+// Only the whole-page test reads the loaders: each answers "nothing there".
+const stored = { checkedAt: "2026-06-30T12:00:00.000Z" };
+vi.mock("@/lib/server-api", () => ({
+  loadMe: async () => null,
+  loadPreferences: async () => null,
+  loadApiTokens: async () => [],
+  loadTrConnection: async () => null,
+  loadIbkrConnection: async () => null,
+  loadPortfoliosList: async () => ({ portfolios: [] }),
+  loadAccountHolders: async () => [],
+  loadLastIntegrityReport: async () => stored,
+}));
 
-const { ConnectedSources, serverStatusLine } =
+const { ConnectedSources, serverStatusLine, SettingsPage } =
   await import("../src/components/settings-page/settings-page");
 
 const tr = (status: TrConnection["status"], portfolioId: string | null = "p1"): TrConnection => ({
@@ -92,5 +102,12 @@ describe("serverStatusLine", () => {
 
   it("says no job failed when nothing needs attention", () => {
     expect(serverStatusLine({ failed: 0, attention: 0, schedulerOff: false }, tp)).toBe("serverOk");
+  });
+});
+
+describe("SettingsPage", () => {
+  it("seeds the data-check store with the stored result", async () => {
+    const page = await SettingsPage({ active: null });
+    expect(page.props.report).toBe(stored);
   });
 });
