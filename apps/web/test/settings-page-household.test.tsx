@@ -26,6 +26,7 @@ vi.mock("@/lib/server-api", () => ({
   loadAccountHolders: async () => [{ id: "h1", name: "Sample" }],
   loadAdminJobs: async () => null,
   loadAdminUnmappedEventTypes: async () => [],
+  loadLastIntegrityReport: async () => null,
   loadHouseholdTotal: (prefs: unknown) => loadHouseholdTotal(prefs),
 }));
 
@@ -41,11 +42,14 @@ function elements(node: unknown): React.ReactElement<Props>[] {
 }
 
 async function page(active: "preferences" | null) {
-  const view = (await SettingsPage({ active })) as React.ReactElement<{
-    menu: React.ReactElement<{ accounts: { counts: string } }>;
-    sections: { node: React.ReactNode }[];
+  // The page wraps its view in the data-check store's seed.
+  const seed = (await SettingsPage({ active })) as React.ReactElement<{
+    children: React.ReactElement<{
+      menu: React.ReactElement<{ accounts: { counts: string } }>;
+      sections: { node: React.ReactNode }[];
+    }>;
   }>;
-  return view.props;
+  return seed.props.children.props;
 }
 
 const counts = "2 depots";
