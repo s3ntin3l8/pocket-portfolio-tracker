@@ -3976,6 +3976,8 @@
     "maintenanceValue": "Price history · Connected sources",
     "accountsTitle": "Accounts",
     "accountsValue": "People and depots",
+    "accountsTotalExcludes": "excl. {currencies}",
+    "aboutSetting": "About {setting}",
     "manageAccounts": "Manage people and depots",
     "people": "{count, plural, one {# person} other {# people}}",
     "depots": "{count, plural, one {# depot} other {# depots}}",

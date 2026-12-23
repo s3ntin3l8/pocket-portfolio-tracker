@@ -1,3 +1,5 @@
+import { formatNetWorth } from "@/lib/utils";
+import type { HouseholdTotal } from "@/lib/server-api/accounts";
 import type {
   AccountHolder,
   AdminJob,
@@ -80,4 +82,29 @@ export function serverNeedsAttention(status: ServerStatus | null): boolean {
   return Boolean(
     status && (status.failed > 0 || status.late > 0 || status.attention > 0 || status.schedulerOff),
   );
+}
+
+/**
+ * The phone Accounts tile's counts line, ending in the household total when there is one. The
+ * total is the API's own (per-depot values can be in different currencies, so never summed
+ * here), and says which currencies it leaves out.
+ */
+export function accountsTileStatus({
+  counts,
+  household,
+  locale,
+  excludes,
+}: {
+  counts: string;
+  household: HouseholdTotal | null;
+  locale: string;
+  excludes: (currencies: string) => string;
+}): string {
+  if (!household) return counts;
+  const { netWorth, displayCurrency, fxMissingCurrencies } = household;
+  return [
+    counts,
+    formatNetWorth(netWorth, displayCurrency, locale),
+    ...(fxMissingCurrencies.length > 0 ? [excludes(fxMissingCurrencies.join(", "))] : []),
+  ].join("\u00a0· ");
 }

@@ -1,4 +1,4 @@
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { Link2, TriangleAlert } from "lucide-react";
 import type { IbkrConnection, TrConnection } from "@portfolio/api-client";
 import {
@@ -6,6 +6,7 @@ import {
   loadAdminJobs,
   loadAdminUnmappedEventTypes,
   loadApiTokens,
+  loadHouseholdTotal,
   loadIbkrConnection,
   loadLastIntegrityReport,
   loadMe,
@@ -56,6 +57,7 @@ import { SettingsView, type SettingsSectionView } from "@/components/settings-pa
 import { SETTINGS_SECTIONS, type SettingsSectionId } from "@/components/settings-page/sections";
 import {
   accountsSummary,
+  accountsTileStatus,
   serverNeedsAttention,
   serverStatus,
   type ServerStatus,
@@ -70,16 +72,20 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
   const t = await getTranslations("Settings");
   const tp = await getTranslations("SettingsPage");
 
-  const [me, prefs, tokens, tr, ibkr, portfoliosResult, holders, lastChecks] = await Promise.all([
-    loadMe(),
-    loadPreferences(),
-    loadApiTokens(),
-    loadTrConnection(),
-    loadIbkrConnection(),
-    loadPortfoliosList(),
-    loadAccountHolders(),
-    loadLastIntegrityReport(),
-  ]);
+  const preferencesLoad = loadPreferences();
+  const [me, prefs, tokens, tr, ibkr, portfoliosResult, holders, lastChecks, household] =
+    await Promise.all([
+      loadMe(),
+      preferencesLoad,
+      loadApiTokens(),
+      loadTrConnection(),
+      loadIbkrConnection(),
+      loadPortfoliosList(),
+      loadAccountHolders(),
+      loadLastIntegrityReport(),
+      // Only the phone menu (`/settings`) shows the total: sub-pages don't ask for it.
+      active === null ? preferencesLoad.then(loadHouseholdTotal) : null,
+    ]);
   // Admin status only for admins (`loadMe` may fail: then no Admin pill or Server box).
   const [jobs, unmapped] = me?.isAdmin
     ? await Promise.all([loadAdminJobs(), loadAdminUnmappedEventTypes()])
@@ -103,6 +109,13 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
   ].join("\u00a0· ");
   const attention =
     summary.attention > 0 ? tp("needAttention", { count: summary.attention }) : null;
+  const tileCounts = accountsTileStatus({
+    counts,
+    // No depots: nothing to total, as on the Accounts page.
+    household: summary.depots > 0 ? household : null,
+    locale: await getLocale(),
+    excludes: (currencies) => tp("accountsTotalExcludes", { currencies }),
+  });
 
   const taxRegime = prefs?.taxRegime ?? "DE";
   const costBasisMode = prefs?.costBasisMode ?? "purchase_price";
@@ -186,7 +199,7 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
                 <SettingRow
                   label={t("shortcutsLabel")}
                   labelId="shortcuts-label"
-                  hint={t("shortcutsHint")}
+                  longHint={t("shortcutsHint")}
                 >
                   <ShortcutsToggle labelledBy="shortcuts-label" />
                 </SettingRow>
@@ -255,7 +268,7 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
     <SettingsPhoneMenu
       key="menu"
       identity={me ? { name: me.name, email: me.email } : null}
-      accounts={{ counts, attention }}
+      accounts={{ counts: tileCounts, attention }}
       server={me?.isAdmin ? { line: serverLine, alert: serverAlert } : null}
       values={{
         displayCurrency: me?.displayCurrency ?? "",

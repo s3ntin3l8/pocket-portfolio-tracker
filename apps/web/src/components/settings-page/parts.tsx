@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { HintButton } from "@/components/settings-page/hint-button";
 
 /**
  * The building blocks of the Settings page (round 5h). One section is one box from 760px (the
@@ -123,14 +124,16 @@ export function Rows({ className, children }: { className?: string; children: Re
 
 /**
  * One setting: the label left, the control at the right edge. `stack`: on phones the control
- * goes under the label at full width (segmented choices). The hint shows on phones only; from
- * 760px the side column's About box explains the section.
+ * goes under the label at full width (segmented choices). Hints show on phones only; from
+ * 760px the side column's About box explains the section. A one-line hint is `hint` (under the
+ * label); a longer one is `longHint` (behind a "?" beside the label). A row has one or neither.
  */
 export function SettingRow({
   label,
   labelId,
   htmlFor,
   hint,
+  longHint,
   hintAlways = false,
   stack = false,
   className,
@@ -140,14 +143,18 @@ export function SettingRow({
   labelId?: string;
   /** The control's id when it is a native field (a `label` element names it). */
   htmlFor?: string;
-  hint?: React.ReactNode;
   /** Show the hint from 760px too (a state the side column cannot explain, e.g. unsupported). */
   hintAlways?: boolean;
   stack?: boolean;
   className?: string;
   children: React.ReactNode;
-}) {
+} & ({ hint?: React.ReactNode; longHint?: never } | { hint?: never; longHint?: string })) {
   const Label = htmlFor ? "label" : "span";
+  const name = (
+    <Label id={labelId} htmlFor={htmlFor} className="block text-body font-medium">
+      {label}
+    </Label>
+  );
   return (
     <div
       className={cn(
@@ -157,9 +164,14 @@ export function SettingRow({
       )}
     >
       <div className="min-w-0">
-        <Label id={labelId} htmlFor={htmlFor} className="block text-body font-medium">
-          {label}
-        </Label>
+        {longHint ? (
+          <div className="flex min-w-0 items-center">
+            {name}
+            <HintButton setting={label} hint={longHint} />
+          </div>
+        ) : (
+          name
+        )}
         {hint && (
           <p className={cn("text-body-sm text-muted-foreground", !hintAlways && "tab:hidden")}>
             {hint}
