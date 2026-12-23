@@ -163,6 +163,10 @@ refusing a price-0 `transfer_in` with 400 `transfer_cost_basis_required` (#818).
 - **Imports never auto-commit.** Every parse (screenshot, CSV, PDF, broker sync, AI
   `POST /imports/propose`) ends as a draft the user confirms. AI drafts are
   `source="manual"`, never a document.
+  - The one exception: a per-connection opt-in (`autoBookSynced`, off by default) books
+    broker-sync rows only, and only rows passing `isAutoBookable`, through the same
+    `confirmDraftRows` path (`services/api/src/services/confirm-drafts.ts`). CSV, PDF,
+    screenshot and assistant imports stay drafts.
 - An AI proposal with a known depot and no duplicate is written as `status: "draft"` transaction
   rows and its import says `confirmed`. Reading the import record to decide whether it still
   waits is a bug; read its rows (`services/api/src/services/import-rows.ts`). A draft row

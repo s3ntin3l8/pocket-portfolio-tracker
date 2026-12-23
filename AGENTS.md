@@ -379,7 +379,10 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   `packages/api-client/src/response-contract.type-test.ts` fails `tsc` if a schema stops being
   assignable to the client interface. Change a serializer → change the schema in the same PR.
 - **Imports never auto-commit.** Screenshot/CSV parses become _draft_ records that the
-  user confirms before a transaction is written. Dedup runs at three levels: **file-level**
+  user confirms before a transaction is written. One exception: a broker connection's opt-in
+  `autoBookSynced` (off by default) books broker-sync rows only, and only those that pass
+  `isAutoBookable`, through the same `confirmDraftRows` path as the manual confirm
+  (`services/confirm-drafts.ts`); CSV/PDF/screenshot/assistant stay drafts. Dedup runs at three levels: **file-level**
   (same file re-upload → `contentHash`), **within-source transaction-level** (the
   `(portfolioId, source, externalId)` unique index + `onConflictDoNothing`), and
   **cross-source economic** (a source-independent `(instrument, type, day, qty, price)`

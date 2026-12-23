@@ -22,6 +22,8 @@ const connectBodySchema = z.object({
   portfolioId: z.guid(),
 });
 
+const settingsBodySchema = z.strictObject({ autoBookSynced: z.boolean() });
+
 type IbkrConnectionRow = typeof ibkrConnections.$inferSelect;
 
 function serialize(conn: IbkrConnectionRow | null) {
@@ -33,6 +35,7 @@ function serialize(conn: IbkrConnectionRow | null) {
     lastError: conn?.lastError ?? null,
     lastReconciliation: conn?.lastReconciliation ?? null,
     syncing: conn?.syncing ?? false,
+    autoBookSynced: conn?.autoBookSynced ?? false,
   };
 }
 
@@ -109,6 +112,19 @@ export async function ibkrRoute(app: FastifyInstance) {
 
     request.log.info({ userId: id, portfolioId: body.portfolioId }, "ibkr connected");
     return { status: "connected" };
+  });
+
+  // Connection settings.
+  app.patch("/ibkr/connection", { preHandler: app.authenticate }, async (request, reply) => {
+    const { autoBookSynced } = settingsBodySchema.parse(request.body);
+    const [conn] = await app.db
+      .update(ibkrConnections)
+      // `updatedAt` stays: it is the lease of a running sync's claim.
+      .set({ autoBookSynced })
+      .where(eq(ibkrConnections.userId, request.userId))
+      .returning();
+    if (!conn) return reply.code(404).send({ error: "no_connection" });
+    return serialize(conn);
   });
 
   // Disconnect: wipe the connection row.

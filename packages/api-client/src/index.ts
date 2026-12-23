@@ -1431,6 +1431,8 @@ export function createApiClient(config: ApiClientConfig) {
 
     // --- Interactive Brokers ---
     getIbkrConnection: () => request<IbkrConnection>("GET", "/ibkr/connection"),
+    updateIbkrConnection: (input: { autoBookSynced: boolean }) =>
+      request<IbkrConnection>("PATCH", "/ibkr/connection", input),
     connectIbkr: (input: IbkrConnectInput) =>
       request<{ status: IbkrStatus }>("POST", "/ibkr/connection", input),
     syncIbkr: () => request<{ queued: boolean } | IbkrSyncResult>("POST", "/ibkr/connection/sync"),
@@ -1439,6 +1441,8 @@ export function createApiClient(config: ApiClientConfig) {
 
     // --- Trade Republic ---
     getTrConnection: () => request<TrConnection>("GET", "/tr/connection"),
+    updateTrConnection: (input: { autoBookSynced: boolean }) =>
+      request<TrConnection>("PATCH", "/tr/connection", input),
     connectTr: (input: TrConnectInput) =>
       request<{ status: TrStatus; method: "push" | "authenticator" }>(
         "POST",

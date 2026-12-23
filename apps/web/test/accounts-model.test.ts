@@ -72,6 +72,7 @@ const tr = (over: Partial<TrConnection> = {}): TrConnection => ({
   lastError: null,
   lastReconciliation: null,
   syncing: false,
+  autoBookSynced: false,
   pairingMethod: null,
   ...over,
 });
@@ -84,6 +85,7 @@ const ibkr = (over: Partial<IbkrConnection> = {}): IbkrConnection => ({
   lastError: null,
   lastReconciliation: null,
   syncing: false,
+  autoBookSynced: false,
   ...over,
 });
 

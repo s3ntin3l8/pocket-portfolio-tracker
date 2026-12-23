@@ -151,6 +151,7 @@ const model = buildAccountsModel({
     lastError: null,
     lastReconciliation: null,
     syncing: false,
+    autoBookSynced: false,
   },
   ibkr: null,
 });

@@ -51,6 +51,7 @@ const getTrConnection = vi.fn(async (): Promise<TrConnection> => ({
   lastError: null,
   lastReconciliation: null,
   syncing: false,
+  autoBookSynced: false,
 }));
 const getIbkrConnection = vi.fn(async (): Promise<IbkrConnection> => ({
   status: "disconnected",
@@ -60,6 +61,7 @@ const getIbkrConnection = vi.fn(async (): Promise<IbkrConnection> => ({
   lastError: null,
   lastReconciliation: null,
   syncing: false,
+  autoBookSynced: false,
 }));
 
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ refresh }) }));
@@ -410,6 +412,7 @@ describe("PortfolioFormDialog", () => {
       lastError: null,
       lastReconciliation: null,
       syncing: false,
+      autoBookSynced: false,
     });
     renderEdit(TR_PORTFOLIO);
     fireEvent.click(screen.getByRole("button", { name: m.edit }));
@@ -429,6 +432,7 @@ describe("PortfolioFormDialog", () => {
       lastError: null,
       lastReconciliation: null,
       syncing: false,
+      autoBookSynced: false,
     });
     renderEdit(TR_PORTFOLIO);
     fireEvent.click(screen.getByRole("button", { name: m.edit }));
@@ -682,6 +686,7 @@ describe("PortfolioFormDialog", () => {
       lastError: null,
       lastReconciliation: null,
       syncing: false,
+      autoBookSynced: false,
     });
     renderEdit({
       id: "p-tr",

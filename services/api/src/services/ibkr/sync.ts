@@ -18,6 +18,7 @@ import { IbkrFlexError } from "./flex-client.js";
 import { parseFlexXml, selectCashRows } from "./flex-parse.js";
 import { mapFlexToDrafts } from "./mapper.js";
 import { materializeDrafts } from "../materialize-drafts.js";
+import { autoBookSyncedRows } from "../confirm-drafts.js";
 import type { CashReconciliation } from "../pytr/sync.js";
 
 export type { CashReconciliation };
@@ -277,6 +278,14 @@ export async function syncIbkrConnection(
       );
     } else {
       materializedDrafts = res.written.length;
+      if (connection.autoBookSynced) {
+        await autoBookSyncedRows(db, {
+          portfolioId,
+          drafts: draftsToMaterialize,
+          written: res.written,
+          log,
+        });
+      }
       // Only a successful enrichment collapses an event (see the pytr sync).
       if (res.collapsed.length > 0) {
         await db

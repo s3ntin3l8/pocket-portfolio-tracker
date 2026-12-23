@@ -15,6 +15,7 @@ export function serialize(
     lastError: conn?.lastError ?? null,
     lastReconciliation: conn?.lastReconciliation ?? null,
     syncing: conn?.syncing ?? false,
+    autoBookSynced: conn?.autoBookSynced ?? false,
     // How the in-flight pairing signs in; null when none is pending.
     pairingMethod,
   };

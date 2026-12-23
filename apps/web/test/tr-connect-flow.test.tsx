@@ -25,6 +25,7 @@ function makeClient(over: Partial<TrConnectClient> = {}): TrConnectClient {
       lastError: null,
       lastReconciliation: null,
       syncing: false,
+      autoBookSynced: false,
     })),
     ...over,
   };
@@ -37,6 +38,7 @@ const DISCONNECTED: TrConnection = {
   lastError: null,
   lastReconciliation: null,
   syncing: false,
+  autoBookSynced: false,
 };
 
 function renderFlow(
@@ -66,6 +68,7 @@ const CONNECTED: TrConnection = {
   lastError: null,
   lastReconciliation: null,
   syncing: false,
+  autoBookSynced: false,
 };
 
 describe("TrConnectFlow", () => {
@@ -122,6 +125,7 @@ describe("TrConnectFlow", () => {
         lastError: "login was not approved",
         lastReconciliation: null,
         syncing: false,
+        autoBookSynced: false,
       })),
     });
     renderFlow(client);
@@ -359,6 +363,7 @@ describe("TrConnectFlow", () => {
       lastError: "Trade Republic session expired",
       lastReconciliation: null,
       syncing: false,
+      autoBookSynced: false,
     });
 
     fireEvent.click(screen.getByRole("button", { name: /Renew login/ }));
@@ -384,6 +389,7 @@ describe("TrConnectFlow", () => {
       lastError: "Trade Republic session expired",
       lastReconciliation: null,
       syncing: false,
+      autoBookSynced: false,
     });
     expect(screen.queryByLabelText(/aws-waf-token/)).toBeNull();
 
@@ -406,6 +412,7 @@ describe("TrConnectFlow", () => {
         lastError: null,
         lastReconciliation: null,
         syncing: false,
+        autoBookSynced: false,
         pairingMethod: "push" as const,
       })),
     });
@@ -416,6 +423,7 @@ describe("TrConnectFlow", () => {
       lastError: "Trade Republic session expired",
       lastReconciliation: null,
       syncing: false,
+      autoBookSynced: false,
     });
     fireEvent.click(screen.getByRole("button", { name: /Renew login/ }));
     fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
@@ -436,6 +444,7 @@ describe("TrConnectFlow", () => {
         lastError: null,
         lastReconciliation: null,
         syncing: false,
+        autoBookSynced: false,
         pairingMethod: "push" as const,
       })),
     });
@@ -464,6 +473,7 @@ describe("TrConnectFlow", () => {
       lastError: "pytr failed (see server logs)",
       lastReconciliation: null,
       syncing: false,
+      autoBookSynced: false,
     });
     expect(screen.getByText("pytr failed (see server logs)")).toBeTruthy();
     expect(screen.getByRole("button", { name: /Renew login/ })).toBeTruthy();

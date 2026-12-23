@@ -221,7 +221,26 @@ Note the **Query ID** from the Flex Queries list (it is the numeric ID next to t
 4. Click **Connect** — the tracker performs a test fetch to validate the token before saving.
 5. Click **Sync now** to pull the first batch of activity.
 
-New transactions appear as drafts on the **Import** page. Review and confirm them to add them to your portfolio.
+New transactions appear as drafts on the **Import** page. Review and confirm them to add them to your portfolio, or see [Booking automatically](#booking-automatically).
+
+---
+
+## Booking automatically
+
+Each connection has a setting, `autoBookSynced`, **off by default**
+(`PATCH /ibkr/connection` with `{ "autoBookSynced": true }`; a read-only token gets 403).
+With it off, every synced row is a draft you confirm. With it on, a sync books a newly
+written row directly only when all of these hold:
+
+- the draft carries no `attention` entry (such as a missing cost basis);
+- its confidence is not below the "needs review" threshold;
+- it is not a `transfer_in` with price 0.
+
+Booking goes through the same function as confirming in Activity (resolved-events ledger,
+recompute of the affected days). Everything else stays a draft: rows that fail a condition,
+and likely duplicates, which are merged or re-staged by the duplicate rules. Drafts written
+before you turned the setting on are not booked. IBKR transfers are mapped below the
+threshold, so they always wait for you. Deleting the sync's import removes its booked rows.
 
 ---
 

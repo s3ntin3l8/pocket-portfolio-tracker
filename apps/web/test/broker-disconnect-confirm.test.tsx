@@ -19,6 +19,7 @@ const TR_CONNECTED: TrConnection = {
   lastError: null,
   lastReconciliation: null,
   syncing: false,
+  autoBookSynced: false,
 };
 
 const IBKR_CONNECTED: IbkrConnection = {
@@ -29,6 +30,7 @@ const IBKR_CONNECTED: IbkrConnection = {
   lastError: null,
   lastReconciliation: null,
   syncing: false,
+  autoBookSynced: false,
 };
 
 function wrap(ui: React.ReactElement) {

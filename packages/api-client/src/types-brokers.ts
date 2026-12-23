@@ -11,6 +11,8 @@ export interface IbkrConnection {
   lastError: string | null;
   lastReconciliation: CashReconciliation | null;
   syncing: boolean;
+  /** Clean synced transactions are booked without a manual confirm. */
+  autoBookSynced: boolean;
 }
 
 export interface IbkrConnectInput {
@@ -55,6 +57,8 @@ export interface TrConnection {
   lastReconciliation: CashReconciliation | null;
   /** True while a background sync job is running. Poll GET /tr/connection to observe. */
   syncing: boolean;
+  /** Clean synced transactions are booked without a manual confirm. */
+  autoBookSynced: boolean;
   /** How the in-flight pairing signs in (`authenticator` = needs a code); null when none. */
   pairingMethod?: "push" | "authenticator" | null;
 }
