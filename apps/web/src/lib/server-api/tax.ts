@@ -353,7 +353,7 @@ export async function loadTaxYearDetail(
 
         const incomeTxns = incomeLists.flat().filter(
           // Core's TAXED_INCOME_TYPES: the income types both tax views report, and the type of
-          // `IdCashIncomeSource` (each has a `Tax.cashSource.<type>` label; tax-cards.test.tsx
+          // `IdCashIncomeSource` (each has a `Tax.cashSource.<type>` label; tax-cards-id.test.tsx
           // checks the catalog).
           (t): t is typeof t & { type: IdCashIncomeSource["type"] } =>
             (TAXED_INCOME_TYPES as readonly string[]).includes(t.type) &&
