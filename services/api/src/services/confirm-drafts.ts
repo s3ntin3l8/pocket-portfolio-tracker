@@ -1,9 +1,12 @@
 import { and, eq, inArray, lte } from "drizzle-orm";
-import { Decimal } from "decimal.js";
 import type { FastifyBaseLogger } from "fastify";
 import { transactions, trResolvedEvents } from "@portfolio/db";
 import { toDateKey } from "@portfolio/core";
-import { LOW_CONFIDENCE_THRESHOLD, type ParsedTransaction } from "@portfolio/schema";
+import {
+  LOW_CONFIDENCE_THRESHOLD,
+  transferNeedsCostBasis,
+  type ParsedTransaction,
+} from "@portfolio/schema";
 import type { DB } from "../db/client.js";
 import { enqueueRecompute } from "./scheduler.js";
 
@@ -98,7 +101,7 @@ export function isAutoBookable(draft: ParsedTransaction): boolean {
   if (draft.attention?.length) return false;
   // Negated so that a non-numeric confidence does not pass.
   if (!(Number(draft.confidence) >= LOW_CONFIDENCE_THRESHOLD)) return false;
-  return !(draft.action === "transfer_in" && new Decimal(draft.price).lte(0));
+  return !transferNeedsCostBasis(draft);
 }
 
 /**

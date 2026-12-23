@@ -196,6 +196,19 @@ describe("auto-booking synced transactions", () => {
         source: "csv",
         externalId: "csv-dup",
       });
+    // Cash is only tracked once the depot has a deposit or another cash-account movement.
+    await getDb()
+      .insert(transactions)
+      .values({
+        portfolioId: u.portfolioId,
+        type: "deposit",
+        quantity: "1",
+        price: "5000",
+        currency: "EUR",
+        executedAt: new Date("2026-02-01T10:00:00.000Z"),
+        source: "csv",
+        externalId: "csv-deposit",
+      });
     const conn = await trConnect(u.userId, u.portfolioId, true);
     const events = [BUY, DIVIDEND, SAVEBACK, TRANSFER, SHAKY, DUPLICATE];
     await syncTr(conn, events);
@@ -207,6 +220,7 @@ describe("auto-booking synced transactions", () => {
       xfer: "draft",
       shaky: "draft",
       "csv-dup": "normal",
+      "csv-deposit": "normal",
     };
     expect(await statuses(u.portfolioId)).toEqual(expected);
     const booked = [
@@ -220,7 +234,9 @@ describe("auto-booking synced transactions", () => {
     const body = await summary(u.t, u.portfolioId);
     // 10 bought + 0.5 saveback + 7 from the CSV row; neither draft counts.
     expect(Number(body.holdings[0].quantity)).toBe(17.5);
-    expect(body.cash).not.toEqual([]);
+    // 5000 deposited − 1000 buy + 12 dividend − 700 CSV buy; the saveback is cash-neutral and
+    // neither draft counts.
+    expect(body.cash).toEqual({ EUR: "3312" });
 
     // The Activity draft filter and count leave the booked rows out.
     const list = await app.inject({
