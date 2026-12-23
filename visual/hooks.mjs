@@ -555,7 +555,7 @@ export async function maskDemoValues({ tries = 240, intervalMs = 250 } = {}) {
 // scrolls a focused field into view (`useFocusScroll`), and a `scrollTop` written while that is still
 // running can leave the body a few px off, which then holds still and is captured (#1504). So wait
 // until every offset and height has held for 1.5 s first. Runs in the page (self-contained).
-async function resetDialogScroll() {
+export async function resetDialogScroll() {
   const all = () => [...document.querySelectorAll("[role=dialog], [role=dialog] *")];
   const read = () =>
     all()
