@@ -39,7 +39,7 @@ install-hooks: ## Install pre-commit hooks (requires pre-commit installed)
 	pre-commit install --hook-type pre-push
 
 # File-size ratchet (needs Go; CI and the pre-commit hook use the same release).
-FILELENGTH ?= GOTOOLCHAIN=auto go run github.com/s3ntin3l8/filelength/cmd/filelength@v0.3.0
+FILELENGTH ?= GOTOOLCHAIN=auto go run github.com/s3ntin3l8/filelength/cmd/filelength@v0.4.0
 
 file-length: ## Fail if a file passes 1200 code lines or a baselined file grows
 	$(FILELENGTH)
