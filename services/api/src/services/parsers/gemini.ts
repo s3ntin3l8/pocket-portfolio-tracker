@@ -1,4 +1,5 @@
 import type { Logger, ParserImage, ParseResult, ScreenshotParser } from "./types.js";
+import { visionFetch } from "./request.js";
 import { geminiInlineData } from "../ai/media-blocks.js";
 import {
   JSON_EXTRACTION_PROMPT,
@@ -54,7 +55,7 @@ export class GeminiVisionParser implements ScreenshotParser {
     const t0 = Date.now();
 
     const url = `${this.baseUrl}/v1beta/models/${this.model}:generateContent`;
-    const res = await this.doFetch(url, {
+    const res = await visionFetch(this.doFetch, url, {
       method: "POST",
       headers: {
         "content-type": "application/json",

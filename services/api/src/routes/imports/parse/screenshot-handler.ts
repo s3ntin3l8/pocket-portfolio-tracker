@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { and, eq, ne } from "drizzle-orm";
 import { screenshotImports } from "@portfolio/db";
 import { extractPdfText } from "../../../services/parsers/pdf-text.js";
+import { visionErrorStatus } from "../../../services/ai/fallback-parser.js";
 import { detectDkbPdf, parseDkbPdf } from "../../../services/parsers/dkb-pdf.js";
 import { detectTrPdf, parseTrPdf } from "../../../services/parsers/tr-pdf.js";
 import { detectReportPdf } from "../../../services/parsers/report-pdf.js";
@@ -180,16 +181,17 @@ export async function handleScreenshotUpload(
     }
   }
   try {
-    parsed ??= await parser.parse({ data: buf, mimeType }, request.log);
+    if (!parsed) {
+      parsed = await parser.parse({ data: buf, mimeType }, request.log);
+      parserTag = parser.answeredBy ?? parser.name;
+    }
   } catch (err) {
-    const message = (err as Error)?.message ?? "";
-    const m = /vision_error_(\d+)$/.exec(message);
     request.log.error({ err }, "screenshot parse failed");
     return reply.code(502).send({
       error: "screenshot_parse_failed",
       reason: "provider_error",
       provider: parser.name,
-      providerStatus: m ? Number(m[1]) : null,
+      providerStatus: visionErrorStatus(err),
     });
   }
 

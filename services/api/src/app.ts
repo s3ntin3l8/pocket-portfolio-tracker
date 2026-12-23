@@ -336,7 +336,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
   const injectedParser = opts.screenshotParser;
   app.decorate(
     "resolveScreenshotParser",
-    injectedParser ? async () => injectedParser : resolveScreenshotParser,
+    injectedParser ? async () => injectedParser : () => resolveScreenshotParser(app.log),
   );
   app.decorate(
     "resolveChatProvider",

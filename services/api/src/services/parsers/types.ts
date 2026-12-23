@@ -41,6 +41,8 @@ export interface Logger {
  */
 export interface ScreenshotParser {
   readonly name: string;
+  /** Set by `parse` when another provider than `name` may have answered (the fallback parser). */
+  answeredBy?: string;
   isConfigured(): boolean;
   /** Optional logger receives debug/info/error lines for the LLM call lifecycle. */
   parse(image: ParserImage, log?: Logger): Promise<ParseResult>;
