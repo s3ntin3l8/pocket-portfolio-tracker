@@ -240,6 +240,7 @@ export function registerSparplanRoutes(app: FastifyInstance) {
         "fifo",
         costBasisMode,
         metaById,
+        corporateActions,
       );
       const tfRates = buildTfRates(tradeLog.trades, metaById);
       const assetClasses = Object.fromEntries(

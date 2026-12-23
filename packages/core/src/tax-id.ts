@@ -700,7 +700,7 @@ export function idCashBalancesBefore(
 /**
  * {@link idCashBalancesBefore} for many payments of one portfolio in a single sorted walk
  * (O(n log n) instead of a full ledger pass per payment), keyed by the payment rows passed
- * in. Same record, payment by payment — `tax-id.test.ts` pins the parity. Only payments that
+ * in. Same record, payment by payment — `tax-id-instruments.test.ts` pins the parity. Only payments that
  * are elements of `transactions` get an entry; any other is absent (its balance unknown).
  */
 export function idCashBalancesAtPayments(

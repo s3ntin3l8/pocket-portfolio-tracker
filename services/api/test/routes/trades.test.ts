@@ -299,4 +299,94 @@ describe("trade log", () => {
     const anon = await app.inject({ method: "GET", url: "/networth/trades" });
     expect(anon.statusCode).toBe(401);
   });
+
+  // A recorded merger is scoped to its depot: it must not reach any other depot's trade log.
+  async function mergerSetup(tag: string, ownerSub: string, otherSub: string) {
+    const owner = await token(ownerSub);
+    const other = await token(otherSub);
+    for (const t of [owner, other]) {
+      await app.inject({ method: "GET", url: "/me", headers: auth(t) });
+      await app.inject({
+        method: "PATCH",
+        url: "/me",
+        headers: auth(t),
+        payload: { displayCurrency: "EUR" },
+      });
+    }
+    const [from, to] = await app.db
+      .insert(instruments)
+      .values(
+        ["X", "Y"].map((n) => ({
+          symbol: `${tag}${n}`,
+          market: "XETRA",
+          assetClass: "equity" as const,
+          currency: "EUR",
+          name: `${tag}${n}`,
+        })),
+      )
+      .returning();
+    const depotA = await createPortfolio(owner, `${tag} A`);
+    const depotB = await createPortfolio(other, `${tag} B`);
+    for (const [t, depot, quantity] of [
+      [owner, depotA, "10"],
+      [other, depotB, "4"],
+    ] as const) {
+      await postTx(t, depot, {
+        type: "buy",
+        instrumentId: from!.id,
+        quantity,
+        price: "100",
+        currency: "EUR",
+        executedAt: "2022-01-03T00:00:00.000Z",
+      });
+    }
+    const get = async (t: string, url: string) => {
+      const res = await app.inject({ method: "GET", url, headers: auth(t) });
+      expect(res.statusCode).toBe(200);
+      return res.json();
+    };
+    const merge = async () => {
+      const res = await app.inject({
+        method: "POST",
+        url: `/portfolios/${depotA}/mergers`,
+        headers: auth(owner),
+        payload: {
+          fromInstrumentId: from!.id,
+          toInstrumentId: to!.id,
+          outQty: "10",
+          inQty: "5",
+          executedAt: "2022-06-01T00:00:00.000Z",
+          taxable: true,
+          marketValue: "1500",
+        },
+      });
+      expect(res.statusCode).toBe(201);
+    };
+    return { owner, other, depotA, depotB, get, merge };
+  }
+
+  it("keeps a taxable merger out of another user's trade log", async () => {
+    const { other, depotB, get, merge } = await mergerSetup("MU", "merge-u1", "merge-u2");
+    const depotBefore = await get(other, `/portfolios/${depotB}/trades`);
+    const networthBefore = await get(other, "/networth/trades");
+
+    await merge();
+
+    expect(await get(other, `/portfolios/${depotB}/trades`)).toEqual(depotBefore);
+    expect(await get(other, "/networth/trades")).toEqual(networthBefore);
+    expect(networthBefore.totalRealized).toBe("0");
+  });
+
+  it("applies a merger only to the recording depot of the same user", async () => {
+    const { owner, depotA, depotB, get, merge } = await mergerSetup("MS", "merge-u3", "merge-u3");
+    const depotBefore = await get(owner, `/portfolios/${depotB}/trades`);
+
+    await merge();
+
+    expect(await get(owner, `/portfolios/${depotB}/trades`)).toEqual(depotBefore);
+    const merged = await get(owner, `/portfolios/${depotA}/trades`);
+    expect(merged.totalRealized).toBe("500"); // 1500 market value - 1000 cost
+    expect(merged.trades).toHaveLength(2);
+    expect((await get(owner, "/networth/trades")).totalRealized).toBe("500");
+  });
 });

@@ -1266,6 +1266,7 @@ export function computeIndonesianFinalTaxFromTradeLog(input: {
 export async function idExpectedForSources(
   app: FastifyInstance,
   sources: {
+    portfolioId: string;
     coreTxns: CoreTransaction[];
     summary: PortfolioSummary;
     portfolioCountry: string | null;
@@ -1281,7 +1282,13 @@ export async function idExpectedForSources(
   const yearEnd = `${year}-12-31`;
   const rows: IdExpectedInput[] = [];
   for (const src of sources) {
-    const { upcoming } = await buildIncomeStats(app, src.coreTxns, src.summary, display);
+    const { upcoming } = await buildIncomeStats(
+      app,
+      src.coreTxns,
+      src.summary,
+      display,
+      () => src.portfolioId,
+    );
     for (const u of upcoming) {
       if (!u.instrumentId || u.date < today || u.date > yearEnd) continue;
       const meta = metaById.get(u.instrumentId);

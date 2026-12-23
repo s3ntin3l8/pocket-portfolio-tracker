@@ -162,6 +162,7 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   explicit currency.
 - **Transactions are the source of truth.** Holdings, P&L, cash balance, XIRR and net
   worth are derived in `packages/core` — never stored as primary state.
+- **A `corporate_actions` row with a `portfolioId` is depot-scoped:** every reader must filter to `portfolio_id IS NULL OR` its own depot before calling `packages/core`, which never looks at it.
 - **One boundary per portfolio (contributions & performance).** Each portfolio declares
   whether cash is _inside_ its investment boundary (savings/deposit accounts — Tagesgeld,
   Festgeld, a child's savings depot) or _outside_ it (mixed/checking, invest-only) via the

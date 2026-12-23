@@ -209,4 +209,66 @@ describe("GET /networth/tax/summary", () => {
       summaryUnavailable: "regime_not_de",
     });
   });
+
+  it("leaves another depot's tax figures unchanged by a merger", async () => {
+    const t = await token("tax-summary-merger");
+    const a = await holderWithDepot(t, "MergeA");
+    const b = await holderWithDepot(t, "MergeB");
+    const [from, to] = await app.db
+      .insert(instruments)
+      .values(
+        ["TYS-MRGX", "TYS-MRGY"].map((symbol) => ({
+          symbol,
+          market: "XETRA",
+          assetClass: "equity" as const,
+          currency: "EUR",
+          name: symbol,
+        })),
+      )
+      .returning();
+    for (const depot of [a, b]) {
+      const buy = await app.inject({
+        method: "POST",
+        url: `/portfolios/${depot.portfolioId}/transactions`,
+        headers: auth(t),
+        payload: {
+          type: "buy",
+          instrumentId: from!.id,
+          quantity: "10",
+          price: "100",
+          currency: "EUR",
+          executedAt: "2025-01-02T00:00:00.000Z",
+        },
+      });
+      expect(buy.statusCode).toBe(201);
+    }
+    const summaryOfB = async () => {
+      const res = await app.inject({
+        method: "GET",
+        url: `/networth/tax/summary?year=2025&holderId=${b.holderId}`,
+        headers: auth(t),
+      });
+      expect(res.statusCode).toBe(200);
+      return res.json();
+    };
+    const before = await summaryOfB();
+
+    const merger = await app.inject({
+      method: "POST",
+      url: `/portfolios/${a.portfolioId}/mergers`,
+      headers: auth(t),
+      payload: {
+        fromInstrumentId: from!.id,
+        toInstrumentId: to!.id,
+        outQty: "10",
+        inQty: "5",
+        executedAt: "2025-07-01T00:00:00.000Z",
+        taxable: true,
+        marketValue: "5000",
+      },
+    });
+    expect(merger.statusCode).toBe(201);
+
+    expect(await summaryOfB()).toEqual(before);
+  });
 });

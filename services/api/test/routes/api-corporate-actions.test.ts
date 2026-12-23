@@ -336,4 +336,82 @@ describe("auth + portfolios + transactions", () => {
     expect(mergers.json()).toHaveLength(1);
     expect(mergers.json()[0].type).toBe("merger");
   });
+
+  it("lists a depot-scoped merger row only to the depot's owner", async () => {
+    const owner = await token("ca-scope-owner");
+    const other = await token("ca-scope-other");
+    const admin = await adminToken("ca-scope-admin");
+    await app.inject({ method: "GET", url: "/me", headers: auth(other) });
+    const [from, to] = await app.db
+      .insert(instruments)
+      .values(
+        ["SCPX", "SCPY"].map((symbol) => ({
+          symbol,
+          market: "XETRA",
+          assetClass: "equity" as const,
+          currency: "IDR",
+          name: symbol,
+        })),
+      )
+      .returning();
+    const portfolioId = (
+      await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers: auth(owner),
+        payload: { name: "Scoped", baseCurrency: "IDR" },
+      })
+    ).json().id as string;
+    await app.inject({
+      method: "POST",
+      url: `/portfolios/${portfolioId}/transactions`,
+      headers: auth(owner),
+      payload: {
+        type: "buy",
+        instrumentId: from!.id,
+        quantity: "10",
+        price: "1000",
+        currency: "IDR",
+        executedAt: "2026-01-05T00:00:00.000Z",
+      },
+    });
+    const split = await app.inject({
+      method: "POST",
+      url: "/corporate-actions",
+      headers: auth(admin),
+      payload: { instrumentId: from!.id, type: "split", ratio: "2", exDate: "2026-02-01" },
+    });
+    expect(split.statusCode).toBe(201);
+    const merger = await app.inject({
+      method: "POST",
+      url: `/portfolios/${portfolioId}/mergers`,
+      headers: auth(owner),
+      payload: {
+        fromInstrumentId: from!.id,
+        toInstrumentId: to!.id,
+        outQty: "20",
+        inQty: "5",
+        executedAt: "2026-03-01T00:00:00.000Z",
+        taxable: true,
+        marketValue: "15000",
+      },
+    });
+    expect(merger.statusCode).toBe(201);
+
+    const list = async (t: string, query = "") =>
+      (
+        await app.inject({
+          method: "GET",
+          url: `/instruments/${from!.id}/corporate-actions${query}`,
+          headers: auth(t),
+        })
+      )
+        .json()
+        .map((r: { type: string }) => r.type)
+        .sort();
+    expect(await list(other)).toEqual(["split"]);
+    expect(await list(other, "?type=merger")).toEqual([]);
+    expect(await list(owner)).toEqual(["merger", "split"]);
+    expect(await list(owner, "?type=merger")).toEqual(["merger"]);
+  });
 });

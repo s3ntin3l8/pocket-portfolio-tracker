@@ -15,7 +15,6 @@ import {
 } from "@portfolio/core";
 import { getFxRates, makeFxRateFn } from "../../../services/fx.js";
 import type { InstrumentMeta } from "../../../services/valuation.js";
-import { corporateActionsFor } from "./helpers.js";
 import { valuationNow } from "../../../lib/valuation-now.js";
 
 export async function buildTradeLog(
@@ -25,8 +24,9 @@ export async function buildTradeLog(
   target: string,
   method: TradeMethod,
   costBasisMode: CostBasisMode | undefined,
-  instrumentsMeta?: Map<string, InstrumentMeta>,
-  existingCorporateActions?: CorporateAction[],
+  instrumentsMeta: Map<string, InstrumentMeta> | undefined,
+  /** The depot's own corporate actions (the valuation's list): global rows plus its own. */
+  corporateActions: CorporateAction[],
   existingFxRates?: Record<string, string>,
   portfolioId?: string,
 ): Promise<TradeLog> {
@@ -37,12 +37,6 @@ export async function buildTradeLog(
     existingFxRates ?? (await getFxRates(app.db, [...currencies], target)),
     target,
   );
-  const cas =
-    existingCorporateActions ??
-    (await corporateActionsFor(
-      app,
-      coreTxns.map((t) => t.instrumentId),
-    ));
   // Exclude instruments/cash rows whose currency has no FX rate (audit B2): the misses
   // are recorded into the request scope and reported as `fxMissingCurrencies`.
   const { convertible } = partitionConvertible(coreTxns, target, fx, (id) => prices[id]?.currency);
@@ -57,7 +51,7 @@ export async function buildTradeLog(
       // (`trade.currency`), never as the display currency, and feed no total.
       excludedForFx = computeTrades({
         transactions: coreTxns,
-        corporateActions: cas,
+        corporateActions,
         prices: {},
         displayCurrency: target,
         fx: () => "1",
@@ -82,7 +76,7 @@ export async function buildTradeLog(
   }
   const log = computeTrades({
     transactions: convertible,
-    corporateActions: cas,
+    corporateActions,
     prices,
     displayCurrency: target,
     fx,

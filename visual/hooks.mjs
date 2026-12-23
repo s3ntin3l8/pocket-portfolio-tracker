@@ -551,6 +551,28 @@ export async function maskDemoValues({ tries = 240, intervalMs = 250 } = {}) {
     throw new Error("a per-start demo value is still visible after masking");
 }
 
+// Puts the dialog's scroll containers back at the top, once they have come to rest. The form smooth
+// scrolls a focused field into view (`useFocusScroll`), and a `scrollTop` written while that is still
+// running can leave the body a few px off, which then holds still and is captured (#1504). So wait
+// until every offset and height has held for 1.5 s first. Runs in the page (self-contained).
+export async function resetDialogScroll() {
+  const all = () => [...document.querySelectorAll("[role=dialog], [role=dialog] *")];
+  const read = () =>
+    all()
+      .map((e) => `${e.scrollTop},${e.scrollHeight}`)
+      .join("|");
+  let last = read();
+  let steady = 0;
+  for (let i = 0; steady < 6; i++) {
+    if (i >= 80) throw new Error("the dialog keeps scrolling");
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const now = read();
+    steady = now === last ? steady + 1 : 0;
+    last = now;
+  }
+  for (const el of all()) if (el.scrollTop > 0) el.scrollTop = 0;
+}
+
 export async function settle({ page, scene }) {
   const min = MIN_CHARTS[scene.name] ?? 0;
   const args = [min, scene.path, END_PREFIX[scene.name] ?? null].map((a) => JSON.stringify(a));
@@ -570,9 +592,8 @@ export async function settle({ page, scene }) {
       throw new Error(`${scene.name}: not ready after 60s (${left.join(", ")}; ${state})`);
     });
   if (SCROLL_TOP_SCENES.has(scene.name))
-    await page.evaluate(() => {
-      for (const el of document.querySelectorAll("[role=dialog], [role=dialog] *"))
-        if (el.scrollTop > 0) el.scrollTop = 0;
+    await page.evaluate(resetDialogScroll).catch((err) => {
+      throw new Error(`${scene.name}: ${err.message.split("\n")[0]}`);
     });
   await page.evaluate(maskDemoValues).catch((err) => {
     throw new Error(`${scene.name}: ${err.message.split("\n")[0]}`);

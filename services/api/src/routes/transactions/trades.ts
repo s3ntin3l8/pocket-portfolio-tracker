@@ -154,7 +154,7 @@ export async function networthTradeLog(
             method,
             costBasisMode,
             metaById,
-            undefined,
+            cas,
             undefined,
             portfolioId,
           );
@@ -213,7 +213,7 @@ export async function portfolioTradeLog(
         method,
         costBasisMode,
         metaById,
-        undefined,
+        cas,
         undefined,
         portfolio.id,
       );
