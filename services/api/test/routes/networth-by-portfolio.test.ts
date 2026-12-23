@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
 import { eq } from "drizzle-orm";
 import { Decimal } from "decimal.js";
-import { instruments, users } from "@portfolio/db";
+import { ibkrConnections, instruments, trConnections, transactions, users } from "@portfolio/db";
 import { FixtureProvider, MarketDataService } from "@portfolio/market-data";
 import { netWorthResponseSchema, portfolioSummaryResponseSchema } from "@portfolio/schema";
 import { buildApp } from "../../src/app.js";
@@ -52,6 +52,7 @@ interface Depot {
   netWorth: string;
   totalMarketValue: string;
   cashDisplay: Record<string, string>;
+  lastUpdatedAt: string | null;
   holdings: Row[];
 }
 
@@ -289,5 +290,113 @@ describe("GET /networth byPortfolio (#1316)", () => {
     const ro = await getNetworth(auth((pat.json() as { token: string }).token));
     const shape = (d: Depot) => ({ ...d, holdings: d.holdings.map((h) => h.instrumentId).sort() });
     expect(ro.byPortfolio.map(shape)).toEqual(first.byPortfolio.map(shape));
+  });
+
+  describe("lastUpdatedAt (#1373)", () => {
+    const BOUGHT = "2025-02-01T00:00:00.000Z"; // the date of every transaction above
+    let userId: string;
+    let pfEmpty: string;
+
+    beforeAll(async () => {
+      const [u] = await app.db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.authSub, "by-portfolio-user"));
+      userId = u!.id;
+      const res = await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers: auth(t),
+        payload: { baseCurrency: "EUR", name: "Depot C", cashCounted: false },
+      });
+      pfEmpty = res.json().id as string;
+    });
+
+    /** `/networth`'s value per depot, checked against each depot's own summary. */
+    const read = async () => {
+      const body = await getNetworth(auth(t));
+      expect(body).not.toHaveProperty("lastUpdatedAt");
+      const out: Record<string, string | null> = {};
+      for (const d of body.byPortfolio) {
+        const res = await app.inject({
+          method: "GET",
+          url: `/portfolios/${d.portfolioId}/summary`,
+          headers: auth(t),
+        });
+        expect(res.statusCode).toBe(200);
+        expect(portfolioSummaryResponseSchema.parse(res.json()).lastUpdatedAt).toBe(
+          d.lastUpdatedAt,
+        );
+        out[d.portfolioId] = d.lastUpdatedAt;
+      }
+      return out;
+    };
+
+    const addTx = async (
+      portfolioId: string,
+      executedAt: string,
+      status: "normal" | "draft" | "archived" | "cash_neutral",
+    ) => {
+      await app.db.insert(transactions).values({
+        portfolioId,
+        type: "deposit",
+        quantity: "0",
+        price: "1",
+        currency: "EUR",
+        executedAt: new Date(executedAt),
+        source: "manual",
+        status,
+      });
+    };
+
+    it("is each depot's newest confirmed transaction date, null with nothing", async () => {
+      // Fixed dates, so the request time cannot be what is returned.
+      expect(await read()).toEqual({ [pfA]: BOUGHT, [pfB]: BOUGHT, [pfEmpty]: null });
+      await addTx(pfB, "2025-03-05T00:00:00.000Z", "cash_neutral");
+      expect(await read()).toEqual({
+        [pfA]: BOUGHT,
+        [pfB]: "2025-03-05T00:00:00.000Z",
+        [pfEmpty]: null,
+      });
+    });
+
+    it("ignores draft, archived and future-dated rows", async () => {
+      await addTx(pfA, "2025-06-01T00:00:00.000Z", "draft");
+      await addTx(pfA, "2025-06-02T00:00:00.000Z", "archived");
+      await addTx(pfA, "2999-01-01T00:00:00.000Z", "normal");
+      await addTx(pfEmpty, "2025-06-01T00:00:00.000Z", "draft");
+      const got = await read();
+      expect(got[pfA]).toBe(BOUGHT);
+      expect(got[pfEmpty]).toBeNull();
+    });
+
+    it("lets a later broker sync (TR or IBKR) win, and keeps the later transaction", async () => {
+      await app.db.insert(trConnections).values({
+        userId,
+        portfolioId: pfA,
+        phoneEnc: "x",
+        pinEnc: "x",
+        lastSyncAt: new Date("2025-07-01T08:00:00.000Z"),
+      });
+      await app.db.insert(ibkrConnections).values({
+        userId,
+        portfolioId: pfEmpty,
+        tokenEnc: "x",
+        queryId: "1",
+        lastSyncAt: new Date("2025-08-01T08:00:00.000Z"),
+      });
+      const got = await read();
+      expect(got[pfA]).toBe("2025-07-01T08:00:00.000Z");
+      expect(got[pfEmpty]).toBe("2025-08-01T08:00:00.000Z");
+
+      // A sync older than the latest transaction does not move the date back.
+      await app.db
+        .update(ibkrConnections)
+        .set({ portfolioId: pfB, lastSyncAt: new Date("2024-01-01T00:00:00.000Z") })
+        .where(eq(ibkrConnections.userId, userId));
+      const after = await read();
+      expect(after[pfB]).toBe("2025-03-05T00:00:00.000Z");
+      expect(after[pfEmpty]).toBeNull();
+    });
   });
 });

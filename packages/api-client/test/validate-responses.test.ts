@@ -59,6 +59,7 @@ const networth = {
       accountHolderId: null,
       country: null,
       cashCounted: false,
+      lastUpdatedAt: null,
       netWorth: valuation.netWorth,
       totalMarketValue: valuation.totalMarketValue,
       totalUnrealizedPnL: valuation.totalUnrealizedPnL,

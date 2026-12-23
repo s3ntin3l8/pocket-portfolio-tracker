@@ -3926,7 +3926,7 @@
     "personTotal": "Person total",
     "personCounts": "{depots, plural, one {# depot} other {# depots}} · {positions, plural, one {# position} other {# positions}}",
     "positionsByValue": "Positions by value",
-    "lastSync": "Last sync",
+    "lastUpdate": "Last update",
     "loginExpired": "Login expired, syncing paused",
     "loginExpiredShort": "login expired",
     "currencies": "Currencies",

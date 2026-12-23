@@ -307,6 +307,8 @@ export interface PortfolioSummary {
   drift?: Record<string, DriftRow[]>;
   /** The single {@link GainSummary} for this scope (audit G2). */
   gain?: GainSummary;
+  /** This depot's last update (ISO), see {@link NetWorthPortfolio.lastUpdatedAt}. */
+  lastUpdatedAt?: string | null;
 }
 
 export interface PortfolioPerformance {
@@ -337,6 +339,11 @@ export interface NetWorthPortfolio {
   accountHolderId: string | null;
   country: string | null;
   cashCounted: boolean;
+  /**
+   * The newest of the depot's latest confirmed, not future-dated transaction and its broker's
+   * last sync (ISO); null with neither.
+   */
+  lastUpdatedAt: string | null;
   netWorth: string;
   totalMarketValue: string;
   totalUnrealizedPnL: string;
@@ -367,6 +374,8 @@ export interface NetWorth {
    * `NetWorth`, which has no per-depot split.
    */
   byPortfolio?: NetWorthPortfolio[];
+  /** Only on one portfolio's summary shaped as `NetWorth`; `/networth` itself sends none. */
+  lastUpdatedAt?: string | null;
   cash: Record<string, string>;
   /** Whether `cash` is meaningful (at least one portfolio tracks cash). When false,
    * `cash` is empty and excluded from net worth — UI shows "not tracked" vs a real 0. */

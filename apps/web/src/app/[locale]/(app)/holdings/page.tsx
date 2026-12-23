@@ -50,7 +50,7 @@ import {
 } from "@/lib/server-api/_shared";
 import { PageHeader } from "@/components/page-header";
 import Decimal from "decimal.js";
-import { formatDateTime, formatMoney } from "@/lib/utils";
+import { formatDate, formatMoney } from "@/lib/utils";
 
 const CLASS_TABS = [
   "all",
@@ -350,8 +350,10 @@ export default async function HoldingsPage({
   const depotCash = depot?.rows
     .filter((r) => r.kind === "cash")
     .reduce((sum, r) => (r.kind === "cash" ? sum.plus(r.value) : sum), new Decimal(0));
-  const depotSyncedAt =
-    depot && trConnection?.portfolioId === depot.portfolioId ? trConnection.lastSyncAt : null;
+  // An aggregate response carries it per depot; a one-depot scope's summary carries its own.
+  const depotLastUpdatedAt = summary?.byPortfolio
+    ? summary.byPortfolio.find((d) => d.portfolioId === depot?.portfolioId)?.lastUpdatedAt
+    : summary?.lastUpdatedAt;
   const totalBox =
     layout.kind === "depot" && depot
       ? {
@@ -381,8 +383,14 @@ export default async function HoldingsPage({
                   ? formatMoney(depotCash.toNumber(), currency, locale)
                   : "—",
             },
-            ...(depotSyncedAt
-              ? [{ label: ta("lastSync"), value: formatDateTime(depotSyncedAt, locale) }]
+            ...(depotLastUpdatedAt
+              ? [
+                  {
+                    label: ta("lastUpdate"),
+                    // The UTC day, like every other stored date.
+                    value: formatDate(depotLastUpdatedAt.slice(0, 10), locale),
+                  },
+                ]
               : []),
           ],
         }

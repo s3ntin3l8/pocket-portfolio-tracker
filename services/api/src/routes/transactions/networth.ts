@@ -17,6 +17,7 @@ import {
   mergeContributionStats,
 } from "@portfolio/core";
 import { getFxRatesForDates, makeFxRateFn } from "../../services/fx.js";
+import { loadDepotLastUpdated } from "../../services/depot-last-updated.js";
 import { loadSparklines } from "../../services/sparklines.js";
 import { loadYtdInputs, ytdChangeFor } from "../../services/ytd-change.js";
 import { enqueueInstrumentMetadata } from "../../services/scheduler.js";
@@ -156,6 +157,10 @@ export function registerNetworthRoutes(app: FastifyInstance) {
       // with the merged `holdings`, which carry them. `ytdChangePct` is repeated, since each row's own
       // `valuedAtCost` / `fxMissing` decide whether it is null, so a depot row and the merged row
       // can differ.
+      const lastUpdated = await loadDepotLastUpdated(
+        app.db,
+        pfs.map((p) => p.id),
+      );
       const byPortfolio = pfs.map((p, i) => {
         const { summary: s, priceDates } = perPortfolio[i]!;
         return {
@@ -164,6 +169,7 @@ export function registerNetworthRoutes(app: FastifyInstance) {
           accountHolderId: p.accountHolderId,
           country: p.country,
           cashCounted: p.cashCounted,
+          lastUpdatedAt: lastUpdated.get(p.id) ?? null,
           netWorth: s.netWorth,
           totalMarketValue: s.totalMarketValue,
           totalUnrealizedPnL: s.totalUnrealizedPnL,
