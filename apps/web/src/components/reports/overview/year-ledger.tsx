@@ -6,11 +6,13 @@ import { useLocale, useTranslations } from "next-intl";
 import type { InboxDocument, YearLedger, YearLedgerRow } from "@portfolio/api-client";
 import { ReportDetailLink } from "@/components/reports/frame/report-detail";
 import { ReportLedger } from "@/components/reports/frame/report-slots";
+import { INCOME_PROJECTION_CLASS } from "./hub-bar";
 import { INCOME_BAR_CLASS, gainLossBarClass, gainLossTextClass } from "@/lib/reports/report-colour";
 import {
   barShare,
   cellNumber,
   columnScales,
+  expectedIncome,
   ledgerTotals,
   newestFirst,
   type LedgerColumn,
@@ -114,7 +116,10 @@ export function YearLedgerSection({
   const bar = (row: YearLedgerRow, column: LedgerColumn) => {
     const v = cellNumber(row, column);
     const share = barShare(v, scales[column]);
-    if (share === 0) return null;
+    // The expected income is its own segment after the received one, on the same scale.
+    const expected =
+      column === "income" ? barShare(Math.max(0, expectedIncome(row) ?? 0), scales[column]) : 0;
+    if (share === 0 && expected === 0) return null;
     const fill =
       column === "income"
         ? INCOME_BAR_CLASS
@@ -124,9 +129,17 @@ export function YearLedgerSection({
     return (
       <span aria-hidden className="mt-1.5 hidden h-1 w-full rounded-pill bg-muted desk:flex">
         <span
+          data-segment="actual"
           className={cn("ml-auto h-full rounded-pill", fill)}
           style={{ width: `${share * 100}%` }}
         />
+        {expected > 0 && (
+          <span
+            data-segment="expected"
+            className={cn("h-full rounded-pill", INCOME_PROJECTION_CLASS)}
+            style={{ width: `${expected * 100}%` }}
+          />
+        )}
       </span>
     );
   };
@@ -207,6 +220,10 @@ export function YearLedgerSection({
             <li className="flex items-center gap-1.5">
               <span aria-hidden className={cn("size-2.5 rounded-xs", INCOME_BAR_CLASS)} />
               {t("legendIncome")}
+            </li>
+            <li className="flex items-center gap-1.5">
+              <span aria-hidden className={cn("size-2.5 rounded-xs", INCOME_PROJECTION_CLASS)} />
+              {t("legendExpected")}
             </li>
             <li className="flex items-center gap-1.5">
               <span aria-hidden className="size-2.5 rounded-xs bg-foreground" />

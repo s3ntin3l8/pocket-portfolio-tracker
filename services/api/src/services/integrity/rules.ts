@@ -30,6 +30,7 @@ export const RULE_IDS = [
   "TAX_SUMMARY_SPLIT",
   "FEES_TRADING_PARITY",
   "YEARS_TOTALS",
+  "YEARS_EXPECTED_INCOME",
   "YEARS_NET_WORTH",
   "YEARS_TAX",
 ] as const;
@@ -144,7 +145,8 @@ export interface ParityBodies {
   /** `/…/trades`: `totalRealized` is the valuation's `totalRealizedPnL`. */
   trades: { displayCurrency: string; totalRealized: string };
   /** `/…/income`: `lifetimeTotal` is the valuation's `totalIncome` (one definition, #1167). */
-  income: { displayCurrency: string; lifetimeTotal: string };
+  /** `forecastRestOfYear` is optional for hand-built bodies; the collector requires it. */
+  income: { displayCurrency: string; lifetimeTotal: string; forecastRestOfYear?: string };
   /** `/…/anomalies`. */
   anomalies: { anomalies: AnomalyBody[] };
   /**
@@ -238,7 +240,9 @@ export interface YearsBody {
   years: {
     year: number;
     netContributed: string;
-    income: { net: string };
+    /** The current calendar year. */
+    ytd?: boolean;
+    income: { net: string; expectedRestOfYear?: string | null };
     fees: { total: string };
     tax: { estimated: string | null; allowanceUsed?: string | null };
     netWorthYearEnd: { value: string; date: string } | null;
@@ -272,6 +276,8 @@ export interface IntegrityBodies {
      * lookup per currency, which the report does not do); `null` when not collected.
      */
     history: HistoryPoint[] | null;
+    /** `/portfolios/:id/years`. Optional so a hand-built body need not supply it. */
+    years?: YearsBody;
   }[];
   /**
    * Today's rate from each portfolio currency into `networth.displayCurrency` (`/fx-rate`);
@@ -1160,6 +1166,62 @@ export function checkYearsTotals(b: IntegrityBodies, skip?: Skip): Finding[] {
   return out;
 }
 
+/**
+ * The ledger's expected figure is `/income`'s own `forecastRestOfYear` (docs/years.md): the `ytd`
+ * row equals `/networth/income` (`/portfolios/:id/income` for a one-portfolio ledger), and a
+ * finished year has none.
+ */
+export function checkYearsExpectedIncome(b: IntegrityBodies, skip?: Skip): Finding[] {
+  const check = (
+    scope: string,
+    ledger: YearsBody | undefined,
+    income: ParityBodies["income"],
+  ): Finding[] => {
+    if (!ledger) {
+      skip?.("YEARS_EXPECTED_INCOME", scope, "not_available");
+      return [];
+    }
+    if (!sameCurrency(ledger.currency, income.displayCurrency)) {
+      skip?.("YEARS_EXPECTED_INCOME", scope, "currency_mismatch");
+      return [];
+    }
+    return ledger.years.flatMap((row) => {
+      const actual = row.income.expectedRestOfYear;
+      if (row.ytd && actual != null && income.forecastRestOfYear !== undefined) {
+        return compare(
+          "YEARS_EXPECTED_INCOME",
+          scope,
+          "years expectedRestOfYear differs from /income forecastRestOfYear",
+          new Decimal(income.forecastRestOfYear),
+          new Decimal(actual),
+        );
+      }
+      const expected = row.ytd ? (income.forecastRestOfYear ?? null) : null;
+      if (expected === (actual ?? null)) return [];
+      return [
+        {
+          rule: "YEARS_EXPECTED_INCOME" as const,
+          scope: `${scope}:${row.year}`,
+          expected: expected ?? "none",
+          actual: actual ?? "none",
+          diff: "n/a",
+          tolerance: "0",
+          message: row.ytd
+            ? "years ytd row has no expectedRestOfYear"
+            : "years finished year has an expectedRestOfYear",
+        },
+      ];
+    });
+  };
+  return [
+    ...check("networth", b.years, b.networthParity.income),
+    // The collector always loads a portfolio's ledger; a hand-built body may leave it out.
+    ...b.portfolios.flatMap((p) =>
+      p.years ? check(`portfolio:${p.id}`, p.years, p.parity.income) : [],
+    ),
+  ];
+}
+
 /** Each year's net worth at year end is the last `/networth/history?range=all` point of that
  *  year, with its date (null when the history has none that year). */
 export function checkYearsNetWorth(b: IntegrityBodies, skip?: Skip): Finding[] {
@@ -1277,6 +1339,7 @@ export const RULES: Record<RuleId, RuleFn> = {
   TAX_SUMMARY_SPLIT: checkTaxSummarySplit,
   FEES_TRADING_PARITY: checkFeesTradingParity,
   YEARS_TOTALS: checkYearsTotals,
+  YEARS_EXPECTED_INCOME: checkYearsExpectedIncome,
   YEARS_NET_WORTH: checkYearsNetWorth,
   YEARS_TAX: checkYearsTax,
 };

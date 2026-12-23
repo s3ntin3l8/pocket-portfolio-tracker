@@ -136,6 +136,65 @@ describe("GET /networth/years and /portfolios/:id/years", () => {
     expect(res.statusCode).toBe(404);
   });
 
+  it("expected rest of year: /income's forecast on the ytd row, null on finished years", async () => {
+    const t = await token("years-expected");
+    const { portfolioId } = await depot(t);
+    // Last month's interest is carried forward, so the forecast is not zero (bar on 31 Dec).
+    const lastMonth = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    const tx = await app.inject({
+      method: "POST",
+      url: `/portfolios/${portfolioId}/transactions`,
+      headers: auth(t),
+      payload: {
+        type: "interest",
+        quantity: "0",
+        price: "365",
+        currency: "EUR",
+        executedAt: lastMonth,
+      },
+    });
+    expect(tx.statusCode).toBe(201);
+    for (const [ledgerUrl, incomeUrl] of [
+      ["/networth/years", "/networth/income"],
+      [`/portfolios/${portfolioId}/years`, `/portfolios/${portfolioId}/income`],
+    ] as const) {
+      const body = await years(t, ledgerUrl);
+      const income = await app.inject({ method: "GET", url: incomeUrl, headers: auth(t) });
+      expect(body.years.at(-1)!.income.expectedRestOfYear).toBe(income.json().forecastRestOfYear);
+      for (const row of body.years.slice(0, -1)) {
+        expect(row.income.expectedRestOfYear).toBeNull();
+      }
+    }
+  });
+
+  it("a ytd row with nothing to expect says 0, not null", async () => {
+    const t = await token("years-expected-zero");
+    const p = await app.inject({
+      method: "POST",
+      url: "/portfolios",
+      headers: auth(t),
+      payload: { name: "Depot", baseCurrency: "EUR" },
+    });
+    const portfolioId = p.json().id as string;
+    const tx = await app.inject({
+      method: "POST",
+      url: `/portfolios/${portfolioId}/transactions`,
+      headers: auth(t),
+      payload: {
+        type: "deposit",
+        quantity: "0",
+        price: "10",
+        currency: "EUR",
+        executedAt: new Date().toISOString(),
+      },
+    });
+    expect(tx.statusCode).toBe(201);
+    for (const url of ["/networth/years", `/portfolios/${portfolioId}/years`]) {
+      const body = await years(t, url);
+      expect(body.years.at(-1)!.income.expectedRestOfYear).toBe("0");
+    }
+  });
+
   it("a year whose rows all lack an FX rate still has its row", async () => {
     const t = await token("years-fx-first");
     const { portfolioId } = await depot(t, { allowance: "100" });

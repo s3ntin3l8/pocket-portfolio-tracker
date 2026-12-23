@@ -73,6 +73,9 @@ export interface YearLedgerRow {
     payments: number;
     /** Of `net`: account interest (no paying instrument), already inside `net`. */
     cashInterest: string;
+    /** `/income`'s `forecastRestOfYear` on the `ytd` row (its bond-coupon part is before
+     *  withholding); null for finished years. */
+    expectedRestOfYear: string | null;
   };
   /** `/trades`' `realizedByYear` (average cost, the resolved cost-basis mode). */
   realizedGains: string;

@@ -49,11 +49,20 @@ export function cellNumber(row: YearLedgerRow, column: LedgerColumn): number | n
   return num(cellValue(row, column));
 }
 
-/** Per column, the largest absolute value over the years: each cell's bar is scaled to it. */
+/** Income still expected this year (the ytd row only; null elsewhere). */
+export function expectedIncome(row: YearLedgerRow): number | null {
+  return num(row.income.expectedRestOfYear);
+}
+
+/** Per column, the largest absolute value over the years: each cell's bar is scaled to it. The
+ *  income bar draws received plus expected, so its scale holds that sum. */
 export function columnScales(years: readonly YearLedgerRow[]): Record<LedgerColumn, number> {
   const out = {} as Record<LedgerColumn, number>;
   for (const column of LEDGER_COLUMNS) {
-    out[column] = years.reduce((max, r) => Math.max(max, Math.abs(cellNumber(r, column) ?? 0)), 0);
+    out[column] = years.reduce((max, r) => {
+      const expected = column === "income" ? Math.max(0, expectedIncome(r) ?? 0) : 0;
+      return Math.max(max, Math.abs(cellNumber(r, column) ?? 0) + expected);
+    }, 0);
   }
   return out;
 }

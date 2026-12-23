@@ -199,17 +199,23 @@ async function collectTax(
   return out;
 }
 
-/** `/networth/years`: the fields the year rules read, named on drift. */
-function asYears(body: unknown): YearsBody {
+/** `/networth/years` or `/portfolios/:id/years`: the fields the year rules read, named on drift. */
+function asYears(body: unknown, url: string): YearsBody {
   const b = body as { years?: unknown } | null;
-  const { currency } = needStrings(b, ["currency"], "/networth/years");
+  const { currency } = needStrings(b, ["currency"], url);
   if (!Array.isArray(b?.years)) {
-    throw new Error(`/networth/years: expected a "years" array, got ${JSON.stringify(b?.years)}`);
+    throw new Error(`${url}: expected a "years" array, got ${JSON.stringify(b?.years)}`);
   }
   for (const [i, r] of (b.years as unknown[]).entries()) {
-    const what = `/networth/years years[${i}]`;
+    const what = `${url} years[${i}]`;
     needStrings(r, ["netContributed"], what);
     needStrings((r as { income?: unknown }).income, ["net"], `${what}.income`);
+    const { ytd, income } = r as { ytd?: unknown; income: { expectedRestOfYear?: unknown } };
+    if (typeof ytd !== "boolean") throw new Error(`${what}: expected a boolean "ytd"`);
+    // A string on the ytd row, null off it: a dropped field must not read as "none".
+    if (income.expectedRestOfYear !== null && typeof income.expectedRestOfYear !== "string") {
+      throw new Error(`${what}.income: expected a string or null "expectedRestOfYear"`);
+    }
     needStrings((r as { fees?: unknown }).fees, ["total"], `${what}.fees`);
     if (typeof (r as { year?: unknown }).year !== "number") {
       throw new Error(`${what}: expected a number "year"`);
@@ -239,7 +245,7 @@ async function collectParity(
   const trades = needStrings(tradesBody, ["displayCurrency", "totalRealized"], `${base}/trades`);
   const income = needStrings(
     await get(`${base}/income`),
-    ["displayCurrency", "lifetimeTotal"],
+    ["displayCurrency", "lifetimeTotal", "forecastRestOfYear"],
     `${base}/income`,
   );
   const feesBody = (await get(`${base}/fees`)) as { total?: unknown; traded?: unknown } | null;
@@ -277,8 +283,8 @@ async function collectParity(
  * caller's own auth — the same rule code runs against the same serialized responses.
  *
  * Cost: per portfolio this is the summary plus the contributions, trades and anomalies
- * endpoints (and its history series when every portfolio is in the display currency), and the
- * aggregate adds the same three plus `/networth/history` and `/insights`, all drawn from the caller's own
+ * endpoints and its year ledger (plus its history series when every portfolio is in the display
+ * currency), and the aggregate adds the same three plus `/networth/history` and `/insights`, all drawn from the caller's own
  * rate-limit bucket and valuation work (`/portfolios/:id/contributions` has no derivation
  * cache). On a big account a 429/502 from here is this fan-out, not a data problem.
  */
@@ -306,6 +312,7 @@ export async function collectBodies(
       id: p.id,
       summary: asValuation(await get(`/portfolios/${p.id}/summary`), "summary"),
       parity: await collectParity(get, `/portfolios/${p.id}`),
+      years: asYears(await get(`/portfolios/${p.id}/years`), `/portfolios/${p.id}/years`),
     }),
   );
 
@@ -336,7 +343,7 @@ export async function collectBodies(
   // The aggregate only: every per-portfolio /insights would re-chain that portfolio's index.
   const insights = asInsights(await get("/insights?range=all"));
   const tax = await collectTax(get, networth.asOf);
-  const years = asYears(await get("/networth/years"));
+  const years = asYears(await get("/networth/years"), "/networth/years");
   return {
     networth,
     insights,
