@@ -5,6 +5,7 @@ import {
   serverNeedsAttention,
   serverStatus,
 } from "../src/components/settings-page/status";
+import { jobHealth, summarizeJobs } from "../src/lib/admin-jobs-health";
 
 const holder = (id: string, cap: string | null = null): AccountHolder => ({
   id,
@@ -87,24 +88,69 @@ describe("accountsSummary", () => {
   });
 });
 
+const NOW = new Date("2026-06-30T12:00:00.000Z");
+
+/** A job on a daily 06:00 UTC schedule that last ran at `lastRunAt`. */
+const daily = (lastRunAt: string, extra: Partial<AdminJob> = {}): AdminJob => ({
+  ...job("completed"),
+  cron: "0 6 * * *",
+  lastRunAt,
+  ...extra,
+});
+
 describe("serverStatus", () => {
+  const status = (jobs: AdminJob[], now = NOW) =>
+    serverStatus({ schedulerAvailable: true, jobs }, 0, now);
+
   it("is null when the jobs could not be loaded", () => {
-    expect(serverStatus(null, 2)).toBeNull();
+    expect(serverStatus(null, 2, NOW)).toBeNull();
     expect(serverNeedsAttention(null)).toBe(false);
   });
 
   it("counts failed jobs, unmapped broker types and a stopped scheduler", () => {
-    const status = serverStatus(
+    const result = serverStatus(
       { schedulerAvailable: false, jobs: [job("failed"), job("completed"), job(null)] },
       2,
+      NOW,
     );
-    expect(status).toEqual({ failed: 1, attention: 2, schedulerOff: true });
-    expect(serverNeedsAttention(status)).toBe(true);
+    expect(result).toEqual({ failed: 1, late: 0, attention: 2, schedulerOff: true });
+    expect(serverNeedsAttention(result)).toBe(true);
   });
 
   it("needs no attention when every job ran and the scheduler runs", () => {
-    const status = serverStatus({ schedulerAvailable: true, jobs: [job("completed")] }, 0);
-    expect(serverNeedsAttention(status)).toBe(false);
+    const result = status([job("completed"), daily("2026-06-30T06:00:30.000Z")]);
+    expect(result).toEqual({ failed: 0, late: 0, attention: 0, schedulerOff: false });
+    expect(serverNeedsAttention(result)).toBe(false);
+  });
+
+  it("counts a missed run as late, which alone needs attention", () => {
+    const result = status([daily("2026-06-29T06:00:30.000Z")]);
+    expect(result).toMatchObject({ failed: 0, late: 1 });
+    expect(serverNeedsAttention(result)).toBe(true);
+  });
+
+  it("does not count a run inside the grace window or still in flight as late", () => {
+    const lastRun = "2026-06-29T06:00:30.000Z";
+    expect(status([daily(lastRun)], new Date("2026-06-30T06:10:00.000Z"))?.late).toBe(0);
+    expect(status([daily(lastRun, { inProgress: 1 })])?.late).toBe(0);
+  });
+
+  it("counts a failed job as failed only, not also late", () => {
+    const result = status([daily("2026-06-28T06:00:30.000Z", { lastStatus: "failed" })]);
+    expect(result).toMatchObject({ failed: 1, late: 0 });
+  });
+
+  it("counts failed and late jobs as the Admin page does", () => {
+    const jobs = [
+      daily("2026-06-30T06:00:30.000Z"),
+      daily("2026-06-29T06:00:30.000Z"),
+      daily("2026-06-27T06:00:30.000Z"),
+      daily("2026-06-28T06:00:30.000Z", { lastStatus: "failed" }),
+      daily("2026-06-28T06:00:30.000Z", { inProgress: 1 }),
+    ];
+    const admin = summarizeJobs(jobs.map((j) => jobHealth(j, NOW)));
+    expect(status(jobs)).toMatchObject({ failed: admin.failed, late: admin.late });
+    expect(admin).toMatchObject({ failed: 1, late: 2 });
   });
 });
 

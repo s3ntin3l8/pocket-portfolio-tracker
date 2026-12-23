@@ -6,6 +6,7 @@ import type {
   TrConnection,
 } from "@portfolio/api-client";
 import { buildAccountsModel } from "@/lib/accounts/model";
+import { jobHealth, summarizeJobs } from "@/lib/admin-jobs-health";
 
 export interface AccountsSummary {
   people: number;
@@ -47,6 +48,8 @@ export function accountsSummary({
 export interface ServerStatus {
   /** Jobs whose last run failed. */
   failed: number;
+  /** Jobs that missed a scheduled run (`jobHealth`'s rule, as on the Admin page). */
+  late: number;
   /** People with broker event types Pocket can't map yet (Admin's Jobs page lists them). */
   attention: number;
   /** The background scheduler is not running (no job can run). */
@@ -61,15 +64,20 @@ export interface ServerStatus {
 export function serverStatus(
   jobs: { schedulerAvailable: boolean; jobs: AdminJob[] } | null,
   unmappedUsers: number,
+  now: Date,
 ): ServerStatus | null {
   if (!jobs) return null;
+  const { failed, late } = summarizeJobs(jobs.jobs.map((j) => jobHealth(j, now)));
   return {
-    failed: jobs.jobs.filter((j) => j.lastStatus === "failed").length,
+    failed,
+    late,
     attention: unmappedUsers,
     schedulerOff: !jobs.schedulerAvailable,
   };
 }
 
 export function serverNeedsAttention(status: ServerStatus | null): boolean {
-  return Boolean(status && (status.failed > 0 || status.attention > 0 || status.schedulerOff));
+  return Boolean(
+    status && (status.failed > 0 || status.late > 0 || status.attention > 0 || status.schedulerOff),
+  );
 }
