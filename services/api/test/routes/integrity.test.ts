@@ -25,9 +25,12 @@ vi.mock("../../src/services/integrity/index.js", async (importOriginal) => {
 let app: App;
 let sign: (sub: string) => Promise<string>;
 let l: LoadedLedger;
+const logLines: string[] = [];
 
 beforeAll(async () => {
-  ({ app, sign } = await buildIntegrityApp());
+  ({ app, sign } = await buildIntegrityApp({
+    logStream: { write: (line: string) => void logLines.push(line) },
+  }));
   // A foreign-base portfolio plus a degraded one cover both the FX and the exclusion paths.
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(multiBase.asOf) });
   l = await loadLedger(app, sign, multiBase);
@@ -184,6 +187,30 @@ describe("GET /me/integrity/last", () => {
     const stored = (await last(a.headers)).json();
     vi.mocked(collectBodies).mockRejectedValueOnce(new Error("/networth -> 500"));
     expect((await run(a.headers)).statusCode).toBe(502);
+    expect((await last(a.headers)).json()).toEqual(stored);
+  });
+
+  it("still answers a run whose result cannot be stored, logging no amounts", async () => {
+    const stored = (await last(a.headers)).json();
+    const insert = app.db.insert.bind(app.db);
+    // Only the result's upsert fails, with the parameters quoted as a failed query quotes them.
+    const spy = vi.spyOn(app.db, "insert").mockImplementation(((table: unknown) =>
+      table === integrityResults
+        ? {
+            values: () => ({
+              onConflictDoUpdate: () =>
+                Promise.reject(new Error("Failed query, params: 98765.4321")),
+            }),
+          }
+        : insert(table as never)) as never);
+    logLines.length = 0;
+    const res = await run(a.headers);
+    spy.mockRestore();
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ findings: [], rulesRun: Object.keys(RULES) });
+    const warning = logLines.find((line) => line.includes("integrity result not stored"));
+    expect(warning).toContain('"errName":"Error"');
+    expect(logLines.join("")).not.toContain("98765.4321");
     expect((await last(a.headers)).json()).toEqual(stored);
   });
 

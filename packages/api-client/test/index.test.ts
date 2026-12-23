@@ -923,16 +923,22 @@ describe("listTransactions truncation marker (audit E13)", () => {
 });
 
 describe("getLastIntegrityReport", () => {
+  let seen: { url: string; init: RequestInit } | undefined;
   const client = (status: number, body: unknown) =>
     createApiClient({
       baseUrl: "http://api.test",
       getToken: () => "tok",
-      fetch: mockFetch(() => ({ status, body })) as unknown as typeof fetch,
+      fetch: mockFetch((url, init) => {
+        seen = { url, init };
+        return { status, body };
+      }) as unknown as typeof fetch,
     });
 
-  it("returns the stored report", async () => {
+  it("GETs the stored report, not the route that runs the checks", async () => {
     const report = { checkedAt: "2026-06-30T12:00:00.000Z", findings: [] };
     await expect(client(200, report).getLastIntegrityReport()).resolves.toEqual(report);
+    expect(seen?.url).toBe("http://api.test/me/integrity/last");
+    expect(seen?.init.method ?? "GET").toBe("GET");
   });
 
   it("returns null on 204", async () => {

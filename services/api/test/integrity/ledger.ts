@@ -16,7 +16,7 @@ import {
   userBenchmarkSymbols,
   users,
 } from "@portfolio/db";
-import { buildApp } from "../../src/app.js";
+import { buildApp, type BuildAppOptions } from "../../src/app.js";
 
 // A declarative, fixed-date scenario. Every date is absolute and ids are symbolic, so the
 // numbers a ledger produces can be derived by hand and stay valid forever. Expected values
@@ -172,12 +172,12 @@ export interface LoadedLedger {
 const ISSUER = "https://auth.test/application/o/portfolio/";
 const AUDIENCE = "portfolio-tracker";
 
-export async function buildIntegrityApp() {
+export async function buildIntegrityApp(opts: Pick<BuildAppOptions, "logStream"> = {}) {
   const kp = await generateKeyPair("ES256");
   process.env.AUTHENTIK_ISSUER = ISSUER;
   process.env.AUTHENTIK_AUDIENCE = AUDIENCE;
   process.env.RATE_LIMIT_MAX = "10000";
-  const app = await buildApp({ authKey: kp.publicKey });
+  const app = await buildApp({ ...opts, authKey: kp.publicKey });
   const sign = (sub: string) =>
     new SignJWT({ email: `${sub}@example.com` })
       .setProtectedHeader({ alg: "ES256" })
