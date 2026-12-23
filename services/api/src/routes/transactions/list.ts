@@ -255,9 +255,19 @@ export async function feeFilterCondition(
       return filter.kind === null ? kinds.length > 0 : kinds.includes(filter.kind);
     })
     .map((r) => r.id);
-  // Unbounded: past the driver's bind-parameter limit (~65k ids) the query fails, and this runs
-  // before the derivation cache. Fine for one person's ledger; resolving it in SQL is #1427.
-  return ids.length > 0 ? inArray(transactions.id, ids) : sql`false`;
+  if (ids.length === 0) return sql`false`;
+  // One bind parameter for any number of ids: `inArray` (or interpolating the array) takes one per
+  // id, which fails past the driver's limit of 65,535.
+  return sql`${transactions.id} = ANY(string_to_array(${ids.join(",")}, ',')::uuid[])`;
+}
+
+/** `conditions` narrowed by the fee filter, or unchanged without one. */
+export async function withFeeCondition(
+  app: FastifyInstance,
+  conditions: SQL[],
+  filter: FeeFilter | null,
+): Promise<SQL[]> {
+  return filter ? [...conditions, await feeFilterCondition(app, conditions, filter)] : conditions;
 }
 
 export function registerListRoutes(app: FastifyInstance) {
@@ -320,13 +330,15 @@ export function registerListRoutes(app: FastifyInstance) {
       );
       const feeFilter = parseFeeFilter(request.query);
       if (feeFilter === "invalid") return reply.code(400).send({ error: "invalid_fee_kind" });
-      if (feeFilter) conditions.push(await feeFilterCondition(app, conditions, feeFilter));
 
-      // Rows/total honour the draft filter; the summary and `draftCount` do not (the chip
-      // count is "drafts matching the other filters", the summary is confirmed rows only).
-      const rowConditions = draftsOnly
-        ? [...conditions, eq(transactions.status, "draft")]
-        : conditions;
+      // Resolving the fee filter queries every candidate row, so a cached page does it inside the
+      // cache's compute. Rows/total honour the draft filter; the summary and `draftCount` do not
+      // (the chip count is "drafts matching the other filters", the summary is confirmed rows only).
+      const resolveConditions = async () => {
+        const filtered = await withFeeCondition(app, conditions, feeFilter);
+        const rows = draftsOnly ? [...filtered, eq(transactions.status, "draft")] : filtered;
+        return { conditions: filtered, rowConditions: rows };
+      };
 
       if (paginate) {
         const ck = cacheKey(
@@ -348,7 +360,8 @@ export function registerListRoutes(app: FastifyInstance) {
           request.portfolio.cashCounted ? "cash-in" : "cash-out",
         );
         const cached = await withDerivationCache(transactionsCache, ck, async () => {
-          const [merged, summaryRows, monthCounts] = await Promise.all([
+          const { conditions, rowConditions } = await resolveConditions();
+          const [merged, summaryRows, monthCounts, draftCount] = await Promise.all([
             app.db
               .select({
                 ...getTableColumns(transactions),
@@ -369,6 +382,7 @@ export function registerListRoutes(app: FastifyInstance) {
               request.log,
             ),
             countMonths(app, rowConditions),
+            countDrafts(app, conditions),
           ]);
 
           let cnt: number;
@@ -397,30 +411,28 @@ export function registerListRoutes(app: FastifyInstance) {
             request.log,
             t0,
           );
-          return { ...enriched, monthCounts };
+          return { ...enriched, monthCounts, draftCount };
         });
         const yearConditions = [eq(transactions.portfolioId, request.params.portfolioId)];
         if (instrumentIdFilter)
           yearConditions.push(eq(transactions.instrumentId, instrumentIdFilter));
-        const [years, draftCount] = await Promise.all([
-          app.db
-            .select({ year: sql<number>`DISTINCT EXTRACT(YEAR FROM ${transactions.executedAt})` })
-            .from(transactions)
-            .where(and(...yearConditions))
-            .orderBy(sql`1 DESC`),
-          countDrafts(app, conditions),
-        ]);
+        const years = await app.db
+          .select({ year: sql<number>`DISTINCT EXTRACT(YEAR FROM ${transactions.executedAt})` })
+          .from(transactions)
+          .where(and(...yearConditions))
+          .orderBy(sql`1 DESC`);
         const yearList = years.map((r) => String(r.year));
         return {
           rows: cached.rows,
           total: cached.total,
           summary: cached.summary,
           years: yearList,
-          draftCount,
+          draftCount: cached.draftCount,
           monthCounts: cached.monthCounts,
         };
       }
 
+      const { rowConditions } = await resolveConditions();
       if (request.query.fields === "ids") {
         const keys = await selectKeys(app, rowConditions);
         if (keys.truncated) reply.header("x-result-truncated", String(ALL_ROWS_CAP));
@@ -525,11 +537,13 @@ export function registerListRoutes(app: FastifyInstance) {
     );
     const feeFilter = parseFeeFilter(request.query);
     if (feeFilter === "invalid") return reply.code(400).send({ error: "invalid_fee_kind" });
-    if (feeFilter) conditions.push(await feeFilterCondition(app, conditions, feeFilter));
 
-    const rowConditions = draftsOnly
-      ? [...conditions, eq(transactions.status, "draft")]
-      : conditions;
+    // As in the portfolio list: a cached page resolves the fee filter only on a miss.
+    const resolveConditions = async () => {
+      const filtered = await withFeeCondition(app, conditions, feeFilter);
+      const rows = draftsOnly ? [...filtered, eq(transactions.status, "draft")] : filtered;
+      return { conditions: filtered, rowConditions: rows };
+    };
 
     if (paginate) {
       const ck = cacheKey(
@@ -550,7 +564,8 @@ export function registerListRoutes(app: FastifyInstance) {
         [...cashOutsideIds].sort().join(","),
       );
       const cached = await withDerivationCache(networthTransactionsCache, ck, async () => {
-        const [merged, summaryRows, monthCounts] = await Promise.all([
+        const { conditions, rowConditions } = await resolveConditions();
+        const [merged, summaryRows, monthCounts, draftCount] = await Promise.all([
           app.db
             .select({
               ...getTableColumns(transactions),
@@ -563,6 +578,7 @@ export function registerListRoutes(app: FastifyInstance) {
             .offset((page - 1) * pageSize),
           computeConvertedSummary(app, summaryConditions(conditions), displayCurrency, request.log),
           countMonths(app, rowConditions),
+          countDrafts(app, conditions),
         ]);
 
         let total: number;
@@ -579,19 +595,16 @@ export function registerListRoutes(app: FastifyInstance) {
           rows = [];
         }
         const enriched = await enrichAggregateRows(app, rows, nameById, request.log);
-        return { rows: enriched, total, summary: summaryRows, monthCounts };
+        return { rows: enriched, total, summary: summaryRows, monthCounts, draftCount };
       });
       const yearConditions = [inArray(transactions.portfolioId, pfIds)];
       if (instrumentIdFilter)
         yearConditions.push(eq(transactions.instrumentId, instrumentIdFilter));
-      const [years, draftCount] = await Promise.all([
-        app.db
-          .select({ year: sql<number>`DISTINCT EXTRACT(YEAR FROM ${transactions.executedAt})` })
-          .from(transactions)
-          .where(and(...yearConditions))
-          .orderBy(sql`1 DESC`),
-        countDrafts(app, conditions),
-      ]);
+      const years = await app.db
+        .select({ year: sql<number>`DISTINCT EXTRACT(YEAR FROM ${transactions.executedAt})` })
+        .from(transactions)
+        .where(and(...yearConditions))
+        .orderBy(sql`1 DESC`);
       const yearList = years.map((r) => String(r.year));
       request.timingMeta = {
         page,
@@ -604,11 +617,12 @@ export function registerListRoutes(app: FastifyInstance) {
         total: cached.total,
         summary: cached.summary,
         years: yearList,
-        draftCount,
+        draftCount: cached.draftCount,
         monthCounts: cached.monthCounts,
       };
     }
 
+    const { rowConditions } = await resolveConditions();
     if (request.query.fields === "ids") {
       const keys = await selectKeys(app, rowConditions);
       if (keys.truncated) reply.header("x-result-truncated", String(ALL_ROWS_CAP));

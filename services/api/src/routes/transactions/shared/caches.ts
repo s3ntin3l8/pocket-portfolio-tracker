@@ -14,6 +14,7 @@ export const transactionsCache = createStore<{
     totalIncome: string;
   };
   monthCounts: Record<string, number>;
+  draftCount: number;
 }>();
 export const tradesCache = createStore<{
   trades: unknown[];
@@ -38,6 +39,7 @@ export const networthTransactionsCache = createStore<{
   total: number;
   summary?: { totalInvested: string; totalProceeds: string; totalIncome: string };
   monthCounts: Record<string, number>;
+  draftCount: number;
 }>();
 export const holdingsIndexCache = createStore<{
   byInstrument: Record<string, string[]>;
