@@ -6,7 +6,6 @@
     "apps/web/test/transactions-table.test.tsx": 1995,
     "packages/core/test/tax-id.test.ts": 1339,
     "services/api/src/db/seed-demo.ts": 2615,
-    "services/api/test/routes/imports.test.ts": 2766,
     "services/api/test/services/pytr-sync.test.ts": 1428
   }
 }

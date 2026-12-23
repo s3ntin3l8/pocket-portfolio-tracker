@@ -3,7 +3,7 @@ import { generateKeyPair, SignJWT } from "jose";
 
 // Mock the PDF text extractor so the route's deterministic DKB-PDF fast-path runs against a
 // known DKB dividend text without needing a real PDF binary. Kept in its own test file so
-// this mock never leaks into the vision-fallback assertions in imports.test.ts.
+// this mock never leaks into the vision-fallback assertions in imports-screenshot.test.ts.
 const DKB_DIVIDEND_TEXT =
   "Frau Max Mustermann Depotnummer 999999001 Kundennummer 0000000000 Abrechnungsnr. " +
   "11111111111 Datum 12.12.2025 Dividendengutschrift Nominale Wertpapierbezeichnung ISIN " +
