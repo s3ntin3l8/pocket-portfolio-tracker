@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, and, isNull, or } from "drizzle-orm";
 import { Decimal } from "decimal.js";
 import { corporateActions, instruments, transactions } from "@portfolio/db";
 import { mergerInputSchema } from "@portfolio/schema";
@@ -60,7 +60,10 @@ export async function mergersRoute(app: FastifyInstance) {
         .select()
         .from(corporateActions)
         .where(
-          inArray(corporateActions.instrumentId, [input.fromInstrumentId, input.toInstrumentId]),
+          and(
+            inArray(corporateActions.instrumentId, [input.fromInstrumentId, input.toInstrumentId]),
+            or(isNull(corporateActions.portfolioId), eq(corporateActions.portfolioId, portfolioId)),
+          ),
         );
       const cas: CorporateAction[] = caRows.map((r) => ({
         instrumentId: r.instrumentId,

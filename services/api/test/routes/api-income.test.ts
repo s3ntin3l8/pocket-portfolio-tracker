@@ -598,4 +598,75 @@ describe("auth + portfolios + transactions", () => {
     expect(Number(y.yield)).toBeCloseTo(100 / 95000, 8);
     expect(Number(y.yieldOnCost)).toBeCloseTo(100 / 95000, 8);
   });
+
+  it("keeps one user's merger out of another user's income outlook", async () => {
+    const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+    const [from, to] = await app.db
+      .insert(instruments)
+      .values(
+        ["MRGX", "MRGY"].map((symbol) => ({
+          symbol,
+          market: "XETRA",
+          assetClass: "equity" as const,
+          currency: "IDR",
+          name: symbol,
+        })),
+      )
+      .returning();
+    const setup = async (sub: string) => {
+      const t = await token(sub);
+      const portfolioId = (
+        await app.inject({
+          method: "POST",
+          url: "/portfolios",
+          headers: auth(t),
+          payload: { name: "Merger income", baseCurrency: "IDR" },
+        })
+      ).json().id as string;
+      const post = async (payload: object) => {
+        const res = await app.inject({
+          method: "POST",
+          url: `/portfolios/${portfolioId}/transactions`,
+          headers: auth(t),
+          payload: { instrumentId: from!.id, currency: "IDR", ...payload },
+        });
+        expect(res.statusCode).toBe(201);
+      };
+      await post({ type: "buy", quantity: "10", price: "1000", executedAt: daysAgo(500) });
+      for (const n of [330, 240, 150, 60]) {
+        await post({ type: "dividend", quantity: "0", price: "500", executedAt: daysAgo(n) });
+      }
+      return { t, portfolioId };
+    };
+    const owner = await setup("merge-income-1");
+    const other = await setup("merge-income-2");
+    const get = async (url: string) => {
+      const res = await app.inject({ method: "GET", url, headers: auth(other.t) });
+      expect(res.statusCode).toBe(200);
+      return res.json();
+    };
+    const depotUrl = `/portfolios/${other.portfolioId}/income`;
+    const networthBefore = await get("/networth/income");
+    const depotBefore = await get(depotUrl);
+    expect(depotBefore.upcoming.length).toBeGreaterThan(0);
+
+    const merger = await app.inject({
+      method: "POST",
+      url: `/portfolios/${owner.portfolioId}/mergers`,
+      headers: auth(owner.t),
+      payload: {
+        fromInstrumentId: from!.id,
+        toInstrumentId: to!.id,
+        outQty: "10",
+        inQty: "5",
+        executedAt: daysAgo(30),
+        taxable: true,
+        marketValue: "15000",
+      },
+    });
+    expect(merger.statusCode).toBe(201);
+
+    expect(await get("/networth/income")).toEqual(networthBefore);
+    expect(await get(depotUrl)).toEqual(depotBefore);
+  });
 });

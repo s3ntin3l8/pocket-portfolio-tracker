@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
-import { and, eq } from "drizzle-orm";
+import { and, eq, getTableColumns, isNull, or } from "drizzle-orm";
 import { toDateKey } from "@portfolio/core";
-import { corporateActions } from "@portfolio/db";
+import { corporateActions, portfolios } from "@portfolio/db";
 import { createAndReturn, deleteOwnedOr404 } from "./helpers.js";
 import {
   corporateActionBaseSchema,
@@ -98,7 +98,8 @@ export async function corporateActionsRoute(app: FastifyInstance) {
   // filters by corporate action type (e.g. "merger", "split") — useful for
   // distinguishing merger CAs from splits/bonuses on the same instrument when
   // multiple kinds coexist. Unrecognised values 400 rather than 500-ing into
-  // the Postgres enum check.
+  // the Postgres enum check. A depot-scoped row (a recorded merger) carries that
+  // position's market value, so it is listed only to the depot's owner.
   app.get<{ Params: { instrumentId: string }; Querystring: { type?: string } }>(
     "/instruments/:instrumentId/corporate-actions",
     { preHandler: app.authenticate },
@@ -116,11 +117,15 @@ export async function corporateActionsRoute(app: FastifyInstance) {
         }
         parsedType = result.data;
       }
-      const conditions = [eq(corporateActions.instrumentId, instrumentId)];
+      const conditions = [
+        eq(corporateActions.instrumentId, instrumentId),
+        or(isNull(corporateActions.portfolioId), eq(portfolios.userId, request.userId)),
+      ];
       if (parsedType) conditions.push(eq(corporateActions.type, parsedType));
       return app.db
-        .select()
+        .select(getTableColumns(corporateActions))
         .from(corporateActions)
+        .leftJoin(portfolios, eq(corporateActions.portfolioId, portfolios.id))
         .where(and(...conditions));
     },
   );

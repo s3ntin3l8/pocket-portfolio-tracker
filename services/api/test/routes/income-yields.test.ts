@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { generateKeyPair } from "jose";
 import { summarizePortfolio, type CoreTransaction } from "@portfolio/core";
@@ -41,8 +42,10 @@ describe("buildIncomeStats yields", () => {
     const withCost = await mk("YLD-COST");
     const noCost = await mk("YLD-NOCOST");
 
+    const depotId = randomUUID();
     const recent = new Date(Date.now() - 30 * 86_400_000);
     const dividend = (instrumentId: string): CoreTransaction => ({
+      id: instrumentId,
       instrumentId,
       type: "dividend",
       quantity: "0",
@@ -85,6 +88,7 @@ describe("buildIncomeStats yields", () => {
       [dividend(withCost.id), dividend(noCost.id)],
       summary,
       "EUR",
+      () => depotId,
     );
 
     expect(stats.yields.map((y) => y.instrumentId)).toEqual([withCost.id]);

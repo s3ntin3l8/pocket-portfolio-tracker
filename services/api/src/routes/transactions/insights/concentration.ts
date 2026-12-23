@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { Decimal } from "decimal.js";
-import { and, asc, desc, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, desc, gte, inArray, lt, isNull, or } from "drizzle-orm";
 import { corporateActions, instruments, prices, transactions } from "@portfolio/db";
 import {
   type CorporateAction,
@@ -76,12 +76,18 @@ export async function computeConcentrationSection(
     const corpActionRows = await app.db
       .select()
       .from(corporateActions)
-      .where(inArray(corporateActions.instrumentId, instIds));
+      .where(
+        and(
+          inArray(corporateActions.instrumentId, instIds),
+          or(isNull(corporateActions.portfolioId), inArray(corporateActions.portfolioId, pfIds)),
+        ),
+      );
     const corpActions: CorporateAction[] = corpActionRows.map((ca) => ({
       instrumentId: ca.instrumentId,
       type: ca.type,
       ratio: ca.ratio,
       exDate: new Date(ca.exDate),
+      portfolioId: ca.portfolioId,
     }));
 
     // Window query (audit D6): every lookup below is "latest price on or before X" for an X
@@ -189,11 +195,14 @@ export async function computeConcentrationSection(
       list.push(r);
       rowsByPortfolio.set(r.portfolioId, list);
     }
-    const coreTxnsByPortfolio = [...rowsByPortfolio.values()].map((rows) => toCoreTxns(rows));
+    const books = [...rowsByPortfolio].map(([pfId, rows]) => ({
+      coreTxns: toCoreTxns(rows),
+      cas: corpActions.filter((ca) => ca.portfolioId == null || ca.portfolioId === pfId),
+    }));
     const pooledQuantities = (asOf: Date): Map<string, Decimal> => {
       const out = new Map<string, Decimal>();
-      for (const coreTxns of coreTxnsByPortfolio) {
-        for (const h of computeHoldings(coreTxns, corpActions, asOf)) {
+      for (const { coreTxns, cas } of books) {
+        for (const h of computeHoldings(coreTxns, cas, asOf)) {
           if (!h.instrumentId) continue;
           const q = new Decimal(h.quantity);
           if (q.lte(0)) continue;

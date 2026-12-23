@@ -82,7 +82,7 @@ export function registerHoldingsRoutes(app: FastifyInstance) {
         if (txRows.length === 0) return { byInstrument, portfolioCount: pfs.length };
 
         const instrumentIds = txRows.map((r) => r.instrumentId);
-        const allCas = await corporateActionsFor(app, instrumentIds);
+        const allCas = await corporateActionsFor(app, instrumentIds, portfolioIds);
 
         const txByPortfolio = new Map<string, typeof txRows>();
         for (const r of txRows) {
@@ -156,7 +156,11 @@ export function registerHoldingsRoutes(app: FastifyInstance) {
             lte(transactions.executedAt, asOf),
           ),
         ),
-      corporateActionsFor(app, [instrumentId]),
+      corporateActionsFor(
+        app,
+        [instrumentId],
+        pfs.map((p) => p.id),
+      ),
     ]);
     const inForce = allCas.filter((ca) => ca.exDate < dayStart);
 

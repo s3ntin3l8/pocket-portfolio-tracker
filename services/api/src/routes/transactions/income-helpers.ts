@@ -30,7 +30,8 @@ export async function buildIncomeStats(
   coreTxns: CoreTransaction[],
   summary: PortfolioSummary,
   display: string,
-  portfolioIdOf?: (txId: string) => string | undefined,
+  /** The depot of each transaction: depot-scoped corporate actions apply to that depot only. */
+  portfolioIdOf: (txId: string) => string | undefined,
 ) {
   const now = new Date();
   const incomeTxns = coreTxns.filter((t) => t.type === "dividend" || t.type === "coupon");
@@ -59,7 +60,7 @@ export async function buildIncomeStats(
       const im = t.instrumentId ? meta.get(t.instrumentId) : undefined;
       return {
         transactionId: t.id ?? null,
-        portfolioId: (t.id && portfolioIdOf?.(t.id)) ?? null,
+        portfolioId: (t.id && portfolioIdOf(t.id)) ?? null,
         instrumentId: t.instrumentId,
         symbol: im?.symbol ?? null,
         name: im?.name ?? null,
@@ -162,7 +163,6 @@ export async function buildIncomeStats(
     (c) => c.date > toDateKey(now),
   );
 
-  const corpActions = await corporateActionsFor(app, heldIds);
   const heldQtyMap = new Map(
     summary.holdings.filter((h) => Number(h.quantity) > 0).map((h) => [h.instrumentId, h.quantity]),
   );
@@ -171,31 +171,29 @@ export async function buildIncomeStats(
   // booked in different currencies in different depots (valid per depot), which used to
   // 500 the aggregate income route (audit B13).
   const txnsByPortfolio = new Map<string, CoreTransaction[]>();
-  // Without `portfolioIdOf` the caller is asserting a single portfolio (one bucket). With
-  // it, every row must resolve to its portfolio — a silent fallback bucket would re-pool
-  // unattributed rows and bring back the mixed-currency throw this split exists to avoid.
+  // Every row must resolve to its depot — a silent fallback bucket would re-pool unattributed
+  // rows (bringing back the mixed-currency throw this split exists to avoid).
   for (const t of coreTxns) {
-    let pfKey = "";
-    if (portfolioIdOf) {
-      const pf = t.id ? portfolioIdOf(t.id) : undefined;
-      if (pf === undefined) {
-        throw new Error(
-          `buildIncomeStats: transaction ${t.id ?? "(no id)"} has no portfolio attribution`,
-        );
-      }
-      pfKey = pf;
+    const pfKey = t.id ? portfolioIdOf(t.id) : undefined;
+    if (pfKey === undefined) {
+      throw new Error(
+        `buildIncomeStats: transaction ${t.id ?? "(no id)"} has no portfolio attribution`,
+      );
     }
     const list = txnsByPortfolio.get(pfKey) ?? [];
     list.push(t);
     txnsByPortfolio.set(pfKey, list);
   }
+  const corpActions = await corporateActionsFor(app, heldIds, [...txnsByPortfolio.keys()]);
+  const corpActionsOf = (pfId: string) =>
+    corpActions.filter((ca) => ca.portfolioId == null || ca.portfolioId === pfId);
   const holdingsCache = new Map<number, Map<string, string>>();
   const qtyAt = (instrumentId: string, at: Date): string => {
     const key = at.getTime();
     if (!holdingsCache.has(key)) {
       const pooled = new Map<string, Decimal>();
-      for (const txns of txnsByPortfolio.values()) {
-        for (const h of computeHoldings(txns, corpActions, at)) {
+      for (const [pfId, txns] of txnsByPortfolio) {
+        for (const h of computeHoldings(txns, corpActionsOf(pfId), at)) {
           pooled.set(
             h.instrumentId,
             (pooled.get(h.instrumentId) ?? new Decimal(0)).add(h.quantity),
@@ -211,8 +209,7 @@ export async function buildIncomeStats(
   // their combined amounts, and attach `portfolioIds` from the per-portfolio holdings at `now`.
   const portfoliosByInstrument = new Map<string, string[]>();
   for (const [pfId, txns] of txnsByPortfolio) {
-    if (!pfId) continue;
-    for (const h of computeHoldings(txns, corpActions, now)) {
+    for (const h of computeHoldings(txns, corpActionsOf(pfId), now)) {
       if (new Decimal(h.quantity).gt(0)) {
         const list = portfoliosByInstrument.get(h.instrumentId) ?? [];
         list.push(pfId);

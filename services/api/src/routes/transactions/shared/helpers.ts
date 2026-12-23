@@ -168,10 +168,15 @@ export const bulkDeleteSchema = z.object({
   ids: z.array(z.guid()).min(1),
 });
 
+/**
+ * The global corporate actions plus those scoped to `scope`. A row with a `portfolioId` (a
+ * recorded merger) belongs to that depot only, and `packages/core` does not look at it: a caller
+ * passing several ids must filter the result to each depot before handing it to core.
+ */
 export async function corporateActionsFor(
   app: FastifyInstance,
   instrumentIds: (string | null)[],
-  portfolioId?: string,
+  scope: string | string[],
 ): Promise<CorporateAction[]> {
   const ids = [...new Set(instrumentIds.filter((x): x is string => x !== null))];
   if (ids.length === 0) return [];
@@ -181,14 +186,10 @@ export async function corporateActionsFor(
     .where(
       and(
         inArray(corporateActions.instrumentId, ids),
-        ...(portfolioId
-          ? [
-              or(
-                isNull(corporateActions.portfolioId),
-                eq(corporateActions.portfolioId, portfolioId),
-              ),
-            ]
-          : []),
+        or(
+          isNull(corporateActions.portfolioId),
+          inArray(corporateActions.portfolioId, [scope].flat()),
+        ),
       ),
     );
   return rows.map((r) => ({
