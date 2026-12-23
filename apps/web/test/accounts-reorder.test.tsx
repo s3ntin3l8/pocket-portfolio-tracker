@@ -76,6 +76,7 @@ const pf = (id: string, accountHolderId: string): Portfolio => ({
   allowNegativeCash: false,
   documentRetention: false,
   taxAllowanceAnnual: null,
+  cashInterestRatePct: null,
   country: "DE",
   cryptoTaxVenue: null,
   transactionCount: 0,

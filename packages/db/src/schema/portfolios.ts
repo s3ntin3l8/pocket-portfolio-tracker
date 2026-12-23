@@ -36,6 +36,9 @@ export const portfolios = pgTable(
     /** Where crypto in this portfolio is sold: `domestic` (PAKD/PPMSE) or `foreign`.
      *  Null follows `country`: ID is domestic, anything else is not estimated. */
     cryptoTaxVenue: text("crypto_tax_venue"),
+    /** Annual interest rate in percent the user states for this depot's cash, or null. A label
+     *  only (Reports › Savings), never a calculation input. */
+    cashInterestRatePct: numeric("cash_interest_rate_pct"),
     /** Display order among the depots of one holder (0-based, ascending). Never enters a calculation. */
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

@@ -393,6 +393,39 @@ describe("auth + portfolios + transactions", () => {
     expect(cleared.json()).toMatchObject({ accountNumber: null, iban: null });
   });
 
+  it("stores, returns, clears and bounds the cash interest rate", async () => {
+    const t = await token("user-cash-rate");
+    const created = await app.inject({
+      method: "POST",
+      url: "/portfolios",
+      headers: auth(t),
+      payload: { name: "Savings", cashInterestRatePct: "1.75" },
+    });
+    expect(created.statusCode).toBe(201);
+    expect(created.json().cashInterestRatePct).toBe("1.75");
+    const url = `/portfolios/${created.json().id}`;
+    const patch = (cashInterestRatePct: string | null) =>
+      app.inject({ method: "PATCH", url, headers: auth(t), payload: { cashInterestRatePct } });
+    const stored = async () =>
+      (await app.inject({ method: "GET", url: "/portfolios", headers: auth(t) })).json()[0]
+        .cashInterestRatePct;
+
+    expect((await patch("2.5")).statusCode).toBe(200);
+    expect(await stored()).toBe("2.5");
+
+    for (const invalid of ["-1", "101", "abc"]) {
+      expect((await patch(invalid)).statusCode).toBe(400);
+    }
+    expect(await stored()).toBe("2.5");
+
+    for (const bound of ["0", "100"]) {
+      expect((await patch(bound)).statusCode).toBe(200);
+    }
+
+    expect((await patch(null)).statusCode).toBe(200);
+    expect(await stored()).toBeNull();
+  });
+
   it("persists, updates and clears the portfolio country", async () => {
     const t = await token("country-user");
     const created = await app.inject({

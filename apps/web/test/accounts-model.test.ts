@@ -59,6 +59,7 @@ const pf = (id: string, over: Partial<Portfolio> = {}): Portfolio => ({
   allowNegativeCash: false,
   documentRetention: false,
   taxAllowanceAnnual: null,
+  cashInterestRatePct: null,
   country: "DE",
   cryptoTaxVenue: null,
   ...over,

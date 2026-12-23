@@ -25,18 +25,18 @@ export interface CashDepotRow {
   amount: string;
   /** Cash inside the depot's boundary: part of its value and contribution, never idle. */
   cashCounted: boolean;
-  /** Annual interest rate in percent, only where the API reports one for this cash. No
-   *  response carries a rate per cash account yet, so the page passes none (#1674). */
+  /** The depot's stored annual interest rate in percent (`cashInterestRatePct`, stated by the
+   *  user), the same for every currency of the depot. A label only; null when none is set. */
   ratePct?: string | null;
 }
 
 /**
  * "Cash on hand": one row per depot and currency with a positive balance. Cash inside a
  * savings depot (`cashCounted`) is part of that depot's value, so only cash outside the
- * boundary feeds the idle-money nudge. A rate is shown only where the API reports one.
- * Producers: `/networth` `cashDisplay` is empty for a `cashCounted = false` depot and no
- * response carries a rate yet, so today's page feeds inside-boundary rows only (the nudge and
- * the rate line wait for those API fields).
+ * boundary feeds the idle-money nudge. A rate is shown only for a depot with a stored one; it
+ * is never estimated and enters no figure.
+ * Producers: `/networth` `cashDisplay` is empty for a `cashCounted = false` depot, so today's
+ * page feeds inside-boundary rows only (the nudge waits for that API field).
  */
 export function CashOnHandCard({
   rows,

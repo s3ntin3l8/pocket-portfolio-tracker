@@ -1,0 +1,1 @@
+ALTER TABLE "portfolios" ADD COLUMN "cash_interest_rate_pct" numeric;
