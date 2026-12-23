@@ -35,6 +35,8 @@ export async function quotesRoute(app: FastifyInstance) {
       isin: instruments.isin,
       symbol: instruments.symbol,
       market: instruments.market,
+      assetClass: instruments.assetClass,
+      currency: instruments.currency,
     };
     const [exact] = await app.db
       .select(instrumentCols)
@@ -56,11 +58,14 @@ export async function quotesRoute(app: FastifyInstance) {
 
     const symbol = instrument?.symbol ?? q.symbol;
     const market = instrument?.market ?? q.market;
+    // A matching row is priced as the catalog declares it: the fetch writes the shared
+    // `last_prices` row, so the query's asset class and currency must not reach it.
+    const assetClass = instrument?.assetClass ?? q.assetClass;
     const ref = {
       symbol,
       market,
-      assetClass: q.assetClass,
-      currency: q.currency,
+      assetClass,
+      currency: instrument?.currency ?? q.currency,
       ...(instrument?.isin ? { isin: instrument.isin } : {}),
     };
 
@@ -77,7 +82,7 @@ export async function quotesRoute(app: FastifyInstance) {
     return {
       symbol,
       market,
-      assetClass: q.assetClass,
+      assetClass,
       ...quote,
     };
   });
