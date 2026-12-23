@@ -8,6 +8,12 @@ const SOLI_RATE = D("0.055");
 /** Church-tax (Kirchensteuer) rate on the Kapitalertragsteuer: 9% (8% in BW and BY). */
 export const DEFAULT_CHURCH_TAX_RATE = "0.09";
 
+/** Kapitalertragsteuer e = 25% / (1 + 0.25 * k) under church tax at rate k (§32d Abs. 1 EStG:
+ *  the church tax is deductible from its own base), unrounded. */
+export function churchTaxKapestRate(k: Decimal): Decimal {
+  return KAPEST_RATE.div(D(1).plus(KAPEST_RATE.times(k)));
+}
+
 /**
  * Effective flat tax rate on capital income (§32d EStG) as a decimal fraction string.
  *
@@ -27,7 +33,7 @@ export function effectiveCapitalGainsTaxRate(input: {
   if (configured != null && configured.trim() !== "") return configured;
   if (!input.churchTax) return DEFAULT_CAPITAL_GAINS_TAX_RATE;
   const k = D(input.churchTaxRate ?? DEFAULT_CHURCH_TAX_RATE);
-  const e = KAPEST_RATE.div(D(1).plus(KAPEST_RATE.times(k)));
+  const e = churchTaxKapestRate(k);
   return e.times(D(1).plus(SOLI_RATE).plus(k)).toDecimalPlaces(6).toString();
 }
 

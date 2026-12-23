@@ -13,7 +13,7 @@ import { deTax } from "./de-tax.js";
 import { deTaxPots } from "./de-tax-pots.js";
 import { deTaxSlice } from "./de-tax-slice.js";
 import { deTaxDepots } from "./de-tax-depots.js";
-import { deTaxSummary, deTaxSummaryRates } from "./de-tax-summary.js";
+import { deTaxChurchCredit, deTaxSummary, deTaxSummaryRates } from "./de-tax-summary.js";
 import { merger } from "./merger.js";
 import { mixedBoundary } from "./mixed-boundary.js";
 import { history } from "./history.js";
@@ -44,6 +44,7 @@ export const allLedgers: Ledger[] = [
   deTaxDepots,
   deTaxSummary,
   deTaxSummaryRates,
+  deTaxChurchCredit,
   merger,
   mixedBoundary,
   history,

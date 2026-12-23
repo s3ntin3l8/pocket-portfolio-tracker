@@ -390,6 +390,28 @@ describe("deTaxYearSummary", () => {
     expect(custom).toMatchObject({ total: "300.00", split: null, splitUnavailable: "custom_rate" });
     expect(custom.abgeltungsteuer).toBeNull();
   });
+
+  // excess 1,000, credit 100, e = 0.25 / 1.0225 = 0.2444988: KapESt 244.4988 - 100 = 144.4988;
+  // total × 1.145 = 165.4511. Split: 144.50; church 144.50 × 0.09 = 13.005 → 13.01; Soli
+  // 165.45 - 144.50 - 13.01 = 7.94.
+  it("splits church tax on the KapESt left after the foreign credit", () => {
+    const { estimatedTax, foreignTax } = deTaxYearSummary({
+      ...base,
+      tradeLog: log({ dividendsByYear: [{ year: 2025, amount: "1100", tax: "0" }] }),
+      taxRate: "0.279951",
+      rateSettings: { churchTax: true },
+      foreign: [{ country: "US", withheld: "100", creditable: "100" }],
+    }).summary;
+    expect(foreignTax.credited).toBe("100.00");
+    expect(estimatedTax).toEqual({
+      total: "165.45",
+      abgeltungsteuer: "144.50",
+      solidaritaetszuschlag: "7.94",
+      kirchensteuer: "13.01",
+      split: "church_tax",
+      splitUnavailable: null,
+    });
+  });
 });
 
 describe("incomeSourceCountry", () => {

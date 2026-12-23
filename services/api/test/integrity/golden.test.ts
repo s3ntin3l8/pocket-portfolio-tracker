@@ -32,6 +32,8 @@ import {
   deTaxSummaryExpected,
   deTaxSummaryRates,
   deTaxSummaryRatesExpected,
+  deTaxChurchCredit,
+  deTaxChurchCreditExpected,
 } from "./ledgers/de-tax-summary.js";
 import { taxYearSummaryResponseSchema } from "@portfolio/schema";
 import { anomalies, anomaliesExpected } from "./ledgers/anomalies.js";
@@ -1037,6 +1039,37 @@ describe("de-tax-summary-rates: church tax splits, a holder-specific rate does n
     expect(church.summary.estimatedTax).toEqual(e.church.estimatedTax);
     expect(custom.allowanceUsage.taxRate).toBe(e.custom.taxRate);
     expect(custom.summary.estimatedTax).toEqual(e.custom.estimatedTax);
+  });
+});
+
+describe("de-tax-summary-church-credit: the foreign credit reduces the KapESt before church tax and Soli", () => {
+  let l: LoadedLedger;
+  const e = deTaxChurchCreditExpected;
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(deTaxChurchCredit.asOf) });
+    l = await loadLedger(app, sign, deTaxChurchCredit);
+  }, 60_000);
+
+  const expectUsage = (u: Record<string, string>) => {
+    expect(u.taxRate).toBe(e.taxRate);
+    expect(u.taxableExcess).toBe(e.taxableExcess);
+    expect(u.foreignTaxCredit).toBe(e.foreignTaxCredit);
+    expect(u.estimatedTax).toBe(e.estimatedTax.total);
+  };
+
+  it("/networth/tax and the depot's tax route tax the reduced KapESt", async () => {
+    const [holder] = await get(l, `/networth/tax?year=${e.year}`);
+    expectUsage(holder.allowanceUsage);
+    const depot = await get(l, `/portfolios/${l.portfolioIds.depot}/tax?year=${e.year}`);
+    expectUsage(depot.allowanceUsage);
+  });
+
+  it("/networth/tax/summary splits it", async () => {
+    const body = await get(l, `/networth/tax/summary?year=${e.year}`);
+    taxYearSummaryResponseSchema.parse(body);
+    const [holder] = body;
+    expectUsage(holder.allowanceUsage);
+    expect(holder.summary.estimatedTax).toEqual(e.estimatedTax);
   });
 });
 
