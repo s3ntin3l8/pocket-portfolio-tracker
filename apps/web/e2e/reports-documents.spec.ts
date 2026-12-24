@@ -97,6 +97,7 @@ test("a document without a year is filed from its details and fills its cell", a
     .first()
     .getAttribute("href");
   const id = new URL(href!, page.url()).searchParams.get("doc");
+  expect(id).toBeTruthy();
   expect((await page.request.delete(`/api/backend/documents/${id}`)).ok()).toBe(true);
   await page.reload();
   await expect(missing).toBeVisible();
