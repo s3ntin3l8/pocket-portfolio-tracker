@@ -1,0 +1,29 @@
+name: Visual report deploy
+
+# Puts the visual check's report pages on GitHub Pages after each check (visual.yml publishes them to
+# `refs/visual-reports/site`). A run of its own, so it is not a check of the pull request: only one deploy runs at a time
+# and GitHub cancels a waiting one when a newer one arrives. That loses nothing, since each deploy carries every report,
+# and a run shown as cancelled needs no re-run. The steps live in s3ntin3l8/.github (visual-report-deploy.yml).
+# Needs the Pages source "GitHub Actions" (Settings, Pages); with a source branch, Pages builds the site itself.
+on:
+  workflow_run:
+    workflows: ["Visual check"]
+    types: [completed]
+
+# A check that published nothing (skipped, cancelled, never approved to run, or a fork's pull request) deploys nothing
+# and gets a group of its own, so that it never replaces a waiting deploy. A failed one stays in: it can fail after the
+# publish. One cancelled right after its publish waits for the next deploy.
+concurrency:
+  group: visual-report-pages${{ (contains(fromJSON('["skipped", "cancelled", "action_required"]'), github.event.workflow_run.conclusion) || github.event.workflow_run.head_repository.full_name != github.repository) && format('-skipped-{0}', github.run_id) || '' }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  pages:
+    if: ${{ !contains(fromJSON('["skipped", "cancelled", "action_required"]'), github.event.workflow_run.conclusion) && github.event.workflow_run.head_repository.full_name == github.repository }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: s3ntin3l8/.github/.github/workflows/visual-report-deploy.yml@main
