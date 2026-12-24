@@ -82,10 +82,13 @@ jobs:
       - name: Run pytest
         run: python -m pytest services/api/python
 
-  e2e:
+  e2e-shard:
     # The Playwright suite (apps/web/e2e) drives a real browser against a real API +
     # web stack on a throwaway PGlite database. It needs its own job: the shared
     # reusable workflow is pinned by SHA in another repo and exposes no e2e input.
+    # Two shards, each a job of its own with its own API, database and `next dev`: the
+    # suite runs with one worker (shared DB and rate limit), so more workers cannot
+    # speed it up. `e2e` below turns the two results into the one required check.
     # Skipped on a release-please pull request, like test-python.
     if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.user.login == 'github-actions[bot]' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release-please--')) }}
     permissions:
@@ -98,6 +101,10 @@ jobs:
     # image rolls, once the apt output of a trial run lists the Ubuntu archive again.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -142,7 +149,7 @@ jobs:
         # the traces that are the only diagnostic. A job-level timeout instead
         # cancels the job and runs no further steps at all.
         timeout-minutes: 20
-        run: npm run e2e --workspace @portfolio/web
+        run: npm run e2e --workspace @portfolio/web -- --shard=${{ matrix.shard }}/2
       # `next dev` (which the suite boots) rewrites tracked files when its managed
       # blocks change, e.g. the one in apps/web/AGENTS.md after a Next upgrade. The
       # visual check files no base render from a changed tree, so catch it here, in
@@ -160,13 +167,31 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           # Traces/screenshots of the failed specs (trace: "retain-on-failure") and
           # the HTML report.
           path: |
             apps/web/test-results
             apps/web/playwright-report
           retention-days: 7
+
+  e2e:
+    # The required check: its id must stay `e2e`, with no matrix, and the image builds
+    # need it. `always()` makes it run, and fail, when a shard failed or was cancelled,
+    # also with the whole run: a job whose need did not succeed is otherwise skipped,
+    # and a skipped required check passes. The release-please condition is the one on
+    # `e2e-shard`.
+    needs: e2e-shard
+    if: ${{ always() && !(github.event_name == 'pull_request' && github.event.pull_request.user.login == 'github-actions[bot]' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'release-please--')) }}
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every shard passed
+        env:
+          RESULT: ${{ needs.e2e-shard.result }}
+        run: |
+          echo "e2e-shard: $RESULT"
+          test "$RESULT" = success
 
   build-docker:
     needs: [test-node, test-python, e2e]

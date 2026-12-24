@@ -80,8 +80,8 @@ skipping them.
 
 `apps/web/e2e/` holds real-browser specs (currently the command bar: palette, `g` chords,
 `n`/`?`, focus restore, `?entry=` deep links, Android back). They are **not** part of
-`npm test` — they are a separate suite that runs in its own CI job (the `e2e` job in
-`.github/workflows/ci-cd.yml`). One-time: `npx playwright install chromium`. Then, from the
+`npm test` — they are a separate suite that runs in its own CI jobs (`e2e-shard` in
+`.github/workflows/ci-cd.yml`, gated by `e2e`). One-time: `npx playwright install chromium`. Then, from the
 repo root:
 
 ```bash
@@ -103,15 +103,20 @@ checkout has no `dist/` to run against:
 npm run build
 ```
 
-(That is what the CI job does too, with `npx turbo run build --filter=@portfolio/api...`.
+(That is what each CI shard does too, with `npx turbo run build --filter=@portfolio/api...`.
 Skipping it is the classic "column does not exist" / "cannot find module" failure — the
 compiled `dist/` and the checked-out migrations have to agree.)
 
-In CI the run additionally writes an HTML report to `apps/web/playwright-report/`, and every
-completed run uploads it — together with the failure traces — as the `playwright-report`
-artifact. The `e2e` step has its own 20-minute timeout (under the job's 30), so a hung
-suite fails that step instead of being cancelled: the job continues and the diagnostics
-are still uploaded.
+CI splits the suite into two shards (`--shard=1/2` and `--shard=2/2`): two `e2e-shard` jobs,
+each with its own API, database and `next dev`, because one stack can only take one worker.
+Every spec file must therefore pass without the files that ran before it. The `e2e` job is
+the required check: it fails unless every shard succeeded.
+
+In CI each shard additionally writes an HTML report to `apps/web/playwright-report/`, and every
+completed shard uploads it — together with the failure traces — as the `playwright-report-1`
+or `playwright-report-2` artifact. The `Run e2e` step has its own 20-minute timeout (under the
+job's 30), so a hung suite fails that step instead of being cancelled: the job continues and the
+diagnostics are still uploaded.
 
 ## Branching
 
@@ -163,12 +168,13 @@ See `AGENTS.md`'s Workflow Conventions section for our process rules.
 `.github/workflows/` are thin callers of the reusable workflows in
 [`s3ntin3l8/.github`](https://github.com/s3ntin3l8/.github): `ci-cd.yml` runs
 **ci-node** at the root (so root scripts fan out via Turbo: lint, typecheck, build),
-plus two self-contained jobs — **test-python** (pytest over `services/api/python`, the
-vendored pytr extraction tests — not covered by ci-node) and **e2e** (the Playwright
-suite in `apps/web/e2e/`, which needs its own job because the shared reusable workflow
-exposes no e2e input) — then two parallel
+plus self-contained jobs — **test-python** (pytest over `services/api/python`, the
+vendored pytr extraction tests — not covered by ci-node), **e2e-shard** (the Playwright
+suite in `apps/web/e2e/` in two shards, which needs its own job because the shared reusable
+workflow exposes no e2e input) and **e2e** (the one required result of both shards) — then
+two parallel
 **docker-publish** jobs (root `Dockerfile` → `@portfolio/api`, and `apps/web/Dockerfile`
-→ `@portfolio/web`) once all three test jobs pass. `release-please.yml` mirrors the same
+→ `@portfolio/web`) once `test-node`, `test-python` and `e2e` pass. `release-please.yml` mirrors the same
 two-image publish on releases. Tests run
 **sharded 4-way** (`test-shards: "4"`) via `test:coverage:sharded` — the same Vitest
 coverage run as `test:coverage`, but with `coverage.thresholds` disabled per-shard
