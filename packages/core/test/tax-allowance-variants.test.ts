@@ -479,4 +479,43 @@ describe("allowanceUsageYTD — foreign tax credit", () => {
     expect(u.foreignTaxCredit).toBe("5.00");
     expect(u.estimatedTax).toBe("0.00");
   });
+
+  // Church tax, k = 9%: e = 0.25 / 1.0225 = 0.2444988, rate e × 1.145 = 0.279951.
+  // Excess 1,000: KapESt 244.4988.
+  function church(
+    credit: string,
+    rateSettings: { churchTax: boolean; capitalGainsTaxRate?: string } = { churchTax: true },
+    rate = "0.279951",
+  ) {
+    return allowanceUsageYTD({
+      tradeLog: makeTradeLog({ dividendsByYear: [{ year: 2025, amount: "1000", tax: "0" }] }),
+      tfRates: {},
+      taxRate: rate,
+      rateSettings,
+      allowanceAnnual: "0",
+      year: 2025,
+      foreignTaxCredit: credit,
+    });
+  }
+
+  it("reduces the KapESt before Soli and church tax for a church-tax holder", () => {
+    // (244.4988 - 100) × 1.145 = 165.4511
+    const u = church("100");
+    expect(u.taxableExcess).toBe("1000.00");
+    expect(u.foreignTaxCredit).toBe("100.00");
+    expect(u.estimatedTax).toBe("165.45");
+  });
+
+  it("credits at most the church-tax holder's KapESt", () => {
+    const u = church("500");
+    expect(u.foreignTaxCredit).toBe("244.50");
+    expect(u.estimatedTax).toBe("0.00");
+  });
+
+  it("leaves an explicit rate and the statutory rate as they were", () => {
+    const explicit = church("100", { churchTax: true, capitalGainsTaxRate: "0.3" }, "0.3");
+    expect(explicit.estimatedTax).toBe("200.00"); // 300 - 100
+    const statutory = church("100", { churchTax: false }, "0.26375");
+    expect(statutory.estimatedTax).toBe("158.25"); // (250 - 100) × 1.055
+  });
 });

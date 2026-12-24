@@ -64,6 +64,9 @@ export interface AllowanceUsageInput {
   tfRates: Record<string, string | number>;
   allowanceAnnual: string;
   taxRate?: string;
+  /** The holder's own settings behind `taxRate`: they say whether it is the church-tax rate,
+   *  whose foreign credit reduces the KapESt. Needed only with a `foreignTaxCredit`. */
+  rateSettings?: { capitalGainsTaxRate?: string | null; churchTax?: boolean | null };
   year?: number;
   forecastIncomeRestOfYear?: string;
   assetClasses?: Record<string, string>;

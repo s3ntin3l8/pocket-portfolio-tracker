@@ -2,25 +2,36 @@ import { Decimal } from "decimal.js";
 import { D, ZERO } from "../decimal.js";
 import { effectiveMultiplier, computePotsUsage, isSection23Class } from "../tax-helpers.js";
 import type { YearTax } from "../trade-log.js";
-import { DEFAULT_CAPITAL_GAINS_TAX_RATE } from "./rates.js";
+import {
+  churchTaxKapestRate,
+  DEFAULT_CAPITAL_GAINS_TAX_RATE,
+  DEFAULT_CHURCH_TAX_RATE,
+  effectiveCapitalGainsTaxRate,
+} from "./rates.js";
 import type { AllowanceUsageInput, AllowanceUsage } from "./types.js";
 
 const STATUTORY_RATE = D(DEFAULT_CAPITAL_GAINS_TAX_RATE);
 const KAPEST = D("0.25");
 const SOLI_ON_KAPEST = D("1.055");
+const CHURCH_K = D(DEFAULT_CHURCH_TAX_RATE);
+const CHURCH_RATE = D(effectiveCapitalGainsTaxRate({ churchTax: true }));
 
 /**
  * Tax on the taxable excess after a §32d Abs. 5 foreign-tax credit.
  *
  * At the statutory 26.375% the credit reduces the 25% Kapitalertragsteuer and the
- * 5.5% Solidaritätszuschlag is recomputed on what remains. Any other rate (a
- * holder-specific figure, including church tax) is reduced by the credit and floored
- * at zero — that rate is not split back into KapESt and Soli.
+ * 5.5% Solidaritätszuschlag is recomputed on what remains. Church tax without an
+ * explicit rate works the same way: the credit reduces the KapESt `e × excess`
+ * (e = 25% / (1 + 25%·k)), and Soli and church tax are computed on the remainder, so
+ * the total is `(e × excess − credit) × (1 + 5.5% + k)`. Any other rate (one the holder
+ * entered, or a call without `rateSettings`) is reduced by the credit and floored at
+ * zero — that rate is not split back into its parts.
  */
 export function taxAfterForeignCredit(
   excess: Decimal,
   rate: Decimal,
   credit: Decimal,
+  rateSettings?: AllowanceUsageInput["rateSettings"],
 ): { tax: Decimal; applied: Decimal } {
   if (excess.lte(ZERO)) return { tax: ZERO, applied: ZERO };
   const offered = Decimal.max(ZERO, credit);
@@ -28,6 +39,16 @@ export function taxAfterForeignCredit(
     const kapest = excess.times(KAPEST);
     const applied = Decimal.min(offered, kapest);
     return { tax: kapest.minus(applied).times(SOLI_ON_KAPEST), applied };
+  }
+  if (
+    rateSettings?.churchTax &&
+    !rateSettings.capitalGainsTaxRate?.trim() &&
+    rate.eq(CHURCH_RATE)
+  ) {
+    const kapest = excess.times(churchTaxKapestRate(CHURCH_K));
+    const applied = Decimal.min(offered, kapest);
+    const onKapest = SOLI_ON_KAPEST.plus(CHURCH_K);
+    return { tax: kapest.minus(applied).times(onKapest), applied };
   }
   const grossTax = Decimal.max(ZERO, excess.times(rate));
   const applied = Decimal.min(offered, grossTax);
@@ -252,6 +273,7 @@ export function allowanceUsageYTD(input: AllowanceUsageInput, walk?: DeYearWalk)
     taxableExcess,
     taxRate,
     D(input.foreignTaxCredit ?? "0"),
+    input.rateSettings,
   );
 
   const rawProjected = stockUsedProjected.plus(generalUsedProjected);

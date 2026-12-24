@@ -299,6 +299,7 @@ export function registerTaxRoutes(app: FastifyInstance) {
         tfRates,
         allowanceAnnual,
         taxRate,
+        rateSettings: holderProfile ?? {},
         year,
         forecastIncomeRestOfYear,
         assetClasses,

@@ -1,7 +1,11 @@
 import { Decimal } from "decimal.js";
 import { D, ZERO } from "../decimal.js";
 import { allowanceUsageYTD, disposalsNet, walkDeYear, type DisposalTotals } from "./compute.js";
-import { DEFAULT_CAPITAL_GAINS_TAX_RATE, DEFAULT_CHURCH_TAX_RATE } from "./rates.js";
+import {
+  churchTaxKapestRate,
+  DEFAULT_CAPITAL_GAINS_TAX_RATE,
+  DEFAULT_CHURCH_TAX_RATE,
+} from "./rates.js";
 import type { AllowanceUsage, AllowanceUsageInput } from "./types.js";
 
 /** How an income transaction is reported: a fund's dividend is a distribution. */
@@ -169,7 +173,6 @@ export interface DeTaxYearSummary {
 }
 
 const KAPEST = D("0.25");
-const SOLI = D("0.055");
 const cents = (d: Decimal): string => d.toFixed(2);
 /**
  * Withheld minus credited, as the two are shown: the withheld amount rounded to the cent first
@@ -199,8 +202,10 @@ function gainsLosses(t: DisposalTotals): DeGainsLosses {
  * - Statutory 26.375%: the foreign credit reduces the 25% KapESt and Soli is 5.5% of what
  *   remains — the total is `(25% × excess − credit) × 1.055`, exactly how
  *   {@link allowanceUsageYTD} computes it, so Soli (the residual) is 5.5% of the reduced KapESt.
- * - Church tax without an explicit rate: the total is `excess × e(1 + 5.5% + k) − credit`, so
- *   it is split in the proportion 1 : 5.5% : k of the KapESt.
+ * - Church tax without an explicit rate: split like the statutory rate. Abgeltungsteuer is
+ *   `e × excess − credit` (e = 25% / (1 + 25%·k)), Kirchensteuer is k of that rounded figure
+ *   and Soli takes the residual; church tax is capped at what the total leaves, so Soli is never
+ *   negative.
  * - An explicitly configured rate is one number the user entered; it is not split (null).
  */
 function splitEstimatedTax(
@@ -210,12 +215,16 @@ function splitEstimatedTax(
   const total = D(usage.estimatedTax);
   const explicit =
     settings.capitalGainsTaxRate != null && settings.capitalGainsTaxRate.trim() !== "";
-  if (D(usage.taxRate).eq(DEFAULT_CAPITAL_GAINS_TAX_RATE)) {
+  /** `rate × excess − applied credit`, in cents and never more than the total. */
+  const reducedKapest = (rate: Decimal): Decimal => {
     const kapest = Decimal.max(
       ZERO,
-      D(usage.taxableExcess).times(KAPEST).minus(D(usage.foreignTaxCredit)),
+      D(usage.taxableExcess).times(rate).minus(D(usage.foreignTaxCredit)),
     );
-    const ab = D(cents(Decimal.min(kapest, total)));
+    return D(cents(Decimal.min(kapest, total)));
+  };
+  if (D(usage.taxRate).eq(DEFAULT_CAPITAL_GAINS_TAX_RATE)) {
+    const ab = reducedKapest(KAPEST);
     return {
       total: cents(total),
       abgeltungsteuer: cents(ab),
@@ -227,8 +236,10 @@ function splitEstimatedTax(
   }
   if (!explicit && settings.churchTax) {
     const k = D(DEFAULT_CHURCH_TAX_RATE);
-    const ab = D(cents(total.div(D(1).plus(SOLI).plus(k))));
-    const church = D(cents(ab.times(k)));
+    const ab = reducedKapest(churchTaxKapestRate(k));
+    // Abgeltungsteuer and church tax both round half-up, which can overshoot a total of a few
+    // cents: cap church tax at what is left, so Soli never goes negative.
+    const church = D(cents(Decimal.min(ab.times(k), total.minus(ab))));
     return {
       total: cents(total),
       abgeltungsteuer: cents(ab),

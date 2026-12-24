@@ -649,3 +649,73 @@ export const deTaxSummaryRatesExpected = {
     },
   },
 };
+
+// Church tax with a foreign credit (docs/tax.md "Foreign withholding"): no explicit rate, k = 9%,
+// allowance 100. One CH dividend: 700 net + 400 tax = 1,100 gross, itemised as Quellensteuer 100.
+//   Taxable excess 1,100 − 100 = 1,000. Creditable min(100, 25% × 1,100 = 275) = 100.
+//   e = 0.25 / 1.0225 = 0.24449877…; KapESt 1,000 × e = 244.4988 ≥ 100, so 100 is credited and
+//   144.4988 remains. × (1 + 0.055 + 0.09) = 165.4511 → 165.45.
+//   Split: Abgeltungsteuer 144.50; church tax 144.50 × 0.09 = 13.005 → 13.01 (half up); Soli the
+//   residual 165.45 − 144.50 − 13.01 = 7.94.
+export const deTaxChurchCredit: Ledger = {
+  name: "de-tax-summary-church-credit",
+  asOf: "2026-02-15T12:00:00.000Z",
+  displayCurrency: "EUR",
+  holders: { church: { name: "Church", taxAllowanceAnnual: "100", churchTax: true } },
+  portfolios: {
+    depot: {
+      name: "Church depot",
+      baseCurrency: "EUR",
+      cashCounted: false,
+      holder: "church",
+      taxAllowanceAnnual: "100",
+    },
+  },
+  instruments: {
+    chf: {
+      symbol: "CHS",
+      market: "SIX",
+      assetClass: "equity",
+      currency: "EUR",
+      name: "Share CH",
+      price: "100",
+      isin: "CH000TYS0011",
+    },
+  },
+  transactions: [
+    {
+      portfolio: "depot",
+      type: "buy",
+      instrument: "chf",
+      quantity: "10",
+      price: "100",
+      currency: "EUR",
+      at: T("2025-01-10"),
+    },
+    {
+      portfolio: "depot",
+      type: "dividend",
+      instrument: "chf",
+      price: "700",
+      tax: "400",
+      currency: "EUR",
+      at: T("2025-06-03"),
+      sources: [{ type: "pdf", taxComponents: { quellensteuer: "100" } }],
+    },
+  ],
+};
+
+export const deTaxChurchCreditExpected = {
+  year: 2025,
+  taxRate: "0.279951",
+  taxableExcess: "1000.00",
+  foreignTaxCredit: "100.00",
+  estimatedTax: {
+    total: "165.45",
+    abgeltungsteuer: "144.50",
+    solidaritaetszuschlag: "7.94",
+    kirchensteuer: "13.01",
+    split: "church_tax",
+    splitUnavailable: null,
+  },
+};

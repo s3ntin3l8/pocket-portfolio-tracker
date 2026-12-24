@@ -301,6 +301,7 @@ export async function deUsageForYear(
     tfRates: inputs.tfRates,
     allowanceAnnual: inputs.allowanceAnnual,
     taxRate: inputs.taxRate,
+    rateSettings: plan.holder,
     year,
     forecastIncomeRestOfYear,
     assetClasses: inputs.assetClasses,
