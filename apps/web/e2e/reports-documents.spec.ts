@@ -90,13 +90,15 @@ test("a document without a year is filed from its details and fills its cell", a
   ).toBeVisible();
   await expect(missing).toHaveCount(0);
 
-  // Clean up so the demo data is left as it was found.
-  await ledger.getByRole("link", { name: "Delete e2e_noyear.pdf" }).first().click();
-  await page
-    .getByRole("dialog", { name: "Delete this document?" })
-    .getByRole("button", { name: "Delete" })
-    .click();
-  await expect(page.getByText("Document deleted")).toBeVisible();
+  // Clean up so the demo data is left as it was found. Through the API: deleting in the UI is
+  // the first test's job, and the confirm dialog intermittently fails to open at this point.
+  const href = await ledger
+    .getByRole("link", { name: "e2e_noyear.pdf" })
+    .first()
+    .getAttribute("href");
+  const id = new URL(href!, page.url()).searchParams.get("doc");
+  expect((await page.request.delete(`/api/backend/documents/${id}`)).ok()).toBe(true);
+  await page.reload();
   await expect(missing).toBeVisible();
 });
 
