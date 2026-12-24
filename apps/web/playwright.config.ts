@@ -7,9 +7,9 @@ import { apiPort, stackEnv, webPort, webUrl } from "./e2e/stack-env.mjs";
  * the DEV_AUTH_TOKEN bypass (no Authentik). Ports default to 3101 (API) / 3105 (web);
  * override with E2E_API_PORT / E2E_WEB_PORT.
  *
- * Runs locally (`npm run e2e --workspace @portfolio/web`) AND in CI — the `e2e` job in
- * .github/workflows/ci-cd.yml. The CI job builds the workspace packages first: the API
- * resolves them from dist/, so there is no dist/ to run against otherwise.
+ * Runs locally (`npm run e2e --workspace @portfolio/web`) AND in CI — two shards, the
+ * `e2e-shard` job in .github/workflows/ci-cd.yml. Each shard builds the workspace packages
+ * first: the API resolves them from dist/, so there is no dist/ to run against otherwise.
  */
 export default defineConfig({
   testDir: "./e2e",

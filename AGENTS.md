@@ -431,10 +431,11 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   tests need no external Postgres; routes use `app.inject()`.
 - **Web e2e (Playwright):** specs in `apps/web/e2e/`, run with `npm run e2e
 --workspace @portfolio/web` (boots PGlite + demo seed + `next dev` on ports 3101/3105, see
-  CONTRIBUTING.md). Excluded from Vitest; `turbo test` never runs it. It runs in its own CI
-  job (`e2e` in `.github/workflows/ci-cd.yml`) — which **builds the workspace packages
-  first**: the API resolves them from `dist/`, so a fresh checkout has no `dist/` to run
-  against.
+  CONTRIBUTING.md). Excluded from Vitest; `turbo test` never runs it. In CI it runs in two
+  shards (the `e2e-shard` matrix job in `.github/workflows/ci-cd.yml`, each with its own
+  database, so a spec file must not depend on another one having run); `e2e` is the required
+  check over both. Each shard **builds the workspace packages first**: the API resolves them
+  from `dist/`, so a fresh checkout has no `dist/` to run against.
 - **Python (pytr):** the vendored Trade Republic entrypoints in `services/api/python`
   have **pytest** unit tests (`test_tr_export.py`) for the detail-extraction heuristics —
   the part not exercised by the Node mapper tests. Run with `npm run test:py --workspace
