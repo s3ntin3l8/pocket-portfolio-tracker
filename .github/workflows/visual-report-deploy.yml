@@ -10,17 +10,18 @@ on:
     workflows: ["Visual check"]
     types: [completed]
 
-# A check that published nothing (skipped, or a fork's pull request) gets a group of its own, so that it never replaces
-# a waiting deploy.
+# A check that published nothing (skipped, cancelled, never approved to run, or a fork's pull request) deploys nothing
+# and gets a group of its own, so that it never replaces a waiting deploy. A failed one stays in: it can fail after the
+# publish. One cancelled right after its publish waits for the next deploy.
 concurrency:
-  group: visual-report-pages${{ (github.event.workflow_run.conclusion == 'skipped' || github.event.workflow_run.head_repository.full_name != github.repository) && format('-skipped-{0}', github.run_id) || '' }}
+  group: visual-report-pages${{ (contains(fromJSON('["skipped", "cancelled", "action_required"]'), github.event.workflow_run.conclusion) || github.event.workflow_run.head_repository.full_name != github.repository) && format('-skipped-{0}', github.run_id) || '' }}
   cancel-in-progress: false
 
 permissions: {}
 
 jobs:
   pages:
-    if: ${{ github.event.workflow_run.conclusion != 'skipped' && github.event.workflow_run.head_repository.full_name == github.repository }}
+    if: ${{ !contains(fromJSON('["skipped", "cancelled", "action_required"]'), github.event.workflow_run.conclusion) && github.event.workflow_run.head_repository.full_name == github.repository }}
     permissions:
       contents: read
       pages: write
