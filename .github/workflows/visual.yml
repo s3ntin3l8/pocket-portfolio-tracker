@@ -1,4 +1,4 @@
-name: Visual check
+name: Visual check # visual-report-deploy.yml finds this workflow by its name
 
 # Advisory: renders the scenes a PR expects to change (every scene without a marker, see `narrow-prs` below)
 # on the merge base and on the PR in visual-kit's pinned image and comments what changed (pixels, axe, console
@@ -58,6 +58,10 @@ jobs:
       # drift-check needs the base cache; explicit so that turning it off cannot drop drift silently.
       base-cache: true
       pages: true
+      # visual-report-deploy.yml deploys them: a deploy dropped for a newer one would otherwise be a `cancelled` check
+      # here, which leaves the pull request `unstable` and holds automatic merges.
+      # The Pages and OIDC permissions above stay: GitHub checks them for the skipped deploy job too.
+      pages-deploy: false
       node-version: "26"
       # At 638 shots a side the job took 39-52 minutes with a cached base and 79-109 rendering both sides. The
       # variant rule (AGENTS.md) brought a side to 420 shots, which projects to about 30 minutes, and 72 for both
