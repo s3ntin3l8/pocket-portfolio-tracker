@@ -412,6 +412,26 @@ describe("deTaxYearSummary", () => {
       splitUnavailable: null,
     });
   });
+
+  // Taxable excess 100.23 − 100 = 0.23, total 0.23 × 0.279951 = 0.0644 → 0.06. Abgeltungsteuer
+  // 0.23 × 0.244499 = 0.0562 → 0.06, which is the whole total; 9% of it would round to 0.01, so
+  // church tax is capped at 0.00 and Soli is 0.00, not -0.01.
+  it("never splits church tax into a negative Soli on a tiny total", () => {
+    const { estimatedTax } = deTaxYearSummary({
+      ...base,
+      tradeLog: log({ dividendsByYear: [{ year: 2025, amount: "100.23", tax: "0" }] }),
+      taxRate: "0.279951",
+      rateSettings: { churchTax: true },
+    }).summary;
+    expect(estimatedTax).toEqual({
+      total: "0.06",
+      abgeltungsteuer: "0.06",
+      solidaritaetszuschlag: "0.00",
+      kirchensteuer: "0.00",
+      split: "church_tax",
+      splitUnavailable: null,
+    });
+  });
 });
 
 describe("incomeSourceCountry", () => {

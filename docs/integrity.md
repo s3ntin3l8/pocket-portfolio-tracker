@@ -164,6 +164,9 @@ Vorabpauschale, foreign dividends below (US) and above (CH) the 25% cap, one tra
 by two documents (counted once), withholding with no breakdown (German, Indonesian, and a
 Vorabpauschale tax debit), and an instrument whose currency has no rate (excluded and flagged).
 `de-tax-summary-rates` covers the church-tax split and a holder-specific rate that is not split.
+`de-tax-summary-church-credit` covers a foreign credit for a church-tax holder (the credit reduces
+the KapESt before Soli and church tax), on `/networth/tax`, the year summary and the depot's tax
+route.
 Ledgers can give instruments an `isin`, holders `churchTax`, and transactions source documents
 with `taxComponents` (`sources`).
 

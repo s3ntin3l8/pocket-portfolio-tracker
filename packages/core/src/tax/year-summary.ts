@@ -204,7 +204,8 @@ function gainsLosses(t: DisposalTotals): DeGainsLosses {
  *   {@link allowanceUsageYTD} computes it, so Soli (the residual) is 5.5% of the reduced KapESt.
  * - Church tax without an explicit rate: split like the statutory rate. Abgeltungsteuer is
  *   `e × excess − credit` (e = 25% / (1 + 25%·k)), Kirchensteuer is k of that rounded figure
- *   and Soli takes the residual.
+ *   and Soli takes the residual; church tax is capped at what the total leaves, so Soli is never
+ *   negative.
  * - An explicitly configured rate is one number the user entered; it is not split (null).
  */
 function splitEstimatedTax(
@@ -236,7 +237,9 @@ function splitEstimatedTax(
   if (!explicit && settings.churchTax) {
     const k = D(DEFAULT_CHURCH_TAX_RATE);
     const ab = reducedKapest(churchTaxKapestRate(k));
-    const church = D(cents(ab.times(k)));
+    // Abgeltungsteuer and church tax both round half-up, which can overshoot a total of a few
+    // cents: cap church tax at what is left, so Soli never goes negative.
+    const church = D(cents(Decimal.min(ab.times(k), total.minus(ab))));
     return {
       total: cents(total),
       abgeltungsteuer: cents(ab),
