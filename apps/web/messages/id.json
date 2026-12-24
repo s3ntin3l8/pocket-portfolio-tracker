@@ -3976,6 +3976,8 @@
     "maintenanceValue": "Riwayat harga · Sumber terhubung",
     "accountsTitle": "Akun",
     "accountsValue": "Orang dan depot",
+    "accountsTotalExcludes": "tidak termasuk {currencies}",
+    "aboutSetting": "Tentang {setting}",
     "manageAccounts": "Kelola orang dan depot",
     "people": "{count} orang",
     "depots": "{count} depot",

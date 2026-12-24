@@ -206,7 +206,7 @@ export function RiskFreeRateField({ rate }: { rate: number | null }) {
     onSaved: () => router.refresh(),
   });
   return (
-    <SettingRow label={t("riskFreeRateLabel")} htmlFor={id} hint={t("riskFreeRateHint")}>
+    <SettingRow label={t("riskFreeRateLabel")} htmlFor={id} longHint={t("riskFreeRateHint")}>
       <div className="grid justify-items-end gap-1">
         <input
           id={id}
@@ -278,7 +278,7 @@ export function BenchmarksField({ symbols }: { symbols: BenchmarkSymbolEntry[] }
     <SettingRow
       label={t("benchmarkSymbolLabel")}
       htmlFor={list.length < MAX_BENCHMARKS ? inputId : undefined}
-      hint={t("benchmarkSymbolHint")}
+      longHint={t("benchmarkSymbolHint")}
       stack
     >
       <div className="flex min-w-0 flex-wrap items-center gap-2 tab:justify-end">

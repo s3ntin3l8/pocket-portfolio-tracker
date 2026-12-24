@@ -25,6 +25,7 @@ vi.mock("@/i18n/navigation", () => ({
 
 // A key-echoing translator: the server component's structure is what is under test.
 vi.mock("next-intl/server", () => ({
+  getLocale: vi.fn(async () => "en"),
   getTranslations: vi.fn(async (namespace?: string) => {
     const t = (key: string, values?: Record<string, unknown>) =>
       `${namespace ?? ""}.${key}${values ? `:${JSON.stringify(values)}` : ""}`;
@@ -43,6 +44,7 @@ vi.mock("@/lib/server-api", () => ({
   loadPortfoliosList: async () => ({ portfolios: [] }),
   loadAccountHolders: async () => [],
   loadLastIntegrityReport: async () => stored,
+  loadHouseholdTotal: async () => null,
 }));
 
 const { ConnectedSources, serverStatusLine, SettingsPage } =

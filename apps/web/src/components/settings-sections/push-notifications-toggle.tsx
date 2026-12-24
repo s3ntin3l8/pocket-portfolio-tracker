@@ -126,10 +126,9 @@ export function PushNotificationsToggle() {
       <SettingRow
         label={t("notificationsLabel")}
         labelId={labelId}
-        hint={
-          availability === "unsupported" ? t("notificationsUnsupported") : t("notificationsHint")
-        }
-        hintAlways={availability === "unsupported"}
+        {...(availability === "unsupported"
+          ? { hint: t("notificationsUnsupported"), hintAlways: true }
+          : { longHint: t("notificationsHint") })}
       >
         {on && (
           <Button

@@ -1,4 +1,10 @@
-import type { AccountHolder, IbkrConnection, Portfolio, TrConnection } from "@portfolio/api-client";
+import type {
+  AccountHolder,
+  IbkrConnection,
+  Portfolio,
+  TrConnection,
+  UserPreferences,
+} from "@portfolio/api-client";
 import { classifyFailure, type DataFailure } from "@/lib/data-status";
 import {
   getServerApi,
@@ -26,6 +32,32 @@ export interface AccountsData {
 
 export type AccountsResult = AccountsData | DataFailure;
 
+const costBasisOf = (prefs: UserPreferences | null) =>
+  prefs?.costBasisMode === "total_paid" ? "total_paid" : "purchase_price";
+
+/** The whole household's net worth, as `/networth` sums it. */
+export interface HouseholdTotal {
+  netWorth: string;
+  displayCurrency: string;
+  fxMissingCurrencies: string[];
+}
+
+/** For the Settings menu's Accounts tile; null on any failure (the tile then shows counts). */
+export async function loadHouseholdTotal(
+  prefs: UserPreferences | null,
+): Promise<HouseholdTotal | null> {
+  try {
+    const res = await getNetWorthCached(costBasisOf(prefs), undefined, "max");
+    return {
+      netWorth: res.netWorth,
+      displayCurrency: res.displayCurrency,
+      fxMissingCurrencies: res.fxMissingCurrencies ?? [],
+    };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Loads the household for the Accounts pages. The portfolio and holder lists decide whether the
  * page can render at all; the valuation, the broker connections and the preferences are extras:
@@ -44,7 +76,7 @@ export async function loadAccounts(): Promise<AccountsResult> {
   }
   // Preferences first: the valuation uses the saved cost-basis mode, as Holdings does.
   const prefs = await api.getPreferences().catch(() => null);
-  const costBasis = prefs?.costBasisMode === "total_paid" ? "total_paid" : "purchase_price";
+  const costBasis = costBasisOf(prefs);
   const [netWorth, tr, ibkr] = await Promise.all([
     portfolios.length > 0
       ? getNetWorthCached(costBasis, undefined, "max").catch(() => null)
