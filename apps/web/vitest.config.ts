@@ -24,8 +24,8 @@ export default defineConfig({
   },
   test: {
     globals: true,
-    // Playwright specs (`npm run e2e`) live in e2e/ and must not be collected by Vitest.
-    exclude: [...configDefaults.exclude, "e2e/**"],
+    // Playwright specs (`npm run e2e`, `e2e:auth`) must not be collected by Vitest.
+    exclude: [...configDefaults.exclude, "e2e/**", "e2e-auth/**"],
     environment: "jsdom",
     setupFiles: ["./test/setup.ts"],
     // The default 5s test budget is shorter than a lazily loaded dialog needs on a loaded CI

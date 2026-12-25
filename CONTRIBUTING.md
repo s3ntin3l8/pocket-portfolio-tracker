@@ -95,6 +95,12 @@ database (`.pglite-e2e/`, wiped and re-seeded with the demo dataset on every run
 your normal dev database. The first run compiles routes in `next dev`, so allow a few
 minutes. Failure traces land in `apps/web/test-results/`.
 
+Those specs never use a session, so sign-in has its own suite: `npm run e2e:auth --workspace
+@portfolio/web` runs `apps/web/e2e-auth/` against a second stack with `AUTH_LOCAL_SECRET`, no
+`DEV_AUTH_TOKEN` and an empty database (`.pglite-e2e-auth/`; API `3111`, web `3115`, override with
+`E2E_AUTH_API_PORT` / `E2E_AUTH_WEB_PORT`). It covers first-run setup, local sign-in, the session
+through `/api/backend` and sign-out; CI runs it on the first shard.
+
 **Build the workspace packages first** — the API resolves `@portfolio/core`,
 `@portfolio/db` and the other workspace packages from their `dist/` folder, so a fresh
 checkout has no `dist/` to run against:
