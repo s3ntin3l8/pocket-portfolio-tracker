@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { showSaveToast, useSaveToast } from "@/components/ui/save-toast";
 import { EmptyState } from "@/components/empty-state";
 import { DepotName, depotCodesById } from "@/components/transactions-table/row-parts";
-import { ReportDetailLink } from "@/components/reports/frame/report-detail";
+import { ReportDetailLink, refreshFromDetail } from "@/components/reports/frame/report-detail";
 import { ReportLeadBox, ReportLedger, ReportStrip } from "@/components/reports/frame/report-slots";
 import { SettingsColumns } from "@/components/settings-frame/settings-frame";
 import {
@@ -168,7 +168,7 @@ export function DocumentsReport({
       }
       toast.done(t("uploadSuccess"));
       await refresh();
-      router.refresh();
+      refreshFromDetail(router);
       return true;
     } catch {
       failureToast(
@@ -214,7 +214,7 @@ export function DocumentsReport({
               )
           : undefined,
       );
-      router.refresh();
+      refreshFromDetail(router);
       return true;
     } catch {
       failureToast(
@@ -234,7 +234,7 @@ export function DocumentsReport({
       await api.deleteDocument(doc.id);
       setDocuments((prev) => prev.filter((d) => d.id !== doc.id));
       toast.done(t("deleteSuccess"));
-      router.refresh();
+      refreshFromDetail(router);
       return true;
     } catch {
       failureToast(t("deleteError"), tToast("retry"), () => void handleDelete(doc));

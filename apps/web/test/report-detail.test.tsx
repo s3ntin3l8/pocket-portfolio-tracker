@@ -29,6 +29,7 @@ import {
   ReportDetailLink,
   ReportDetailOverlay,
   hrefWithParam,
+  refreshFromDetail,
 } from "../src/components/reports/frame/report-detail";
 
 const realPush = window.history.pushState.bind(window.history);
@@ -217,5 +218,30 @@ describe("ReportDetailOverlay edge cases", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close details" }));
     expect(back).not.toHaveBeenCalled();
     expect(window.location.search).toBe("?scope=all&trade=a");
+  });
+});
+
+describe("refreshFromDetail (#1859)", () => {
+  const popped = () => act(() => void window.dispatchEvent(new PopStateEvent("popstate")));
+
+  it("refreshes once on an entry the frame did not push", () => {
+    const router = { refresh: vi.fn() };
+    refreshFromDetail(router);
+    popped();
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("refreshes again, once, when a pushed detail entry is left", async () => {
+    const router = { refresh: vi.fn() };
+    render(<Page />);
+    fireEvent.click(screen.getByRole("link", { name: "Open alpha" }));
+    // Two saves in one detail still heal once.
+    refreshFromDetail(router);
+    refreshFromDetail(router);
+    expect(router.refresh).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole("button", { name: "Close details" }));
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(3));
+    popped();
+    expect(router.refresh).toHaveBeenCalledTimes(3);
   });
 });

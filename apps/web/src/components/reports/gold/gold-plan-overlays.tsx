@@ -15,6 +15,7 @@ import {
   ReportDetailLink,
   ReportDetailOverlay,
   useReportDetail,
+  refreshFromDetail,
 } from "@/components/reports/frame/report-detail";
 import { isPlanFinished, openMargin, scheduleView, type FoldedRun } from "@/lib/reports/gold";
 import { marketLabel } from "@/lib/market-label";
@@ -341,7 +342,7 @@ export function GoldPayoffOverlay({ plans }: { plans: GoldPlan[] }) {
   async function reopen(plan: GoldPlan) {
     try {
       await api.reopenLoan(plan.portfolioId, plan.loanId);
-      router.refresh();
+      refreshFromDetail(router);
       showSaveToast({ message: t("reopened") });
     } catch (err) {
       showSaveToast({
@@ -357,7 +358,7 @@ export function GoldPayoffOverlay({ plans }: { plans: GoldPlan[] }) {
     try {
       await api.payoffLoan(plan.portfolioId, plan.loanId, { date, ...(fees ? { fees } : {}) });
       close();
-      router.refresh();
+      refreshFromDetail(router);
       showSaveToast({
         message: t("paidOff"),
         action: { label: tToast("undo"), onAction: () => void reopen(plan) },
@@ -464,7 +465,7 @@ export function GoldUndoOverlay({ plans }: { plans: GoldPlan[] }) {
     try {
       await api.reopenLoan(plan.portfolioId, plan.loanId);
       close();
-      router.refresh();
+      refreshFromDetail(router);
       showSaveToast({ message: t("reopened") });
     } catch (err) {
       showSaveToast({
