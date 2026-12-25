@@ -22,20 +22,19 @@ const listen = async (s: Server) => {
 describe("abortOnDisconnect", () => {
   it("aborts when the client drops the connection before the response is written", async () => {
     let signal: AbortSignal | undefined;
-    const aborted = new Promise<void>((resolve) => {
-      void listen(
-        createServer((_req, res) => {
-          signal = abortOnDisconnect(res);
-          signal.addEventListener("abort", () => resolve());
-          // Never answers: the client gives up first.
-        }),
-      ).then((port) => {
-        const req = httpRequest({ port, method: "POST", path: "/mcp" });
-        req.on("error", () => {});
-        req.end("{}");
-        setTimeout(() => req.destroy(), 50);
-      });
-    });
+    let onAbort!: () => void;
+    const aborted = new Promise<void>((resolve) => (onAbort = resolve));
+    const port = await listen(
+      createServer((_req, res) => {
+        signal = abortOnDisconnect(res);
+        signal.addEventListener("abort", onAbort);
+        // Never answers: the client gives up, only once the request has arrived.
+        req.destroy();
+      }),
+    );
+    const req = httpRequest({ port, method: "POST", path: "/mcp" });
+    req.on("error", () => {});
+    req.end("{}");
     await aborted;
     expect(signal?.aborted).toBe(true);
   });
