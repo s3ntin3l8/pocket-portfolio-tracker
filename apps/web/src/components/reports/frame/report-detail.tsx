@@ -41,11 +41,16 @@ const pushedHref = new Map<string, string>();
 const currentHref = () =>
   `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
+/** The entry `close` is going back over: Back lands asynchronously, so until its `popstate`
+ *  the URL still names that entry although `pushedHref` no longer does. */
+let leavingHref: string | null = null;
+
 let healArmed = false;
 
 /** Refresh once more after Back leaves the current entry, if that entry is one `open` pushed. */
 function healOnLeave(router: { refresh: () => void }): void {
-  if (healArmed || ![...pushedHref.values()].includes(currentHref())) return;
+  const href = currentHref();
+  if (healArmed || (href !== leavingHref && ![...pushedHref.values()].includes(href))) return;
   healArmed = true;
   window.addEventListener(
     "popstate",
@@ -107,6 +112,8 @@ export function useReportDetail(param: string) {
     const pushed = pushedHref.get(param);
     pushedHref.delete(param);
     if (pushed !== undefined && pushed === currentHref()) {
+      leavingHref = pushed;
+      window.addEventListener("popstate", () => (leavingHref = null), { once: true });
       window.history.back();
       return;
     }

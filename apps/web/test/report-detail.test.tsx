@@ -244,4 +244,18 @@ describe("refreshFromDetail (#1859)", () => {
     popped();
     expect(router.refresh).toHaveBeenCalledTimes(3);
   });
+
+  it("still refreshes again when the save closes the detail before it refreshes", async () => {
+    const router = { refresh: vi.fn() };
+    render(<Page />);
+    fireEvent.click(screen.getByRole("link", { name: "Open alpha" }));
+    // Payment delete and gold payoff: close first, then refresh, before Back has landed.
+    fireEvent.click(screen.getByRole("button", { name: "Close details" }));
+    expect(window.location.search).toContain("trade=a");
+    refreshFromDetail(router);
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledTimes(2));
+    expect(window.location.search).not.toContain("trade=a");
+    popped();
+    expect(router.refresh).toHaveBeenCalledTimes(2);
+  });
 });
