@@ -90,17 +90,15 @@ test("a document without a year is filed from its details and fills its cell", a
   ).toBeVisible();
   await expect(missing).toHaveCount(0);
 
-  // Clean up so the demo data is left as it was found. Through the API: deleting in the UI is
-  // the first test's job, and the confirm dialog intermittently fails to open at this point.
-  const href = await ledger
-    .getByRole("link", { name: "e2e_noyear.pdf" })
-    .first()
-    .getAttribute("href");
-  const id = new URL(href!, page.url()).searchParams.get("doc");
-  expect(id).toBeTruthy();
-  expect((await page.request.delete(`/api/backend/documents/${id}`)).ok()).toBe(true);
-  await page.reload();
+  // Delete it from the list, which also leaves the demo data as it was found. The router got
+  // stuck here after the save: `?delete=` in the URL and no confirm (#1859).
+  await ledger.getByRole("link", { name: "Delete e2e_noyear.pdf" }).first().click();
+  const confirm = page.getByRole("dialog", { name: "Delete this document?" });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("Document deleted")).toBeVisible();
   await expect(missing).toBeVisible();
+  await expect(ledger.getByText("e2e_noyear.pdf")).toHaveCount(0);
 });
 
 test("phones: the grid shows depot codes with the names listed under it", async ({ page }) => {

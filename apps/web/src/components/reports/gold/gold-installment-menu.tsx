@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { showSaveToast } from "@/components/ui/save-toast";
 import { goldErrorMessage } from "./gold-errors";
+import { refreshFromDetail } from "@/components/reports/frame/report-detail";
 
 /**
  * Per-installment ⋯ menu: skip an unpaid installment, or restore a skipped one. A skip ends with
@@ -42,7 +43,7 @@ export function GoldInstallmentMenu({
     try {
       if (skip) await api.skipInstallment(portfolioId, loanId, n);
       else await api.unskipInstallment(portfolioId, loanId, n);
-      router.refresh();
+      refreshFromDetail(router);
       showSaveToast(
         skip
           ? {

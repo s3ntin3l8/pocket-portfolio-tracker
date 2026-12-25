@@ -41,6 +41,42 @@ const pushedHref = new Map<string, string>();
 const currentHref = () =>
   `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
+/** The entry `close` is going back over: Back lands asynchronously, so until its `popstate`
+ *  the URL still names that entry although `pushedHref` no longer does. */
+let leavingHref: string | null = null;
+
+let healArmed = false;
+
+/** Refresh once more after Back leaves the current entry, if that entry is one `open` pushed. */
+function healOnLeave(router: { refresh: () => void }): void {
+  const href = currentHref();
+  if (healArmed || (href !== leavingHref && ![...pushedHref.values()].includes(href))) return;
+  healArmed = true;
+  window.addEventListener(
+    "popstate",
+    () => {
+      healArmed = false;
+      router.refresh();
+      // A detail opened from another detail: the entry below is a pushed one too.
+      healOnLeave(router);
+    },
+    { once: true },
+  );
+}
+
+/**
+ * `router.refresh()` for a change saved from a report detail; use it instead of calling the
+ * router directly (#1859). On a pushed entry the router's tree has no `?<param>=` in its page
+ * segment, so the refresh mismatches, and Next (16.5) leaves the page's back/forward cache
+ * entry with empty data. Going back then restores that entry, the page suspends for good and
+ * no later URL change renders (the next dialog never opens). Refreshing again on the entry
+ * below replaces the data.
+ */
+export function refreshFromDetail(router: { refresh: () => void }): void {
+  router.refresh();
+  healOnLeave(router);
+}
+
 /** The current URL with `param` set to `value` (null removes it). */
 export function hrefWithParam(
   pathname: string,
@@ -76,6 +112,8 @@ export function useReportDetail(param: string) {
     const pushed = pushedHref.get(param);
     pushedHref.delete(param);
     if (pushed !== undefined && pushed === currentHref()) {
+      leavingHref = pushed;
+      window.addEventListener("popstate", () => (leavingHref = null), { once: true });
       window.history.back();
       return;
     }

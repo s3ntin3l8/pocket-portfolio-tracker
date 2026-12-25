@@ -4,7 +4,11 @@ import * as React from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Transaction, UpcomingPayment } from "@portfolio/api-client";
 import { KvRows, type KvRow } from "@/components/insights/kv-rows";
-import { ReportDetailOverlay, useReportDetail } from "@/components/reports/frame/report-detail";
+import {
+  ReportDetailOverlay,
+  useReportDetail,
+  refreshFromDetail,
+} from "@/components/reports/frame/report-detail";
 import { PAY_PARAM, type IncomeEventRow } from "@/components/income/timeline-shared";
 import { DepotName } from "@/components/transactions-table/row-parts";
 import { txAmount, txNetAmount, type TxRow } from "@/components/transactions-table";
@@ -351,7 +355,7 @@ function ReceivedActions({ tx, onDeleted }: { tx: TxRow; onDeleted: () => void }
     try {
       await api.deleteTransaction(tx.portfolioId, tx.id);
       onDeleted();
-      router.refresh();
+      refreshFromDetail(router);
       showSaveToast({ message: t("pay.deleted") });
     } catch {
       showSaveToast({ message: t("pay.deleteFailed"), tone: "failure" });
