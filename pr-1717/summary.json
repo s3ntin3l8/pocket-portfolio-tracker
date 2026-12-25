@@ -1,0 +1,475 @@
+{
+  "total": 14,
+  "changed": 6,
+  "new": 0,
+  "removed": 0,
+  "same": 8,
+  "health": {
+    "ok": true,
+    "console": 0,
+    "axe": 0,
+    "entries": []
+  },
+  "entries": [
+    {
+      "file": "activity.desktop.dark.png",
+      "scene": "activity",
+      "vp": "desktop",
+      "scheme": "dark",
+      "result": "same",
+      "pixels": 17,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "activity.desktop.light.png",
+      "scene": "activity",
+      "vp": "desktop",
+      "scheme": "light",
+      "result": "same",
+      "pixels": 20,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "activity.phone.dark.png",
+      "scene": "activity",
+      "vp": "phone",
+      "scheme": "dark",
+      "result": "changed",
+      "pixels": 171,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "region": {
+        "x": 50,
+        "y": 663,
+        "width": 177,
+        "height": 107,
+        "share": 5.8
+      },
+      "text": {
+        "lines": [
+          "- /url: /en/instruments/685973d2-1f06-4669-9f21-9340fae32b1b",
+          "+ /url: /en/instruments/b38891f4-7cff-4b6b-b14e-b5d0822a9d65"
+        ],
+        "more": 0
+      },
+      "element": {
+        "label": "span.relative in region \"Transactions\"",
+        "x": 30,
+        "y": 695,
+        "width": 278,
+        "height": 44
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "activity.phone.light.png",
+      "scene": "activity",
+      "vp": "phone",
+      "scheme": "light",
+      "result": "changed",
+      "pixels": 177,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "region": {
+        "x": 49,
+        "y": 663,
+        "width": 178,
+        "height": 107,
+        "share": 5.8
+      },
+      "text": {
+        "lines": [
+          "- /url: /en/instruments/685973d2-1f06-4669-9f21-9340fae32b1b",
+          "+ /url: /en/instruments/b38891f4-7cff-4b6b-b14e-b5d0822a9d65"
+        ],
+        "more": 0
+      },
+      "element": {
+        "label": "span.relative in region \"Transactions\"",
+        "x": 30,
+        "y": 695,
+        "width": 278,
+        "height": 44
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "add-sheet.phone.dark.png",
+      "scene": "add-sheet",
+      "vp": "phone",
+      "scheme": "dark",
+      "result": "same",
+      "pixels": 5,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "add-sheet.phone.light.png",
+      "scene": "add-sheet",
+      "vp": "phone",
+      "scheme": "light",
+      "result": "same",
+      "pixels": 6,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "holdings.desktop.dark.png",
+      "scene": "holdings",
+      "vp": "desktop",
+      "scheme": "dark",
+      "result": "changed",
+      "pixels": 1410,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "region": {
+        "x": 58,
+        "y": 30,
+        "width": 1225,
+        "height": 868,
+        "share": 82
+      },
+      "text": {
+        "lines": [
+          "- /url: /en/instruments/685973d2-1f06-4669-9f21-9340fae32b1b",
+          "+ /url: /en/instruments/b38891f4-7cff-4b6b-b14e-b5d0822a9d65",
+          "- /url: /en/instruments/13691ca2-e677-4822-94fe-266f2f4b9a75",
+          "+ /url: /en/instruments/aba2f156-3aa6-444f-9ad2-b076499846b1",
+          "- /url: /en/instruments/f374f8f2-2e39-45f4-823d-5b0fada1e2af",
+          "+ /url: /en/instruments/9c8ee9cd-4e08-445a-b076-54cacbf2612b",
+          "- /url: /en/instruments/216698b9-44e2-4908-82ae-69c1c249cd9c",
+          "+ /url: /en/instruments/b8396e74-ad8a-4517-a5af-cefe699410d2",
+          "- /url: /en/instruments/5e5e0758-1cbb-4caf-940c-9d23c6622ef7",
+          "+ /url: /en/instruments/48b6685c-c6ce-4b6f-a65d-1d04faa07d02",
+          "- /url: /en/instruments/eaff4bac-da95-4a29-8310-4ed4454a04e1",
+          "+ /url: /en/instruments/cb84f750-b58e-4ac7-9e82-ae1c74e71707"
+        ],
+        "more": 62
+      },
+      "element": {
+        "label": "div.grid in region \"Needs attention\"",
+        "x": 42,
+        "y": 484,
+        "width": 353,
+        "height": 416
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "holdings.desktop.light.png",
+      "scene": "holdings",
+      "vp": "desktop",
+      "scheme": "light",
+      "result": "changed",
+      "pixels": 1363,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "region": {
+        "x": 58,
+        "y": 31,
+        "width": 1225,
+        "height": 867,
+        "share": 82
+      },
+      "text": {
+        "lines": [
+          "- /url: /en/instruments/685973d2-1f06-4669-9f21-9340fae32b1b",
+          "+ /url: /en/instruments/b38891f4-7cff-4b6b-b14e-b5d0822a9d65",
+          "- /url: /en/instruments/13691ca2-e677-4822-94fe-266f2f4b9a75",
+          "+ /url: /en/instruments/aba2f156-3aa6-444f-9ad2-b076499846b1",
+          "- /url: /en/instruments/f374f8f2-2e39-45f4-823d-5b0fada1e2af",
+          "+ /url: /en/instruments/9c8ee9cd-4e08-445a-b076-54cacbf2612b",
+          "- /url: /en/instruments/216698b9-44e2-4908-82ae-69c1c249cd9c",
+          "+ /url: /en/instruments/b8396e74-ad8a-4517-a5af-cefe699410d2",
+          "- /url: /en/instruments/5e5e0758-1cbb-4caf-940c-9d23c6622ef7",
+          "+ /url: /en/instruments/48b6685c-c6ce-4b6f-a65d-1d04faa07d02",
+          "- /url: /en/instruments/eaff4bac-da95-4a29-8310-4ed4454a04e1",
+          "+ /url: /en/instruments/cb84f750-b58e-4ac7-9e82-ae1c74e71707"
+        ],
+        "more": 62
+      },
+      "element": {
+        "label": "div.grid in region \"Needs attention\"",
+        "x": 42,
+        "y": 484,
+        "width": 353,
+        "height": 416
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "holdings.phone.dark.png",
+      "scene": "holdings",
+      "vp": "phone",
+      "scheme": "dark",
+      "result": "same",
+      "pixels": 2,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "holdings.phone.light.png",
+      "scene": "holdings",
+      "vp": "phone",
+      "scheme": "light",
+      "result": "same",
+      "pixels": 1,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "instrument.desktop.dark.png",
+      "scene": "instrument",
+      "vp": "desktop",
+      "scheme": "dark",
+      "result": "changed",
+      "pixels": 44,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "region": {
+        "x": 214,
+        "y": 30,
+        "width": 702,
+        "height": 868,
+        "share": 47
+      },
+      "text": {
+        "lines": [
+          "- /url: /en/instruments/f374f8f2-2e39-45f4-823d-5b0fada1e2af",
+          "+ /url: /en/instruments/9c8ee9cd-4e08-445a-b076-54cacbf2612b",
+          "- /url: /en/instruments/f374f8f2-2e39-45f4-823d-5b0fada1e2af",
+          "+ /url: /en/instruments/9c8ee9cd-4e08-445a-b076-54cacbf2612b",
+          "- /url: /en/instruments/f374f8f2-2e39-45f4-823d-5b0fada1e2af",
+          "+ /url: /en/instruments/9c8ee9cd-4e08-445a-b076-54cacbf2612b",
+          "- /url: /en/instruments/f374f8f2-2e39-45f4-823d-5b0fada1e2af",
+          "+ /url: /en/instruments/9c8ee9cd-4e08-445a-b076-54cacbf2612b",
+          "- /url: /en/instruments/f374f8f2-2e39-45f4-823d-5b0fada1e2af",
+          "+ /url: /en/instruments/9c8ee9cd-4e08-445a-b076-54cacbf2612b",
+          "- /url: /en/instruments/f374f8f2-2e39-45f4-823d-5b0fada1e2af",
+          "+ /url: /en/instruments/9c8ee9cd-4e08-445a-b076-54cacbf2612b"
+        ],
+        "more": 2
+      },
+      "element": {
+        "label": "div.grid",
+        "x": 24,
+        "y": 87,
+        "width": 1392,
+        "height": 813
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "instrument.desktop.light.png",
+      "scene": "instrument",
+      "vp": "desktop",
+      "scheme": "light",
+      "result": "changed",
+      "pixels": 43,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "region": {
+        "x": 214,
+        "y": 31,
+        "width": 702,
+        "height": 867,
+        "share": 47
+      },
+      "text": {
+        "lines": [
+          "- /url: /en/instruments/f374f8f2-2e39-45f4-823d-5b0fada1e2af",
+          "+ /url: /en/instruments/9c8ee9cd-4e08-445a-b076-54cacbf2612b",
+          "- /url: /en/instruments/f374f8f2-2e39-45f4-823d-5b0fada1e2af",
+          "+ /url: /en/instruments/9c8ee9cd-4e08-445a-b076-54cacbf2612b",
+          "- /url: /en/instruments/f374f8f2-2e39-45f4-823d-5b0fada1e2af",
+          "+ /url: /en/instruments/9c8ee9cd-4e08-445a-b076-54cacbf2612b",
+          "- /url: /en/instruments/f374f8f2-2e39-45f4-823d-5b0fada1e2af",
+          "+ /url: /en/instruments/9c8ee9cd-4e08-445a-b076-54cacbf2612b",
+          "- /url: /en/instruments/f374f8f2-2e39-45f4-823d-5b0fada1e2af",
+          "+ /url: /en/instruments/9c8ee9cd-4e08-445a-b076-54cacbf2612b",
+          "- /url: /en/instruments/f374f8f2-2e39-45f4-823d-5b0fada1e2af",
+          "+ /url: /en/instruments/9c8ee9cd-4e08-445a-b076-54cacbf2612b"
+        ],
+        "more": 2
+      },
+      "element": {
+        "label": "div.grid",
+        "x": 24,
+        "y": 87,
+        "width": 1392,
+        "height": 813
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "instrument.phone.dark.png",
+      "scene": "instrument",
+      "vp": "phone",
+      "scheme": "dark",
+      "result": "same",
+      "pixels": 5,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "instrument.phone.light.png",
+      "scene": "instrument",
+      "vp": "phone",
+      "scheme": "light",
+      "result": "same",
+      "pixels": 4,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    }
+  ]
+}

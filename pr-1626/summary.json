@@ -1,0 +1,517 @@
+{
+  "total": 18,
+  "changed": 4,
+  "new": 0,
+  "removed": 0,
+  "same": 14,
+  "health": {
+    "ok": true,
+    "console": 0,
+    "axe": 0,
+    "entries": []
+  },
+  "entries": [
+    {
+      "file": "activity.desktop.dark.png",
+      "scene": "activity",
+      "vp": "desktop",
+      "scheme": "dark",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "activity.desktop.light.png",
+      "scene": "activity",
+      "vp": "desktop",
+      "scheme": "light",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "activity.phone.dark.png",
+      "scene": "activity",
+      "vp": "phone",
+      "scheme": "dark",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "activity.phone.light.png",
+      "scene": "activity",
+      "vp": "phone",
+      "scheme": "light",
+      "result": "same",
+      "pixels": 2,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "add-sheet.phone.dark.png",
+      "scene": "add-sheet",
+      "vp": "phone",
+      "scheme": "dark",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "add-sheet.phone.light.png",
+      "scene": "add-sheet",
+      "vp": "phone",
+      "scheme": "light",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "holdings.desktop.dark.png",
+      "scene": "holdings",
+      "vp": "desktop",
+      "scheme": "dark",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "holdings.desktop.light.png",
+      "scene": "holdings",
+      "vp": "desktop",
+      "scheme": "light",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "holdings.phone.dark.png",
+      "scene": "holdings",
+      "vp": "phone",
+      "scheme": "dark",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "holdings.phone.light.png",
+      "scene": "holdings",
+      "vp": "phone",
+      "scheme": "light",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "instrument.desktop.dark.png",
+      "scene": "instrument",
+      "vp": "desktop",
+      "scheme": "dark",
+      "result": "changed",
+      "pixels": 533,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "region": {
+        "x": 447,
+        "y": 134,
+        "width": 893,
+        "height": 766,
+        "share": 52.8
+      },
+      "text": {
+        "lines": [
+          "- paragraph: Last price $438.85 -$1.06 · -0.24% today",
+          "+ paragraph: Last price $437.59 -$2.32 · -0.53% today",
+          "- paragraph: \"Price history: Series summary — First: $474.82, Last: $438.85, Lowest: $352.83, Highest: $555.80.\"",
+          "- paragraph: \"Range 1Y: $352.83 – $555.80 · -7.58% price change\"",
+          "+ paragraph: \"Price history: Series summary — First: $474.82, Last: $437.59, Lowest: $352.83, Highest: $555.80.\"",
+          "+ paragraph: \"Range 1Y: $352.83 – $555.80 · -7.84% price change\"",
+          "- definition: $3.26T",
+          "+ definition: $3.25T",
+          "- definition: \"22.9\"",
+          "+ definition: \"22.84\"",
+          "- definition: \"18.11\"",
+          "+ definition: \"18.08\""
+        ],
+        "more": 18
+      },
+      "element": {
+        "label": "p.flex in region \"Price history\"",
+        "x": 443,
+        "y": 128,
+        "width": 312,
+        "height": 32
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "instrument.desktop.light.png",
+      "scene": "instrument",
+      "vp": "desktop",
+      "scheme": "light",
+      "result": "changed",
+      "pixels": 519,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "region": {
+        "x": 447,
+        "y": 134,
+        "width": 258,
+        "height": 766,
+        "share": 15.2
+      },
+      "text": {
+        "lines": [
+          "- paragraph: Last price $438.85 -$1.06 · -0.24% today",
+          "+ paragraph: Last price $437.59 -$2.32 · -0.53% today",
+          "- paragraph: \"Price history: Series summary — First: $474.82, Last: $438.85, Lowest: $352.83, Highest: $555.80.\"",
+          "- paragraph: \"Range 1Y: $352.83 – $555.80 · -7.58% price change\"",
+          "+ paragraph: \"Price history: Series summary — First: $474.82, Last: $437.59, Lowest: $352.83, Highest: $555.80.\"",
+          "+ paragraph: \"Range 1Y: $352.83 – $555.80 · -7.84% price change\"",
+          "- definition: $3.26T",
+          "+ definition: $3.25T",
+          "- definition: \"22.9\"",
+          "+ definition: \"22.84\"",
+          "- definition: \"18.11\"",
+          "+ definition: \"18.08\""
+        ],
+        "more": 18
+      },
+      "element": {
+        "label": "p.flex in region \"Price history\"",
+        "x": 443,
+        "y": 128,
+        "width": 312,
+        "height": 32
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "instrument.phone.dark.png",
+      "scene": "instrument",
+      "vp": "phone",
+      "scheme": "dark",
+      "result": "changed",
+      "pixels": 301,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "region": {
+        "x": 145,
+        "y": 564,
+        "width": 146,
+        "height": 19,
+        "share": 0.8
+      },
+      "text": {
+        "lines": [
+          "- paragraph: Last price $438.85 -$1.06 · -0.24% today",
+          "+ paragraph: Last price $437.59 -$2.32 · -0.53% today",
+          "- paragraph: \"Price history: Series summary — First: $474.82, Last: $438.85, Lowest: $352.83, Highest: $555.80.\"",
+          "- paragraph: \"Range 1Y: $352.83 – $555.80 · -7.58% price change\"",
+          "+ paragraph: \"Price history: Series summary — First: $474.82, Last: $437.59, Lowest: $352.83, Highest: $555.80.\"",
+          "+ paragraph: \"Range 1Y: $352.83 – $555.80 · -7.84% price change\"",
+          "- definition: $3.26T",
+          "+ definition: $3.25T",
+          "- definition: \"22.9\"",
+          "+ definition: \"22.84\"",
+          "- definition: \"18.11\"",
+          "+ definition: \"18.08\""
+        ],
+        "more": 4
+      },
+      "element": {
+        "label": "span.tabular in region \"Price history\"",
+        "x": 95,
+        "y": 558,
+        "width": 101,
+        "height": 32
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "instrument.phone.light.png",
+      "scene": "instrument",
+      "vp": "phone",
+      "scheme": "light",
+      "result": "changed",
+      "pixels": 272,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "region": {
+        "x": 145,
+        "y": 564,
+        "width": 147,
+        "height": 19,
+        "share": 0.8
+      },
+      "text": {
+        "lines": [
+          "- paragraph: Last price $438.66 -$1.25 · -0.28% today",
+          "+ paragraph: Last price $437.71 -$2.20 · -0.50% today",
+          "- paragraph: \"Price history: Series summary — First: $474.82, Last: $438.66, Lowest: $352.83, Highest: $555.80.\"",
+          "- paragraph: \"Range 1Y: $352.83 – $555.80 · -7.62% price change\"",
+          "+ paragraph: \"Price history: Series summary — First: $474.82, Last: $437.71, Lowest: $352.83, Highest: $555.80.\"",
+          "+ paragraph: \"Range 1Y: $352.83 – $555.80 · -7.81% price change\"",
+          "- definition: $3.26T",
+          "+ definition: $3.25T",
+          "- definition: \"22.9\"",
+          "+ definition: \"22.84\"",
+          "- definition: \"18.11\"",
+          "+ definition: \"18.08\""
+        ],
+        "more": 4
+      },
+      "element": {
+        "label": "span.tabular in region \"Price history\"",
+        "x": 95,
+        "y": 558,
+        "width": 101,
+        "height": 32
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "reports-gold.desktop.dark.png",
+      "scene": "reports-gold",
+      "vp": "desktop",
+      "scheme": "dark",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "reports-gold.desktop.light.png",
+      "scene": "reports-gold",
+      "vp": "desktop",
+      "scheme": "light",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          1440,
+          900
+        ],
+        "head": [
+          1440,
+          900
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "reports-gold.phone.dark.png",
+      "scene": "reports-gold",
+      "vp": "phone",
+      "scheme": "dark",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    },
+    {
+      "file": "reports-gold.phone.light.png",
+      "scene": "reports-gold",
+      "vp": "phone",
+      "scheme": "light",
+      "result": "same",
+      "pixels": 0,
+      "resized": false,
+      "size": {
+        "base": [
+          390,
+          844
+        ],
+        "head": [
+          390,
+          844
+        ]
+      },
+      "health": [],
+      "gate": []
+    }
+  ]
+}
