@@ -20,11 +20,10 @@ test("desktop: strip, lead box and side column; an upcoming payment opens and Ba
   const side = page.locator("[data-slot=settings-side]");
   await expect(page.getByRole("heading", { name: "Income per year" })).toBeVisible();
   const comingUp = side.getByRole("heading", { name: "Coming up" });
-  test.skip((await comingUp.count()) === 0, "demo dataset has no upcoming payments");
   await expect(comingUp).toBeVisible();
 
   const first = side.locator('a[href*="pay=c-"]').first();
-  test.skip((await first.count()) === 0, "demo dataset has nothing coming up");
+  await expect(first).toBeVisible();
   await first.click();
   await expect(page).toHaveURL(/[?&]pay=c-/);
   const dialog = page.getByRole("dialog");
@@ -47,7 +46,7 @@ test("a received payment opens from the timeline with its breakdown; × leaves a
     .locator("[role=button]")
     .filter({ visible: true })
     .filter({ hasNotText: /est\./i });
-  test.skip((await received.count()) === 0, "demo dataset has no received payments in view");
+  await expect(received.first()).toBeVisible();
   // Retried until hydration has attached the row's handler (a click before it is swallowed on a
   // slow dev server), clicking only while the payment is not open: its overlay covers the row.
   await expect(async () => {
@@ -73,7 +72,6 @@ test("below 1200px Coming up follows the lead box, before the breakdowns", async
   const lead = page.getByRole("heading", { name: "Income per year" });
   await expect(lead).toBeVisible();
   const comingUp = page.getByRole("heading", { name: "Coming up" }).filter({ visible: true });
-  test.skip((await comingUp.count()) === 0, "demo dataset has no upcoming payments");
   await expect(comingUp).toHaveCount(1);
   const contributors = page.getByRole("heading", { name: "Top contributors" });
   const y = async (l: typeof lead) => (await l.boundingBox())!.y;
@@ -90,7 +88,6 @@ test("phones: the calendar is a month list and a payment opens full screen", asy
   await expect(page.getByRole("region", { name: "Income at a glance" })).toBeVisible();
   await expect(page.locator("#income-calendar")).toBeAttached();
   const monthList = page.getByRole("list", { name: "Payment calendar" });
-  test.skip((await monthList.count()) === 0, "demo dataset has no upcoming payments");
   await expect(monthList).toBeVisible();
   // No sideways scroll on a phone.
   const overflow = await page.evaluate(

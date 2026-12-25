@@ -6,6 +6,7 @@ import { PAT_PREFIX, hashToken, hashPassword } from "../plugins/auth.js";
 import { ensureDb, getDb, closeDb } from "./client.js";
 import { seedAccounts } from "./seed-demo/accounts.js";
 import { seedBibit } from "./seed-demo/bibit.js";
+import { ensureIncomeThisYear } from "./seed-demo/current-year-income.js";
 import { SEED_EMAIL, type SeedContext } from "./seed-demo/context.js";
 import { seedDkbAndOthers } from "./seed-demo/dkb-and-others.js";
 import { seedDraftImport } from "./seed-demo/draft-import.js";
@@ -139,6 +140,7 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
   await seedPegadaian(ctx);
   await seedBibit(ctx);
   await seedDkbAndOthers(ctx);
+  ensureIncomeThisYear(ctx);
 
   // A Trade Republic CSV re-import, read back as one draft for its own Savings plan row:
   // that row is marked as CSV-sourced so the draft is a same-source duplicate. The source
