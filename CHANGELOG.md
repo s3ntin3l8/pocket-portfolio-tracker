@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.3.1](https://github.com/s3ntin3l8/pocket-portfolio-tracker/compare/v0.3.0...v0.3.1) (2026-12-25)
+
+
+### Features
+
+* **ai:** fallback provider for the vision task (storage, admin API, document parse) ([c73ad6c](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/c73ad6c0b7c50f106f62edf575142bdec2cff723))
+* **api:** book clean broker-sync transactions automatically, per connection ([dfce87b](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/dfce87bc24711880495efa8e50c5ead5bbe08bc9))
+* **api:** document kind and depot opening date for the Documents coverage grid ([d211fc4](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/d211fc4897b3f29f4028a1d7eca0e7c9ca6a73f4)), refs [#1435](https://github.com/s3ntin3l8/pocket-portfolio-tracker/issues/1435)
+* **api:** expected rest-of-year income on the year ledger's current year ([93c8336](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/93c8336e0915062cc23c1260a85e34100a567f6b))
+* **api:** interest rate per cash account for Reports › Savings ([ec88ec4](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/ec88ec468fb574d6ef72d0b319012e2ccca64288))
+* **api:** keep the last data-check result for Settings ([f13e6b9](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/f13e6b9a10ef83489840f643952c8c8441bd830f))
+* **api:** monthly contributions CSV export for Reports › Savings ([1ec87e6](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/1ec87e6bbfa730f32b8ce6959e679249970f43bf))
+* **imports:** tell exact same-record matches apart from economic duplicates ([1e89805](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/1e8980559b0e996632b3006a4a51f1b5589de287))
+* **web:** last update on the one-depot Holdings total ([748b9f7](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/748b9f7d51cfb3c340d71b080ea21ab631c9964a))
+* **web:** late jobs in the Settings Server status ([e92c303](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/e92c3031fa9cc9ad49d48a5ffd037c4e09d40c42))
+* **web:** phone Settings hint buttons and household total ([11f2945](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/11f294533b6b885c852c735c156eabad18762623))
+* **web:** tighten the Holdings hero on phones ([ae015ec](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/ae015ecd9428d3072bd96feb30bb946ce480c315))
+
+
+### Bug Fixes
+
+* **api:** apply and return a depot's merger corporate action only inside that depot ([338912f](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/338912f90b273990a486c54d6e5a88e03f696444))
+* **api:** GET /quotes prices a catalog instrument with its own asset class and currency ([354a353](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/354a353a1532527cb59f8ab27b0c188367bf4f4b)), refs [#1803](https://github.com/s3ntin3l8/pocket-portfolio-tracker/issues/1803)
+* **tax:** apply the foreign-tax credit to the KapESt before church tax and Soli ([18201a0](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/18201a0301f39bcb37ea923f61e28ecceea32dbb))
+* **web:** add-by-hand phone scene scrolls by 2px between identical renders ([bd49362](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/bd4936222071b4378e777952516727f2f565bf09))
+* **web:** Documents delete confirm sometimes does not open although the URL has ?delete= ([0f5a215](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/0f5a2157e23c81cc15d17a22b321381094b2f183))
+
+
+### Performance Improvements
+
+* **api:** resolve the transaction lists' fee filter without a per-request id list ([04ede01](https://github.com/s3ntin3l8/pocket-portfolio-tracker/commit/04ede01d0f3c7ce0ac34ccb0ade5cff1793a579c)), refs [#1427](https://github.com/s3ntin3l8/pocket-portfolio-tracker/issues/1427)
+
 ## [0.3.0](https://github.com/s3ntin3l8/pocket-portfolio-tracker/compare/v0.2.11...v0.3.0) (2026-12-22)
 
 
