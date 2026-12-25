@@ -13,6 +13,8 @@ data/
 # Web e2e harness (apps/web/playwright.config.ts): throwaway DB/storage + Playwright output
 .pglite-e2e/
 .storage-e2e/
+.pglite-e2e-auth/
+.storage-e2e-auth/
 apps/web/test-results/
 apps/web/playwright-report/
 

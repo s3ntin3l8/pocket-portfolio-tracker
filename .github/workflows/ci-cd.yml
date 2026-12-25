@@ -149,7 +149,13 @@ jobs:
         # the traces that are the only diagnostic. A job-level timeout instead
         # cancels the job and runs no further steps at all.
         timeout-minutes: 20
-        run: npm run e2e --workspace @portfolio/web -- --shard=${{ matrix.shard }}/2
+        # The auth specs (their own stack: local sign-in, no dev token) run once, on
+        # shard 1, after the suite and within the same step timeout.
+        run: |
+          npm run e2e --workspace @portfolio/web -- --shard=${{ matrix.shard }}/2
+          if [ "${{ matrix.shard }}" = 1 ]; then
+            npm run e2e:auth --workspace @portfolio/web
+          fi
       # `next dev` (which the suite boots) rewrites tracked files when its managed
       # blocks change, e.g. the one in apps/web/AGENTS.md after a Next upgrade. The
       # visual check files no base render from a changed tree, so catch it here, in
