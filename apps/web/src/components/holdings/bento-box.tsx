@@ -15,6 +15,8 @@ export function BentoBox({
   "data-testid": testId,
   wrapTitle = false,
   tone = "main",
+  titleVisibleFrom,
+  lead,
 }: {
   title: string;
   /** Right of the heading: a count or a control. */
@@ -27,8 +29,24 @@ export function BentoBox({
   wrapTitle?: boolean;
   /** `side`: the quiet secondary box of a settings side column (no fill, a hairline outline). */
   tone?: "main" | "side";
+  /**
+   * `tab`: on phones the heading is for screen readers only (it still names the region) and
+   * `lead` takes its place beside `aside`; from 760px the heading shows, `lead` under it.
+   */
+  titleVisibleFrom?: "tab";
+  /** What the box is about (a depot's name). Rendered only with `titleVisibleFrom`. */
+  lead?: React.ReactNode;
 }) {
   const headingId = useId();
+  const heading = (
+    <BoxHeading
+      id={headingId}
+      wrap={wrapTitle}
+      className={titleVisibleFrom === "tab" ? "max-tab:sr-only" : undefined}
+    >
+      {title}
+    </BoxHeading>
+  );
   return (
     <section
       id={id}
@@ -40,12 +58,26 @@ export function BentoBox({
         className,
       )}
     >
-      <div className="flex min-w-0 items-baseline justify-between gap-3">
-        <BoxHeading id={headingId} wrap={wrapTitle}>
-          {title}
-        </BoxHeading>
-        {aside}
-      </div>
+      {titleVisibleFrom === "tab" ? (
+        <div
+          className={cn(
+            "min-w-0 tab:grid tab:grid-cols-[minmax(0,1fr)_auto] tab:items-baseline tab:gap-x-3",
+            // With only the hidden heading the row must not leave a gap of its own on phones.
+            lead || aside
+              ? "max-tab:flex max-tab:items-start max-tab:justify-between max-tab:gap-3"
+              : "max-tab:contents",
+          )}
+        >
+          {heading}
+          {lead && <div className="min-w-0 tab:col-span-2 tab:row-start-2 tab:mt-2">{lead}</div>}
+          {aside}
+        </div>
+      ) : (
+        <div className="flex min-w-0 items-baseline justify-between gap-3">
+          {heading}
+          {aside}
+        </div>
+      )}
       {children}
     </section>
   );
@@ -55,10 +87,12 @@ export function BentoBox({
 export function BoxHeading({
   id,
   wrap = false,
+  className,
   children,
 }: {
   id?: string;
   wrap?: boolean;
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -67,6 +101,7 @@ export function BoxHeading({
       className={cn(
         "text-body-sm font-semibold uppercase tracking-label text-muted-foreground",
         wrap ? "min-w-0" : "truncate",
+        className,
       )}
     >
       {children}

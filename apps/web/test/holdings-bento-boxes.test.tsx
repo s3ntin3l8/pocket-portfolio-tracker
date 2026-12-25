@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import idMessages from "../messages/id.json";
@@ -29,9 +29,6 @@ vi.mock("@/components/scope-link", () => ({
     <a href={href}>{children}</a>
   ),
 }));
-vi.mock("@/components/gain-explainer", () => ({
-  GainExplainer: () => <button type="button">How is this gain calculated?</button>,
-}));
 
 import { HouseholdTotalBox } from "../src/components/holdings/household-total-box";
 import { PeopleBox } from "../src/components/holdings/people-box";
@@ -54,7 +51,16 @@ const SUMMARY = {
   totalUnrealizedPnL: "3918.20",
   totalDayChange: "-250",
   holdings: [],
-  gain: { displayCurrency: "EUR" },
+  gain: {
+    displayCurrency: "EUR",
+    boundary: "outside",
+    value: "29872.54",
+    costOfOpen: "20000",
+    netContributed: "21000",
+    unrealized: "3918.20",
+    realized: "120",
+    income: "75.5",
+  },
 } as unknown as NetWorth;
 
 describe("HouseholdTotalBox", () => {
@@ -106,6 +112,30 @@ describe("HouseholdTotalBox", () => {
     expect(screen.queryByTestId("share-bar")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
   });
+
+  it("opens the explainer from one button beside the basis label, an icon on phones", () => {
+    wrap(<HouseholdTotalBox summary={SUMMARY} title="Household total" countries={[]} />);
+    const button = screen.getByRole("button", { name: "How is this gain calculated?" });
+    expect(button).toHaveAttribute("aria-label", "How is this gain calculated?");
+    expect(button).toHaveClass("max-tab:size-hit");
+    expect(screen.getByText("How is this gain calculated?")).toHaveClass("max-tab:hidden");
+    expect(button.previousElementSibling).toHaveTextContent(/^vs cost of holdings$/);
+    fireEvent.click(button);
+    expect(
+      screen.getByRole("dialog", { name: "How the gain figures are calculated" }),
+    ).toBeInTheDocument();
+  });
+
+  it.each(["Depot total", "Person total", "Household total"])(
+    "hides the heading on phones but still names the region %s",
+    (title) => {
+      wrap(<HouseholdTotalBox summary={SUMMARY} title={title} countries={[]} />);
+      const box = screen.getByRole("region", { name: title });
+      expect(within(box).getByRole("heading", { level: 2, name: title })).toHaveClass(
+        "max-tab:sr-only",
+      );
+    },
+  );
 });
 
 const PEOPLE: PersonSummary[] = [
@@ -202,6 +232,11 @@ describe("RankedDepotsBox", () => {
 });
 
 describe("RankedDepotsBox notes", () => {
+  it("still says when a depot has no country", () => {
+    wrap(<RankedDepotsBox currency="EUR" depots={[{ ...DEPOTS[0]!, country: null }]} />);
+    expect(screen.getByText(/Alex · No country/)).toBeInTheDocument();
+  });
+
   it("calls a depot holding only cash 'Cash only', not '0 positions'", () => {
     wrap(
       <RankedDepotsBox

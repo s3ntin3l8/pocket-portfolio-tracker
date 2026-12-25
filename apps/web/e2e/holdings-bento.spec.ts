@@ -147,6 +147,44 @@ for (const locale of LOCALES) {
   });
 }
 
+const DEMO_DEPOT = "p:063ebfed-e376-4a54-9e3f-8d12019f2b95";
+const TOTAL_SCOPES = [
+  { scope: DEMO_DEPOT, title: { en: "Depot total", id: "Total depot" } },
+  {
+    scope: "h:a71f933a-eda9-4af8-ad0a-58d46060b3a3",
+    title: { en: "Person total", id: "Total orang" },
+  },
+  { scope: "all", title: { en: "Household total", id: "Total rumah tangga" } },
+];
+
+for (const locale of LOCALES) {
+  test(`the Total box fits a 360px phone in every scope (${locale})`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 844 });
+    for (const { scope, title } of TOTAL_SCOPES) {
+      await page.goto(`/${locale}/holdings?scope=${scope}`);
+      const box = page.getByRole("region", { name: title[locale], exact: true });
+      await expect(box).toBeVisible();
+      await expect.poll(() => bentoProblems(page), { message: title[locale] }).toEqual([]);
+      // The facts' labels are not covered by the figure checks: none may be cut off either.
+      const cut = await box
+        .locator("dt")
+        .evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).length);
+      expect(cut, title[locale]).toBe(0);
+      const info = (await box.locator("button[aria-haspopup=dialog]").boundingBox())!;
+      expect([info.width, info.height], title[locale]).toEqual([44, 44]);
+    }
+  });
+}
+
+test("on a phone one depot's map starts high on the first screen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/en/holdings?scope=${DEMO_DEPOT}`);
+  const map = page.getByRole("region", { name: "Holdings map", exact: true });
+  await expect(map).toBeVisible();
+  // The map's top edge was at y = 474 before the Total box was tightened (#1535).
+  await expect.poll(async () => (await map.boundingBox())!.y).toBeLessThanOrEqual(474 - 150);
+});
+
 const SORT_BY = { en: "Sort positions by", id: "Urutkan posisi menurut" };
 
 for (const locale of LOCALES) {

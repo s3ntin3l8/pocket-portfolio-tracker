@@ -68,7 +68,6 @@ vi.mock("@/components/holdings/positions-list", () => ({ PositionsList: () => nu
 vi.mock("@/components/holdings/holdings-map-slot", () => ({ HoldingsMapSlot: () => null }));
 vi.mock("@/components/holdings/ranked-positions", () => ({ RankedPositionsBox: () => null }));
 vi.mock("@/components/holdings/ranked-depots-box", () => ({
-  DepotOwnerLine: () => null,
   RankedDepotsBox: () => null,
 }));
 vi.mock("@/components/holdings/needs-attention", () => ({
@@ -164,6 +163,13 @@ describe("Holdings page: the one-depot Total box's Last update", () => {
     const box = await totalBox();
     expect(within(box).queryByText("Last update")).toBeNull();
     expect(within(box).getByText("Positions")).toBeInTheDocument();
+  });
+
+  it("leaves a missing country out of the phones' owner line only", async () => {
+    state.netWorth = summary({ lastUpdatedAt: null });
+    const box = await totalBox();
+    expect(within(box).getByText("No owner")).toHaveClass("tab:hidden");
+    expect(within(box).getByText("No owner · No country")).toHaveClass("max-tab:hidden");
   });
 
   it("speaks Indonesian", async () => {

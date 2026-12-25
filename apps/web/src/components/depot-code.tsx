@@ -131,15 +131,19 @@ export function DepotCodeLegend({
 /**
  * "Owner · Country" for a depot, printed beside its code wherever a depot is listed (DESIGN.md
  * "The Blocks Only Rule": the code never carries its meaning alone). Missing values read "No
- * owner" / "No country" rather than leaving the line short.
+ * owner" / "No country" rather than leaving the line short; with `omitMissingCountry` (the
+ * Holdings hero on phones) a missing country is left out instead.
  */
 export function DepotOwnerLine({
   depot,
+  omitMissingCountry = false,
 }: {
   depot: { accountHolder: string | null; country: string | null };
+  omitMissingCountry?: boolean;
 }) {
   const tDepot = useTranslations("DepotCode");
   const locale = useLocale();
+  if (omitMissingCountry && !depot.country) return <>{depot.accountHolder ?? tDepot("noOwner")}</>;
   return (
     <>
       {depot.accountHolder ?? tDepot("noOwner")} ·{" "}

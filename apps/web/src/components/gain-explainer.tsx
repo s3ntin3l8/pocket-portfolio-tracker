@@ -14,7 +14,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { formatNetWorth } from "@/lib/utils";
+import { cn, formatNetWorth } from "@/lib/utils";
 
 const FIELDS = [
   { key: "value", label: "fieldValue", def: "fieldValueDef" },
@@ -31,18 +31,38 @@ const FIELDS = [
  * `Dialog` is a small blocking-info card, not a task flow, so it stays a centered card
  * instead of taking the screen on mobile. Lists every {@link GainSummary} field with this
  * scope's amount and a one-line definition.
+ *
+ * `variant="icon-on-phone"` (the Holdings Total box) draws the trigger below 760px as a bare info
+ * icon beside the basis label (`GainFigure`'s `basisAction`): a 44px target whose negative margins
+ * leave it the height of the label line. From 760px it is the same text button as `text`.
  */
-export function GainExplainer({ gain }: { gain: GainSummary }) {
+export function GainExplainer({
+  gain,
+  variant = "text",
+}: {
+  gain: GainSummary;
+  variant?: "text" | "icon-on-phone";
+}) {
   const t = useTranslations("Gain");
+  const iconOnPhone = variant === "icon-on-phone";
   return (
     <Dialog>
       <DialogTrigger asChild>
         <button
           type="button"
-          className="flex min-h-6 w-fit items-center gap-1 text-micro font-semibold text-text-2 underline-offset-2 hover:text-foreground hover:underline"
+          aria-label={iconOnPhone ? t("explainerTrigger") : undefined}
+          className={cn(
+            "flex min-h-6 w-fit items-center gap-1 text-micro font-semibold text-text-2 underline-offset-2 hover:text-foreground hover:underline",
+            iconOnPhone &&
+              "max-tab:relative max-tab:-mb-[14px] max-tab:-ml-[11px] max-tab:-mt-[13px] max-tab:size-hit max-tab:shrink-0 max-tab:justify-center max-tab:rounded-pill tab:mt-2",
+          )}
         >
           <Info className="size-3.5" aria-hidden />
-          {t("explainerTrigger")}
+          {iconOnPhone ? (
+            <span className="max-tab:hidden">{t("explainerTrigger")}</span>
+          ) : (
+            t("explainerTrigger")
+          )}
         </button>
       </DialogTrigger>
       {/* The title row (with the close button) and the assistant button stay put; only the
