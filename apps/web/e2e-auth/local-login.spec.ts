@@ -18,7 +18,16 @@ test("first-run setup, local sign-in, a session-backed page and sign-out", async
     await page.getByLabel("Confirm password").fill(password);
     await page.getByRole("button", { name: "Create account" }).click();
     // A new user is sent to onboarding. Skipping it is a write through /api/backend.
-    await page.getByRole("button", { name: "Skip setup" }).click();
+    // The app swallows a failed write, so check its response here.
+    const [onboarding] = await Promise.all([
+      page.waitForResponse(
+        (r) => new URL(r.url()).pathname === "/api/backend/me/onboarding/complete",
+      ),
+      page.getByRole("button", { name: "Skip setup" }).click(),
+    ]);
+    expect(onboarding.status()).toBe(200);
+    // The heading, not the URL alone: the URL can read /holdings before a redirect lands.
+    await expect(page.getByRole("heading", { name: "No portfolio yet" })).toBeVisible();
     await page.waitForURL("**/en/holdings");
   });
 

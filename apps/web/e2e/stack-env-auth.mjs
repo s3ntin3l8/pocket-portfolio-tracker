@@ -26,7 +26,8 @@ export const stackEnv = {
   AUTH_LOCAL_SECRET: "e2e-only-local-auth-secret-not-a-secret", // pragma: allowlist secret
   API_URL: `http://localhost:${apiPort}`,
   AUTH_URL: webUrl,
-  AUTH_SECRET: "e2e-only-not-a-secret-e2e-only-not-a-secret", // pragma: allowlist secret
+  // Its own value: cookies are shared across ports, so the other stack's must not be accepted.
+  AUTH_SECRET: "e2e-only-auth-stack-cookie-secret-not-a-secret", // pragma: allowlist secret
   RATE_LIMIT_MAX: "100000",
   CHAT_PROVIDER: "",
 };
