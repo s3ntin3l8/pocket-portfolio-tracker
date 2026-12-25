@@ -13,9 +13,9 @@ import { PositionsList } from "@/components/holdings/positions-list";
 import { HoldingsMapSlot } from "@/components/holdings/holdings-map-slot";
 import { HouseholdTotalBox } from "@/components/holdings/household-total-box";
 import { PeopleBox } from "@/components/holdings/people-box";
-import { DepotOwnerLine, RankedDepotsBox } from "@/components/holdings/ranked-depots-box";
+import { RankedDepotsBox } from "@/components/holdings/ranked-depots-box";
 import { RankedPositionsBox } from "@/components/holdings/ranked-positions";
-import { DepotCode } from "@/components/depot-code";
+import { DepotCode, DepotOwnerLine } from "@/components/depot-code";
 import { ScopeLink } from "@/components/scope-link";
 import { ShareListBox, type ShareListRow } from "@/components/holdings/share-list-box";
 import { BentoBox } from "@/components/holdings/bento-box";
@@ -364,12 +364,14 @@ export default async function HoldingsPage({
               <span className="truncate">{depot.name}</span>
             </>
           ),
+          subjectLine: <DepotOwnerLine depot={depot} omitMissingCountry />,
           subline: <DepotOwnerLine depot={depot} />,
           // One depot's Holdings links to its own settings (Accounts' depot page).
           action: depot.portfolioId ? (
             <ScopeLink
               href={`/accounts/depot/${depot.portfolioId}`}
-              className="-my-2 inline-flex min-h-hit shrink-0 items-center whitespace-nowrap rounded-pill px-3 text-body-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              // Phones: 44px tall in the height of the name's 22px line, flush with the box edge.
+              className="-my-2 max-tab:-my-[11px] max-tab:-mr-3 inline-flex min-h-hit shrink-0 items-center whitespace-nowrap rounded-pill px-3 text-body-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {ta("depotSettings")}
             </ScopeLink>

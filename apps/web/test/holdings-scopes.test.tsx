@@ -190,7 +190,9 @@ describe("HouseholdTotalBox scope variants", () => {
         summary={SUMMARY}
         title="Depot total"
         subject={<span>Broker One</span>}
+        subjectLine="Holder"
         subline="Holder · Germany"
+        action={<a href="#settings">Depot settings</a>}
         facts={[
           { label: "Positions", value: "3" },
           { label: "Cash", value: "€20.00" },
@@ -204,7 +206,45 @@ describe("HouseholdTotalBox scope variants", () => {
     expect(box).toHaveTextContent("vs cost of holdings");
     const facts = within(box).getAllByRole("definition");
     expect(facts.map((d) => d.textContent)).toEqual(["3", "€20.00"]);
+    expect(facts[0]!.closest("dl")).toHaveClass("max-tab:grid-cols-[repeat(2,auto)]");
     expect(box).not.toHaveTextContent("people");
+    // Phones: the name and "Depot settings" share the heading's row, the owner line under the name.
+    const row = within(box).getByRole("heading", { name: "Depot total" }).parentElement!;
+    expect(row).toContainElement(screen.getByText("Broker One"));
+    expect(row).toContainElement(screen.getByRole("link", { name: "Depot settings" }));
+    expect(within(row).getByText("Holder")).toHaveClass("tab:hidden");
+    expect(screen.getByText("Holder · Germany")).toHaveClass("max-tab:hidden");
+  });
+
+  it("one depot: three facts are one row of three labelled figures on phones", () => {
+    wrap(
+      <HouseholdTotalBox
+        summary={SUMMARY}
+        title="Depot total"
+        facts={[
+          { label: "Positions", value: "3" },
+          { label: "Cash", value: "€20.00" },
+          { label: "Last update", value: "Mar 14, 2026" },
+        ]}
+        countries={[]}
+      />,
+    );
+    const terms = screen.getAllByRole("term");
+    expect(terms.map((d) => d.textContent)).toEqual(["Positions", "Cash", "Last update"]);
+    expect(terms[0]!.closest("dl")).toHaveClass("max-tab:grid-cols-[repeat(3,auto)]");
+  });
+
+  it("one person: the counts stay under the figures on phones", () => {
+    wrap(
+      <HouseholdTotalBox
+        summary={SUMMARY}
+        title="Person total"
+        subject={<span>Alex</span>}
+        subline="2 depots · 5 positions"
+        countries={[]}
+      />,
+    );
+    expect(screen.getByText("2 depots · 5 positions")).not.toHaveClass("max-tab:hidden");
   });
 });
 

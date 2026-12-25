@@ -19,6 +19,10 @@ import {
  * through `GainFigure` with its explainer, today's move, how many people, depots and positions
  * it covers, and the split by the depots' country. The hero steps down to the display size when
  * the box is narrower than 20rem, so a long currency (IDR) never clips at 1200px.
+ *
+ * Phones get a tighter box so the map starts higher (DESIGN.md "The Holdings Total box"): the
+ * heading is for screen readers only and the subject takes its row, the gain and today's move are
+ * one block with the explainer as an info icon, and the facts are one row of labelled figures.
  */
 export function HouseholdTotalBox({
   summary,
@@ -26,6 +30,7 @@ export function HouseholdTotalBox({
   countries,
   counts,
   subject,
+  subjectLine,
   subline,
   facts,
   action,
@@ -38,9 +43,14 @@ export function HouseholdTotalBox({
   counts?: { people: number; depots: number; positions: number };
   /** What the total is of, under the heading: the depot (code and name) or the person. */
   subject?: React.ReactNode;
+  /** Phones only: a muted line right under the subject ("Owner · Country"); replaces `subline`. */
+  subjectLine?: React.ReactNode;
   /** A muted line under the figures in place of `counts` ("Owner · Country", "2 depots · …"). */
   subline?: React.ReactNode;
-  /** Label and value rows at the foot of the box (one depot: positions, cash, last sync). */
+  /**
+   * Label and value at the foot of the box (one depot: positions, cash, last update): a row each,
+   * or on phones two or three columns in one row, the label above its value.
+   */
   facts?: readonly { label: string; value: string }[];
   /** Right of the heading, e.g. one depot's "Depot settings". */
   action?: React.ReactNode;
@@ -60,11 +70,25 @@ export function HouseholdTotalBox({
   const dayTone = toneOf(day);
 
   return (
-    <BentoBox title={title} aside={action} className={className}>
-      {subject && (
-        <div className="-mt-1 flex min-w-0 items-center gap-2 font-medium">{subject}</div>
-      )}
-      <div className="@container flex flex-col gap-2">
+    <BentoBox
+      title={title}
+      titleVisibleFrom="tab"
+      lead={
+        subject && (
+          <>
+            <div className="flex min-w-0 items-center gap-2 font-medium">{subject}</div>
+            {subjectLine && (
+              <p className="truncate text-body-sm text-muted-foreground tab:hidden">
+                {subjectLine}
+              </p>
+            )}
+          </>
+        )
+      }
+      aside={action}
+      className={cn("max-tab:gap-2", className)}
+    >
+      <div className="@container flex flex-col tab:gap-2">
         <p className="tabular whitespace-nowrap text-display font-light @xs:text-hero">
           {formatNetWorth(summary.netWorth, currency, locale)}
         </p>
@@ -75,8 +99,10 @@ export function HouseholdTotalBox({
           basis="cost"
           amountClassName="whitespace-nowrap"
           pctClassName="whitespace-nowrap"
+          basisAction={
+            summary.gain && <GainExplainer gain={summary.gain} variant="icon-on-phone" />
+          }
         />
-        {summary.gain && <GainExplainer gain={summary.gain} />}
         <p className="tabular flex flex-wrap items-baseline gap-x-2 text-body-sm">
           <span className={cn("whitespace-nowrap font-semibold", toneClass(dayTone))}>
             {formatSignedMoney(day, currency, locale)}
@@ -97,17 +123,30 @@ export function HouseholdTotalBox({
             })}
           </p>
         )}
-        {subline && <p className="text-body-sm text-muted-foreground">{subline}</p>}
+        {subline && (
+          <p className={cn("text-body-sm text-muted-foreground", subjectLine && "max-tab:hidden")}>
+            {subline}
+          </p>
+        )}
       </div>
       {facts && facts.length > 0 && (
-        <dl className="mt-auto grid gap-0.5 pt-1 text-body-sm">
+        // Phones: columns as wide as their content (equal thirds would clip a long label or a
+        // rupiah amount at 360px).
+        <dl
+          className={cn(
+            "mt-auto grid text-body-sm max-tab:justify-between max-tab:gap-x-2 tab:gap-0.5 tab:pt-1",
+            facts.length > 2
+              ? "max-tab:grid-cols-[repeat(3,auto)]"
+              : "max-tab:grid-cols-[repeat(2,auto)]",
+          )}
+        >
           {facts.map((f) => (
             <div
               key={f.label}
-              className="grid min-h-7 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3"
+              className="tab:grid tab:min-h-7 tab:grid-cols-[minmax(0,1fr)_auto] tab:items-baseline tab:gap-3"
             >
-              <dt className="truncate text-muted-foreground">{f.label}</dt>
-              <dd className="tabular whitespace-nowrap text-right font-medium">{f.value}</dd>
+              <dt className="truncate text-muted-foreground max-tab:text-micro">{f.label}</dt>
+              <dd className="tabular whitespace-nowrap font-medium tab:text-right">{f.value}</dd>
             </div>
           ))}
         </dl>

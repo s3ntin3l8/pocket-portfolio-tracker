@@ -17,6 +17,7 @@ export type GainBasis = "cost" | "contributed";
  * so it renders identically from server and client components.
  *
  * - `stacked` — amount and percent on one line, the basis label underneath (rails, cards).
+ *   `basisAction` (the explainer) follows the label: beside it on phones, under it from 760px.
  * - `inline` — percent followed by the basis label on a single line (tight spots: sidebar).
  */
 export function GainFigure({
@@ -25,6 +26,7 @@ export function GainFigure({
   tone,
   basis,
   layout = "stacked",
+  basisAction,
   amountClassName,
   pctClassName,
   className,
@@ -34,6 +36,7 @@ export function GainFigure({
   tone: Tone;
   basis: GainBasis;
   layout?: "stacked" | "inline";
+  basisAction?: React.ReactNode;
   amountClassName?: string;
   pctClassName?: string;
   className?: string;
@@ -65,7 +68,14 @@ export function GainFigure({
           <p className={cn("tabular text-body-sm font-medium", colour, pctClassName)}>{pct}</p>
         )}
       </div>
-      <BasisLabel>{label}</BasisLabel>
+      {basisAction ? (
+        <div className="max-tab:flex max-tab:items-start">
+          <BasisLabel>{label}</BasisLabel>
+          {basisAction}
+        </div>
+      ) : (
+        <BasisLabel>{label}</BasisLabel>
+      )}
     </div>
   );
 }

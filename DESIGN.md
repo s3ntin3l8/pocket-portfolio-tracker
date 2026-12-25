@@ -423,6 +423,14 @@ columns from 760px, one column on phones.
 - **Holdings, tablet:** two columns; the map spans both.
 - **Holdings, phone:** one column in this order: total, alert, map, needs attention, positions,
   people, currencies, asset types.
+- **The Holdings Total box on phones** is kept short so the map starts on the first screen. The
+  box heading ("Depot total") is for screen readers only; the depot's code and name take its row
+  with "Depot settings" at the right, and "Owner · Country" sits right under the name (a missing
+  country is left out). The value, the gain with its basis and today's change are one block
+  without gaps, the explainer an info icon (44px target) beside the basis label. Positions, cash
+  and last update are one row of figures, each label above its value. A person's or the
+  household's box has the same block with its counts line under it, then the country split. From
+  760px the heading shows and every part has its own row.
 
 The right panel ranks one level below the current scope: household shows depots, one person
 shows that person's depots with their positions (nested only up to three depots; with more, the
