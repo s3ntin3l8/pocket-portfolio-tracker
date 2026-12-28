@@ -63,7 +63,6 @@
     "@types/web-push": "^3.6.4",
     "@vitest/coverage-v8": "^5.1.2",
     "aws-sdk-client-mock": "^4.1.0",
-    "aws-sdk-client-mock-vitest": "^8.0.0",
     "form-auto-content": "^3.2.1",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",

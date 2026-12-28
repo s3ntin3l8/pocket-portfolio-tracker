@@ -23,7 +23,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@portfolio/core": "*",
-    "yahoo-finance2": "^4.0.6"
+    "@portfolio/core": "*"
   }
 }
