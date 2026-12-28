@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import {
   accountHolders,
   holderTaxSettingsYear,
@@ -15,6 +15,8 @@ import {
   effectiveCapitalGainsTaxRate,
   harvestSuggestions,
   taxSettingsFor,
+  taxYearDetail,
+  type TradeLog,
 } from "@portfolio/core";
 import { Decimal } from "decimal.js";
 import {
@@ -40,11 +42,15 @@ function makeIdFxRateMap(fxRates: Record<string, string>): Map<string, number> {
 }
 
 import {
+  instrumentMeta,
   loadValuation,
   PORTFOLIO_VALUATION_CONCURRENCY,
   resolveCostBasisMode,
+  resolveTaxRegime,
   type PortfolioParams,
 } from "./shared.js";
+import { incomeYearRows } from "./income.js";
+import { networthTradeLog, portfolioTradeLog } from "./trades.js";
 import {
   DE_TAX_AMOUNT_CURRENCY,
   carryForwardAppliesToDepot,
@@ -438,6 +444,47 @@ export function registerTaxRoutes(app: FastifyInstance) {
   );
 
   /**
+   * GET /portfolios/:portfolioId/tax/detail
+   * The sales and investment income behind one depot's tax year (docs/tax.md "Year detail").
+   * No Freistellungsauftrag is needed: nothing here reads an allowance.
+   */
+  app.get<{ Params: PortfolioParams; Querystring: { year?: string } }>(
+    "/portfolios/:portfolioId/tax/detail",
+    { preHandler: [app.authenticate, app.requirePortfolio] },
+    async (request) => {
+      const id = request.userId;
+      const portfolio = request.portfolio;
+      const year = request.query.year
+        ? parseInt(request.query.year, 10)
+        : new Date().getUTCFullYear();
+      const regime = await resolveTaxRegime(app, id);
+      const log = await portfolioTradeLog(app, {
+        portfolio,
+        method: "fifo",
+        costBasisMode: await resolveCostBasisMode(app, id),
+        regime,
+      });
+      const detail = await yearDetail(app, { log, portfolioIds: [portfolio.id], year, regime });
+      request.timingName = "GET /portfolios/:id/tax/detail";
+      request.timingMeta = { portfolioId: portfolio.id, year, regime };
+      return { ...detail, fxMissingCurrencies: currentFxMissing() };
+    },
+  );
+
+  /**
+   * GET /networth/tax/detail
+   * The same per holder entry, in the user's display currency. With `holderId`, that holder's
+   * depots. Without it: under DE one entry per holder with a Freistellungsauftrag (the holders
+   * of `/networth/tax`), under ID one entry over all depots (`holderId: null`), which is what
+   * the Indonesian Tax page shows.
+   */
+  app.get<{ Querystring: { year?: string; holderId?: string } }>(
+    "/networth/tax/detail",
+    { preHandler: app.authenticate },
+    (request, reply) => networthTaxDetail(app, request, reply),
+  );
+
+  /**
    * GET /networth/tax
    * Aggregated tax summary across all of the user's portfolios (or filtered by holderId).
    * - DE: returns one entry per holder that has at least one depot with a `taxAllowanceAnnual`
@@ -471,6 +518,129 @@ export function registerTaxRoutes(app: FastifyInstance) {
     { preHandler: app.authenticate },
     (request, reply) => networthTax(app, request, reply, true),
   );
+}
+
+/** The `taxYearDetail` figures of one trade log plus the income of the depots it covers. */
+async function yearDetail(
+  app: FastifyInstance,
+  ctx: {
+    log: TradeLog;
+    /** Owned by the caller: the income query filters on these alone. */
+    portfolioIds: string[];
+    year: number;
+    regime: "DE" | "ID";
+  },
+) {
+  const { log, portfolioIds, year, regime } = ctx;
+  // Both trade-log loaders attach each trade's instrument (`attachInstruments`); `TradeLog`
+  // does not type it.
+  const trades = log.trades as (TradeLog["trades"][number] & {
+    instrument: InstrumentMeta | null;
+  })[];
+  // Depot by depot, newest first within each; `taxYearDetail` keeps the taxed types.
+  const rows = (
+    await mapPool(portfolioIds, PORTFOLIO_VALUATION_CONCURRENCY, (pid) =>
+      incomeYearRows(app, pid, year),
+    )
+  ).flat();
+  const meta = await instrumentMeta(
+    app,
+    rows.map((r) => r.instrumentId),
+  );
+  // Teilfreistellung is a German rule: under ID every rate is 0.
+  const tfRates =
+    regime === "DE"
+      ? buildTfRates(
+          trades,
+          new Map(trades.flatMap((t) => (t.instrument ? [[t.instrumentId, t.instrument]] : []))),
+        )
+      : {};
+  return {
+    currency: log.displayCurrency,
+    ...taxYearDetail({
+      trades,
+      incomeTransactions: rows.map((r) => ({
+        ...r,
+        instrument: r.instrumentId ? (meta.get(r.instrumentId) ?? null) : null,
+      })),
+      year,
+      tfRates,
+    }),
+  };
+}
+
+/** GET /networth/tax/detail (see the route's comment). */
+async function networthTaxDetail(
+  app: FastifyInstance,
+  request: NetworthTaxRequest,
+  reply: FastifyReply,
+) {
+  const id = request.userId;
+  const { holderId } = request.query;
+  const year = request.query.year ? parseInt(request.query.year, 10) : new Date().getUTCFullYear();
+
+  if (holderId != null) {
+    const [holder] = await app.db
+      .select({ id: accountHolders.id })
+      .from(accountHolders)
+      .where(and(eq(accountHolders.id, holderId), eq(accountHolders.userId, id)))
+      .limit(1);
+    if (!holder) return reply.status(404).send({ error: "holder_not_found" });
+  }
+
+  const regime = await resolveTaxRegime(app, id);
+  const costBasisMode = await resolveCostBasisMode(app, id);
+  const owned = await app.db
+    .select({
+      id: portfolios.id,
+      cashCounted: portfolios.cashCounted,
+      accountHolderId: portfolios.accountHolderId,
+      taxAllowanceAnnual: portfolios.taxAllowanceAnnual,
+    })
+    .from(portfolios)
+    .where(eq(portfolios.userId, id))
+    .orderBy(asc(portfolios.sortOrder), asc(portfolios.createdAt), asc(portfolios.id));
+
+  let entries: { holderId: string | null; pfs: typeof owned }[];
+  if (holderId != null) {
+    entries = [{ holderId, pfs: owned.filter((p) => p.accountHolderId === holderId) }];
+  } else if (regime === "ID") {
+    entries = [{ holderId: null, pfs: owned }];
+  } else {
+    const holders = await app.db
+      .select({ id: accountHolders.id })
+      .from(accountHolders)
+      .where(eq(accountHolders.userId, id));
+    entries = holders
+      .map((h) => ({ holderId: h.id, pfs: owned.filter((p) => p.accountHolderId === h.id) }))
+      .filter((e) => e.pfs.some((p) => !toDecimalSafe(p.taxAllowanceAnnual).isZero()));
+  }
+
+  const details = await mapPool(
+    entries.filter((e) => e.pfs.length > 0),
+    2,
+    async (entry) => {
+      const log = await networthTradeLog(app, {
+        userId: id,
+        holderId: entry.holderId ?? undefined,
+        pfs: entry.pfs,
+        method: "fifo",
+        costBasisMode,
+        regime,
+      });
+      const portfolioIds = entry.pfs.map((p) => p.id);
+      return {
+        holderId: entry.holderId,
+        ...(await yearDetail(app, { log, portfolioIds, year, regime })),
+      };
+    },
+  );
+  // Request-wide, like `/networth/tax`'s: the list belongs to the page, not to one holder.
+  const fxMissingCurrencies = currentFxMissing();
+
+  request.timingName = "GET /networth/tax/detail";
+  request.timingMeta = { holderCount: details.length, year };
+  return details.map((d) => ({ ...d, fxMissingCurrencies }));
 }
 
 /** A holder on the year summary: its id and tax settings, never its name (personal data the

@@ -15,6 +15,7 @@ import { deTaxSlice } from "./de-tax-slice.js";
 import { deTaxAllowanceYear } from "./de-tax-allowance-year.js";
 import { deTaxDepots } from "./de-tax-depots.js";
 import { deTaxChurchCredit, deTaxSummary, deTaxSummaryRates } from "./de-tax-summary.js";
+import { taxYearDetailLedger } from "./tax-year-detail.js";
 import { merger } from "./merger.js";
 import { mixedBoundary } from "./mixed-boundary.js";
 import { history } from "./history.js";
@@ -47,6 +48,7 @@ export const allLedgers: Ledger[] = [
   deTaxSummary,
   deTaxSummaryRates,
   deTaxChurchCredit,
+  taxYearDetailLedger,
   merger,
   mixedBoundary,
   history,

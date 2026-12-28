@@ -1,4 +1,3 @@
-import { Decimal } from "decimal.js";
 import { collectFxMissing } from "@/lib/fx-missing";
 import type {
   TaxSummaryHolder,
@@ -6,11 +5,7 @@ import type {
   TaxYearSummaryEntry,
   YearLedger,
 } from "@portfolio/api-client";
-import {
-  TAXED_INCOME_TYPES,
-  mergeIndonesianFinalTax,
-  type IdCashIncomeSource,
-} from "@portfolio/core";
+import { mergeIndonesianFinalTax } from "@portfolio/core";
 import {
   getServerApi,
   listPortfoliosCached,
@@ -18,10 +13,6 @@ import {
   getSelectedPortfolioId,
   resolveHolderScope,
   ID_ALL_PORTFOLIOS_ID,
-  type TaxDisposalRow,
-  type TaxDisposalLot,
-  type TaxDividendRow,
-  type TaxCurrencyTotal,
   type TaxYearDetail,
   type IndonesianFinalTaxLike,
   type TaxSummaryHolderWithCarryForward,
@@ -206,7 +197,8 @@ export type TaxYearDetails = {
 };
 
 /**
- * Sales and investment income per holder for one tax year. A holder whose load failed is in
+ * Sales and investment income per holder for one tax year, as the API derives it
+ * (`/tax/detail`, docs/tax.md "Year detail"). A holder whose load failed is in
  * `failed` (and not in `details`), so the page never reads a failed load as "no sales". Not
  * signed in, or a holder without depots, is not a failure.
  */
@@ -269,11 +261,10 @@ export async function loadTaxYearDetail(
       }
 
       try {
-        const [tradeLog, incomeLists, idTaxByPortfolio, idTaxByHolder] = await Promise.all([
+        const [rows, idTaxByPortfolio, idTaxByHolder] = await Promise.all([
           selected
-            ? api.getTrades(selected.id, "fifo")
-            : api.getNetWorthTrades("fifo", undefined, apiHolderId),
-          Promise.all(pfs.map((p) => api.listIncomeByYear(p.id, targetYear))),
+            ? api.getPortfolioTaxDetail(selected.id, targetYear)
+            : api.getNetworthTaxDetail(targetYear, apiHolderId).then((entries) => entries[0]),
           regime === "ID" && selected
             ? api.getPortfolioTax(selected.id, targetYear)
             : Promise.resolve<PortfolioTaxSummary | null>(null),
@@ -285,6 +276,8 @@ export async function loadTaxYearDetail(
             ? api.getNetworthTax(targetYear, apiHolderId)
             : Promise.resolve<TaxSummaryHolder[] | null>(null),
         ]);
+        // No entry: the holder lost its last depot since the holder list was loaded.
+        if (!rows) return;
         const apiIdTax: IndonesianFinalTaxLike | undefined = selected
           ? idTaxByPortfolio?.indonesianFinalTax
           : (() => {
@@ -299,176 +292,17 @@ export async function loadTaxYearDetail(
               return mergeIndonesianFinalTax(parts);
             })();
 
-        const disposalGroups = new Map<
-          string,
-          {
-            symbol: string;
-            when: string;
-            instrumentId: string;
-            proceeds: Decimal;
-            gain: Decimal;
-            quantity: Decimal;
-            cost: Decimal;
-            tfRate: Decimal;
-            lots: TaxDisposalLot[];
-          }
-        >();
-        for (const t of tradeLog.trades) {
-          for (const l of t.legs) {
-            if (l.taxYear !== targetYear) continue;
-            const key = `${t.instrumentId}:${l.sellDate}`;
-            const qty = new Decimal(l.quantity);
-            const cost = new Decimal(l.cost);
-            const proceeds = new Decimal(l.proceeds);
-            const group = disposalGroups.get(key) ?? {
-              symbol: t.instrument?.symbol ?? t.instrumentId.slice(0, 8),
-              when: l.sellDate,
-              instrumentId: t.instrumentId,
-              proceeds: new Decimal(0),
-              gain: new Decimal(0),
-              quantity: new Decimal(0),
-              cost: new Decimal(0),
-              tfRate: new Decimal(entry.tfRatesByInstrument?.[t.instrumentId] ?? "0"),
-              lots: [],
-            };
-            group.proceeds = group.proceeds.add(proceeds);
-            group.gain = group.gain.add(new Decimal(l.gain));
-            group.quantity = group.quantity.add(qty);
-            group.cost = group.cost.add(cost);
-            group.lots.push({
-              acqDate: l.acqDate,
-              quantity: l.quantity,
-              buyPrice: qty.gt(0) ? cost.div(qty).toString() : "0",
-              sellPrice: qty.gt(0) ? proceeds.div(qty).toString() : "0",
-              proceeds: l.proceeds,
-              gain: l.gain,
-              holdingDays: l.holdingDays,
-              longTerm: l.longTerm,
-            });
-            disposalGroups.set(key, group);
-          }
-        }
-        const legs: TaxDisposalRow[] = [...disposalGroups.values()].map((g) => ({
-          symbol: g.symbol,
-          when: g.when,
-          instrumentId: g.instrumentId,
-          proceeds: g.proceeds.toFixed(2),
-          gain: g.gain.toFixed(2),
-          tfRate: g.tfRate.toString(),
-          gainAdjusted: g.gain.mul(new Decimal(1).sub(g.tfRate)).toFixed(2),
-          quantity: g.quantity.toString(),
-          cost: g.cost.toFixed(2),
-          avgBuyPrice: g.quantity.gt(0) ? g.cost.div(g.quantity).toString() : "0",
-          sellPrice: g.quantity.gt(0) ? g.proceeds.div(g.quantity).toString() : "0",
-          lots: g.lots.sort((a, b) => a.acqDate.localeCompare(b.acqDate)),
-        }));
-        const totalProceeds = legs.reduce((s, l) => s.add(l.proceeds), new Decimal(0));
-        const totalGain = legs.reduce((s, l) => s.add(l.gain), new Decimal(0));
-
-        const incomeTxns = incomeLists.flat().filter(
-          // Core's TAXED_INCOME_TYPES: the income types both tax views report, and the type of
-          // `IdCashIncomeSource` (each has a `Tax.cashSource.<type>` label; tax-cards-id.test.tsx
-          // checks the catalog).
-          (t): t is typeof t & { type: IdCashIncomeSource["type"] } =>
-            (TAXED_INCOME_TYPES as readonly string[]).includes(t.type) &&
-            t.status !== "archived" &&
-            t.status !== "draft" &&
-            new Date(t.executedAt).getUTCFullYear() === targetYear,
-        );
-        const byInstrument = new Map<
-          string,
-          {
-            symbol: string;
-            cashType?: TaxDividendRow["cashType"];
-            portfolioId?: string;
-            currency: string;
-            net: Decimal;
-            tax: Decimal;
-          }
-        >();
-        // The per-currency totals keep their old grouping (cash merged across depots): each group
-        // rounded to the cent, then summed per currency, exactly as before the per-depot split, so
-        // splitting cash rows can't move a total by a cent.
-        const totalGroups = new Map<string, { currency: string; net: Decimal; tax: Decimal }>();
-        for (const t of incomeTxns) {
-          const qty = new Decimal(t.quantity);
-          const net = (qty.gt(0) ? qty.mul(t.price) : new Decimal(t.price)).sub(t.fees ?? "0");
-          // Cash income (no instrument) is grouped per paying depot as well: two depots' interest
-          // in one currency is two rows. Instrument rows stay merged across depots.
-          const cash = !t.instrumentId;
-          const key = `${cash ? `${t.portfolioId}:` : ""}${t.instrumentId ?? t.description ?? t.type}:${t.currency}`;
-          const symbol =
-            t.instrument?.symbol ?? t.description ?? t.instrumentId?.slice(0, 8) ?? t.type;
-          const bucket = byInstrument.get(key) ?? {
-            symbol,
-            ...(!t.instrumentId && !t.description ? { cashType: t.type } : {}),
-            ...(cash && t.portfolioId ? { portfolioId: t.portfolioId } : {}),
-            currency: t.currency,
-            net: new Decimal(0),
-            tax: new Decimal(0),
-          };
-          bucket.net = bucket.net.add(net);
-          const tax = new Decimal(t.tax ?? "0");
-          bucket.tax = bucket.tax.add(tax);
-          byInstrument.set(key, bucket);
-          const groupKey = `${t.instrumentId ?? t.description ?? t.type}:${t.currency}`;
-          const group = totalGroups.get(groupKey) ?? {
-            currency: t.currency,
-            net: new Decimal(0),
-            tax: new Decimal(0),
-          };
-          group.net = group.net.add(net);
-          group.tax = group.tax.add(tax);
-          totalGroups.set(groupKey, group);
-        }
-        const totalsByCurrencyMap = new Map<
-          string,
-          { gross: Decimal; tax: Decimal; net: Decimal }
-        >();
-        for (const g of totalGroups.values()) {
-          const total = totalsByCurrencyMap.get(g.currency) ?? {
-            gross: new Decimal(0),
-            tax: new Decimal(0),
-            net: new Decimal(0),
-          };
-          total.gross = total.gross.add(g.net.add(g.tax).toFixed(2));
-          total.tax = total.tax.add(g.tax.toFixed(2));
-          total.net = total.net.add(g.net.toFixed(2));
-          totalsByCurrencyMap.set(g.currency, total);
-        }
-        const dividendRows: TaxDividendRow[] = [...byInstrument.values()].map((b) => ({
-          symbol: b.symbol,
-          ...(b.cashType ? { cashType: b.cashType } : {}),
-          ...(b.portfolioId ? { portfolioId: b.portfolioId } : {}),
-          currency: b.currency,
-          gross: b.net.add(b.tax).toFixed(2),
-          tax: b.tax.toFixed(2),
-          net: b.net.toFixed(2),
-        }));
-        const dividendTotalsByCurrency: TaxCurrencyTotal[] = [...totalsByCurrencyMap.entries()]
-          .sort(([a], [b]) => a.localeCompare(b))
-          .map(([currency, t]) => ({
-            currency,
-            gross: t.gross.toFixed(2),
-            tax: t.tax.toFixed(2),
-            net: t.net.toFixed(2),
-          }));
-
         details.set(holderId, {
-          currency: tradeLog.displayCurrency,
+          currency: rows.currency,
           // Every payload this detail is built from — under ID the final-tax figures come
           // from these calls, not from the (synthetic) holder entry, so the page's FX
           // banner reads the misses here.
-          fxMissingCurrencies: collectFxMissing(
-            tradeLog,
-            idTaxByPortfolio,
-            ...(idTaxByHolder ?? []),
-          ),
-          disposals: legs,
-          totalProceeds: totalProceeds.toFixed(2),
-          totalGain: totalGain.toFixed(2),
-          dividendRows,
-          dividendTotalsByCurrency,
+          fxMissingCurrencies: collectFxMissing(rows, idTaxByPortfolio, ...(idTaxByHolder ?? [])),
+          disposals: rows.disposals,
+          totalProceeds: rows.totalProceeds,
+          totalGain: rows.totalGain,
+          dividendRows: rows.dividendRows,
+          dividendTotalsByCurrency: rows.dividendTotalsByCurrency,
           indonesianFinalTax: apiIdTax,
         });
       } catch (err) {

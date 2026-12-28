@@ -379,6 +379,8 @@ instrument held in more than one depot name their depot.
 - `GET /networth/tax` — aggregated across all of a holder's portfolios (or filtered by
   `holderId`), merging trade logs with `mergeTradeLogs()` before computing usage.
 - `GET /networth/tax/summary` — the same holders, with the year summary below.
+- `GET /networth/tax/detail` and `GET /portfolios/:portfolioId/tax/detail` — the sales and
+  investment income behind the year ("Year detail" below).
 - `/tax` page in the web app renders both, including the FSA over-allocation warning.
 
 ### Year summary (`GET /networth/tax/summary`)
@@ -445,6 +447,49 @@ history (#1410). `stueckzinsen` paid on a bond purchase
 The `de-tax-summary` golden ledgers pin every figure, and the integrity rules
 `TAX_SUMMARY_POTS`, `TAX_SUMMARY_FOREIGN_CREDIT` and `TAX_SUMMARY_SPLIT` (`docs/integrity.md`)
 check it against `/networth/tax`.
+
+### Year detail (`GET /networth/tax/detail`, `GET /portfolios/:portfolioId/tax/detail`)
+
+The rows of the Tax page's sales and investment-income tables, derived by `taxYearDetail`
+(`packages/core/src/tax/year-detail.ts`). Query: `year` (default: the current UTC year) and, on
+the networth route, `holderId` (a holder that is not the caller's is a 404). Both are reads, so a
+read-scoped token may call them. No Freistellungsauftrag is needed.
+
+The portfolio route answers one object in the portfolio's base currency. The networth route
+answers an array in the user's display currency, each entry with its `holderId`:
+
+- with `holderId`: that holder's depots (empty when the holder has none);
+- without it, DE regime: one entry per holder with a Freistellungsauftrag, as `/networth/tax`;
+- without it, ID regime: one entry over all depots, `holderId: null`.
+
+Sales come from the FIFO trade log (`/trades?method=fifo`): the legs whose `taxYear` is `year`,
+one row per instrument and sell date. Income is every `dividend`, `coupon` and `interest` row
+executed in that UTC year, except `archived` and `draft` rows; its net is core's cash rule
+(`incomeFlow`: quantity × price, or the price as a lump sum, minus fees).
+
+| Field                      | Meaning                                                                            |
+| -------------------------- | ---------------------------------------------------------------------------------- |
+| `currency`                 | Currency of the sale figures. Income figures carry their own.                      |
+| `disposals[].symbol`       | Instrument symbol, else the first 8 characters of its id.                          |
+| `.when`, `.instrumentId`   | Sell date and instrument: the row's key.                                           |
+| `.quantity`                | Units sold.                                                                        |
+| `.proceeds`, `.cost`       | Summed over the lots, to the cent; proceeds are net of fees.                       |
+| `.gain`                    | Summed lot gain, to the cent.                                                      |
+| `.tfRate`, `.gainAdjusted` | The instrument's Teilfreistellung rate (0 under ID) and `gain × (1 − rate)`.       |
+| `.avgBuyPrice`             | `cost / quantity`, unrounded.                                                      |
+| `.sellPrice`               | `proceeds / quantity`, unrounded.                                                  |
+| `.lots[]`                  | One per consumed lot, oldest first: `acqDate`, `quantity`, `buyPrice`,             |
+|                            | `sellPrice`, `proceeds`, `gain`, `holdingDays`, `longTerm`.                        |
+| `totalProceeds`            | Sum of the rows' rounded proceeds.                                                 |
+| `totalGain`                | Sum of the rows' rounded gains (before Teilfreistellung).                          |
+| `dividendRows[]`           | Per instrument and currency, merged across depots; cash income also per depot.     |
+| `.symbol`                  | Instrument symbol, else the description, else the id prefix, else the type.        |
+| `.cashType`                | Only on cash income with no instrument and no description: its type, to label it.  |
+| `.portfolioId`             | Only on cash income: the paying depot.                                             |
+| `.gross`, `.tax`, `.net`   | `net + tax`, the withheld tax and the net cash, in the row's `currency`.           |
+| `dividendTotalsByCurrency` | Per currency, not converted. Each group (cash merged across depots) is rounded to  |
+|                            | the cent before the sum, so a total may differ from the sum of the rows by a cent. |
+| `fxMissingCurrencies`      | Currencies with no FX rate in this request; their trades are left out.             |
 
 ## Indonesian final-tax regime (`packages/core/src/tax-id.ts`)
 

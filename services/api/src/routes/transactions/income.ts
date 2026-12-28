@@ -21,6 +21,23 @@ import {
 import { buildIncomeStats } from "./income-helpers.js";
 import { rowFeeKind } from "../../services/tx-core.js";
 
+/** One depot's income rows of a UTC year, newest first: `/income-year` and `/tax/detail`. */
+export async function incomeYearRows(app: FastifyInstance, portfolioId: string, year: number) {
+  const { start, end } = yearRange(year);
+  return app.db
+    .select()
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.portfolioId, portfolioId),
+        inArray(transactions.type, INCOME_TYPES),
+        gte(transactions.executedAt, start),
+        lt(transactions.executedAt, end),
+      ),
+    )
+    .orderBy(desc(transactions.executedAt));
+}
+
 export function registerIncomeRoutes(app: FastifyInstance) {
   app.get<{ Querystring: { holderId?: string; eventsYear?: string } }>(
     "/networth/income",
@@ -159,19 +176,7 @@ export function registerIncomeRoutes(app: FastifyInstance) {
     { preHandler: [app.authenticate, app.requirePortfolio] },
     async (request) => {
       const year = parseInt(request.query.year ?? String(new Date().getUTCFullYear()), 10);
-      const { start, end } = yearRange(year);
-      const rows = await app.db
-        .select()
-        .from(transactions)
-        .where(
-          and(
-            eq(transactions.portfolioId, request.params.portfolioId),
-            inArray(transactions.type, INCOME_TYPES),
-            gte(transactions.executedAt, start),
-            lt(transactions.executedAt, end),
-          ),
-        )
-        .orderBy(desc(transactions.executedAt));
+      const rows = await incomeYearRows(app, request.params.portfolioId, year);
 
       // The api-client's Transaction shape: the tax page labels each income row by
       // `instrument.symbol`, and without it fell back to a truncated instrument id.

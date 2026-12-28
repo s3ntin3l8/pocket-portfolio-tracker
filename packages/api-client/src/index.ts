@@ -27,6 +27,8 @@ import {
   netWorthResponseSchema,
   holdingsIndexResponseSchema,
   taxYearSummaryResponseSchema,
+  taxYearDetailResponseSchema,
+  networthTaxDetailResponseSchema,
   feesResponseSchema,
   yearLedgerResponseSchema,
   adminJobRunsResponseSchema,
@@ -150,6 +152,8 @@ import type {
   PortfolioTaxSummary,
   TaxSummaryHolder,
   TaxYearSummaryEntry,
+  PortfolioTaxYearDetail,
+  NetworthTaxYearDetail,
 } from "./types-tax.js";
 import type { TradeMethod, TradeLog } from "./types-trades.js";
 import type {
@@ -1113,6 +1117,28 @@ export function createApiClient(config: ApiClientConfig) {
         "GET",
         `/networth/tax/summary${qs ? `?${qs}` : ""}`,
       ).then((d) => validated(taxYearSummaryResponseSchema, "/networth/tax/summary", d));
+    },
+
+    /**
+     * One tax year's sales (grouped per instrument and day, with their lots) and investment
+     * income of one portfolio (docs/tax.md "Year detail").
+     */
+    getPortfolioTaxDetail: (portfolioId: string, year?: number) =>
+      request<PortfolioTaxYearDetail>(
+        "GET",
+        `/portfolios/${portfolioId}/tax/detail${year !== undefined ? `?year=${year}` : ""}`,
+      ).then((d) => validated(taxYearDetailResponseSchema, "/portfolios/:id/tax/detail", d)),
+
+    /** The same per holder entry across the user's portfolios, or for one holder. */
+    getNetworthTaxDetail: (year?: number, holderId?: string) => {
+      const params = new URLSearchParams();
+      if (year !== undefined) params.set("year", String(year));
+      if (holderId !== undefined) params.set("holderId", holderId);
+      const qs = params.toString();
+      return request<NetworthTaxYearDetail[]>(
+        "GET",
+        `/networth/tax/detail${qs ? `?${qs}` : ""}`,
+      ).then((d) => validated(networthTaxDetailResponseSchema, "/networth/tax/detail", d));
     },
 
     // `force` re-imports a file the server would otherwise dedup against an earlier import

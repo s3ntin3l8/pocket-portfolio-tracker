@@ -591,3 +591,65 @@ export interface HolderTaxSettingsYear {
   capitalGainsTaxRate: string | null;
   churchTax: boolean | null;
 }
+
+// --- Year detail (docs/tax.md "Year detail") ------------------------------
+
+export interface TaxYearDetailLot {
+  acqDate: string;
+  quantity: string;
+  buyPrice: string;
+  sellPrice: string;
+  proceeds: string;
+  gain: string;
+  holdingDays: number;
+  longTerm: boolean;
+}
+
+export interface TaxYearDetailDisposal {
+  symbol: string;
+  when: string;
+  instrumentId: string;
+  proceeds: string;
+  gain: string;
+  tfRate: string;
+  gainAdjusted: string;
+  quantity: string;
+  cost: string;
+  avgBuyPrice: string;
+  sellPrice: string;
+  lots: TaxYearDetailLot[];
+}
+
+export interface TaxYearDetailDividend {
+  symbol: string;
+  cashType?: "dividend" | "coupon" | "interest";
+  portfolioId?: string;
+  currency: string;
+  gross: string;
+  tax: string;
+  net: string;
+}
+
+export interface TaxYearDetailTotal {
+  currency: string;
+  gross: string;
+  tax: string;
+  net: string;
+}
+
+/** `GET /portfolios/:id/tax/detail`. */
+export interface PortfolioTaxYearDetail {
+  currency: string;
+  disposals: TaxYearDetailDisposal[];
+  totalProceeds: string;
+  totalGain: string;
+  dividendRows: TaxYearDetailDividend[];
+  dividendTotalsByCurrency: TaxYearDetailTotal[];
+  fxMissingCurrencies: string[];
+}
+
+/** One entry of `GET /networth/tax/detail`. */
+export interface NetworthTaxYearDetail extends PortfolioTaxYearDetail {
+  /** Null on the Indonesian regime's all-portfolios entry. */
+  holderId: string | null;
+}

@@ -72,6 +72,8 @@ export interface LedgerTx {
    */
   sources?: { type: "csv" | "pdf"; taxComponents: Record<string, string> }[];
   currency: string;
+  /** Unset = the column default ("normal"). */
+  status?: (typeof transactions.$inferInsert)["status"];
   at: string;
 }
 
@@ -370,6 +372,7 @@ export async function loadLedger(
           loanId: t.loan ? need(loanIds, t.loan, "transaction loan") : null,
           installmentN: t.installmentN ?? null,
           savingsPlanId: t.savingsPlanId ?? null,
+          ...(t.status ? { status: t.status } : {}),
           currency: t.currency,
           executedAt: new Date(t.at),
         })),

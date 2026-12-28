@@ -238,6 +238,18 @@ export {
   incomeSourceCountry,
 } from "./tax.js";
 export {
+  taxYearDetail,
+  type TaxDetailTrade,
+  type TaxDetailIncomeTransaction,
+  type TaxedIncomeType,
+  type TaxYearDetailInput,
+  type TaxYearDetailFigures,
+  type TaxYearDisposalRow,
+  type TaxYearDisposalLot,
+  type TaxYearDividendRow,
+  type TaxYearCurrencyTotal,
+} from "./tax/year-detail.js";
+export {
   indonesianFinalTax,
   mergeIndonesianFinalTax,
   classifyIdIncome,

@@ -23,7 +23,7 @@ export interface DisposalSummary {
   lots: readonly TaxDisposalLot[];
 }
 
-/** A sale's key within one holder: the same `instrument:date` key `loadTaxYearDetail` groups on. */
+/** A sale's key within one holder: the same `instrument:date` key core's `taxYearDetail` groups on. */
 export const disposalKey = (r: { instrumentId?: string | null; symbol: string; when: string }) =>
   `${r.instrumentId ?? r.symbol}:${r.when}`;
 

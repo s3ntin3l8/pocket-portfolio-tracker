@@ -12,6 +12,8 @@ import type {
   PaginatedTransactionsResponse,
   PaginatedNetworthTransactionsResponse,
   TaxYearSummaryResponse,
+  TaxYearDetailResponse,
+  NetworthTaxDetailResponse,
   FeesResponse,
   YearLedgerResponse,
   AdminJobRunsResponse as AdminJobRunsSchemaResponse,
@@ -21,7 +23,9 @@ import type {
   FeesReport,
   HoldingsIndex,
   NetWorth,
+  NetworthTaxYearDetail,
   PortfolioSummary,
+  PortfolioTaxYearDetail,
   TaxYearSummaryEntry,
   Transaction,
   YearLedger,
@@ -41,6 +45,11 @@ export type _NetworthRows = Assignable<
   Omit<Transaction, "hasDocument" | "hasFullTaxDetail">
 >;
 export type _TaxYearSummary = Assignable<TaxYearSummaryResponse[number], TaxYearSummaryEntry>;
+export type _TaxYearDetail = Assignable<TaxYearDetailResponse, PortfolioTaxYearDetail>;
+export type _NetworthTaxDetail = Assignable<
+  NetworthTaxDetailResponse[number],
+  NetworthTaxYearDetail
+>;
 export type _Fees = Assignable<FeesResponse, FeesReport>;
 export type _YearLedger = Assignable<YearLedgerResponse, YearLedger>;
 export type _AdminJobRuns = Assignable<AdminJobRunsSchemaResponse, AdminJobRunsResponse>;
