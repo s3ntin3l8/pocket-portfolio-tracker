@@ -92,8 +92,13 @@ the stored cookies (`tr_export.py` exits 2) or when Trade Republic rejects them 
 an export (HTTP 401, an authentication error on a subscription, or a refused websocket
 connect; `is_auth_failure`). A 403 is deliberately not one: it is also how a WAF block shows
 up, and that must not flip a healthy login to `expired`. Either way the connection flips to `expired` with a sanitized
-`lastError`, and the hourly sync skips it. A failure that is not an auth failure leaves it in
-`error`.
+`lastError`, and the hourly sync skips it: only a new login brings it back.
+
+A failure that is not an auth failure (a timeout, an outage, a network error) leaves it in
+`error`, meaning "the last sync failed". With a stored session, the hourly sync and
+`POST /tr/connection/sync` retry it, and a successful run returns it to `connected` by itself.
+An auth failure on a retry flips it to `expired`. An `error` row without a session (a first
+pairing that never worked) is not retried. **Renew** stays available either way.
 
 The Holdings page shows a banner for an `expired` or `error` connection with a **Renew** button.
 `POST /tr/connection/renew` starts a fresh push login from the stored (encrypted) phone and PIN,

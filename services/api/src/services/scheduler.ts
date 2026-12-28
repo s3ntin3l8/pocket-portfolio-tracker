@@ -51,12 +51,9 @@ export {
 
 import { PgBoss } from "pg-boss";
 import { PG_BOSS_POOL_OPTIONS, createPoolWatchdog } from "./scheduler/pool.js";
-import { and, eq, lt, or } from "drizzle-orm";
-// The re-export at the top of this file does not bring the name into scope — import it
-// separately for the cron claim's lease.
-import { SYNC_CLAIM_LEASE_MS } from "./scheduler/config.js";
+import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { backfillJobs, ibkrConnections, trConnections } from "@portfolio/db";
+import { backfillJobs } from "@portfolio/db";
 import { getDb } from "../db/client.js";
 import { scheduleTracked } from "./scheduler/schedule-change.js";
 import { getMarketData, flushUsage } from "./market-data.js";
@@ -88,6 +85,7 @@ import {
 import { gcStagedReceipts } from "../storage/receipts.js";
 import { purgeExpiredConversations } from "./assistant-history.js";
 import { resetStaleSyncFlags, reapAbandonedPairings } from "./scheduler/cleanup.js";
+import { runTrSyncSweep, runIbkrSyncSweep } from "./scheduler/broker-sync.js";
 import {
   setActiveBoss,
   usesPglite,
@@ -244,100 +242,33 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
 
   // Hourly Trade Republic sync + on-demand per-connection trigger.
   // When job data carries `connectionId`, only that connection is synced (the manual-sync
-  // path triggered via POST /tr/connection/sync); otherwise all connected accounts are
-  // synced (the cron path). `syncing` is cleared after each connection whether it
+  // path triggered via POST /tr/connection/sync); otherwise all connected or errored accounts
+  // are synced (the cron path). `syncing` is cleared after each connection whether it
   // succeeded or failed, so the frontend poller always sees a terminal state.
+  // The worker body and its connection selection live in scheduler/broker-sync.ts.
   await boss.createQueue(TR_SYNC_QUEUE);
   await boss.work(TR_SYNC_QUEUE, async (jobs) => {
     const connectionId =
       Array.isArray(jobs) && jobs.length > 0
         ? (jobs[0]?.data as Record<string, unknown> | null)?.connectionId
         : undefined;
-    const targetId = typeof connectionId === "string" ? connectionId : undefined;
-    try {
-      // The hourly sweep also turns an abandoned renew back into `expired` (see the helper).
-      if (!targetId) await reapAbandonedPairings(getDb());
-      const conns = await getDb()
-        .select()
-        .from(trConnections)
-        .where(
-          targetId
-            ? and(eq(trConnections.id, targetId), eq(trConnections.status, "connected"))
-            : // Cron sweep: skip connections with a manual sync already in flight so the
-              // hourly job can't race the collector read-modify-write against a user-
-              // triggered sync. The targeted (manual) path is exempt — the route already
-              // set `syncing` true for the very job we're now running.
-              and(eq(trConnections.status, "connected"), eq(trConnections.syncing, false)),
-        );
-      for (const conn of conns) {
-        // Claim the connection atomically, exactly like the manual route does. The cron
-        // sweep used to only *read* `syncing = false`, so two sweeps (or a sweep and a
-        // manual sync) could sync the same connection at once — the collector's
-        // read-modify-write then raced itself and left an orphan anchor import behind.
-        if (!targetId) {
-          const [claimed] = await getDb()
-            .update(trConnections)
-            .set({ syncing: true, updatedAt: new Date() })
-            .where(
-              and(
-                eq(trConnections.id, conn.id),
-                or(
-                  eq(trConnections.syncing, false),
-                  lt(trConnections.updatedAt, new Date(Date.now() - SYNC_CLAIM_LEASE_MS)),
-                ),
-              ),
-            )
-            .returning({ id: trConnections.id });
-          if (!claimed) continue; // another worker got there first
-        }
-        try {
-          const result = await syncTrConnection(
-            getDb(),
-            app.encryption,
-            app.pytr,
-            conn,
-            app.log,
-            app.storage,
-            { onExpired: () => notifyTrLoginExpired(pushDeps(app), conn.userId) },
-          );
-          if (result.status === "connected") {
-            app.log.info({ connectionId: conn.id, result }, "tr sync complete");
-          } else {
-            app.log.warn({ connectionId: conn.id, result }, "tr sync non-connected");
-          }
-        } finally {
-          if (!targetId) {
-            // Release the claim so the frontend poller sees a terminal state — but only if
-            // we still hold it. The lease can expire mid-run and another worker can claim
-            // the connection; clearing `syncing` then would release *their* claim.
-            await getDb()
-              .update(trConnections)
-              .set({ syncing: false, updatedAt: new Date() })
-              .where(and(eq(trConnections.id, conn.id), eq(trConnections.syncing, true)));
-          }
-        }
-      }
-    } catch (err) {
-      // On unexpected failure, clear the syncing flag for the targeted connection so the
-      // frontend doesn't spin forever. All-connections errors log but don't flip syncing.
-      if (targetId) {
-        try {
-          await getDb()
-            .update(trConnections)
-            .set({ syncing: false, updatedAt: new Date() })
-            .where(eq(trConnections.id, targetId));
-        } catch {
-          // best-effort
-        }
-      }
-      app.log.error({ err }, "tr sync failed");
-    }
+    await runTrSyncSweep(
+      {
+        db: getDb(),
+        log: app.log,
+        sync: (conn) =>
+          syncTrConnection(getDb(), app.encryption, app.pytr, conn, app.log, app.storage, {
+            onExpired: () => notifyTrLoginExpired(pushDeps(app), conn.userId),
+          }),
+      },
+      typeof connectionId === "string" ? connectionId : undefined,
+    );
   });
   await scheduleTracked(boss, TR_SYNC_QUEUE, TR_SYNC_CRON);
 
   // Daily IBKR Flex sync — EOD data so daily is sufficient; no hourly hammering.
   // `connectionId` in job data = sync that one connection only (manual trigger);
-  // absent = sync all connected accounts (cron path).
+  // absent = sync all connected or errored accounts (cron path).
   const ibkrSyncCron = app.config.IBKR_SYNC_CRON;
   await boss.createQueue(IBKR_SYNC_QUEUE);
   await boss.work(IBKR_SYNC_QUEUE, async (jobs) => {
@@ -345,43 +276,14 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
       Array.isArray(jobs) && jobs.length > 0
         ? (jobs[0]?.data as Record<string, unknown> | null)?.connectionId
         : undefined;
-    const targetId = typeof connectionId === "string" ? connectionId : undefined;
-    try {
-      const conns = await getDb()
-        .select()
-        .from(ibkrConnections)
-        .where(
-          targetId
-            ? and(eq(ibkrConnections.id, targetId), eq(ibkrConnections.status, "connected"))
-            : eq(ibkrConnections.status, "connected"),
-        );
-      for (const conn of conns) {
-        const result = await syncIbkrConnection(
-          getDb(),
-          app.encryption,
-          app.ibkrFlex,
-          conn,
-          app.log,
-        );
-        if (result.status === "connected") {
-          app.log.info({ connectionId: conn.id, result }, "ibkr sync complete");
-        } else {
-          app.log.warn({ connectionId: conn.id, result }, "ibkr sync non-connected");
-        }
-      }
-    } catch (err) {
-      if (targetId) {
-        try {
-          await getDb()
-            .update(ibkrConnections)
-            .set({ syncing: false, updatedAt: new Date() })
-            .where(eq(ibkrConnections.id, targetId));
-        } catch {
-          // best-effort
-        }
-      }
-      app.log.error({ err }, "ibkr sync failed");
-    }
+    await runIbkrSyncSweep(
+      {
+        db: getDb(),
+        log: app.log,
+        sync: (conn) => syncIbkrConnection(getDb(), app.encryption, app.ibkrFlex, conn, app.log),
+      },
+      typeof connectionId === "string" ? connectionId : undefined,
+    );
   });
   await scheduleTracked(boss, IBKR_SYNC_QUEUE, ibkrSyncCron);
 

@@ -206,6 +206,39 @@ describe("IBKR routes", () => {
       expect([200, 202]).toContain(res.statusCode);
     });
 
+    it("POST /ibkr/connection/sync accepts an errored connection, not an expired one", async () => {
+      const [u] = await connApp.db
+        .insert(users)
+        .values({ authSub: "ibkr-sync-errored", email: "errored@ibkr.test" })
+        .returning();
+      const [p] = await connApp.db
+        .insert(portfolios)
+        .values({ userId: u.id, name: "Errored", baseCurrency: "USD", cashCounted: false })
+        .returning();
+      await connApp.db.insert(ibkrConnections).values({
+        userId: u.id,
+        portfolioId: p.id,
+        tokenEnc: connApp.encryption.encryptString("TK"),
+        queryId: "1",
+        status: "error",
+      });
+      const t = await token("ibkr-sync-errored");
+      const sync = () =>
+        connApp.inject({ method: "POST", url: "/ibkr/connection/sync", headers: auth(t) });
+
+      expect([200, 202]).toContain((await sync()).statusCode);
+
+      for (const status of ["expired", "disconnected"] as const) {
+        await connApp.db
+          .update(ibkrConnections)
+          .set({ status })
+          .where(eq(ibkrConnections.userId, u.id));
+        const res = await sync();
+        expect(res.statusCode).toBe(409);
+        expect(res.json()).toEqual({ error: "not_connected" });
+      }
+    });
+
     it("POST /ibkr/connection/sync 409s sync_in_progress when a sync is already running", async () => {
       const [u] = await connApp.db
         .insert(users)

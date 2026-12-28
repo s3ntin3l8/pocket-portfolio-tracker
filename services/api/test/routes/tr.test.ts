@@ -634,6 +634,36 @@ describe("Trade Republic connection (encryption enabled)", () => {
     expect(res.json()).toMatchObject({ status: "error" });
   });
 
+  it("POST /tr/connection/sync accepts an errored connection with a session, not an expired one", async () => {
+    const t = await token("tr-sync-errored");
+    const portfolioId = await portfolioFor(app, t);
+    await app.inject({
+      method: "POST",
+      url: "/tr/connection",
+      headers: auth(t),
+      payload: { phone: "+4915199990001", pin: "1234", portfolioId },
+    });
+    await app.inject({ method: "POST", url: "/tr/connection/verify", headers: auth(t) });
+    const set = (values: Partial<typeof trConnections.$inferInsert>) =>
+      getDb().update(trConnections).set(values).where(eq(trConnections.portfolioId, portfolioId));
+    const sync = () => app.inject({ method: "POST", url: "/tr/connection/sync", headers: auth(t) });
+
+    await set({ status: "error" });
+    expect([200, 202]).toContain((await sync()).statusCode);
+
+    for (const values of [
+      { status: "expired" as const },
+      { status: "disconnected" as const },
+      { status: "awaiting_2fa" as const },
+      { status: "error" as const, sessionEnc: null },
+    ]) {
+      await set(values);
+      const res = await sync();
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toEqual({ error: "not_connected" });
+    }
+  });
+
   describe("renew", () => {
     async function pairedUser(sub: string, phone: string) {
       const t = await token(sub);

@@ -1,11 +1,20 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 import { eq } from "drizzle-orm";
-import { instruments, portfolios, portfolioSnapshots, transactions, users } from "@portfolio/db";
+import {
+  ibkrConnections,
+  instruments,
+  portfolios,
+  portfolioSnapshots,
+  transactions,
+  trConnections,
+  users,
+} from "@portfolio/db";
 import { MarketDataService, FixtureProvider } from "@portfolio/market-data";
 import type { PgBoss } from "pg-boss";
 import { ensureDb, getDb, closeDb } from "../../src/db/client.js";
 import { recordDailySnapshots } from "../../src/services/snapshots.js";
 import { runRecomputeJobs } from "../../src/services/scheduler/recompute.js";
+import { runIbkrSyncSweep, runTrSyncSweep } from "../../src/services/scheduler/broker-sync.js";
 import { withPortfolioLock } from "../../src/services/scheduler/portfolio-lock.js";
 import { enqueueRecompute, setActiveBoss } from "../../src/services/scheduler/enqueue.js";
 
@@ -164,5 +173,117 @@ describe("enqueueRecompute singleton drop (audit D8)", () => {
     setActiveBoss({ send } as unknown as PgBoss);
     await enqueueRecompute("pf", "2026-01-01");
     expect(send).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("broker sync sweeps (connection selection)", () => {
+  const ids = { tr: new Map<string, string>(), ibkr: new Map<string, string>() };
+  const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never;
+  const trCases = [
+    ["connected", "connected", "jar"],
+    ["errorWithSession", "error", "jar"],
+    ["errorNoSession", "error", null],
+    ["expired", "expired", "jar"],
+    ["awaiting", "awaiting_2fa", "jar"],
+    ["disconnected", "disconnected", "jar"],
+  ] as const;
+  const ibkrCases = ["connected", "error", "expired", "disconnected"] as const;
+
+  beforeAll(async () => {
+    const db = await ensureDb();
+    const user = async (name: string) =>
+      (
+        await db
+          .insert(users)
+          .values({ authSub: `sweep-${name}`, email: `${name}@sweep.test` })
+          .returning()
+      )[0]!.id;
+    for (const [name, status, sessionEnc] of trCases) {
+      const [c] = await db
+        .insert(trConnections)
+        .values({
+          userId: await user(`tr-${name}`),
+          phoneEnc: "p",
+          pinEnc: "p",
+          sessionEnc,
+          status,
+        })
+        .returning();
+      ids.tr.set(c!.id, name);
+    }
+    for (const status of ibkrCases) {
+      const [c] = await db
+        .insert(ibkrConnections)
+        .values({ userId: await user(`ibkr-${status}`), tokenEnc: "t", queryId: "1", status })
+        .returning();
+      ids.ibkr.set(c!.id, status);
+    }
+  });
+
+  afterAll(async () => {
+    await closeDb();
+  });
+
+  const run = async (broker: "tr" | "ibkr", targetName?: string) => {
+    const synced: string[] = [];
+    const sync = async (c: { id: string }) => {
+      synced.push(ids[broker].get(c.id)!);
+      return { status: "connected" };
+    };
+    const targetId = targetName
+      ? [...ids[broker]].find(([, name]) => name === targetName)![0]
+      : undefined;
+    const sweep = broker === "tr" ? runTrSyncSweep : runIbkrSyncSweep;
+    await sweep({ db: getDb(), log, sync }, targetId);
+    return synced.sort();
+  };
+
+  it("sweeps connected and retryable error rows only", async () => {
+    expect(await run("tr")).toEqual(["connected", "errorWithSession"]);
+    expect(await run("ibkr")).toEqual(["connected", "error"]);
+  });
+
+  it("applies the same selection to a targeted (manual) job", async () => {
+    expect(await run("tr", "errorWithSession")).toEqual(["errorWithSession"]);
+    expect(await run("tr", "errorNoSession")).toEqual([]);
+    expect(await run("tr", "expired")).toEqual([]);
+    expect(await run("ibkr", "error")).toEqual(["error"]);
+    expect(await run("ibkr", "expired")).toEqual([]);
+  });
+
+  it("releases the claim when a sync throws", async () => {
+    await runTrSyncSweep({
+      db: getDb(),
+      log,
+      sync: async () => {
+        throw new Error("boom");
+      },
+    });
+    const rows = await getDb().select().from(trConnections);
+    expect(rows.filter((r) => r.syncing)).toEqual([]);
+  });
+
+  it("skips a connection whose manual sync holds the IBKR claim", async () => {
+    const id = [...ids.ibkr].find(([, name]) => name === "error")![0];
+    const claim = (syncing: boolean) =>
+      getDb()
+        .update(ibkrConnections)
+        .set({ syncing, updatedAt: new Date() })
+        .where(eq(ibkrConnections.id, id));
+    await claim(true);
+    expect(await run("ibkr")).toEqual(["connected"]);
+    await claim(false);
+  });
+
+  it("releases the IBKR claim when a sync throws", async () => {
+    await runIbkrSyncSweep({
+      db: getDb(),
+      log,
+      sync: async () => {
+        throw new Error("boom");
+      },
+    });
+    const rows = await getDb().select().from(ibkrConnections);
+    expect(rows.filter((r) => r.syncing)).toEqual([]);
   });
 });
