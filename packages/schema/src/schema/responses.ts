@@ -572,6 +572,10 @@ export const yearLedgerResponseSchema = z.looseObject({
         partial: z.boolean(),
       }),
       netWorthYearEnd: z.looseObject({ value: decimalOut, date: z.string() }).nullable(),
+      /** The last snapshot before 1 Jan of the year. */
+      netWorthYearStart: z.looseObject({ value: decimalOut, date: z.string() }).nullable(),
+      /** Value change minus the year's net external flows; null when unmeasured. */
+      gain: decimalOutNullable,
       twr: decimalOutNullable,
       xirr: decimalOutNullable,
     }),

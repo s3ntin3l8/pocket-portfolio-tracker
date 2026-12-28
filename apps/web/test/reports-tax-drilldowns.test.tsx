@@ -263,6 +263,8 @@ const year = (over: Partial<YearLedger["years"][number]>): YearLedger["years"][n
   fees: { order: "0", savingsPlan: "0", account: "0", financing: "0", other: "0", total: "0" },
   tax: { estimated: "0.00", allowanceUsed: "833.60", unavailable: null, partial: false },
   netWorthYearEnd: null,
+  netWorthYearStart: null,
+  gain: null,
   twr: null,
   xirr: null,
   ...over,

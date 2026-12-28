@@ -78,8 +78,11 @@ function getter(
     if (url === "/portfolios/p1/summary") return valuation();
     if (url === "/insights?range=all") return over.insights ?? insights();
     if (url.startsWith("/networth/tax/summary?year=")) return over.taxSummary ?? [];
-    if (url === "/networth/years") return over.years ?? { currency: "EUR", years: [] };
-    if (url === "/portfolios/p1/years") return { currency: "EUR", years: [] };
+    if (url === "/networth/years")
+      return over.years ?? { currency: "EUR", years: [], fxMissingCurrencies: [] };
+    if (url === "/portfolios/p1/years") {
+      return { currency: "EUR", years: [], fxMissingCurrencies: [] };
+    }
     if (url.startsWith("/networth/tax?year=")) return over.tax ?? [];
     throw new Error(`unexpected ${url}`);
   };
@@ -126,7 +129,7 @@ describe("collectBodies", () => {
 
   it("collects /networth/years and names a malformed row", async () => {
     const b = await collectBodies(getter());
-    expect(b.years).toEqual({ currency: "EUR", years: [] });
+    expect(b.years).toEqual({ currency: "EUR", years: [], fxMissingCurrencies: [] });
     await expect(
       collectBodies(getter({ years: { currency: "EUR", years: [{ year: 2025, income: {} }] } })),
     ).rejects.toThrow(/\/networth\/years years\[0\]: expected a string "netContributed"/);

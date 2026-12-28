@@ -501,6 +501,8 @@ const LEDGER: YearLedger = {
       fees: { order: "0", savingsPlan: "0", account: "0", financing: "0", other: "0", total: "0" },
       tax: { estimated: "0.00", allowanceUsed: "160.00", unavailable: null, partial: false },
       netWorthYearEnd: null,
+      netWorthYearStart: null,
+      gain: null,
       twr: null,
       xirr: null,
     },

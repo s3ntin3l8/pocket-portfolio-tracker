@@ -20,7 +20,30 @@ FX-date rule each uses), and the integrity rules below check it against those en
 | `fees`                      | `/fees`' `byYear` by kind (`docs/fees.md`); all zero in a year without costs                                                                                                                     | the transaction's own date                   |
 | `tax.estimated`             | the regime in force: DE Σ holders' `/networth/tax?year=` `allowanceUsage.estimatedTax`; ID Σ holders' `indonesianFinalTax.estimatedTax` for that year                                            | today's rate (the DE trade log's)            |
 | `netWorthYearEnd`           | the last `/history?range=all` point of the year (`value` + `date`); for the current year the latest snapshot, not live net worth; null without snapshots                                         | each snapshot's own date                     |
+| `netWorthYearStart`         | the last `/history?range=all` point before 1 Jan of the year (`value` + `date`), the series `netWorthYearEnd` reads; null when none precedes the year                                            | each snapshot's own date                     |
+| `gain`                      | `netWorthYearEnd − netWorthYearStart − the net external flows between the two` (the flows `/insights`' per-year XIRR reads); null without both ends                                              | snapshot date / each flow's own date         |
 | `twr`, `xirr`               | `/insights`' `yearlyReturns` (`portfolioTwr`, `portfolioXirr`), range all, fractions; without benchmarks (they don't change the portfolio's figures)                                             | snapshot date / each flow's own date (#1020) |
+
+**`gain`** is the value change minus the year's net external flows on the portfolio's own
+boundary, flows at their own date. A cash-inside portfolio's flows are deposits − withdrawals +
+`transfer_in` − `transfer_out` (at carried cost). A cash-outside portfolio's value is securities
+only, so what leaves it is what the holder received: buys in, sales out at their **proceeds**,
+dividends and coupons paid out, transfers at carried cost, financing legs as in the contribution
+walk. So realized gains and dividends are part of the gain, on either boundary; account fees,
+standalone tax debits, interest and bonus cash reach it only where cash is inside. The flows netted
+are those dated after `netWorthYearStart.date` up to and including `netWorthYearEnd.date`: the
+calendar year's when both are 31 Dec snapshots. A flow dated after a year's last snapshot is not in
+that end value, so it counts in the following year, whose end value holds it.
+
+It is **not** `netWorthYearEnd − netWorthYearStart − netContributed`. `netContributed` converts at
+today's rate (pairing it with dated snapshots would book a currency move as gain or loss), and for
+a cash-outside portfolio it takes a sale out at cost, which would turn a profitable sale into a
+loss. So the two differ by FX, and for cash-outside portfolios also by realized gains, dividends
+and coupons.
+
+`gain` is null, never 0, without both ends, and in every row when the request left a currency out
+for lack of a rate: the flows drop instruments that the stored snapshots may still hold, so the
+two sides cannot be paired.
 
 **What `income` contains.** Every income row `/income`'s totals count: instrument payments
 (dividends, coupons), all `interest` rows **including cash (account) interest**, broker bonuses
@@ -90,7 +113,8 @@ one a few ms.
 
 The `years` golden ledger (`services/api/test/integrity/ledgers/years.ts`) derives every column
 by hand except `xirr` and checks every column, `xirr` included, against its source endpoint. Rules (`docs/integrity.md`): `YEARS_TOTALS`,
-`YEARS_EXPECTED_INCOME`, `YEARS_NET_WORTH`, `YEARS_TAX`.
+`YEARS_EXPECTED_INCOME`, `YEARS_NET_WORTH`, `YEARS_GAIN`, `YEARS_TAX`. A second ledger,
+`years-fx`, pins `gain` for a year with an FX move and no trades.
 
 Not exposed over MCP (the per-year figures are already reachable through the tools for each
 source).

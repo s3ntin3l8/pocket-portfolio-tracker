@@ -5,6 +5,7 @@ import { accountHolders, portfolios, userPreferences, users } from "@portfolio/d
 import {
   mergeContributionStats,
   type ContributionStats,
+  toDateKey,
   type FeeTotals,
   type TradeLog,
 } from "@portfolio/core";
@@ -68,6 +69,10 @@ export interface YearRow {
     partial: boolean;
   };
   netWorthYearEnd: { value: string; date: string } | null;
+  /** The last snapshot before 1 Jan, from the same series as `netWorthYearEnd`. */
+  netWorthYearStart: { value: string; date: string } | null;
+  /** `end − start − the year's net external flows` (docs/years.md); null when unmeasured. */
+  gain: string | null;
   twr: string | null;
   xirr: string | null;
 }
@@ -112,6 +117,8 @@ interface Sources {
   /** Tax for a year, or null with a reason. */
   taxFor: (year: number) => Promise<YearRow["tax"]>;
   netWorth: { date: string; netWorth: string }[];
+  /** Boundary flows in `currency`, XIRR-signed (money put in is negative), each at its own date. */
+  flows: { amount: string; date: Date }[];
   yearly: { year: number; portfolioTwr: string | null; portfolioXirr: string | null }[];
 }
 
@@ -127,12 +134,18 @@ async function assemble(s: Sources): Promise<YearLedger> {
     const span = Array.from({ length: current - s.firstYear + 1 }, (_, i) => s.firstYear! + i);
     // Years are independent once the plans are loaded: a bounded pool, not one at a time.
     const taxes = new Map(await mapPool(span, 4, async (y) => [y, await s.taxFor(y)] as const));
+    // A currency without a rate drops rows from the flows but not necessarily from the stored
+    // snapshots, so the two sides may not pair: every gain is then unmeasured.
+    const fxComplete = currentFxMissing().length === 0;
     for (const year of span) {
       const prefix = `${year}-`;
       const income = s.incomeByYear.find((y) => y.year === String(year));
       const net = new Decimal(income?.total ?? "0");
       const tax = new Decimal(income?.taxWithheld ?? "0");
       const lastPoint = [...s.netWorth].reverse().find((p) => p.date.startsWith(prefix));
+      const startPoint = [...s.netWorth].reverse().find((p) => p.date < prefix);
+      const end = lastPoint ? { value: lastPoint.netWorth, date: lastPoint.date } : null;
+      const start = startPoint ? { value: startPoint.netWorth, date: startPoint.date } : null;
       const yearly = s.yearly.find((y) => y.year === year);
       years.push({
         year,
@@ -152,7 +165,9 @@ async function assemble(s: Sources): Promise<YearLedger> {
         realizedGains: s.tradeLog.realizedByYear.find((r) => r.year === year)?.amount ?? "0",
         fees: feeTotalsOf(s.feesByYear.find((f) => f.year === year)),
         tax: taxes.get(year)!,
-        netWorthYearEnd: lastPoint ? { value: lastPoint.netWorth, date: lastPoint.date } : null,
+        netWorthYearEnd: end,
+        netWorthYearStart: start,
+        gain: start && end && fxComplete ? gainOf(start, end, s.flows) : null,
         twr: yearly?.portfolioTwr ?? null,
         xirr: yearly?.portfolioXirr ?? null,
       });
@@ -166,35 +181,54 @@ async function assemble(s: Sources): Promise<YearLedger> {
   };
 }
 
-/** The per-year TWR and XIRR exactly as `/insights` reports them (range all), without benchmarks. */
-async function yearlyReturns(
+/**
+ * Value change minus the net external flows between the two snapshots. The flows are XIRR-signed
+ * (money put in is negative), so adding them takes contributions out of the change and puts money
+ * taken out back. The window is the snapshots' own, not the calendar year: a flow dated after a
+ * year's last snapshot is not in that end value, and is in the next year's.
+ */
+function gainOf(
+  start: { value: string; date: string },
+  end: { value: string; date: string },
+  flows: Sources["flows"],
+): string {
+  return flows
+    .filter((f) => {
+      const day = toDateKey(f.date);
+      return day > start.date && day <= end.date;
+    })
+    .reduce((acc, f) => acc.add(f.amount), new Decimal(end.value).sub(start.value))
+    .toString();
+}
+
+/** Each portfolio's flows on its own boundary, at their own dates: what the per-year XIRR and
+ *  the gain on the year both read. */
+async function ledgerFlows(
   app: FastifyInstance,
   userId: string,
   pfs: { id: string; cashCounted: boolean }[],
   currency: string,
+  readOnly: boolean,
+) {
+  const fxProvider = readOnly ? null : undefined;
+  const ids = (inside: boolean) => pfs.filter((p) => p.cashCounted === inside).map((p) => p.id);
+  const [insideFlows, outsideFlows] = await Promise.all([
+    loadBoundaryFlowsForUser(app, userId, ids(true), currency, "inside", fxProvider),
+    loadBoundaryFlowsForUser(app, userId, ids(false), currency, "outside", fxProvider),
+  ]);
+  return [...insideFlows, ...outsideFlows];
+}
+
+/** The per-year TWR and XIRR exactly as `/insights` reports them (range all), without benchmarks. */
+async function yearlyReturns(
+  app: FastifyInstance,
+  userId: string,
+  currency: string,
   series: Awaited<ReturnType<typeof loadSnapshotSeries>>,
+  boundaryFlows: Sources["flows"],
   readOnly: boolean,
 ) {
   if (series.dates.length === 0) return [];
-  const fxProvider = readOnly ? null : undefined;
-  const [insideFlows, outsideFlows] = await Promise.all([
-    loadBoundaryFlowsForUser(
-      app,
-      userId,
-      pfs.filter((p) => p.cashCounted).map((p) => p.id),
-      currency,
-      "inside",
-      fxProvider,
-    ),
-    loadBoundaryFlowsForUser(
-      app,
-      userId,
-      pfs.filter((p) => !p.cashCounted).map((p) => p.id),
-      currency,
-      "outside",
-      fxProvider,
-    ),
-  ]);
   return computeInsightsYearlyReturns({
     app,
     userId,
@@ -205,7 +239,7 @@ async function yearlyReturns(
       id,
       flows: rows.map((r) => ({ date: r.date, marketValue: r.netWorth, currency })),
     })),
-    boundaryFlows: [...insideFlows, ...outsideFlows],
+    boundaryFlows,
     readOnly,
     benchmarks: false,
   });
@@ -268,7 +302,7 @@ export function registerYearsRoutes(app: FastifyInstance) {
         cacheKey("networth", id, holderId ?? "", display, costBasisMode ?? "", regime),
         async () => {
           const now = new Date();
-          const [contrib, incomeStats, tradeLog, series, fees] = await Promise.all([
+          const [contrib, incomeStats, tradeLog, series, fees, flows] = await Promise.all([
             networthContributionStats(app, pfs, display, costBasisMode),
             // The contributions step's valuations (same mode): one load per portfolio.
             networthIncomeStats(app, pfs, display, costBasisMode),
@@ -291,6 +325,7 @@ export function registerYearsRoutes(app: FastifyInstance) {
               pfs.map((p) => p.id),
               display,
             ),
+            ledgerFlows(app, id, pfs, display, readOnly),
           ]);
           const holderRows = await app.db
             .select()
@@ -369,7 +404,8 @@ export function registerYearsRoutes(app: FastifyInstance) {
             feesByYear: fees.byYear,
             taxFor,
             netWorth: series.netWorth,
-            yearly: await yearlyReturns(app, id, pfs, display, series, readOnly),
+            flows,
+            yearly: await yearlyReturns(app, id, display, series, flows, readOnly),
           });
         },
       );
@@ -410,7 +446,7 @@ export function registerYearsRoutes(app: FastifyInstance) {
             costBasisMode,
             portfolio.cashCounted,
           );
-          const [contrib, incomeStats, tradeLog, series, fees] = await Promise.all([
+          const [contrib, incomeStats, tradeLog, series, fees, flows] = await Promise.all([
             buildContributions(
               app,
               coreTxns,
@@ -428,6 +464,13 @@ export function registerYearsRoutes(app: FastifyInstance) {
               fxProvider: readOnly ? null : undefined,
             }),
             feesReportFor(app, [portfolio.id], base),
+            ledgerFlows(
+              app,
+              id,
+              [{ id: portfolio.id, cashCounted: portfolio.cashCounted }],
+              base,
+              readOnly,
+            ),
           ]);
           return assemble({
             currency: base,
@@ -447,14 +490,8 @@ export function registerYearsRoutes(app: FastifyInstance) {
               partial: false,
             }),
             netWorth: series.netWorth,
-            yearly: await yearlyReturns(
-              app,
-              id,
-              [{ id: portfolio.id, cashCounted: portfolio.cashCounted }],
-              base,
-              series,
-              readOnly,
-            ),
+            flows,
+            yearly: await yearlyReturns(app, id, base, series, flows, readOnly),
           });
         },
       );

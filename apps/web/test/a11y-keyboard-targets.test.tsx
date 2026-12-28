@@ -523,6 +523,8 @@ describe("table names", () => {
                   partial: false,
                 },
                 netWorthYearEnd: null,
+                netWorthYearStart: null,
+                gain: null,
                 twr: null,
                 xirr: null,
               },
