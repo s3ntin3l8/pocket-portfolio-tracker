@@ -157,10 +157,12 @@ subjects into `CHANGELOG.md` permanently.
 ## Branch protection
 
 `main` requires a PR (no direct pushes, no admin bypass) and these status
-checks: `test-node / lint-and-test`, `test-python`,
-`dependency-review / dependency-review`, `File length / File length`, and CodeQL's
-`analyze / Analyze (javascript-typescript)`. A clean local run of the
-commands above should mean a clean CI run.
+checks: `test-node / lint-and-test`, `test-node / test-merge`, `test-python`,
+`dependency-review / dependency-review`, `File length / File length`, CodeQL's
+`analyze / Analyze (javascript-typescript)`, and `e2e`. `test-node / test-merge` fails when any
+of the four test shards fails or the merged coverage is under the floor. `e2e` takes up to about
+10 minutes (its two shards run in parallel); rerun or fix a flaky spec, don't bypass the check.
+A clean local run of the commands above should mean a clean CI run.
 
 <!-- mullion:pointer:start -->
 
