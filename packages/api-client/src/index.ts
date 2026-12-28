@@ -146,6 +146,7 @@ import type {
 import type {
   LossCarryforwardResponse,
   LossCarryforwardEntry,
+  HolderTaxSettingsYear,
   PortfolioTaxSummary,
   TaxSummaryHolder,
   TaxYearSummaryEntry,
@@ -553,6 +554,17 @@ export function createApiClient(config: ApiClientConfig) {
         `/account-holders/${holderId}/loss-carryforward`,
         data,
       ),
+
+    getHolderTaxSettings: (holderId: string, taxYear: number) =>
+      request<HolderTaxSettingsYear>(
+        "GET",
+        `/account-holders/${holderId}/tax-settings?taxYear=${taxYear}`,
+      ),
+    /** Replaces the year's settings; all three unset deletes them. */
+    setHolderTaxSettings: (
+      holderId: string,
+      data: { taxYear: number } & Partial<Omit<HolderTaxSettingsYear, "taxYear">>,
+    ) => request<HolderTaxSettingsYear>("PUT", `/account-holders/${holderId}/tax-settings`, data),
 
     /** Every row of a portfolio, newest first, as one array — the explicit `?all=1`
      *  export read (audit D5), hard-capped server-side (an `x-result-truncated` header

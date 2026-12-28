@@ -86,7 +86,7 @@ export function TaxReturnPrintSheets({
         const e = s.estimatedTax;
         const { itemised, notItemised } = s.withheld.transactions;
         const foot = [
-          t("basis"),
+          t(s.basis.holderSettings === "year" ? "basisYear" : "basis"),
           notItemised > 0 && t("coverage", { count: notItemised, total: itemised + notItemised }),
           Number(s.vorabpauschale.estimated) > 0 &&
             t("vorab", { amount: money(s.vorabpauschale.estimated) }),

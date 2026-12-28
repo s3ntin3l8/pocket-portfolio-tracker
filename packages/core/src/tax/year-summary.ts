@@ -57,6 +57,8 @@ export type WithheldKind = (typeof WITHHELD_KINDS)[number];
 export interface DeTaxYearSummaryInput extends Omit<AllowanceUsageInput, "foreignTaxCredit"> {
   /** The holder's own settings, used to split the estimated tax into its parts. */
   rateSettings: { capitalGainsTaxRate?: string | null; churchTax?: boolean | null };
+  /** Where the holder settings used for the year came from (`taxSettingsFor`). */
+  holderSettings?: "current" | "year";
   income: DeIncomeRow[];
   withholding: DeWithholdingRow[];
   foreign: DeForeignRow[];
@@ -85,8 +87,9 @@ export interface DeTaxYearSummary {
   currency: string;
   /** Honest limits of every figure below (docs/tax.md "Year summary"). */
   basis: {
-    /** Allowance, tax rate and church tax are the holder's settings today, for every year. */
-    holderSettings: "current";
+    /** "year": allowance, tax rate and church tax all come from the year's own settings or the
+     *  statutory table. "current": at least one is the holder's setting today. */
+    holderSettings: "current" | "year";
     /** Teilfreistellung rates are the instruments' metadata today, for every year. */
     partialExemptionRates: "current";
     /** Amounts in another currency are converted at today's rate, not the booking date's. */
@@ -413,7 +416,11 @@ export function deTaxYearSummary(input: DeTaxYearSummaryInput): {
   const summary: DeTaxYearSummary = {
     year,
     currency: input.tradeLog.displayCurrency,
-    basis: { holderSettings: "current", partialExemptionRates: "current", fxRate: "today" },
+    basis: {
+      holderSettings: input.holderSettings ?? "current",
+      partialExemptionRates: "current",
+      fxRate: "today",
+    },
     disposals: {
       stock: {
         gross: gainsLosses(walk.stock.gross),

@@ -293,6 +293,15 @@ describe("IncomeByKind and the side column", () => {
     expect(screen.getByText("€16.03 from year-start and year-end prices")).toBeInTheDocument();
   });
 
+  it("says when the holder settings are the tax year's own, not today's", () => {
+    const entry = taxEntry();
+    entry.summary.basis.holderSettings = "year";
+    wrap(<TaxReturnSide entry={entry} />);
+    expect(screen.getByText(tr.side.settingsValueYear)).toBeInTheDocument();
+    expect(screen.getByText(tr.side.settingsSubYear)).toBeInTheDocument();
+    expect(screen.queryByText(tr.side.settingsValue)).not.toBeInTheDocument();
+  });
+
   it("says when every transaction has a breakdown, or nothing was withheld, and no Vorab estimate", () => {
     const all = taxEntry({
       summary: {

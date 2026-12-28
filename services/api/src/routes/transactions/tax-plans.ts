@@ -1,14 +1,14 @@
 import type { FastifyInstance } from "fastify";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import { Decimal } from "decimal.js";
 import type { accountHolders } from "@portfolio/db";
-import { portfolios } from "@portfolio/db";
+import { holderTaxSettingsYear, portfolios } from "@portfolio/db";
 import {
   allowanceUsageYTD,
   effectiveCapitalGainsTaxRate,
   mergeTradeLogs,
   partitionConvertible,
-  statutoryAllowanceEur,
+  taxSettingsFor,
   type AllowanceUsage,
   type CoreTransaction,
   type PortfolioSummary,
@@ -72,6 +72,8 @@ export interface HolderTaxPlan {
     HolderRow,
     "id" | "name" | "taxAllowanceAnnual" | "capitalGainsTaxRate" | "churchTax" | "taxResidence"
   >;
+  /** The holder's own settings per tax year (`holder_tax_settings_year`). */
+  yearSettings: Map<number, typeof holderTaxSettingsYear.$inferSelect>;
   pfs: PlanPortfolio[];
   totalAllocated: Decimal;
   perPortfolio: PortfolioTaxBook[];
@@ -185,6 +187,18 @@ export async function loadNetworthTaxPlans(
         )
       : null;
 
+  // The per-year holder settings, in one query. Every id here comes from the caller's holders.
+  const settingsHolderIds = holderPlans
+    .map((h) => h.holder.id)
+    .filter((hid) => hid !== "__unallocated__");
+  const settingsRows =
+    regime === "DE" && settingsHolderIds.length > 0
+      ? await app.db
+          .select()
+          .from(holderTaxSettingsYear)
+          .where(inArray(holderTaxSettingsYear.holderId, settingsHolderIds))
+      : [];
+
   // Phase 3: per-holder trade logs (with the shared estimates).
   return mapPool(holderPlans, 2, async ({ holder, pfs, totalAllocated }) => {
     const perPortfolio = await mapPool(pfs, PORTFOLIO_VALUATION_CONCURRENCY, async (p) => {
@@ -245,32 +259,33 @@ export async function loadNetworthTaxPlans(
       display,
       "fifo",
     );
-    return { holder, pfs, totalAllocated, perPortfolio, mergedLog, meta };
+    const yearSettings = new Map(
+      settingsRows.filter((r) => r.holderId === holder.id).map((r) => [r.taxYear, r]),
+    );
+    return { holder, yearSettings, pfs, totalAllocated, perPortfolio, mergedLog, meta };
   });
 }
 
 /**
- * The German inputs of a plan (docs/tax.md › German regime). Built once per plan; only the
- * allowance depends on the year, through `allowanceFor(year)`.
+ * The German inputs of a plan (docs/tax.md › German regime). Built once per plan; the holder's
+ * settings (cap, rate, church tax) depend on the year, through `settingsFor(year)`.
  */
 export function deTaxInputs(plan: HolderTaxPlan, toLog: EurTaxAmountFn | null) {
   const tfRates = buildTfRates(plan.mergedLog.trades, plan.meta);
   const assetClasses = Object.fromEntries(
     [...plan.meta.entries()].map(([iid, m]) => [iid, m.assetClass]),
   );
-  const taxRate = effectiveCapitalGainsTaxRate(plan.holder);
   // Euro amounts (cap, FSA slices, carry-forward): the distribution compares them
   // in EUR; the trade log is in `display`, so what is netted against it is converted
   // (no rate → unavailable, reported as fxMissing — never €1,000 read as 1,000 IDR).
-  // A holder's own cap applies to every year; unset, the statutory default follows the year.
-  const allowanceFor = (year: number) => {
-    const holderAllowanceCap = new Decimal(
-      plan.holder.taxAllowanceAnnual ?? statutoryAllowanceEur(year),
-    );
+  const settingsFor = (year: number) => {
+    const rateSettings = taxSettingsFor(plan.holder, plan.yearSettings.get(year), year);
+    const holderAllowanceCap = new Decimal(rateSettings.taxAllowanceAnnual);
     const allowanceAnnual = toLog
       ? new Decimal(toLog(holderAllowanceCap.toString())).toFixed(2)
       : "0";
-    return { holderAllowanceCap, allowanceAnnual };
+    const taxRate = effectiveCapitalGainsTaxRate(rateSettings);
+    return { rateSettings, taxRate, holderAllowanceCap, allowanceAnnual };
   };
   // German rows read the same convertible transactions the trade logs were built from.
   const books: DeTaxBook[] = plan.perPortfolio.map((p) => ({
@@ -279,7 +294,7 @@ export function deTaxInputs(plan: HolderTaxPlan, toLog: EurTaxAmountFn | null) {
     metaById: p.metaById,
     fxRates: p.rateByCcy,
   }));
-  return { tfRates, assetClasses, taxRate, allowanceFor, books };
+  return { tfRates, assetClasses, settingsFor, books };
 }
 
 /**
@@ -303,12 +318,13 @@ export async function deUsageForYear(
     await lossCarryForwardFor(app, plan.holder.id, year),
     toLog,
   );
+  const { allowanceAnnual, taxRate, rateSettings } = inputs.settingsFor(year);
   const usage = allowanceUsageYTD({
     tradeLog: plan.mergedLog,
     tfRates: inputs.tfRates,
-    allowanceAnnual: inputs.allowanceFor(year).allowanceAnnual,
-    taxRate: inputs.taxRate,
-    rateSettings: plan.holder,
+    allowanceAnnual,
+    taxRate,
+    rateSettings,
     year,
     forecastIncomeRestOfYear,
     assetClasses: inputs.assetClasses,

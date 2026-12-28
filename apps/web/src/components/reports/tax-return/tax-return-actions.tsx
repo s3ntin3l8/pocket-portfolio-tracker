@@ -56,7 +56,10 @@ export function TaxReturnActions({
       const money = (n: string) => formatMoney(Number(n), p.currency, locale);
       const { itemised, notItemised } = p.summary.withheld.transactions;
       return [
-        tc("basis", { name: p.name, year: p.year }),
+        tc(p.summary.basis.holderSettings === "year" ? "basisYear" : "basis", {
+          name: p.name,
+          year: p.year,
+        }),
         tc("coverage", { name: p.name, year: p.year, itemised, total: itemised + notItemised }),
         ...(Number(p.summary.vorabpauschale.estimated) > 0
           ? [tc("vorab", { name: p.name, amount: money(p.summary.vorabpauschale.estimated) })]

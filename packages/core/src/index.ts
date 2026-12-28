@@ -208,6 +208,8 @@ export {
   BASISZINS_BY_YEAR,
   basiszinsFor,
   statutoryAllowanceEur,
+  taxSettingsFor,
+  type HolderTaxSettings,
   estimateVorabpauschale,
   vorabpauschalePerUnit,
   vorabZuflussDate,

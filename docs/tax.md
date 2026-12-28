@@ -68,6 +68,24 @@ and carry-forward are then unavailable (0, so all income counts as taxable) and 
 `fxMissingCurrencies`. The distribution helper (`holderDistribution` / `distribution`) compares
 euro with euro and says so with `currency: "EUR"`; the web formats it in EUR.
 
+### Per-year holder settings
+
+The cap, the tax rate and church tax can differ between years (marriage, joining or leaving a
+church, a move to a state with another church-tax rate). `holder_tax_settings_year` holds one
+optional row per `(holder, tax year)` with `taxAllowanceAnnual` (the holder's cap, EUR),
+`capitalGainsTaxRate` and `churchTax`, each nullable. `taxSettingsFor`
+(`packages/core/src/tax/rates.ts`) resolves each value on its own: the year's row, else the
+holder's value today, else (the cap only) `statutoryAllowanceEur(year)`. The German tax routes,
+the year summary and the years ledger all read through it.
+
+- A null in a row means "as today", not "unset": a row cannot clear an explicit rate the holder
+  has today. Where the holder has one, a row's `churchTax` alone changes nothing; set the row's
+  rate too.
+- `GET /account-holders/:holderId/tax-settings?taxYear=` and `PUT` on the same path (body
+  `{ taxYear, taxAllowanceAnnual?, capitalGainsTaxRate?, churchTax? }`). A `PUT` replaces the
+  year's row; an omitted value is null, and all three null deletes the row.
+- The depot allocation (`portfolios.taxAllowanceAnnual`) is still one value for every year.
+
 ### Per-depot FSA usage (`distribution.depots`)
 
 **What a bank does.** A Freistellungsauftrag is an instruction to one bank. During the year
@@ -142,7 +160,10 @@ route returns `taxUnavailable: true` instead of erroring.
 `effectiveCapitalGainsTaxRate` (`packages/core/src/tax/rates.ts`) resolves the flat rate
 used for "tax saving" figures, in this order:
 
-1. The holder's explicit `accountHolders.capitalGainsTaxRate`, if set (always wins).
+The inputs are the tax year's settings ("Per-year holder settings"): the year row's value, else
+the holder's.
+
+1. The explicit `capitalGainsTaxRate`, if set (always wins).
 2. Otherwise, with `churchTax` unset: Abgeltungsteuer 25% + Solidaritätszuschlag 5.5% of
    it = **26.375%** (previously a bare 25%).
 3. Otherwise, with `churchTax` set (§32d Abs. 1 EStG): the Kapitalertragsteuer is reduced
@@ -394,7 +415,7 @@ in the entry's `currency` (the display currency, not necessarily EUR), rounded t
 | `foreignTax.byCountry`         | The same per source country (`incomeSourceCountry`, `packages/core/src/tax/source-country.ts`): the ISIN prefix (not `XS` and other clearing prefixes), else `ID` for an instrument `isIndonesianInstrument` calls Indonesian; cash interest by the portfolio's country, else as `classifyIdIncome` decides it. `country: null` is the unknown bucket (sorted last), never dropped. The year cap applies to the total, so `credited` is shared out in proportion to each country's creditable amount, in whole cents by largest remainder (the shares sum to `credited`, none is negative). Each country lists its income transactions in `transactionIds`.                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `estimatedTax`                 | `allowanceUsage.estimatedTax` split with the rate it was computed with. Statutory 26.375%: `abgeltungsteuer` = 25% of the taxable excess minus the credit, and `solidaritaetszuschlag` = 5.5% of that reduced amount (the total is `(25% × excess − credit) × 1.055`, as "Foreign withholding" computes it, so this is also total − Abgeltungsteuer). Church tax (no explicit rate, k = 9%): `abgeltungsteuer` = `e` × the taxable excess minus the credit, `kirchensteuer` = k of that rounded amount (the total is `(e × excess − credit) × (1 + 0.055 + k)`). Each part is rounded to the cent and Soli takes the residual, so the parts sum to the total exactly; church tax is capped at total − Abgeltungsteuer, so Soli is never negative. An explicitly configured rate is one number: the parts are null with `splitUnavailable: "custom_rate"`.                                                                                                                                                                                                            |
 | `withheldVsEstimated`          | `germanTaxWithheld` = itemised KapESt + Soli + KiSt + the not-itemised amounts that are not Indonesian tax (withholding on Indonesian income, or a tax recorded on the sale of an Indonesian instrument); `difference = estimatedTax − germanTaxWithheld`. `includesNotItemised` says unsplit amounts were counted as German tax.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `basis`                        | The honest limits, as flags: `holderSettings: "current"` (allowance, tax rate and church tax as set today, for every year), `partialExemptionRates: "current"` (today's instrument metadata), `fxRate: "today"` (another currency converts at today's rate, like the rest of the DE trade log). With no cap set, the default allowance follows the tax year (€801 until 2022, €1,000 from 2023); the holder's own settings are still today's.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `basis`                        | The honest limits, as flags: `holderSettings` (`"year"` when every holder setting used for the year came from the year's own row or the statutory table, `"current"` as soon as one came from the holder's settings today; see "Per-year holder settings"), `partialExemptionRates: "current"` (today's instrument metadata), `fxRate: "today"` (another currency converts at today's rate, like the rest of the DE trade log). With no cap set, the default allowance follows the tax year (€801 until 2022, €1,000 from 2023). The response's `holder` block carries the year's resolved rate and church tax, and the year's cap where one is set.                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 **For Anlage KAP (an aid, not tax advice).** The broker's Jahressteuerbescheinigung is
 authoritative. Form lines move between years, so `filing` names its fields by meaning, and the
