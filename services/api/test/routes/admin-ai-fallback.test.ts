@@ -325,13 +325,6 @@ describe("vision fallback provider", () => {
   });
 
   it.each([
-    ["chat", { provider: "claude", model: "m", fallback: { provider: "gemini", model: "m" } }],
-  ])("refuses a fallback for %s", async (task, body) => {
-    const res = await patch(task, body);
-    expect(res.json().error).toBe("fallback_unsupported_task");
-  });
-
-  it.each([
     ["fallback_needs_primary", { provider: null, fallback: { provider: "gemini", model: "m" } }],
     ["unknown_provider", { fallback: { provider: "nope", model: "m" } }],
     ["provider_not_configured", { fallback: { provider: "openrouter", model: "m" } }],

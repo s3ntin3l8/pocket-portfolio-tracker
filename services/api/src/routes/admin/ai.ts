@@ -100,9 +100,6 @@ export function registerAiRoutes(app: FastifyInstance) {
       throw parsed.error;
     }
     const body = parsed.data;
-    if (body.fallback && task.data !== "vision") {
-      return reply.code(400).send({ error: "fallback_unsupported_task" });
-    }
     if (body.fallback && body.provider === null) {
       return reply.code(400).send({ error: "fallback_needs_primary" });
     }

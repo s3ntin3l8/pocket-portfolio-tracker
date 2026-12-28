@@ -340,7 +340,9 @@ export async function buildApp(opts: BuildAppOptions = {}) {
   );
   app.decorate(
     "resolveChatProvider",
-    opts.chatProvider !== undefined ? async () => opts.chatProvider ?? null : getChatProvider,
+    opts.chatProvider !== undefined
+      ? async () => opts.chatProvider ?? null
+      : () => getChatProvider(app.log),
   );
   // Freeze today's effective provider + model into the stored AI settings, so an upgrade changes
   // nothing and later env edits stop silently moving the selection. Tests select from env only.
