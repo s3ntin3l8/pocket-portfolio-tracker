@@ -666,35 +666,44 @@ describe("Trade Republic connection (encryption enabled)", () => {
     }
   });
 
-  it("POST /tr/connection/sync 409s and releases its claim when the queue drops the job", async () => {
-    const t = await token("tr-sync-dropped");
-    const portfolioId = await portfolioFor(app, t);
-    await app.inject({
-      method: "POST",
-      url: "/tr/connection",
-      headers: auth(t),
-      payload: { phone: "+4915199990002", pin: "1234", portfolioId },
-    });
-    await app.inject({ method: "POST", url: "/tr/connection/verify", headers: auth(t) });
-
-    setActiveBoss({ send: async () => null } as unknown as PgBoss);
-    try {
-      const res = await app.inject({
+  it.each([
+    ["completed", false, "+4915199990002"],
+    ["active", true, "+4915199990003"],
+  ])(
+    "POST /tr/connection/sync 409s on a dropped send; %s job: syncing %s",
+    async (state, syncing, phone) => {
+      const t = await token(`tr-sync-dropped-${state}`);
+      const portfolioId = await portfolioFor(app, t);
+      await app.inject({
         method: "POST",
-        url: "/tr/connection/sync",
+        url: "/tr/connection",
         headers: auth(t),
+        payload: { phone, pin: "1234", portfolioId },
       });
-      expect(res.statusCode).toBe(409);
-      expect(res.json()).toEqual({ error: "sync_in_progress" });
-    } finally {
-      setActiveBoss(null);
-    }
-    const [row] = await getDb()
-      .select()
-      .from(trConnections)
-      .where(eq(trConnections.portfolioId, portfolioId));
-    expect(row!.syncing).toBe(false);
-  });
+      await app.inject({ method: "POST", url: "/tr/connection/verify", headers: auth(t) });
+
+      setActiveBoss({
+        send: async () => null,
+        findJobs: async () => [{ state }],
+      } as unknown as PgBoss);
+      try {
+        const res = await app.inject({
+          method: "POST",
+          url: "/tr/connection/sync",
+          headers: auth(t),
+        });
+        expect(res.statusCode).toBe(409);
+        expect(res.json()).toEqual({ error: "sync_in_progress" });
+      } finally {
+        setActiveBoss(null);
+      }
+      const [row] = await getDb()
+        .select()
+        .from(trConnections)
+        .where(eq(trConnections.portfolioId, portfolioId));
+      expect(row!.syncing).toBe(syncing);
+    },
+  );
 
   describe("renew", () => {
     async function pairedUser(sub: string, phone: string) {

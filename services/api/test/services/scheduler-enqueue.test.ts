@@ -39,6 +39,13 @@ class FakeBoss {
 class RecordingBoss {
   calls: { name: string; data: unknown; opts: Record<string, unknown> }[] = [];
   nextResult: string | null | "throw" = "fake-job-id";
+  jobs: { state: string }[] = [];
+  lookups: { name: string; key: string }[] = [];
+
+  async findJobs(name: string, { key }: { key: string }) {
+    this.lookups.push({ name, key });
+    return this.jobs;
+  }
 
   async send(
     name: string,
@@ -59,11 +66,22 @@ describe.each([
     setActiveBoss(null);
   });
 
-  it("reports alreadyQueued when pg-boss drops the send", async () => {
+  it.each([
+    ["completed", false],
+    ["failed", false],
+    ["created", true],
+    ["retry", true],
+    ["active", true],
+  ])("reports a dropped send; a %s job in the slot: jobPending %s", async (state, jobPending) => {
     const boss = new RecordingBoss();
     boss.nextResult = null;
+    boss.jobs = [{ state: "completed" }, { state }];
     setActiveBoss(boss as unknown as PgBoss);
-    expect(await enqueue("c1")).toEqual({ queued: false, alreadyQueued: true });
+    expect(await enqueue("c1")).toEqual({ queued: false, alreadyQueued: true, jobPending });
+    // The lookup is for the key that was sent, on the same queue.
+    expect(boss.lookups).toEqual([
+      { name: boss.calls[0]!.name, key: boss.calls[0]!.opts.singletonKey },
+    ]);
   });
 
   it("reports queued for a created job, and neither without a boss", async () => {

@@ -301,42 +301,51 @@ describe("IBKR routes", () => {
       expect([200, 202]).toContain(res.statusCode);
     });
 
-    it("POST /ibkr/connection/sync 409s and releases its claim when the queue drops the job", async () => {
-      const [u] = await connApp.db
-        .insert(users)
-        .values({ authSub: "ibkr-sync-dropped", email: "dropped@ibkr.test" })
-        .returning();
-      const [p] = await connApp.db
-        .insert(portfolios)
-        .values({ userId: u.id, name: "Dropped", baseCurrency: "USD", cashCounted: false })
-        .returning();
-      await connApp.db.insert(ibkrConnections).values({
-        userId: u.id,
-        portfolioId: p.id,
-        tokenEnc: connApp.encryption.encryptString("TK"),
-        queryId: "1",
-        status: "connected",
-      });
-      const t = await token("ibkr-sync-dropped");
-
-      setActiveBoss({ send: async () => null } as unknown as PgBoss);
-      try {
-        const res = await connApp.inject({
-          method: "POST",
-          url: "/ibkr/connection/sync",
-          headers: auth(t),
+    it.each([
+      ["completed", false],
+      ["active", true],
+    ])(
+      "POST /ibkr/connection/sync 409s on a dropped send; %s job: syncing %s",
+      async (state, syncing) => {
+        const [u] = await connApp.db
+          .insert(users)
+          .values({ authSub: `ibkr-sync-dropped-${state}`, email: `dropped-${state}@ibkr.test` })
+          .returning();
+        const [p] = await connApp.db
+          .insert(portfolios)
+          .values({ userId: u.id, name: "Dropped", baseCurrency: "USD", cashCounted: false })
+          .returning();
+        await connApp.db.insert(ibkrConnections).values({
+          userId: u.id,
+          portfolioId: p.id,
+          tokenEnc: connApp.encryption.encryptString("TK"),
+          queryId: "1",
+          status: "connected",
         });
-        expect(res.statusCode).toBe(409);
-        expect(res.json()).toEqual({ error: "sync_in_progress" });
-      } finally {
-        setActiveBoss(null);
-      }
-      const [row] = await connApp.db
-        .select()
-        .from(ibkrConnections)
-        .where(eq(ibkrConnections.userId, u.id));
-      expect(row!.syncing).toBe(false);
-    });
+        const t = await token(`ibkr-sync-dropped-${state}`);
+
+        setActiveBoss({
+          send: async () => null,
+          findJobs: async () => [{ state }],
+        } as unknown as PgBoss);
+        try {
+          const res = await connApp.inject({
+            method: "POST",
+            url: "/ibkr/connection/sync",
+            headers: auth(t),
+          });
+          expect(res.statusCode).toBe(409);
+          expect(res.json()).toEqual({ error: "sync_in_progress" });
+        } finally {
+          setActiveBoss(null);
+        }
+        const [row] = await connApp.db
+          .select()
+          .from(ibkrConnections)
+          .where(eq(ibkrConnections.userId, u.id));
+        expect(row!.syncing).toBe(syncing);
+      },
+    );
 
     it("POST /ibkr/connection/reimport returns removed count", async () => {
       const t = await token("ibkr-connected-user");
