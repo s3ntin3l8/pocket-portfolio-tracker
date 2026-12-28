@@ -110,7 +110,8 @@ export interface TaxDistribution {
    *  against the trade log, `allowanceUsage.allowanceAnnual`, is converted into its
    *  `currency` instead.) Optional only for responses that predate the field. */
   currency?: string;
-  /** The holder's per-person Sparerpauschbetrag cap (€1,000 single / €2,000 joint), decimal string. */
+  /** The holder's per-person Sparerpauschbetrag cap, decimal string: the holder's own setting, else the statutory
+   *  single-assessment default of the tax year (€801 until 2022, €1,000 from 2023). */
   holderAllowanceCap: string;
   /** Sum of all per-depot FSA allocations for this holder, decimal string. */
   totalAllocated: string;

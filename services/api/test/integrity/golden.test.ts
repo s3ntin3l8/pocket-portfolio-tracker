@@ -364,16 +364,23 @@ describe("de-tax-allowance-year: an unset cap follows the statutory default of t
     expect(u.estimatedTax).toBe(e.y2022.estimatedTax);
     expect(entry.distribution.holderAllowanceCap).toBe(e.y2022.allowanceAnnual);
     expect(entry.distribution.remainingToDistribute).toBe(e.y2022.remainingToDistribute);
-    expect(entry.distribution.overAllocated).toBe(false);
+    expect(entry.distribution.overAllocated).toBe(e.y2022.overAllocated);
 
     const [summary] = await get(l, `/networth/tax/summary?year=${e.y2022.year}`);
     expect(summary.allowanceUsage).toEqual(u);
+  });
+
+  it("the 2024 cap covers the same allocation", async () => {
+    const [entry] = await get(l, `/networth/tax?year=${e.y2024.year}`);
+    expect(entry.distribution.remainingToDistribute).toBe(e.y2024.remainingToDistribute);
+    expect(entry.distribution.overAllocated).toBe(e.y2024.overAllocated);
   });
 
   it("the portfolio route distributes the 2022 cap", async () => {
     const t = await get(l, `/portfolios/${l.portfolioIds.depot}/tax?year=${e.y2022.year}`);
     expect(t.holderDistribution.holderAllowanceCap).toBe(e.y2022.allowanceAnnual);
     expect(t.holderDistribution.remainingToDistribute).toBe(e.y2022.remainingToDistribute);
+    expect(t.holderDistribution.overAllocated).toBe(e.y2022.overAllocated);
   });
 
   it("the years route applies each year's cap", async () => {

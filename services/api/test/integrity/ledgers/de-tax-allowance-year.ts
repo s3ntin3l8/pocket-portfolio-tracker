@@ -10,9 +10,11 @@ import type { Ledger } from "../ledger.js";
 //        allowance 1000, used 1000, taxable excess 1200 − 1000 = 200
 //        tax = 200 × 0.26375 = 52.75
 //
-// The depot's allocation (500) only makes the holder appear on the holder routes; the holder
+// The depot's allocation (900) only makes the holder appear on the holder routes; the holder
 // figures net against the cap, which is also what the distribution reports:
-//   2022: cap 801, remaining to distribute 801 − 500 = 301
+// It lies between the two caps, so the distribution flips with the year:
+//   2022: cap 801, 900 > 801: over-allocated, remaining to distribute max(0, 801 − 900) = 0
+//   2024: cap 1000, 900 < 1000: not over-allocated, remaining to distribute 1000 − 900 = 100
 export const deTaxAllowanceYear: Ledger = {
   name: "de-tax-allowance-year",
   asOf: "2025-02-15T12:00:00.000Z",
@@ -24,7 +26,7 @@ export const deTaxAllowanceYear: Ledger = {
       baseCurrency: "EUR",
       cashCounted: false,
       holder: "me",
-      taxAllowanceAnnual: "500",
+      taxAllowanceAnnual: "900",
     },
   },
   instruments: {},
@@ -52,7 +54,15 @@ export const deTaxAllowanceYearExpected = {
     allowanceAnnual: "801.00",
     taxableExcess: "299",
     estimatedTax: "78.86",
-    remainingToDistribute: "301.00",
+    remainingToDistribute: "0.00",
+    overAllocated: true,
   },
-  y2024: { year: 2024, allowanceAnnual: "1000.00", taxableExcess: "200", estimatedTax: "52.75" },
+  y2024: {
+    year: 2024,
+    allowanceAnnual: "1000.00",
+    taxableExcess: "200",
+    estimatedTax: "52.75",
+    remainingToDistribute: "100.00",
+    overAllocated: false,
+  },
 };
