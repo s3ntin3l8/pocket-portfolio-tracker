@@ -21,7 +21,7 @@ FX-date rule each uses), and the integrity rules below check it against those en
 | `tax.estimated`             | the regime in force: DE Σ holders' `/networth/tax?year=` `allowanceUsage.estimatedTax`; ID Σ holders' `indonesianFinalTax.estimatedTax` for that year                                            | today's rate (the DE trade log's)            |
 | `netWorthYearEnd`           | the last `/history?range=all` point of the year (`value` + `date`); for the current year the latest snapshot, not live net worth; null without snapshots                                         | each snapshot's own date                     |
 | `netWorthYearStart`         | the last `/history?range=all` point before 1 Jan of the year (`value` + `date`), the series `netWorthYearEnd` reads; null when none precedes the year                                            | each snapshot's own date                     |
-| `gain`                      | `netWorthYearEnd − netWorthYearStart − the year's net external flows` (the flows `/insights`' per-year XIRR reads); null without both ends                                                       | snapshot date / each flow's own date         |
+| `gain`                      | `netWorthYearEnd − netWorthYearStart − the net external flows between the two` (the flows `/insights`' per-year XIRR reads); null without both ends                                              | snapshot date / each flow's own date         |
 | `twr`, `xirr`               | `/insights`' `yearlyReturns` (`portfolioTwr`, `portfolioXirr`), range all, fractions; without benchmarks (they don't change the portfolio's figures)                                             | snapshot date / each flow's own date (#1020) |
 
 **`gain`** is the value change minus the year's net external flows on the portfolio's own
@@ -30,8 +30,10 @@ boundary, flows at their own date. A cash-inside portfolio's flows are deposits 
 only, so what leaves it is what the holder received: buys in, sales out at their **proceeds**,
 dividends and coupons paid out, transfers at carried cost, financing legs as in the contribution
 walk. So realized gains and dividends are part of the gain, on either boundary; account fees,
-standalone tax debits, interest and bonus cash reach it only where cash is inside. In the `ytd`
-row a flow dated after the latest snapshot is not netted, since the end value does not hold it.
+standalone tax debits, interest and bonus cash reach it only where cash is inside. The flows netted
+are those dated after `netWorthYearStart.date` up to and including `netWorthYearEnd.date`: the
+calendar year's when both are 31 Dec snapshots. A flow dated after a year's last snapshot is not in
+that end value, so it counts in the following year, whose end value holds it.
 
 It is **not** `netWorthYearEnd − netWorthYearStart − netContributed`. `netContributed` converts at
 today's rate (pairing it with dated snapshots would book a currency move as gain or loss), and for

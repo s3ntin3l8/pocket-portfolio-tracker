@@ -916,6 +916,8 @@ describe("integrity rules", () => {
       second!.gain = "160";
       b.portfolios[0]!.cashCounted = true;
       b.networthParity.contributions.dailySeries = [
+        // On the start snapshot's day: already in the start value.
+        { date: "2025-12-31", contributed: "50" },
         { date: "2026-02-01", contributed: "100" },
         // After the latest snapshot: not in the end value, so not netted.
         { date: "2026-07-01", contributed: "999" },
@@ -933,6 +935,18 @@ describe("integrity rules", () => {
       b.portfolios[0]!.years = structuredClone(b.years!);
       b.portfolios[0]!.parity.contributions.dailySeries = [];
       expect(gainRules(b)).toEqual([`portfolio:${b.portfolios[0]!.id}:2026`]);
+    });
+
+    it("nets the flows between the snapshots of a finished year, not of its calendar year", () => {
+      const b = withGain();
+      const [first, second] = b.years!.years;
+      second!.ytd = false;
+      first!.netWorthYearEnd = { value: "1000", date: "2025-12-29" };
+      second!.netWorthYearStart = { value: "1000", date: "2025-12-29" };
+      // 2025-12-31 (50) is now after the start snapshot, so it is netted here: 260 − 150.
+      // 2026-07-01 stays after the end snapshot.
+      second!.gain = "110";
+      expect(gainRules(b)).toEqual([]);
     });
 
     it("flags a wrong start, a wrong gain, and a gain without both ends", () => {

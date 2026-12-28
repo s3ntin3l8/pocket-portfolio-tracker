@@ -381,6 +381,22 @@ describe("year start and gain on the year", () => {
     });
   });
 
+  it("a flow after a finished year's last snapshot counts in the next year", async () => {
+    const t = await token("years-gain-late");
+    const id = await portfolio(t, true);
+    await book(t, id, { type: "deposit", price: "1000", executedAt: "2023-01-02T10:00:00Z" });
+    await book(t, id, { type: "deposit", price: "500", executedAt: "2024-12-31T23:00:00Z" });
+    await snapshots(id, "EUR", [
+      ["2023-12-29", "1000"],
+      ["2024-12-30", "1100"],
+      ["2025-12-31", "1650"],
+    ]);
+    const all = await years(t, `/portfolios/${id}/years`);
+    // 2024: 1,100 − 1,000. 2025: 1,650 − 1,100 − 500.
+    expect(row(all, 2024).gain).toBe("100");
+    expect(row(all, 2025).gain).toBe("50");
+  });
+
   it("a held position through an FX move: the gain is the move on the value side", async () => {
     const t = await token("years-gain-fx");
     const id = await portfolio(t, false, "HUF");

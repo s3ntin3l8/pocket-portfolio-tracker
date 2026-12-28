@@ -167,8 +167,7 @@ async function assemble(s: Sources): Promise<YearLedger> {
         tax: taxes.get(year)!,
         netWorthYearEnd: end,
         netWorthYearStart: start,
-        gain:
-          start && end && fxComplete ? gainOf(start, end, s.flows, year, year === current) : null,
+        gain: start && end && fxComplete ? gainOf(start, end, s.flows) : null,
         twr: yearly?.portfolioTwr ?? null,
         xirr: yearly?.portfolioXirr ?? null,
       });
@@ -183,20 +182,21 @@ async function assemble(s: Sources): Promise<YearLedger> {
 }
 
 /**
- * Value change minus the year's net external flows. The flows are XIRR-signed (money put in is
- * negative), so adding them takes contributions out of the change and puts money taken out back.
- * In the running year a flow dated after the latest snapshot is not in the end value yet, so it
- * is not netted either.
+ * Value change minus the net external flows between the two snapshots. The flows are XIRR-signed
+ * (money put in is negative), so adding them takes contributions out of the change and puts money
+ * taken out back. The window is the snapshots' own, not the calendar year: a flow dated after a
+ * year's last snapshot is not in that end value, and is in the next year's.
  */
 function gainOf(
-  start: { value: string },
+  start: { value: string; date: string },
   end: { value: string; date: string },
   flows: Sources["flows"],
-  year: number,
-  ytd: boolean,
 ): string {
   return flows
-    .filter((f) => f.date.getUTCFullYear() === year && (!ytd || toDateKey(f.date) <= end.date))
+    .filter((f) => {
+      const day = toDateKey(f.date);
+      return day > start.date && day <= end.date;
+    })
     .reduce((acc, f) => acc.add(f.amount), new Decimal(end.value).sub(start.value))
     .toString();
 }

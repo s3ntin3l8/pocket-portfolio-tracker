@@ -1354,13 +1354,11 @@ export function checkYearsGain(b: IntegrityBodies, skip?: Skip): Finding[] {
         out.push(finding(row.year, "a figure", "none", "years gain is missing"));
         return out;
       }
-      // Net contributed, so it comes off the change. A flow after the running year's latest
-      // snapshot is not in its end value.
+      // Net contributed, so it comes off the change: what crossed the boundary after the start
+      // snapshot, up to and including the end one.
       const flows = sum(
         contributions
-          .dailySeries!.filter(
-            (d) => d.date.startsWith(`${row.year}-`) && (!row.ytd || d.date <= end.date),
-          )
+          .dailySeries!.filter((d) => d.date > start.date && d.date <= end.date)
           .map((d) => d.contributed),
       );
       return [
