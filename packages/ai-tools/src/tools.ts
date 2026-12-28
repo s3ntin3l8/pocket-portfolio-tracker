@@ -723,6 +723,28 @@ export function createTools(client: ApiClient, opts: CreateToolsOptions = {}): A
   });
 
   add({
+    name: "get_tax_year_summary",
+    title: "Tax year summary",
+    description:
+      "German figures for the tax return, one entry per holder for one tax year (default: the current year): gains " +
+      "and losses per loss pot, Teilfreistellung amounts, income by kind, tax withheld, foreign tax by country and " +
+      "the estimated tax split. Use it for what goes on the Anlage KAP or how much tax was withheld. Under the German " +
+      "regime only holders with an FSA allocation on a depot are listed, so an empty list does not mean no tax. " +
+      "Amounts are decimal strings in `currency`, the display currency, which is not necessarily EUR. Quote `filing` " +
+      "figures by their meaning, not by form line numbers, and say the broker's Jahressteuerbescheinigung is " +
+      "authoritative. Some withholding is one unsplit amount: disclose `withheld.transactions.notItemised` and " +
+      "`withheldVsEstimated.includesNotItemised`. `estimatedTax.split: null` means the holder entered their own rate " +
+      '(`splitUnavailable: "custom_rate"`), so no parts are available. Read `basis` and say what it says about the ' +
+      "holder settings, Teilfreistellung rates and FX rate. Under the Indonesian regime the entry has " +
+      "`summary: null`; use get_tax_summary there. Disclose `fxMissingCurrencies` when non-empty. Not tax advice.",
+    inputSchema: z.object({
+      year: z.number().int().min(2000).max(2100).optional(),
+      holderId,
+    }),
+    handler: ({ year, holderId: h }) => client.getNetworthTaxSummary(year, h),
+  });
+
+  add({
     name: "get_rebalancing",
     title: "Targets and drift",
     description:

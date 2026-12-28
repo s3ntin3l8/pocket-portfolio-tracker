@@ -394,7 +394,7 @@ harvest suggestions. Under the ID regime each entry has `summary: null` and
 It is a sibling route, not a block on `/networth/tax`, because it reads every source document of
 the year and returns per-instrument and per-country rows that the Tax page does not need. The
 MCP `get_tax_summary` tool also passes `/networth/tax` through unchanged, and that response
-should stay small.
+should stay small (the summary is its own MCP tool, `get_tax_year_summary`).
 
 **One walk.** `deTaxYearSummary` (`packages/core/src/tax/year-summary.ts`) and `allowanceUsageYTD`
 share `walkDeYear`, so the summary's pots are by construction the pots the allowance is netted

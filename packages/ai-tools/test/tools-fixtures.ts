@@ -232,6 +232,9 @@ export const client = {
       ...leaky,
     },
   ]),
+  getNetworthTaxSummary: rec("getNetworthTaxSummary", [
+    { holder: { id: H1 }, regime: "DE", year: 2025, summary: { year: 2025 }, ...leaky },
+  ]),
   getPortfolioTargets: rec("getPortfolioTargets", [{ key: "equity", weight: 60 }]),
   getNetworthTargets: rec("getNetworthTargets", [{ key: "equity", weight: 70 }]),
   getInsights: rec("getInsights", { drawdown: {}, ...leaky }),
@@ -382,6 +385,7 @@ export const inputs: Record<string, unknown> = {
   get_income: { portfolioId: P1 },
   get_contributions: {},
   get_tax_summary: { year: 2025 },
+  get_tax_year_summary: { year: 2025, holderId: H1 },
   "get_tax_summary#portfolio": { portfolioId: P1, year: 2025 },
   get_rebalancing: { dimension: "asset_class" },
   "get_rebalancing#newCash": { dimension: "asset_class", newCash: "1000" },

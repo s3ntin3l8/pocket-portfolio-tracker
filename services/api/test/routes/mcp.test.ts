@@ -190,6 +190,41 @@ describe("POST /mcp", () => {
     expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true);
   });
 
+  it("serves the German tax year summary to a read-scoped token, without names", async () => {
+    const owner = await jwt("mcp-tax-year");
+    const post = async (url: string, payload: Record<string, unknown>) => {
+      const res = await app.inject({ method: "POST", url, headers: auth(owner), payload });
+      expect(res.statusCode).toBe(201);
+      return res.json() as { id: string };
+    };
+    const holder = await post("/account-holders", { name: "Holder Secretname", type: "self" });
+    await post("/portfolios", {
+      name: "Secret Depot Name",
+      baseCurrency: "eur",
+      accountHolderId: holder.id,
+      taxAllowanceAnnual: "500",
+    });
+    const pat = await mintPat(owner, "read");
+
+    const tools = (await rpc(pat, "tools/list")).json().result.tools as {
+      name: string;
+      annotations?: { readOnlyHint?: boolean };
+    }[];
+    expect(tools.find((t) => t.name === "get_tax_year_summary")?.annotations?.readOnlyHint).toBe(
+      true,
+    );
+
+    const out = await callTool(pat, "get_tax_year_summary", { year: 2025, holderId: holder.id });
+    expect(out.isError).toBe(false);
+    expect(out.data).toHaveLength(1);
+    expect(out.data[0]).toMatchObject({
+      holder: { id: holder.id },
+      regime: "DE",
+      summary: { year: 2025 },
+    });
+    expect(JSON.stringify(out.data)).not.toMatch(/Secretname|Secret Depot/);
+  });
+
   it("explains a tax concept and runs the new-cash what-if through a read-scoped token", async () => {
     const tax = await callTool(ownerPat, "explain_tax_concept", { concept: "vorabpauschale" });
     expect(tax.isError).toBe(false);

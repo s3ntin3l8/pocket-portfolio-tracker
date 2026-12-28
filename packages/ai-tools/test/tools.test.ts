@@ -5,6 +5,7 @@ import {
   createTools,
   GLOSSARY,
   isSensitiveKey,
+  PLAYBOOKS,
   stripSensitive,
   toJsonSchema,
 } from "../src/index.js";
@@ -147,6 +148,21 @@ describe("ai-tools", () => {
     } finally {
       (client as unknown as Record<string, unknown>).getNetworthTax = original;
     }
+  });
+
+  it("get_tax_year_summary states what the model has to disclose", () => {
+    const d = byName("get_tax_year_summary").description;
+    expect(d).toMatch(/decimal strings in `currency`.*not necessarily EUR/);
+    expect(d).toMatch(/`filing` figures by their meaning/);
+    expect(d).toMatch(/Jahressteuerbescheinigung is authoritative/);
+    expect(d).toMatch(/`withheld\.transactions\.notItemised`/);
+    expect(d).toMatch(/`withheldVsEstimated\.includesNotItemised`/);
+    expect(d).toMatch(/`estimatedTax\.split: null`.*own rate.*custom_rate.*no parts/);
+    expect(d).toMatch(/Read `basis`.*holder settings, Teilfreistellung rates and FX rate/);
+    expect(d).toMatch(/`summary: null`; use get_tax_summary/);
+    expect(d).toMatch(/`fxMissingCurrencies` when non-empty/);
+    expect(d).toMatch(/Not tax advice/);
+    expect(PLAYBOOKS.taxYearCheck.steps).toContain("get_tax_year_summary");
   });
 
   it("explain_tax_concept is static text, with a caveat only for non-DE users", async () => {
@@ -307,6 +323,7 @@ describe("ai-tools", () => {
   it.each([
     ["explain_import_duplicates", "importId"],
     ["get_fsa_allocation", "holderId"],
+    ["get_tax_year_summary", "holderId"],
   ])("%s rejects a non-GUID %s (no path or query injection)", (name, key) => {
     const t = byName(name);
     for (const bad of ["../x", "a/b", "1?x=2", "not-a-guid"]) {
@@ -343,6 +360,14 @@ describe("ai-tools", () => {
       `listTransactionsPaginated("${P1}",2,10,undefined,"buy","2025","x","${I1}")`,
       `listNetworthTransactionsPaginated(2,10,"buy","2025","x","${I1}")`,
       `getNetworthTax(2025,"${H1}")`,
+    ]);
+    calls.length = 0;
+    const yearSummary = byName("get_tax_year_summary");
+    await yearSummary.handler(yearSummary.inputSchema.parse({ year: 2025, holderId: H1 }));
+    await yearSummary.handler(yearSummary.inputSchema.parse({}));
+    expect(calls).toEqual([
+      `getNetworthTaxSummary(2025,"${H1}")`,
+      "getNetworthTaxSummary(undefined,undefined)",
     ]);
   });
 
