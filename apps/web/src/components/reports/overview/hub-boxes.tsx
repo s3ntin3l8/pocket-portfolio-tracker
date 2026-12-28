@@ -359,7 +359,19 @@ export async function TaxBox({ locale, currentYear }: BoxProps) {
           // All portfolios under ID is one merged entry, not a person: the lead already is it.
           .filter((h) => h.holder.id !== ID_ALL_PORTFOLIOS_ID)
           .map((h) => {
-            const id = idDetail?.get(h.holder.id)?.indonesianFinalTax;
+            // A failed load is not "no tax": no figure, no split (ReportsStatus has the retry).
+            if (idDetail?.failed.has(h.holder.id)) {
+              return (
+                <li
+                  key={h.holder.id}
+                  className="flex justify-between gap-3 border-t border-line pt-2"
+                >
+                  <span className="min-w-0 truncate text-body font-medium">{h.holder.name}</span>
+                  <span className="text-body">—</span>
+                </li>
+              );
+            }
+            const id = idDetail?.details.get(h.holder.id)?.indonesianFinalTax;
             const total = n(id?.estimatedTax);
             const withheld = n(id?.taxWithheldAtSource);
             const self = n(id?.taxToSelfPay);

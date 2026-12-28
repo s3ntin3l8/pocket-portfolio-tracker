@@ -1,6 +1,7 @@
 import { harvestSummary } from "@portfolio/core";
 import type { TaxYearSummaryEntry, YearLedger } from "@portfolio/api-client";
 import { Link } from "@/i18n/navigation";
+import { DataState } from "@/components/data-state";
 import { ScopeLink } from "@/components/scope-link";
 import { buttonVariants } from "@/components/ui/button";
 import { taxReturnHref } from "@/lib/reports/tax-return";
@@ -29,6 +30,7 @@ import { TaxByYear } from "@/components/reports/tax/tax-by-year";
 import { ForeignTaxByCountry, WithheldByKind } from "@/components/reports/tax/tax-withheld";
 import type { TaxYearDetail } from "@/lib/server-api";
 import type { TaxSummaryHolderWithCarryForward } from "@/lib/server-api/_shared";
+import { retryAfterOf, type DataFailure } from "@/lib/data-status";
 import { cn, formatDate, formatMoney, formatMoneyWhole } from "@/lib/utils";
 import type { TaxDepotRef } from "@/lib/tax-depot-refs";
 
@@ -68,6 +70,7 @@ function RegimeLink({ t }: { t: TaxTranslator }) {
 export function TaxHolderDe({
   entry,
   detail,
+  failure,
   summary,
   ledger,
   depots,
@@ -78,6 +81,8 @@ export function TaxHolderDe({
 }: {
   entry: TaxSummaryHolderWithCarryForward;
   detail: TaxYearDetail | null;
+  /** Set when this holder's detail failed to load: no sales count, a retry for the tables. */
+  failure?: DataFailure | null;
   /** The year summary (holder scope only; absent for a single depot or on a failed load). */
   summary?: (TaxYearSummaryEntry & { regime: "DE" }) | null;
   /** The year ledger behind "By year". */
@@ -124,7 +129,7 @@ export function TaxHolderDe({
             <TaxLeadDe
               allowanceUsage={u}
               estimatedTax={estimatedTax}
-              disposalCount={detail?.disposals.length ?? 0}
+              disposalCount={failure ? null : (detail?.disposals.length ?? 0)}
               money={moneyCents}
               locale={locale}
               t={t}
@@ -196,6 +201,11 @@ export function TaxHolderDe({
       />
       <TaxTierHeading title={t("tiers.evidence.title")} description={t("tiers.evidence.desc")} />
       <ReportBreakdowns>
+        {failure && (
+          <div className="min-w-0 tab:col-span-2">
+            <DataState status={failure.status} retryAfter={retryAfterOf(failure)} />
+          </div>
+        )}
         {detail && (
           <>
             <DisposalTable
@@ -266,6 +276,7 @@ export function TaxHolderDe({
  */
 export function TaxHolderId({
   detail,
+  failure,
   money,
   currency,
   locale,
@@ -276,6 +287,8 @@ export function TaxHolderId({
   t,
 }: {
   detail: TaxYearDetail | null;
+  /** Set when this holder's detail failed to load: the report is built from it. */
+  failure?: DataFailure | null;
   money: (n: string | number) => string;
   currency: string;
   locale: string;
@@ -289,6 +302,9 @@ export function TaxHolderId({
   // /networth/tax; consumed as-is (no client-side recompute), so the API stays the single
   // source of truth.
   const idTax = detail?.indonesianFinalTax;
+  if (failure) {
+    return <DataState status={failure.status} retryAfter={retryAfterOf(failure)} />;
+  }
   if (!idTax) {
     return (
       <p className="text-body-sm text-muted-foreground">

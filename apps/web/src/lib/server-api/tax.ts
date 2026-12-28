@@ -200,11 +200,23 @@ async function fetchNetworthTax(
   }
 }
 
+export type TaxYearDetails = {
+  details: Map<string, TaxYearDetail>;
+  failed: Map<string, DataFailure>;
+};
+
+/**
+ * Sales and investment income per holder for one tax year. A holder whose load failed is in
+ * `failed` (and not in `details`), so the page never reads a failed load as "no sales". Not
+ * signed in, or a holder without depots, is not a failure.
+ */
 export async function loadTaxYearDetail(
   holders: TaxSummaryHolder[],
   year?: number,
-): Promise<Map<string, TaxYearDetail>> {
-  const result = new Map<string, TaxYearDetail>();
+): Promise<TaxYearDetails> {
+  const details = new Map<string, TaxYearDetail>();
+  const failed = new Map<string, DataFailure>();
+  const result: TaxYearDetails = { details, failed };
   if (holders.length === 0) return result;
   const api = await getServerApi();
   if (!api) return result;
@@ -221,7 +233,9 @@ export async function loadTaxYearDetail(
     portfolios = await listPortfoliosCached();
     const wanted = await getSelectedPortfolioId();
     selected = portfolios.find((p) => p.id === wanted);
-  } catch {
+  } catch (err) {
+    const failure = classifyFailure(err);
+    for (const h of holders) failed.set(h.holder.id, failure);
     return result;
   }
 
@@ -240,7 +254,7 @@ export async function loadTaxYearDetail(
         // /networth/tax response already carries indonesianFinalTax on this entry.
         // Surface it directly so the reports headline isn't silently zero.
         if (regime === "ID" && entry.indonesianFinalTax) {
-          result.set(holderId, {
+          details.set(holderId, {
             currency: entry.currency,
             fxMissingCurrencies: collectFxMissing(entry),
             disposals: [],
@@ -440,7 +454,7 @@ export async function loadTaxYearDetail(
             net: t.net.toFixed(2),
           }));
 
-        result.set(holderId, {
+        details.set(holderId, {
           currency: tradeLog.displayCurrency,
           // Every payload this detail is built from — under ID the final-tax figures come
           // from these calls, not from the (synthetic) holder entry, so the page's FX
@@ -457,8 +471,9 @@ export async function loadTaxYearDetail(
           dividendTotalsByCurrency,
           indonesianFinalTax: apiIdTax,
         });
-      } catch {
-        // Best-effort per holder
+      } catch (err) {
+        // One holder's failure leaves the others' detail intact.
+        failed.set(holderId, classifyFailure(err));
       }
     }),
   );

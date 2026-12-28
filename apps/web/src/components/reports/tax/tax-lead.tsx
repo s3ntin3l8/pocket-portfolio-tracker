@@ -113,7 +113,8 @@ export function TaxLeadDe({
   allowanceUsage: AllowanceUsage;
   /** `allowanceUsage.estimatedTax` (the API's figure, foreign credit applied). */
   estimatedTax: string;
-  disposalCount: number;
+  /** `null` when the sales could not be loaded: no count is stated. */
+  disposalCount: number | null;
   money: Money;
   locale: string;
   t: TaxTranslator;
@@ -163,7 +164,10 @@ export function TaxLeadDe({
                 {signedMoney(u.realizedGainsAdjusted, money)}
               </span>
             ),
-            sub: t("hero.realizedGainsDesc", { count: disposalCount }),
+            sub:
+              disposalCount === null
+                ? undefined
+                : t("hero.realizedGainsDesc", { count: disposalCount }),
           },
           {
             key: "income",

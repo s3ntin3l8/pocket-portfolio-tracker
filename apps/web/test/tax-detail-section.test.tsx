@@ -5,6 +5,7 @@ import { render, screen, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import { TaxHolderDe, TaxHolderId } from "../src/app/[locale]/(app)/tax/tax-detail-section";
+import type { DataFailure } from "../src/lib/data-status";
 import type { TaxYearDetail } from "../src/lib/server-api";
 import type { TaxSummaryHolderWithCarryForward } from "../src/lib/server-api/_shared";
 import type { TaxTranslator } from "../src/components/tax/tax-cards";
@@ -14,6 +15,7 @@ import { followHistory } from "./url-search-params-utils";
 vi.mock("next/navigation", async (orig) => ({
   ...(await orig<typeof import("next/navigation")>()),
   ...(await import("./url-search-params-utils")).navigationHooks,
+  useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock("@/i18n/navigation", () => ({
   Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
@@ -332,13 +334,18 @@ const deEntry = (over: Partial<TaxSummaryHolderWithCarryForward> = {}) =>
 function renderDe(
   entry: TaxSummaryHolderWithCarryForward,
   detail: TaxYearDetail | null,
-  extras?: { summary?: TaxYearSummaryEntry & { regime: "DE" }; ledger?: YearLedger },
+  extras?: {
+    summary?: TaxYearSummaryEntry & { regime: "DE" };
+    ledger?: YearLedger;
+    failure?: DataFailure;
+  },
 ) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <TaxHolderDe
         entry={entry}
         detail={detail}
+        failure={extras?.failure}
         summary={extras?.summary}
         ledger={extras?.ledger}
         depots={[]}
@@ -410,6 +417,16 @@ describe("TaxHolderDe", () => {
     expect(screen.getByTestId("bank-credited")).toHaveTextContent(
       "Foreign tax your bank already creditedNot known",
     );
+  });
+
+  it("shows a failed detail load as a failure, not as a year without sales", () => {
+    renderDe(deEntry(), null, { failure: { status: "unavailable" } });
+    expect(screen.getByText(messages.DataState.unavailableTitle)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: messages.DataState.retry })).toBeInTheDocument();
+    // The lead box states no count of sales; the figures from /networth/tax still render.
+    expect(screen.queryByText("hero.realizedGainsDesc")).toBeNull();
+    expect(screen.getByText("lead.realizedGains")).toBeInTheDocument();
+    expect(screen.getByText("lead.allowanceUsed")).toBeInTheDocument();
   });
 
   it("renders nothing without allowance data", () => {
