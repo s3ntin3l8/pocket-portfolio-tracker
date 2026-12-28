@@ -73,6 +73,19 @@ describe("loadTaxYearDetail", () => {
     projectedTaxSavingAvailable: "250",
   };
 
+  /** A `/tax/detail` answer with no rows, plus the overrides. */
+  const detailRows = (o: Record<string, unknown> = {}) => ({
+    holderId: null,
+    currency: "IDR",
+    disposals: [],
+    totalProceeds: "0.00",
+    totalGain: "0.00",
+    dividendRows: [],
+    dividendTotalsByCurrency: [],
+    fxMissingCurrencies: [],
+    ...o,
+  });
+
   it("returns an empty map without calling the API when there are no holders", async () => {
     const { details: map } = await api.loadTaxYearDetail([], 2026);
     expect(map.size).toBe(0);
@@ -81,14 +94,9 @@ describe("loadTaxYearDetail", () => {
   it("carries the source payloads' fxMissingCurrencies onto the detail (Tax page FX banner)", async () => {
     h.client.listPortfolios = async () => PF;
     h.cookies = { pf: "p1" };
-    h.client.getTrades = vi.fn(async () => ({
-      displayCurrency: "IDR",
-      trades: [],
-      realizedByYear: [],
-      dividendsByYear: [],
-      fxMissingCurrencies: ["USD"],
-    }));
-    h.client.listIncomeByYear = vi.fn(async () => []);
+    h.client.getPortfolioTaxDetail = vi.fn(async () =>
+      detailRows({ fxMissingCurrencies: ["USD"] }),
+    );
     const holders = [
       {
         holder: { id: "p1" },
@@ -103,455 +111,39 @@ describe("loadTaxYearDetail", () => {
     expect(detail?.fxMissingCurrencies).toEqual(["USD"]);
   });
 
-  it("marks cash income with nothing to name it by, so the table can label it", async () => {
-    h.client.listPortfolios = async () => PF;
-    h.cookies = { pf: "p1" };
-    h.client.getTrades = vi.fn(async () => ({
-      displayCurrency: "IDR",
-      trades: [],
-      realizedByYear: [],
-      dividendsByYear: [],
-    }));
-    const row = (o: Record<string, unknown>) => ({
-      instrumentId: null,
-      instrument: null,
-      quantity: "0",
-      price: "10",
-      fees: "0",
-      tax: "0",
-      currency: "EUR",
-      executedAt: "2026-06-30",
-      status: "normal",
-      ...o,
-    });
-    h.client.listIncomeByYear = vi.fn(async () => [
-      row({ id: "c1", type: "interest" }),
-      row({ id: "c2", type: "interest", description: "Zinsen Tagesgeld", price: "5" }),
-      row({ id: "c3", type: "dividend", instrumentId: "abcdef12-3456", price: "7" }),
-    ]);
-    const holders = [
-      {
-        holder: { id: "p1" },
-        year: 2026,
-        currency: "IDR",
-        allowanceUsage: baseUsage,
-        harvestSuggestions: [],
-        distribution: {},
-      },
-    ] as unknown as TaxSummaryHolder[];
-    const detail = (await api.loadTaxYearDetail(holders, 2026)).details.get("p1")!;
-    // No instrument, no description: only the type key, so it carries cashType.
-    expect(detail.dividendRows).toContainEqual(
-      expect.objectContaining({ symbol: "interest", cashType: "interest", gross: "10.00" }),
-    );
-    // A description names the row; an instrument without a loaded symbol shows its id prefix.
-    // Neither is cash income needing a label.
-    const named = detail.dividendRows.filter((r) => r.symbol !== "interest");
-    expect(named.map((r) => r.symbol).sort()).toEqual(["Zinsen Tagesgeld", "abcdef12"]);
-    for (const r of named) expect(r).not.toHaveProperty("cashType");
-  });
-
-  it("splits cash income per paying depot, keeps instrument rows merged, totals unchanged", async () => {
-    h.client.listPortfolios = async () => PF;
-    h.cookies = { pf: "p1" };
-    h.client.getTrades = vi.fn(async () => ({
-      displayCurrency: "IDR",
-      trades: [],
-      realizedByYear: [],
-      dividendsByYear: [],
-    }));
-    const row = (o: Record<string, unknown>) => ({
-      instrumentId: null,
-      instrument: null,
-      quantity: "0",
-      fees: "0",
-      tax: "0",
-      currency: "EUR",
-      executedAt: "2026-06-30",
-      status: "normal",
-      type: "interest",
-      ...o,
-    });
-    // Interest of 10.005 at each of two depots: one row each (10.01 rounded), while the
-    // per-currency total is what one merged row gave before the split: 20.01. Two instrument
-    // rows with sub-cent parts (3.0849, 1.0049) still round one by one: 3.08 + 1.00.
-    h.client.listIncomeByYear = vi.fn(async () => [
-      row({ id: "c1", portfolioId: "p1", price: "10.005" }),
-      row({ id: "c2", portfolioId: "p2", price: "10.005" }),
-      row({
-        id: "d1",
-        portfolioId: "p1",
-        type: "dividend",
-        instrumentId: "i-sap",
-        instrument: { symbol: "SAP" },
-        price: "30",
-      }),
-      row({
-        id: "d2",
-        portfolioId: "p2",
-        type: "dividend",
-        instrumentId: "i-sap",
-        instrument: { symbol: "SAP" },
-        price: "20",
-      }),
-      row({
-        id: "e1",
-        portfolioId: "p1",
-        type: "dividend",
-        instrumentId: "i-a",
-        instrument: { symbol: "AAA" },
-        price: "3.0849",
-      }),
-      row({
-        id: "e2",
-        portfolioId: "p2",
-        type: "dividend",
-        instrumentId: "i-b",
-        instrument: { symbol: "BBB" },
-        price: "1.0049",
-      }),
-    ]);
-    const holders = [
-      {
-        holder: { id: "p1" },
-        year: 2026,
-        currency: "IDR",
-        allowanceUsage: baseUsage,
-        harvestSuggestions: [],
-        distribution: {},
-      },
-    ] as unknown as TaxSummaryHolder[];
-    const detail = (await api.loadTaxYearDetail(holders, 2026)).details.get("p1")!;
-    const cash = detail.dividendRows.filter((r) => r.cashType);
-    expect(cash.map((r) => [r.portfolioId, r.gross]).sort()).toEqual([
-      ["p1", "10.01"],
-      ["p2", "10.01"],
-    ]);
-    const sap = detail.dividendRows.filter((r) => r.symbol === "SAP");
-    expect(sap).toEqual([
-      { symbol: "SAP", currency: "EUR", gross: "50.00", tax: "0.00", net: "50.00" },
-    ]);
-    expect(detail.dividendTotalsByCurrency).toEqual([
-      // 20.01 (cash, merged as before) + 50.00 + 3.08 + 1.00
-      { currency: "EUR", gross: "74.09", tax: "0.00", net: "74.09" },
-    ]);
-  });
-
-  it("single-portfolio scope: fetches the FIFO trade log + transactions for that portfolio only", async () => {
+  it("single-portfolio scope: passes that portfolio's detail through", async () => {
     h.client.listPortfolios = async () => PF; // p1 (IDR), p2 (EUR)
     h.cookies = { pf: "p1" };
-
-    const getTrades = vi.fn(async () => ({
-      displayCurrency: "IDR",
-      trades: [
-        {
-          instrumentId: "i1",
-          instrument: { symbol: "NVDA", name: "NVIDIA", assetClass: "equity", market: "US" },
-          legs: [
-            {
-              acqDate: "2025-01-01",
-              sellDate: "2026-03-12",
-              quantity: "10",
-              cost: "1000",
-              proceeds: "1240",
-              gain: "240",
-              holdingDays: 100,
-              longTerm: false,
-              taxYear: 2026,
-            },
-            {
-              acqDate: "2024-01-01",
-              sellDate: "2025-06-01",
-              quantity: "5",
-              cost: "400",
-              proceeds: "500",
-              gain: "100",
-              holdingDays: 200,
-              longTerm: true,
-              taxYear: 2025,
-            },
-          ],
-        },
-      ],
-      realizedByYear: [
-        { year: 2025, amount: "100" },
-        { year: 2026, amount: "240" },
-      ],
-      dividendsByYear: [
-        { year: 2025, amount: "180", tax: "47" },
-        { year: 2026, amount: "133", tax: "35" },
-      ],
-    }));
-    h.client.getTrades = getTrades;
-
-    const listIncomeByYear = vi.fn(async (id: string) =>
-      id === "p1"
-        ? [
-            {
-              id: "t1",
-              portfolioId: "p1",
-              type: "dividend",
-              instrumentId: "i2",
-              instrument: { symbol: "SAP" },
-              quantity: "0",
-              price: "133",
-              fees: "0",
-              tax: "35",
-              currency: "EUR",
-              executedAt: "2026-05-01",
-              status: "normal",
-            },
-          ]
-        : [],
-    );
-    h.client.listIncomeByYear = listIncomeByYear;
-
-    const holders = [
-      {
-        holder: { id: "p1" },
-        year: 2026,
-        currency: "IDR",
-        allowanceUsage: {
-          ...baseUsage,
-          realizedGainsAdjusted: "240",
-          incomeYtd: "168",
-          usedYtd: "408",
-          remaining: "592",
-        },
-        harvestSuggestions: [],
-        distribution: {},
-      },
-    ] as unknown as TaxSummaryHolder[];
-
-    const { details: map } = await api.loadTaxYearDetail(holders, 2026);
-    expect(getTrades).toHaveBeenCalledWith("p1", "fifo");
-    expect(listIncomeByYear).toHaveBeenCalledWith("p1", 2026);
-    expect(listIncomeByYear).not.toHaveBeenCalledWith("p2");
-
-    const detail = map.get("p1");
-    expect(detail).toBeDefined();
-    // Only the 2026 leg — the 2025 leg is excluded from the disposal table (scoped to
-    // the selected tax year).
-    // A single-lot disposal — grouped, but with only one leg in `.lots` (a multi-lot
-    // disposal is covered separately below).
-    expect(detail!.disposals).toEqual([
-      {
-        symbol: "NVDA",
-        when: "2026-03-12",
-        // The underlying instrumentId is threaded through so the UI can disambiguate
-        // rows that share a displayed `symbol` (dual-listed tickers, the
-        // `instrumentId.slice(0, 8)` fallback for unnamed instruments, etc.) — see the
-        // disposal-table.tsx row key.
-        instrumentId: "i1",
-        proceeds: "1240.00",
-        gain: "240.00",
-        // No tfRatesByInstrument entry for this instrument in the fixture → defaults to
-        // 0, so gainAdjusted equals the gross gain.
-        tfRate: "0",
-        gainAdjusted: "240.00",
-        quantity: "10",
-        cost: "1000.00",
-        avgBuyPrice: "100",
-        sellPrice: "124",
-        lots: [
-          {
-            acqDate: "2025-01-01",
-            quantity: "10",
-            buyPrice: "100",
-            sellPrice: "124",
-            proceeds: "1240",
-            gain: "240",
-            holdingDays: 100,
-            longTerm: false,
-          },
-        ],
-      },
-    ]);
-    expect(detail!.totalProceeds).toBe("1240.00");
-    expect(detail!.totalGain).toBe("240.00");
-
-    // Dividend: price=133 net-credited (qty=0 → lump-sum branch), tax=35 withheld →
-    // gross = net + tax, not qty × price. Rendered in the transaction's OWN currency
-    // (EUR) — these amounts are NOT FX-converted to the holder's display currency (IDR).
-    expect(detail!.dividendRows).toEqual([
-      { symbol: "SAP", currency: "EUR", gross: "168.00", tax: "35.00", net: "133.00" },
-    ]);
-    expect(detail!.dividendTotalsByCurrency).toEqual([
-      { currency: "EUR", gross: "168.00", tax: "35.00", net: "133.00" },
-    ]);
-
-    // "By year" now comes from the year ledger (loadTaxYearLedgers), not a rough estimate here.
-    expect(detail).not.toHaveProperty("byYear");
-  });
-
-  it("groups multi-lot disposals into one aggregate row with a per-lot breakdown", async () => {
-    // An ETF bought in two tranches then sold in a single order — FIFO emits one leg
-    // per consumed lot, both sharing the sell date. The loader must group same-
-    // instrument/same-sell-date legs into ONE disposal row (an aggregate avg buy →
-    // sell price) rather than one row per lot — see loadTaxYearDetail's doc comment.
-    h.client.listPortfolios = async () => PF;
-    h.cookies = { pf: "p1" };
-    h.client.getTrades = async () => ({
-      displayCurrency: "IDR",
-      trades: [
-        {
-          instrumentId: "i-iwda",
-          instrument: {
-            symbol: "IWDA",
-            name: "iShares MSCI World",
-            assetClass: "equity",
-            market: "US",
-          },
-          legs: [
-            {
-              acqDate: "2022-06-10",
-              sellDate: "2026-04-01",
-              quantity: "8",
-              cost: "644",
-              proceeds: "771.2",
-              gain: "127.2",
-              holdingDays: 1400,
-              longTerm: true,
-              taxYear: 2026,
-            },
-            {
-              // Listed second in the feed — the loader sorts lots by acqDate, so this
-              // earlier-acquired lot must still come first in the grouped `.lots`.
-              acqDate: "2021-01-15",
-              sellDate: "2026-04-01",
-              quantity: "12",
-              cost: "853.2",
-              proceeds: "1156.8",
-              gain: "303.6",
-              holdingDays: 1900,
-              longTerm: true,
-              taxYear: 2026,
-            },
-          ],
-        },
-      ],
-      realizedByYear: [],
-      dividendsByYear: [],
+    const rows = detailRows({
+      totalProceeds: "1240.00",
+      totalGain: "240.00",
+      disposals: [{ symbol: "NVDA", when: "2026-03-12" }],
+      dividendRows: [{ symbol: "SAP", currency: "EUR", gross: "168.00" }],
+      dividendTotalsByCurrency: [{ currency: "EUR", gross: "168.00" }],
     });
-    h.client.listIncomeByYear = async () => [];
+    const getPortfolioTaxDetail = vi.fn(async () => rows);
+    h.client.getPortfolioTaxDetail = getPortfolioTaxDetail;
+    const getNetworthTaxDetail = vi.fn();
+    h.client.getNetworthTaxDetail = getNetworthTaxDetail;
 
-    const holders = [
-      {
-        holder: { id: "p1" },
-        year: 2026,
-        allowanceUsage: baseUsage,
-        harvestSuggestions: [],
-        distribution: {},
-        // 30% Teilfreistellung for this ETF, same map allowanceUsage was computed with.
-        tfRatesByInstrument: { "i-iwda": "0.30" },
-      },
-    ] as unknown as TaxSummaryHolder[];
+    const holders = [{ holder: { id: "p1" }, year: 2026 }] as unknown as TaxSummaryHolder[];
+    const detail = (await api.loadTaxYearDetail(holders, 2026)).details.get("p1");
 
-    const detail = (await api.loadTaxYearDetail(holders, 2026)).details.get("p1")!;
-    // ONE row, not two — the two legs (same instrument, same sell date) collapse.
-    expect(detail.disposals).toHaveLength(1);
-    const [row] = detail.disposals;
-    expect(row.symbol).toBe("IWDA");
-    expect(row.when).toBe("2026-04-01");
-    expect(row.quantity).toBe("20"); // 12 + 8
-    expect(row.proceeds).toBe("1928.00"); // 1156.8 + 771.2
-    expect(row.gain).toBe("430.80"); // 303.6 + 127.2
-    expect(row.tfRate).toBe("0.3");
-    expect(row.gainAdjusted).toBe("301.56"); // 430.80 × 0.70
-    // avg buy price = Σcost/Σqty = (853.2+644)/20 = 74.86; sell price = Σproceeds/Σqty = 96.4
-    expect(Number(row.avgBuyPrice)).toBeCloseTo(74.86, 2);
-    expect(Number(row.sellPrice)).toBeCloseTo(96.4, 2);
-    // Both lots retained, sorted oldest-acquired first.
-    expect(row.lots).toHaveLength(2);
-    expect(row.lots.map((l) => l.acqDate)).toEqual(["2021-01-15", "2022-06-10"]);
-    expect(row.lots[0].quantity).toBe("12");
-    expect(row.lots[0].proceeds).toBe("1156.8");
-    expect(row.lots[0].gain).toBe("303.6");
+    expect(getPortfolioTaxDetail).toHaveBeenCalledWith("p1", 2026);
+    expect(getNetworthTaxDetail).not.toHaveBeenCalled();
+    const { holderId: _holderId, ...expected } = rows;
+    expect(detail).toEqual({ ...expected, indonesianFinalTax: undefined });
   });
 
-  it("groups dividend rows per currency instead of mislabeling/summing across currencies", async () => {
-    // No client-side FX path exists for these raw transaction amounts (unlike every
-    // other figure on the page, which comes pre-converted from the backend trade log),
-    // so a holder with dividends in two currencies must get two distinct rows/totals —
-    // never a single sum mislabeled with the display currency.
-    h.client.listPortfolios = async () => PF;
-    h.cookies = { pf: "p1" };
-    h.client.getTrades = async () => ({
-      displayCurrency: "IDR",
-      trades: [],
-      realizedByYear: [],
-      dividendsByYear: [],
-    });
-    h.client.listIncomeByYear = async () => [
-      {
-        id: "t1",
-        portfolioId: "p1",
-        type: "dividend",
-        instrumentId: "i-sap",
-        instrument: { symbol: "SAP" },
-        quantity: "0",
-        price: "133",
-        fees: "0",
-        tax: "35",
-        currency: "EUR",
-        executedAt: "2026-05-01",
-        status: "normal",
-      },
-      {
-        id: "t2",
-        portfolioId: "p1",
-        type: "dividend",
-        instrumentId: "i-nvda",
-        instrument: { symbol: "NVDA" },
-        quantity: "0",
-        price: "80",
-        fees: "0",
-        tax: "20",
-        currency: "USD",
-        executedAt: "2026-06-01",
-        status: "normal",
-      },
-    ];
-
-    const holders = [
-      {
-        holder: { id: "p1" },
-        year: 2026,
-        allowanceUsage: baseUsage,
-        harvestSuggestions: [],
-        distribution: {},
-      },
-    ] as unknown as TaxSummaryHolder[];
-
-    const detail = (await api.loadTaxYearDetail(holders, 2026)).details.get("p1")!;
-    expect(detail.dividendRows).toEqual(
-      expect.arrayContaining([
-        { symbol: "SAP", currency: "EUR", gross: "168.00", tax: "35.00", net: "133.00" },
-        { symbol: "NVDA", currency: "USD", gross: "100.00", tax: "20.00", net: "80.00" },
-      ]),
-    );
-    // Two separate per-currency totals — NOT one combined "268" sum across EUR + USD.
-    expect(detail.dividendTotalsByCurrency).toEqual([
-      { currency: "EUR", gross: "168.00", tax: "35.00", net: "133.00" },
-      { currency: "USD", gross: "100.00", tax: "20.00", net: "80.00" },
-    ]);
-  });
-
-  it("holder scope: fetches one FIFO trade log per holder via getNetWorthTrades", async () => {
+  it("holder scope: fetches one detail per holder", async () => {
     h.client.listPortfolios = async () => [
       { id: "p1", name: "A", baseCurrency: "IDR", accountHolderId: "h1" },
       { id: "p2", name: "B", baseCurrency: "EUR", accountHolderId: "h2" },
     ];
     h.cookies = {}; // aggregate — no single portfolio selected
 
-    const getNetWorthTrades = vi.fn(async () => ({
-      displayCurrency: "IDR",
-      trades: [],
-      realizedByYear: [],
-      dividendsByYear: [],
-    }));
-    h.client.getNetWorthTrades = getNetWorthTrades;
-    h.client.listIncomeByYear = async () => [];
+    const getNetworthTaxDetail = vi.fn(async () => [detailRows()]);
+    h.client.getNetworthTaxDetail = getNetworthTaxDetail;
 
     const holders = [
       {
@@ -572,8 +164,8 @@ describe("loadTaxYearDetail", () => {
 
     const { details: map } = await api.loadTaxYearDetail(holders, 2026);
     expect(map.size).toBe(2);
-    expect(getNetWorthTrades).toHaveBeenCalledWith("fifo", undefined, "h1");
-    expect(getNetWorthTrades).toHaveBeenCalledWith("fifo", undefined, "h2");
+    expect(getNetworthTaxDetail).toHaveBeenCalledWith(2026, "h1");
+    expect(getNetworthTaxDetail).toHaveBeenCalledWith(2026, "h2");
   });
 
   it("isolates a per-holder failure — one holder's fetch throwing doesn't drop the others", async () => {
@@ -582,15 +174,10 @@ describe("loadTaxYearDetail", () => {
       { id: "p2", name: "B", baseCurrency: "EUR", accountHolderId: "h2" },
     ];
     h.cookies = {};
-    h.client.getNetWorthTrades = async (
-      _method: string,
-      _costBasis: string | undefined,
-      holderId: string,
-    ) => {
+    h.client.getNetworthTaxDetail = async (_year: number, holderId: string) => {
       if (holderId === "h1") throw new Error("boom");
-      return { displayCurrency: "EUR", trades: [], realizedByYear: [], dividendsByYear: [] };
+      return [detailRows()];
     };
-    h.client.listIncomeByYear = async () => [];
 
     const holders = [
       {
@@ -622,21 +209,15 @@ describe("loadTaxYearDetail", () => {
     distribution: {},
   })) as unknown as TaxSummaryHolder[];
 
-  it("reports a holder whose income list is rate limited, and keeps the other's detail", async () => {
+  it("reports a holder whose detail is rate limited, and keeps the other's detail", async () => {
     h.client.listPortfolios = async () => [
       { id: "p1", name: "A", baseCurrency: "EUR", accountHolderId: "h1" },
       { id: "p2", name: "B", baseCurrency: "EUR", accountHolderId: "h2" },
     ];
     h.cookies = {};
-    h.client.getNetWorthTrades = async () => ({
-      displayCurrency: "EUR",
-      trades: [],
-      realizedByYear: [],
-      dividendsByYear: [],
-    });
-    h.client.listIncomeByYear = async (portfolioId: string) => {
-      if (portfolioId === "p1") throw Object.assign(new Error("slow down"), { status: 429 });
-      return [];
+    h.client.getNetworthTaxDetail = async (_year: number, holderId: string) => {
+      if (holderId === "h1") throw Object.assign(new Error("slow down"), { status: 429 });
+      return [detailRows()];
     };
 
     const { details, failed } = await api.loadTaxYearDetail(twoHolders, 2026);
@@ -680,14 +261,8 @@ describe("loadTaxYearDetail", () => {
     ];
     h.cookies = {};
     h.client.getPreferences = async () => ({ taxRegime: "ID" });
-    const getNetWorthTrades = vi.fn(async () => ({
-      displayCurrency: "IDR",
-      trades: [],
-      realizedByYear: [],
-      dividendsByYear: [],
-    }));
-    h.client.getNetWorthTrades = getNetWorthTrades;
-    h.client.listIncomeByYear = async () => [];
+    const getNetworthTaxDetail = vi.fn(async () => [detailRows()]);
+    h.client.getNetworthTaxDetail = getNetworthTaxDetail;
     const row = (o: Record<string, unknown>) => ({
       symbol: "X",
       currency: "IDR",
@@ -761,7 +336,7 @@ describe("loadTaxYearDetail", () => {
     expect(id.taxToSelfPay).toBe("100.00");
     // The sentinel is never sent to the API as a holder id (it 500'd there and blanked the
     // whole ID detail).
-    expect(getNetWorthTrades).toHaveBeenCalledWith("fifo", undefined, undefined);
+    expect(getNetworthTaxDetail).toHaveBeenCalledWith(2026, undefined);
   });
 
   it("ID_ALL_PORTFOLIOS aggregate sentinel resolves to every portfolio in scope (not grouped by account holder)", async () => {
@@ -777,21 +352,13 @@ describe("loadTaxYearDetail", () => {
     const idHolders = await api.loadNetworthTax(2026, "ID");
     expect(idHolders).toHaveLength(1);
 
-    const getNetWorthTrades = vi.fn(async () => ({
-      displayCurrency: "IDR",
-      trades: [],
-      realizedByYear: [],
-      dividendsByYear: [],
-    }));
-    h.client.getNetWorthTrades = getNetWorthTrades;
-    const listIncomeByYear = vi.fn(async () => []);
-    h.client.listIncomeByYear = listIncomeByYear;
+    const getNetworthTaxDetail = vi.fn(async () => [detailRows()]);
+    h.client.getNetworthTaxDetail = getNetworthTaxDetail;
 
-    await api.loadTaxYearDetail(idHolders, 2026);
-    // Both portfolios' income is fetched — the sentinel resolved to "every
-    // portfolio", not filtered down by a (non-existent) accountHolderId match.
-    expect(listIncomeByYear).toHaveBeenCalledWith("p1", 2026);
-    expect(listIncomeByYear).toHaveBeenCalledWith("p2", 2026);
+    const { details } = await api.loadTaxYearDetail(idHolders, 2026);
+    // One request with no holder id: the API covers every depot.
+    expect(getNetworthTaxDetail).toHaveBeenCalledWith(2026, undefined);
+    expect(details.size).toBe(1);
   });
 });
 

@@ -16,11 +16,7 @@ export const transactionsCache = createStore<{
   monthCounts: Record<string, number>;
   draftCount: number;
 }>();
-export const tradesCache = createStore<{
-  trades: unknown[];
-  realizedByYear: unknown[];
-  dividendsByYear: unknown[];
-}>();
+export const tradesCache = createStore<TradeLog>();
 export const performanceCache = createStore<{
   xirr: number | null;
   netWorth: string;

@@ -496,6 +496,63 @@ export const taxYearSummaryEntrySchema = z.discriminatedUnion("regime", [
 /** `GET /networth/tax/summary?year=&holderId=`. */
 export const taxYearSummaryResponseSchema = z.array(taxYearSummaryEntrySchema);
 
+const taxYearDetailShape = {
+  currency: z.string(),
+  disposals: z.array(
+    z.looseObject({
+      symbol: z.string(),
+      when: z.string(),
+      instrumentId: z.string(),
+      proceeds: decimalOut,
+      gain: decimalOut,
+      tfRate: decimalOut,
+      gainAdjusted: decimalOut,
+      quantity: decimalOut,
+      cost: decimalOut,
+      avgBuyPrice: decimalOut,
+      sellPrice: decimalOut,
+      lots: z.array(
+        z.looseObject({
+          acqDate: z.string(),
+          quantity: decimalOut,
+          buyPrice: decimalOut,
+          sellPrice: decimalOut,
+          proceeds: decimalOut,
+          gain: decimalOut,
+          holdingDays: z.number().int(),
+          longTerm: z.boolean(),
+        }),
+      ),
+    }),
+  ),
+  totalProceeds: decimalOut,
+  totalGain: decimalOut,
+  dividendRows: z.array(
+    z.looseObject({
+      symbol: z.string(),
+      cashType: z.enum(["dividend", "coupon", "interest"]).optional(),
+      portfolioId: z.string().optional(),
+      currency: z.string(),
+      gross: decimalOut,
+      tax: decimalOut,
+      net: decimalOut,
+    }),
+  ),
+  dividendTotalsByCurrency: z.array(
+    z.looseObject({ currency: z.string(), gross: decimalOut, tax: decimalOut, net: decimalOut }),
+  ),
+  fxMissingCurrencies: z.array(z.string()),
+};
+
+/** `GET /portfolios/:portfolioId/tax/detail?year=` (docs/tax.md "Year detail"). */
+export const taxYearDetailResponseSchema = z.looseObject(taxYearDetailShape);
+
+/** `GET /networth/tax/detail?year=&holderId=`: one entry per holder; `holderId` is null on the
+ *  Indonesian regime's all-portfolios entry. */
+export const networthTaxDetailResponseSchema = z.array(
+  z.looseObject({ holderId: z.string().nullable(), ...taxYearDetailShape }),
+);
+
 const feeTotalsShape = {
   order: decimalOut,
   savingsPlan: decimalOut,
@@ -643,6 +700,8 @@ export type PaginatedNetworthTransactionsResponse = z.infer<
 export type TaxYearSummary = z.infer<typeof taxYearSummarySchema>;
 export type TaxYearSummaryEntry = z.infer<typeof taxYearSummaryEntrySchema>;
 export type TaxYearSummaryResponse = z.infer<typeof taxYearSummaryResponseSchema>;
+export type TaxYearDetailResponse = z.infer<typeof taxYearDetailResponseSchema>;
+export type NetworthTaxDetailResponse = z.infer<typeof networthTaxDetailResponseSchema>;
 export type FeesResponse = z.infer<typeof feesResponseSchema>;
 export type YearLedgerResponse = z.infer<typeof yearLedgerResponseSchema>;
 export type AdminJobRunsResponse = z.infer<typeof adminJobRunsResponseSchema>;
