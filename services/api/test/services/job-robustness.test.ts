@@ -262,4 +262,28 @@ describe("broker sync sweeps (connection selection)", () => {
     const rows = await getDb().select().from(trConnections);
     expect(rows.filter((r) => r.syncing)).toEqual([]);
   });
+
+  it("skips a connection whose manual sync holds the IBKR claim", async () => {
+    const id = [...ids.ibkr].find(([, name]) => name === "error")![0];
+    const claim = (syncing: boolean) =>
+      getDb()
+        .update(ibkrConnections)
+        .set({ syncing, updatedAt: new Date() })
+        .where(eq(ibkrConnections.id, id));
+    await claim(true);
+    expect(await run("ibkr")).toEqual(["connected"]);
+    await claim(false);
+  });
+
+  it("releases the IBKR claim when a sync throws", async () => {
+    await runIbkrSyncSweep({
+      db: getDb(),
+      log,
+      sync: async () => {
+        throw new Error("boom");
+      },
+    });
+    const rows = await getDb().select().from(ibkrConnections);
+    expect(rows.filter((r) => r.syncing)).toEqual([]);
+  });
 });

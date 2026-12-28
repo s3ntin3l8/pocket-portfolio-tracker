@@ -169,8 +169,14 @@ describe("syncIbkrConnection", () => {
       (await getDb().select().from(ibkrConnections).where(eq(ibkrConnections.id, conn.id)))[0]!;
 
     await syncIbkrConnection(getDb(), enc, failingFlex("error"), conn);
+    const first = await row();
+    // Overwrite the stored message so the second failure has to write its own.
+    await getDb()
+      .update(ibkrConnections)
+      .set({ lastError: "stale" })
+      .where(eq(ibkrConnections.id, conn.id));
     await syncIbkrConnection(getDb(), enc, failingFlex("error"), await row());
-    expect(await row()).toMatchObject({ status: "error" });
+    expect(await row()).toMatchObject({ status: "error", lastError: first.lastError });
     await syncIbkrConnection(getDb(), enc, failingFlex("expired"), await row());
     expect(await row()).toMatchObject({ status: "expired" });
   });

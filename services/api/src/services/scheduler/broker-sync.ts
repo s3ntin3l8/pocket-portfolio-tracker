@@ -134,12 +134,41 @@ export async function runIbkrSyncSweep(
       .select()
       .from(ibkrConnections)
       .where(targetId ? and(eq(ibkrConnections.id, targetId), ibkrSyncable()) : ibkrSyncable());
-    for (const conn of conns) {
-      const result = await sync(conn);
-      if (result.status === "connected") {
-        log.info({ connectionId: conn.id, result }, "ibkr sync complete");
-      } else {
-        log.warn({ connectionId: conn.id, result }, "ibkr sync non-connected");
+    for (let conn of conns) {
+      // The cron claims each connection like the TR sweep, so it can't run beside a manual
+      // sync. A targeted job's claim was already taken by the route.
+      if (!targetId) {
+        const [claimed] = await db
+          .update(ibkrConnections)
+          .set({ syncing: true, updatedAt: new Date() })
+          .where(
+            and(
+              eq(ibkrConnections.id, conn.id),
+              ibkrSyncable(),
+              or(
+                eq(ibkrConnections.syncing, false),
+                lt(ibkrConnections.updatedAt, new Date(Date.now() - SYNC_CLAIM_LEASE_MS)),
+              ),
+            ),
+          )
+          .returning();
+        if (!claimed) continue;
+        conn = claimed;
+      }
+      try {
+        const result = await sync(conn);
+        if (result.status === "connected") {
+          log.info({ connectionId: conn.id, result }, "ibkr sync complete");
+        } else {
+          log.warn({ connectionId: conn.id, result }, "ibkr sync non-connected");
+        }
+      } finally {
+        if (!targetId) {
+          await db
+            .update(ibkrConnections)
+            .set({ syncing: false, updatedAt: new Date() })
+            .where(and(eq(ibkrConnections.id, conn.id), eq(ibkrConnections.syncing, true)));
+        }
       }
     }
   } catch (err) {

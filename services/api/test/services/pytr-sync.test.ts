@@ -116,6 +116,7 @@ describe("syncTrConnection", () => {
     const second = await failWith(new PytrError("second"));
     expect(second.status).toBe("error");
     expect(second.lastError).not.toBeNull();
+    expect(second.lastError).not.toBe(first.lastError);
     expect(first.status).toBe("error");
     expect(onExpired).not.toHaveBeenCalled();
 
