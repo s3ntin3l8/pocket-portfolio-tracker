@@ -17,8 +17,19 @@ WORKDIR /app
 ENV NPM_CONFIG_FETCH_RETRIES=5 \
     NPM_CONFIG_FETCH_RETRY_MINTIMEOUT=20000 \
     NPM_CONFIG_FETCH_RETRY_MAXTIMEOUT=120000
-COPY . .
-RUN npm ci --omit=dev
+# Manifests only, one line per workspace: a new workspace under packages/ needs its
+# line here (and its COPY lines below) if the API imports it at runtime.
+COPY package.json package-lock.json ./
+COPY services/api/package.json ./services/api/
+COPY packages/ai-tools/package.json ./packages/ai-tools/
+COPY packages/api-client/package.json ./packages/api-client/
+COPY packages/core/package.json ./packages/core/
+COPY packages/db/package.json ./packages/db/
+COPY packages/market-data/package.json ./packages/market-data/
+COPY packages/schema/package.json ./packages/schema/
+# The filter keeps apps/web's dependencies out; npm follows the @portfolio/* links,
+# so the workspace packages' own dependencies are installed too.
+RUN npm ci --omit=dev --workspace @portfolio/api --include-workspace-root
 
 # --- Minimal runtime image ---
 FROM node:26-slim AS production
