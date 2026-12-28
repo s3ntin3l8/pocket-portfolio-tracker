@@ -3730,6 +3730,7 @@
       "get_income": "Income",
       "get_contributions": "Contributions",
       "get_tax_summary": "Tax summary",
+      "get_tax_year_summary": "Tax year summary",
       "get_rebalancing": "Targets and drift",
       "get_insights": "Insights",
       "lookup_instrument": "Instrument lookup",

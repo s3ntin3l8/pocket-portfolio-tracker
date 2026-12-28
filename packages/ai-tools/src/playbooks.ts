@@ -39,7 +39,8 @@ export const PLAYBOOKS = {
       "tax year, allowance or FSA split.",
     task: (year) => `Check my tax position${year ? ` for ${year}` : " for the current year"}.`,
     steps:
-      "Use get_tax_summary and get_portfolio_summary. Report allowance used vs available per holder and depot, " +
+      "Use get_tax_summary and get_portfolio_summary. For a past year's figures (what was withheld, what goes on " +
+      "the return) also use get_tax_year_summary. Report allowance used vs available per holder and depot, " +
       "realized gains, and whether the allocation across depots looks sensible (get_fsa_allocation shows the " +
       "split per depot; explain_tax_concept explains terms like Vorabpauschale). Not tax advice.",
   },
