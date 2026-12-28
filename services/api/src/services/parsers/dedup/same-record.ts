@@ -22,3 +22,11 @@ export function isSameRecord(
 ): boolean {
   return !!externalId && keys.has(`${source}|${externalId}`);
 }
+
+/**
+ * Whether `source` is a broker feed. Within one feed the broker's event id is the identity, so
+ * rows of that same source are never economic-match candidates, only the same record.
+ */
+export function isBrokerSyncSource(source: string): boolean {
+  return source === "pytr" || source === "ibkr";
+}

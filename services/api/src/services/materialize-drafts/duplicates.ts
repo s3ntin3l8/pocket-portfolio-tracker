@@ -2,7 +2,7 @@ import { and, eq, gte, lte } from "drizzle-orm";
 import { transactions } from "@portfolio/db";
 import type { ParsedTransaction } from "@portfolio/schema";
 import { findCrossSourceDuplicates, classifyMatchBySource } from "../parsers/dedup.js";
-import { isSameRecord, sameRecordKeys } from "../parsers/dedup/same-record.js";
+import { isBrokerSyncSource, isSameRecord, sameRecordKeys } from "../parsers/dedup/same-record.js";
 import { getStagedDocumentId } from "../../storage/receipts.js";
 import { CONFIRMED_TX_STATUSES, isEnrichmentCapable } from "../import-policy.js";
 import type { ResolvedDraft } from "./instruments.js";
@@ -121,7 +121,7 @@ export async function classifyDraftDuplicates(
   // it), so a different id is a different event however alike it looks. For a broker sync,
   // rows of that same broker are therefore no candidates at all — filtered before matching,
   // so such a row cannot consume a draft that has a real cross-source counterpart.
-  const isBrokerSync = source === "pytr" || source === "ibkr";
+  const isBrokerSync = isBrokerSyncSource(source);
   const candidatesOf = (list: typeof rows) =>
     list.filter((r) => !(isBrokerSync && r.source === source)).map(toCandidate);
   const committedCandidates: CommittedCandidate[] = candidatesOf(confirmedRows);
