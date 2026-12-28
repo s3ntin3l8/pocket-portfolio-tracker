@@ -15,6 +15,7 @@ import { ensureDb, getDb, closeDb } from "../../src/db/client.js";
 import { recordDailySnapshots } from "../../src/services/snapshots.js";
 import { runRecomputeJobs } from "../../src/services/scheduler/recompute.js";
 import { runIbkrSyncSweep, runTrSyncSweep } from "../../src/services/scheduler/broker-sync.js";
+import { SYNC_CLAIM_LEASE_MS } from "../../src/services/scheduler/config.js";
 import { withPortfolioLock } from "../../src/services/scheduler/portfolio-lock.js";
 import { enqueueRecompute, setActiveBoss } from "../../src/services/scheduler/enqueue.js";
 
@@ -371,10 +372,9 @@ describe("broker sync sweeps (per-connection isolation)", () => {
       );
     });
 
-    it("goes on, and releases the claim, when recording the failure fails too", async () => {
-      const { first, second } = await order();
-      // Only the failure record sets `lastError`; claim and release go through.
-      const db = new Proxy(getDb(), {
+    /** A db on which only the failure record (the one write of `lastError`) throws. */
+    const failingRecord = () =>
+      new Proxy(getDb(), {
         get: (target, prop) => {
           if (prop !== "update") return Reflect.get(target, prop);
           return (t: typeof table) => ({
@@ -385,7 +385,10 @@ describe("broker sync sweeps (per-connection isolation)", () => {
           });
         },
       });
-      expect(await run(first, undefined, db)).toEqual([first, second]);
+
+    it("goes on, and releases the claim, when recording the failure fails too", async () => {
+      const { first, second } = await order();
+      expect(await run(first, undefined, failingRecord())).toEqual([first, second]);
       expect(await row(first)).toMatchObject({ lastError: null, syncing: false });
       expect(log.error).toHaveBeenCalledWith(
         expect.objectContaining({ connectionId: first }),
@@ -400,6 +403,67 @@ describe("broker sync sweeps (per-connection isolation)", () => {
       expect(await row(id)).toMatchObject({
         lastError: "mapper failed at [path]",
         syncing: false,
+      });
+    });
+
+    it("clears syncing on a targeted run when recording the failure fails", async () => {
+      const id = ids[broker][0]!;
+      await getDb().update(table).set({ syncing: true }).where(eq(table.id, id));
+      expect(await run(id, id, failingRecord())).toEqual([id]);
+      expect(await row(id)).toMatchObject({ lastError: null, syncing: false });
+    });
+
+    describe("a claim that changed during the sync that then throws", () => {
+      afterEach(() => vi.useRealTimers());
+
+      const afterLease = () =>
+        vi.setSystemTime(new Date(Date.now() + SYNC_CLAIM_LEASE_MS + 60_000));
+      /** Sweeps with `during` run inside the first connection's sync; returns that row. */
+      const sweepWith = async (during: (id: string) => Promise<unknown>) => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        let failed: string | undefined;
+        await sweep({
+          db: getDb(),
+          log: log as never,
+          sync: async (c: { id: string }) => {
+            if (failed) return { status: "connected" };
+            failed = c.id;
+            await during(c.id);
+            throw new Error("boom");
+          },
+        });
+        return row(failed!);
+      };
+      const write = (id: string, values: { syncing?: boolean; lastError?: string }) =>
+        getDb()
+          .update(table)
+          .set({ ...values, updatedAt: new Date() })
+          .where(eq(table.id, id));
+
+      it("leaves a connection another worker re-claimed alone", async () => {
+        const after = await sweepWith(async (id) => {
+          afterLease();
+          await write(id, { syncing: true, lastError: "newer" });
+        });
+        expect(after).toMatchObject({ lastError: "newer", syncing: true });
+      });
+
+      it("leaves an already released connection alone", async () => {
+        const after = await sweepWith((id) => write(id, { syncing: false, lastError: "newer" }));
+        expect(after).toMatchObject({ lastError: "newer", syncing: false });
+      });
+
+      it("still releases a claim bumped within its lease", async () => {
+        const after = await sweepWith(async (id) => {
+          vi.setSystemTime(new Date(Date.now() + 1000));
+          await write(id, {});
+        });
+        expect(after).toMatchObject({ lastError: "boom", syncing: false });
+      });
+
+      it("still releases an untouched claim after its lease", async () => {
+        const after = await sweepWith(async () => afterLease());
+        expect(after).toMatchObject({ lastError: "boom", syncing: false });
       });
     });
   });
