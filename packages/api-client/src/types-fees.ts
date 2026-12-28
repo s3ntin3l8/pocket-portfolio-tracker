@@ -85,7 +85,7 @@ export interface YearLedgerRow {
     /** The regime's own estimate for the year (DE: Σ holders' `estimatedTax`; ID: Σ holders'
      *  `indonesianFinalTax.estimatedTax`); null with `unavailable`. */
     estimated: string | null;
-    /** DE: the Sparerpauschbetrag used that year (today's settings); null otherwise. */
+    /** DE: the Sparerpauschbetrag used that year (today's settings; an unset cap follows the year); null otherwise. */
     allowanceUsed: string | null;
     unavailable: "no_tax_allowance" | "holder_level" | null;
     /** Some portfolios in scope are outside every holder the tax covers. */

@@ -12,6 +12,7 @@ import { anomalies } from "./anomalies.js";
 import { deTax } from "./de-tax.js";
 import { deTaxPots } from "./de-tax-pots.js";
 import { deTaxSlice } from "./de-tax-slice.js";
+import { deTaxAllowanceYear } from "./de-tax-allowance-year.js";
 import { deTaxDepots } from "./de-tax-depots.js";
 import { deTaxChurchCredit, deTaxSummary, deTaxSummaryRates } from "./de-tax-summary.js";
 import { merger } from "./merger.js";
@@ -41,6 +42,7 @@ export const allLedgers: Ledger[] = [
   deTax,
   deTaxPots,
   deTaxSlice,
+  deTaxAllowanceYear,
   deTaxDepots,
   deTaxSummary,
   deTaxSummaryRates,

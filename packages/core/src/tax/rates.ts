@@ -60,6 +60,17 @@ export const BASISZINS_BY_YEAR: Readonly<Record<number, string>> = {
   2026: "0.0320", // BMF Jan 2026, IV C 1 - S 1980/00230/012/001 (BStBl 2026 I S. 155)
 };
 
+/** The first tax year of the EUR 1,000 Sparerpauschbetrag (Jahressteuergesetz 2022). */
+const ALLOWANCE_RAISE_YEAR = 2023;
+
+/**
+ * The statutory single-assessment Sparerpauschbetrag (§20 Abs. 9 EStG) for `year`, in EUR:
+ * 801 until 2022, 1,000 from 2023. A jointly assessed couple sets its own cap.
+ */
+export function statutoryAllowanceEur(year: number): string {
+  return year < ALLOWANCE_RAISE_YEAR ? "801" : "1000";
+}
+
 /** Basiszins for `year`, or null (and a warning via `warn`) when no official value is known. */
 export function basiszinsFor(year: number, warn?: (msg: string) => void): string | null {
   const v = BASISZINS_BY_YEAR[year];

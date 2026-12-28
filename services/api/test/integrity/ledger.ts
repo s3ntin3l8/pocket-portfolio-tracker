@@ -86,7 +86,7 @@ export interface Ledger {
    */
   holders?: Record<
     string,
-    { name: string; taxAllowanceAnnual: string; capitalGainsTaxRate?: string; churchTax?: boolean }
+    { name: string; taxAllowanceAnnual?: string; capitalGainsTaxRate?: string; churchTax?: boolean }
   >;
   portfolios: Record<
     string,

@@ -65,8 +65,8 @@ draws it as a hatched segment after the received income; the printed figure stay
 
 **`tax.allowanceUsed`** (DE): the Sparerpauschbetrag the year used, Σ holders' `/networth/tax?year=`
 `allowanceUsage.usedYtd` (in cents, as that route reports it), on the holders' settings as they
-are today (`basis.currentSettings`). Null under the ID regime, and wherever `tax.estimated` is
-null. `YEARS_TAX` checks it against `/networth/tax`.
+are today (`basis.currentSettings`; an unset cap follows the tax year). Null under the ID regime,
+and wherever `tax.estimated` is null. `YEARS_TAX` checks it against `/networth/tax`.
 
 On `/portfolios/:id/years` everything is in the portfolio's base currency, so `twr`/`xirr` are
 the same computation on that portfolio's own series in its base currency (the index
@@ -98,7 +98,8 @@ nothing was measured — never 0.
 - `realizedMethod: "average"`: realized gains use average cost (`/trades`' default); the German
   tax module nets FIFO legs, so the two can differ for a partial sale.
 - `currentSettings: true`: tax uses the holder's settings and the tax regime as they are today,
-  for every year (per-year settings: #1410).
+  for every year (per-year settings: #1688). With no cap set, the default allowance follows the
+  tax year (EUR 801 until 2022, EUR 1,000 from 2023).
 
 `fxMissingCurrencies` (always present) lists the currencies left out anywhere in the request.
 

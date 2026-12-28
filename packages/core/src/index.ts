@@ -207,6 +207,7 @@ export {
   defaultPartialExemptionRate,
   BASISZINS_BY_YEAR,
   basiszinsFor,
+  statutoryAllowanceEur,
   estimateVorabpauschale,
   vorabpauschalePerUnit,
   vorabZuflussDate,
