@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import crypto from "node:crypto";
 import {
@@ -13,6 +13,7 @@ import {
 import { ensureDb, getDb, closeDb } from "../../../src/db/client.js";
 import { EncryptionService } from "../../../src/services/encryption.js";
 import { syncIbkrConnection } from "../../../src/services/ibkr/sync.js";
+import { runIbkrSyncSweep } from "../../../src/services/scheduler/broker-sync.js";
 import type { IbkrFlexClient } from "../../../src/services/ibkr/flex-client.js";
 import { IbkrFlexError } from "../../../src/services/ibkr/flex-client.js";
 import { readFileSync } from "node:fs";
@@ -126,6 +127,52 @@ describe("syncIbkrConnection", () => {
     const { conn } = await makeConnection("t4");
     const result = await syncIbkrConnection(getDb(), enc, failingFlex("error"), conn);
     expect(result.status).toBe("error");
+  });
+
+  it("retries an errored connection on the next sweep and recovers it", async () => {
+    const { conn } = await makeConnection("t4-retry");
+    const db = getDb();
+    let calls = 0;
+    const flex: IbkrFlexClient = {
+      fetchFlexStatement: async () => {
+        if (++calls === 1) throw new IbkrFlexError("error", "statement not ready");
+        return ACTIVITY_XML;
+      },
+    };
+    const row = async () =>
+      (await db.select().from(ibkrConnections).where(eq(ibkrConnections.id, conn.id)))[0]!;
+
+    await syncIbkrConnection(db, enc, flex, conn);
+    expect(await row()).toMatchObject({ status: "error" });
+    expect((await row()).lastError).not.toBeNull();
+
+    const picked: string[] = [];
+    const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never;
+    await runIbkrSyncSweep({
+      db,
+      log,
+      sync: async (c) => {
+        // The sweep sees every syncable row in this file's database; run only ours.
+        if (c.id !== conn.id) return { status: "connected" };
+        picked.push(c.id);
+        return syncIbkrConnection(db, enc, flex, c);
+      },
+    });
+
+    expect(picked).toEqual([conn.id]);
+    expect(await row()).toMatchObject({ status: "connected", lastError: null });
+  });
+
+  it("keeps an errored connection in error when it fails again, and expires it on auth", async () => {
+    const { conn } = await makeConnection("t4-again");
+    const row = async () =>
+      (await getDb().select().from(ibkrConnections).where(eq(ibkrConnections.id, conn.id)))[0]!;
+
+    await syncIbkrConnection(getDb(), enc, failingFlex("error"), conn);
+    await syncIbkrConnection(getDb(), enc, failingFlex("error"), await row());
+    expect(await row()).toMatchObject({ status: "error" });
+    await syncIbkrConnection(getDb(), enc, failingFlex("expired"), await row());
+    expect(await row()).toMatchObject({ status: "expired" });
   });
 
   it("returns error when connection has no portfolioId", async () => {

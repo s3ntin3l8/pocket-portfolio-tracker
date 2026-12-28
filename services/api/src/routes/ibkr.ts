@@ -11,6 +11,7 @@ import {
 import { IbkrFlexError } from "../services/ibkr/flex-client.js";
 import { syncIbkrConnection } from "../services/ibkr/sync.js";
 import { enqueueIbkrSync, SYNC_CLAIM_LEASE_MS } from "../services/scheduler.js";
+import { canSyncIbkr } from "../services/scheduler/broker-sync.js";
 import { ownedPortfolio } from "../lib/owned-portfolio.js";
 
 const connectBodySchema = z.object({
@@ -139,7 +140,7 @@ export async function ibkrRoute(app: FastifyInstance) {
   app.post("/ibkr/connection/sync", { preHandler: app.authenticate }, async (request, reply) => {
     const id = request.userId;
     const conn = await getConnection(id);
-    if (!conn || conn.status !== "connected") {
+    if (!conn || !canSyncIbkr(conn)) {
       return reply.code(409).send({ error: "not_connected" });
     }
     // Atomically claim the sync: flip `syncing` false→true in a single statement so two

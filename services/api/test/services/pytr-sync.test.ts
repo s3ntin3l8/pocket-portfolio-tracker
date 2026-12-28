@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import {
   portfolios,
@@ -9,6 +9,8 @@ import {
 } from "@portfolio/db";
 import { ensureDb, getDb, closeDb } from "../../src/db/client.js";
 import { syncTrConnection } from "../../src/services/pytr/sync.js";
+import { runTrSyncSweep } from "../../src/services/scheduler/broker-sync.js";
+import { PytrAuthError, PytrError } from "../../src/services/pytr/runner.js";
 import { enc, runnerWith, EVENTS, draftTxIds, makeConnection } from "./pytr-sync-helpers.js";
 
 describe("syncTrConnection", () => {
@@ -61,6 +63,64 @@ describe("syncTrConnection", () => {
     expect(updated.status).toBe("connected");
     expect(updated.lastSyncAt).not.toBeNull();
     expect(enc.decryptString(updated.sessionEnc!)).toBe("NEW_JAR");
+  });
+
+  it("retries an errored connection on the next sweep and recovers it", async () => {
+    const conn = await makeConnection("retry-after-error");
+    const db = getDb();
+    let calls = 0;
+    const runner = runnerWith(async () => {
+      if (++calls === 1) throw new Error("timeout");
+      return { events: [], sessionData: "J2" };
+    });
+    const row = async () =>
+      (await db.select().from(trConnections).where(eq(trConnections.id, conn.id)))[0]!;
+
+    await syncTrConnection(db, enc, runner, conn);
+    expect(await row()).toMatchObject({ status: "error" });
+    expect((await row()).lastError).not.toBeNull();
+
+    const picked: string[] = [];
+    const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never;
+    await runTrSyncSweep({
+      db,
+      log,
+      sync: async (c) => {
+        // The sweep sees every syncable row in this file's database; run only ours.
+        if (c.id !== conn.id) return { status: "connected" };
+        picked.push(c.id);
+        expect(c.syncing).toBe(true);
+        return syncTrConnection(db, enc, runner, c);
+      },
+    });
+
+    expect(picked).toEqual([conn.id]);
+    expect(await row()).toMatchObject({ status: "connected", lastError: null, syncing: false });
+  });
+
+  it("keeps a repeatedly failing connection in error, and expires it on an auth failure", async () => {
+    const conn = await makeConnection("error-then-auth");
+    const db = getDb();
+    const onExpired = vi.fn();
+    const failWith = async (err: Error) => {
+      const [current] = await db.select().from(trConnections).where(eq(trConnections.id, conn.id));
+      const runner = runnerWith(async () => {
+        throw err;
+      });
+      await syncTrConnection(db, enc, runner, current!, undefined, undefined, { onExpired });
+      const [after] = await db.select().from(trConnections).where(eq(trConnections.id, conn.id));
+      return after!;
+    };
+
+    const first = await failWith(new Error("first"));
+    const second = await failWith(new PytrError("second"));
+    expect(second.status).toBe("error");
+    expect(second.lastError).not.toBeNull();
+    expect(first.status).toBe("error");
+    expect(onExpired).not.toHaveBeenCalled();
+
+    expect((await failWith(new PytrAuthError("login expired"))).status).toBe("expired");
+    expect(onExpired).toHaveBeenCalledTimes(1);
   });
 
   it("materializes only new events across syncs (idempotent, one stable anchor)", async () => {

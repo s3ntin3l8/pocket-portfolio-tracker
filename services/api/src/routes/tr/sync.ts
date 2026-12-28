@@ -12,6 +12,7 @@ import { notifyTrLoginExpired } from "../../services/notifications/tr-session.js
 import { pushDeps } from "../../services/notifications/push.js";
 import { enqueueTrSync, SYNC_CLAIM_LEASE_MS } from "../../services/scheduler.js";
 import { deleteStorageObjectsByKey } from "../../storage/receipts.js";
+import { canSyncTr } from "../../services/scheduler/broker-sync.js";
 import { getConnection } from "./_shared.js";
 import { ownedPortfolio } from "../../lib/owned-portfolio.js";
 
@@ -19,7 +20,7 @@ export function registerSyncRoutes(app: FastifyInstance) {
   app.post("/tr/connection/sync", { preHandler: app.authenticate }, async (request, reply) => {
     const id = request.userId;
     const conn = await getConnection(app, id);
-    if (!conn || conn.status !== "connected") {
+    if (!conn || !canSyncTr(conn)) {
       return reply.code(409).send({ error: "not_connected" });
     }
 

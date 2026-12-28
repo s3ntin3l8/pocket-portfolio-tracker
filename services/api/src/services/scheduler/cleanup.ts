@@ -35,8 +35,8 @@ export const ABANDONED_PAIRING_MS = 10 * 60 * 1000;
 
 /**
  * A renew the user walked away from (dialog dismissed, tab closed, process restarted) leaves the
- * row in `awaiting_2fa` with no pairing behind it, and the hourly sweep only syncs `connected`
- * rows, so sync would stop silently. A row that was a connection before (it had a session, or
+ * row in `awaiting_2fa` with no pairing behind it, and the hourly sweep never syncs such a row,
+ * so sync would stop silently. A row that was a connection before (it had a session, or
  * carries the error a failed sync/login left; see `wasConnectedBefore` in routes/tr/_shared.ts)
  * goes back to `expired`, which is what raises the Renew prompt. A first setup that never worked
  * has neither marker and is left alone.
