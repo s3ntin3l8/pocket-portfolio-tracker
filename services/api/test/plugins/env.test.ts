@@ -1,6 +1,10 @@
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { buildApp } from "../../src/app.js";
 import { closeDb, ensureDb } from "../../src/db/client.js";
+import { loadDotenvEarly } from "../../src/plugins/env.js";
 
 // test/setup.ts points DATABASE_URL at this file's copy of the pre-migrated template.
 const FILE_DB_URL = process.env.DATABASE_URL;
@@ -62,5 +66,42 @@ describe("env plugin", () => {
     expect(app.config.PORT).toBe(4000);
     expect(app.config.LOG_LEVEL).toBe("debug");
     await app.close();
+  });
+});
+
+describe("loadDotenvEarly", () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), "pocket-dotenv-"));
+    writeFileSync(path.join(dir, ".env"), "TRUSTED_PROXY_CIDRS=127.0.0.1\nLOG_LEVEL=debug\n");
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("loads the .env of the given directory", () => {
+    const env: NodeJS.ProcessEnv = {};
+    loadDotenvEarly(env, dir);
+    expect(env).toEqual({ TRUSTED_PROXY_CIDRS: "127.0.0.1", LOG_LEVEL: "debug" });
+  });
+
+  it("does not override a value that is already set, even an empty one", () => {
+    const env: NodeJS.ProcessEnv = { TRUSTED_PROXY_CIDRS: "", LOG_LEVEL: "warn" };
+    loadDotenvEarly(env, dir);
+    expect(env).toEqual({ TRUSTED_PROXY_CIDRS: "", LOG_LEVEL: "warn" });
+  });
+
+  it.each([{ VITEST: "true" }, { NODE_ENV: "test" }])("does nothing under %o", (marker) => {
+    const env: NodeJS.ProcessEnv = { ...marker };
+    loadDotenvEarly(env, dir);
+    expect(env).toEqual(marker);
+  });
+
+  it("does nothing without a .env file", () => {
+    const env: NodeJS.ProcessEnv = {};
+    loadDotenvEarly(env, path.join(dir, "missing"));
+    expect(env).toEqual({});
   });
 });

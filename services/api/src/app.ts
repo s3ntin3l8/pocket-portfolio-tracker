@@ -10,7 +10,7 @@ import { ZodError } from "zod";
 import { FxRateMissingError } from "@portfolio/core";
 import { currentFxMissing, runInFxMissingScope } from "./lib/fx-missing.js";
 import { runInFxCachedOnlyScope } from "./lib/fx-cached-only.js";
-import { envPlugin } from "./plugins/env.js";
+import { envPlugin, loadDotenvEarly } from "./plugins/env.js";
 import { loggingPlugin } from "./plugins/logging.js";
 import { securityPlugin } from "./plugins/security.js";
 import { dbPlugin } from "./plugins/db.js";
@@ -81,8 +81,7 @@ export type BuildAppOptions = AuthPluginOptions & {
   logStream?: DestinationStream;
 };
 
-function trustedProxyConfig(): string[] | undefined {
-  const raw = process.env.TRUSTED_PROXY_CIDRS?.trim();
+function trustedProxyConfig(raw: string): string[] | undefined {
   if (!raw) return undefined;
   return raw
     .split(",")
@@ -148,6 +147,10 @@ export function serializeRequest(req: {
 }
 
 export async function buildApp(opts: BuildAppOptions = {}) {
+  // Must stay first: the logger and `trustProxy` below read process.env, long before
+  // envPlugin would load `.env`.
+  loadDotenvEarly();
+
   // Build the pino logger eagerly so we can (a) set redact paths at construction time
   // (they can't be patched in after the fact) and (b) accept a custom stream for test
   // log capture. The level is set from process.env here; loggingPlugin re-reconciles it
@@ -200,9 +203,10 @@ export async function buildApp(opts: BuildAppOptions = {}) {
   // Cast to FastifyBaseLogger: pino.Logger is a superset of FastifyBaseLogger. The cast
   // ensures Fastify infers `FastifyInstance<..., FastifyBaseLogger, ...>` consistently
   // with the rest of the codebase (server.ts, tests). Runtime behaviour is identical.
+  const trustedProxyRaw = process.env.TRUSTED_PROXY_CIDRS?.trim() ?? "";
   const app = Fastify({
     loggerInstance: loggerInstance as FastifyBaseLogger,
-    trustProxy: trustedProxyConfig(),
+    trustProxy: trustedProxyConfig(trustedProxyRaw),
   });
 
   // Tolerate an empty application/json body. Fastify's default parser rejects a
@@ -283,6 +287,15 @@ export async function buildApp(opts: BuildAppOptions = {}) {
   });
 
   await app.register(envPlugin);
+  // `trustProxy` is fixed at construction. If the validated config says otherwise, the
+  // setting looks applied but is not, so refuse to start.
+  if (app.config.TRUSTED_PROXY_CIDRS.trim() !== trustedProxyRaw) {
+    throw new Error(
+      "TRUSTED_PROXY_CIDRS changed after the server was constructed, so the configured " +
+        "trusted proxies would not be applied. Set it in the environment or in the .env " +
+        "file of the API's working directory.",
+    );
+  }
   await app.register(loggingPlugin);
   await app.register(sensible);
   // Gzip-compress responses >1 KB (large responses like income stats). The web proxy

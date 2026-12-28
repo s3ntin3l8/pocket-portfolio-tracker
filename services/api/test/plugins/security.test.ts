@@ -1,11 +1,28 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
+import fp from "fastify-plugin";
 import { buildApp } from "../../src/app.js";
+import type * as EnvModule from "../../src/plugins/env.js";
+
+// Lets one test change the environment after Fastify is constructed but before the env
+// plugin reads it, which is what a late .env load looks like. A no-op otherwise.
+const lateEnv = vi.hoisted(() => ({ apply: undefined as (() => void) | undefined }));
+vi.mock("../../src/plugins/env.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof EnvModule>();
+  return {
+    ...actual,
+    envPlugin: fp(async (app) => {
+      lateEnv.apply?.();
+      await app.register(actual.envPlugin);
+    }),
+  };
+});
 
 describe("security plugin", () => {
   afterEach(() => {
     delete process.env.RATE_LIMIT_MAX;
     delete process.env.TRUSTED_PROXY_CIDRS;
     delete process.env.CORS_ORIGIN;
+    lateEnv.apply = undefined;
   });
 
   it("sets security headers from helmet", async () => {
@@ -69,6 +86,13 @@ describe("security plugin", () => {
     expect(first.statusCode).toBe(200);
     expect(second.statusCode).toBe(429);
     await app.close();
+  });
+
+  it("refuses to start when TRUSTED_PROXY_CIDRS differs from what trustProxy was built from", async () => {
+    lateEnv.apply = () => {
+      process.env.TRUSTED_PROXY_CIDRS = "127.0.0.1";
+    };
+    await expect(buildApp()).rejects.toThrow(/TRUSTED_PROXY_CIDRS changed after/);
   });
 
   it("gives each Bearer credential its own bucket from the same IP", async () => {

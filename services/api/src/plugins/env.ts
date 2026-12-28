@@ -1,6 +1,8 @@
 import fp from "fastify-plugin";
 import env from "@fastify/env";
 import fs from "node:fs";
+import path from "node:path";
+import { parseEnv } from "node:util";
 
 const schema = {
   type: "object",
@@ -297,6 +299,31 @@ export function resolveFileSecrets(
  */
 export function shouldLoadDotenv(env: NodeJS.ProcessEnv = process.env): boolean {
   return !env.VITEST && env.NODE_ENV !== "test";
+}
+
+/**
+ * Copy the working directory's `.env` into `env` before anything reads it. `buildApp`
+ * needs `TRUSTED_PROXY_CIDRS`, `LOG_DIR` and `LOG_LEVEL` to build the logger and the
+ * Fastify instance, which happens before `envPlugin` (and its dotenv load) can run.
+ *
+ * Same file and parser as `@fastify/env`, and a variable that is already set (even to
+ * "") is left alone, so precedence stays: real environment first, then `.env`.
+ */
+export function loadDotenvEarly(
+  env: NodeJS.ProcessEnv = process.env,
+  cwd: string = process.cwd(),
+): void {
+  if (!shouldLoadDotenv(env)) return;
+  let content: string;
+  try {
+    content = fs.readFileSync(path.join(cwd, ".env"), "utf8");
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return;
+    throw err;
+  }
+  for (const [key, value] of Object.entries(parseEnv(content))) {
+    if (env[key] === undefined) env[key] = value;
+  }
 }
 
 /** Minimum length of AUTH_LOCAL_SECRET (the HS256 signing key for local-login JWTs). */
