@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterAll, afterEach, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import {
   ibkrConnections,
@@ -15,6 +15,7 @@ import { ensureDb, getDb, closeDb } from "../../src/db/client.js";
 import { recordDailySnapshots } from "../../src/services/snapshots.js";
 import { runRecomputeJobs } from "../../src/services/scheduler/recompute.js";
 import { runIbkrSyncSweep, runTrSyncSweep } from "../../src/services/scheduler/broker-sync.js";
+import { SYNC_CLAIM_LEASE_MS } from "../../src/services/scheduler/config.js";
 import { withPortfolioLock } from "../../src/services/scheduler/portfolio-lock.js";
 import { enqueueRecompute, setActiveBoss } from "../../src/services/scheduler/enqueue.js";
 
@@ -285,5 +286,185 @@ describe("broker sync sweeps (connection selection)", () => {
     });
     const rows = await getDb().select().from(ibkrConnections);
     expect(rows.filter((r) => r.syncing)).toEqual([]);
+  });
+});
+
+describe("broker sync sweeps (per-connection isolation)", () => {
+  const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const ids = { tr: [] as string[], ibkr: [] as string[] };
+
+  beforeAll(async () => {
+    const db = await ensureDb();
+    await db.delete(trConnections);
+    await db.delete(ibkrConnections);
+    for (const n of [1, 2]) {
+      const [u] = await db
+        .insert(users)
+        .values({ authSub: `isolation-${n}`, email: `${n}@isolation.test` })
+        .returning();
+      const [tr] = await db
+        .insert(trConnections)
+        .values({ userId: u!.id, phoneEnc: "p", pinEnc: "p", status: "connected" })
+        .returning();
+      const [ibkr] = await db
+        .insert(ibkrConnections)
+        .values({ userId: u!.id, tokenEnc: "t", queryId: "1", status: "connected" })
+        .returning();
+      ids.tr.push(tr!.id);
+      ids.ibkr.push(ibkr!.id);
+    }
+  });
+
+  beforeEach(async () => {
+    const reset = { lastError: null, syncing: false };
+    await getDb().update(trConnections).set(reset);
+    await getDb().update(ibkrConnections).set(reset);
+    vi.clearAllMocks();
+  });
+
+  afterAll(async () => {
+    await closeDb();
+  });
+
+  const brokers = [
+    { broker: "tr" as const, sweep: runTrSyncSweep, table: trConnections },
+    { broker: "ibkr" as const, sweep: runIbkrSyncSweep, table: ibkrConnections },
+  ];
+
+  describe.each(brokers)("$broker", ({ broker, sweep, table }) => {
+    const row = async (id: string) =>
+      (await getDb().select().from(table).where(eq(table.id, id)))[0]!;
+    /** Runs the sweep with a sync that throws for `failId`; returns the ids it was called with. */
+    const run = async (failId?: string, targetId?: string, db = getDb()) => {
+      const synced: string[] = [];
+      const sync = async (c: { id: string }) => {
+        synced.push(c.id);
+        if (c.id === failId) throw new Error("mapper failed at /srv/app/secret/file.ts");
+        return { status: "connected" };
+      };
+      await sweep({ db, log: log as never, sync }, targetId);
+      return synced;
+    };
+    /** The first connection the unfiltered sweep reaches, and the one after it. */
+    const order = async () => {
+      const [first, second] = await run();
+      return { first: first!, second: second! };
+    };
+
+    it("syncs each connection exactly once and records no error on success", async () => {
+      const synced = await run();
+      expect([...synced].sort()).toEqual([...ids[broker]].sort());
+      for (const id of synced) expect((await row(id)).lastError).toBeNull();
+    });
+
+    it("goes on to the next connection when one throws, and records the error", async () => {
+      const { first, second } = await order();
+      expect(await run(first)).toEqual([first, second]);
+      expect(await row(first)).toMatchObject({
+        lastError: "mapper failed at [path]",
+        syncing: false,
+        status: "connected",
+      });
+      expect(await row(second)).toMatchObject({ lastError: null, syncing: false });
+      expect(log.error).toHaveBeenCalledWith(
+        expect.objectContaining({ connectionId: first }),
+        `${broker} sync failed`,
+      );
+    });
+
+    /** A db on which only the failure record (the one write of `lastError`) throws. */
+    const failingRecord = () =>
+      new Proxy(getDb(), {
+        get: (target, prop) => {
+          if (prop !== "update") return Reflect.get(target, prop);
+          return (t: typeof table) => ({
+            set: (values: Record<string, unknown>) => {
+              if ("lastError" in values) throw new Error("db down");
+              return target.update(t).set(values);
+            },
+          });
+        },
+      });
+
+    it("goes on, and releases the claim, when recording the failure fails too", async () => {
+      const { first, second } = await order();
+      expect(await run(first, undefined, failingRecord())).toEqual([first, second]);
+      expect(await row(first)).toMatchObject({ lastError: null, syncing: false });
+      expect(log.error).toHaveBeenCalledWith(
+        expect.objectContaining({ connectionId: first }),
+        `${broker} sync failure not recorded`,
+      );
+    });
+
+    it("clears syncing on a targeted run that throws", async () => {
+      const id = ids[broker][0]!;
+      await getDb().update(table).set({ syncing: true }).where(eq(table.id, id));
+      expect(await run(id, id)).toEqual([id]);
+      expect(await row(id)).toMatchObject({
+        lastError: "mapper failed at [path]",
+        syncing: false,
+      });
+    });
+
+    it("clears syncing on a targeted run when recording the failure fails", async () => {
+      const id = ids[broker][0]!;
+      await getDb().update(table).set({ syncing: true }).where(eq(table.id, id));
+      expect(await run(id, id, failingRecord())).toEqual([id]);
+      expect(await row(id)).toMatchObject({ lastError: null, syncing: false });
+    });
+
+    describe("a claim that changed during the sync that then throws", () => {
+      afterEach(() => vi.useRealTimers());
+
+      const afterLease = () =>
+        vi.setSystemTime(new Date(Date.now() + SYNC_CLAIM_LEASE_MS + 60_000));
+      /** Sweeps with `during` run inside the first connection's sync; returns that row. */
+      const sweepWith = async (during: (id: string) => Promise<unknown>) => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        let failed: string | undefined;
+        await sweep({
+          db: getDb(),
+          log: log as never,
+          sync: async (c: { id: string }) => {
+            if (failed) return { status: "connected" };
+            failed = c.id;
+            await during(c.id);
+            throw new Error("boom");
+          },
+        });
+        return row(failed!);
+      };
+      const write = (id: string, values: { syncing?: boolean; lastError?: string }) =>
+        getDb()
+          .update(table)
+          .set({ ...values, updatedAt: new Date() })
+          .where(eq(table.id, id));
+
+      it("leaves a connection another worker re-claimed alone", async () => {
+        const after = await sweepWith(async (id) => {
+          afterLease();
+          await write(id, { syncing: true, lastError: "newer" });
+        });
+        expect(after).toMatchObject({ lastError: "newer", syncing: true });
+      });
+
+      it("leaves an already released connection alone", async () => {
+        const after = await sweepWith((id) => write(id, { syncing: false, lastError: "newer" }));
+        expect(after).toMatchObject({ lastError: "newer", syncing: false });
+      });
+
+      it("still releases a claim bumped within its lease", async () => {
+        const after = await sweepWith(async (id) => {
+          vi.setSystemTime(new Date(Date.now() + 1000));
+          await write(id, {});
+        });
+        expect(after).toMatchObject({ lastError: "boom", syncing: false });
+      });
+
+      it("still releases an untouched claim after its lease", async () => {
+        const after = await sweepWith(async () => afterLease());
+        expect(after).toMatchObject({ lastError: "boom", syncing: false });
+      });
+    });
   });
 });

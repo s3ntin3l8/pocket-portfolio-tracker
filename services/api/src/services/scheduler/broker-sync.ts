@@ -2,6 +2,7 @@ import { and, eq, isNotNull, lt, or } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
 import { ibkrConnections, trConnections } from "@portfolio/db";
 import type { DB } from "../../db/client.js";
+import { sanitizeConnectionError } from "../../lib/sanitize-error.js";
 import { reapAbandonedPairings } from "./cleanup.js";
 import { SYNC_CLAIM_LEASE_MS } from "./config.js";
 
@@ -38,6 +39,67 @@ interface SweepDeps<Row> {
   log: FastifyBaseLogger;
   /** Sync one connection (`syncTrConnection` / `syncIbkrConnection` with its dependencies bound). */
   sync: (connection: Row) => Promise<{ status: string }>;
+}
+
+/**
+ * Matches a connection only while the sweep still holds the claim it took at `claimedAt`.
+ * Nobody can take a claim over before its lease ends, so until then a set `syncing` is ours
+ * (a credential save may have bumped `updatedAt`); afterwards only an untouched row is.
+ */
+function claimHeld(
+  table: typeof trConnections | typeof ibkrConnections,
+  id: string,
+  claimedAt: Date,
+) {
+  const leaseRuns = Date.now() - claimedAt.getTime() < SYNC_CLAIM_LEASE_MS;
+  return and(
+    eq(table.id, id),
+    eq(table.syncing, true),
+    leaseRuns ? undefined : eq(table.updatedAt, claimedAt),
+  );
+}
+
+/**
+ * One connection's sync, isolated so that nothing it throws stops the sweep. A throw is logged
+ * and recorded on the connection (`recordFailure` also clears `syncing`). `releaseUnrecorded`
+ * clears `syncing` when that record fails, `releaseSynced` after a sync that returned.
+ */
+async function syncOne(
+  broker: "tr" | "ibkr",
+  connectionId: string,
+  log: FastifyBaseLogger,
+  steps: {
+    sync: () => Promise<{ status: string }>;
+    recordFailure: (lastError: string) => Promise<unknown>;
+    releaseUnrecorded: () => Promise<unknown>;
+    releaseSynced?: () => Promise<unknown>;
+  },
+): Promise<void> {
+  const release = async (step?: () => Promise<unknown>) => {
+    try {
+      await step?.();
+    } catch (err) {
+      log.error({ connectionId, err }, `${broker} sync claim not released`);
+    }
+  };
+  try {
+    const result = await steps.sync();
+    if (result.status === "connected") {
+      log.info({ connectionId, result }, `${broker} sync complete`);
+    } else {
+      log.warn({ connectionId, result }, `${broker} sync non-connected`);
+    }
+  } catch (err) {
+    log.error({ connectionId, err }, `${broker} sync failed`);
+    try {
+      await steps.recordFailure(sanitizeConnectionError(err));
+    } catch (updateErr) {
+      log.error({ connectionId, err: updateErr }, `${broker} sync failure not recorded`);
+      await release(steps.releaseUnrecorded);
+    }
+    return;
+  }
+  await release(steps.releaseSynced);
 }
 
 /**
@@ -88,24 +150,26 @@ export async function runTrSyncSweep(
         if (!claimed) continue; // another worker got there first
         conn = claimed;
       }
-      try {
-        const result = await sync(conn);
-        if (result.status === "connected") {
-          log.info({ connectionId: conn.id, result }, "tr sync complete");
-        } else {
-          log.warn({ connectionId: conn.id, result }, "tr sync non-connected");
-        }
-      } finally {
-        if (!targetId) {
-          // Release the claim so the frontend poller sees a terminal state — but only if
-          // we still hold it. The lease can expire mid-run and another worker can claim
-          // the connection; clearing `syncing` then would release *their* claim.
-          await db
+      // A targeted run clears its connection whatever happens to the claim. The cron writes
+      // only while it still holds its own: the lease can expire mid-run and another worker
+      // can claim the connection.
+      const claimedAt = conn.updatedAt;
+      const own = () =>
+        targetId ? eq(trConnections.id, conn.id) : claimHeld(trConnections, conn.id, claimedAt);
+      const release = () =>
+        db.update(trConnections).set({ syncing: false, updatedAt: new Date() }).where(own());
+      await syncOne("tr", conn.id, log, {
+        sync: () => sync(conn),
+        recordFailure: (lastError) =>
+          db
             .update(trConnections)
-            .set({ syncing: false, updatedAt: new Date() })
-            .where(and(eq(trConnections.id, conn.id), eq(trConnections.syncing, true)));
-        }
-      }
+            .set({ lastError, syncing: false, updatedAt: new Date() })
+            .where(own()),
+        releaseUnrecorded: release,
+        // Release the claim so the frontend poller sees a terminal state. A targeted sync
+        // that returned has cleared its own flag.
+        releaseSynced: targetId ? undefined : release,
+      });
     }
   } catch (err) {
     // On unexpected failure, clear the syncing flag for the targeted connection so the
@@ -155,21 +219,26 @@ export async function runIbkrSyncSweep(
         if (!claimed) continue;
         conn = claimed;
       }
-      try {
-        const result = await sync(conn);
-        if (result.status === "connected") {
-          log.info({ connectionId: conn.id, result }, "ibkr sync complete");
-        } else {
-          log.warn({ connectionId: conn.id, result }, "ibkr sync non-connected");
-        }
-      } finally {
-        if (!targetId) {
-          await db
+      // A targeted run clears its connection whatever happens to the claim. The cron writes
+      // only while it still holds its own: the lease can expire mid-run and another worker
+      // can claim the connection.
+      const claimedAt = conn.updatedAt;
+      const own = () =>
+        targetId ? eq(ibkrConnections.id, conn.id) : claimHeld(ibkrConnections, conn.id, claimedAt);
+      const release = () =>
+        db.update(ibkrConnections).set({ syncing: false, updatedAt: new Date() }).where(own());
+      await syncOne("ibkr", conn.id, log, {
+        sync: () => sync(conn),
+        recordFailure: (lastError) =>
+          db
             .update(ibkrConnections)
-            .set({ syncing: false, updatedAt: new Date() })
-            .where(and(eq(ibkrConnections.id, conn.id), eq(ibkrConnections.syncing, true)));
-        }
-      }
+            .set({ lastError, syncing: false, updatedAt: new Date() })
+            .where(own()),
+        releaseUnrecorded: release,
+        // Release the claim so the frontend poller sees a terminal state. A targeted sync
+        // that returned has cleared its own flag.
+        releaseSynced: targetId ? undefined : release,
+      });
     }
   } catch (err) {
     if (targetId) {
