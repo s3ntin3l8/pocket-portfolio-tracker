@@ -1,12 +1,15 @@
-import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
 import { eq } from "drizzle-orm";
 import { toDateKey } from "@portfolio/core";
 import {
   benchmarkPrices,
   fxRates,
+  instruments,
+  lastPrices,
   portfolioIntradaySnapshots,
   portfolioSnapshots,
+  transactions,
   userBenchmarkSymbols,
   users,
 } from "@portfolio/db";
@@ -52,6 +55,7 @@ vi.mock("../../src/services/benchmark.js", async (importOriginal) => {
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
 import { overrideMarketData, invalidateMarketData } from "../../src/services/market-data.js";
+import { clearValuationCache } from "../../src/services/valuation.js";
 
 const ISSUER = "https://auth.test/application/o/portfolio/";
 const AUDIENCE = "portfolio-tracker";
@@ -215,4 +219,110 @@ describe("FX provider for a read-scoped PAT on /networth/history, /insights and 
       else expect(calls.ensure).toBe(0);
     },
   );
+});
+
+describe("quotes for a read-scoped PAT on valuation routes (#1808)", () => {
+  const getQuotes = vi.fn(async (refs: Array<{ id: string }>) =>
+    Object.fromEntries(
+      refs.map((r) => [r.id, { price: "200", currency: "IDR", asOf: new Date().toISOString() }]),
+    ),
+  );
+  const fetchedAt = new Date(Date.now() - 86_400_000); // well past MARKET_DATA_TTL_MS
+  let owner: string;
+  let readPat: string;
+  let portfolioId: string;
+  let instrumentId: string;
+
+  const cachedRow = async () => {
+    const [row] = await app.db
+      .select()
+      .from(lastPrices)
+      .where(eq(lastPrices.instrumentId, instrumentId));
+    return row!;
+  };
+  const get = async (url: string, token: string) => {
+    const res = await app.inject({ method: "GET", url, headers: auth(token) });
+    expect(res.statusCode).toBe(200);
+    return res.json();
+  };
+
+  beforeAll(async () => {
+    owner = await jwt("quotes-read-pat");
+    await get("/me", owner);
+    const minted = await app.inject({
+      method: "POST",
+      url: "/me/tokens",
+      headers: auth(owner),
+      payload: { name: "read", scope: "read" },
+    });
+    readPat = minted.json().token as string;
+    const created = await app.inject({
+      method: "POST",
+      url: "/portfolios",
+      headers: auth(owner),
+      payload: { name: "Quotes", baseCurrency: "IDR", cashCounted: false },
+    });
+    portfolioId = created.json().id as string;
+
+    const [inst] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "ROQUOTE",
+        market: "IDX",
+        assetClass: "equity",
+        currency: "IDR",
+        name: "Read-only Quote Co",
+      })
+      .returning();
+    instrumentId = inst!.id;
+    await app.db.insert(transactions).values({
+      portfolioId,
+      instrumentId,
+      type: "buy",
+      quantity: "10",
+      price: "100",
+      currency: "IDR",
+      executedAt: new Date("2026-01-02"),
+    });
+    await app.db.insert(lastPrices).values({
+      instrumentId,
+      price: "150",
+      currency: "IDR",
+      asOf: fetchedAt,
+      quoteAsOf: fetchedAt,
+    });
+    overrideMarketData({ getQuotes } as unknown as MarketDataService);
+  });
+
+  afterAll(() => {
+    overrideMarketData(new MarketDataService([new FixtureProvider({})]));
+  });
+
+  beforeEach(() => {
+    clearValuationCache();
+    getQuotes.mockClear();
+  });
+
+  it("GET /portfolios/values makes no provider call", async () => {
+    const values = await get("/portfolios/values", readPat);
+    expect(Number(values[0].netWorth)).toBe(1500);
+    expect(getQuotes).not.toHaveBeenCalled();
+  });
+
+  it("/networth and the summary value from the cached row; a session then refreshes it", async () => {
+    const networth = await get("/networth", readPat);
+    expect(Number(networth.netWorth)).toBe(1500);
+    const summary = await get(`/portfolios/${portfolioId}/summary`, readPat);
+    expect(Number(summary.netWorth)).toBe(1500);
+    expect(getQuotes).not.toHaveBeenCalled();
+    expect((await cachedRow()).asOf).toEqual(fetchedAt);
+
+    // No cache clear: the read PAT's valuation must be keyed apart from the session's.
+    const session = await get("/networth", owner);
+    expect(Number(session.netWorth)).toBe(2000);
+    expect(getQuotes).toHaveBeenCalled();
+    const row = await cachedRow();
+    expect(Number(row.price)).toBe(200);
+    expect(new Date(row.asOf).getTime()).toBeGreaterThan(fetchedAt.getTime());
+  });
 });

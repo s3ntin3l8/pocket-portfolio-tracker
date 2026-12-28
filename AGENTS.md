@@ -263,6 +263,9 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   `derivationCacheKey` key that request's results apart (`:ro`), so a possibly-degraded
   result is never served to a session. A loader that needs "the configured provider"
   regardless of the request calls `getFxProvider()`; don't use it as a default.
+  Quotes follow the same rule through `readThroughQuotes` (`services/price-cache.ts`), the one
+  place that enforces it: no `getQuotes` call, no `last_prices` write, cached rows served whatever
+  their fetch age but still dropped when `isStaleQuote`.
 - **A holding with no usable market price is valued at cost basis, not skipped/zero.**
   Nothing economic happened on the day a price feed goes silent, so treating it as worth 0
   understates net worth by the whole cost basis, not by the (unknown) gain/loss since purchase.

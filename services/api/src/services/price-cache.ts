@@ -3,6 +3,7 @@ import { lastPrices } from "@portfolio/db";
 import type { InstrumentRef, MarketDataService } from "@portfolio/market-data";
 import { MAX_PRICE_CARRY_FORWARD_DAYS } from "@portfolio/core";
 import type { DB } from "../db/client.js";
+import { isFxCachedOnly } from "../lib/fx-cached-only.js";
 
 export interface PricedRef {
   id: string;
@@ -58,6 +59,10 @@ export async function upsertLastPrices(
  * provider chain and writes the result back. Keeps portfolio valuation cheap and
  * resilient to provider rate limits / outages instead of hitting providers on
  * every request.
+ *
+ * Inside a cached-only request (a read-scoped PAT or connector token, see
+ * `lib/fx-cached-only.ts`) there is no provider fetch and no write: every cached row is
+ * served whatever its fetch age, still subject to {@link isStaleQuote}.
  */
 export async function readThroughQuotes(
   db: DB,
@@ -69,7 +74,8 @@ export async function readThroughQuotes(
   const quotes: Record<string, CachedQuote> = {};
   if (refs.length === 0) return quotes;
 
-  const cutoff = now.getTime() - ttlMs;
+  const cachedOnly = isFxCachedOnly();
+  const cutoff = cachedOnly ? Number.NEGATIVE_INFINITY : now.getTime() - ttlMs;
   const cached = await db
     .select()
     .from(lastPrices)
@@ -95,7 +101,7 @@ export async function readThroughQuotes(
   }
 
   const stale = refs.filter((r) => !fresh.has(r.id));
-  if (stale.length === 0 || !service) return quotes;
+  if (stale.length === 0 || !service || cachedOnly) return quotes;
 
   const fetched = await service.getQuotes(stale.map((r) => ({ id: r.id, ref: r.ref })));
   // A provider can answer with a quote whose own `asOf` is long past (a delisted or
