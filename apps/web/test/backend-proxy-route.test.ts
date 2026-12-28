@@ -5,7 +5,10 @@ vi.mock("@/lib/session-token", () => ({
   accessTokenFromCookieHeader: async () => "session-token",
 }));
 
-import { POST } from "@/app/api/backend/[...path]/route";
+// The route imports `hostName` from `@/proxy`, whose i18n middleware does not load under Vitest.
+vi.mock("next-intl/middleware", () => ({ default: () => () => undefined }));
+
+import { GET, POST } from "@/app/api/backend/[...path]/route";
 
 const ctx = (...path: string[]) => ({ params: Promise.resolve({ path }) });
 
@@ -75,5 +78,68 @@ describe("/api/backend proxy", () => {
     expect(new TextDecoder().decode(first.value)).toContain("event: status");
     end();
     expect((await reader.read()).done).toBe(true);
+  });
+});
+
+describe("/api/backend proxy origin check", () => {
+  const send = async (method: "GET" | "POST", headers: Record<string, string>) => {
+    const fetchMock = vi.fn(async () => new Response("ok"));
+    vi.stubGlobal("fetch", fetchMock);
+    const handler = method === "GET" ? GET : POST;
+    const res = await handler(
+      new NextRequest("http://web/api/backend/me/jobs/backfill", {
+        method,
+        headers: { host: "pocket.example.org", ...headers },
+      }),
+      ctx("me", "jobs", "backfill"),
+    );
+    return { res, fetchMock };
+  };
+
+  it.each<[string, Record<string, string>]>([
+    ["a sibling subdomain origin", { origin: "https://other.example.org" }],
+    ["an opaque origin", { origin: "null" }],
+    ["an unparseable origin", { origin: "not a url" }],
+    ["a same-site fetch", { "sec-fetch-site": "same-site" }],
+    ["a cross-site fetch", { "sec-fetch-site": "cross-site" }],
+    [
+      "an origin matching host but not x-forwarded-host",
+      { origin: "https://pocket.example.org", "x-forwarded-host": "app.example.org" },
+    ],
+  ])("rejects a POST with %s before calling the API", async (_name, headers) => {
+    const { res, fetchMock } = await send("POST", headers);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "cross_origin" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Record<string, string>]>([
+    ["its own origin", { origin: "https://pocket.example.org" }],
+    ["its own origin with another case and port", { origin: "https://Pocket.Example.org:8443" }],
+    ["sec-fetch-site same-origin", { "sec-fetch-site": "same-origin" }],
+    ["sec-fetch-site none", { "sec-fetch-site": "none" }],
+    ["neither header", {}],
+    [
+      "an origin matching x-forwarded-host",
+      {
+        host: "web:3000",
+        "x-forwarded-host": "pocket.example.org",
+        origin: "https://pocket.example.org",
+      },
+    ],
+    ["a localhost origin with a port", { host: "localhost:3005", origin: "http://localhost:3005" }],
+  ])("forwards a POST with %s", async (_name, headers) => {
+    const { res, fetchMock } = await send("POST", headers);
+    expect(res.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("forwards a GET from a foreign origin", async () => {
+    const { res, fetchMock } = await send("GET", {
+      origin: "https://other.example.org",
+      "sec-fetch-site": "same-site",
+    });
+    expect(res.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 });

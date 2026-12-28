@@ -12,7 +12,7 @@ function splitCsv(value: string | undefined): string[] {
     .filter((entry) => entry.length > 0);
 }
 
-function hostName(value: string): string | null {
+export function hostName(value: string): string | null {
   try {
     const url = value.includes("://") ? new URL(value) : new URL(`http://${value}`);
     return url.hostname.toLowerCase();

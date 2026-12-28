@@ -1,6 +1,7 @@
 import { firstForwardedHop } from "@/lib/client-ip";
 import { NextResponse, type NextRequest } from "next/server";
 import { accessTokenFromCookieHeader } from "@/lib/session-token";
+import { hostName } from "@/proxy";
 
 /**
  * Same-origin proxy to the Fastify API: the browser talks only to this route (relative
@@ -47,7 +48,31 @@ function resolvedClientIp(request: NextRequest): string | null {
   return firstForwardedHop(request.headers);
 }
 
+/**
+ * The session cookie is `SameSite=Lax`, so a page on a sibling subdomain can still send a
+ * cookie-carrying "simple" POST without a CORS preflight. A browser labels such a request with
+ * `Origin` / `Sec-Fetch-Site`; a client sending neither is not the attack and passes.
+ * The request's own host is the same header `isAllowedHost` validates.
+ */
+function isCrossOriginWrite(request: NextRequest): boolean {
+  if (request.method === "GET" || request.method === "HEAD") return false;
+
+  const site = request.headers.get("sec-fetch-site");
+  if (site !== null && site !== "same-origin" && site !== "none") return true;
+
+  const origin = request.headers.get("origin");
+  if (origin === null) return false;
+  // `canParse` first: `hostName` would read a scheme-less "null" as a host name.
+  const originHost = URL.canParse(origin) ? hostName(origin) : null;
+  const ownHeader = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  return originHost === null || originHost !== (ownHeader ? hostName(ownHeader) : null);
+}
+
 async function proxy(request: NextRequest, { params }: { params: Promise<{ path: string[] }> }) {
+  if (isCrossOriginWrite(request)) {
+    return NextResponse.json({ error: "cross_origin" }, { status: 403 });
+  }
+
   // DEV_AUTH_TOKEN is a dev-only bypass — never active in production (same NODE_ENV
   // guard pattern as isAllowedHost in apps/web/src/proxy.ts).
   const devToken = process.env.NODE_ENV !== "production" ? process.env.DEV_AUTH_TOKEN : undefined;
