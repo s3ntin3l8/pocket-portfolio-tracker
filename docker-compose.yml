@@ -68,6 +68,14 @@ services:
       # setups. Set LOG_DIR in your shell or root .env before `docker compose --profile
       # full up` to also persist rotating logs into the apilogs volume below.
       LOG_DIR: ${LOG_DIR:-}
+      # Optional overrides, empty = built-in default (see .env.example).
+      FX_BASE_URL: ${FX_BASE_URL:-}
+      FX_PROVIDER: ${FX_PROVIDER:-}
+      NAV_BASE_URL: ${NAV_BASE_URL:-}
+      ANTAM_BUYBACK_URL: ${ANTAM_BUYBACK_URL:-}
+      GALERI24_BUYBACK_URL: ${GALERI24_BUYBACK_URL:-}
+      UBS_BUYBACK_URL: ${UBS_BUYBACK_URL:-}
+      OLLAMA_VISION_MODEL: ${OLLAMA_VISION_MODEL:-}
     ports:
       - "3000:3000"
     depends_on:

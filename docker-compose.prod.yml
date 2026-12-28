@@ -120,6 +120,7 @@ services:
       GEMINI_VISION_MODEL: ${GEMINI_VISION_MODEL:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OPENROUTER_VISION_MODEL: ${OPENROUTER_VISION_MODEL:-}
+      OLLAMA_VISION_MODEL: ${OLLAMA_VISION_MODEL:-}
       # In-app assistant (chat): which provider/model answers. The admin UI (Admin > Assistant
       # providers) overrides these; empty = unset. Credentials are the vision providers' above.
       CHAT_PROVIDER: ${CHAT_PROVIDER:-}
@@ -150,6 +151,14 @@ services:
       OPENFIGI_API_KEY: ${OPENFIGI_API_KEY:-}
       EODHD_API_KEY: ${EODHD_API_KEY:-}
       COINGECKO_API_KEY: ${COINGECKO_API_KEY:-}
+      # External endpoint overrides (empty = the built-in scraper).
+      NAV_BASE_URL: ${NAV_BASE_URL:-}
+      ANTAM_BUYBACK_URL: ${ANTAM_BUYBACK_URL:-}
+      GALERI24_BUYBACK_URL: ${GALERI24_BUYBACK_URL:-}
+      UBS_BUYBACK_URL: ${UBS_BUYBACK_URL:-}
+      # FX rates (empty = Frankfurter); FX_PROVIDER=none never fetches live rates.
+      FX_BASE_URL: ${FX_BASE_URL:-}
+      FX_PROVIDER: ${FX_PROVIDER:-}
       # Trade Republic sync — the venv is baked into the image (see root Dockerfile).
       PYTR_PYTHON_BIN: /opt/pytr-venv/bin/python
       # Optional overrides for when Trade Republic rejects pytr's built-in web-client values
