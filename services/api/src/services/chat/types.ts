@@ -89,6 +89,11 @@ export interface ChatProvider {
   isConfigured(): boolean;
   /** What attachments the model reads. Absent = unknown: images "maybe", no native PDF. */
   attachmentSupport?: () => Promise<AttachmentSupport>;
+  /**
+   * Tried once when the first call of a request fails before any text (see `runChat`). Only ever
+   * set to a provider the local-or-nothing rule allows.
+   */
+  fallback?: ChatProvider;
   complete(req: ChatRequest, log?: Logger): Promise<ChatResult>;
   /**
    * Same turn as `complete`, but text is reported through `onDelta` as it arrives. Resolves with

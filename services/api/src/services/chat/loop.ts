@@ -1,6 +1,13 @@
 import { isToolError, toJsonSchema, type AiTool } from "@portfolio/ai-tools";
 import { ChatProviderError } from "./types.js";
-import type { ChatMessage, ChatProvider, ChatToolCall, ChatToolResult } from "./types.js";
+import type {
+  ChatMessage,
+  ChatProvider,
+  ChatRequest,
+  ChatResult,
+  ChatToolCall,
+  ChatToolResult,
+} from "./types.js";
 import type { Logger } from "../parsers/types.js";
 import type { AssistantDepotQuestion, AssistantDraftSummary } from "@portfolio/schema";
 
@@ -19,6 +26,8 @@ export const MAX_TOTAL_TOOL_RESULT_CHARS = 120_000;
  * fragments as they arrive; `message` is the complete text of the turn and marks the turn as finished.
  */
 export type ChatEvent =
+  /** The fallback is answering: who it is, replacing the status the route sent first. */
+  | { type: "status"; provider: string; local: boolean }
   | { type: "thinking"; text: string }
   | { type: "delta"; text: string }
   | { type: "tool_call"; id: string; name: string; input: unknown }
@@ -59,12 +68,111 @@ export interface RunChatOptions {
   } | null> | null;
 }
 
+function call(
+  provider: ChatProvider,
+  req: ChatRequest,
+  emit: (event: ChatEvent) => void,
+  log?: Logger,
+): Promise<ChatResult> {
+  return provider.stream
+    ? provider.stream(
+        req,
+        (text) => emit({ type: "delta", text }),
+        log,
+        (text) => emit({ type: "thinking", text }),
+      )
+    : provider.complete(req, log);
+}
+
+/** Only an unreachable provider, a rate limit or a server error is worth a second provider. */
+function isRetryable(err: unknown): boolean {
+  if (!(err instanceof ChatProviderError)) return false;
+  if (err.code === "provider_unreachable") return true;
+  return err.code === "provider_error" && (err.status === 429 || (err.status ?? 0) >= 500);
+}
+
+/** Whether the provider reads every file of the request: none may be dropped or downgraded. */
+async function readsAttachments(provider: ChatProvider, messages: ChatMessage[]) {
+  const files = messages.flatMap((m) => (m.role === "user" ? (m.attachments ?? []) : []));
+  if (files.length === 0) return true;
+  const support = await provider.attachmentSupport?.().catch(() => null);
+  const { images, pdf } = support ?? { images: "maybe", pdf: false };
+  return files.every((f) => (f.mediaType === "application/pdf" ? pdf : images !== "no"));
+}
+
+/**
+ * The first provider call of a request. A retryable failure before any text goes to the fallback
+ * once; after a delta it cannot, or the answer would be replayed. The fallback announces itself
+ * with a `status` event before anything of its own. If it fails without having said anything, the
+ * primary's error is thrown. Logs carry provider names and codes, never content.
+ */
+async function callFirst(
+  primary: ChatProvider,
+  req: ChatRequest,
+  emit: (event: ChatEvent) => void,
+  log?: Logger,
+): Promise<{ result: ChatResult; provider: ChatProvider }> {
+  let answered = false;
+  try {
+    const result = await call(
+      primary,
+      req,
+      (e) => {
+        if (e.type === "delta") answered = true;
+        emit(e);
+      },
+      log,
+    );
+    return { result, provider: primary };
+  } catch (err) {
+    const secondary = primary.fallback;
+    if (!secondary || answered || req.signal?.aborted || !isRetryable(err)) throw err;
+    if (!(await readsAttachments(secondary, req.messages))) throw err;
+    // The client may have left while the fallback's model list was loading.
+    if (req.signal?.aborted) throw err;
+    const { code, status } = err as ChatProviderError;
+    log?.warn(
+      { provider: primary.name, code, status, fallback: secondary.name },
+      "chat provider failed; trying the fallback",
+    );
+    let announced = false;
+    const announce = () => {
+      if (announced) return;
+      announced = true;
+      emit({ type: "status", provider: secondary.name, local: secondary.local });
+    };
+    try {
+      const result = await call(
+        secondary,
+        req,
+        (e) => {
+          announce();
+          emit(e);
+        },
+        log,
+      );
+      announce();
+      return { result, provider: secondary };
+    } catch (secondaryErr) {
+      const failure = secondaryErr instanceof ChatProviderError ? secondaryErr : null;
+      log?.warn(
+        { provider: secondary.name, code: failure?.code, status: failure?.status },
+        "chat fallback failed",
+      );
+      throw announced ? secondaryErr : err;
+    }
+  }
+}
+
 /**
  * Drive the model <-> tools loop. Every failure ends as an `error` event with a short code:
  * provider bodies, stacks and tool internals never reach the client.
  */
 export async function runChat(opts: RunChatOptions): Promise<void> {
-  const { provider, system, context, tools, emit, signal, log } = opts;
+  const { system, context, tools, emit, signal, log } = opts;
+  // The fallback, once it has taken the first call, also serves the later rounds: the turns
+  // hold its `providerState`.
+  let provider = opts.provider;
   const messages: ChatMessage[] = [...opts.history];
   const budget = { remaining: MAX_TOTAL_TOOL_RESULT_CHARS };
   const specs = tools.map((t) => ({
@@ -79,14 +187,11 @@ export async function runChat(opts: RunChatOptions): Promise<void> {
     let result;
     try {
       const req = { system, context, messages, tools: specs, maxTokens: MAX_TOKENS, signal };
-      result = provider.stream
-        ? await provider.stream(
-            req,
-            (text) => emit({ type: "delta", text }),
-            log,
-            (text) => emit({ type: "thinking", text }),
-          )
-        : await provider.complete(req, log);
+      if (round === 1) {
+        ({ result, provider } = await callFirst(provider, req, emit, log));
+      } else {
+        result = await call(provider, req, emit, log);
+      }
     } catch (err) {
       if (signal?.aborted) return;
       if (err instanceof ChatProviderError) {

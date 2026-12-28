@@ -6,7 +6,14 @@ import type { Logger, ScreenshotParser } from "../parsers/types.js";
 import { deriveTask, OFF, type TaskSetting } from "./derive.js";
 import { FallbackScreenshotParser } from "./fallback-parser.js";
 import { listModels } from "./models.js";
-import { AI_TASKS, env, findProvider, isLocalProvider, type AiTask } from "./registry.js";
+import {
+  AI_TASKS,
+  env,
+  findProvider,
+  isLocalProvider,
+  type AiTask,
+  type AiProviderDescriptor,
+} from "./registry.js";
 
 /** `provider_credentials` rows of the AI providers are stored as `ai:<provider id>`. */
 export const AI_CREDENTIAL_PREFIX = "ai:";
@@ -237,26 +244,40 @@ export async function resolveScreenshotParser(log?: Logger): Promise<ScreenshotP
   );
 }
 
-/** The provider that answers chat, or null when chat is off or not usable. */
-export async function getChatProvider(): Promise<ChatProvider | null> {
-  const cfg = await loadAiConfig();
-  const t = resolveTask("chat", cfg);
-  const d = findProvider(t.provider);
-  if (!d || !t.model || !t.usable) return null;
+function createChatProvider(
+  cfg: AiConfig,
+  d: AiProviderDescriptor,
+  model: string,
+  effort?: string,
+): ChatProvider {
   const secret = cfg.credentials.get(d.id);
-  const provider = d.createChat(secret, t.model, {
-    effort: t.effort ?? undefined,
+  const provider = d.createChat(secret, model, {
+    effort,
     allowDataCollection: allowsDataCollection(cfg, d.id),
   });
   // Claude and Gemini answer for themselves. The OpenAI-compatible family has no native PDF input
   // and image support is per model, so ask the provider's own model list (cached) about this one.
   if (!provider.attachmentSupport) {
-    const model = t.model;
     provider.attachmentSupport = async (): Promise<AttachmentSupport> => {
       const { models, error } = await listModels(d.id, "chat", secret);
       const vision = error ? null : (models.find((m) => m.id === model)?.vision ?? null);
       return { images: vision === true ? "yes" : vision === false ? "no" : "maybe", pdf: false };
     };
   }
+  return provider;
+}
+
+/**
+ * The provider that answers chat, or null when chat is off or not usable. A usable fallback is
+ * attached to it; the chat loop decides when to call it.
+ */
+export async function getChatProvider(log?: Logger): Promise<ChatProvider | null> {
+  const cfg = await loadAiConfig();
+  const t = resolveTask("chat", cfg, log);
+  const d = findProvider(t.provider);
+  if (!d || !t.model || !t.usable) return null;
+  const provider = createChatProvider(cfg, d, t.model, t.effort ?? undefined);
+  const f = t.fallback?.usable ? findProvider(t.fallback.provider) : undefined;
+  if (f) provider.fallback = createChatProvider(cfg, f, t.fallback!.model);
   return provider;
 }

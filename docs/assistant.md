@@ -56,7 +56,7 @@ providers report their own caching under their own field names).
 
 | event          | data                                                                                                                                                                                                                         |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `status`       | `{ provider, local }`                                                                                                                                                                                                        |
+| `status`       | `{ provider, local }` — first event; sent again if the [fallback](#fallback) answers (the later one replaces it)                                                                                                             |
 | `tool_call`    | `{ id, name, input }`                                                                                                                                                                                                        |
 | `tool_result`  | `{ id, name, ok, draft?, depotQuestion? }` — `draft` after a successful `propose_transactions` (see [Draft card](#draft-card)); `depotQuestion` (`{ portfolios: [{ id }], reason? }`) after `ask_depot` when `asked` is true |
 | `thinking`     | `{ text }` — a short progress note the model wrote about what it is doing (Claude only, see below); shown while waiting, never part of the answer                                                                            |
@@ -187,10 +187,11 @@ A read-scoped token may chat: the route is declared `config: { scope: "read" }` 
 
 ## Providers
 
-The assistant uses exactly **one provider and one model**, chosen in **Admin → AI providers**. There is no priority
-list and chat has no fallback (document reading can have one, see [Fallback](#fallback-document-reading)): if the chosen provider is switched off, no longer connected, or has no model, chat is
-unavailable (`503`) rather than silently going to another provider, so a "keep it local" setup (Ollama) cannot start
-sending data to a cloud provider. The setting is read per request, so a change applies immediately.
+The assistant uses **one provider and one model**, chosen in **Admin → AI providers**, plus at most one optional
+[fallback](#fallback) for a failed request. There is no priority list: if the chosen provider is switched off, no longer
+connected, or has no model, chat is unavailable (`503`) rather than silently going to another provider, and a "keep it
+local" setup (Ollama) never sends data to a cloud provider. The setting is read per request, so a change applies
+immediately.
 
 The same page holds the **connections** (an API key per provider, or a URL for Ollama and OpenAI-compatible servers), which the assistant shares
 with document reading (screenshot/PDF import). Each task picks its own provider and model from them: the vision
@@ -207,20 +208,36 @@ be loaded. A credential is an encrypted DB value, else the provider's env var; s
 | `openai-compatible` | `OPENAI_COMPAT_BASE_URL` (+ optional `OPENAI_COMPAT_API_KEY`) | any server speaking the OpenAI dialect: LM Studio (`http://host:1234`), vLLM, llama.cpp, LocalAI, a LiteLLM proxy. The URL is taken with or without `/v1`; the key is optional and sent as a Bearer token (also by the **Test** button and the model list, `GET /v1/models`). The model list reports no vision/tool capabilities, so pick a model that supports them; there is no default model. `local` is derived from the URL, as for Ollama. Documents: images only, as for Ollama. **Never auto-selected**: it is not part of the default order, so a URL alone changes nothing; select it per task in the UI, or pin it at first start with `SCREENSHOT_PARSER` / `CHAT_PROVIDER=openai-compatible` (plus `OPENAI_COMPAT_VISION_MODEL` / `OPENAI_COMPAT_CHAT_MODEL`) |
 | `gemini`            | `GEMINI_API_KEY`                                              | Gemini `generateContent` with function calling, streamed. The model's parts (including thought signatures) are replayed verbatim between tool rounds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
-### Fallback (document reading)
+### Fallback
 
-The vision task may store one **fallback** provider and model (`PATCH /admin/ai/tasks/vision` with
+The vision and chat tasks may each store one **fallback** provider and model (`PATCH /admin/ai/tasks/:task` with
 `fallback: { provider, model }`; `null` clears it, leaving it out keeps it, and switching the task off clears it).
-The admin page has no picker for it yet. Chat has no fallback.
+The admin page has no picker for it yet.
 
-- **When it fires:** the primary answers `429` or `5xx`, or the request itself fails (network error, abort, timeout).
-  The fallback is tried once. Nothing else falls back: not another `4xx` (a bad key included), an unsupported PDF, or
-  an answer that can't be read. The import records the provider that answered. If both fail, the error describes the
-  primary's failure.
 - **Local or nothing:** a local primary (`local`, derived from its URL) never falls back to a provider that is not
   local. Saving such a pair is refused (`fallback_not_local`), and because a URL can be repointed afterwards, a stored
   fallback that breaks the rule is also ignored at request time (`usable: false`, logged).
-- **Data:** the document goes to the fallback provider unredacted, exactly as to the primary.
+- **Data:** what the primary would get goes to the fallback provider unredacted: the document, or the conversation
+  with its tool results and attachments.
+
+**Document reading.** It fires when the primary answers `429` or `5xx`, or the request itself fails (network error,
+abort, timeout). The fallback is tried once. Nothing else falls back: not another `4xx` (a bad key included), an
+unsupported PDF, or an answer that can't be read. The import records the provider that answered. If both fail, the error
+describes the primary's failure.
+
+**Chat.** It fires only on the **first provider call** of a request, **before any answer text** (`delta`), when the
+primary is unreachable (network error, timeout) or answers `429` or `5xx`. The fallback gets the identical request, is
+tried once, and also serves the later tool rounds of that request. It does not fire:
+
+- after a `delta`, or on a later tool round (the turn would be replayed): the error is reported;
+- on `401`, `403` or another `4xx`, `provider_bad_response`, `provider_not_configured`, an error reported inside a stream without a
+  status, or when you stop the answer;
+- when the request has an attachment the fallback can't read (an image for a model without vision, a PDF sent natively
+  for a provider without native PDF input), so a document is never dropped or downgraded.
+
+When the fallback answers, a second [`status`](#events) event names it before any of its output. If it fails before
+producing any, the error describes the primary's failure. A failed primary is not remembered: the next request tries it
+again. `GET /assistant/status` always describes the primary.
 
 ### Seeding the task settings
 
@@ -342,7 +359,8 @@ progress note and then waits until the client aborts (the mid-answer scene).
 
 Tool results (derived figures and holding names — never account numbers, IBANs, holder names or transaction memos)
 are sent to the selected provider. An imported document goes to the vision provider, and on a failure to its
-[fallback](#fallback-document-reading), if one is stored. `GET /assistant/status` exposes `local` so the UI can disclose this. Logs record
+[fallback](#fallback), if one is stored. Chat likewise goes to its
+[fallback](#fallback) when the primary fails. `GET /assistant/status` exposes `local` so the UI can disclose this. Logs record
 the provider, model, token usage and latency — not message or tool content. The one exception to "no account numbers"
 is a document the user attaches themselves (opt-in, see [Attachments](#attachments-opt-in)).
 
