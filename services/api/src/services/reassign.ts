@@ -9,6 +9,8 @@
  *    are pre-checked and **skipped** (reported as `skippedConflicts`), never crashed on.
  *  - **Financed-gold legs.** A `loanId`-linked leg can't be split from its loan (the loan
  *    stays in the source portfolio), so such rows are skipped (`skippedLoans`).
+ *  - **Merger legs.** A merger's `corporate_actions` row is scoped to its depot and would
+ *    stay behind, so such rows are skipped (`skippedMergers`).
  *
  * Returns the rows actually moved plus the `(portfolioId, day)` pairs the caller must
  * recompute — BOTH the source and the target change on each affected day.
@@ -17,11 +19,13 @@ import { and, eq, inArray, ne } from "drizzle-orm";
 import { toDateKey } from "@portfolio/core";
 import { screenshotImports, transactions } from "@portfolio/db";
 import type { DB } from "../db/client.js";
+import { isMergerLeg } from "./merger-legs.js";
 
 export interface ReassignResult {
   moved: number;
   skippedConflicts: number;
   skippedLoans: number;
+  skippedMergers: number;
   /** Distinct (portfolioId, day) pairs to recompute — source + target, per affected day. */
   recompute: Array<{ portfolioId: string; day: string }>;
 }
@@ -56,14 +60,18 @@ export async function reassignTransactions(
       externalId: transactions.externalId,
       executedAt: transactions.executedAt,
       loanId: transactions.loanId,
+      kind: transactions.kind,
     })
     .from(transactions)
     .where(where);
 
-  // Never move a row that's already in the target, and never split a financed-gold leg.
+  // Never move a row that's already in the target, never split a financed-gold leg, and never
+  // separate a merger leg from its depot's corporate action.
   const candidates = rows.filter((r) => r.portfolioId !== toPortfolioId);
-  const movable = candidates.filter((r) => !r.loanId);
-  const skippedLoans = candidates.length - movable.length;
+  const unlinked = candidates.filter((r) => !r.loanId);
+  const skippedLoans = candidates.length - unlinked.length;
+  const movable = unlinked.filter((r) => !isMergerLeg(r));
+  const skippedMergers = unlinked.length - movable.length;
 
   // Pre-check the dedup index: an existing (source, externalId) in the target blocks the move.
   const targetExisting = await db
@@ -79,8 +87,9 @@ export async function reassignTransactions(
   const skippedConflicts = movable.length - toMove.length;
 
   // Only flip the import record when no row of that import stays behind in another depot
-  // (skipped conflicts/loans keep a row in the source depot, leaving the import split).
-  const shouldUpdateImport = "importId" in args && skippedConflicts === 0 && skippedLoans === 0;
+  // (skipped conflicts/loans/mergers keep a row in the source depot, leaving the import split).
+  const shouldUpdateImport =
+    "importId" in args && skippedConflicts === 0 && skippedLoans === 0 && skippedMergers === 0;
   const affectedImportIds =
     "rowIds" in args
       ? [...new Set(toMove.map((r) => r.importId).filter((id): id is string => Boolean(id)))]
@@ -140,6 +149,7 @@ export async function reassignTransactions(
     moved: toMove.length,
     skippedConflicts,
     skippedLoans,
+    skippedMergers,
     recompute: [...pairs.values()],
   };
 }

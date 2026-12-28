@@ -299,8 +299,8 @@ export async function importsRoute(app: FastifyInstance) {
   );
 
   // Reassign every transaction this import wrote to another portfolio (fix a wrong-portfolio
-  // import in one action). Delegates to the shared mover: dedup-index conflicts and
-  // financed-gold legs are skipped and reported; source + target are recomputed.
+  // import in one action). Delegates to the shared mover: dedup-index conflicts,
+  // financed-gold legs and merger legs are skipped and reported; source + target are recomputed.
   app.post<{ Params: { importId: string } }>(
     "/imports/:importId/reassign",
     { preHandler: app.authenticate },
@@ -328,6 +328,7 @@ export async function importsRoute(app: FastifyInstance) {
         moved: res.moved,
         skippedConflicts: res.skippedConflicts,
         skippedLoans: res.skippedLoans,
+        skippedMergers: res.skippedMergers,
       };
     },
   );

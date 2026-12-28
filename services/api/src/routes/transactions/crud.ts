@@ -15,6 +15,7 @@ import { bumpImportListVersion } from "../../lib/derivation-cache.js";
 import { reassignTransactions } from "../../services/reassign.js";
 import { mergeTransactions, previewMerge, MergeBlockedError } from "../../services/merge.js";
 import { deleteReceiptsForTransactions } from "../../storage/receipts.js";
+import { isMergerLeg, onMergerLegsDeleted } from "../../services/merger-legs.js";
 import { ownedPortfolio } from "../helpers.js";
 import {
   LoanActionError,
@@ -103,7 +104,10 @@ export function registerCrudRoutes(app: FastifyInstance) {
           .delete(transactions)
           .where(and(eq(transactions.id, txId), eq(transactions.portfolioId, portfolioId)))
           .returning();
-        if (row) await onLoanLegsDeleted(tx, [row]);
+        if (row) {
+          await onLoanLegsDeleted(tx, [row]);
+          await onMergerLegsDeleted(tx, portfolioId, [row]);
+        }
         return row;
       });
       if (!deleted) {
@@ -137,8 +141,11 @@ export function registerCrudRoutes(app: FastifyInstance) {
             loanId: transactions.loanId,
             installmentN: transactions.installmentN,
             externalId: transactions.externalId,
+            kind: transactions.kind,
+            instrumentId: transactions.instrumentId,
           });
         await onLoanLegsDeleted(tx, rows);
+        await onMergerLegsDeleted(tx, portfolioId, rows);
         return rows;
       });
       if (deleted.length > 0) {
@@ -169,12 +176,29 @@ export function registerCrudRoutes(app: FastifyInstance) {
           loanId: transactions.loanId,
           installmentN: transactions.installmentN,
           externalId: transactions.externalId,
+          kind: transactions.kind,
+          instrumentId: transactions.instrumentId,
+          type: transactions.type,
         })
         .from(transactions)
         .where(and(eq(transactions.id, txId), eq(transactions.portfolioId, portfolioId)))
         .limit(1);
       if (!previous) {
         return reply.code(404).send({ error: "transaction_not_found" });
+      }
+      // A merger leg is tied to its corporate-action row by day, instrument, type, kind and
+      // externalId; moving any of them would make derivations book the merger twice. Decided
+      // on the stored row; an omitted kind/externalId keeps the stored one.
+      const mergerLeg = isMergerLeg(previous);
+      if (
+        mergerLeg &&
+        (toDateKey(input.executedAt) !== toDateKey(previous.executedAt) ||
+          (input.instrumentId ?? null) !== previous.instrumentId ||
+          input.type !== previous.type ||
+          (input.kind !== undefined && input.kind !== previous.kind) ||
+          (input.externalId !== undefined && input.externalId !== previous.externalId))
+      ) {
+        return reply.code(409).send({ error: "merger_leg_locked" });
       }
       // The link follows the row's type; an omitted loanId/installmentN leaves it as stored
       // (a client that doesn't know about links must not wipe one), `null` unlinks.
@@ -228,7 +252,7 @@ export function registerCrudRoutes(app: FastifyInstance) {
               executedAt: input.executedAt,
               source: input.source,
               externalId: input.externalId,
-              kind: input.kind ?? null,
+              kind: mergerLeg ? previous.kind : (input.kind ?? null),
               loanId,
               installmentN,
               idReinvested: input.idReinvested ?? false,
@@ -456,6 +480,7 @@ export function registerCrudRoutes(app: FastifyInstance) {
         moved: res.moved,
         skippedConflicts: res.skippedConflicts,
         skippedLoans: res.skippedLoans,
+        skippedMergers: res.skippedMergers,
       };
     },
   );
