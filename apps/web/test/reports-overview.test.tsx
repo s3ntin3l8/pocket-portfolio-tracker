@@ -304,7 +304,7 @@ describe("Reports overview boxes", () => {
       status: "ok",
       holders: [{ holder: { id: "__id_all_portfolios__", name: "" }, currency: "IDR" }],
     });
-    data.taxIdDetailReport.mockResolvedValue(new Map());
+    data.taxIdDetailReport.mockResolvedValue({ details: new Map(), failed: new Map() });
     wrap(await TaxBox(props));
     expect(document.querySelector("[data-slot=tax-people]")).toBeNull();
   });
@@ -315,8 +315,8 @@ describe("Reports overview boxes", () => {
       status: "ok",
       holders: [{ holder: { id: "h1", name: "Person A" }, currency: "IDR" }],
     });
-    data.taxIdDetailReport.mockResolvedValue(
-      new Map([
+    data.taxIdDetailReport.mockResolvedValue({
+      details: new Map([
         [
           "h1",
           {
@@ -328,10 +328,27 @@ describe("Reports overview boxes", () => {
           },
         ],
       ]),
-    );
+      failed: new Map(),
+    });
     wrap(await TaxBox(props));
     expect(screen.getByText(messages.Reports.tax.leadId)).toBeInTheDocument();
     expect(screen.getByText(/withheld · .* to pay yourself/)).toBeInTheDocument();
+  });
+
+  it("Tax (ID): a person whose detail failed to load is not shown as owing nothing", async () => {
+    data.taxRegimeOf.mockResolvedValue("ID");
+    data.taxReport.mockResolvedValue({
+      status: "ok",
+      holders: [{ holder: { id: "h1", name: "Person A" }, currency: "IDR" }],
+    });
+    data.taxIdDetailReport.mockResolvedValue({
+      details: new Map(),
+      failed: new Map([["h1", { status: "unavailable" }]]),
+    });
+    wrap(await TaxBox(props));
+    const people = document.querySelector("[data-slot=tax-people]")!;
+    expect(people).toHaveTextContent("Person A—");
+    expect(screen.queryByText(messages.Reports.tax.idNone)).toBeNull();
   });
 
   it("Gold: buyback value, gain against cost, what is still owed", async () => {

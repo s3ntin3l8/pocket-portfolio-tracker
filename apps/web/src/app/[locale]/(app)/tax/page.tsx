@@ -47,11 +47,13 @@ export default async function TaxPage({
 
   const taxResult = await loadNetworthTaxResult(year, regime);
   const holders = taxResult.status === "ok" ? taxResult.holders : [];
-  const [detailByHolder, summaryByHolder, ledgerByHolder] = await Promise.all([
+  const [taxDetail, summaryByHolder, ledgerByHolder] = await Promise.all([
     loadTaxYearDetail(holders, year),
     regime === "DE" ? loadTaxYearSummaries(holders, year) : Promise.resolve(new Map()),
     regime === "DE" ? loadTaxYearLedgers(holders) : Promise.resolve(new Map()),
   ]);
+
+  const { details: detailByHolder, failed: failedByHolder } = taxDetail;
 
   if (TIMING) {
     // eslint-disable-next-line react-hooks/purity
@@ -155,6 +157,7 @@ export default async function TaxPage({
           />
           {holders.map((entry) => {
             const detail = detailByHolder.get(entry.holder.id) ?? null;
+            const failure = failedByHolder.get(entry.holder.id) ?? null;
             const currency =
               regime === "ID" ? (detail?.currency ?? entry.currency) : entry.currency;
             const money = (n: string | number) => formatMoney(Number(n), currency, locale);
@@ -173,6 +176,7 @@ export default async function TaxPage({
                   <TaxHolderDe
                     entry={entry}
                     detail={detail}
+                    failure={failure}
                     summary={summaryByHolder.get(entry.holder.id) ?? null}
                     ledger={ledgerByHolder.get(entry.holder.id) ?? null}
                     depots={fsaDepots(
@@ -188,6 +192,7 @@ export default async function TaxPage({
                 ) : (
                   <TaxHolderId
                     detail={detail}
+                    failure={failure}
                     money={money}
                     currency={currency}
                     locale={locale}

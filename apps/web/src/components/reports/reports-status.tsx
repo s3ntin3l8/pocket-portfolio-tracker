@@ -8,6 +8,7 @@ import {
   contributionsReport,
   goldReport,
   taxReport,
+  taxIdDetailReport,
   yearsReport,
   feesReport,
 } from "@/components/reports/reports-data";
@@ -22,19 +23,23 @@ import {
  * boxes' in-flight calls. The FX list is read from the response BODIES (`fxMissingCurrencies`).
  */
 export async function ReportsStatus() {
-  const [years, fees, income, trades, contributions, taxResult, gold] = await Promise.all([
-    yearsReport(),
-    feesReport(),
-    incomeReport(),
-    tradesReport(),
-    contributionsReport(),
-    taxReport(),
-    goldReport(),
-  ]);
+  const [years, fees, income, trades, contributions, taxResult, gold, taxIdDetail] =
+    await Promise.all([
+      yearsReport(),
+      feesReport(),
+      incomeReport(),
+      tradesReport(),
+      contributionsReport(),
+      taxReport(),
+      goldReport(),
+      taxIdDetailReport(),
+    ]);
 
-  const failure = [years, fees, income, trades, contributions, taxResult].find(
-    (r) => r.status === "unauthorized" || r.status === "rate_limited" || r.status === "unavailable",
-  );
+  const failure =
+    [years, fees, income, trades, contributions, taxResult].find(
+      (r) =>
+        r.status === "unauthorized" || r.status === "rate_limited" || r.status === "unavailable",
+    ) ?? taxIdDetail?.failed.values().next().value;
 
   // Currencies with no FX rate in any of the report sources.
   const fxMissing = collectFxMissing(

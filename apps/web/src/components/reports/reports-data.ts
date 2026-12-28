@@ -44,8 +44,9 @@ export const tradesReport = cache(async () => loadTrades(undefined, await costBa
 export const taxReport = cache(async () => loadNetworthTaxResult(undefined, await taxRegimeOf()));
 
 /**
- * Indonesian final tax per holder (`detail.indonesianFinalTax`), only fetched under the ID
- * regime and when there is a holder to read. `null` otherwise.
+ * Indonesian final tax per holder (`details.get(id).indonesianFinalTax`, or `failed` for a
+ * holder whose load failed), only fetched under the ID regime and when there is a holder to
+ * read. `null` otherwise.
  */
 export const taxIdDetailReport = cache(async () => {
   if ((await taxRegimeOf()) !== "ID") return null;

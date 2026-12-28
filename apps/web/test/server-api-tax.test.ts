@@ -74,7 +74,7 @@ describe("loadTaxYearDetail", () => {
   };
 
   it("returns an empty map without calling the API when there are no holders", async () => {
-    const map = await api.loadTaxYearDetail([], 2026);
+    const { details: map } = await api.loadTaxYearDetail([], 2026);
     expect(map.size).toBe(0);
   });
 
@@ -99,7 +99,7 @@ describe("loadTaxYearDetail", () => {
         distribution: {},
       },
     ] as unknown as TaxSummaryHolder[];
-    const detail = (await api.loadTaxYearDetail(holders, 2026)).get("p1");
+    const detail = (await api.loadTaxYearDetail(holders, 2026)).details.get("p1");
     expect(detail?.fxMissingCurrencies).toEqual(["USD"]);
   });
 
@@ -139,7 +139,7 @@ describe("loadTaxYearDetail", () => {
         distribution: {},
       },
     ] as unknown as TaxSummaryHolder[];
-    const detail = (await api.loadTaxYearDetail(holders, 2026)).get("p1")!;
+    const detail = (await api.loadTaxYearDetail(holders, 2026)).details.get("p1")!;
     // No instrument, no description: only the type key, so it carries cashType.
     expect(detail.dividendRows).toContainEqual(
       expect.objectContaining({ symbol: "interest", cashType: "interest", gross: "10.00" }),
@@ -221,7 +221,7 @@ describe("loadTaxYearDetail", () => {
         distribution: {},
       },
     ] as unknown as TaxSummaryHolder[];
-    const detail = (await api.loadTaxYearDetail(holders, 2026)).get("p1")!;
+    const detail = (await api.loadTaxYearDetail(holders, 2026)).details.get("p1")!;
     const cash = detail.dividendRows.filter((r) => r.cashType);
     expect(cash.map((r) => [r.portfolioId, r.gross]).sort()).toEqual([
       ["p1", "10.01"],
@@ -323,7 +323,7 @@ describe("loadTaxYearDetail", () => {
       },
     ] as unknown as TaxSummaryHolder[];
 
-    const map = await api.loadTaxYearDetail(holders, 2026);
+    const { details: map } = await api.loadTaxYearDetail(holders, 2026);
     expect(getTrades).toHaveBeenCalledWith("p1", "fifo");
     expect(listIncomeByYear).toHaveBeenCalledWith("p1", 2026);
     expect(listIncomeByYear).not.toHaveBeenCalledWith("p2");
@@ -447,7 +447,7 @@ describe("loadTaxYearDetail", () => {
       },
     ] as unknown as TaxSummaryHolder[];
 
-    const detail = (await api.loadTaxYearDetail(holders, 2026)).get("p1")!;
+    const detail = (await api.loadTaxYearDetail(holders, 2026)).details.get("p1")!;
     // ONE row, not two — the two legs (same instrument, same sell date) collapse.
     expect(detail.disposals).toHaveLength(1);
     const [row] = detail.disposals;
@@ -523,7 +523,7 @@ describe("loadTaxYearDetail", () => {
       },
     ] as unknown as TaxSummaryHolder[];
 
-    const detail = (await api.loadTaxYearDetail(holders, 2026)).get("p1")!;
+    const detail = (await api.loadTaxYearDetail(holders, 2026)).details.get("p1")!;
     expect(detail.dividendRows).toEqual(
       expect.arrayContaining([
         { symbol: "SAP", currency: "EUR", gross: "168.00", tax: "35.00", net: "133.00" },
@@ -570,7 +570,7 @@ describe("loadTaxYearDetail", () => {
       },
     ] as unknown as TaxSummaryHolder[];
 
-    const map = await api.loadTaxYearDetail(holders, 2026);
+    const { details: map } = await api.loadTaxYearDetail(holders, 2026);
     expect(map.size).toBe(2);
     expect(getNetWorthTrades).toHaveBeenCalledWith("fifo", undefined, "h1");
     expect(getNetWorthTrades).toHaveBeenCalledWith("fifo", undefined, "h2");
@@ -609,9 +609,52 @@ describe("loadTaxYearDetail", () => {
       },
     ] as unknown as TaxSummaryHolder[];
 
-    const map = await api.loadTaxYearDetail(holders, 2026);
+    const { details: map } = await api.loadTaxYearDetail(holders, 2026);
     expect(map.has("h1")).toBe(false);
     expect(map.has("h2")).toBe(true);
+  });
+
+  const twoHolders = ["h1", "h2"].map((id) => ({
+    holder: { id },
+    year: 2026,
+    allowanceUsage: baseUsage,
+    harvestSuggestions: [],
+    distribution: {},
+  })) as unknown as TaxSummaryHolder[];
+
+  it("reports a holder whose income list is rate limited, and keeps the other's detail", async () => {
+    h.client.listPortfolios = async () => [
+      { id: "p1", name: "A", baseCurrency: "EUR", accountHolderId: "h1" },
+      { id: "p2", name: "B", baseCurrency: "EUR", accountHolderId: "h2" },
+    ];
+    h.cookies = {};
+    h.client.getNetWorthTrades = async () => ({
+      displayCurrency: "EUR",
+      trades: [],
+      realizedByYear: [],
+      dividendsByYear: [],
+    });
+    h.client.listIncomeByYear = async (portfolioId: string) => {
+      if (portfolioId === "p1") throw Object.assign(new Error("slow down"), { status: 429 });
+      return [];
+    };
+
+    const { details, failed } = await api.loadTaxYearDetail(twoHolders, 2026);
+    expect([...details.keys()]).toEqual(["h2"]);
+    expect([...failed.keys()]).toEqual(["h1"]);
+    expect(failed.get("h1")?.status).toBe("rate_limited");
+  });
+
+  it("marks every holder as failed when the portfolio list cannot be loaded", async () => {
+    h.client.listPortfolios = async () => {
+      throw Object.assign(new Error("down"), { status: 503 });
+    };
+    const { details, failed } = await api.loadTaxYearDetail(twoHolders, 2026);
+    expect(details.size).toBe(0);
+    expect([...failed]).toEqual([
+      ["h1", { status: "unavailable" }],
+      ["h2", { status: "unavailable" }],
+    ]);
   });
 
   it("returns an empty map when not signed in", async () => {
@@ -625,7 +668,9 @@ describe("loadTaxYearDetail", () => {
         distribution: {},
       },
     ] as unknown as TaxSummaryHolder[];
-    expect((await api.loadTaxYearDetail(holders, 2026)).size).toBe(0);
+    const { details, failed } = await api.loadTaxYearDetail(holders, 2026);
+    expect(details.size).toBe(0);
+    expect(failed.size).toBe(0);
   });
 
   it("ID aggregate scope: merges every holder's final-tax payload, foreign income kept apart", async () => {
@@ -702,7 +747,9 @@ describe("loadTaxYearDetail", () => {
     const holders = [
       { holder: { id: "__id_all_portfolios__" }, year: 2026, harvestSuggestions: [] },
     ] as unknown as TaxSummaryHolder[];
-    const detail = (await api.loadTaxYearDetail(holders, 2026)).get("__id_all_portfolios__")!;
+    const detail = (await api.loadTaxYearDetail(holders, 2026)).details.get(
+      "__id_all_portfolios__",
+    )!;
     const id = detail.indonesianFinalTax!;
     expect(id.income.map((r) => r.symbol)).toEqual(["BBCA", "AAPL", "interest"]);
     expect(id.totalIncomeGross).toBe("1200.00");
