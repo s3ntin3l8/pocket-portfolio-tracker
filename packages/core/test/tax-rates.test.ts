@@ -3,6 +3,7 @@ import {
   computeTrades,
   effectiveCapitalGainsTaxRate,
   basiszinsFor,
+  statutoryAllowanceEur,
   defaultPartialExemptionRate,
   estimateVorabpauschale,
   vorabpauschalePerUnit,
@@ -12,6 +13,14 @@ import {
   type CoreTransaction,
 } from "../src/index.js";
 import { heldMoreThanOneYear } from "../src/trade-log/helpers.js";
+
+describe("statutoryAllowanceEur", () => {
+  it("is EUR 801 until 2022 and EUR 1,000 from 2023", () => {
+    expect(statutoryAllowanceEur(2022)).toBe("801");
+    expect(statutoryAllowanceEur(2023)).toBe("1000");
+    expect(statutoryAllowanceEur(2026)).toBe("1000");
+  });
+});
 
 describe("defaultPartialExemptionRate", () => {
   it("is 30% for equity funds, 15% for mixed funds, none otherwise", () => {

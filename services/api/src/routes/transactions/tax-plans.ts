@@ -8,6 +8,7 @@ import {
   effectiveCapitalGainsTaxRate,
   mergeTradeLogs,
   partitionConvertible,
+  statutoryAllowanceEur,
   type AllowanceUsage,
   type CoreTransaction,
   type PortfolioSummary,
@@ -24,7 +25,6 @@ import {
 } from "../../services/vorab-estimate.js";
 import { buildTradeLog, loadValuation, PORTFOLIO_VALUATION_CONCURRENCY } from "./shared.js";
 import {
-  DE_TAX_ALLOWANCE_DEFAULT_EUR,
   buildTfRates,
   computeIndonesianFinalTaxFromTradeLog,
   idExpectedForSources,
@@ -249,7 +249,10 @@ export async function loadNetworthTaxPlans(
   });
 }
 
-/** The year-independent German inputs of a plan (docs/tax.md › German regime). */
+/**
+ * The German inputs of a plan (docs/tax.md › German regime). Built once per plan; only the
+ * allowance depends on the year, through `allowanceFor(year)`.
+ */
 export function deTaxInputs(plan: HolderTaxPlan, toLog: EurTaxAmountFn | null) {
   const tfRates = buildTfRates(plan.mergedLog.trades, plan.meta);
   const assetClasses = Object.fromEntries(
@@ -259,12 +262,16 @@ export function deTaxInputs(plan: HolderTaxPlan, toLog: EurTaxAmountFn | null) {
   // Euro amounts (cap, FSA slices, carry-forward): the distribution compares them
   // in EUR; the trade log is in `display`, so what is netted against it is converted
   // (no rate → unavailable, reported as fxMissing — never €1,000 read as 1,000 IDR).
-  const holderAllowanceCap = new Decimal(
-    plan.holder.taxAllowanceAnnual ?? DE_TAX_ALLOWANCE_DEFAULT_EUR,
-  );
-  const allowanceAnnual = toLog
-    ? new Decimal(toLog(holderAllowanceCap.toString())).toFixed(2)
-    : "0";
+  // A holder's own cap applies to every year; unset, the statutory default follows the year.
+  const allowanceFor = (year: number) => {
+    const holderAllowanceCap = new Decimal(
+      plan.holder.taxAllowanceAnnual ?? statutoryAllowanceEur(year),
+    );
+    const allowanceAnnual = toLog
+      ? new Decimal(toLog(holderAllowanceCap.toString())).toFixed(2)
+      : "0";
+    return { holderAllowanceCap, allowanceAnnual };
+  };
   // German rows read the same convertible transactions the trade logs were built from.
   const books: DeTaxBook[] = plan.perPortfolio.map((p) => ({
     coreTxns: p.deTxns,
@@ -272,7 +279,7 @@ export function deTaxInputs(plan: HolderTaxPlan, toLog: EurTaxAmountFn | null) {
     metaById: p.metaById,
     fxRates: p.rateByCcy,
   }));
-  return { tfRates, assetClasses, taxRate, holderAllowanceCap, allowanceAnnual, books };
+  return { tfRates, assetClasses, taxRate, allowanceFor, books };
 }
 
 /**
@@ -299,7 +306,7 @@ export async function deUsageForYear(
   const usage = allowanceUsageYTD({
     tradeLog: plan.mergedLog,
     tfRates: inputs.tfRates,
-    allowanceAnnual: inputs.allowanceAnnual,
+    allowanceAnnual: inputs.allowanceFor(year).allowanceAnnual,
     taxRate: inputs.taxRate,
     rateSettings: plan.holder,
     year,

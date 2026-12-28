@@ -77,8 +77,6 @@ const CASH_INCOME_LABEL: Record<IdCashIncomeSource["type"], string> = {
  * netted against is in the display (or portfolio base) currency.
  */
 export const DE_TAX_AMOUNT_CURRENCY = "EUR";
-/** The per-person Sparerpauschbetrag when a holder has none set (single assessment), in EUR. */
-export const DE_TAX_ALLOWANCE_DEFAULT_EUR = "1000";
 
 /** Converts a euro tax amount into the trade log's currency. */
 export type EurTaxAmountFn = (eur: string) => string;

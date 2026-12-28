@@ -27,6 +27,7 @@ import { merger, mergerExpected } from "./ledgers/merger.js";
 import { mixedBoundary, mixedBoundaryExpected } from "./ledgers/mixed-boundary.js";
 import { deTaxSlice, deTaxSliceExpected } from "./ledgers/de-tax-slice.js";
 import { deTaxDepots, deTaxDepotsExpected } from "./ledgers/de-tax-depots.js";
+import { deTaxAllowanceYear, deTaxAllowanceYearExpected } from "./ledgers/de-tax-allowance-year.js";
 import {
   deTaxSummary,
   deTaxSummaryExpected,
@@ -344,6 +345,44 @@ describe("de-tax-slice: the depot's slice, not the holder's cap, is the allowanc
     expectDecimal(t.holderDistribution.holderAllowanceCap, e.holderAllowanceCap, "cap");
     expectDecimal(t.holderDistribution.totalAllocated, e.totalAllocated, "totalAllocated");
     expect(t.holderDistribution.overAllocated).toBe(true);
+  });
+});
+
+describe("de-tax-allowance-year: an unset cap follows the statutory default of the year", () => {
+  let l: LoadedLedger;
+  const e = deTaxAllowanceYearExpected;
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(deTaxAllowanceYear.asOf) });
+    l = await loadLedger(app, sign, deTaxAllowanceYear);
+  }, 60_000);
+
+  it("/networth/tax and the year summary read the 2022 cap", async () => {
+    const [entry] = await get(l, `/networth/tax?year=${e.y2022.year}`);
+    const u = entry.allowanceUsage;
+    expect(u.allowanceAnnual).toBe(e.y2022.allowanceAnnual);
+    expectDecimal(u.taxableExcess, e.y2022.taxableExcess, "taxableExcess");
+    expect(u.estimatedTax).toBe(e.y2022.estimatedTax);
+    expect(entry.distribution.holderAllowanceCap).toBe(e.y2022.allowanceAnnual);
+    expect(entry.distribution.remainingToDistribute).toBe(e.y2022.remainingToDistribute);
+    expect(entry.distribution.overAllocated).toBe(false);
+
+    const [summary] = await get(l, `/networth/tax/summary?year=${e.y2022.year}`);
+    expect(summary.allowanceUsage).toEqual(u);
+  });
+
+  it("the portfolio route distributes the 2022 cap", async () => {
+    const t = await get(l, `/portfolios/${l.portfolioIds.depot}/tax?year=${e.y2022.year}`);
+    expect(t.holderDistribution.holderAllowanceCap).toBe(e.y2022.allowanceAnnual);
+    expect(t.holderDistribution.remainingToDistribute).toBe(e.y2022.remainingToDistribute);
+  });
+
+  it("the years route applies each year's cap", async () => {
+    const body = await get(l, "/networth/years");
+    for (const want of [e.y2022, e.y2024]) {
+      const row = body.years.find((y: { year: number }) => y.year === want.year);
+      expect(row.tax.estimated, String(want.year)).toBe(want.estimatedTax);
+      expect(row.tax.allowanceUsed, String(want.year)).toBe(want.allowanceAnnual);
+    }
   });
 });
 

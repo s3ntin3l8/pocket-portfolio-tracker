@@ -8,6 +8,7 @@ import {
   depotAllowanceUsage,
   effectiveCapitalGainsTaxRate,
   harvestSuggestions,
+  statutoryAllowanceEur,
 } from "@portfolio/core";
 import { Decimal } from "decimal.js";
 import {
@@ -39,7 +40,6 @@ import {
   type PortfolioParams,
 } from "./shared.js";
 import {
-  DE_TAX_ALLOWANCE_DEFAULT_EUR,
   DE_TAX_AMOUNT_CURRENCY,
   carryForwardAppliesToDepot,
   convertLossCarryForward,
@@ -154,7 +154,7 @@ export function registerTaxRoutes(app: FastifyInstance) {
       // The distribution helper compares euro amounts with euro amounts (cap vs per-depot
       // FSA slices), so it stays in EUR — see `holderDistribution.currency`.
       const holderAllowanceCap = new Decimal(
-        holderProfile?.taxAllowanceAnnual ?? DE_TAX_ALLOWANCE_DEFAULT_EUR,
+        holderProfile?.taxAllowanceAnnual ?? statutoryAllowanceEur(year),
       );
       const remainingToDistribute = Decimal.max(
         new Decimal(0),
@@ -595,8 +595,9 @@ async function networthTax(
       };
     }
 
-    const { tfRates, assetClasses, taxRate, holderAllowanceCap, allowanceAnnual, books } =
-      deTaxInputs(plan, toLog);
+    const inputs = deTaxInputs(plan, toLog);
+    const { tfRates, assetClasses, taxRate, books } = inputs;
+    const { holderAllowanceCap, allowanceAnnual } = inputs.allowanceFor(year);
     // The rest-of-year income forecast feeds only the projected fields.
     let totalForecastGross = 0;
     for (const p of perPortfolio) {
@@ -645,7 +646,7 @@ async function networthTax(
       ({ usage } = await deUsageForYear(
         app,
         plan,
-        { tfRates, assetClasses, taxRate, holderAllowanceCap, allowanceAnnual, books },
+        inputs,
         year,
         display,
         toLog,
