@@ -129,6 +129,43 @@ describe("Trade Republic CSV import path", () => {
     expect(contrib.totalContributed).toBe("241.52");
   });
 
+  it("still blocks a CSV row that looks like a confirmed CSV row with another id", async () => {
+    const t = await token("tr-csv-lookalike-user");
+    await app.inject({ method: "GET", url: "/me", headers: auth(t) });
+    const portfolioId = (
+      await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers: auth(t),
+        payload: { name: "TR", baseCurrency: "EUR" },
+      })
+    ).json().id;
+    const confirmCsv = async (content: string) => {
+      const { importId, drafts } = (
+        await app.inject({
+          method: "POST",
+          url: "/imports/csv",
+          headers: auth(t),
+          payload: { content, format: "auto" },
+        })
+      ).json();
+      return app.inject({
+        method: "POST",
+        url: `/imports/${importId}/confirm`,
+        headers: auth(t),
+        payload: { portfolioId, transactions: drafts },
+      });
+    };
+    const buy = TR_CSV.split("\n")[2]!;
+
+    expect((await confirmCsv([HEADER, buy].join("\n"))).statusCode).toBe(201);
+    const other = buy.replace("000000000002", "000000000009").replace("120.260000", "120.380000");
+    const blocked = await confirmCsv([HEADER, other].join("\n"));
+
+    expect(blocked.statusCode).toBe(409);
+    expect(blocked.json().duplicates).toHaveLength(1);
+  });
+
   it("books a Vorabpauschale (EARNINGS) row as a tax transaction with no instrument", async () => {
     const t = await token("tr-csv-vorab-user");
     await app.inject({ method: "GET", url: "/me", headers: auth(t) });

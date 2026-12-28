@@ -117,8 +117,15 @@ export async function classifyDraftDuplicates(
     executedAt: r.executedAt,
     source: r.source,
   });
-  const committedCandidates: CommittedCandidate[] = confirmedRows.map(toCandidate);
-  const pendingCandidates: CommittedCandidate[] = pendingRows.map(toCandidate);
+  // Within one broker feed the broker's event id is the identity (the unique index enforces
+  // it), so a different id is a different event however alike it looks. For a broker sync,
+  // rows of that same broker are therefore no candidates at all — filtered before matching,
+  // so such a row cannot consume a draft that has a real cross-source counterpart.
+  const isBrokerSync = source === "pytr" || source === "ibkr";
+  const candidatesOf = (list: typeof rows) =>
+    list.filter((r) => !(isBrokerSync && r.source === source)).map(toCandidate);
+  const committedCandidates: CommittedCandidate[] = candidatesOf(confirmedRows);
+  const pendingCandidates: CommittedCandidate[] = candidatesOf(pendingRows);
   const draftCandidates = resolved.map(({ draft: d, instrumentId }) => ({
     key: instrumentId,
     action: d.action,

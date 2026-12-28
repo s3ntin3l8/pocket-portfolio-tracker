@@ -880,7 +880,8 @@ describe("import dedup regressions", () => {
       const importId = await stageImport({
         userId: uid,
         portfolioId: pid,
-        parser: "pytr",
+        // Another source than the pending row: a broker sync never matches its own rows.
+        parser: "csv",
         drafts: [draft],
       });
       const confirmWith = (action: "import" | "skip") =>

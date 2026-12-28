@@ -390,7 +390,8 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   `(portfolioId, source, externalId)` unique index + `onConflictDoNothing`), and
   **cross-source economic** (a source-independent `(instrument, type, day, qty, price)`
   fingerprint flags likely CSV-vs-PDF re-imports in the review screen, count-aware so
-  genuine same-day repeats aren't suppressed). Raw screenshots are deleted after a
+  genuine same-day repeats aren't suppressed). For a broker sync, rows of the same broker
+  are never economic-match candidates; the externalId decides. Raw screenshots are deleted after a
   confirmed parse (parsed JSON is kept).
   AI-assisted entry (`propose_transactions` → `POST /imports/propose`) follows the same rule:
   it only ever creates drafts (parser `ai`, booked as `source="manual"` — never a
