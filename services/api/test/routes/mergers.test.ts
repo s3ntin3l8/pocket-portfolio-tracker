@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
-import { instruments } from "@portfolio/db";
+import { eq } from "drizzle-orm";
+import { corporateActions, instruments, transactions } from "@portfolio/db";
 import { FixtureProvider, MarketDataService } from "@portfolio/market-data";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
@@ -349,5 +350,137 @@ describe("POST /portfolios/:id/mergers", () => {
     expect(created!.type).toBe("merger");
     expect(created!.taxableMarketValue).toBeNull();
     expect(Number(created!.ratioTo)).toBe(0.5);
+  });
+
+  const DAY = "2024-02-01T00:00:00.000Z";
+
+  async function recordMerger(pf: string, taxable: boolean) {
+    const payload = {
+      fromInstrumentId: oldI,
+      toInstrumentId: newI,
+      outQty: "10",
+      inQty: "5",
+      executedAt: DAY,
+      ...(taxable ? { taxable, marketValue: "1200" } : {}),
+    };
+    return app.inject({
+      method: "POST",
+      url: `/portfolios/${pf}/mergers`,
+      headers: auth(t),
+      payload,
+    });
+  }
+
+  async function setupMerger(name: string, taxable = true) {
+    const pf = await createPortfolio(t, name);
+    await buy(t, pf, oldI, "10", "100");
+    const res = await recordMerger(pf, taxable);
+    expect(res.statusCode).toBe(201);
+    const legs = res.json().transactions as { id: string; type: string; externalId: string }[];
+    return {
+      pf,
+      out: legs.find((l) => l.type === "sell")!,
+      in: legs.find((l) => l.type === "buy")!,
+    };
+  }
+
+  const mergerRows = (pf: string) =>
+    app.db.select().from(corporateActions).where(eq(corporateActions.portfolioId, pf));
+
+  async function remove(pf: string, id: string) {
+    const res = await app.inject({
+      method: "DELETE",
+      url: `/portfolios/${pf}/transactions/${id}`,
+      headers: auth(t),
+    });
+    expect(res.statusCode).toBe(204);
+  }
+
+  async function expectUnmerged(pf: string) {
+    const hs = await holdings(t, pf);
+    expect(hs.find((h) => h.instrumentId === oldI)!.quantity).toBe("10");
+    expect(hs.find((h) => h.instrumentId === newI)).toBeUndefined();
+    expect(await mergerRows(pf)).toEqual([]);
+  }
+
+  it.each(["out", "in"] as const)(
+    "drops the corporate action with the %s leg, leaving the partner as a row",
+    async (side) => {
+      const m = await setupMerger(`OneLeg-${side}`);
+      const other = await setupMerger(`OneLegOther-${side}`);
+      await remove(m.pf, m[side].id);
+      expect(await mergerRows(m.pf)).toEqual([]);
+      expect(await mergerRows(other.pf)).toHaveLength(1);
+    },
+  );
+
+  it("deleting both legs one by one removes the merger, which can be recorded again", async () => {
+    const m = await setupMerger("RedoSingle");
+    await remove(m.pf, m.out.id);
+    await remove(m.pf, m.in.id);
+    await expectUnmerged(m.pf);
+    expect((await recordMerger(m.pf, true)).statusCode).toBe(201);
+  });
+
+  it.each([
+    ["taxable", true],
+    ["tax-neutral", false],
+  ])("bulk-delete of both %s legs allows re-posting the merger", async (label, taxable) => {
+    const m = await setupMerger(`Bulk-${label}`, taxable);
+    const res = await app.inject({
+      method: "POST",
+      url: `/portfolios/${m.pf}/transactions/bulk-delete`,
+      headers: auth(t),
+      payload: { ids: [m.out.id, m.in.id] },
+    });
+    expect(res.json()).toEqual({ deleted: 2 });
+    await expectUnmerged(m.pf);
+    expect((await recordMerger(m.pf, taxable)).statusCode).toBe(201);
+  });
+
+  it("locks a leg's day, instrument, type, kind and externalId but not its description", async () => {
+    const m = await setupMerger("Locked");
+    const read = async () =>
+      (await app.db.select().from(transactions).where(eq(transactions.id, m.out.id)))[0]!;
+    const before = await read();
+    const body = {
+      type: before.type,
+      instrumentId: before.instrumentId,
+      quantity: before.quantity,
+      price: before.price,
+      currency: before.currency,
+      executedAt: DAY,
+      externalId: before.externalId,
+      kind: before.kind,
+    };
+    const patch = (payload: object) =>
+      app.inject({
+        method: "PATCH",
+        url: `/portfolios/${m.pf}/transactions/${m.out.id}`,
+        headers: auth(t),
+        payload,
+      });
+
+    for (const change of [
+      { executedAt: "2024-03-01T00:00:00.000Z" },
+      { instrumentId: newI },
+      { type: "buy" },
+      { kind: null },
+      { externalId: "other" },
+    ]) {
+      const res = await patch({ ...body, ...change });
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toEqual({ error: "merger_leg_locked" });
+    }
+    expect(await read()).toEqual(before);
+
+    // A client that omits kind/externalId keeps the stored ones.
+    const res = await patch({ ...body, kind: undefined, externalId: undefined, description: "x" });
+    expect(res.statusCode).toBe(200);
+    expect(await read()).toMatchObject({
+      description: "x",
+      kind: "merger",
+      externalId: before.externalId,
+    });
   });
 });
