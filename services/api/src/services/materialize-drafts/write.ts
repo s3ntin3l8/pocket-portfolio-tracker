@@ -147,8 +147,8 @@ export async function materializeDrafts(
     euWhenIsin?: boolean;
     /**
      * Who is asking. A user-facing import blocks on a duplicate until the user decides;
-     * a broker sync has no review screen, so a cross-source match is merged into the
-     * confirmed row it matches (see `decideDuplicates`).
+     * a broker sync has no review screen, so a match against a row of a different source
+     * (and only such a match) is merged into that confirmed row (see `decideDuplicates`).
      */
     mode?: "user" | "sync";
     /** Per-draft dispositions for the duplicates the caller reports back. */

@@ -305,6 +305,49 @@ describe("syncIbkrConnection", () => {
     expect(r2.reconciliation!.cash[0]!.diff).toBe("0.00");
   });
 
+  it("stages a second look-alike trade of the same broker instead of merging it", async () => {
+    const { conn, portfolio } = await makeConnection("same-broker");
+    const db = getDb();
+    const trade = (tradeID: string, date: string, price: string) =>
+      `<Trade assetCategory="STK" symbol="AAPL" description="APPLE INC" isin="US0378331005" conid="265598" tradeID="${tradeID}" tradeDate="${date}" currency="USD" quantity="10" tradePrice="${price}" ibCommission="-0.35" ibCommissionCurrency="USD" taxes="0" buySell="BUY" openCloseIndicator="O" levelOfDetail="EXECUTION" />`;
+    const statement = (...trades: string[]) =>
+      mockFlex(
+        `<FlexQueryResponse><FlexStatements count="1"><FlexStatement accountId="U1234567"><Trades>${trades.join("")}</Trades></FlexStatement></FlexStatements></FlexQueryResponse>`,
+      );
+    const rows = () =>
+      db
+        .select()
+        .from(transactions)
+        .where(eq(transactions.portfolioId, portfolio.id))
+        .orderBy(transactions.executedAt);
+    const first = trade("1001", "2024-02-15", "100.00");
+
+    await syncIbkrConnection(db, enc, statement(first), conn);
+    await db
+      .update(transactions)
+      .set({ status: "normal" })
+      .where(eq(transactions.portfolioId, portfolio.id));
+    const [confirmed] = await rows();
+
+    await syncIbkrConnection(
+      db,
+      enc,
+      statement(first, trade("1002", "2024-02-16", "100.10")),
+      conn,
+    );
+
+    const after = await rows();
+    expect(after).toHaveLength(2);
+    expect(after[0]).toEqual(confirmed);
+    expect(after[1]).toMatchObject({ status: "draft", type: "buy" });
+    expect(after[1]!.externalId).toContain("1002");
+    const ledger = await db
+      .select()
+      .from(trResolvedEvents)
+      .where(eq(trResolvedEvents.portfolioId, portfolio.id));
+    expect(ledger.map((r) => r.eventId)).not.toContain(after[1]!.externalId);
+  });
+
   it("uses source='ibkr' in resolved-events ledger (not pytr)", async () => {
     const { conn, portfolio } = await makeConnection("t8");
     const r1 = await syncIbkrConnection(getDb(), enc, mockFlex(), conn);

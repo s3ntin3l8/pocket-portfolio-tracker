@@ -57,7 +57,9 @@ export type DuplicateDecisions = {
  * `mode` covers the one case where there is no user to ask: a **broker sync** has no
  * review screen, so a cross-source match against a *confirmed* row is merged into it
  * rather than blocking forever. The broker's data is authoritative and merging is
- * strictly better than double-counting. A match against a *pending* row is still never
+ * strictly better than double-counting. Only a match against a row of a **different**
+ * source is merged: the classifier never matches a broker sync against rows of its own
+ * broker, where the externalId decides. A match against a *pending* row is still never
  * merged — that row is unconfirmed, and merging into it would resolve a broker event
  * against a trade the user may still discard.
  */
@@ -118,9 +120,10 @@ export function decideDuplicates(args: {
   const plainDuplicateCount = plainByIndex.size;
   let blockedPlain = acknowledgeDuplicates ? [] : [...plainByIndex.values()];
 
-  // Sync mode: merge a cross-source match into the confirmed row it matches instead of
-  // blocking — a broker sync has no review screen, and merging the broker's data into
-  // the existing trade is strictly better than writing the trade a second time.
+  // Sync mode: merge a cross-source match (only a row of a different source is ever merged)
+  // into the confirmed row it matches instead of blocking — a broker sync has no review
+  // screen, and merging the broker's data into the existing trade is strictly better than
+  // writing the trade a second time.
   if (mode === "sync") {
     for (const match of blockedPlain) {
       enrichmentMatches.push({

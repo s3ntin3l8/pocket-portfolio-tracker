@@ -749,8 +749,8 @@ describe("import dedup regressions", () => {
   });
 
   describe("same record vs economic duplicate (#1388)", () => {
-    /** A committed pytr row (`source="pytr"`, `externalId="ev-1"`). */
-    async function setup(sub: string) {
+    /** A committed row (`externalId="ev-1"`), from a pytr sync unless `parser` says otherwise. */
+    async function setup(sub: string, parser = "pytr") {
       const t = await token(sub);
       const pid = await makePortfolio(t);
       const uid = await userIdFor(pid);
@@ -758,7 +758,7 @@ describe("import dedup regressions", () => {
         t,
         userId: uid,
         portfolioId: pid,
-        parser: "pytr",
+        parser,
         draft: { ...TRADE, externalId: "ev-1" },
       });
       return { t, pid, uid };
@@ -816,8 +816,8 @@ describe("import dedup regressions", () => {
     it.each([
       ["the same record", "pytr", "ev-1", true],
       ["another source with that externalId", "ai", "ev-1", undefined],
-      ["another externalId", "pytr", "ev-2", undefined],
-      ["no externalId", "pytr", undefined, undefined],
+      ["another externalId", "ai", "ev-2", undefined],
+      ["no externalId", "ai", undefined, undefined],
     ])("/duplicates: %s", async (_label, parser, externalId, sameRecord) => {
       const { t, pid, uid } = await setup("reg-same-annotate");
       const importId = await stageImport({
@@ -832,6 +832,25 @@ describe("import dedup regressions", () => {
       expect(ann.kind).toBe("duplicate");
       expect(ann.sameRecord).toBe(sameRecord);
     });
+
+    it.each([
+      ["another externalId", "ev-2"],
+      ["no externalId", undefined],
+    ])(
+      "/duplicates: a broker import never matches its own source's row with %s",
+      async (_label, externalId) => {
+        const { t, pid, uid } = await setup("reg-same-broker-preview");
+        const importId = await stageImport({
+          userId: uid,
+          portfolioId: pid,
+          parser: "pytr",
+          drafts: [{ ...TRADE, externalId }],
+        });
+        const res = await annotations(t, importId, pid);
+        expect(res.statusCode).toBe(200);
+        expect(res.json().annotations).toEqual([]);
+      },
+    );
 
     it("/duplicates is 404 for another user's import", async () => {
       const { pid, uid } = await setup("reg-same-owner");
@@ -851,14 +870,23 @@ describe("import dedup regressions", () => {
       ["writes an economic duplicate", "ev-2", 2],
       ["writes nothing for the same record", "ev-1", 1],
     ])("a per-row 'import' %s", async (_label, externalId, expected) => {
-      const { t, pid, uid } = await setup("reg-same-confirm");
+      const { t, pid, uid } = await setup("reg-same-confirm", "csv");
       const draft = { ...TRADE, externalId };
       const importId = await stageImport({
         userId: uid,
         portfolioId: pid,
-        parser: "pytr",
+        parser: "csv",
         drafts: [draft],
       });
+      if (externalId !== "ev-1") {
+        const blocked = await confirmImport({
+          t,
+          importId,
+          portfolioId: pid,
+          transactions: [draft],
+        });
+        expect(blocked.statusCode).toBe(409);
+      }
       const res = await confirmImport({
         t,
         importId,
@@ -880,7 +908,8 @@ describe("import dedup regressions", () => {
       const importId = await stageImport({
         userId: uid,
         portfolioId: pid,
-        parser: "pytr",
+        // Another source than the pending row: a broker sync never matches its own rows.
+        parser: "csv",
         drafts: [draft],
       });
       const confirmWith = (action: "import" | "skip") =>

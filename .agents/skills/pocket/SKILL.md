@@ -178,6 +178,7 @@ refusing a price-0 `transfer_in` with 400 `transfer_cost_basis_required` (#818).
   - `contentHash`.
   - The `(portfolioId, source, externalId)` unique index with `onConflictDoNothing`.
   - The count-aware cross-source `(instrument, type, day, qty, price)` fingerprint.
+    For a broker sync, rows of the same broker are never economic-match candidates; the externalId decides.
 - At review and confirm, two rules on top of those levels (#1388):
   - A **same record** (same `externalId` and source as a confirmed row, `dedup/same-record.ts`) is
     flagged `sameRecord` and is not a duplicate the user can override: no "Add anyway".

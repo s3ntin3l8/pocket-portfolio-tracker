@@ -338,6 +338,54 @@ describe("syncTrConnection", () => {
     expect(ledger).toHaveLength(1);
   });
 
+  it("stages a second look-alike event of the same broker instead of merging it", async () => {
+    const conn = await makeConnection("same-broker");
+    const db = getDb();
+    const sync = (events: typeof EVENTS) =>
+      syncTrConnection(
+        db,
+        enc,
+        runnerWith(async () => ({ events, sessionData: "J" })),
+        conn,
+      );
+    const byExtId = (id: string) =>
+      db
+        .select()
+        .from(transactions)
+        .where(
+          and(eq(transactions.portfolioId, conn.portfolioId!), eq(transactions.externalId, id)),
+        );
+
+    await sync([EVENTS[0]]);
+    await db
+      .update(transactions)
+      .set({ status: "normal" })
+      .where(eq(transactions.portfolioId, conn.portfolioId!));
+    const [first] = await byExtId("tr-1");
+
+    // Same ISIN and quantity, price 0.1 % higher, next day, its own event id.
+    const second = {
+      ...EVENTS[0],
+      id: "tr-1b",
+      timestamp: "2026-03-02T10:00:00.000Z",
+      amount: -1001,
+    };
+    await sync([EVENTS[0], second]);
+
+    expect(await byExtId("tr-1")).toEqual([first]);
+    expect(await byExtId("tr-1b")).toMatchObject([{ status: "draft", type: "buy" }]);
+    const ledger = await db
+      .select()
+      .from(trResolvedEvents)
+      .where(
+        and(
+          eq(trResolvedEvents.portfolioId, conn.portfolioId!),
+          eq(trResolvedEvents.eventId, "tr-1b"),
+        ),
+      );
+    expect(ledger).toHaveLength(0);
+  });
+
   // Boundary events shared by the two cash-boundary tests (#326): a trade, a deposit, card
   // spending, and an unknown event type.
   const BOUNDARY_EVENTS = [

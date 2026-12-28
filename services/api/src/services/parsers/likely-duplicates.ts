@@ -3,7 +3,7 @@ import { instruments, transactions } from "@portfolio/db";
 import type { ParsedTransaction } from "@portfolio/schema";
 import type { DB } from "../../db/client.js";
 import { findCrossSourceDuplicates, parserToTxSource } from "./dedup.js";
-import { isSameRecord, sameRecordKeys } from "./dedup/same-record.js";
+import { isBrokerSyncSource, isSameRecord, sameRecordKeys } from "./dedup/same-record.js";
 import { CONFIRMED_TX_STATUSES } from "../import-policy.js";
 
 /** Best-effort instrument identity for upload-time dedup, before instruments are resolved:
@@ -46,6 +46,9 @@ interface CommittedTx {
  * normalised name (see {@link uploadIdentity}). Each committed row is consumed by at most
  * one draft (count-aware). Returns one entry per matched draft; the caller decides how to
  * classify (`enrichment` vs `duplicate`) and what to do with each match.
+ *
+ * For a broker-sync parser, rows of that same source match only as the very same record, as in
+ * the confirm classifier.
  *
  * `sameRecord` says the draft is the very same broker record as some confirmed row — not
  * necessarily the matched one — under the source `importParser` would write.
@@ -114,7 +117,23 @@ export async function findCommittedDuplicates(
     executedAt: d.executedAt,
   }));
 
-  const matches = findCrossSourceDuplicates(draftCandidates, committed);
+  const source = parserToTxSource(importParser);
+  const isBrokerSync = isBrokerSyncSource(source);
+  const matches = findCrossSourceDuplicates(
+    draftCandidates,
+    committed.filter((c) => !(isBrokerSync && c.source === source)),
+  );
+  // The filter above also drops the draft's own record, which is still "already imported".
+  if (isBrokerSync) {
+    drafts.forEach(({ externalId }, draftIndex) => {
+      const own = committed.find(
+        (c) => c.source === source && !!externalId && c.externalId === externalId,
+      );
+      if (!own) return;
+      const at = matches.findIndex((m) => m.draftIndex === draftIndex);
+      matches.splice(at < 0 ? matches.length : at, 1, { draftIndex, matched: own });
+    });
+  }
 
   // Looked up by id rather than taken from `committed`: the unique index that makes the write
   // a no-op has no date bound.
@@ -135,7 +154,6 @@ export async function findCommittedDuplicates(
             ),
           ),
   );
-  const source = parserToTxSource(importParser);
   return matches.map((m) => ({
     ...m,
     sameRecord: isSameRecord(recordKeys, source, drafts[m.draftIndex].externalId),
