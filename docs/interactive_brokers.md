@@ -266,11 +266,11 @@ Two confirm-time rules apply to the duplicate flags in the import review:
 
 ## Troubleshooting
 
-| Symptom                              | Likely cause                                                                                                                                                                        |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status: "Token expired"              | The Flex Web Service token has passed its expiry date — regenerate it in IBKR portal and reconnect                                                                                  |
-| Status: "Error"                      | Invalid token, IP mismatch, deleted Flex query, or a failed fetch (outage, timeout) — check the last error in the dialog. It is retried at the next scheduled sync or by "Sync now" |
-| Dividends imported with wrong amount | `Withholding Tax` rows are missing from your query — enable the field in Cash Transactions                                                                                          |
-| Transfer can't be confirmed          | `Cost Basis Price` / `Cost Basis Money` missing from the Transfers section — enter the cost basis on the draft                                                                      |
-| No data after sync                   | Query date range may not cover the activity period, or the query has no Trades/Cash Transactions sections enabled                                                                   |
-| Duplicate drafts                     | Unlikely with dedup active — if it happens, use "Re-import everything" to wipe and re-stage                                                                                         |
+| Symptom                              | Likely cause                                                                                                                                                                                |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Status: "Token expired"              | The Flex Web Service token has passed its expiry date — regenerate it in IBKR portal and reconnect                                                                                          |
+| Card pill: "Needs attention"         | Invalid token, IP mismatch, deleted Flex query, or a failed fetch (outage, timeout). Retried at the next scheduled sync; reconnecting in the form with a valid token and query id clears it |
+| Dividends imported with wrong amount | `Withholding Tax` rows are missing from your query — enable the field in Cash Transactions                                                                                                  |
+| Transfer can't be confirmed          | `Cost Basis Price` / `Cost Basis Money` missing from the Transfers section — enter the cost basis on the draft                                                                              |
+| No data after sync                   | Query date range may not cover the activity period, or the query has no Trades/Cash Transactions sections enabled                                                                           |
+| Duplicate drafts                     | Unlikely with dedup active — if it happens, use "Re-import everything" to wipe and re-stage                                                                                                 |

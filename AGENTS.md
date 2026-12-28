@@ -88,7 +88,8 @@ This repo's domain invariants live in `.claude/skills/pocket/SKILL.md`: the cash
   contributions, tax DE/ID, trade-log, allocation/rebalancing, forecasting, corp-actions,
   FX — the domain logic derived from transactions, the source of truth), `db` (Drizzle
   schema/migrations), `market-data` (provider abstraction: IDX, gold spot/Antam,
-  EODHD/Yahoo/OpenFIGI), `api-client` (typed client for the PWA).
+  EODHD/Yahoo/OpenFIGI), `api-client` (typed client for the PWA), `ai-tools` (the
+  MCP/assistant tool definitions and playbooks, built on `api-client`).
 - **Infra:** Supabase Cloud (Postgres + Storage) to start; **Authentik** (OIDC) for
   auth; self-host on Proxmox is the exit path. Local dev via `docker-compose.yml`
   (Postgres + MinIO + optional Ollama, project `pocket-dev`) — deliberately a separate
@@ -263,7 +264,7 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   `derivationCacheKey` key that request's results apart (`:ro`), so a possibly-degraded
   result is never served to a session. A loader that needs "the configured provider"
   regardless of the request calls `getFxProvider()`; don't use it as a default.
-  Quotes follow the same rule through `readThroughQuotes` (`services/price-cache.ts`), the one
+  Quotes follow the same rule through `readThroughQuotes` (`services/api/src/services/price-cache.ts`), the one
   place that enforces it: no `getQuotes` call, no `last_prices` write, cached rows served whatever
   their fetch age but still dropped when `isStaleQuote`.
 - **A holding with no usable market price is valued at cost basis, not skipped/zero.**
@@ -289,7 +290,9 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   `MAX_PRICE_CARRY_FORWARD_DAYS` (`packages/core/src/sanity-gates.ts`) — they used to disagree
   (7 vs. 10 days) before issue #744 unified them. The same threshold also gates _live_ provider
   quotes by their own `asOf` (`isStaleQuote`, `services/api/src/services/price-cache.ts`, used
-  by `getCachedQuotes` and `refreshHeldPrices`): an older quote counts as a miss and is not
+  by `readThroughQuotes` in that file and `refreshHeldPrices` in
+  `services/api/src/services/refresh.ts`, both via `dropStaleQuotes`, and by
+  `services/api/src/routes/quotes.ts`): an older quote counts as a miss and is not
   cached, so a dead feed drops to the cost path instead of being marked to its last price
   forever (audit B13).
   The nightly sweep (`services/api/src/services/backfill/sweep.ts`) also heals a hole in the
@@ -346,7 +349,7 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   mismatch. Ids only in params — never personal data.
 - **Estimated Vorabpauschale is derived, never stored.** For DE-regime funds with no
   broker-booked `vorabpauschale` row for a completed year, `estimateVorabRows`
-  (`packages/core/src/tax/vorab-estimate.ts`, loaded by `services/vorab-estimate.ts`) adds
+  (`packages/core/src/tax/vorab-estimate.ts`, loaded by `services/api/src/services/vorab-estimate.ts`) adds
   `estimated: true` accrual rows to every DE-regime trade log (Tax, Trades, Sparplan; boundary
   prices batched once per request via `loadVorabPrices`); a broker row for the same
   (instrument, year) that carries a `vorabBase` always wins (a base-less one, e.g. TR CSV, doesn't), and a missing price/Basiszins means no row (never 0). The
@@ -385,7 +388,7 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   user confirms before a transaction is written. One exception: a broker connection's opt-in
   `autoBookSynced` (off by default) books broker-sync rows only, and only those that pass
   `isAutoBookable`, through the same `confirmDraftRows` path as the manual confirm
-  (`services/confirm-drafts.ts`); CSV/PDF/screenshot/assistant stay drafts. Dedup runs at three levels: **file-level**
+  (`services/api/src/services/confirm-drafts.ts`); CSV/PDF/screenshot/assistant stay drafts. Dedup runs at three levels: **file-level**
   (same file re-upload → `contentHash`), **within-source transaction-level** (the
   `(portfolioId, source, externalId)` unique index + `onConflictDoNothing`), and
   **cross-source economic** (a source-independent `(instrument, type, day, qty, price)`
@@ -397,9 +400,9 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   it only ever creates drafts (parser `ai`, booked as `source="manual"` — never a
   document, so it can be flagged a duplicate of another source but never enrich it). With a
   known depot (the body's, else the only one) and no duplicate to decide, the drafts are also
-  written as `status: "draft"` transactions (`services/materialize-import.ts`, shared with
+  written as `status: "draft"` transactions (`services/api/src/services/materialize-import.ts`, shared with
   `POST /imports/:id/materialize`); the import is then `confirmed`, so whether the proposal
-  still waits is read from its rows (`services/import-rows.ts`), never the import record.
+  still waits is read from its rows (`services/api/src/services/import-rows.ts`), never the import record.
   Otherwise it stays an import draft. A repeat proposal never writes. Write tools are offered
   only to write-scoped credentials (`createTools(client, { write })`).
 - **Tests** live in each workspace's `test/`. The API uses an embedded **PGlite**
@@ -430,7 +433,9 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   root Vitest `thresholds` (fails `test:coverage` locally) and `coverage-fail-under: 70`
   in CI. **Keep it green: new code lands with tests.** Excluded from the gate:
   entrypoints/CLIs (`server.ts`, `db/seed.ts`) and framework boilerplate
-  (`app/**`, `proxy.ts`, `i18n/**`, configs, `*.d.ts`).
+  (`app/**`, `proxy.ts`, `i18n/**`, configs, `*.d.ts`). `vitest.config.ts` also excludes
+  `apps/web/src/components/**` (every client component: their tests run, but they do not
+  count toward the 70%), `apps/web/src/auth.ts` and `services/api/src/services/scheduler.ts`.
 - **API/packages:** Node env. The API uses embedded **PGlite** (`pglite://` URLs) so
   tests need no external Postgres; routes use `app.inject()`.
 - **Web e2e (Playwright):** specs in `apps/web/e2e/`, run with `npm run e2e
@@ -441,13 +446,14 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   check over both. Each shard **builds the workspace packages first**: the API resolves them
   from `dist/`, so a fresh checkout has no `dist/` to run against.
 - **Python (pytr):** the vendored Trade Republic entrypoints in `services/api/python`
-  have **pytest** unit tests (`test_tr_export.py`) for the detail-extraction heuristics —
-  the part not exercised by the Node mapper tests. Run with `npm run test:py --workspace
+  have **pytest** unit tests (`test_tr_export.py`, `test_tr_export_transfers.py`,
+  `test_tr_documents.py`, `test_tr_login.py`) for what the Node mapper tests don't exercise,
+  such as the detail-extraction heuristics. Run with `npm run test:py --workspace
 @portfolio/api` (uses `.venv-pytr`) or `python -m pytest services/api/python`; CI runs
   them in the `test-python` job. Outside the Vitest coverage gate.
 - **Web:** **jsdom + React Testing Library** (`@vitejs/plugin-react`). Render client
-  components inside `NextIntlClientProvider` with `messages/en.json`. Server components
-  / pages are excluded from coverage (cover via e2e later).
+  components inside `NextIntlClientProvider` with `messages/en.json`. Client components
+  (`apps/web/src/components/**`), server components and pages are excluded from coverage.
 - **Note:** Vitest 4 bundles Vite 8, so the root `package.json` pins
   `overrides.vite: ^8` to dedupe Vite (otherwise `plugin-react` binds the wrong copy
   and JSX fails to transform).

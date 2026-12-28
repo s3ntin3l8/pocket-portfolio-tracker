@@ -78,8 +78,9 @@ skipping them.
 
 ## Web e2e (Playwright)
 
-`apps/web/e2e/` holds real-browser specs (currently the command bar: palette, `g` chords,
-`n`/`?`, focus restore, `?entry=` deep links, Android back). They are **not** part of
+`apps/web/e2e/` is the app's browser suite: real-browser specs for activity, accounts,
+add/import, the assistant, the app frame, the holdings map, reports, settings, switches,
+top-level pages and the command bar. They are **not** part of
 `npm test` — they are a separate suite that runs in its own CI jobs (`e2e-shard` in
 `.github/workflows/ci-cd.yml`, gated by `e2e`). One-time: `npx playwright install chromium`. Then, from the
 repo root:

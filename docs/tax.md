@@ -8,7 +8,7 @@ you'd need to.
 
 ## The `taxRegime` switch
 
-`userPreferences.taxRegime` (`packages/db/src/schema.ts`) is a per-user, global setting —
+`userPreferences.taxRegime` (`packages/db/src/schema/user-preferences.ts`) is a per-user, global setting —
 `"DE"` (default) or `"ID"` — read/written via `GET`/`PUT /me/preferences`
 (`services/api/src/routes/preferences.ts`). It decides which of the two modules below
 computes tax-facing numbers for every portfolio the user owns; there is no per-portfolio
@@ -878,9 +878,12 @@ regime only" caveat. **Keep that text in sync with this document** when the rule
 - `services/api/src/routes/transactions/sparplan.ts` — the `taxRegime`-before-FSA-guard
   ordering.
 - `services/api/src/routes/preferences.ts` — `GET`/`PUT /me/preferences`.
-- `packages/db/src/schema.ts` — `userPreferences.taxRegime`/`costBasisMode`,
-  `accountHolders.taxAllowanceAnnual`/`capitalGainsTaxRate`/`churchTax`/`taxResidence`,
-  `portfolios.taxAllowanceAnnual`, `lossCarryforward`, `instruments.partialExemptionRate`.
+- `packages/db/src/schema/user-preferences.ts` — `userPreferences.taxRegime`/`costBasisMode`.
+- `packages/db/src/schema/account-holders.ts` —
+  `accountHolders.taxAllowanceAnnual`/`capitalGainsTaxRate`/`churchTax`/`taxResidence`.
+- `packages/db/src/schema/portfolios.ts` — `portfolios.taxAllowanceAnnual`.
+- `packages/db/src/schema/targets-tax.ts` — `lossCarryforward`.
+- `packages/db/src/schema/instruments.ts` — `instruments.partialExemptionRate`.
 - `apps/web/src/app/[locale]/(app)/tax/`, `apps/web/src/app/[locale]/(app)/reports/` —
   the pages that render both regimes.
 

@@ -270,7 +270,7 @@ user, any scope) from Admin › Jobs.
 
 ## Admin overrides
 
-The `provider_settings` table (`packages/db/src/schema.ts`) overlays the registry defaults
+The `provider_settings` table (`packages/db/src/schema/admin.ts`) overlays the registry defaults
 at runtime: admins can toggle a provider's `enabled` flag and override its `priority`
 without a deploy. The merge is `resolveProviderConfig()` in
 `services/api/src/services/market-data.ts` — a missing row means "use the default" (enabled,
@@ -278,7 +278,7 @@ registration priority). Changes invalidate the cached service so the next reques
 the chain.
 
 - **UI:** `/admin` → Data providers (`apps/web/src/app/[locale]/(app)/admin/page.tsx`,
-  `apps/web/src/components/admin-providers.tsx`).
+  `apps/web/src/components/admin/market-section.tsx`).
 - **API:** `GET /admin/providers` (effective config), `PATCH /admin/providers` (upsert
   enabled/priority) — `services/api/src/routes/admin.ts`.
 
@@ -304,6 +304,6 @@ OpenFIGI and Fixture stay outside it (appended unconditionally).
 - `services/api/src/services/market-data.ts` — `PROVIDER_REGISTRY`, `resolveProviderConfig()`, `getMarketData()`
 - `packages/market-data/src/types.ts` — `ASSET_CLASSES`, `MarketDataProvider`
 - `packages/market-data/src/*.ts` — per-provider `supports()` / implementations
-- `packages/db/src/schema.ts` — `provider_settings`
+- `packages/db/src/schema/admin.ts` — `provider_settings`
 - `services/api/src/routes/admin.ts` — `GET`/`PATCH /admin/providers`
-- `apps/web/src/app/[locale]/(app)/admin/page.tsx`, `apps/web/src/components/admin-providers.tsx` — admin UI
+- `apps/web/src/app/[locale]/(app)/admin/page.tsx`, `apps/web/src/components/admin/market-section.tsx` — admin UI

@@ -60,8 +60,8 @@ and posting discipline — none of that is repeated here.
   `app.authenticate`) — a new route that queries by an id from the request body/params
   without also filtering on the authenticated user is a cross-account data leak, not a
   minor issue.
-- **Migration hygiene.** A `services/api/src/db/schema.ts` change needs a matching
-  migration file committed alongside it (`npm run db:generate`) — a schema edit
+- **Migration hygiene.** A `packages/db/src/schema/*.ts` change needs a matching
+  migration file committed alongside it (`npm run db:generate --workspace @portfolio/db`) — a schema edit
   without one is a common miss.
 - **PR-description hygiene.** This repo's convention is that PR descriptions and
   commit messages stay generic: no personal or account-holder names, no depot/account
