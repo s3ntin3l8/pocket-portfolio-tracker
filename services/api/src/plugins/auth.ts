@@ -284,6 +284,7 @@ export const authPlugin = fp<AuthPluginOptions>(async (app: FastifyInstance, opt
         scope,
       };
       request.userId = u.id;
+      app.verifiedCredentials.add(header);
       return;
     }
 
@@ -472,6 +473,7 @@ export const authPlugin = fp<AuthPluginOptions>(async (app: FastifyInstance, opt
       scope: authMethod === "oauth" ? oauthScope : "write",
     };
     request.userId = user.id;
+    app.verifiedCredentials.add(header);
   });
 
   // Admin-only guard: authenticate, then require the Authentik admin group. Used by
