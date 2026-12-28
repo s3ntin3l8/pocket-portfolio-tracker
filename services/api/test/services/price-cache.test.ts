@@ -6,6 +6,7 @@ import type { MarketDataService } from "@portfolio/market-data";
 import { ensureDb, getDb, closeDb } from "../../src/db/client.js";
 import { readThroughQuotes, isStaleQuote, type PricedRef } from "../../src/services/price-cache.js";
 import { valuePortfolio } from "../../src/services/valuation.js";
+import { runInFxCachedOnlyScope } from "../../src/lib/fx-cached-only.js";
 
 // A market-data service stub that counts how many times it's hit.
 function service(price: string, counter: { n: number }): MarketDataService {
@@ -108,6 +109,42 @@ describe("readThroughQuotes", () => {
     const out = await readThroughQuotes(getDb(), service("1", counter), [], 10_000);
     expect(out).toEqual({});
     expect(counter.n).toBe(0);
+  });
+
+  it("serves the cached row and calls nothing inside a cached-only scope", async () => {
+    const db = getDb();
+    const cachedOnly = <T>(fn: () => Promise<T>) =>
+      new Promise<T>((resolve, reject) =>
+        runInFxCachedOnlyScope(
+          () => true,
+          () => fn().then(resolve, reject),
+        ),
+      );
+    const counter = { n: 0 };
+    const t0 = new Date("2026-02-09T10:00:00.000Z");
+    const [before] = await db
+      .select()
+      .from(lastPrices)
+      .where(eq(lastPrices.instrumentId, instrumentId));
+
+    const served = await cachedOnly(() =>
+      readThroughQuotes(db, service("1", counter), [ref], 10_000, t0),
+    );
+    expect(served[instrumentId]?.price).toBe(before.price);
+
+    // Past the carry-forward window the cached quote is missing, and still nothing is fetched.
+    const later = new Date(t0.getTime() + (MAX_PRICE_CARRY_FORWARD_DAYS + 1) * 86_400_000);
+    const dead = await cachedOnly(() =>
+      readThroughQuotes(db, service("1", counter), [ref], 10_000, later),
+    );
+    expect(dead).toEqual({});
+
+    expect(counter.n).toBe(0);
+    const [after] = await db
+      .select()
+      .from(lastPrices)
+      .where(eq(lastPrices.instrumentId, instrumentId));
+    expect(after).toEqual(before);
   });
 
   // Audit B13: a provider quote whose own `asOf` is older than MAX_PRICE_CARRY_FORWARD_DAYS

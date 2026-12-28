@@ -13,7 +13,8 @@ to confirm (see `docs/assistant.md`).
 - **Auth:** a normal Bearer credential. For assistants, create a **read-only personal access token** in
   Settings › Assistant and access. A read-scoped token may call `/mcp` even though it is a `POST`
   (`config: { scope: "read" }` on the route — see `plugins/auth.ts`); everything a tool does goes back through
-  the API in-process and is gated like any other request.
+  the API in-process and is gated like any other request. A read-only token never fetches quotes for your
+  holdings' valuation, so it sees prices as of the last scheduled refresh.
 - **Reachability in the Docker prod stack:** the API has no public ingress by default (the browser goes through the
   web app's same-origin proxy, which drops a client `Authorization` header), so `https://<web-host>/mcp` answers with a
   redirect/404 from the web app until you opt in. Enable the commented-out `api` block in your gitignored

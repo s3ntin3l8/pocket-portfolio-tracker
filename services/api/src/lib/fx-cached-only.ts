@@ -1,14 +1,16 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 
 /**
- * Request-scoped "FX from cached rates only" switch (audit A7): a read-scoped PAT must never
- * make a GET fetch rates from the FX provider or persist what it returns.
+ * Request-scoped "cached data only" switch for FX rates and quotes (audit A7): a read-scoped
+ * PAT must never make a GET fetch from the FX or market-data provider through these loaders,
+ * or persist what it returns.
  *
  * The app's onRequest hook opens a scope per request with a lazy check
  * (`() => isReadOnlyPat(request)`), evaluated when an FX load asks — `request.user` is only
  * set later, by the `authenticate` preHandler. `defaultFxProvider()` (services/fx.ts), the
  * default provider of every FX loader, then resolves to `null` (cached-only) for such a
- * request, so a route that never passes a provider is covered too. The derivation caches
+ * request, so a route that never passes a provider is covered too. Quotes follow the same
+ * check inside `readThroughQuotes` (services/price-cache.ts). The derivation caches
  * key a cached-only result apart ({@link cachedOnlyKeySuffix}), so a possibly-degraded
  * result is never served to a session.
  *
@@ -24,7 +26,7 @@ export function runInFxCachedOnlyScope(isCachedOnly: () => boolean, fn: () => vo
   scope.run(isCachedOnly, fn);
 }
 
-/** True when the current request may only use cached FX rates. */
+/** True when the current request may only use cached FX rates and quotes. */
 export function isFxCachedOnly(): boolean {
   return scope.getStore()?.() ?? false;
 }

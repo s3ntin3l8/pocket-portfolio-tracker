@@ -106,7 +106,9 @@ refusing a price-0 `transfer_in` with 400 `transfer_cost_basis_required` (#818).
   `defaultFxProvider()` is `null` inside such a request. New FX loaders must default to it, not
   to `getFxProvider()`. Cached derivations for that request are keyed `:ro` (via
   `withDerivationCache`/`derivationCacheKey`); never let them share a key with a session's
-  result.
+  result. Quotes follow the same rule through `readThroughQuotes` (no `getQuotes`, no
+  `last_prices` write, `isStaleQuote` still applies); don't call `getQuotes` around it from a
+  request path.
 
 ## Missing prices: value at cost, never zero
 
