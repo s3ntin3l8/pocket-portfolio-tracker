@@ -160,4 +160,14 @@ describe("ReportsStatus", () => {
     wrap(await ReportsStatus());
     expect(screen.getByText(messages.DataState.rateLimitedTitle)).toBeInTheDocument();
   });
+
+  it("surfaces a holder's failed tax detail when every other loader succeeded", async () => {
+    allOk();
+    data.taxIdDetailReport.mockResolvedValue({
+      details: new Map(),
+      failed: new Map([["h1", { status: "rate_limited", retryAfter: 30 }]]),
+    });
+    wrap(await ReportsStatus());
+    expect(screen.getByText(messages.DataState.rateLimitedTitle)).toBeInTheDocument();
+  });
 });
