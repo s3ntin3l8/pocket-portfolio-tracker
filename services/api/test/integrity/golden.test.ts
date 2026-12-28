@@ -37,6 +37,11 @@ import {
   deTaxChurchCreditExpected,
 } from "./ledgers/de-tax-summary.js";
 import { taxYearSummaryResponseSchema } from "@portfolio/schema";
+import {
+  deTaxYearSettings,
+  deTaxYearSettingsExpected,
+  deTaxYearSettingsRow,
+} from "./ledgers/de-tax-year-settings.js";
 import { anomalies, anomaliesExpected } from "./ledgers/anomalies.js";
 import { metaBase, metaBaseExpected } from "./ledgers/meta-base.js";
 import { multiBase, multiBaseExpected } from "./ledgers/multi-base.js";
@@ -389,6 +394,59 @@ describe("de-tax-allowance-year: an unset cap follows the statutory default of t
       const row = body.years.find((y: { year: number }) => y.year === want.year);
       expect(row.tax.estimated, String(want.year)).toBe(want.estimatedTax);
       expect(row.tax.allowanceUsed, String(want.year)).toBe(want.allowanceAnnual);
+    }
+  });
+});
+
+describe("de-tax-year-settings: a year's own holder settings beat today's", () => {
+  let l: LoadedLedger;
+  const e = deTaxYearSettingsExpected;
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(deTaxYearSettings.asOf) });
+    l = await loadLedger(app, sign, deTaxYearSettings);
+    const [holder] = await get(l, "/account-holders");
+    const res = await app.inject({
+      method: "PUT",
+      url: `/account-holders/${holder.id}/tax-settings`,
+      headers: l.headers,
+      payload: deTaxYearSettingsRow,
+    });
+    expect(res.statusCode).toBe(200);
+  }, 60_000);
+
+  it.each([e.y2023, e.y2024])(
+    "$year: routes and summary use that year's settings",
+    async (want) => {
+      const [entry] = await get(l, `/networth/tax?year=${want.year}`);
+      const u = entry.allowanceUsage;
+      expect(u.allowanceAnnual).toBe(want.allowanceAnnual);
+      expectDecimal(u.taxableExcess, want.taxableExcess, "taxableExcess");
+      expect(u.taxRate).toBe(want.taxRate);
+      expect(u.estimatedTax).toBe(want.estimatedTax);
+
+      const portfolio = await get(l, `/portfolios/${l.portfolioIds.depot}/tax?year=${want.year}`);
+      expect(portfolio.allowanceUsage.taxRate).toBe(want.taxRate);
+      expect(portfolio.allowanceUsage.estimatedTax).toBe(want.estimatedTax);
+
+      const body = await get(l, `/networth/tax/summary?year=${want.year}`);
+      taxYearSummaryResponseSchema.parse(body);
+      expect(body[0].allowanceUsage).toEqual(u);
+      expect(body[0].summary.basis.holderSettings).toBe(want.holderSettings);
+      expect(body[0].summary.estimatedTax.total).toBe(want.estimatedTax);
+    },
+  );
+
+  it("splits the 2024 tax with the year's church tax", async () => {
+    const [summary] = await get(l, "/networth/tax/summary?year=2024");
+    expect(summary.holder.churchTax).toBe(true);
+    expect(summary.summary.estimatedTax).toMatchObject({ split: "church_tax", ...e.y2024.split });
+  });
+
+  it("the years route applies each year's settings", async () => {
+    const body = await get(l, "/networth/years");
+    for (const want of [e.y2023, e.y2024]) {
+      const row = body.years.find((y: { year: number }) => y.year === want.year);
+      expect(row.tax.estimated, String(want.year)).toBe(want.estimatedTax);
     }
   });
 });

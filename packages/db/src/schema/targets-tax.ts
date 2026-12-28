@@ -4,6 +4,7 @@ import {
   text,
   numeric,
   integer,
+  boolean,
   timestamp,
   uniqueIndex,
   index,
@@ -64,4 +65,27 @@ export const lossCarryforward = pgTable(
     uniqueIndex("loss_carryforward_holder_year_pot_idx").on(t.holderId, t.taxYear, t.pot),
     index("loss_carryforward_holder_idx").on(t.holderId),
   ],
+).enableRLS();
+
+/**
+ * A holder's German tax settings for one past (or current) tax year. Each column is optional:
+ * null falls back to the holder's value today, then (the cap only) to the statutory default of
+ * the year (`taxSettingsFor` in `@portfolio/core`).
+ */
+export const holderTaxSettingsYear = pgTable(
+  "holder_tax_settings_year",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    holderId: uuid("holder_id")
+      .notNull()
+      .references(() => accountHolders.id, { onDelete: "cascade" }),
+    taxYear: integer("tax_year").notNull(),
+    /** A euro amount, like `account_holders.tax_allowance_annual`. */
+    taxAllowanceAnnual: numeric("tax_allowance_annual"),
+    capitalGainsTaxRate: numeric("capital_gains_tax_rate"),
+    churchTax: boolean("church_tax"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("holder_tax_settings_year_holder_year_idx").on(t.holderId, t.taxYear)],
 ).enableRLS();

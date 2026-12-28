@@ -341,7 +341,7 @@ export const taxYearSummarySchema = z.looseObject({
   year: z.number().int(),
   currency: z.string(),
   basis: z.looseObject({
-    holderSettings: z.literal("current"),
+    holderSettings: z.enum(["current", "year"]),
     partialExemptionRates: z.literal("current"),
     fxRate: z.literal("today"),
   }),

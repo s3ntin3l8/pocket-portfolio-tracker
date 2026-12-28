@@ -71,6 +71,42 @@ export function statutoryAllowanceEur(year: number): string {
   return year < ALLOWANCE_RAISE_YEAR ? "801" : "1000";
 }
 
+/** A holder's tax settings: today's (`account_holders`) or one year's row. Null = not set. */
+export interface HolderTaxSettings {
+  taxAllowanceAnnual?: string | null;
+  capitalGainsTaxRate?: string | null;
+  churchTax?: boolean | null;
+}
+
+/**
+ * The German tax settings of a holder for `year`. Each value is the year row's when set, else
+ * the holder's current one, else (cap only) {@link statutoryAllowanceEur}. `source` is
+ * "current" as soon as any value came from the holder's current settings, "year" otherwise.
+ */
+export function taxSettingsFor(
+  holder: HolderTaxSettings,
+  yearRow: HolderTaxSettings | null | undefined,
+  year: number,
+): {
+  taxAllowanceAnnual: string;
+  capitalGainsTaxRate: string | null;
+  churchTax: boolean | null;
+  source: "current" | "year";
+} {
+  let source: "current" | "year" = "year";
+  const pick = <T>(own: T | null | undefined, current: T | null | undefined): T | null => {
+    if (own != null) return own;
+    if (current == null) return null;
+    source = "current";
+    return current;
+  };
+  const taxAllowanceAnnual =
+    pick(yearRow?.taxAllowanceAnnual, holder.taxAllowanceAnnual) ?? statutoryAllowanceEur(year);
+  const capitalGainsTaxRate = pick(yearRow?.capitalGainsTaxRate, holder.capitalGainsTaxRate);
+  const churchTax = pick(yearRow?.churchTax, holder.churchTax);
+  return { taxAllowanceAnnual, capitalGainsTaxRate, churchTax, source };
+}
+
 /** Basiszins for `year`, or null (and a warning via `warn`) when no official value is known. */
 export function basiszinsFor(year: number, warn?: (msg: string) => void): string | null {
   const v = BASISZINS_BY_YEAR[year];

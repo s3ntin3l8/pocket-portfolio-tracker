@@ -1,11 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import { and, asc, eq, sql } from "drizzle-orm";
-import { accountHolders, lossCarryforward, portfolios } from "@portfolio/db";
+import { accountHolders, holderTaxSettingsYear, lossCarryforward, portfolios } from "@portfolio/db";
 import { createAndReturn, deleteOwnedOr404 } from "./helpers.js";
 import { DE_TAX_AMOUNT_CURRENCY } from "./transactions/tax-helpers.js";
 import {
   accountHolderInputSchema,
   accountHolderPatchSchema,
+  holderTaxSettingsSetSchema,
   lossCarryforwardSetSchema,
   orderInputSchema,
 } from "@portfolio/schema";
@@ -179,6 +180,80 @@ export async function accountHoldersRoute(app: FastifyInstance) {
   function toCarryforwardEntries(rows: (typeof lossCarryforward.$inferSelect)[]) {
     return rows.map((r) => ({ pot: r.pot, amount: r.amount, currency: r.currency }));
   }
+
+  async function readTaxSettings(holderId: string, taxYear: number) {
+    const [row] = await app.db
+      .select()
+      .from(holderTaxSettingsYear)
+      .where(
+        and(
+          eq(holderTaxSettingsYear.holderId, holderId),
+          eq(holderTaxSettingsYear.taxYear, taxYear),
+        ),
+      )
+      .limit(1);
+    return {
+      taxYear,
+      taxAllowanceAnnual: row?.taxAllowanceAnnual ?? null,
+      capitalGainsTaxRate: row?.capitalGainsTaxRate ?? null,
+      churchTax: row?.churchTax ?? null,
+    };
+  }
+
+  // Per-year tax settings (docs/tax.md "Per-year holder settings"): what the holder's cap, tax
+  // rate and church tax were in one tax year, where they differ from today's.
+  app.get<{ Params: { holderId: string }; Querystring: { taxYear?: string } }>(
+    "/account-holders/:holderId/tax-settings",
+    { preHandler: app.authenticate },
+    async (request, reply) => {
+      const { holderId } = request.params;
+      const taxYear = request.query.taxYear ? parseInt(request.query.taxYear, 10) : undefined;
+      if (!taxYear || !Number.isFinite(taxYear)) {
+        return reply.code(400).send({ error: "tax_year_required" });
+      }
+      if (!(await ownedHolder(request.userId, holderId))) {
+        return reply.code(404).send({ error: "account_holder_not_found" });
+      }
+      return readTaxSettings(holderId, taxYear);
+    },
+  );
+
+  app.put<{ Params: { holderId: string } }>(
+    "/account-holders/:holderId/tax-settings",
+    { preHandler: app.authenticate },
+    async (request, reply) => {
+      const { holderId } = request.params;
+      if (!(await ownedHolder(request.userId, holderId))) {
+        return reply.code(404).send({ error: "account_holder_not_found" });
+      }
+      const parsed = holderTaxSettingsSetSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "invalid_input", issues: parsed.error.issues });
+      }
+      const { taxYear } = parsed.data;
+      const values = {
+        taxAllowanceAnnual: parsed.data.taxAllowanceAnnual ?? null,
+        capitalGainsTaxRate: parsed.data.capitalGainsTaxRate ?? null,
+        churchTax: parsed.data.churchTax ?? null,
+      };
+
+      await app.db.transaction(async (tx) => {
+        await tx
+          .delete(holderTaxSettingsYear)
+          .where(
+            and(
+              eq(holderTaxSettingsYear.holderId, holderId),
+              eq(holderTaxSettingsYear.taxYear, taxYear),
+            ),
+          );
+        if (Object.values(values).some((v) => v !== null)) {
+          await tx.insert(holderTaxSettingsYear).values({ holderId, taxYear, ...values });
+        }
+      });
+
+      return readTaxSettings(holderId, taxYear);
+    },
+  );
 
   // Loss carry-forward (Verlustverrechnungstopf) — settled €-figures from the holder's
   // prior-year tax certificate, seeded manually (TR exposes no API for this — see

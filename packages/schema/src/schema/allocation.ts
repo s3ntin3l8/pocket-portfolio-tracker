@@ -48,3 +48,13 @@ export const lossCarryforwardSetSchema = z
     message: "At most one entry per pot",
   });
 export type LossCarryforwardSet = z.infer<typeof lossCarryforwardSetSchema>;
+
+/** One holder's German tax settings for one year. Omitted and null are the same: unset. All
+ *  three unset deletes the year's row. */
+export const holderTaxSettingsSetSchema = z.object({
+  taxYear: z.number().int().min(2000).max(2100),
+  taxAllowanceAnnual: decimalString.nullish(),
+  capitalGainsTaxRate: decimalString.nullish(),
+  churchTax: z.boolean().nullish(),
+});
+export type HolderTaxSettingsSet = z.infer<typeof holderTaxSettingsSetSchema>;

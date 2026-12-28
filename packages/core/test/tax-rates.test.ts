@@ -4,6 +4,7 @@ import {
   effectiveCapitalGainsTaxRate,
   basiszinsFor,
   statutoryAllowanceEur,
+  taxSettingsFor,
   defaultPartialExemptionRate,
   estimateVorabpauschale,
   vorabpauschalePerUnit,
@@ -264,5 +265,37 @@ describe("average-method long-term flag uses per-lot dates", () => {
     ]);
     expect(log.trades[0]?.legs[0]?.longTerm).toBe(true);
     expect(log.trades[0]?.longTerm).toBe(true);
+  });
+});
+
+describe("taxSettingsFor", () => {
+  const holder = { taxAllowanceAnnual: null, capitalGainsTaxRate: null, churchTax: null };
+
+  it("falls back to the statutory cap of the year, from nothing of the holder's", () => {
+    expect(taxSettingsFor(holder, undefined, 2022)).toEqual({
+      taxAllowanceAnnual: "801",
+      capitalGainsTaxRate: null,
+      churchTax: null,
+      source: "year",
+    });
+  });
+
+  it("takes each value from the year's row first, then the holder", () => {
+    const current = {
+      taxAllowanceAnnual: "2000",
+      capitalGainsTaxRate: "0.278186",
+      churchTax: false,
+    };
+    const row = { taxAllowanceAnnual: "1602", capitalGainsTaxRate: "0.26375", churchTax: true };
+    expect(taxSettingsFor(current, row, 2022)).toEqual({ ...row, source: "year" });
+    expect(taxSettingsFor(current, { ...row, capitalGainsTaxRate: null }, 2022)).toEqual({
+      ...row,
+      capitalGainsTaxRate: "0.278186",
+      source: "current",
+    });
+  });
+
+  it("counts a church tax switched off today as a current setting", () => {
+    expect(taxSettingsFor({ ...holder, churchTax: false }, null, 2024).source).toBe("current");
   });
 });

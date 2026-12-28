@@ -434,7 +434,7 @@ export interface TaxYearSummary {
   currency: string;
   /** Honest limits: settings and Teilfreistellung rates as of today, FX at today's rate. */
   basis: {
-    holderSettings: "current";
+    holderSettings: "current" | "year";
     partialExemptionRates: "current";
     fxRate: "today";
   };
@@ -582,3 +582,12 @@ export type TaxYearSummaryEntry =
       summaryUnavailable: "regime_not_de";
       fxMissingCurrencies: string[];
     };
+
+/** One holder's German tax settings for one year; null = falls back to the holder's current
+ *  value, then (the cap only) to the statutory default of the year. */
+export interface HolderTaxSettingsYear {
+  taxYear: number;
+  taxAllowanceAnnual: string | null;
+  capitalGainsTaxRate: string | null;
+  churchTax: boolean | null;
+}

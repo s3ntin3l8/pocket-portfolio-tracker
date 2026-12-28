@@ -153,8 +153,7 @@ export function TaxReturnSide({ entry }: { entry: Entry }) {
   const money = (n: string) => formatMoney(Number(n), currency, locale);
   const { itemised, notItemised } = s.withheld.transactions;
   const total = itemised + notItemised;
-  // Each flag has one value today ("current", "today"); a new value would say so rather than
-  // be mislabelled as today's.
+  // A value without its own label prints as is, rather than be mislabelled as today's.
   const basisValue = (flag: string, expected: string, label: string) =>
     flag === expected ? label : flag;
 
@@ -169,8 +168,11 @@ export function TaxReturnSide({ entry }: { entry: Entry }) {
           rows={[
             {
               label: t("settings"),
-              value: basisValue(s.basis.holderSettings, "current", t("settingsValue")),
-              sub: t("settingsSub"),
+              value:
+                s.basis.holderSettings === "year"
+                  ? t("settingsValueYear")
+                  : basisValue(s.basis.holderSettings, "current", t("settingsValue")),
+              sub: s.basis.holderSettings === "year" ? t("settingsSubYear") : t("settingsSub"),
             },
             {
               label: t("pe"),

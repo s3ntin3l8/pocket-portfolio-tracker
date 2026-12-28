@@ -332,4 +332,138 @@ describe("account holders", () => {
       expect(res.statusCode).toBe(404);
     });
   });
+
+  describe("per-year tax settings", () => {
+    async function holderFor(t: string) {
+      const res = await app.inject({
+        method: "POST",
+        url: "/account-holders",
+        headers: auth(t),
+        payload: { name: "Holder" },
+      });
+      return res.json().id as string;
+    }
+    const url = (holderId: string) => `/account-holders/${holderId}/tax-settings`;
+    const put = (t: string, holderId: string, payload: Record<string, unknown>) =>
+      app.inject({ method: "PUT", url: url(holderId), headers: auth(t), payload });
+    const read = (t: string, holderId: string, year: number) =>
+      app.inject({ method: "GET", url: `${url(holderId)}?taxYear=${year}`, headers: auth(t) });
+    const unset = { taxAllowanceAnnual: null, capitalGainsTaxRate: null, churchTax: null };
+
+    it("writes, replaces and deletes one year's row", async () => {
+      const t = await token("ts-crud");
+      const id = await holderFor(t);
+      expect((await read(t, id, 2024)).json()).toEqual({ taxYear: 2024, ...unset });
+
+      const first = await put(t, id, {
+        taxYear: 2024,
+        taxAllowanceAnnual: "2000",
+        churchTax: false,
+      });
+      expect(first.statusCode).toBe(200);
+      expect(first.json()).toEqual({
+        taxYear: 2024,
+        taxAllowanceAnnual: "2000",
+        capitalGainsTaxRate: null,
+        churchTax: false,
+      });
+      await put(t, id, { taxYear: 2023, churchTax: true });
+
+      // Replace, not merge.
+      await put(t, id, { taxYear: 2024, capitalGainsTaxRate: "0.278186" });
+      expect((await read(t, id, 2024)).json()).toEqual({
+        taxYear: 2024,
+        ...unset,
+        capitalGainsTaxRate: "0.278186",
+      });
+      expect((await read(t, id, 2023)).json().churchTax).toBe(true);
+
+      await put(t, id, { taxYear: 2024, ...unset });
+      expect((await read(t, id, 2024)).json()).toEqual({ taxYear: 2024, ...unset });
+
+      // The holder's rows go with the holder.
+      const gone = await app.inject({
+        method: "DELETE",
+        url: `/account-holders/${id}`,
+        headers: auth(t),
+      });
+      expect(gone.statusCode).toBe(204);
+    });
+
+    it("rejects a missing year and a malformed body", async () => {
+      const t = await token("ts-invalid");
+      const id = await holderFor(t);
+      const noYear = await app.inject({ method: "GET", url: url(id), headers: auth(t) });
+      expect(noYear.statusCode).toBe(400);
+      expect((await put(t, id, { churchTax: true })).statusCode).toBe(400);
+      expect((await put(t, id, { taxYear: 2024, capitalGainsTaxRate: "x" })).statusCode).toBe(400);
+    });
+
+    it("404s another user's holder without touching it", async () => {
+      const owner = await token("ts-owner");
+      const other = await token("ts-other");
+      const id = await holderFor(owner);
+      await put(owner, id, { taxYear: 2024, churchTax: true });
+
+      for (const res of [
+        await read(other, id, 2024),
+        await put(other, id, { taxYear: 2024, ...unset }),
+      ]) {
+        expect(res.statusCode).toBe(404);
+        expect(res.json().error).toBe("account_holder_not_found");
+      }
+      expect((await read(owner, id, 2024)).json().churchTax).toBe(true);
+    });
+
+    it("refuses a read-scoped token's write", async () => {
+      const t = await token("ts-pat");
+      const id = await holderFor(t);
+      const minted = await app.inject({
+        method: "POST",
+        url: "/me/tokens",
+        headers: auth(t),
+        payload: { name: "ro", scope: "read" },
+      });
+      const pat = minted.json().token as string;
+
+      expect((await read(pat, id, 2024)).statusCode).toBe(200);
+      const res = await put(pat, id, { taxYear: 2024, churchTax: true });
+      expect(res.statusCode).toBe(403);
+      expect(res.json().error).toBe("read_only_token");
+    });
+
+    it("shows a write in the next tax figures at once", async () => {
+      const t = await token("ts-fresh");
+      const id = await holderFor(t);
+      await app.inject({
+        method: "PATCH",
+        url: "/me",
+        headers: auth(t),
+        payload: { displayCurrency: "EUR" },
+      });
+      const depot = await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers: auth(t),
+        payload: {
+          name: "Depot",
+          baseCurrency: "EUR",
+          accountHolderId: id,
+          taxAllowanceAnnual: "1000",
+        },
+      });
+      expect(depot.statusCode).toBe(201);
+      const tax = async () =>
+        (
+          await app.inject({ method: "GET", url: "/networth/tax?year=2024", headers: auth(t) })
+        ).json()[0];
+
+      const before = await tax();
+      expect(before.distribution.holderAllowanceCap).toBe("1000.00");
+      await put(t, id, { taxYear: 2024, taxAllowanceAnnual: "2000", churchTax: true });
+      const after = await tax();
+      expect(after.distribution.holderAllowanceCap).toBe("2000.00");
+      expect(after.allowanceUsage.taxRate).toBe("0.279951");
+    });
+  });
 });

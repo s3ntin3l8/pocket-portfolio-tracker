@@ -799,6 +799,13 @@
       "when": 1798055083494,
       "tag": "0113_hard_wraith",
       "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1798438410652,
+      "tag": "0114_shallow_the_fallen",
+      "breakpoints": true
     }
   ]
 }

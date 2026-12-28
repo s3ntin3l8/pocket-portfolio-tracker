@@ -4626,6 +4626,7 @@
       "countryUnknown": "Negara tidak diketahui",
       "caveat": "Alat bantu untuk Anlage KAP, bukan nasihat pajak. Jahressteuerbescheinigung dari broker Anda yang berlaku. Reksa dana masuk Anlage KAP-INV sebelum Teilfreistellung.",
       "basis": "Berdasarkan pengaturan hari ini (batas, tarif pajak, pajak gereja), tarif Teilfreistellung hari ini dan kurs hari ini.",
+      "basisYear": "Berdasarkan pengaturan tahun pajak itu (batas, tarif pajak, pajak gereja), tarif Teilfreistellung hari ini dan kurs hari ini.",
       "coverage": "{count} dari {total} transaksi tidak punya rincian pajak.",
       "vorab": "Vorabpauschale {amount} diperkirakan dari harga.",
       "leftOut": "Tidak dihitung: jumlah dalam {currencies} (tidak ada kurs)."
@@ -4770,7 +4771,9 @@
       "basisTitle": "Dasar angka ini",
       "settings": "Pengaturan Anda",
       "settingsValue": "seperti hari ini",
+      "settingsValueYear": "sesuai tahun tersebut",
       "settingsSub": "batas, tarif pajak dan pajak gereja untuk setiap tahun",
+      "settingsSubYear": "batas, tarif pajak dan pajak gereja pada tahun pajak itu",
       "pe": "Teilfreistellung",
       "peValue": "tarif hari ini",
       "peSub": "dari data tiap reksa dana sekarang",
@@ -4795,6 +4798,7 @@
       "currency": "Mata uang",
       "notKnown": "tidak diketahui",
       "basis": "{name} {year}: pengaturan seperti hari ini; Teilfreistellung dengan tarif hari ini; kurs hari ini",
+      "basisYear": "{name} {year}: pengaturan sesuai tahun tersebut; Teilfreistellung dengan tarif hari ini; kurs hari ini",
       "coverage": "{name} {year}: {itemised} dari {total} transaksi punya rincian pajak",
       "vorab": "{name}: Vorabpauschale {amount} diperkirakan dari harga awal dan akhir tahun",
       "leftOut": "{name}: jumlah dalam {currencies} tidak dihitung (tidak ada kurs)"

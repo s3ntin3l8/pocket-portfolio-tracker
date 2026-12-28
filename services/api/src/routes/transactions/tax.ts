@@ -1,6 +1,12 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { and, eq } from "drizzle-orm";
-import { accountHolders, portfolios, users, userPreferences } from "@portfolio/db";
+import {
+  accountHolders,
+  holderTaxSettingsYear,
+  portfolios,
+  users,
+  userPreferences,
+} from "@portfolio/db";
 import type { AllowanceUsage, DeTaxYearSummary } from "@portfolio/core";
 import {
   allowanceUsageYTD,
@@ -8,7 +14,7 @@ import {
   depotAllowanceUsage,
   effectiveCapitalGainsTaxRate,
   harvestSuggestions,
-  statutoryAllowanceEur,
+  taxSettingsFor,
 } from "@portfolio/core";
 import { Decimal } from "decimal.js";
 import {
@@ -112,6 +118,7 @@ export function registerTaxRoutes(app: FastifyInstance) {
           cashCounted: portfolio.cashCounted,
         },
       ];
+      let yearRow: typeof holderTaxSettingsYear.$inferSelect | undefined;
       let lossCarryForwardInput: { stock?: string; general?: string } | undefined;
       let carryForwardApplied = false;
 
@@ -137,7 +144,20 @@ export function registerTaxRoutes(app: FastifyInstance) {
           lossCarryForwardFor(app, holderId, year),
         ]);
         const [holder] = holderResult;
-        if (holder) holderProfile = holder;
+        if (holder) {
+          holderProfile = holder;
+          // Only for a holder the owner filter above returned.
+          [yearRow] = await app.db
+            .select()
+            .from(holderTaxSettingsYear)
+            .where(
+              and(
+                eq(holderTaxSettingsYear.holderId, holderId),
+                eq(holderTaxSettingsYear.taxYear, year),
+              ),
+            )
+            .limit(1);
+        }
 
         siblings = siblingRows;
         totalAllocatedForHolder = siblingRows.reduce(
@@ -153,9 +173,8 @@ export function registerTaxRoutes(app: FastifyInstance) {
 
       // The distribution helper compares euro amounts with euro amounts (cap vs per-depot
       // FSA slices), so it stays in EUR — see `holderDistribution.currency`.
-      const holderAllowanceCap = new Decimal(
-        holderProfile?.taxAllowanceAnnual ?? statutoryAllowanceEur(year),
-      );
+      const rateSettings = taxSettingsFor(holderProfile ?? {}, yearRow, year);
+      const holderAllowanceCap = new Decimal(rateSettings.taxAllowanceAnnual);
       const remainingToDistribute = Decimal.max(
         new Decimal(0),
         holderAllowanceCap.minus(totalAllocatedForHolder),
@@ -292,14 +311,14 @@ export function registerTaxRoutes(app: FastifyInstance) {
       // they are converted first (no rate → unavailable, reported as fxMissing, never 1:1).
       const toLog = await eurTaxAmountsIn(app, portfolio.baseCurrency, now);
       const allowanceAnnual = toLog ? toLog(portfolio.taxAllowanceAnnual as string) : "0";
-      const taxRate = effectiveCapitalGainsTaxRate(holderProfile ?? {});
+      const taxRate = effectiveCapitalGainsTaxRate(rateSettings);
 
       const usage = allowanceUsageYTD({
         tradeLog,
         tfRates,
         allowanceAnnual,
         taxRate,
-        rateSettings: holderProfile ?? {},
+        rateSettings,
         year,
         forecastIncomeRestOfYear,
         assetClasses,
@@ -596,8 +615,8 @@ async function networthTax(
     }
 
     const inputs = deTaxInputs(plan, toLog);
-    const { tfRates, assetClasses, taxRate, books } = inputs;
-    const { holderAllowanceCap, allowanceAnnual } = inputs.allowanceFor(year);
+    const { tfRates, assetClasses, books } = inputs;
+    const { rateSettings, taxRate, holderAllowanceCap, allowanceAnnual } = inputs.settingsFor(year);
     // The rest-of-year income forecast feeds only the projected fields.
     let totalForecastGross = 0;
     for (const p of perPortfolio) {
@@ -635,7 +654,8 @@ async function networthTax(
       const itemised = await loadItemisedTaxes(app, yearTransactionIds(books, year));
       const result = deTaxYearSummary({
         ...usageInput,
-        rateSettings: holder,
+        rateSettings,
+        holderSettings: rateSettings.source,
         income: deIncomeRows(books, display, year),
         withholding: deWithholdingRows(books, itemised, display, year),
         foreign: foreignWithholdingRows(books, itemised, display, year, tfRates),
@@ -677,7 +697,15 @@ async function networthTax(
     };
     if (yearSummary) {
       return {
-        holder: summaryHolder(holder),
+        // The settings this year's figures use, so the page's custom-rate line names the
+        // rate the estimate was computed with. The cap stays null when neither sets one.
+        holder: summaryHolder({
+          ...holder,
+          taxAllowanceAnnual:
+            plan.yearSettings.get(year)?.taxAllowanceAnnual ?? holder.taxAllowanceAnnual,
+          capitalGainsTaxRate: rateSettings.capitalGainsTaxRate,
+          churchTax: rateSettings.churchTax,
+        }),
         year,
         regime: "DE" as const,
         currency: display,

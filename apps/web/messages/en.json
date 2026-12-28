@@ -4626,6 +4626,7 @@
       "countryUnknown": "Country unknown",
       "caveat": "An aid for Anlage KAP, not tax advice. Your broker's Jahressteuerbescheinigung is authoritative. Funds go on Anlage KAP-INV before Teilfreistellung.",
       "basis": "Based on today's settings (allowance, tax rate, church tax), today's Teilfreistellung rates and today's exchange rates.",
+      "basisYear": "Based on the tax year's settings (allowance, tax rate, church tax), today's Teilfreistellung rates and today's exchange rates.",
       "coverage": "{count} of {total} transactions have no tax breakdown.",
       "vorab": "Vorabpauschale {amount} estimated from prices.",
       "leftOut": "Left out: amounts in {currencies} (no exchange rate)."
@@ -4770,7 +4771,9 @@
       "basisTitle": "What these figures are based on",
       "settings": "Your settings",
       "settingsValue": "as today",
+      "settingsValueYear": "as for that year",
       "settingsSub": "allowance, tax rate and church tax for every year",
+      "settingsSubYear": "allowance, tax rate and church tax of the tax year",
       "pe": "Teilfreistellung",
       "peValue": "today's rates",
       "peSub": "from each fund's data now",
@@ -4795,6 +4798,7 @@
       "currency": "Currency",
       "notKnown": "not known",
       "basis": "{name} {year}: settings as today; Teilfreistellung at today's rates; exchange rates at today's rate",
+      "basisYear": "{name} {year}: settings as for that year; Teilfreistellung at today's rates; exchange rates at today's rate",
       "coverage": "{name} {year}: {itemised} of {total} transactions have a tax breakdown",
       "vorab": "{name}: Vorabpauschale {amount} estimated from year-start and year-end prices",
       "leftOut": "{name}: left out amounts in {currencies} (no exchange rate)"
