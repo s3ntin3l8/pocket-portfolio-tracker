@@ -47,12 +47,20 @@ export function registerSyncRoutes(app: FastifyInstance) {
         .where(eq(trConnections.id, conn.id));
 
     let queued: boolean;
+    let alreadyQueued: boolean | undefined;
+    let jobPending: boolean | undefined;
     try {
-      ({ queued } = await enqueueTrSync(conn.id));
+      ({ queued, alreadyQueued, jobPending } = await enqueueTrSync(conn.id));
     } catch (err) {
       await releaseClaim();
       request.log.error({ err }, "tr sync enqueue failed");
       return reply.code(502).send({ error: "tr_sync_failed" });
+    }
+    if (alreadyQueued) {
+      // No job was created for this call. An unfinished one still relies on the flag and
+      // releases it; with none, nothing else would.
+      if (!jobPending) await releaseClaim();
+      return reply.code(409).send({ error: "sync_in_progress" });
     }
     if (queued) {
       reply.code(202);

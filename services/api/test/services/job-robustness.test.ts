@@ -396,6 +396,49 @@ describe("broker sync sweeps (per-connection isolation)", () => {
       );
     });
 
+    it("sweeps a claim older than the lease, and skips a fresh one", async () => {
+      const [stale, fresh] = ids[broker] as [string, string];
+      const claim = (id: string, updatedAt: Date) =>
+        getDb().update(table).set({ syncing: true, updatedAt }).where(eq(table.id, id));
+      await claim(stale, new Date(Date.now() - SYNC_CLAIM_LEASE_MS - 60_000));
+      await claim(fresh, new Date());
+      expect(await run()).toEqual([stale]);
+      expect((await row(stale)).syncing).toBe(false);
+      expect((await row(fresh)).syncing).toBe(true);
+    });
+
+    it("clears syncing on a targeted run of a connection no longer syncable", async () => {
+      const id = ids[broker][0]!;
+      const set = (status: "expired" | "connected", syncing: boolean) =>
+        getDb().update(table).set({ status, syncing }).where(eq(table.id, id));
+      await set("expired", true);
+      expect(await run(undefined, id)).toEqual([]);
+      expect((await row(id)).syncing).toBe(false);
+      await set("connected", false);
+    });
+
+    it("clears syncing on a targeted run whose sync returns early", async () => {
+      const id = ids[broker][0]!;
+      await getDb().update(table).set({ syncing: true }).where(eq(table.id, id));
+      await sweep({ db: getDb(), log: log as never, sync: async () => ({ status: "error" }) }, id);
+      expect((await row(id)).syncing).toBe(false);
+    });
+
+    it("leaves a claim taken after a targeted sync released its own", async () => {
+      const id = ids[broker][0]!;
+      await getDb().update(table).set({ syncing: true }).where(eq(table.id, id));
+      const sync = async () => {
+        // The sync finished, and a new manual sync claimed before the worker released.
+        await getDb()
+          .update(table)
+          .set({ syncing: true, updatedAt: new Date(Date.now() + 1000) })
+          .where(eq(table.id, id));
+        return { status: "connected" };
+      };
+      await sweep({ db: getDb(), log: log as never, sync }, id);
+      expect((await row(id)).syncing).toBe(true);
+    });
+
     it("clears syncing on a targeted run that throws", async () => {
       const id = ids[broker][0]!;
       await getDb().update(table).set({ syncing: true }).where(eq(table.id, id));

@@ -65,6 +65,26 @@ describe("syncTrConnection", () => {
     expect(enc.decryptString(updated.sessionEnc!)).toBe("NEW_JAR");
   });
 
+  it.each(["portfolioId", "sessionEnc"] as const)(
+    "releases the claim when %s is missing",
+    async (field) => {
+      const conn = await makeConnection(`missing-${field}`);
+      const where = eq(trConnections.id, conn.id);
+      const [claimed] = await getDb()
+        .update(trConnections)
+        .set({ syncing: true, [field]: null })
+        .where(where)
+        .returning();
+      const runner = runnerWith(async () => ({ events: [], sessionData: "J" }));
+
+      const result = await syncTrConnection(getDb(), enc, runner, claimed!);
+
+      expect(result.status).toBe("error");
+      const [after] = await getDb().select().from(trConnections).where(where);
+      expect(after!.syncing).toBe(false);
+    },
+  );
+
   it("retries an errored connection on the next sweep and recovers it", async () => {
     const conn = await makeConnection("retry-after-error");
     const db = getDb();

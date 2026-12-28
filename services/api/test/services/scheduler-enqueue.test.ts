@@ -7,10 +7,12 @@
  * `send()` → `null` on a singleton-key collision so this is testable without a real
  * pg-boss/Postgres instance.
  */
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import {
   triggerJob,
   enqueueBackfillInstrument,
+  enqueueTrSync,
+  enqueueIbkrSync,
   setActiveBoss,
 } from "../../src/services/scheduler/enqueue.js";
 import type { PgBoss } from "pg-boss";
@@ -37,6 +39,13 @@ class FakeBoss {
 class RecordingBoss {
   calls: { name: string; data: unknown; opts: Record<string, unknown> }[] = [];
   nextResult: string | null | "throw" = "fake-job-id";
+  jobs: { state: string }[] = [];
+  lookups: { name: string; key: string }[] = [];
+
+  async findJobs(name: string, { key }: { key: string }) {
+    this.lookups.push({ name, key });
+    return this.jobs;
+  }
 
   async send(
     name: string,
@@ -48,6 +57,60 @@ class RecordingBoss {
     return this.nextResult;
   }
 }
+
+describe.each([
+  ["enqueueTrSync", enqueueTrSync],
+  ["enqueueIbkrSync", enqueueIbkrSync],
+])("%s", (_name, enqueue) => {
+  afterEach(() => {
+    setActiveBoss(null);
+  });
+
+  it.each([
+    ["completed", false],
+    ["failed", false],
+    ["created", true],
+    ["retry", true],
+    ["active", true],
+  ])("reports a dropped send; a %s job in the slot: jobPending %s", async (state, jobPending) => {
+    const boss = new RecordingBoss();
+    boss.nextResult = null;
+    boss.jobs = [{ state: "completed" }, { state }];
+    setActiveBoss(boss as unknown as PgBoss);
+    expect(await enqueue("c1")).toEqual({ queued: false, alreadyQueued: true, jobPending });
+    // The lookup is for the key that was sent, on the same queue.
+    expect(boss.lookups).toEqual([
+      { name: boss.calls[0]!.name, key: boss.calls[0]!.opts.singletonKey },
+    ]);
+  });
+
+  it("reports a pending job when the lookup for a dropped send fails", async () => {
+    const boss = new RecordingBoss();
+    boss.nextResult = null;
+    boss.findJobs = async () => {
+      throw new Error("boom");
+    };
+    setActiveBoss(boss as unknown as PgBoss);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(await enqueue("c1")).toEqual({
+        queued: false,
+        alreadyQueued: true,
+        jobPending: true,
+      });
+      expect(logged).toHaveBeenCalledOnce();
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
+  it("reports queued for a created job, and neither without a boss", async () => {
+    setActiveBoss(new RecordingBoss() as unknown as PgBoss);
+    expect(await enqueue("c1")).toEqual({ queued: true });
+    setActiveBoss(null);
+    expect(await enqueue("c1")).toEqual({ queued: false });
+  });
+});
 
 describe("triggerJob", () => {
   afterEach(() => {

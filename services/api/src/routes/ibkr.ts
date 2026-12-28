@@ -171,12 +171,20 @@ export async function ibkrRoute(app: FastifyInstance) {
         .where(eq(ibkrConnections.id, conn.id));
 
     let queued: boolean;
+    let alreadyQueued: boolean | undefined;
+    let jobPending: boolean | undefined;
     try {
-      ({ queued } = await enqueueIbkrSync(conn.id));
+      ({ queued, alreadyQueued, jobPending } = await enqueueIbkrSync(conn.id));
     } catch (err) {
       await releaseClaim();
       request.log.error({ err }, "ibkr sync enqueue failed");
       return reply.code(502).send({ error: "ibkr_sync_failed" });
+    }
+    if (alreadyQueued) {
+      // No job was created for this call. An unfinished one still relies on the flag and
+      // releases it; with none, nothing else would.
+      if (!jobPending) await releaseClaim();
+      return reply.code(409).send({ error: "sync_in_progress" });
     }
     if (queued) {
       // The worker clears `syncing` when it finishes; the poller already sees it set.

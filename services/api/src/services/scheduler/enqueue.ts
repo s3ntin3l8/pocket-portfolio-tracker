@@ -63,32 +63,53 @@ export async function triggerJob(
 }
 
 /**
- * Enqueue a per-connection IBKR sync, deduplicated. Falls back to inline when pg-boss is
- * unavailable (PGlite / tests).
+ * `alreadyQueued`: pg-boss dropped the send (same key, same time slot), so no job was created
+ * for this call. The slot can be held by a finished job or by one that still has to finish;
+ * `jobPending` is true for the latter, which then still relies on `syncing` and releases it.
+ * It is also true when the job lookup fails: a pending job cannot be ruled out then.
  */
-export async function enqueueIbkrSync(connectionId: string): Promise<{ queued: boolean }> {
+type EnqueueSyncResult = { queued: boolean; alreadyQueued?: boolean; jobPending?: boolean };
+
+/** pg-boss job states in which the handler has still to run or to finish. */
+const LIVE_JOB_STATES = new Set(["created", "retry", "active"]);
+
+async function enqueueSync(queue: string, connectionId: string): Promise<EnqueueSyncResult> {
   if (!activeBoss) return { queued: false };
-  await activeBoss.send(
-    IBKR_SYNC_QUEUE,
+  const singletonKey = `${queue}:${connectionId}`;
+  const jobId = await activeBoss.send(
+    queue,
     { connectionId },
-    { singletonKey: `ibkr-sync:${connectionId}`, singletonSeconds: 30 },
+    { singletonKey, singletonSeconds: 30 },
   );
-  return { queued: true };
+  if (jobId !== null) return { queued: true };
+  let jobPending = true;
+  try {
+    const jobs = await activeBoss.findJobs(queue, { key: singletonKey });
+    jobPending = jobs.some((job) => LIVE_JOB_STATES.has(job.state));
+  } catch (err) {
+    // Must not reject: the routes release the claim on a throw, and a queued or active job
+    // may rely on it. A claim held for nothing expires with the sync lease.
+    console.error(`[sync] job lookup failed for ${singletonKey}:`, err);
+  }
+  return { queued: false, alreadyQueued: true, jobPending };
+}
+
+/**
+ * Enqueue a per-connection IBKR sync, deduplicated. Returns as {@link enqueueTrSync} does.
+ */
+export async function enqueueIbkrSync(connectionId: string): Promise<EnqueueSyncResult> {
+  return enqueueSync(IBKR_SYNC_QUEUE, connectionId);
 }
 
 /**
  * Enqueue a per-connection TR sync, deduplicated so double-clicking doesn't queue two
  * concurrent syncs for the same connection. Returns `{ queued: true }` when the job was
- * enqueued, `{ queued: false }` when pg-boss is unavailable (caller falls back to inline).
+ * enqueued, `{ queued: false }` when pg-boss is unavailable (caller falls back to inline),
+ * and `{ queued: false, alreadyQueued: true, jobPending }` when pg-boss dropped the send
+ * (the caller must not sync inline).
  */
-export async function enqueueTrSync(connectionId: string): Promise<{ queued: boolean }> {
-  if (!activeBoss) return { queued: false };
-  await activeBoss.send(
-    TR_SYNC_QUEUE,
-    { connectionId },
-    { singletonKey: `tr-sync:${connectionId}`, singletonSeconds: 30 },
-  );
-  return { queued: true };
+export async function enqueueTrSync(connectionId: string): Promise<EnqueueSyncResult> {
+  return enqueueSync(TR_SYNC_QUEUE, connectionId);
 }
 
 /**
