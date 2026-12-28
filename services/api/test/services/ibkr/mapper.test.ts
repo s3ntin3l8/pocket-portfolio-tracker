@@ -236,6 +236,69 @@ describe("mapFlexToDrafts — errors", () => {
   });
 });
 
+describe("mapFlexToDrafts — asset categories and multiplier", () => {
+  function mapTrade(overrides: Partial<FlexStatement["trades"][number]>) {
+    const s = stmt();
+    const base = mapFlexToDrafts(s);
+    s.trades.push({
+      assetCategory: "STK",
+      symbol: "TEST",
+      tradeID: "CAT-1",
+      tradeDate: "2024-02-15",
+      currency: "USD",
+      quantity: "1",
+      tradePrice: "2.5",
+      ibCommission: "0",
+      buySell: "BUY",
+      ...overrides,
+    });
+    const { drafts, errors } = mapFlexToDrafts(s);
+    return {
+      added: drafts.filter((d) => !base.drafts.some((b) => b.externalId === d.externalId)),
+      errors,
+    };
+  }
+
+  it.each(["CASH", "cash", "FUT", "CFD"])("skips a %s trade without an error", (category) => {
+    const { added, errors } = mapTrade({ assetCategory: category, symbol: "EUR.USD" });
+    expect(added).toHaveLength(0);
+    expect(errors).toHaveLength(0);
+  });
+
+  it.each(["OPT", "FOP", "WAR"])("books a %s trade at price × multiplier", (category) => {
+    const { added, errors } = mapTrade({ assetCategory: category, multiplier: "100" });
+    expect(errors).toHaveLength(0);
+    expect(added[0]).toMatchObject({ assetClass: "derivative", price: "250", quantity: "1" });
+  });
+
+  it.each([undefined, "", "1"])("leaves a WAR price as is with multiplier %j", (multiplier) => {
+    const { added, errors } = mapTrade({ assetCategory: "WAR", multiplier });
+    expect(errors).toHaveLength(0);
+    expect(added[0]!.price).toBe("2.5");
+  });
+
+  it.each([undefined, "", "0", "abc"])("rejects an OPT trade with multiplier %j", (multiplier) => {
+    const { added, errors } = mapTrade({ assetCategory: "OPT", multiplier });
+    expect(added).toHaveLength(0);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]!.message).toContain("TEST");
+    expect(errors[0]!.message).toContain("'Multiplier' field in the Flex query's Trades section");
+  });
+
+  it("rejects an unknown category, naming it and the symbol", () => {
+    const { added, errors } = mapTrade({ assetCategory: "XYZ" });
+    expect(added).toHaveLength(0);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]!.message).toContain("XYZ");
+    expect(errors[0]!.message).toContain("TEST");
+  });
+
+  it("keeps the equity default for an empty category", () => {
+    const { added } = mapTrade({ assetCategory: "" });
+    expect(added[0]!.assetClass).toBe("equity");
+  });
+});
+
 describe("mapFlexToDrafts — full fixture totals", () => {
   it("produces the expected number of drafts from the activity fixture", () => {
     const { drafts, errors } = mapFlexToDrafts(stmt());

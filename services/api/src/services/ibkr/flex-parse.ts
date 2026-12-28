@@ -18,6 +18,7 @@ export interface FlexTrade {
   currency: string;
   quantity: string; // signed: positive=buy, negative=sell
   tradePrice: string;
+  multiplier?: string; // contract multiplier (options/warrants); 1 for stocks
   ibCommission: string; // always negative (cost to client)
   ibCommissionCurrency?: string;
   taxes?: string; // stamp duty / Kapitalertragsteuer on trade; 0 for most EU/IBKR-EU accounts
