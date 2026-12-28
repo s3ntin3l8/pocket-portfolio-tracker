@@ -307,6 +307,8 @@ export interface AdminStorageResponse {
     pathSource: "db" | "env";
   };
   encryptionEnabled: boolean;
+  /** A stored secret exists that the current encryption key cannot read. */
+  secretDecryptFailed: boolean;
 }
 
 export interface AdminStorageTestResult {

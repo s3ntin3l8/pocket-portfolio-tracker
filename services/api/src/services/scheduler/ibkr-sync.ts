@@ -96,8 +96,8 @@ export async function runIbkrSyncSweep(
           .update(ibkrConnections)
           .set({ syncing: false, updatedAt: new Date() })
           .where(eq(ibkrConnections.id, targetId));
-      } catch {
-        // best-effort
+      } catch (cleanupErr) {
+        log.error({ err: cleanupErr, connectionId: targetId }, "ibkr sync cleanup failed");
       }
     }
     log.error({ err }, "ibkr sync failed");

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import crypto from "node:crypto";
 import { ensureDb, getDb, closeDb } from "../../src/db/client.js";
 import { EncryptionService } from "../../src/services/encryption.js";
@@ -75,6 +75,17 @@ describe("resolveStorageSettings", () => {
     await setStorageSecret(db, encryptionEnabled, "super-secret-key");
     const settings = await resolveStorageSettings(db, ENV_DEFAULTS, encryptionEnabled);
     expect(settings.s3.secretAccessKey).toBe("super-secret-key");
+  });
+
+  it("flags and logs a stored secret written with a different key", async () => {
+    const db = getDb();
+    const otherKey = new EncryptionService({ key: crypto.randomBytes(32).toString("base64url") });
+    await setStorageSecret(db, otherKey, "rotated-away-secret");
+    const log = { error: vi.fn() };
+    const settings = await resolveStorageSettings(db, ENV_DEFAULTS, encryptionEnabled, log);
+    expect(settings.secretDecryptFailed).toBe(true);
+    expect(settings.s3.secretAccessKey).toBe(ENV_DEFAULTS.STORAGE_SECRET_KEY);
+    expect(log.error).toHaveBeenCalledTimes(1);
   });
 
   it("falls back to env secret when no DB secret is stored", async () => {

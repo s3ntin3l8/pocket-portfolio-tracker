@@ -684,6 +684,7 @@
     "storageTestOk": "Connection OK",
     "storageTestFailed": "Connection failed",
     "storageEncryptionRequired": "Encryption key (DB_ENCRYPTION_KEY) required to store credentials.",
+    "storageSecretUnreadable": "The stored secret cannot be read with the current encryption key. Enter it again.",
     "storageObjectCount": "Objects",
     "storageTotalBytes": "Storage used",
     "storageFreeBytes": "Disk free",

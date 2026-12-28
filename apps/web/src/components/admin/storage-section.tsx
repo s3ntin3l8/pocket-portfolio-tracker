@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
-import { Check, ChevronDown, ChevronUp, XCircle } from "lucide-react";
+import { AlertCircle, Check, ChevronDown, ChevronUp, XCircle } from "lucide-react";
 import type {
   AdminStats,
   AdminStorageResponse,
@@ -425,6 +425,7 @@ function StorageForm({
                   // Cancel puts back the saved values: the secret is saved already.
                   setSaved((p) => ({
                     ...p,
+                    secretDecryptFailed: res.secretDecryptFailed,
                     s3: {
                       ...p.s3,
                       hasSecret: res.s3.hasSecret,
@@ -444,6 +445,7 @@ function StorageForm({
                   // Cancel puts back the saved values: the secret is saved already.
                   setSaved((p) => ({
                     ...p,
+                    secretDecryptFailed: res.secretDecryptFailed,
                     s3: {
                       ...p.s3,
                       hasSecret: res.s3.hasSecret,
@@ -453,6 +455,12 @@ function StorageForm({
                   }));
                 }}
               />
+              {saved.secretDecryptFailed && (
+                <p className="mt-2 flex items-start gap-1.5 text-body-sm font-medium text-foreground">
+                  <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                  {ta("storageSecretUnreadable")}
+                </p>
+              )}
             </div>
             <div className="flex items-start justify-between gap-3 tab:col-span-2">
               <div className="min-w-0">

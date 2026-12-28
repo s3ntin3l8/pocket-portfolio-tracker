@@ -54,7 +54,7 @@ export async function getStorageProvider(app: FastifyInstance): Promise<StorageP
 
   const db = getDb();
   const encryption = getEncryption();
-  const settings = await resolveStorageSettings(db, app.config, encryption);
+  const settings = await resolveStorageSettings(db, app.config, encryption, app.log);
 
   let provider: StorageProvider;
   if (settings.activeProvider === "folder") {

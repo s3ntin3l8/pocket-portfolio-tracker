@@ -33,8 +33,12 @@ export async function resolveCredentials(
     if (row.apiKeyEnc) {
       try {
         secret.apiKey = enc.decryptString(row.apiKeyEnc);
-      } catch {
-        // Decryption failure: skip this key; env will act as fallback
+      } catch (err) {
+        // Skip this key; env will act as fallback.
+        console.error(
+          `[market-data] stored API key for ${row.provider} cannot be decrypted with the current encryption key:`,
+          err,
+        );
       }
     }
     if (row.urlOverride) {

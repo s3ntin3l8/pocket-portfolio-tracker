@@ -13,6 +13,7 @@ import {
   enqueueBackfillInstrument,
   enqueueTrSync,
   enqueueIbkrSync,
+  enqueueRecompute,
   setActiveBoss,
 } from "../../src/services/scheduler/enqueue.js";
 import type { PgBoss } from "pg-boss";
@@ -230,5 +231,26 @@ describe("enqueueBackfillInstrument (#773)", () => {
 
     const result = await enqueueBackfillInstrument(sub);
     expect(result).toBe(false);
+  });
+});
+
+describe("enqueueRecompute", () => {
+  afterEach(() => {
+    setActiveBoss(null);
+    vi.restoreAllMocks();
+  });
+
+  it("logs one error line and does not throw when the send rejects", async () => {
+    const boss = new RecordingBoss();
+    boss.nextResult = "throw";
+    setActiveBoss(boss as unknown as PgBoss);
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(enqueueRecompute("p1", "2026-01-02")).resolves.toBeUndefined();
+
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(spy.mock.calls[0][0]).toBe(
+      "[recompute] enqueue failed for portfolio p1 from 2026-01-02:",
+    );
   });
 });
