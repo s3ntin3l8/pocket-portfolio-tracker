@@ -66,6 +66,7 @@ export async function triggerJob(
  * `alreadyQueued`: pg-boss dropped the send (same key, same time slot), so no job was created
  * for this call. The slot can be held by a finished job or by one that still has to finish;
  * `jobPending` is true for the latter, which then still relies on `syncing` and releases it.
+ * It is also true when the job lookup fails: a pending job cannot be ruled out then.
  */
 type EnqueueSyncResult = { queued: boolean; alreadyQueued?: boolean; jobPending?: boolean };
 
@@ -81,12 +82,16 @@ async function enqueueSync(queue: string, connectionId: string): Promise<Enqueue
     { singletonKey, singletonSeconds: 30 },
   );
   if (jobId !== null) return { queued: true };
-  const jobs = await activeBoss.findJobs(queue, { key: singletonKey });
-  return {
-    queued: false,
-    alreadyQueued: true,
-    jobPending: jobs.some((job) => LIVE_JOB_STATES.has(job.state)),
-  };
+  let jobPending = true;
+  try {
+    const jobs = await activeBoss.findJobs(queue, { key: singletonKey });
+    jobPending = jobs.some((job) => LIVE_JOB_STATES.has(job.state));
+  } catch (err) {
+    // Must not reject: the routes release the claim on a throw, and a queued or active job
+    // may rely on it. A claim held for nothing expires with the sync lease.
+    console.error(`[sync] job lookup failed for ${singletonKey}:`, err);
+  }
+  return { queued: false, alreadyQueued: true, jobPending };
 }
 
 /**

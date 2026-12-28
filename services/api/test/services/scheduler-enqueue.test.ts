@@ -7,7 +7,7 @@
  * `send()` → `null` on a singleton-key collision so this is testable without a real
  * pg-boss/Postgres instance.
  */
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import {
   triggerJob,
   enqueueBackfillInstrument,
@@ -82,6 +82,26 @@ describe.each([
     expect(boss.lookups).toEqual([
       { name: boss.calls[0]!.name, key: boss.calls[0]!.opts.singletonKey },
     ]);
+  });
+
+  it("reports a pending job when the lookup for a dropped send fails", async () => {
+    const boss = new RecordingBoss();
+    boss.nextResult = null;
+    boss.findJobs = async () => {
+      throw new Error("boom");
+    };
+    setActiveBoss(boss as unknown as PgBoss);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(await enqueue("c1")).toEqual({
+        queued: false,
+        alreadyQueued: true,
+        jobPending: true,
+      });
+      expect(logged).toHaveBeenCalledOnce();
+    } finally {
+      logged.mockRestore();
+    }
   });
 
   it("reports queued for a created job, and neither without a boss", async () => {
