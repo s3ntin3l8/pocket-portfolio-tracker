@@ -188,6 +188,9 @@ function parseDkbUmsatzliste(lines: string[]): CsvParseResult {
   // The amount header is "Betrag (€)" — match by prefix to survive encoding quirks.
   const cAmount = header.findIndex((h) => h.trim().toLowerCase().startsWith("betrag"));
 
+  // How many cash rows with a given content id have been seen so far in this file.
+  const cashSeen = new Map<string, number>();
+
   for (let i = headerLineNo + 1; i < lines.length; i++) {
     const raw = lines[i];
     if (raw.trim().length === 0) continue;
@@ -201,13 +204,13 @@ function parseDkbUmsatzliste(lines: string[]): CsvParseResult {
     const amountNum = Number(amount);
     if (amountNum === 0) continue; // e.g. periodic "Abrechnung" statement rows
 
-    const booking = vz.match(BOOKING_REF_RE)?.[1];
     const date = parseDkbDate(cols[cDate]) ?? undefined;
 
     let draft: Record<string, unknown>;
 
     if (vz.includes("Wertp.Abrechn.")) {
       // Securities trade (savings-plan execution or one-off buy/sell).
+      const booking = vz.match(BOOKING_REF_RE)?.[1];
       const execDate =
         parseDkbDate(vz.match(/Wertp\.Abrechn\.\s+(\d{2}\.\d{2}\.\d{4})/)?.[1]) ?? date;
       const isin = vz.match(ISIN_RE)?.[1];
@@ -259,6 +262,7 @@ function parseDkbUmsatzliste(lines: string[]): CsvParseResult {
       };
     } else if (vz.includes("Wertpapierertrag")) {
       // Dividend / distribution paid into the cash account.
+      const booking = vz.match(BOOKING_REF_RE)?.[1];
       const execDate =
         parseDkbDate(vz.match(/Wertpapierertrag\s+(\d{2}\.\d{2}\.\d{4})/)?.[1]) ?? date;
       const isin = vz.match(ISIN_RE)?.[1];
@@ -283,9 +287,16 @@ function parseDkbUmsatzliste(lines: string[]): CsvParseResult {
       const action = amountNum > 0 ? "deposit" : "withdrawal";
       const counterparty = collapse((amountNum > 0 ? cols[cPayer] : cols[cPayee]) ?? "");
       const label = counterparty || collapse(vz) || "DKB cash";
-      const fallbackId = shortHash(
+      // Identified by content only: a long number in a cash row's text is the
+      // counterparty's (contract, customer no.) and repeats with every payment. The hash
+      // input must not change, or earlier imports stop deduplicating.
+      const contentId = shortHash(
         [cols[cDate], cols[cType], amount, cols[cPayer], cols[cPayee], vz].join("|"),
       );
+      // Identical rows are told apart by their order in the file.
+      const occurrence = cashSeen.get(contentId) ?? 0;
+      cashSeen.set(contentId, occurrence + 1);
+      const suffix = occurrence > 0 ? `:${occurrence}` : "";
       draft = {
         action,
         name: label || undefined,
@@ -294,7 +305,7 @@ function parseDkbUmsatzliste(lines: string[]): CsvParseResult {
         fees: "0",
         currency: "EUR",
         executedAt: date,
-        externalId: booking ? `dkb:${booking}` : `dkb:cash:${fallbackId}`,
+        externalId: `dkb:cash:${contentId}${suffix}`,
         confidence: 1,
       };
     }

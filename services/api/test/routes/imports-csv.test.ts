@@ -94,6 +94,65 @@ describe("CSV import → confirm flow", () => {
     expect(again.statusCode).toBe(409);
   });
 
+  it("writes every DKB cash row once, including repeats of a long number and identical rows", async () => {
+    const t = await token("dkb-cash-ids");
+    const portfolioId = (
+      await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers: auth(t),
+        payload: { name: "DKB cash", baseCurrency: "EUR", cashCounted: true },
+      })
+    ).json().id;
+
+    const row = (date: string, vz: string) =>
+      `"${date}";"${date}";"Gebucht";"Max Mustermann";"Testbank AG";"${vz}";"Ausgang";"0000000000";"-50";"";"";""`;
+    const file = (period: string) =>
+      [
+        '"Girokonto";"DE78120300001066505387"', // pragma: allowlist secret
+        `"Zeitraum:";"${period}"`,
+        '""',
+        '"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"',
+        row("01.04.26", "Sparrate Vertrag 123456789012345"),
+        row("01.05.26", "Sparrate Vertrag 123456789012345"),
+        row("01.06.26", "Sparrate Vertrag 123456789012345"),
+        row("02.06.26", "Taschengeld"),
+        row("02.06.26", "Taschengeld"),
+      ].join("\n");
+
+    const importAndConfirm = async (content: string) => {
+      const imp = await app.inject({
+        method: "POST",
+        url: "/imports/csv",
+        headers: auth(t),
+        payload: { content, format: "dkb" },
+      });
+      expect(imp.statusCode).toBe(201);
+      const { importId, drafts } = imp.json();
+      const res = await app.inject({
+        method: "POST",
+        url: `/imports/${importId}/confirm`,
+        headers: auth(t),
+        payload: { portfolioId, transactions: drafts, acknowledgeDuplicates: true },
+      });
+      expect(res.statusCode).toBe(201);
+    };
+    const count = async () =>
+      (
+        await app.inject({
+          method: "GET",
+          url: `/portfolios/${portfolioId}/transactions?all=1`,
+          headers: auth(t),
+        })
+      ).json().length;
+
+    await importAndConfirm(file("01.04.2026 - 15.06.2026"));
+    expect(await count()).toBe(5);
+    // A later export with the same rows: a different file hash, so only the row ids dedup.
+    await importAndConfirm(file("01.04.2026 - 30.06.2026"));
+    expect(await count()).toBe(5);
+  });
+
   it("stages a deterministic import then materializes it into the account-matched portfolio", async () => {
     const t = await token("mat-user");
     // Portfolio carries the DKB Girokonto IBAN, so the upload suggests it.
