@@ -132,7 +132,7 @@ called in sequence from `sync.ts`:
 
 1. **Cancellations** (`cancellation.ts`) — un-import any confirmed transaction whose
    source event now reports `CANCELED`/`CANCELLED` (e.g. TR restates an annual dividend).
-2. **Resolved-events ledger** (`tr_resolved_events` table, `packages/db/src/schema.ts`) —
+2. **Resolved-events ledger** (`tr_resolved_events` table, `packages/db/src/schema/connections.ts`) —
    the durable, TR-specific dedup layer (distinct from the general cross-source dedup in
    `AGENTS.md`): every event already confirmed or discarded is recorded here, keyed by
    `(portfolioId, source="pytr", eventId)`, so a later sync never re-stages it even if the

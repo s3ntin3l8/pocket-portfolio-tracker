@@ -57,13 +57,13 @@ A npm-workspaces + Turborepo monorepo (Node ≥26, ESM, TypeScript).
 | `packages/db`          | Drizzle schema + migrations.                                                                                                                                                   |
 | `packages/market-data` | Provider abstraction for live prices (see [docs/data_providers.md](docs/data_providers.md)).                                                                                   |
 | `packages/api-client`  | Typed HTTP client for the PWA.                                                                                                                                                 |
+| `packages/ai-tools`    | Tool set and playbooks for the MCP endpoint and in-app assistant (see [docs/mcp.md](docs/mcp.md)).                                                                             |
 
 **Auth** is Authentik OIDC: the API verifies Bearer JWTs and scopes every query to the
 authenticated user; the web app logs in via Auth.js v5. **Infra** is Supabase Cloud
 (Postgres + Storage) to start, with self-hosting on Proxmox as the exit path.
 
-See [`AGENTS.md`](AGENTS.md) for the full architecture and the phased plan in
-`.claude/plans/`.
+See [`AGENTS.md`](AGENTS.md) for the full architecture.
 
 ## Quick start
 
@@ -113,9 +113,11 @@ Run from the repo root — Turborepo fans tasks out across workspaces.
 
 Target one workspace with `--workspace @portfolio/<name>` (e.g.
 `npm run dev --workspace @portfolio/api`). After editing
-`services/api/src/db/schema.ts`, run `npm run db:generate` and commit the migration.
+the schema (`packages/db/src/schema/*.ts`), run
+`npm run db:generate --workspace @portfolio/db` and commit the migration under
+`packages/db/drizzle/`.
 
-**Before committing:** `npm run lint && npm run typecheck && npm test`.
+**Before committing:** `npm run lint && npm run typecheck && npm run test:coverage && npm run format:check`.
 
 ## Reproducing the screenshots
 
@@ -210,9 +212,8 @@ form instead of a login form — that request (`POST /auth/local/setup`) is only
 accepted while the `users` table is empty, so the flow closes itself permanently the
 moment it's used. From there, sign in with those credentials and change your password
 from `/settings`. An admin can create further users, reset a locked-out user's password,
-and promote/demote admin via `POST`/`PATCH /admin/users/*` (API-only for now — no UI yet
-for those three; there's also no self-service password reset, since this project has no
-mailer). `docker-compose.prod.yml` forwards `AUTH_LOCAL_SECRET` to both `api` and `web`.
+and promote/demote admin in **Admin → Users** (there's no self-service password reset,
+since this project has no mailer). `docker-compose.prod.yml` forwards `AUTH_LOCAL_SECRET` to both `api` and `web`.
 
 `AUTH_LOCAL_SECRET` must be at least 32 characters (`openssl rand -base64 48`); the API
 refuses to start with a shorter value. It can also be supplied as a file via
