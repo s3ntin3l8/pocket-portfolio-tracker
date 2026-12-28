@@ -127,7 +127,7 @@ db:seed --workspace @portfolio/api` to seed.
 **Dev via `make`** (wraps the npm scripts above, plus dev-only setup): `cp .env.example
 .env` defaults `DATABASE_URL` to embedded PGlite and `STORAGE_PROVIDER` to local-folder
 storage — no Docker, no Authentik (`DEV_AUTH_TOKEN` bypasses login). `make dev-setup`
-(symlinks `.env` into `apps/web/`, then seeds the demo dataset) once, then `make dev`.
+(builds the workspace packages, symlinks `.env` into `apps/web/`, then seeds the demo dataset) once, then `make dev`.
 `make dev-reset` wipes the PGlite dev DB + local storage; `make seed-demo` refuses to run
 against a non-`pglite://` `DATABASE_URL` unless `FORCE=1` (it deletes/reinserts rows by
 email plus global instrument rows by symbol). `make services` starts real local Postgres +

@@ -70,7 +70,7 @@ See [`AGENTS.md`](AGENTS.md) for the full architecture and the phased plan in
 ```bash
 npm install            # install all workspace deps (single root lockfile)
 cp .env.example .env   # configure environment (defaults to PGlite + local storage)
-make dev-setup          # link .env into apps/web, seed the demo dataset
+make dev-setup          # builds the workspace packages, links .env into apps/web, seeds the demo dataset
 make dev                # API watch (:3000) + Next dev (:3005)
 ```
 

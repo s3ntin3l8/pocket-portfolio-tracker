@@ -119,9 +119,9 @@ dev-web: web-env ## Start only the web app dev server (mock data, no API needed)
 	fuser -k 3005/tcp 2>/dev/null || true
 	npm run dev --workspace @portfolio/web
 
-dev-setup: web-env seed-demo ## One-shot first run: link .env into apps/web, then seed the demo dataset
+dev-setup: web-env seed-demo ## One-shot first run: build the workspace packages, link .env into apps/web, seed the demo dataset
 
-seed-demo: ## Seed the rich demo dataset (deterministic dev PAT); refuses a non-PGlite DATABASE_URL unless FORCE=1
+seed-demo: ## Build the workspace packages, then seed the rich demo dataset (deterministic dev PAT); refuses a non-PGlite DATABASE_URL unless FORCE=1
 	@if [ ! -f .env ]; then \
 		echo "No .env found — run: cp .env.example .env"; exit 1; \
 	fi
@@ -136,6 +136,8 @@ seed-demo: ## Seed the rich demo dataset (deterministic dev PAT); refuses a non-
 			exit 1; \
 		   fi ;; \
 	esac
+	@# The API's workspace packages resolve only to dist/, which a fresh clone does not have.
+	npx turbo run build --filter=@portfolio/api^...
 	npm run db:seed-demo --workspace @portfolio/api
 
 demo: ## Isolated throwaway instance with the demo dataset (scratch PGlite, clean env, no .env/Docker); Ctrl-C deletes it
