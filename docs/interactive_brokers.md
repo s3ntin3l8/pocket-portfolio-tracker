@@ -41,26 +41,29 @@ Tick the following sections and, within each section, enable at least the fields
 
 Required fields:
 
-| Field                    | Purpose                                            |
-| ------------------------ | -------------------------------------------------- |
-| `Asset Category`         | Maps to equity / ETF / bond / fund / crypto        |
-| `Symbol`                 | Ticker (used as fallback instrument identifier)    |
-| `Description`            | Instrument name                                    |
-| `ISIN`                   | Primary instrument resolver                        |
-| `Con ID`                 | IB contract ID (secondary resolver)                |
-| `Trade ID`               | Stable external ID — used for dedup                |
-| `Trade Date`             | Execution date                                     |
-| `Currency`               | Trade currency                                     |
-| `Quantity`               | Signed quantity (positive = buy, negative = sell)  |
-| `Trade Price`            | Price per share / unit                             |
-| `IB Commission`          | Brokerage fee (always negative in Flex)            |
-| `IB Commission Currency` | Currency of the commission                         |
-| `Taxes`                  | Trade-level tax (stamp duty, withholding on trade) |
-| `FX Rate To Base`        | FX rate to your account's base currency            |
-| `Buy/Sell`               | `BUY` or `SELL`                                    |
-| `Level of Detail`        | Enables filtering EXECUTION vs ORDER rows          |
+| Field                    | Purpose                                                                                         |
+| ------------------------ | ----------------------------------------------------------------------------------------------- |
+| `Asset Category`         | Maps to equity / ETF / bond / fund / crypto / derivative; unknown values are reported as errors |
+| `Symbol`                 | Ticker (used as fallback instrument identifier)                                                 |
+| `Description`            | Instrument name                                                                                 |
+| `ISIN`                   | Primary instrument resolver                                                                     |
+| `Con ID`                 | IB contract ID (secondary resolver)                                                             |
+| `Trade ID`               | Stable external ID — used for dedup                                                             |
+| `Trade Date`             | Execution date                                                                                  |
+| `Currency`               | Trade currency                                                                                  |
+| `Quantity`               | Signed quantity (positive = buy, negative = sell)                                               |
+| `Trade Price`            | Price per share / unit                                                                          |
+| `Multiplier`             | Contract multiplier; required for options                                                       |
+| `IB Commission`          | Brokerage fee (always negative in Flex)                                                         |
+| `IB Commission Currency` | Currency of the commission                                                                      |
+| `Taxes`                  | Trade-level tax (stamp duty, withholding on trade)                                              |
+| `FX Rate To Base`        | FX rate to your account's base currency                                                         |
+| `Buy/Sell`               | `BUY` or `SELL`                                                                                 |
+| `Level of Detail`        | Enables filtering EXECUTION vs ORDER rows                                                       |
 
 > The tracker skips `ORDER`-level summary rows automatically when both `EXECUTION` and `ORDER` rows are present, so enabling both levels of detail is fine.
+
+> **Not imported:** currency conversions (`CASH`) and futures / CFD trades (`FUT`, `CFD`) are skipped, so the per-currency cash in the reconciliation panel can differ from the broker's after a conversion. Options and warrants are booked at price × multiplier (quantity = number of contracts). An option row without a usable `Multiplier` is reported as an error and not imported.
 
 ---
 

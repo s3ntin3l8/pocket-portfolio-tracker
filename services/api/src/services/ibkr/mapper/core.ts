@@ -8,7 +8,14 @@ import {
 } from "@portfolio/schema";
 import { shortHash } from "../../parsers/hash.js";
 import { CASH_TX_TYPES, parseIbkrDate, selectCashRows } from "../flex-parse.js";
-import { assetClass, CA_SPLIT_TYPES, absStr, strNum } from "./helpers.js";
+import {
+  assetClass,
+  contractPrice,
+  CA_SPLIT_TYPES,
+  SKIPPED_TRADE_CATEGORIES,
+  absStr,
+  strNum,
+} from "./helpers.js";
 import type { FlexStatement, MapFlexResult } from "./types.js";
 
 export function mapFlexToDrafts(
@@ -34,6 +41,17 @@ export function mapFlexToDrafts(
   for (const trade of statement.trades) {
     // Skip ORDER-level summaries when EXECUTION rows are also present.
     if (trade.levelOfDetail && trade.levelOfDetail.toUpperCase() === "ORDER") {
+      continue;
+    }
+
+    const category = (trade.assetCategory ?? "").toUpperCase();
+    if (SKIPPED_TRADE_CATEGORIES.has(category)) continue;
+    const tradeAssetClass = assetClass(trade.assetCategory);
+    if (!tradeAssetClass) {
+      errors.push({
+        message: `Unsupported asset category ${trade.assetCategory} for ${trade.symbol}`,
+        raw: trade,
+      });
       continue;
     }
 
@@ -68,16 +86,28 @@ export function mapFlexToDrafts(
       ? `ibkr:trade:${trade.tradeID}`
       : `ibkr:trade:${shortHash([trade.symbol, action, executedAt, qty, price, currency].join("|"))}`;
 
+    // Applied after the externalId so the hash of a row without tradeID is unchanged.
+    const unitPrice = contractPrice(category, price, trade.multiplier);
+    if (unitPrice === null) {
+      errors.push({
+        message:
+          `No usable contract multiplier for ${trade.symbol}; enable the 'Multiplier' ` +
+          "field in the Flex query's Trades section",
+        raw: trade,
+      });
+      continue;
+    }
+
     push(
       {
-        assetClass: assetClass(trade.assetCategory),
+        assetClass: tradeAssetClass,
         action,
         ticker: trade.symbol || undefined,
         isin: trade.isin || undefined,
         name: trade.description || trade.symbol || undefined,
         quantity: qty,
         unit: trade.assetCategory?.toUpperCase() === "CRYPTO" ? "units" : "shares",
-        price,
+        price: unitPrice,
         fees,
         currency,
         fxRate: trade.fxRateToBase ? strNum(trade.fxRateToBase) : undefined,
@@ -161,7 +191,7 @@ export function mapFlexToDrafts(
 
     push(
       {
-        assetClass: assetClass(tx.assetCategory),
+        assetClass: assetClass(tx.assetCategory) ?? "equity",
         action: "dividend" as ParsedAction,
         ticker: tx.symbol || undefined,
         isin: tx.isin || undefined,
@@ -305,7 +335,7 @@ export function mapFlexToDrafts(
 
     push(
       {
-        assetClass: assetClass(xfer.assetCategory),
+        assetClass: assetClass(xfer.assetCategory) ?? "equity",
         action,
         ticker: xfer.symbol || undefined,
         isin: xfer.isin || undefined,
@@ -347,7 +377,7 @@ export function mapFlexToDrafts(
 
     push(
       {
-        assetClass: assetClass(ca.assetCategory),
+        assetClass: assetClass(ca.assetCategory) ?? "equity",
         action: "bonus" as ParsedAction, // closest available; the review screen shows description
         ticker: ca.symbol || undefined,
         isin: ca.isin || undefined,

@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import crypto from "node:crypto";
 import {
   ibkrConnections,
+  instruments,
   portfolios,
   screenshotImports,
   transactions,
@@ -87,6 +88,30 @@ describe("syncIbkrConnection", () => {
     expect(result.drafts).toBe(8);
     expect(result.errors).toBe(0);
     expect(result.importId).toBeDefined();
+  });
+
+  it("stages only the stock trade of a statement that also has a currency conversion", async () => {
+    const { conn, portfolio } = await makeConnection("t-fx");
+    const trade = (symbol: string, category: string, id: string) =>
+      `<Trade assetCategory="${category}" symbol="${symbol}" tradeID="${id}" ` +
+      `tradeDate="2024-02-15" currency="USD" quantity="-5000" tradePrice="1.08" ` +
+      `ibCommission="0" buySell="SELL" />`;
+    const xml =
+      `<FlexQueryResponse><FlexStatements><FlexStatement accountId="U1"><Trades>` +
+      trade("FXSTOCK", "STK", "FX-1") +
+      trade("EUR.USD", "CASH", "FX-2") +
+      `</Trades></FlexStatement></FlexStatements></FlexQueryResponse>`;
+
+    const result = await syncIbkrConnection(getDb(), enc, mockFlex(xml), conn);
+    expect(result).toMatchObject({ drafts: 1, errors: 0 });
+
+    const rows = await getDb()
+      .select()
+      .from(transactions)
+      .where(eq(transactions.portfolioId, portfolio.id));
+    expect(rows).toHaveLength(1);
+    const pair = await getDb().select().from(instruments).where(eq(instruments.symbol, "EUR.USD"));
+    expect(pair).toHaveLength(0);
   });
 
   it("does not re-materialize events already in the table", async () => {
