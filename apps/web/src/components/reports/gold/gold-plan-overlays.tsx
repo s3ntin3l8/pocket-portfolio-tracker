@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NumberField } from "@/components/ui/number-field";
 import { Spinner } from "@/components/ui/spinner";
 import { showSaveToast } from "@/components/ui/save-toast";
 import {
@@ -429,13 +430,12 @@ export function GoldPayoffOverlay({ plans }: { plans: GoldPlan[] }) {
               <Label htmlFor={`payoff-fees-${plan.loanId}`}>
                 {t("payoffFees")} ({plan.currency})
               </Label>
-              <Input
+              <NumberField
                 id={`payoff-fees-${plan.loanId}`}
-                type="text"
-                inputMode="decimal"
                 placeholder="0"
                 value={fees}
-                onChange={(e) => setFees(e.target.value.replace(",", "."))}
+                // A fee is never negative (the API refuses a sign).
+                onValueChange={(v) => setFees(v.replace(/^-/, ""))}
               />
               <p className="text-body-sm text-muted-foreground">{t("payoffFeesHint")}</p>
             </div>

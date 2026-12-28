@@ -5,7 +5,7 @@ import {
   formatGrouped,
   localeSeparators,
   sanitizeNumericInput,
-} from "../src/components/add-transaction-form/number-format";
+} from "../src/lib/number-format";
 
 describe("sanitizeNumericInput", () => {
   it("strips grouping commas back to a raw digit string", () => {

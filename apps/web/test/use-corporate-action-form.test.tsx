@@ -209,22 +209,33 @@ describe("useCorporateActionForm", () => {
       expect(client.createCorporateAction).not.toHaveBeenCalled();
     });
 
-    it("creates the action, defaulting the ratio to 1, and calls onSuccess", async () => {
+    it("creates the action with the parsed ratio and calls onSuccess", async () => {
       const onSuccess = vi.fn();
       const { result, client } = setup({ isAdmin: true, onSuccess });
       act(() => {
         result.current.selectResult(A);
         result.current.setExDate("2026-03-04");
+        result.current.setRatio("2.");
       });
       await act(() => result.current.submit(evt));
       expect(client.createCorporateAction).toHaveBeenCalledWith({
         instrumentId: "i-a",
         type: "split",
-        ratio: "1",
+        ratio: "2",
         exDate: new Date("2026-03-04"),
       });
       expect(onSuccess).toHaveBeenCalled();
       expect(result.current.busy).toBe(false);
+    });
+
+    it("sends nothing without a positive ratio, until the field or the type changes", async () => {
+      const { result, client } = setup({ isAdmin: true });
+      act(() => result.current.selectResult(A));
+      await act(() => result.current.submit(evt));
+      expect(result.current.ratioInvalid).toBe(true);
+      expect(client.createCorporateAction).not.toHaveBeenCalled();
+      act(() => result.current.setType("bonus"));
+      expect(result.current.ratioInvalid).toBe(false);
     });
 
     it("surfaces a generic error when the call fails", async () => {
@@ -236,7 +247,10 @@ describe("useCorporateActionForm", () => {
           }),
         }),
       });
-      act(() => result.current.selectResult(A));
+      act(() => {
+        result.current.selectResult(A);
+        result.current.setRatio("2");
+      });
       await act(() => result.current.submit(evt));
       expect(result.current.error).toBe(m.error);
     });
@@ -256,16 +270,16 @@ describe("useCorporateActionForm", () => {
       expect(client.createMerger).not.toHaveBeenCalled();
     });
 
-    it("creates a merger with normalized quantities; market value only when taxable", async () => {
+    it("creates a merger with the values as they are; market value only when taxable", async () => {
       const onSuccess = vi.fn();
       const { result, client } = setup({ portfolioId: "p1", onSuccess });
       act(() => {
         result.current.setFrom(A);
         result.current.setTo(B);
-        result.current.setOutQty("1,5");
+        result.current.setOutQty("1.5");
         result.current.setInQty("2");
         result.current.setExecutedAt("2026-05-06");
-        result.current.setMarketValue("9,5");
+        result.current.setMarketValue("9.5");
       });
       await act(() => result.current.submit(evt));
       expect(client.createMerger).toHaveBeenLastCalledWith("p1", {

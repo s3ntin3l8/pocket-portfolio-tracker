@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { ApiClient, Instrument, InstrumentSearchResult } from "@portfolio/api-client";
-import { normalizeDecimal } from "@/components/record-corporate-action/normalize-decimal";
+import { parseRatio } from "@/components/record-corporate-action/parse-ratio";
 
 /** The slice of the API client this form needs (injectable for tests). */
 export type RecordCorpActionClient = Pick<
@@ -37,7 +37,7 @@ export function useCorporateActionForm({
   isAdmin = false,
 }: UseCorporateActionFormOptions) {
   const t = useTranslations("CorpAction");
-  const [type, setType] = useState<CaType>(isAdmin ? "split" : "merger");
+  const [type, setTypeState] = useState<CaType>(isAdmin ? "split" : "merger");
 
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Instrument[]>([]);
@@ -60,7 +60,8 @@ export function useCorporateActionForm({
       if (mounted.current) set(value);
     };
   const [selected, setSelected] = useState<Instrument | null>(null);
-  const [ratio, setRatio] = useState("");
+  const [ratio, setRatioState] = useState("");
+  const [ratioInvalid, setRatioInvalid] = useState(false);
   const [exDate, setExDate] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -77,6 +78,16 @@ export function useCorporateActionForm({
   const [marketValue, setMarketValue] = useState("");
 
   const isMerger = type === "merger";
+
+  // The ratio message is about what was submitted: editing the field or changing type drops it.
+  function setType(next: CaType) {
+    setTypeState(next);
+    setRatioInvalid(false);
+  }
+  function setRatio(next: string) {
+    setRatioState(next);
+    setRatioInvalid(false);
+  }
 
   function runSearch(q: string) {
     setQuery(q);
@@ -162,6 +173,13 @@ export function useCorporateActionForm({
       }
     }
 
+    const parsedRatio = parseRatio(ratio);
+    if (!isMerger && parsedRatio === null) {
+      setRatioInvalid(true);
+      setError(null);
+      return;
+    }
+
     setBusy(true);
     setError(null);
     setInfo(null);
@@ -170,17 +188,17 @@ export function useCorporateActionForm({
         await client.createMerger(portfolioId, {
           fromInstrumentId: from!.id,
           toInstrumentId: to!.id,
-          outQty: normalizeDecimal(outQty),
-          inQty: normalizeDecimal(inQty),
+          outQty,
+          inQty,
           executedAt: new Date(executedAt),
           taxable,
-          marketValue: taxable ? normalizeDecimal(marketValue) : undefined,
+          marketValue: taxable ? marketValue : undefined,
         });
-      } else {
+      } else if (parsedRatio !== null) {
         await client.createCorporateAction({
           instrumentId: selected!.id,
           type,
-          ratio: ratio || "1",
+          ratio: parsedRatio,
           exDate: new Date(exDate),
         });
       }
@@ -209,6 +227,7 @@ export function useCorporateActionForm({
     setSelected,
     ratio,
     setRatio,
+    ratioInvalid,
     exDate,
     setExDate,
     runSearch,

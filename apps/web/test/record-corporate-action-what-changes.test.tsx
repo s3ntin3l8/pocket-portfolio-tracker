@@ -128,7 +128,7 @@ describe("instrument event: What changes", () => {
     renderForm(client());
     fireEvent.click(screen.getByRole("button", { name: m.pill.bonus }));
     await pickBbri();
-    fireEvent.change(screen.getByLabelText(m.ratio), { target: { value: "0,1" } });
+    fireEvent.change(screen.getByLabelText(m.ratio), { target: { value: "0.1" } });
     await waitFor(() => expect(panel()).toHaveTextContent("StockbitSample Investor6,400 → 7,040"));
     expect(panel()).toHaveTextContent("BibitSample Investor10 → 11");
   });
@@ -174,7 +174,7 @@ describe("instrument event: What changes", () => {
     fireEvent.click(await screen.findByRole("button", { name: /NCGX/ }));
     fireEvent.change(screen.getByLabelText(m.mergerOutQty), { target: { value: "4700" } });
     fireEvent.change(screen.getByLabelText(m.mergerInQty), { target: { value: "940" } });
-    expect(panel()).toHaveTextContent("StockbitSample Investor4700 BBRI → 940 NCGX");
+    expect(panel()).toHaveTextContent("StockbitSample Investor4,700 BBRI → 940 NCGX");
     expect(panel()).toHaveTextContent("Cost basis carries over to NCGX; no sale is booked.");
     fireEvent.click(screen.getByLabelText(m.mergerTaxable));
     expect(panel()).toHaveTextContent(
