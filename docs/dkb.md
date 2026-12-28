@@ -57,6 +57,17 @@ one of three shapes:
 | (anything else, non-zero amount) | `deposit` (positive) / `withdrawal` (negative) | Pure cash movement; the counterparty name is used as the transaction label.                                                                                                   |
 | (zero amount)                    | skipped                                        | e.g. periodic "Abrechnung" summary rows that carry no cash movement.                                                                                                          |
 
+**How rows are identified:** securities trades and dividends use DKB's booking reference from
+the `Verwendungszweck`. A cash row is identified by its content (booking date, Umsatztyp,
+amount, payer, payee and `Verwendungszweck`), never by a number in its text, which is usually a
+contract or customer number that repeats with every payment. Identical rows are counted per
+file, in file order, so both are kept and re-importing the same rows adds nothing.
+
+**One-time effect:** a cash row with a 15+ digit number in its text that was imported before
+this rule is stored under that number. Importing a file that contains it offers it once more
+under its new id: at most one row per distinct number per portfolio. Delete the extra
+transaction.
+
 **Sparplan label matching:** DKB renamed the savings-plan label from `Fondssparplan` to
 `Wertpapier-Sparplan` around mid-2025. The parser matches **both** labels, so older and
 newer statements are classified the same way.
