@@ -23,6 +23,8 @@ describe("reports overview helpers", () => {
         partial: false,
       },
       netWorthYearEnd: null,
+      netWorthYearStart: null,
+      gain: null,
     });
     expect(cellNumber(r, "netContributed")).toBe(1000);
     expect(cellNumber(r, "income")).toBe(40);

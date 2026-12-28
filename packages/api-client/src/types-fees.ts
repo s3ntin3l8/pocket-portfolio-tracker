@@ -93,6 +93,11 @@ export interface YearLedgerRow {
   };
   /** The last `/history?range=all` point of the year, with its date; null without snapshots. */
   netWorthYearEnd: { value: string; date: string } | null;
+  /** The last snapshot before 1 Jan of the year (`value` + `date`); null when none precedes it. */
+  netWorthYearStart: { value: string; date: string } | null;
+  /** `end − start − the year's net external flows`, each flow at its own date (docs/years.md);
+   *  null when unmeasured, never 0. */
+  gain: string | null;
   /** `/insights`' `yearlyReturns` portfolio TWR and XIRR (fractions); null when not measured. */
   twr: string | null;
   xirr: string | null;

@@ -217,11 +217,24 @@ function asYears(body: unknown, url: string): YearsBody {
       throw new Error(`${what}.income: expected a string or null "expectedRestOfYear"`);
     }
     needStrings((r as { fees?: unknown }).fees, ["total"], `${what}.fees`);
+    // A string or null: a dropped field must not read as "unmeasured".
+    const { gain } = r as { gain?: unknown };
+    if (gain !== null && typeof gain !== "string") {
+      throw new Error(`${what}: expected a string or null "gain"`);
+    }
     if (typeof (r as { year?: unknown }).year !== "number") {
       throw new Error(`${what}: expected a number "year"`);
     }
   }
-  return { currency, years: b.years as YearsBody["years"] };
+  const { fxMissingCurrencies } = b as { fxMissingCurrencies?: unknown };
+  if (!Array.isArray(fxMissingCurrencies)) {
+    throw new Error(`${url}: expected a "fxMissingCurrencies" array`);
+  }
+  return {
+    currency,
+    years: b.years as YearsBody["years"],
+    fxMissingCurrencies: fxMissingCurrencies as string[],
+  };
 }
 
 /** The parity endpoints for one scope: `base` is `/networth` or `/portfolios/:id`. */
@@ -306,10 +319,11 @@ export async function collectBodies(
   // rate-limit budget, so an unbounded burst on a big account would 429 itself.
   const networthParity = await collectParity(get, "/networth");
   const portfolios = await mapPool(
-    portfolioList as { id: string }[],
+    portfolioList as { id: string; cashCounted?: boolean }[],
     PORTFOLIO_VALUATION_CONCURRENCY,
     async (p) => ({
       id: p.id,
+      cashCounted: p.cashCounted,
       summary: asValuation(await get(`/portfolios/${p.id}/summary`), "summary"),
       parity: await collectParity(get, `/portfolios/${p.id}`),
       years: asYears(await get(`/portfolios/${p.id}/years`), `/portfolios/${p.id}/years`),

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
 import { eq } from "drizzle-orm";
 import { yearLedgerResponseSchema } from "@portfolio/schema";
-import { instruments, transactions, users } from "@portfolio/db";
+import { fxRates, instruments, portfolioSnapshots, transactions, users } from "@portfolio/db";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
 
@@ -260,5 +260,179 @@ describe("GET /networth/years and /portfolios/:id/years", () => {
     });
     const pf = await years(t, `/portfolios/${portfolioId}/years`);
     expect(pf.years[0]!.tax.unavailable).toBe("holder_level");
+  });
+});
+
+describe("year start and gain on the year", () => {
+  beforeAll(async () => {
+    const kp = await generateKeyPair("ES256");
+    privateKey = kp.privateKey;
+    app = await buildApp({ authKey: kp.publicKey });
+    // HUF→EUR, used by no other case here.
+    await app.db.insert(fxRates).values(
+      [
+        ["2023-01-02", "0.004"],
+        ["2023-12-29", "0.004"],
+        ["2024-03-01", "0.003"],
+        ["2024-12-31", "0.002"],
+        // Today's rate: what the today-converted figures need.
+        [new Date().toISOString().slice(0, 10), "0.002"],
+      ].map(([date, rate]) => ({ base: "HUF", quote: "EUR", date: date!, rate: rate! })),
+    );
+  });
+
+  afterAll(async () => {
+    await app.close();
+    closeDb();
+  });
+
+  async function portfolio(t: string, cashCounted: boolean, baseCurrency = "EUR") {
+    const p = await app.inject({
+      method: "POST",
+      url: "/portfolios",
+      headers: auth(t),
+      payload: { name: `Depot ${cashCounted}`, baseCurrency, cashCounted },
+    });
+    expect(p.statusCode).toBe(201);
+    return p.json().id as string;
+  }
+
+  async function book(t: string, portfolioId: string, payload: Record<string, unknown>) {
+    const res = await app.inject({
+      method: "POST",
+      url: `/portfolios/${portfolioId}/transactions`,
+      headers: auth(t),
+      payload: { quantity: "0", currency: "EUR", ...payload },
+    });
+    expect(res.statusCode, res.body).toBe(201);
+  }
+
+  async function snapshots(portfolioId: string, currency: string, rows: [string, string][]) {
+    await app.db.insert(portfolioSnapshots).values(
+      rows.map(([date, value]) => ({
+        portfolioId,
+        date,
+        currency,
+        netWorth: value,
+        marketValue: value,
+        totalCost: value,
+      })),
+    );
+  }
+
+  const row = (body: Awaited<ReturnType<typeof years>>, year: number) =>
+    body.years.find((y) => y.year === year)!;
+
+  it("mixed boundaries, a deposit and a sale, on both routes", async () => {
+    const t = await token("years-gain-mixed");
+    // Cash inside: 1,000 deposited in 2023, 500 (in HUF, at its own date) in 2024.
+    const inside = await portfolio(t, true);
+    await book(t, inside, { type: "deposit", price: "1000", executedAt: "2023-01-02T10:00:00Z" });
+    await book(t, inside, {
+      type: "deposit",
+      price: "100000",
+      currency: "HUF",
+      executedAt: "2024-03-01T10:00:00Z",
+    });
+    await snapshots(inside, "EUR", [
+      ["2023-12-29", "1000"],
+      ["2024-12-31", "1350"],
+      ["2025-06-30", "1400"],
+    ]);
+    // Cash outside: 10 shares bought at 100, 5 sold at 150 in 2024.
+    const outside = await portfolio(t, false);
+    const [inst] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "YEARS-GAIN",
+        market: "XETRA",
+        assetClass: "equity",
+        currency: "EUR",
+        name: "G",
+      })
+      .returning();
+    const trade = { instrumentId: inst!.id, price: "100", quantity: "10" };
+    await book(t, outside, { ...trade, type: "buy", executedAt: "2023-01-02T10:00:00Z" });
+    await book(t, outside, {
+      ...trade,
+      type: "sell",
+      price: "150",
+      quantity: "5",
+      executedAt: "2024-03-01T10:00:00Z",
+    });
+    await snapshots(outside, "EUR", [
+      ["2023-12-29", "1100"],
+      ["2024-12-31", "800"],
+    ]);
+
+    // Inside: 1,350 − 1,000 − 100,000 × 0.003 = 50. Outside: 800 − 1,100 + 750 = 450.
+    const all = await years(t);
+    expect(row(all, 2023)).toMatchObject({ netWorthYearStart: null, gain: null });
+    expect(row(all, 2024).netWorthYearStart).toEqual(row(all, 2023).netWorthYearEnd);
+    expect(row(all, 2024).netWorthYearStart).toEqual({ value: "2100", date: "2023-12-29" });
+    expect(row(all, 2024).gain).toBe("500");
+    expect(row(await years(t, `/portfolios/${inside}/years`), 2024).gain).toBe("50");
+    expect(row(await years(t, `/portfolios/${outside}/years`), 2024).gain).toBe("450");
+    // A quiet year's gain is its value change (the other depot carries its last value).
+    expect(row(all, 2025)).toMatchObject({
+      netWorthYearStart: { value: "2150", date: "2024-12-31" },
+      netWorthYearEnd: { value: "2200", date: "2025-06-30" },
+      gain: "50",
+    });
+  });
+
+  it("a held position through an FX move: the gain is the move on the value side", async () => {
+    const t = await token("years-gain-fx");
+    const id = await portfolio(t, false, "HUF");
+    const [inst] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "YEARS-HUF",
+        market: "BSE",
+        assetClass: "equity",
+        currency: "HUF",
+        name: "H",
+      })
+      .returning();
+    await book(t, id, {
+      type: "buy",
+      instrumentId: inst!.id,
+      quantity: "10",
+      price: "10000",
+      currency: "HUF",
+      executedAt: "2023-01-02T10:00:00Z",
+    });
+    await snapshots(id, "HUF", [
+      ["2023-12-29", "100000"],
+      ["2024-12-31", "100000"],
+    ]);
+    // 100,000 × (0.002 − 0.004).
+    expect(row(await years(t), 2024).gain).toBe("-200");
+    // In the portfolio's own currency nothing moved.
+    expect(row(await years(t, `/portfolios/${id}/years`), 2024).gain).toBe("0");
+  });
+
+  it("a currency without a rate: 200, disclosed, and no gain", async () => {
+    const t = await token("years-gain-nofx");
+    const id = await portfolio(t, true);
+    await book(t, id, { type: "deposit", price: "100", executedAt: "2023-01-02T10:00:00Z" });
+    await book(t, id, {
+      type: "deposit",
+      price: "100",
+      currency: "NOK",
+      executedAt: "2024-03-01T10:00:00Z",
+    });
+    await snapshots(id, "EUR", [
+      ["2023-12-29", "100"],
+      ["2024-12-31", "100"],
+    ]);
+    for (const url of ["/networth/years", `/portfolios/${id}/years`]) {
+      const res = await app.inject({ method: "GET", url, headers: auth(t) });
+      expect(res.statusCode).toBe(200);
+      expect(res.headers["x-fx-missing-currencies"]).toContain("NOK");
+      const body = yearLedgerResponseSchema.parse(res.json());
+      expect(body.fxMissingCurrencies).toContain("NOK");
+      expect(row(body, 2024).gain).toBeNull();
+    }
   });
 });

@@ -21,7 +21,7 @@ import { twrVPair } from "./twr-v-pair.js";
 import { income } from "./income.js";
 import { ytd } from "./ytd.js";
 import { fees } from "./fees.js";
-import { years } from "./years.js";
+import { years, yearsFx } from "./years.js";
 import { insightsSeries } from "./insights-series.js";
 import { financedPurchase } from "./financed-purchase.js";
 
@@ -53,6 +53,7 @@ export const allLedgers: Ledger[] = [
   ytd,
   fees,
   years,
+  yearsFx,
   insightsSeries,
   financedPurchase,
 ];

@@ -903,12 +903,80 @@ describe("integrity rules", () => {
     });
   });
 
+  describe("YEARS_GAIN", () => {
+    // 2025 ends at 1,000; 2026 (ytd, to 06-30) ends at 1,260 with 100 paid in: gain 160.
+    const withGain = () => {
+      const b = bodies();
+      const [first, second] = b.years!.years;
+      first!.netWorthYearEnd = { value: "1000", date: "2025-12-31" };
+      first!.netWorthYearStart = null;
+      first!.gain = null;
+      second!.ytd = true;
+      second!.netWorthYearStart = { value: "1000", date: "2025-12-31" };
+      second!.gain = "160";
+      b.portfolios[0]!.cashCounted = true;
+      b.networthParity.contributions.dailySeries = [
+        { date: "2026-02-01", contributed: "100" },
+        // After the latest snapshot: not in the end value, so not netted.
+        { date: "2026-07-01", contributed: "999" },
+      ];
+      return b;
+    };
+    const gainRules = (b: IntegrityBodies) =>
+      runIntegrity(b)
+        .findings.filter((f) => f.rule === "YEARS_GAIN")
+        .map((f) => f.scope);
+
+    it("accepts a gain that nets the flows, and checks a portfolio's own ledger", () => {
+      const b = withGain();
+      expect(gainRules(b)).toEqual([]);
+      b.portfolios[0]!.years = structuredClone(b.years!);
+      b.portfolios[0]!.parity.contributions.dailySeries = [];
+      expect(gainRules(b)).toEqual([`portfolio:${b.portfolios[0]!.id}:2026`]);
+    });
+
+    it("flags a wrong start, a wrong gain, and a gain without both ends", () => {
+      for (const breakIt of [
+        (r: NonNullable<IntegrityBodies["years"]>["years"]) =>
+          (r[1]!.netWorthYearStart = { value: "999", date: "2025-12-31" }),
+        (r: NonNullable<IntegrityBodies["years"]>["years"]) => (r[1]!.gain = "260"),
+        (r: NonNullable<IntegrityBodies["years"]>["years"]) => (r[1]!.gain = null),
+        (r: NonNullable<IntegrityBodies["years"]>["years"]) => (r[0]!.gain = "0"),
+      ]) {
+        const b = withGain();
+        breakIt(b.years!.years);
+        expect(gainRules(b).length).toBeGreaterThan(0);
+      }
+    });
+
+    it("abstains on the amount where the flows cannot be rebuilt", () => {
+      for (const [breakIt, reason] of [
+        [(b: IntegrityBodies) => (b.portfolios[0]!.cashCounted = false), "not_available"],
+        [
+          (b: IntegrityBodies) => (b.portfolios[0]!.summary.cashDisplay = { USD: "1" }),
+          "foreign_currency",
+        ],
+        [(b: IntegrityBodies) => (b.years!.fxMissingCurrencies = ["CAD"]), "no_fx_rate"],
+      ] as const) {
+        const b = withGain();
+        b.years!.years[1]!.gain = "1";
+        breakIt(b);
+        expect(gainRules(b)).toEqual([]);
+        expect(runIntegrity(b).abstentions).toContainEqual({
+          rule: "YEARS_GAIN",
+          scope: "networth:2026",
+          reason,
+        });
+      }
+    });
+  });
+
   it("the year rules abstain without the years body", () => {
     const b = bodies();
     delete b.years;
     const { findings, abstentions } = runIntegrity(b);
     expect(findings).toEqual([]);
-    for (const rule of ["YEARS_TOTALS", "YEARS_NET_WORTH", "YEARS_TAX"]) {
+    for (const rule of ["YEARS_TOTALS", "YEARS_NET_WORTH", "YEARS_GAIN", "YEARS_TAX"]) {
       expect(abstentions).toContainEqual({ rule, scope: "networth", reason: "not_available" });
     }
   });

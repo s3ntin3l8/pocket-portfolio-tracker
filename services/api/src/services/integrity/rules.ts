@@ -32,6 +32,7 @@ export const RULE_IDS = [
   "YEARS_TOTALS",
   "YEARS_EXPECTED_INCOME",
   "YEARS_NET_WORTH",
+  "YEARS_GAIN",
   "YEARS_TAX",
 ] as const;
 
@@ -141,7 +142,12 @@ export interface AnomalyBody {
 /** The other endpoints that restate a figure the valuation also carries. */
 export interface ParityBodies {
   /** `/…/contributions`: `netContributed` is `gain.netContributed`. */
-  contributions: { displayCurrency: string; netContributed: string };
+  contributions: {
+    displayCurrency: string;
+    netContributed: string;
+    /** Optional for hand-built bodies; `YEARS_GAIN` abstains on the gain without it. */
+    dailySeries?: { date: string; contributed: string }[];
+  };
   /** `/…/trades`: `totalRealized` is the valuation's `totalRealizedPnL`. */
   trades: { displayCurrency: string; totalRealized: string };
   /** `/…/income`: `lifetimeTotal` is the valuation's `totalIncome` (one definition, #1167). */
@@ -246,7 +252,10 @@ export interface YearsBody {
     fees: { total: string };
     tax: { estimated: string | null; allowanceUsed?: string | null };
     netWorthYearEnd: { value: string; date: string } | null;
+    netWorthYearStart?: { value: string; date: string } | null;
+    gain?: string | null;
   }[];
+  fxMissingCurrencies?: string[];
 }
 
 export interface IntegrityBodies {
@@ -268,6 +277,8 @@ export interface IntegrityBodies {
   networthHistory: HistoryPoint[];
   portfolios: {
     id: string;
+    /** The portfolio's boundary (`/portfolios`). Optional so a hand-built body need not say. */
+    cashCounted?: boolean;
     summary: ValuationBody;
     parity: ParityBodies;
     /**
@@ -1272,6 +1283,108 @@ export function checkYearsNetWorth(b: IntegrityBodies, skip?: Skip): Finding[] {
   });
 }
 
+/**
+ * `netWorthYearStart` is the previous year's `netWorthYearEnd` (where that year has one), and
+ * `gain` is `end − start − flows`, null without both ends.
+ *
+ * The flows are rebuilt from `/…/contributions`' `dailySeries`, which is the same figure only
+ * where every portfolio in scope counts cash (deposits, withdrawals and transfers are then all
+ * that cross the boundary) and nothing needs FX (contributions convert at today's rate, the
+ * ledger at each flow's date). Elsewhere the amount is not compared.
+ */
+export function checkYearsGain(b: IntegrityBodies, skip?: Skip): Finding[] {
+  const check = (
+    scope: string,
+    ledger: YearsBody,
+    contributions: ParityBodies["contributions"],
+    pfs: IntegrityBodies["portfolios"],
+  ): Finding[] => {
+    const finding = (year: number, expected: string, actual: string, message: string): Finding => ({
+      rule: "YEARS_GAIN",
+      scope: `${scope}:${year}`,
+      expected,
+      actual,
+      diff: "n/a",
+      tolerance: "0",
+      message,
+    });
+    const foreign = pfs.some((p) =>
+      [
+        p.summary.displayCurrency,
+        ...Object.keys(p.summary.cashDisplay),
+        ...p.summary.holdings.flatMap((h) => [h.currency, h.costCurrency]),
+      ].some((c) => c != null && !sameCurrency(c, ledger.currency)),
+    );
+    const unrated = (ledger.fxMissingCurrencies?.length ?? 0) > 0;
+    let unmeasurable: AbstainReason | null = null;
+    if (unrated) unmeasurable = "no_fx_rate";
+    else if (!sameCurrency(ledger.currency, contributions.displayCurrency))
+      unmeasurable = "currency_mismatch";
+    else if (foreign) unmeasurable = "foreign_currency";
+    else if (!contributions.dailySeries || pfs.some((p) => p.cashCounted !== true))
+      unmeasurable = "not_available";
+
+    return ledger.years.flatMap((row, i) => {
+      if (row.gain === undefined) return [];
+      const out: Finding[] = [];
+      const start = row.netWorthYearStart ?? null;
+      const end = row.netWorthYearEnd;
+      const prevEnd = ledger.years[i - 1]?.netWorthYearEnd;
+      if (prevEnd && (start?.date !== prevEnd.date || start.value !== prevEnd.value)) {
+        out.push(
+          finding(
+            row.year,
+            `${prevEnd.value} on ${prevEnd.date}`,
+            start ? `${start.value} on ${start.date}` : "none",
+            "years netWorthYearStart differs from the previous year's netWorthYearEnd",
+          ),
+        );
+      }
+      if (!start || !end) {
+        if (row.gain !== null) {
+          out.push(finding(row.year, "none", row.gain, "years gain without both ends of the year"));
+        }
+        return out;
+      }
+      if (unmeasurable) {
+        skip?.("YEARS_GAIN", `${scope}:${row.year}`, unmeasurable);
+        return out;
+      }
+      if (row.gain === null) {
+        out.push(finding(row.year, "a figure", "none", "years gain is missing"));
+        return out;
+      }
+      // Net contributed, so it comes off the change. A flow after the running year's latest
+      // snapshot is not in its end value.
+      const flows = sum(
+        contributions
+          .dailySeries!.filter(
+            (d) => d.date.startsWith(`${row.year}-`) && (!row.ytd || d.date <= end.date),
+          )
+          .map((d) => d.contributed),
+      );
+      return [
+        ...out,
+        ...compare(
+          "YEARS_GAIN",
+          `${scope}:${row.year}`,
+          "years gain differs from end − start − net external flows",
+          new Decimal(end.value).sub(start.value).sub(flows),
+          new Decimal(row.gain),
+          tolerance(new Decimal(end.value).abs().add(new Decimal(start.value).abs())),
+        ),
+      ];
+    });
+  };
+  if (!b.years) skip?.("YEARS_GAIN", "networth", "not_available");
+  return [
+    ...(b.years ? check("networth", b.years, b.networthParity.contributions, b.portfolios) : []),
+    ...b.portfolios.flatMap((p) =>
+      p.years ? check(`portfolio:${p.id}`, p.years, p.parity.contributions, [p]) : [],
+    ),
+  ];
+}
+
 /** For the tax years the collector fetched, the year's estimated tax is the sum of
  *  `/networth/tax`'s `allowanceUsage.estimatedTax` over its holders (DE), and its
  *  `allowanceUsed` the sum of their `allowanceUsage.usedYtd`. Abstains under ID, and where the
@@ -1341,6 +1454,7 @@ export const RULES: Record<RuleId, RuleFn> = {
   YEARS_TOTALS: checkYearsTotals,
   YEARS_EXPECTED_INCOME: checkYearsExpectedIncome,
   YEARS_NET_WORTH: checkYearsNetWorth,
+  YEARS_GAIN: checkYearsGain,
   YEARS_TAX: checkYearsTax,
 };
 

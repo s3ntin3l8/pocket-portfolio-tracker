@@ -40,9 +40,13 @@ describe.each(allLedgers.map((l) => [l.name, l] as const))(
       expect(checkIntegrity(bodies)).toEqual([]);
       // The years ledger must really compare its columns with their sources.
       if (ledger.name === "years") {
-        expect(runIntegrity(bodies).abstentions.filter((a) => a.rule.startsWith("YEARS_"))).toEqual(
-          [],
-        );
+        // Except the gain's amount: this depot is cash-outside, where the flows cannot be rebuilt
+        // from the endpoints (its gain is pinned by hand in golden-years.test.ts).
+        expect(
+          runIntegrity(bodies).abstentions.filter(
+            (a) => a.rule.startsWith("YEARS_") && a.rule !== "YEARS_GAIN",
+          ),
+        ).toEqual([]);
       }
       // The fees ledger must really compare its fees with the transaction summary.
       if (ledger.name === "fees") {

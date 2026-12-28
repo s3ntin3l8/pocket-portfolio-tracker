@@ -27,6 +27,8 @@ export const row = (year: number, o: Partial<YearLedgerRow> = {}): YearLedgerRow
   fees: fees(),
   tax: { estimated: "10.55", allowanceUsed: "50.00", unavailable: null, partial: false },
   netWorthYearEnd: { value: "1100", date: `${year}-12-31` },
+  netWorthYearStart: null,
+  gain: null,
   twr: "0.1",
   xirr: "0.11",
   ...o,
