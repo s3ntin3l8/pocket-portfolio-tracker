@@ -1,11 +1,34 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
+import fp from "fastify-plugin";
 import { buildApp } from "../../src/app.js";
+import type * as EnvModule from "../../src/plugins/env.js";
+
+// Hooks to stand in for a `.env` load, which is skipped under Vitest. `early` runs where
+// buildApp calls loadDotenvEarly; `late` runs after Fastify is constructed but before the
+// env plugin reads the environment. Both are no-ops unless a test sets them.
+const dotenv = vi.hoisted(() => ({
+  early: undefined as (() => void) | undefined,
+  late: undefined as (() => void) | undefined,
+}));
+vi.mock("../../src/plugins/env.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof EnvModule>();
+  return {
+    ...actual,
+    loadDotenvEarly: () => dotenv.early?.(),
+    envPlugin: fp(async (app) => {
+      dotenv.late?.();
+      await app.register(actual.envPlugin);
+    }),
+  };
+});
 
 describe("security plugin", () => {
   afterEach(() => {
     delete process.env.RATE_LIMIT_MAX;
     delete process.env.TRUSTED_PROXY_CIDRS;
     delete process.env.CORS_ORIGIN;
+    dotenv.early = undefined;
+    dotenv.late = undefined;
   });
 
   it("sets security headers from helmet", async () => {
@@ -69,6 +92,27 @@ describe("security plugin", () => {
     expect(first.statusCode).toBe(200);
     expect(second.statusCode).toBe(429);
     await app.close();
+  });
+
+  it("loads .env before trustProxy is built", async () => {
+    process.env.RATE_LIMIT_MAX = "1";
+    dotenv.early = () => {
+      process.env.TRUSTED_PROXY_CIDRS = "127.0.0.1";
+    };
+    const app = await buildApp();
+    const get = (ip: string) =>
+      app.inject({ method: "GET", url: "/health", headers: { "x-forwarded-for": ip } });
+
+    expect((await get("203.0.113.10")).statusCode).toBe(200);
+    expect((await get("203.0.113.11")).statusCode).toBe(200);
+    await app.close();
+  });
+
+  it("refuses to start when TRUSTED_PROXY_CIDRS differs from what trustProxy was built from", async () => {
+    dotenv.late = () => {
+      process.env.TRUSTED_PROXY_CIDRS = "127.0.0.1";
+    };
+    await expect(buildApp()).rejects.toThrow(/TRUSTED_PROXY_CIDRS changed after/);
   });
 
   it("gives each Bearer credential its own bucket from the same IP", async () => {
