@@ -11,6 +11,7 @@ import { FxRateMissingError } from "@portfolio/core";
 import { currentFxMissing, runInFxMissingScope } from "./lib/fx-missing.js";
 import { runInFxCachedOnlyScope } from "./lib/fx-cached-only.js";
 import { envPlugin, loadDotenvEarly } from "./plugins/env.js";
+import { configureServices } from "./services/configure.js";
 import { loggingPlugin } from "./plugins/logging.js";
 import { securityPlugin } from "./plugins/security.js";
 import { dbPlugin } from "./plugins/db.js";
@@ -296,6 +297,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
         "file of the API's working directory.",
     );
   }
+  configureServices(app.config);
   await app.register(loggingPlugin);
   await app.register(sensible);
   // Gzip-compress responses >1 KB (large responses like income stats). The web proxy
@@ -325,7 +327,7 @@ export async function buildApp(opts: BuildAppOptions = {}) {
       clearValuationCache(request.log);
       clearDerivationCache();
     }
-    if (process.env.TIMING_ENABLED === "true" && request.timingName) {
+    if (app.config.TIMING_ENABLED && request.timingName) {
       request.log.info(
         { durationMs: Math.round(reply.elapsedTime * 100) / 100, ...request.timingMeta },
         `[timing] ${request.timingName}`,

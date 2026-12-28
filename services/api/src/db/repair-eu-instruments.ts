@@ -3,6 +3,8 @@ import { instruments, lastPrices } from "@portfolio/db";
 import { isIsin, yahooSuffixForMarket } from "@portfolio/market-data";
 import type { MarketDataService } from "@portfolio/market-data";
 import type { DB } from "./client.js";
+import { loadConfig } from "../plugins/env.js";
+import { configureServices } from "../services/configure.js";
 import { ensureDb, closeDb } from "./client.js";
 import { getMarketData } from "../services/market-data.js";
 
@@ -139,6 +141,7 @@ export async function repairEuInstruments(
 // Allow running directly: `tsx src/db/repair-eu-instruments.ts`.
 const invokedDirectly = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
 if (invokedDirectly) {
+  configureServices(await loadConfig());
   const db = await ensureDb();
   const md = await getMarketData();
   await repairEuInstruments(db, md);

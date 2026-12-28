@@ -1,7 +1,8 @@
 import type { FastifyRequest } from "fastify";
 import pino from "pino";
+import type { AppConfig } from "../plugins/env.js";
 
-const ENABLED = process.env.TIMING_ENABLED === "true";
+let enabled = false;
 
 /**
  * Pino instance for timing logs emitted outside of request scope (service-level code in
@@ -20,7 +21,13 @@ const ENABLED = process.env.TIMING_ENABLED === "true";
  * We go with (a): terminal-only for service-level timing, pino-roll file for route-level
  * timing. Both are visible during `make dev` and can be captured via shell redirect.
  */
-const fallbackLogger = pino({ name: "timing", level: ENABLED ? "info" : "silent" });
+const fallbackLogger = pino({ name: "timing", level: "silent" });
+
+/** Switch timing output on or off (`TIMING_ENABLED`). */
+export function configureTiming(config: Pick<AppConfig, "TIMING_ENABLED">): void {
+  enabled = config.TIMING_ENABLED;
+  fallbackLogger.level = enabled ? "info" : "silent";
+}
 
 export function logTiming(
   request: { log: FastifyRequest["log"] } | undefined,
@@ -28,7 +35,7 @@ export function logTiming(
   durationMs: number,
   extra?: Record<string, unknown>,
 ): void {
-  if (!ENABLED) return;
+  if (!enabled) return;
   const logger = request?.log ?? fallbackLogger;
   logger.info({ durationMs: Math.round(durationMs * 100) / 100, ...extra }, `[timing] ${name}`);
 }

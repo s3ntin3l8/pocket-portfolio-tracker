@@ -65,7 +65,7 @@ export async function listProviders(app: FastifyInstance) {
     const hasUrl = Boolean(cred?.urlOverride);
     const desc = PROVIDER_REGISTRY.find((d) => d.id === p.id);
     const keySource: "db" | "env" | null =
-      hasKey || hasUrl ? "db" : desc?.keyEnvVar && process.env[desc.keyEnvVar] ? "env" : null;
+      hasKey || hasUrl ? "db" : desc?.keyEnvVar && app.config[desc.keyEnvVar] ? "env" : null;
     return {
       ...p,
       hasKey,

@@ -8,6 +8,8 @@ import {
   goldSources,
   getMarketData,
   invalidateMarketData,
+  configureMarketData,
+  marketDataConfig,
   flushUsage,
   getProviderUsage,
   type ProviderDescriptor,
@@ -20,6 +22,10 @@ import {
   navKey,
   upsertScrapedQuote,
 } from "../../src/services/scrapers/store.js";
+
+const unconfigured = marketDataConfig();
+const configure = (overrides: Partial<typeof unconfigured>) =>
+  configureMarketData({ ...unconfigured, ...overrides });
 
 // A deterministic registry so the merge can be tested without touching env/network.
 const REGISTRY: ProviderDescriptor[] = [
@@ -68,6 +74,22 @@ describe("resolveProviderConfig", () => {
     expect(resolveProviderConfig([], REGISTRY).find((r) => r.id === "beta")?.configured).toBe(
       false,
     );
+  });
+});
+
+describe("provider keys from the injected config", () => {
+  afterEach(() => configure({}));
+
+  it.each([
+    ["twelvedata", "TWELVEDATA_API_KEY"],
+    ["goldapi", "GOLDAPI_KEY"],
+    ["eodhd", "EODHD_API_KEY"],
+  ] as const)("marks %s configured with no DB credential", (id, key) => {
+    const configured = () => resolveProviderConfig([]).find((p) => p.id === id)?.configured;
+    configure({});
+    expect(configured()).toBe(false);
+    configure({ [key]: "from-config" }); // pragma: allowlist secret
+    expect(configured()).toBe(true);
   });
 });
 
@@ -168,10 +190,7 @@ describe("default scraped-quote providers", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    delete process.env.ANTAM_BUYBACK_URL;
-    delete process.env.GALERI24_BUYBACK_URL;
-    delete process.env.UBS_BUYBACK_URL;
-    delete process.env.NAV_BASE_URL;
+    configure({});
   });
 
   afterAll(async () => {
@@ -200,10 +219,12 @@ describe("default scraped-quote providers", () => {
   });
 
   it("keeps external URL overrides on the HTTP provider path", async () => {
-    process.env.ANTAM_BUYBACK_URL = "https://example.test/antam";
-    process.env.GALERI24_BUYBACK_URL = "https://example.test/galeri24";
-    process.env.UBS_BUYBACK_URL = "https://example.test/ubs";
-    process.env.NAV_BASE_URL = "https://example.test/nav";
+    configure({
+      ANTAM_BUYBACK_URL: "https://example.test/antam",
+      GALERI24_BUYBACK_URL: "https://example.test/galeri24",
+      UBS_BUYBACK_URL: "https://example.test/ubs",
+      NAV_BASE_URL: "https://example.test/nav",
+    });
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
       const href = String(url);
       return {
@@ -281,7 +302,7 @@ describe("usage tracking", () => {
   });
 
   it("getProviderUsage falls back to the local counter for providers without a usage endpoint", async () => {
-    process.env.ANTAM_BUYBACK_URL = "https://example.test/antam";
+    configure({ ANTAM_BUYBACK_URL: "https://example.test/antam" });
     try {
       const now = new Date();
       const day = toDateKey(now);
@@ -304,7 +325,7 @@ describe("usage tracking", () => {
         limit: null,
       });
     } finally {
-      delete process.env.ANTAM_BUYBACK_URL;
+      configure({});
       invalidateMarketData();
     }
   });

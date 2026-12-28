@@ -16,6 +16,7 @@ import {
   type ResolvedProvider,
   type GoldSource,
 } from "./types.js";
+import { marketDataConfig } from "./config.js";
 import { ScrapedBuybackProvider, ScrapedNavProvider } from "./providers.js";
 
 export const PROVIDER_REGISTRY: ProviderDescriptor[] = [
@@ -24,16 +25,16 @@ export const PROVIDER_REGISTRY: ProviderDescriptor[] = [
     label: "Twelve Data",
     defaultPriority: 1,
     keyEnvVar: "TWELVEDATA_API_KEY",
-    configured: (s) => Boolean(s?.apiKey ?? process.env.TWELVEDATA_API_KEY),
-    create: (s) => new TwelveDataProvider(s?.apiKey ?? process.env.TWELVEDATA_API_KEY!),
+    configured: (s) => Boolean(s?.apiKey ?? marketDataConfig().TWELVEDATA_API_KEY),
+    create: (s) => new TwelveDataProvider(s?.apiKey ?? marketDataConfig().TWELVEDATA_API_KEY),
   },
   {
     id: "goldapi",
     label: "GoldAPI",
     defaultPriority: 2,
     keyEnvVar: "GOLDAPI_KEY",
-    configured: (s) => Boolean(s?.apiKey ?? process.env.GOLDAPI_KEY),
-    create: (s) => new GoldApiProvider(s?.apiKey ?? process.env.GOLDAPI_KEY!),
+    configured: (s) => Boolean(s?.apiKey ?? marketDataConfig().GOLDAPI_KEY),
+    create: (s) => new GoldApiProvider(s?.apiKey ?? marketDataConfig().GOLDAPI_KEY),
   },
   {
     id: "antam",
@@ -42,7 +43,7 @@ export const PROVIDER_REGISTRY: ProviderDescriptor[] = [
     goldMarket: "ANTAM",
     configured: () => true,
     create: (s) => {
-      const baseUrl = s?.url ?? process.env.ANTAM_BUYBACK_URL;
+      const baseUrl = s?.url ?? marketDataConfig().ANTAM_BUYBACK_URL;
       return baseUrl
         ? new BuybackProvider({ name: "antam", market: "ANTAM", baseUrl })
         : new ScrapedBuybackProvider({
@@ -59,7 +60,7 @@ export const PROVIDER_REGISTRY: ProviderDescriptor[] = [
     goldMarket: "GALERI24",
     configured: () => true,
     create: (s) => {
-      const baseUrl = s?.url ?? process.env.GALERI24_BUYBACK_URL;
+      const baseUrl = s?.url ?? marketDataConfig().GALERI24_BUYBACK_URL;
       return baseUrl
         ? new BuybackProvider({ name: "galeri24", market: "GALERI24", baseUrl })
         : new ScrapedBuybackProvider({
@@ -75,7 +76,7 @@ export const PROVIDER_REGISTRY: ProviderDescriptor[] = [
     defaultPriority: 5,
     configured: () => true,
     create: (s) => {
-      const baseUrl = s?.url ?? process.env.NAV_BASE_URL;
+      const baseUrl = s?.url ?? marketDataConfig().NAV_BASE_URL;
       return baseUrl ? new NavProvider({ baseUrl }) : new ScrapedNavProvider();
     },
   },
@@ -84,8 +85,8 @@ export const PROVIDER_REGISTRY: ProviderDescriptor[] = [
     label: "EODHD",
     defaultPriority: 6,
     keyEnvVar: "EODHD_API_KEY",
-    configured: (s) => Boolean(s?.apiKey ?? process.env.EODHD_API_KEY),
-    create: (s) => new EodhdProvider({ apiKey: s?.apiKey ?? process.env.EODHD_API_KEY! }),
+    configured: (s) => Boolean(s?.apiKey ?? marketDataConfig().EODHD_API_KEY),
+    create: (s) => new EodhdProvider({ apiKey: s?.apiKey ?? marketDataConfig().EODHD_API_KEY }),
   },
   {
     id: "coingecko",
@@ -93,7 +94,10 @@ export const PROVIDER_REGISTRY: ProviderDescriptor[] = [
     defaultPriority: 7,
     keyEnvVar: "COINGECKO_API_KEY",
     configured: () => true,
-    create: (s) => new CoinGeckoProvider({ apiKey: s?.apiKey ?? process.env.COINGECKO_API_KEY }),
+    create: (s) =>
+      new CoinGeckoProvider({
+        apiKey: s?.apiKey ?? (marketDataConfig().COINGECKO_API_KEY || undefined),
+      }),
   },
   {
     id: "yahoo",
@@ -116,7 +120,7 @@ export const PROVIDER_REGISTRY: ProviderDescriptor[] = [
     goldMarket: "UBS",
     configured: () => true,
     create: (s) => {
-      const baseUrl = s?.url ?? process.env.UBS_BUYBACK_URL;
+      const baseUrl = s?.url ?? marketDataConfig().UBS_BUYBACK_URL;
       return baseUrl
         ? new BuybackProvider({ name: "ubs", market: "UBS", baseUrl })
         : new ScrapedBuybackProvider({
