@@ -233,6 +233,15 @@ describe("chat fallback provider", () => {
     expect(calls).toEqual(["openrouter", "ollama"]);
   });
 
+  it("reports the fallback's error once it has said something", async () => {
+    await store("openrouter", "ollama");
+    stubProviders({ openrouter: [429], ollama: [cutOff("half")] });
+    const events = await chat();
+    expect(names(events)).toEqual(["status", "status", "delta", "error"]);
+    expect(events[3]!.data).not.toEqual({ error: "provider_error", status: 429 });
+    expect(calls).toEqual(["openrouter", "ollama"]);
+  });
+
   it("behaves as before without a fallback", async () => {
     await store("openrouter", null);
     stubProviders({ openrouter: [503] });
