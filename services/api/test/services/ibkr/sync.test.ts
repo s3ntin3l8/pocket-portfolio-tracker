@@ -183,11 +183,15 @@ describe("syncIbkrConnection", () => {
 
   it("returns error when connection has no portfolioId", async () => {
     const { conn } = await makeConnection("t5");
+    const where = eq(ibkrConnections.id, conn.id);
+    await getDb().update(ibkrConnections).set({ syncing: true, portfolioId: null }).where(where);
     const result = await syncIbkrConnection(getDb(), enc, mockFlex(), {
       ...conn,
       portfolioId: null,
     });
     expect(result.status).toBe("error");
+    const [after] = await getDb().select().from(ibkrConnections).where(where);
+    expect(after!.syncing).toBe(false);
   });
 
   it("includes cash reconciliation (CashReport has USD and EUR entries)", async () => {

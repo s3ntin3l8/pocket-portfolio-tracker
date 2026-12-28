@@ -100,6 +100,10 @@ export async function syncIbkrConnection(
 ): Promise<IbkrSyncResult> {
   if (!connection.portfolioId) {
     log?.warn({ connectionId: connection.id }, "ibkr sync skipped: no portfolio linked");
+    await db
+      .update(ibkrConnections)
+      .set({ syncing: false, updatedAt: new Date() })
+      .where(eq(ibkrConnections.id, connection.id));
     return { status: "error" };
   }
 

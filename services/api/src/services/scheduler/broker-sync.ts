@@ -72,12 +72,12 @@ async function syncOne(
     sync: () => Promise<{ status: string }>;
     recordFailure: (lastError: string) => Promise<unknown>;
     releaseUnrecorded: () => Promise<unknown>;
-    releaseSynced?: () => Promise<unknown>;
+    releaseSynced: () => Promise<unknown>;
   },
 ): Promise<void> {
-  const release = async (step?: () => Promise<unknown>) => {
+  const release = async (step: () => Promise<unknown>) => {
     try {
-      await step?.();
+      await step();
     } catch (err) {
       log.error({ connectionId, err }, `${broker} sync claim not released`);
     }
@@ -119,12 +119,17 @@ export async function runTrSyncSweep(
       .where(
         targetId
           ? and(eq(trConnections.id, targetId), trSyncable())
-          : // Cron sweep: skip connections with a manual sync already in flight so the
-            // hourly job can't race the collector read-modify-write against a user-
-            // triggered sync. The targeted (manual) path is exempt — the route already
-            // set `syncing` true for the very job we're now running.
-            and(trSyncable(), eq(trConnections.syncing, false)),
+          : // No `syncing` filter here: the claim below skips a fresh claim and takes over
+            // one older than the lease, which a filtered row would never reach.
+            trSyncable(),
       );
+    if (targetId && conns.length === 0) {
+      // No longer syncable: no run will follow, so drop the route's claim.
+      await db
+        .update(trConnections)
+        .set({ syncing: false, updatedAt: new Date() })
+        .where(eq(trConnections.id, targetId));
+    }
     for (let conn of conns) {
       // Claim the connection atomically, exactly like the manual route does. The cron
       // sweep used to only *read* `syncing = false`, so two sweeps (or a sweep and a
@@ -158,6 +163,16 @@ export async function runTrSyncSweep(
         targetId ? eq(trConnections.id, conn.id) : claimHeld(trConnections, conn.id, claimedAt);
       const release = () =>
         db.update(trConnections).set({ syncing: false, updatedAt: new Date() }).where(own());
+      // After a sync that returned. A targeted run releases only the claim it started with,
+      // untouched: a sync that cleared its own flag may already have been followed by a new
+      // claim, which `own()` (the id alone) would clear under that run.
+      const releaseSynced = targetId
+        ? () =>
+            db
+              .update(trConnections)
+              .set({ syncing: false, updatedAt: new Date() })
+              .where(and(eq(trConnections.id, conn.id), eq(trConnections.updatedAt, claimedAt)))
+        : release;
       await syncOne("tr", conn.id, log, {
         sync: () => sync(conn),
         recordFailure: (lastError) =>
@@ -166,9 +181,8 @@ export async function runTrSyncSweep(
             .set({ lastError, syncing: false, updatedAt: new Date() })
             .where(own()),
         releaseUnrecorded: release,
-        // Release the claim so the frontend poller sees a terminal state. A targeted sync
-        // that returned has cleared its own flag.
-        releaseSynced: targetId ? undefined : release,
+        // Release the claim so the frontend poller sees a terminal state.
+        releaseSynced,
       });
     }
   } catch (err) {
@@ -198,6 +212,13 @@ export async function runIbkrSyncSweep(
       .select()
       .from(ibkrConnections)
       .where(targetId ? and(eq(ibkrConnections.id, targetId), ibkrSyncable()) : ibkrSyncable());
+    if (targetId && conns.length === 0) {
+      // No longer syncable: no run will follow, so drop the route's claim.
+      await db
+        .update(ibkrConnections)
+        .set({ syncing: false, updatedAt: new Date() })
+        .where(eq(ibkrConnections.id, targetId));
+    }
     for (let conn of conns) {
       // The cron claims each connection like the TR sweep, so it can't run beside a manual
       // sync. A targeted job's claim was already taken by the route.
@@ -227,6 +248,16 @@ export async function runIbkrSyncSweep(
         targetId ? eq(ibkrConnections.id, conn.id) : claimHeld(ibkrConnections, conn.id, claimedAt);
       const release = () =>
         db.update(ibkrConnections).set({ syncing: false, updatedAt: new Date() }).where(own());
+      // After a sync that returned. A targeted run releases only the claim it started with,
+      // untouched: a sync that cleared its own flag may already have been followed by a new
+      // claim, which `own()` (the id alone) would clear under that run.
+      const releaseSynced = targetId
+        ? () =>
+            db
+              .update(ibkrConnections)
+              .set({ syncing: false, updatedAt: new Date() })
+              .where(and(eq(ibkrConnections.id, conn.id), eq(ibkrConnections.updatedAt, claimedAt)))
+        : release;
       await syncOne("ibkr", conn.id, log, {
         sync: () => sync(conn),
         recordFailure: (lastError) =>
@@ -235,9 +266,8 @@ export async function runIbkrSyncSweep(
             .set({ lastError, syncing: false, updatedAt: new Date() })
             .where(own()),
         releaseUnrecorded: release,
-        // Release the claim so the frontend poller sees a terminal state. A targeted sync
-        // that returned has cleared its own flag.
-        releaseSynced: targetId ? undefined : release,
+        // Release the claim so the frontend poller sees a terminal state.
+        releaseSynced,
       });
     }
   } catch (err) {

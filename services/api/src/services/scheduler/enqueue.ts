@@ -62,17 +62,22 @@ export async function triggerJob(
   return { queued: true };
 }
 
+/** `alreadyQueued`: pg-boss dropped the send (same key, same time slot, even a completed job),
+ * so no job will run for this call. */
+type EnqueueSyncResult = { queued: boolean; alreadyQueued?: boolean };
+
 /**
  * Enqueue a per-connection IBKR sync, deduplicated. Falls back to inline when pg-boss is
  * unavailable (PGlite / tests).
  */
-export async function enqueueIbkrSync(connectionId: string): Promise<{ queued: boolean }> {
+export async function enqueueIbkrSync(connectionId: string): Promise<EnqueueSyncResult> {
   if (!activeBoss) return { queued: false };
-  await activeBoss.send(
+  const jobId = await activeBoss.send(
     IBKR_SYNC_QUEUE,
     { connectionId },
     { singletonKey: `ibkr-sync:${connectionId}`, singletonSeconds: 30 },
   );
+  if (jobId === null) return { queued: false, alreadyQueued: true };
   return { queued: true };
 }
 
@@ -81,13 +86,14 @@ export async function enqueueIbkrSync(connectionId: string): Promise<{ queued: b
  * concurrent syncs for the same connection. Returns `{ queued: true }` when the job was
  * enqueued, `{ queued: false }` when pg-boss is unavailable (caller falls back to inline).
  */
-export async function enqueueTrSync(connectionId: string): Promise<{ queued: boolean }> {
+export async function enqueueTrSync(connectionId: string): Promise<EnqueueSyncResult> {
   if (!activeBoss) return { queued: false };
-  await activeBoss.send(
+  const jobId = await activeBoss.send(
     TR_SYNC_QUEUE,
     { connectionId },
     { singletonKey: `tr-sync:${connectionId}`, singletonSeconds: 30 },
   );
+  if (jobId === null) return { queued: false, alreadyQueued: true };
   return { queued: true };
 }
 

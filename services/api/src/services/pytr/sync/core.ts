@@ -61,6 +61,10 @@ export async function syncTrConnection(
 ): Promise<SyncResult> {
   if (!connection.sessionEnc || !connection.portfolioId) {
     log?.warn({ connectionId: connection.id }, "tr sync skipped: missing session/portfolio");
+    await db
+      .update(trConnections)
+      .set({ syncing: false, updatedAt: new Date() })
+      .where(eq(trConnections.id, connection.id));
     return { status: "error" };
   }
 

@@ -11,6 +11,8 @@ import { describe, it, expect, afterEach } from "vitest";
 import {
   triggerJob,
   enqueueBackfillInstrument,
+  enqueueTrSync,
+  enqueueIbkrSync,
   setActiveBoss,
 } from "../../src/services/scheduler/enqueue.js";
 import type { PgBoss } from "pg-boss";
@@ -48,6 +50,29 @@ class RecordingBoss {
     return this.nextResult;
   }
 }
+
+describe.each([
+  ["enqueueTrSync", enqueueTrSync],
+  ["enqueueIbkrSync", enqueueIbkrSync],
+])("%s", (_name, enqueue) => {
+  afterEach(() => {
+    setActiveBoss(null);
+  });
+
+  it("reports alreadyQueued when pg-boss drops the send", async () => {
+    const boss = new RecordingBoss();
+    boss.nextResult = null;
+    setActiveBoss(boss as unknown as PgBoss);
+    expect(await enqueue("c1")).toEqual({ queued: false, alreadyQueued: true });
+  });
+
+  it("reports queued for a created job, and neither without a boss", async () => {
+    setActiveBoss(new RecordingBoss() as unknown as PgBoss);
+    expect(await enqueue("c1")).toEqual({ queued: true });
+    setActiveBoss(null);
+    expect(await enqueue("c1")).toEqual({ queued: false });
+  });
+});
 
 describe("triggerJob", () => {
   afterEach(() => {

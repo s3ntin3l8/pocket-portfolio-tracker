@@ -10,6 +10,8 @@ import {
   trConnections,
   trResolvedEvents,
 } from "@portfolio/db";
+import type { PgBoss } from "pg-boss";
+import { setActiveBoss } from "../../src/services/scheduler/enqueue.js";
 import { buildApp } from "../../src/app.js";
 import { getDb, closeDb } from "../../src/db/client.js";
 import {
@@ -662,6 +664,36 @@ describe("Trade Republic connection (encryption enabled)", () => {
       expect(res.statusCode).toBe(409);
       expect(res.json()).toEqual({ error: "not_connected" });
     }
+  });
+
+  it("POST /tr/connection/sync 409s and releases its claim when the queue drops the job", async () => {
+    const t = await token("tr-sync-dropped");
+    const portfolioId = await portfolioFor(app, t);
+    await app.inject({
+      method: "POST",
+      url: "/tr/connection",
+      headers: auth(t),
+      payload: { phone: "+4915199990002", pin: "1234", portfolioId },
+    });
+    await app.inject({ method: "POST", url: "/tr/connection/verify", headers: auth(t) });
+
+    setActiveBoss({ send: async () => null } as unknown as PgBoss);
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url: "/tr/connection/sync",
+        headers: auth(t),
+      });
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toEqual({ error: "sync_in_progress" });
+    } finally {
+      setActiveBoss(null);
+    }
+    const [row] = await getDb()
+      .select()
+      .from(trConnections)
+      .where(eq(trConnections.portfolioId, portfolioId));
+    expect(row!.syncing).toBe(false);
   });
 
   describe("renew", () => {
