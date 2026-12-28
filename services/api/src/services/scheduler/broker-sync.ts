@@ -2,6 +2,7 @@ import { and, eq, isNotNull, lt, or } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
 import { ibkrConnections, trConnections } from "@portfolio/db";
 import type { DB } from "../../db/client.js";
+import { sanitizeConnectionError } from "../../lib/sanitize-error.js";
 import { reapAbandonedPairings } from "./cleanup.js";
 import { SYNC_CLAIM_LEASE_MS } from "./config.js";
 
@@ -38,6 +39,48 @@ interface SweepDeps<Row> {
   log: FastifyBaseLogger;
   /** Sync one connection (`syncTrConnection` / `syncIbkrConnection` with its dependencies bound). */
   sync: (connection: Row) => Promise<{ status: string }>;
+}
+
+/**
+ * One connection's sync, isolated so that nothing it throws stops the sweep. A throw is logged
+ * and recorded on the connection (`recordFailure` also clears `syncing`); `release` gives back
+ * the cron's claim when that record did not already do so.
+ */
+async function syncOne(
+  broker: "tr" | "ibkr",
+  connectionId: string,
+  log: FastifyBaseLogger,
+  steps: {
+    sync: () => Promise<{ status: string }>;
+    recordFailure: (lastError: string) => Promise<unknown>;
+    release?: () => Promise<unknown>;
+  },
+): Promise<void> {
+  let recorded = false;
+  try {
+    const result = await steps.sync();
+    if (result.status === "connected") {
+      log.info({ connectionId, result }, `${broker} sync complete`);
+    } else {
+      log.warn({ connectionId, result }, `${broker} sync non-connected`);
+    }
+  } catch (err) {
+    log.error({ connectionId, err }, `${broker} sync failed`);
+    try {
+      await steps.recordFailure(sanitizeConnectionError(err));
+      recorded = true;
+    } catch (updateErr) {
+      log.error({ connectionId, err: updateErr }, `${broker} sync failure not recorded`);
+    }
+  } finally {
+    if (!recorded && steps.release) {
+      try {
+        await steps.release();
+      } catch (err) {
+        log.error({ connectionId, err }, `${broker} sync claim not released`);
+      }
+    }
+  }
 }
 
 /**
@@ -88,24 +131,24 @@ export async function runTrSyncSweep(
         if (!claimed) continue; // another worker got there first
         conn = claimed;
       }
-      try {
-        const result = await sync(conn);
-        if (result.status === "connected") {
-          log.info({ connectionId: conn.id, result }, "tr sync complete");
-        } else {
-          log.warn({ connectionId: conn.id, result }, "tr sync non-connected");
-        }
-      } finally {
-        if (!targetId) {
-          // Release the claim so the frontend poller sees a terminal state — but only if
-          // we still hold it. The lease can expire mid-run and another worker can claim
-          // the connection; clearing `syncing` then would release *their* claim.
-          await db
+      await syncOne("tr", conn.id, log, {
+        sync: () => sync(conn),
+        recordFailure: (lastError) =>
+          db
             .update(trConnections)
-            .set({ syncing: false, updatedAt: new Date() })
-            .where(and(eq(trConnections.id, conn.id), eq(trConnections.syncing, true)));
-        }
-      }
+            .set({ lastError, syncing: false, updatedAt: new Date() })
+            .where(eq(trConnections.id, conn.id)),
+        // Release the claim so the frontend poller sees a terminal state — but only if
+        // we still hold it. The lease can expire mid-run and another worker can claim
+        // the connection; clearing `syncing` then would release *their* claim.
+        release: targetId
+          ? undefined
+          : () =>
+              db
+                .update(trConnections)
+                .set({ syncing: false, updatedAt: new Date() })
+                .where(and(eq(trConnections.id, conn.id), eq(trConnections.syncing, true))),
+      });
     }
   } catch (err) {
     // On unexpected failure, clear the syncing flag for the targeted connection so the
@@ -155,21 +198,21 @@ export async function runIbkrSyncSweep(
         if (!claimed) continue;
         conn = claimed;
       }
-      try {
-        const result = await sync(conn);
-        if (result.status === "connected") {
-          log.info({ connectionId: conn.id, result }, "ibkr sync complete");
-        } else {
-          log.warn({ connectionId: conn.id, result }, "ibkr sync non-connected");
-        }
-      } finally {
-        if (!targetId) {
-          await db
+      await syncOne("ibkr", conn.id, log, {
+        sync: () => sync(conn),
+        recordFailure: (lastError) =>
+          db
             .update(ibkrConnections)
-            .set({ syncing: false, updatedAt: new Date() })
-            .where(and(eq(ibkrConnections.id, conn.id), eq(ibkrConnections.syncing, true)));
-        }
-      }
+            .set({ lastError, syncing: false, updatedAt: new Date() })
+            .where(eq(ibkrConnections.id, conn.id)),
+        release: targetId
+          ? undefined
+          : () =>
+              db
+                .update(ibkrConnections)
+                .set({ syncing: false, updatedAt: new Date() })
+                .where(and(eq(ibkrConnections.id, conn.id), eq(ibkrConnections.syncing, true))),
+      });
     }
   } catch (err) {
     if (targetId) {
