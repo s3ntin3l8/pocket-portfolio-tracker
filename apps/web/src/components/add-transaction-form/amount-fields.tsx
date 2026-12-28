@@ -4,7 +4,7 @@ import * as React from "react";
 import { useTranslations } from "next-intl";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
-import { NumberField } from "./number-field";
+import { NumberField } from "@/components/ui/number-field";
 import { AddField, FIELD_SURFACE, FIELD_WORKED_OUT } from "./add-field";
 import { LoanLinkFields } from "./loan-link-fields";
 import { toDecimal, toRaw } from "./totals";

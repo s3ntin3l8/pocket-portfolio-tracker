@@ -1800,6 +1800,7 @@
     "details": "Details",
     "ratio": "Ratio",
     "ratioHint": "2 for a 2:1 split, 0.1 for a 1:10 bonus",
+    "ratioError": "Enter a ratio greater than zero.",
     "exDate": "Ex-date",
     "submit": "Record action",
     "submitting": "Recording…",

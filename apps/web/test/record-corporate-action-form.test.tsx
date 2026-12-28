@@ -8,6 +8,7 @@ import {
 import type { PickablePortfolio } from "../src/components/portfolio-picker";
 import type { Instrument } from "@portfolio/api-client";
 import messages from "../messages/en.json";
+import idMessages from "../messages/id.json";
 
 const m = messages.CorpAction;
 
@@ -185,45 +186,93 @@ describe("RecordCorporateActionForm", () => {
     expect(client.createMerger).not.toHaveBeenCalled();
   });
 
-  it("sends marketValue when the taxable toggle is on (German-format input)", async () => {
+  async function fillMerger(msgs: typeof messages, locale: "en" | "id") {
+    const t = msgs.CorpAction;
     const client = makeClient();
-    const onSuccess = renderForm(client, vi.fn(), true, "p1");
-
-    // Switch to merger type
-    fireEvent.click(screen.getByRole("button", { name: m.pill.merger }));
-
-    // Pick from instrument
-    fireEvent.change(screen.getByLabelText(m.mergerFrom), { target: { value: "old" } });
-    await waitFor(() => expect(screen.getByRole("button", { name: /OLDF/ })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole("button", { name: /OLDF/ }));
-
-    // Pick to instrument
-    fireEvent.change(screen.getByLabelText(m.mergerTo), { target: { value: "new" } });
-    await waitFor(() => expect(screen.getByRole("button", { name: /NEWF/ })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole("button", { name: /NEWF/ }));
-
-    fireEvent.change(screen.getByLabelText(m.mergerOutQty), { target: { value: "100" } });
-    fireEvent.change(screen.getByLabelText(m.mergerInQty), { target: { value: "50" } });
-    fireEvent.change(screen.getByLabelText(m.mergerDate, { selector: "input" }), {
+    render(
+      <NextIntlClientProvider locale={locale} messages={msgs}>
+        <RecordCorporateActionForm
+          client={client}
+          portfolioId="p1"
+          onPortfolioChange={vi.fn()}
+          isAdmin
+        />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: t.pill.merger }));
+    fireEvent.change(screen.getByLabelText(t.mergerFrom), { target: { value: "old" } });
+    fireEvent.click(await screen.findByRole("button", { name: /OLDF/ }));
+    fireEvent.change(screen.getByLabelText(t.mergerTo), { target: { value: "new" } });
+    fireEvent.click(await screen.findByRole("button", { name: /NEWF/ }));
+    const type = (label: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    type(t.mergerOutQty, "100");
+    type(t.mergerInQty, "50");
+    fireEvent.change(screen.getByLabelText(t.mergerDate, { selector: "input" }), {
       target: { value: "2024-01-23" },
     });
+    fireEvent.click(screen.getByLabelText(t.mergerTaxable));
+    type(t.mergerMarketValue, "1");
+    const submit = () => fireEvent.click(screen.getByRole("button", { name: t.mergerSubmit }));
+    return { client, t, type, submit };
+  }
 
-    // Enable taxable toggle and enter German-format market value
-    fireEvent.click(screen.getByLabelText(m.mergerTaxable));
-    fireEvent.change(screen.getByLabelText(m.mergerMarketValue), {
-      target: { value: "3.869,77" },
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: m.mergerSubmit }));
-
-    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
-    expect(client.createMerger).toHaveBeenCalledWith(
-      "p1",
-      expect.objectContaining({
-        taxable: true,
-        marketValue: "3869.77",
-      }),
+  it.each([
+    ["en", messages, "mergerMarketValue", "12,500", "marketValue", "12500"],
+    ["en", messages, "mergerOutQty", "1250.5", "outQty", "1250.5"],
+    ["id", idMessages, "mergerMarketValue", "3.869,77", "marketValue", "3869.77"],
+  ] as const)("%s: %s typed %s is sent as %s=%s", async (locale, msgs, field, typed, key, sent) => {
+    const { client, t, type, submit } = await fillMerger(msgs, locale);
+    type(t[field], typed);
+    submit();
+    await waitFor(() =>
+      expect(client.createMerger).toHaveBeenCalledWith(
+        "p1",
+        expect.objectContaining({ taxable: true, [key]: sent }),
+      ),
     );
+  });
+
+  async function fillSplit(msgs: typeof messages, locale: "en" | "id") {
+    const t = msgs.CorpAction;
+    const client = makeClient();
+    render(
+      <NextIntlClientProvider locale={locale} messages={msgs}>
+        <RecordCorporateActionForm client={client} onPortfolioChange={vi.fn()} isAdmin />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.change(screen.getByLabelText(t.search), { target: { value: "bbca" } });
+    fireEvent.click(await screen.findByRole("button", { name: /BBCA/ }));
+    fireEvent.change(screen.getByLabelText(t.exDate, { selector: "input" }), {
+      target: { value: "2026-02-01" },
+    });
+    const type = (value: string) =>
+      fireEvent.change(screen.getByLabelText(t.ratio), { target: { value } });
+    const submit = () => fireEvent.click(screen.getByRole("button", { name: t.submitSplit }));
+    return { client, t, type, submit };
+  }
+
+  it("id: a ratio typed with a decimal comma is sent dot-decimal", async () => {
+    const { client, type, submit } = await fillSplit(idMessages, "id");
+    type("1,5");
+    submit();
+    await waitFor(() =>
+      expect(client.createCorporateAction).toHaveBeenCalledWith(
+        expect.objectContaining({ ratio: "1.5" }),
+      ),
+    );
+  });
+
+  it.each(["", "0", "abc"])("sends nothing for ratio %j and says why on the field", async (raw) => {
+    const { client, t, type, submit } = await fillSplit(messages, "en");
+    type("2");
+    type(raw);
+    submit();
+    expect(await screen.findByText(t.ratioError)).toBeInTheDocument();
+    expect(screen.getByLabelText(t.ratio)).toHaveAttribute("aria-invalid", "true");
+    expect(client.createCorporateAction).not.toHaveBeenCalled();
+    type("2");
+    expect(screen.queryByText(t.ratioError)).toBeNull();
   });
 
   it("allows non-admin users to record mergers", async () => {

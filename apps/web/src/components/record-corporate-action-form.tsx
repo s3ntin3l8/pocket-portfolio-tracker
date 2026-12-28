@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { NumberField } from "@/components/ui/number-field";
 import { Switch } from "@/components/ui/switch";
 import { PortfolioPicker, type PickablePortfolio } from "@/components/portfolio-picker";
 import { DepotName } from "@/components/transactions-table/row-parts";
@@ -24,6 +25,7 @@ import {
   InstrumentPicker,
   PickedInstrument,
 } from "@/components/record-corporate-action/instrument-picker";
+import { parseRatio } from "@/components/record-corporate-action/parse-ratio";
 import {
   isPastDate,
   positionsOf,
@@ -112,6 +114,7 @@ export function RecordCorporateActionForm({
     setSelected,
     ratio,
     setRatio,
+    ratioInvalid,
     exDate,
     setExDate,
     runSearch,
@@ -257,26 +260,14 @@ export function RecordCorporateActionForm({
             <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-2">
               <div className="space-y-1.5">
                 <Label htmlFor="merger-out">{t("mergerOutQty")}</Label>
-                <Input
-                  id="merger-out"
-                  inputMode="decimal"
-                  value={outQty}
-                  onChange={(e) => setOutQty(e.target.value)}
-                  required
-                />
+                <NumberField id="merger-out" value={outQty} onValueChange={setOutQty} required />
               </div>
               <span aria-hidden className="mt-7 flex h-hit items-center text-muted-foreground">
                 →
               </span>
               <div className="space-y-1.5">
                 <Label htmlFor="merger-in">{t("mergerInQty")}</Label>
-                <Input
-                  id="merger-in"
-                  inputMode="decimal"
-                  value={inQty}
-                  onChange={(e) => setInQty(e.target.value)}
-                  required
-                />
+                <NumberField id="merger-in" value={inQty} onValueChange={setInQty} required />
               </div>
             </div>
             <div className="space-y-1.5">
@@ -303,11 +294,10 @@ export function RecordCorporateActionForm({
             {taxable && (
               <div className="space-y-1.5">
                 <Label htmlFor="merger-value">{t("mergerMarketValue")}</Label>
-                <Input
+                <NumberField
                   id="merger-value"
-                  inputMode="decimal"
                   value={marketValue}
-                  onChange={(e) => setMarketValue(e.target.value)}
+                  onValueChange={setMarketValue}
                   required
                 />
                 <p className="text-body-sm text-muted-foreground">{t("mergerMarketValueHint")}</p>
@@ -371,14 +361,19 @@ export function RecordCorporateActionForm({
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="ca-ratio">{t("ratio")}</Label>
-                <Input
+                <NumberField
                   id="ca-ratio"
-                  inputMode="decimal"
                   value={ratio}
-                  onChange={(e) => setRatio(e.target.value)}
-                  aria-describedby="ca-ratio-hint"
-                  required
+                  onValueChange={setRatio}
+                  aria-describedby={ratioInvalid ? "ca-ratio-error ca-ratio-hint" : "ca-ratio-hint"}
+                  aria-invalid={ratioInvalid || undefined}
+                  aria-required
                 />
+                {ratioInvalid && (
+                  <p id="ca-ratio-error" role="alert" className="text-body-sm text-destructive">
+                    {t("ratioError")}
+                  </p>
+                )}
                 <p id="ca-ratio-hint" className="text-body-sm text-muted-foreground">
                   {t("ratioHint")}
                 </p>
@@ -488,13 +483,6 @@ function heldLine(positions: DepotPosition[] | null, locale: string, t: T) {
   return t("heldIn", { depots: positions.length, quantity: qty(total.toString(), locale) });
 }
 
-/** A ratio the core can apply: a positive decimal (a comma is read as the decimal mark). */
-function parseRatio(raw: string): string | null {
-  const s = raw.trim().replace(",", ".");
-  if (!/^\d*\.?\d+$/.test(s) || Number(s) <= 0) return null;
-  return s;
-}
-
 /**
  * "What changes" (STRUCTURE-add §D): each depot holding the instrument with its quantity before
  * → after, applied with the core's own `applyShareCorporateAction` (the same rule holdings use),
@@ -548,13 +536,13 @@ function WhatChanges({
   let body: React.ReactNode;
   if (type === "merger") {
     body =
-      merger && merger.outQty.trim() && merger.inQty.trim() ? (
+      merger && merger.outQty && merger.inQty ? (
         <>
           <ChangeRow
             name={merger.depot}
             holder={depotHolder(merger.depotId)}
             code={depotCodes?.get(merger.depotId)}
-            change={`${merger.outQty.trim()} ${merger.from} → ${merger.inQty.trim()} ${merger.to}`}
+            change={`${qty(merger.outQty, locale)} ${merger.from} → ${qty(merger.inQty, locale)} ${merger.to}`}
           />
           <span className="text-body-sm text-muted-foreground">
             {merger.taxable

@@ -3,7 +3,12 @@
 import { useId, useLayoutEffect, useRef } from "react";
 import { useLocale } from "next-intl";
 import { Input } from "@/components/ui/input";
-import { caretForDigits, digitsBefore, formatGrouped, sanitizeNumericInput } from "./number-format";
+import {
+  caretForDigits,
+  digitsBefore,
+  formatGrouped,
+  sanitizeNumericInput,
+} from "@/lib/number-format";
 
 interface NumberFieldProps extends Omit<
   React.ComponentProps<typeof Input>,

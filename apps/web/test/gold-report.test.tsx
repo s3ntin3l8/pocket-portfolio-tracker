@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { NextIntlClientProvider } from "next-intl";
 import { ApiError, type GoldReport } from "@portfolio/api-client";
 import messages from "../messages/en.json";
+import idMessages from "../messages/id.json";
 import { holding, paidOffPlan, plan, report } from "./gold-fixtures";
 
 // A search-params store that follows the real history, as Next's patched history does.
@@ -381,7 +382,7 @@ describe("plan overlays", () => {
       target: { value: "2026-02-20" },
     });
     fireEvent.change(within(dialog).getByLabelText(/Fees \(optional\)/), {
-      target: { value: "50000,5" },
+      target: { value: "50000.5" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Pay off" }));
     await waitFor(() =>
@@ -396,6 +397,30 @@ describe("plan overlays", () => {
     expect(window.location.search).toBe("");
     toast.action.onAction();
     await waitFor(() => expect(api.reopenLoan).toHaveBeenCalledWith("p1", "l1"));
+  });
+
+  it.each([
+    ["id", idMessages, "25.000", "25000"],
+    ["en", messages, "25,000", "25000"],
+    ["en", messages, "12.5", "12.5"],
+    ["en", messages, "-25", "25"],
+  ] as const)("%s: a payoff fee typed %j is sent as %j", async (locale, msgs, typed, sent) => {
+    at("?payoff=l1");
+    render(
+      <NextIntlClientProvider locale={locale} messages={msgs}>
+        <GoldReportView data={report()} />
+      </NextIntlClientProvider>,
+    );
+    const dialog = await screen.findByRole("dialog");
+    const label = `${msgs.GoldReport.payoffFees} (IDR)`;
+    fireEvent.change(within(dialog).getByLabelText(label), { target: { value: typed } });
+    fireEvent.click(within(dialog).getByRole("button", { name: msgs.GoldReport.payoffConfirm }));
+    await waitFor(() =>
+      expect(api.payoffLoan).toHaveBeenCalledWith("p1", "l1", {
+        date: expect.any(String),
+        fees: sent,
+      }),
+    );
   });
 
   it("omits fees when none were entered and keeps the sheet open on failure", async () => {

@@ -1800,6 +1800,7 @@
     "details": "Detail",
     "ratio": "Rasio",
     "ratioHint": "2 untuk pemecahan 2:1, 0,1 untuk bonus 1:10",
+    "ratioError": "Masukkan rasio yang lebih besar dari nol.",
     "exDate": "Tanggal ex",
     "submit": "Catat aksi",
     "submitting": "Mencatat…",
