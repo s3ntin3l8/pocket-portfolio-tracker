@@ -289,14 +289,15 @@ export async function computeConcentrationSection(
         // would return a newer par row instead of the manual price.
         const priceEnd = manualPriceByInst.get(instId) ?? latestPriceBefore(instId, latestDate);
         // The one period-move definition (`periodPriceChange`, shared with the per-holding
-        // `ytdChangePct`). The start split factor is taken at the period boundary, and a manual
-        // price is dated `latestDate`: the user just set it, so it is never stale. The END price
+        // `ytdChangePct`). Each close is split-adjusted at its own date, so the start close keeps
+        // `priceStart.date`, not the period boundary (#1670). A manual price is dated
+        // `latestDate`: the user just set it, so it is never stale. The END price
         // is an "as of right now" claim — a feed silent for more than
         // MAX_PRICE_CARRY_FORWARD_DAYS excludes the instrument from the ranking (never a
         // fabricated 0.00%); the START price is a backward-looking anchor with no such rule.
         const move = periodPriceChange({
           instrumentId: instId,
-          start: priceStart ? { close: priceStart.close, date: startDate } : null,
+          start: priceStart ? { close: priceStart.close, date: priceStart.date } : null,
           end: priceEnd
             ? {
                 close: priceEnd.close,

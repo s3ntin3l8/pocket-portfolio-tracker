@@ -1,6 +1,14 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import { generateKeyPair } from "jose";
-import { instruments, portfolios, prices, transactions, users } from "@portfolio/db";
+import { generateKeyPair, SignJWT } from "jose";
+import {
+  corporateActions,
+  instruments,
+  portfolioSnapshots,
+  portfolios,
+  prices,
+  transactions,
+  users,
+} from "@portfolio/db";
 import { toDateKey } from "@portfolio/core";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
@@ -12,10 +20,23 @@ const AUDIENCE = "portfolio-tracker";
 type App = Awaited<ReturnType<typeof buildApp>>;
 
 let app: App;
+let privateKey: CryptoKey;
 
-describe("computeConcentrationSection with manualPrice", () => {
+async function token(sub: string) {
+  return new SignJWT({ email: `${sub}@example.com` })
+    .setProtectedHeader({ alg: "ES256" })
+    .setSubject(sub)
+    .setIssuer(ISSUER)
+    .setAudience(AUDIENCE)
+    .setIssuedAt()
+    .setExpirationTime("1h")
+    .sign(privateKey);
+}
+
+describe("computeConcentrationSection", () => {
   beforeAll(async () => {
     const kp = await generateKeyPair("ES256");
+    privateKey = kp.privateKey;
     process.env.AUTHENTIK_ISSUER = ISSUER;
     process.env.AUTHENTIK_AUDIENCE = AUDIENCE;
     process.env.RATE_LIMIT_MAX = "10000";
@@ -375,4 +396,93 @@ describe("computeConcentrationSection with manualPrice", () => {
     expect(sept!.top1Pct).toBe(60);
     expect(sept!.classCount).toBe(2);
   });
+
+  // #1670: the start close is split-adjusted at its own date. Here the split is dated after that
+  // close and on or before the period boundary, so dating the close at the boundary would treat a
+  // pre-split price as post-split and read a doubling as 0%.
+  it.each([
+    {
+      period: "YTD",
+      field: "bestWorstYearly",
+      startClose: "2025-12-30",
+      exDate: "2025-12-31",
+      endClose: "2026-01-31",
+    },
+    {
+      period: "MTD",
+      field: "bestWorstMonthly",
+      startClose: "2026-04-29",
+      exDate: "2026-04-30",
+      endClose: "2026-05-29",
+    },
+  ])(
+    "$period movers split-adjust the start close at its own date",
+    async ({ period, field, startClose, exDate, endClose }) => {
+      const t = await token(`mover-split-${period}`);
+      const headers = { authorization: `Bearer ${t}` };
+      const pfId = (
+        await app.inject({
+          method: "POST",
+          url: "/portfolios",
+          headers,
+          payload: { name: `Split ${period}`, baseCurrency: "IDR" },
+        })
+      ).json().id;
+      const [split, plain] = await app.db
+        .insert(instruments)
+        .values(
+          ["SPLIT", "PLAIN"].map((s) => ({
+            market: "IDX" as const,
+            assetClass: "equity" as const,
+            unit: "shares" as const,
+            currency: "IDR",
+            symbol: `${s}-${period}`,
+            name: `${s} ${period}`,
+          })),
+        )
+        .returning();
+      await app.db.insert(transactions).values(
+        [split, plain].map((i) => ({
+          portfolioId: pfId,
+          instrumentId: i.id,
+          type: "buy" as const,
+          quantity: "10",
+          price: "100",
+          currency: "IDR",
+          executedAt: new Date("2025-11-03T10:00:00.000Z"),
+        })),
+      );
+      await app.db.insert(corporateActions).values({
+        instrumentId: split.id,
+        type: "split",
+        ratio: "2",
+        exDate,
+      });
+      await app.db.insert(prices).values([
+        { instrumentId: split.id, date: startClose, close: "100", currency: "IDR" },
+        { instrumentId: split.id, date: endClose, close: "100", currency: "IDR" },
+        { instrumentId: plain.id, date: startClose, close: "100", currency: "IDR" },
+        { instrumentId: plain.id, date: endClose, close: "110", currency: "IDR" },
+      ]);
+      // The last snapshot date is the day the movers are measured up to.
+      await app.db.insert(portfolioSnapshots).values({
+        portfolioId: pfId,
+        date: endClose,
+        netWorth: "3100",
+        marketValue: "3100",
+        effectiveFlow: "0",
+        currency: "IDR",
+      });
+
+      const res = await app.inject({ method: "GET", url: "/insights", headers });
+
+      expect(res.statusCode).toBe(200);
+      const { best, worst } = res.json()[field];
+      expect(best.symbol).toBe(`SPLIT-${period}`);
+      expect(best.pct).toBeCloseTo(1, 6);
+      // No split: the same figure whichever date the start close carries.
+      expect(worst.symbol).toBe(`PLAIN-${period}`);
+      expect(worst.pct).toBeCloseTo(0.1, 6);
+    },
+  );
 });
