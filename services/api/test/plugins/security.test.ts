@@ -1,5 +1,8 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import fp from "fastify-plugin";
+import { generateKeyPair, SignJWT } from "jose";
+import { closeDb } from "../../src/db/client.js";
+import { credentialHash } from "../../src/lib/verified-credentials.js";
 import { buildApp } from "../../src/app.js";
 import type * as EnvModule from "../../src/plugins/env.js";
 
@@ -115,26 +118,89 @@ describe("security plugin", () => {
     await expect(buildApp()).rejects.toThrow(/TRUSTED_PROXY_CIDRS changed after/);
   });
 
-  it("gives each Bearer credential its own bucket from the same IP", async () => {
+  it("counts made-up Bearer values against the caller's IP bucket", async () => {
     process.env.RATE_LIMIT_MAX = "2";
     const app = await buildApp();
-    const get = (token?: string) =>
-      app.inject({
-        method: "GET",
-        url: "/health",
-        headers: token ? { authorization: `Bearer ${token}` } : {},
-      });
+    const get = (token: string) =>
+      app.inject({ method: "GET", url: "/health", headers: { authorization: `Bearer ${token}` } });
 
     expect((await get("token-a")).statusCode).toBe(200);
-    expect((await get("token-a")).statusCode).toBe(200);
-    expect((await get("token-a")).statusCode).toBe(429);
-    // Same IP, different credential: unaffected by token-a's exhaustion.
     expect((await get("token-b")).statusCode).toBe(200);
-    expect((await get("token-b")).statusCode).toBe(200);
-    expect((await get("token-b")).statusCode).toBe(429);
-    // Anonymous traffic keeps the per-IP bucket.
-    expect((await get()).statusCode).toBe(200);
+    expect((await get("token-c")).statusCode).toBe(429);
     await app.close();
+  });
+
+  it("gives each verified credential its own bucket from the same IP", async () => {
+    process.env.RATE_LIMIT_MAX = "2";
+    const kp = await generateKeyPair("ES256");
+    const app = await buildApp({ authKey: kp.publicKey });
+    const token = (sub: string) =>
+      new SignJWT({ email: `${sub}@example.com` })
+        .setProtectedHeader({ alg: "ES256" })
+        .setSubject(sub)
+        .setIssuedAt()
+        .setExpirationTime("1h")
+        .sign(kp.privateKey);
+    const [a, b] = [await token("limit-a"), await token("limit-b")];
+    const get = (t?: string) =>
+      app.inject({
+        method: "GET",
+        url: "/me",
+        headers: t ? { authorization: `Bearer ${t}` } : {},
+      });
+
+    // The first request of each counts against the IP, which is then used up.
+    expect((await get(a)).statusCode).toBe(200);
+    expect((await get(b)).statusCode).toBe(200);
+    expect((await get()).statusCode).toBe(429);
+    for (const t of [a, b]) {
+      expect((await get(t)).statusCode).toBe(200);
+      expect((await get(t)).statusCode).toBe(200);
+      expect((await get(t)).statusCode).toBe(429);
+    }
+    await app.close();
+    await closeDb();
+  });
+
+  it("limits rotating made-up personal access tokens on an authenticated route", async () => {
+    process.env.RATE_LIMIT_MAX = "2";
+    const app = await buildApp();
+    const get = (n: number) =>
+      app.inject({
+        method: "GET",
+        url: "/me",
+        headers: { authorization: `Bearer pt_made-up-${n}` },
+      });
+
+    expect((await get(1)).statusCode).toBe(401);
+    expect((await get(2)).statusCode).toBe(401);
+    expect((await get(3)).statusCode).toBe(429);
+    await app.close();
+    await closeDb();
+  });
+
+  it("limits rotating made-up tokens on the public storage route", async () => {
+    const app = await buildApp();
+    const get = (n: number) =>
+      app.inject({
+        method: "GET",
+        url: "/storage/x?exp=1&sig=y",
+        headers: { authorization: `Bearer pt_made-up-${n}` },
+      });
+
+    for (let n = 0; n < 60; n++) expect((await get(n)).statusCode).not.toBe(429);
+    expect((await get(60)).statusCode).toBe(429);
+    await app.close();
+  });
+
+  it("does not share verified credentials between app instances", async () => {
+    const first = await buildApp();
+    const second = await buildApp();
+    first.verifiedCredentials.add("Bearer x");
+
+    expect(second.verifiedCredentials.has(credentialHash("Bearer x"))).toBe(false);
+    await first.close();
+    await second.close();
   });
 
   it("reflects an allowlisted CORS origin", async () => {

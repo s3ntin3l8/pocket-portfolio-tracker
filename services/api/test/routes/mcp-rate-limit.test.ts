@@ -55,6 +55,8 @@ const call = (id: number) =>
 
 describe("rate limiting of tool calls", () => {
   it("counts the inner API request against the same per-credential bucket", async () => {
+    // A credential gets its own bucket once it has authenticated; this counts against the IP.
+    await app.inject({ method: "GET", url: "/me", headers: { authorization: `Bearer ${jwt}` } });
     // Budget is 3. Call 1 = outer (1) + inner (2). Call 2 = outer (3) ok, inner (4) -> 429.
     const first = await call(1);
     expect(first.json().result.isError ?? false).toBe(false);

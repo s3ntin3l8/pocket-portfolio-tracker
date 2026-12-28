@@ -3,25 +3,30 @@ import type { FastifyInstance } from "fastify";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
 import cors from "@fastify/cors";
-import { createHash } from "node:crypto";
+import { credentialHash, VerifiedCredentials } from "../lib/verified-credentials.js";
 
 export const securityPlugin = fp(async (app: FastifyInstance) => {
   // Security headers (CSP, HSTS, etc.).
   await app.register(helmet);
 
   // Basic abuse protection. Tune via RATE_LIMIT_MAX / RATE_LIMIT_WINDOW.
-  // Keyed per credential, not per IP: the web tier's server-side loaders all share one
-  // egress IP, so an IP key made every user count against one bucket. The key is a hash
-  // of the raw Authorization header — NOT the (unverified at this stage) JWT `sub`, which
-  // anyone could forge to exhaust a victim's bucket. Unauthenticated requests fall back
-  // to the client IP.
+  // A verified credential gets its own bucket: the web tier's server-side loaders all share
+  // one egress IP, so an IP key made every user count against one bucket. Everything else
+  // counts against the client IP: no header, a made-up or rejected value, and a new
+  // credential until `app.authenticate` has accepted it once. The limiter runs before
+  // authentication, so it reads the set of accepted header hashes, never `request.user`.
+  // The key is a hash of the raw Authorization header, not the (unverified here) JWT `sub`,
+  // which anyone could forge to exhaust a victim's bucket.
+  const verified = new VerifiedCredentials();
+  app.decorate("verifiedCredentials", verified);
   await app.register(rateLimit, {
     max: app.config.RATE_LIMIT_MAX,
     timeWindow: app.config.RATE_LIMIT_WINDOW,
     keyGenerator: (request) => {
       const auth = request.headers.authorization;
-      if (typeof auth === "string" && /^bearer\s+\S/i.test(auth)) {
-        return `cred:${createHash("sha256").update(auth).digest("hex")}`;
+      if (auth) {
+        const hash = credentialHash(auth);
+        if (verified.has(hash)) return `cred:${hash}`;
       }
       return request.ip;
     },
@@ -40,3 +45,10 @@ export const securityPlugin = fp(async (app: FastifyInstance) => {
     methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE"],
   });
 });
+
+declare module "fastify" {
+  interface FastifyInstance {
+    /** Credentials the rate limiter may key on; `app.authenticate` adds to it. */
+    verifiedCredentials: VerifiedCredentials;
+  }
+}
