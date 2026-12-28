@@ -5,7 +5,7 @@
 ```bash
 npm install                # installs all workspace deps (single root lockfile)
 cp .env.example .env       # defaults to embedded PGlite + local-folder storage
-make dev-setup              # links .env into apps/web, seeds the demo dataset
+make dev-setup              # builds the workspace packages, links .env into apps/web, seeds the demo dataset
 make install-hooks          # pre-commit + pre-push git hooks (see below)
 ```
 
