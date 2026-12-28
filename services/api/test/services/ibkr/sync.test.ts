@@ -13,7 +13,7 @@ import {
 import { ensureDb, getDb, closeDb } from "../../../src/db/client.js";
 import { EncryptionService } from "../../../src/services/encryption.js";
 import { syncIbkrConnection } from "../../../src/services/ibkr/sync.js";
-import { runIbkrSyncSweep } from "../../../src/services/scheduler/broker-sync.js";
+import { runIbkrSyncSweep } from "../../../src/services/scheduler/ibkr-sync.js";
 import type { IbkrFlexClient } from "../../../src/services/ibkr/flex-client.js";
 import { IbkrFlexError } from "../../../src/services/ibkr/flex-client.js";
 import { readFileSync } from "node:fs";
