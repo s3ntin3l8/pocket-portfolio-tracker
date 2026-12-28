@@ -85,7 +85,8 @@ import {
 import { gcStagedReceipts } from "../storage/receipts.js";
 import { purgeExpiredConversations } from "./assistant-history.js";
 import { resetStaleSyncFlags, reapAbandonedPairings } from "./scheduler/cleanup.js";
-import { runTrSyncSweep, runIbkrSyncSweep } from "./scheduler/broker-sync.js";
+import { runTrSyncJobs } from "./scheduler/tr-sync.js";
+import { runIbkrSyncJobs } from "./scheduler/ibkr-sync.js";
 import {
   setActiveBoss,
   usesPglite,
@@ -245,24 +246,17 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
   // path triggered via POST /tr/connection/sync); otherwise all connected or errored accounts
   // are synced (the cron path). `syncing` is cleared after each connection whether it
   // succeeded or failed, so the frontend poller always sees a terminal state.
-  // The worker body and its connection selection live in scheduler/broker-sync.ts.
+  // The worker body lives in scheduler/tr-sync.ts, the connection rules in broker-sync.ts.
   await boss.createQueue(TR_SYNC_QUEUE);
   await boss.work(TR_SYNC_QUEUE, async (jobs) => {
-    const connectionId =
-      Array.isArray(jobs) && jobs.length > 0
-        ? (jobs[0]?.data as Record<string, unknown> | null)?.connectionId
-        : undefined;
-    await runTrSyncSweep(
-      {
-        db: getDb(),
-        log: app.log,
-        sync: (conn) =>
-          syncTrConnection(getDb(), app.encryption, app.pytr, conn, app.log, app.storage, {
-            onExpired: () => notifyTrLoginExpired(pushDeps(app), conn.userId),
-          }),
-      },
-      typeof connectionId === "string" ? connectionId : undefined,
-    );
+    await runTrSyncJobs(jobs, {
+      db: getDb(),
+      log: app.log,
+      sync: (conn) =>
+        syncTrConnection(getDb(), app.encryption, app.pytr, conn, app.log, app.storage, {
+          onExpired: () => notifyTrLoginExpired(pushDeps(app), conn.userId),
+        }),
+    });
   });
   await scheduleTracked(boss, TR_SYNC_QUEUE, TR_SYNC_CRON);
 
@@ -272,18 +266,11 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
   const ibkrSyncCron = app.config.IBKR_SYNC_CRON;
   await boss.createQueue(IBKR_SYNC_QUEUE);
   await boss.work(IBKR_SYNC_QUEUE, async (jobs) => {
-    const connectionId =
-      Array.isArray(jobs) && jobs.length > 0
-        ? (jobs[0]?.data as Record<string, unknown> | null)?.connectionId
-        : undefined;
-    await runIbkrSyncSweep(
-      {
-        db: getDb(),
-        log: app.log,
-        sync: (conn) => syncIbkrConnection(getDb(), app.encryption, app.ibkrFlex, conn, app.log),
-      },
-      typeof connectionId === "string" ? connectionId : undefined,
-    );
+    await runIbkrSyncJobs(jobs, {
+      db: getDb(),
+      log: app.log,
+      sync: (conn) => syncIbkrConnection(getDb(), app.encryption, app.ibkrFlex, conn, app.log),
+    });
   });
   await scheduleTracked(boss, IBKR_SYNC_QUEUE, ibkrSyncCron);
 

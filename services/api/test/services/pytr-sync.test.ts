@@ -9,7 +9,7 @@ import {
 } from "@portfolio/db";
 import { ensureDb, getDb, closeDb } from "../../src/db/client.js";
 import { syncTrConnection } from "../../src/services/pytr/sync.js";
-import { runTrSyncSweep } from "../../src/services/scheduler/broker-sync.js";
+import { runTrSyncSweep } from "../../src/services/scheduler/tr-sync.js";
 import { PytrAuthError, PytrError } from "../../src/services/pytr/runner.js";
 import { enc, runnerWith, EVENTS, draftTxIds, makeConnection } from "./pytr-sync-helpers.js";
 
