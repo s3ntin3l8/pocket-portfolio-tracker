@@ -442,9 +442,9 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
 --workspace @portfolio/web` (boots PGlite + demo seed + `next dev` on ports 3101/3105, see
   CONTRIBUTING.md). Excluded from Vitest; `turbo test` never runs it. In CI it runs in two
   shards (the `e2e-shard` matrix job in `.github/workflows/ci-cd.yml`, each with its own
-  database, so a spec file must not depend on another one having run); `e2e` is the required
-  check over both. Each shard **builds the workspace packages first**: the API resolves them
-  from `dist/`, so a fresh checkout has no `dist/` to run against.
+  database, so a spec file must not depend on another one having run); the `e2e` job over both
+  is a required status check on `main`. Each shard **builds the workspace packages first**: the API
+  resolves them from `dist/`, so a fresh checkout has no `dist/` to run against.
 - **Python (pytr):** the vendored Trade Republic entrypoints in `services/api/python`
   have **pytest** unit tests (`test_tr_export.py`, `test_tr_export_transfers.py`,
   `test_tr_documents.py`, `test_tr_login.py`) for what the Node mapper tests don't exercise,
