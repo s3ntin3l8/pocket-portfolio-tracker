@@ -392,6 +392,8 @@ export function loadDotenvEarly(
 /**
  * These two switches are on only for the exact value "true". Any other set value (including
  * "" or "1") has always meant off, so map it to "false" instead of failing validation.
+ *
+ * Deliberately rewrites `env` in place, like `resolveFileSecrets`: @fastify/env reads it next.
  */
 function normalizeSwitches(env: NodeJS.ProcessEnv = process.env): void {
   for (const key of ["BORSE_FRANKFURT_ENABLED", "TIMING_ENABLED"]) {

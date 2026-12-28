@@ -134,6 +134,29 @@ describe("admin provider config", () => {
     expect(typeof res.encryptionEnabled).toBe("boolean");
   });
 
+  it("GET /admin/providers takes a key's env source from the typed config", async () => {
+    const t = await token("admin-key-source", [ADMIN_GROUP]);
+    const keySource = async () => {
+      const res = await app.inject({ method: "GET", url: "/admin/providers", headers: auth(t) });
+      const { providers } = res.json() as {
+        providers: { id: string; keySource: "db" | "env" | null }[];
+      };
+      return providers.find((p) => p.id === "twelvedata")!.keySource;
+    };
+    const original = app.config.TWELVEDATA_API_KEY;
+    // Only the config changes, so reading process.env instead would fail here.
+    vi.stubEnv("TWELVEDATA_API_KEY", "");
+    try {
+      app.config.TWELVEDATA_API_KEY = "config-key";
+      expect(await keySource()).toBe("env");
+      app.config.TWELVEDATA_API_KEY = "";
+      expect(await keySource()).toBeNull();
+    } finally {
+      app.config.TWELVEDATA_API_KEY = original;
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("GET /admin/providers reports a provider the circuit breaker is skipping as paused", async () => {
     const quota: MarketDataProvider = {
       name: "eodhd",
