@@ -27,6 +27,8 @@ Log in to Client Portal at [https://www.interactivebrokers.com/sso/Login](https:
 | Period                   | Daily                                              |
 | Include Cancelled Trades | No                                                 |
 
+> **Include Cancelled Trades** must stay **No**: a cancellation row is reported as an import issue, and the original trade is not removed.
+
 > **Date Range note:** The tracker's dedup system (resolved-events ledger) prevents already-confirmed transactions from being re-staged, so a rolling 365-day window is safe — confirmed events are never duplicated even if they re-appear in a later fetch.
 
 ---
@@ -170,15 +172,14 @@ Required fields:
 | `Transaction ID`     | Stable external ID — used for dedup |
 | `Con ID`             | IB contract ID                      |
 
-Only **stock splits** are auto-mapped:
+**Forward splits** are staged as zero-cost share additions for you to review:
 
 | Type code | Description           |
 | --------- | --------------------- |
 | `SO`      | Stock split (forward) |
 | `FS`      | Forward split         |
-| `RS`      | Reverse split         |
 
-Mergers, spinoffs, rights, tender offers, and other corporate action types are skipped — they require manual review. They will be surfaced as import errors in the draft review screen.
+Reverse splits (`RS`, or any split with a negative quantity) and all other types (mergers, spinoffs, rights, tender offers, …) are listed as import issues and must be recorded by hand. So is a split row without a usable quantity.
 
 ---
 
