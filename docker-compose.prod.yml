@@ -145,7 +145,6 @@ services:
       PUBLIC_API_URL: ${PUBLIC_API_URL:-}
       MCP_WRITE_SCOPE: ${MCP_WRITE_SCOPE:-pocket:write}
       # Market data providers (all optional — see .env.example for what each unlocks).
-      ITICK_API_KEY: ${ITICK_API_KEY:-}
       TWELVEDATA_API_KEY: ${TWELVEDATA_API_KEY:-}
       GOLDAPI_KEY: ${GOLDAPI_KEY:-}
       OPENFIGI_API_KEY: ${OPENFIGI_API_KEY:-}
