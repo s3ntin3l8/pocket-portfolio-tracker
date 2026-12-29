@@ -125,6 +125,9 @@ describe("startup with saved storage settings", () => {
         app.storage.put("k", Buffer.from("x"), { mimeType: "text/plain" }),
       ).rejects.toThrow(REFUSAL);
       await expect(app.storage.getSignedUrl("k")).rejects.toThrow(REFUSAL);
+      const res = await app.inject({ method: "GET", url: "/storage/k" });
+      expect(res.statusCode).toBe(503);
+      expect(res.json().error).toMatch(REFUSAL);
     });
   });
 
