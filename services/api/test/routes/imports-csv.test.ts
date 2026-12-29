@@ -1,7 +1,7 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
 import { eq } from "drizzle-orm";
-import { screenshotImports } from "@portfolio/db";
+import { screenshotImports, transactions } from "@portfolio/db";
 import { shortHash } from "../../src/services/parsers/hash.js";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
@@ -355,6 +355,75 @@ describe("CSV import → confirm flow", () => {
     });
     expect(emptyMat.statusCode).toBe(400);
     expect(emptyMat.json().error).toBe("nothing_to_materialize");
+  });
+
+  const depot = async (t: string, name: string) =>
+    (
+      await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers: auth(t),
+        payload: { name, baseCurrency: "EUR" },
+      })
+    ).json().id as string;
+
+  const materialize = (t: string, importId: string, portfolioId: string) =>
+    app.inject({
+      method: "POST",
+      url: `/imports/${importId}/materialize`,
+      headers: auth(t),
+      payload: { portfolioId },
+    });
+
+  const rowsOfImport = (importId: string) =>
+    app.db
+      .select({ portfolioId: transactions.portfolioId })
+      .from(transactions)
+      .where(eq(transactions.importId, importId));
+
+  it("materialize: two overlapping calls for different depots write one depot only", async () => {
+    const t = await token("mat-race");
+    const a = await depot(t, "Race A");
+    const b = await depot(t, "Race B");
+    const importId = (await upload(t, CSV)).json().importId as string;
+
+    // Hold both requests at the write transaction, so both have passed the unlocked status check
+    // before either writes. Left to themselves they may simply run one after the other.
+    const open = app.db.transaction.bind(app.db);
+    let release!: () => void;
+    const bothArrived = new Promise<void>((resolve) => (release = resolve));
+    let arrived = 0;
+    const gate = vi.spyOn(app.db, "transaction").mockImplementation(async (run, config) => {
+      if (++arrived === 2) release();
+      await bothArrived;
+      return open(run, config);
+    });
+
+    const results = await Promise.all([materialize(t, importId, a), materialize(t, importId, b)]);
+    gate.mockRestore();
+    expect(arrived).toBe(2);
+    expect(results.map((r) => r.statusCode).sort()).toEqual([201, 409]);
+    expect(results.find((r) => r.statusCode === 409)!.json().error).toBe("already_confirmed");
+
+    const winner = results.find((r) => r.statusCode === 201)!.json().portfolioId;
+    const rows = await rowsOfImport(importId);
+    expect(rows.length).toBeGreaterThan(0);
+    expect(new Set(rows.map((r) => r.portfolioId))).toEqual(new Set([winner]));
+  });
+
+  it("materialize: a discarded import answers 409 not_draft and writes nothing", async () => {
+    const t = await token("mat-discarded");
+    const pid = await depot(t, "Discarded");
+    const importId = (await upload(t, CSV)).json().importId as string;
+    await app.db
+      .update(screenshotImports)
+      .set({ status: "discarded" })
+      .where(eq(screenshotImports.id, importId));
+
+    const res = await materialize(t, importId, pid);
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toBe("not_draft");
+    expect(await rowsOfImport(importId)).toEqual([]);
   });
 
   it("account-check pre-flight: flags the selected-portfolio mismatch, clears on the matched one (#197)", async () => {

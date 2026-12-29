@@ -164,7 +164,7 @@ export function registerProposeRoute(app: FastifyInstance) {
       try {
         await materializeResolvedDrafts(app, {
           imp,
-          drafts,
+          userId,
           parserTag: AI_PARSER,
           targetPortfolioId: candidate,
         });
