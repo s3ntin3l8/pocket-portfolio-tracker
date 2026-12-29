@@ -5,6 +5,7 @@ import { corporateActions, instruments, prices, transactions } from "@portfolio/
 import {
   type CorporateAction,
   computeHoldings,
+  hasObservedPriceSeries,
   periodPriceChange,
   convert,
   toDateKey,
@@ -283,6 +284,8 @@ export async function computeConcentrationSection(
       let staleSkipped = 0;
       for (const instId of heldAtEnd.keys()) {
         if (!heldAtStartSet.has(instId)) continue;
+        const inst = instMap.get(instId);
+        if (!inst || !hasObservedPriceSeries(inst)) continue;
         const priceStart = latestPriceBefore(instId, startDate);
         // Prefer manualPrice directly for the END price — legacy bonds have synthetic
         // par rows at/after manualPriceAt in the stored series, so a backward lookup
@@ -315,7 +318,7 @@ export async function computeConcentrationSection(
           if (move.reason === "implausible") {
             app.log.warn(
               {
-                symbol: instMap.get(instId)?.symbol,
+                symbol: inst.symbol,
                 pct: move.pct,
                 window: `${startDate}→${latestDate}`,
               },
@@ -326,8 +329,6 @@ export async function computeConcentrationSection(
         }
         const pct = move.pct;
 
-        const inst = instMap.get(instId);
-        if (!inst) continue;
         movers.push({
           instrumentId: instId,
           symbol: inst.symbol ?? "—",

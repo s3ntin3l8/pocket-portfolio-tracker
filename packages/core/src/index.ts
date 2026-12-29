@@ -139,6 +139,7 @@ export {
   type BuildDailyValueFlowsInput,
 } from "./twr.js";
 export {
+  hasObservedPriceSeries,
   periodPriceChange,
   yearToDateChange,
   type DatedPrice,

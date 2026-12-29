@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   daysBetweenKeys,
+  hasObservedPriceSeries,
   periodPriceChange,
   yearToDateChange,
   type CorporateAction,
@@ -18,6 +19,24 @@ const base = {
   corporateActions: [] as CorporateAction[],
   asOf: "2026-06-30",
 };
+
+describe("hasObservedPriceSeries", () => {
+  it.each(["equity", "etf", "gold", "crypto", "derivative"])("allows %s closes", (assetClass) => {
+    expect(hasObservedPriceSeries({ assetClass, manualPrice: null })).toBe(true);
+  });
+
+  it.each([null, "0", "-1"])("excludes bonds with manual price %s", (manualPrice) => {
+    expect(hasObservedPriceSeries({ assetClass: "bond", manualPrice })).toBe(false);
+  });
+
+  it("allows bonds with a positive manual price", () => {
+    expect(hasObservedPriceSeries({ assetClass: "bond", manualPrice: "102" })).toBe(true);
+  });
+
+  it.each([null, "102"])("excludes mutual funds with manual price %s", (manualPrice) => {
+    expect(hasObservedPriceSeries({ assetClass: "mutual_fund", manualPrice })).toBe(false);
+  });
+});
 
 describe("periodPriceChange", () => {
   it("is end over start minus one, as a fraction", () => {
