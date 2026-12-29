@@ -101,17 +101,6 @@ export function selectType(label: string) {
   fireEvent.click(option);
 }
 
-/** The retired buckets, as the type each one opened on. */
-export function selectBucket(label: string) {
-  const first: Record<string, string> = {
-    [m.bucketCash]: TYPE_LABEL.deposit,
-    [m.bucketIncome]: TYPE_LABEL.dividend,
-    [m.bucketTrade]: TYPE_LABEL.buy,
-    [m.bucketTransfer]: TYPE_LABEL.transfer_in,
-  };
-  selectType(first[label] ?? label);
-}
-
 export function selectSubType(label: string) {
   selectType(label);
 }
