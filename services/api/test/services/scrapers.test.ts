@@ -22,6 +22,11 @@ import {
   UBS_BUYBACK_KEY,
   navKey,
 } from "../../src/services/scrapers/store.js";
+import {
+  ScrapedBuybackProvider,
+  ScrapedNavProvider,
+} from "../../src/services/market-data/providers.js";
+import { dropStaleQuotes } from "../../src/services/price-cache.js";
 
 // A trimmed real-structure snapshot of galeri24.co.id/harga-emas (Nuxt CSS-grid, no tables).
 const GALERI24_HTML = readFileSync(
@@ -162,6 +167,30 @@ describe("scraped_quotes store", () => {
     await upsertScrapedQuote(db, "k1", 678.9, "test"); // overwrite
     expect(await getScrapedQuote(db, "k1")).toBe(678.9);
     expect(await getScrapedQuote(db, "missing")).toBeNull();
+  });
+
+  it("scraped providers report when the value was written, so an old one is stale", async () => {
+    const db = getDb();
+    const now = new Date();
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 86_400_000);
+    await upsertScrapedQuote(db, ANTAM_BUYBACK_KEY, 2591100, "test", thirtyDaysAgo);
+    await upsertScrapedQuote(db, navKey("OLDNAV"), 1234.56, "test", thirtyDaysAgo);
+
+    const gold = await new ScrapedBuybackProvider({
+      name: "antam",
+      market: "ANTAM",
+      key: ANTAM_BUYBACK_KEY,
+    }).getQuote({ symbol: "GOLD", market: "ANTAM", assetClass: "gold", currency: "IDR" });
+    const nav = await new ScrapedNavProvider().getQuote({
+      symbol: "OLDNAV",
+      market: "IDX",
+      assetClass: "mutual_fund",
+      currency: "IDR",
+    });
+
+    expect(gold?.asOf).toBe(thirtyDaysAgo.toISOString());
+    expect(nav?.asOf).toBe(thirtyDaysAgo.toISOString());
+    expect(dropStaleQuotes({ gold: gold!, nav: nav! }, now)).toEqual({});
   });
 
   it("refreshAntamBuyback scrapes and caches the buyback", async () => {

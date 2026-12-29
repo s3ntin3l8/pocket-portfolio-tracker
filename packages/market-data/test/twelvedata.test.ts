@@ -27,6 +27,35 @@ describe("TwelveDataProvider", () => {
     expect(seenUrl).toContain("exchange=IDX");
   });
 
+  const thirtyDaysAgo = Math.floor(Date.now() / 1000) - 30 * 86_400;
+  const quoteWith = (times: { last_quote_at?: number; timestamp?: number }) =>
+    new TwelveDataProvider("key", {
+      fetch: mockFetch(() => ({ body: { close: "9500", ...times } })),
+    }).getQuote(bbca);
+
+  it("uses last_quote_at (Unix seconds) as asOf", async () => {
+    const quote = await quoteWith({
+      last_quote_at: thirtyDaysAgo,
+      timestamp: thirtyDaysAgo - 3600,
+    });
+    expect(quote?.asOf).toBe(new Date(thirtyDaysAgo * 1000).toISOString());
+  });
+
+  it("falls back to timestamp when last_quote_at is absent or 0", async () => {
+    const expected = new Date(thirtyDaysAgo * 1000).toISOString();
+    expect((await quoteWith({ timestamp: thirtyDaysAgo }))?.asOf).toBe(expected);
+    expect((await quoteWith({ last_quote_at: 0, timestamp: thirtyDaysAgo }))?.asOf).toBe(expected);
+  });
+
+  it("stamps the fetch time when the response has no usable time", async () => {
+    for (const times of [{}, { last_quote_at: 0, timestamp: 1e20 }]) {
+      const before = Date.now();
+      const asOf = Date.parse((await quoteWith(times))!.asOf);
+      expect(asOf).toBeGreaterThanOrEqual(before);
+      expect(asOf).toBeLessThanOrEqual(Date.now());
+    }
+  });
+
   it("converts gold (per-ounce) to a per-gram price, incl. previous close", async () => {
     const provider = new TwelveDataProvider("key", {
       fetch: mockFetch(() => ({

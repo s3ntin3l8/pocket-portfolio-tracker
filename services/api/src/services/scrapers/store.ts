@@ -30,15 +30,26 @@ export async function upsertScrapedQuote(
     });
 }
 
-/** Read one cached value as a finite number, or `null` if absent / unparseable. */
-export async function getScrapedQuote(db: DB, key: string): Promise<number | null> {
+/**
+ * Read one cached value with the time the scraper last wrote it, or `null` if the value is
+ * absent / unparseable.
+ */
+export async function getScrapedQuoteRow(
+  db: DB,
+  key: string,
+): Promise<{ value: number; updatedAt: Date } | null> {
   const [row] = await db
-    .select({ value: scrapedQuotes.value })
+    .select({ value: scrapedQuotes.value, updatedAt: scrapedQuotes.updatedAt })
     .from(scrapedQuotes)
     .where(eq(scrapedQuotes.key, key));
   if (!row) return null;
-  const n = Number(row.value);
-  return Number.isFinite(n) ? n : null;
+  const value = Number(row.value);
+  return Number.isFinite(value) ? { value, updatedAt: row.updatedAt } : null;
+}
+
+/** Read one cached value as a finite number, or `null` if absent / unparseable. */
+export async function getScrapedQuote(db: DB, key: string): Promise<number | null> {
+  return (await getScrapedQuoteRow(db, key))?.value ?? null;
 }
 
 /** Scrape the Antam buyback and cache it. Returns the value, or `null` if unavailable. */

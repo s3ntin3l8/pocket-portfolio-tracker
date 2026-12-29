@@ -1,4 +1,5 @@
 import { withTimeout } from "./http.js";
+import { epochToIso } from "./quote-time.js";
 import type {
   AssetClass,
   InstrumentRef,
@@ -44,14 +45,17 @@ export class GoldApiProvider implements MarketDataProvider {
     const data = (await res.json()) as {
       price_gram_24k?: number;
       price?: number;
+      timestamp?: number;
     };
     const perGram =
       data.price_gram_24k ?? (data.price !== undefined ? data.price / TROY_OUNCE_GRAMS : undefined);
     if (perGram === undefined) return null;
+    // GoldAPI shows the unit by example only (seconds), so 1e12 and up reads as milliseconds.
+    const msPerUnit = (data.timestamp ?? 0) >= 1e12 ? 1 : 1000;
     return {
       price: String(perGram),
       currency: ref.currency,
-      asOf: new Date().toISOString(),
+      asOf: epochToIso(data.timestamp, msPerUnit) ?? new Date().toISOString(),
     };
   }
 
