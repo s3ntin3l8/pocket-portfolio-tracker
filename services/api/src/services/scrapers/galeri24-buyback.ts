@@ -1,4 +1,11 @@
-import * as cheerio from "cheerio";
+import {
+  attribute,
+  childElements,
+  descendantElements,
+  hasClass,
+  parseHtml,
+  textContent,
+} from "./html.js";
 import { BROWSER_HEADERS } from "./http.js";
 
 /**
@@ -53,17 +60,17 @@ function parseWeight(text: string): number {
  * quote" rather than throwing.
  */
 export function extractBuybackFromHtml(html: string, brand = "GALERI 24"): number | null {
-  const $ = cheerio.load(html);
   // Match on `data-id` (test fixture) or bare `id` (real galeri24.co.id markup). `brand` is
   // one of the page's section ids (`GALERI 24`, `UBS`, `ANTAM`, …); the UBS scraper reuses this.
-  const section = $(`[data-id="${brand}"],[id="${brand}"]`);
-  if (section.length === 0) return null;
+  const sections = descendantElements(parseHtml(html)).filter(
+    (el) => attribute(el, "data-id") === brand || attribute(el, "id") === brand,
+  );
 
-  for (const row of section.find(".grid-cols-5").toArray()) {
-    const cells = $(row)
-      .children("div")
-      .toArray()
-      .map((c) => $(c).text().trim());
+  for (const row of sections.flatMap(descendantElements)) {
+    if (!hasClass(row, "grid-cols-5")) continue;
+    const cells = childElements(row)
+      .filter((c) => c.tagName === "div")
+      .map((c) => textContent(c).trim());
     if (cells.length < 2) continue; // not a data row
     if (parseWeight(cells[0]) !== 1) continue; // skip the header + other weights
     const buyback = parseIdr(cells[cells.length - 1]);

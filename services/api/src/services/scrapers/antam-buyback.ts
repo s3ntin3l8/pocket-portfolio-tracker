@@ -1,4 +1,4 @@
-import * as cheerio from "cheerio";
+import { descendantElements, parseHtml, textContent } from "./html.js";
 import { BROWSER_HEADERS } from "./http.js";
 
 /**
@@ -34,11 +34,12 @@ export async function scrapeAntamBuyback(
 /**
  * Pull the per-gram buyback out of the harga-emas.org markup. The page renders
  * `Update harga LM Antam: <date>` followed by `Harga pembelian kembali: Rp2.591.100 /grm`.
- * We flatten the DOM to text (cheerio drops the interleaved HTML comments the page emits)
+ * We flatten the DOM to text (dropping the interleaved HTML comments the page emits)
  * and read the first amount after that label, stripping Indonesian thousands separators.
  */
 export function extractBuybackFromHtml(html: string): number | null {
-  const text = cheerio.load(html)("body").text().replace(/\s+/g, " ");
+  const body = descendantElements(parseHtml(html)).find((el) => el.tagName === "body");
+  const text = body ? textContent(body).replace(/\s+/g, " ") : "";
   const m = text.match(/Harga pembelian kembali:\s*Rp\s*([\d.]+)/i);
   if (!m) return null;
   const value = Number(m[1].replace(/\./g, ""));
