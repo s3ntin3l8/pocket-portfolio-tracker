@@ -41,8 +41,6 @@ vi.mock("@/lib/api", () => ({
   }),
 }));
 
-const m = messages.Manage.tx;
-
 const INSTRUMENT: Instrument = {
   id: "i1",
   isin: null,
@@ -149,7 +147,7 @@ describe("add-transaction disclosures", () => {
   it("reports the custom-instrument disclosure state", () => {
     renderForm();
 
-    const toggle = screen.getByRole("button", { name: m.customInstrumentToggle });
+    const toggle = screen.getByRole("button", { name: messages.ByHand.customLink });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(controlledPanel(toggle)).toBeInTheDocument();
 

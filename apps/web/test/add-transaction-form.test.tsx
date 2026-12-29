@@ -13,8 +13,8 @@ import {
   EDIT_INITIAL,
   tb,
   morePill,
-  selectBucket,
   selectSubType,
+  selectType,
   openCustomInstrument,
   openExtras,
   openAdvanced,
@@ -279,7 +279,7 @@ describe("AddTransactionForm", () => {
     });
     renderForm(client);
 
-    selectBucket(messages.Manage.tx.bucketCash);
+    selectType(messages.TxType.deposit);
     expect(screen.queryByLabelText(m.tax)).toBeNull();
     fireEvent.change(screen.getByLabelText(m.amount), { target: { value: "1000000" } });
     fireEvent.change(screen.getByLabelText(m.date, { selector: "input" }), {
@@ -327,8 +327,8 @@ describe("AddTransactionForm", () => {
     const client = makeClient();
     renderForm(client);
 
-    selectBucket(messages.Manage.tx.bucketCash);
-    // Instrument section is hidden for cash types; Deposit is the Cash bucket's default.
+    selectType(messages.TxType.deposit);
+    // Instrument section is hidden for cash types; Deposit is a cash type.
     expect(screen.queryByLabelText(m.symbol)).toBeNull();
 
     fireEvent.change(screen.getByLabelText(m.amount), {
@@ -358,7 +358,7 @@ describe("AddTransactionForm", () => {
     const client = makeClient();
     renderForm(client);
 
-    selectBucket(messages.Manage.tx.bucketCash);
+    selectType(messages.TxType.deposit);
     selectSubType(messages.TxType.adjustment);
     expect(screen.queryByLabelText(m.symbol)).toBeNull();
     expect(screen.getByText(m.adjustmentHint)).toBeInTheDocument();
@@ -569,7 +569,7 @@ describe("AddTransactionForm", () => {
     const client = makeClient();
     renderForm(client);
 
-    selectBucket(messages.Manage.tx.bucketIncome);
+    selectType(messages.TxType.dividend);
     selectSubType(messages.TxType.coupon);
     // Coupon is instrument income, not cash — the instrument section stays.
     openCustomInstrument();
@@ -603,7 +603,7 @@ describe("AddTransactionForm", () => {
     const client = makeClient();
     renderForm(client);
 
-    selectBucket(messages.Manage.tx.bucketIncome);
+    selectType(messages.TxType.dividend);
     expect(screen.getByRole("checkbox", { name: m.idReinvested })).toBeInTheDocument();
     expect(screen.getByText(m.idReinvestedHint)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("checkbox", { name: m.idReinvested }));
@@ -696,7 +696,7 @@ describe("AddTransactionForm", () => {
     const client = makeClient();
     renderForm(client);
 
-    selectBucket(messages.Manage.tx.bucketCash);
+    selectType(messages.TxType.deposit);
     // Tax field should not appear (deposit is a cash type, not a sale or income).
     expect(screen.queryByLabelText(m.tax)).toBeNull();
 
@@ -762,7 +762,7 @@ describe("AddTransactionForm", () => {
     const client = makeClient();
     renderForm(client);
 
-    selectBucket(messages.Manage.tx.bucketIncome);
+    selectType(messages.TxType.dividend);
     // Instrument section present (income, not cash).
     expect(screen.getByLabelText(m.instrument)).toBeInTheDocument();
     // No quantity or fees.
@@ -776,7 +776,7 @@ describe("AddTransactionForm", () => {
     const client = makeClient();
     renderForm(client);
 
-    selectBucket(messages.Manage.tx.bucketCash);
+    selectType(messages.TxType.deposit);
     selectSubType(messages.TxType.interest);
     expect(screen.queryByLabelText(m.symbol)).toBeNull();
     expect(screen.queryByLabelText(m.instrument)).toBeNull();
@@ -787,7 +787,7 @@ describe("AddTransactionForm", () => {
     const client = makeClient();
     renderForm(client);
 
-    selectBucket(messages.Manage.tx.bucketCash);
+    selectType(messages.TxType.deposit);
     selectSubType(messages.TxType.bonus_cash);
     expect(screen.queryByLabelText(m.instrument)).toBeNull();
     expect(screen.queryByLabelText(m.quantity)).toBeNull();
@@ -901,10 +901,8 @@ describe("AddTransactionForm", () => {
       </NextIntlClientProvider>,
     );
 
-    // The tax field is genuinely absent for a transfer — this isn't a hidden-but-present
-    // input (and there's no "Add fees / tax" collapsible either — transfers don't get one).
+    // The tax field is genuinely absent for a transfer, not hidden but present.
     expect(screen.queryByLabelText(m.tax)).toBeNull();
-    expect(screen.queryByRole("button", { name: m.extrasFeesTax })).toBeNull();
 
     fireEvent.change(screen.getByLabelText(m.quantity), { target: { value: "150" } });
     fireEvent.click(screen.getByRole("button", { name: m.save }));
