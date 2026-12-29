@@ -3215,19 +3215,6 @@
     "dismissedShowAgain": "{count} dismissed · Show again",
     "portfolioTag": "Portfolio"
   },
-  "KpiPicker": {
-    "title": "Customize dashboard",
-    "description": "Choose which KPIs to show.",
-    "netWorth": "Net worth",
-    "xirr": "Return (XIRR)",
-    "dayChange": "Day change",
-    "totalPnL": "Total P&L",
-    "income": "Income",
-    "cash": "Cash",
-    "positions": "Positions",
-    "save": "Save",
-    "cancel": "Cancel"
-  },
   "unmappedTypes": {
     "owner": "Account: {email}",
     "ownerDescription": "These reached the importer but have no mapping yet, so they're excluded from that account's balances until added to the mapper.",

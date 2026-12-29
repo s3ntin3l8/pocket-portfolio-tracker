@@ -23,7 +23,6 @@ export const screenshotImports = pgTable(
     portfolioId: uuid("portfolio_id").references(() => portfolios.id, {
       onDelete: "set null",
     }),
-    storagePath: text("storage_path"),
     parser: text("parser"),
     model: text("model"),
     parsedJson: jsonb("parsed_json"),

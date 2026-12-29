@@ -50,8 +50,6 @@ describe("preferences", () => {
     });
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.dashboardPeriod).toBe("max");
-    expect(body.dashboardKpis).toBeNull();
     // No-op safety: a user with no prefs row at all must see the exact same defaults
     // as before this change — German tax + purchase_price cost basis, unchanged.
     expect(body.costBasisMode).toBe("purchase_price");
@@ -101,53 +99,6 @@ describe("preferences", () => {
       payload: { taxRegime: "US" },
     });
     expect(res.statusCode).toBe(400);
-  });
-
-  it("PUT /me/preferences upserts and GET returns updated values", async () => {
-    const t = await token("prefs-user-2");
-
-    // Set preferences
-    const put = await app.inject({
-      method: "PUT",
-      url: "/me/preferences",
-      headers: auth(t),
-      payload: { dashboardPeriod: "1y", dashboardKpis: ["netWorth", "xirr"] },
-    });
-    expect(put.statusCode).toBe(200);
-    expect(put.json().dashboardPeriod).toBe("1y");
-    expect(put.json().dashboardKpis).toEqual(["netWorth", "xirr"]);
-
-    // GET should reflect the update
-    const get = await app.inject({
-      method: "GET",
-      url: "/me/preferences",
-      headers: auth(t),
-    });
-    expect(get.statusCode).toBe(200);
-    expect(get.json().dashboardPeriod).toBe("1y");
-    expect(get.json().dashboardKpis).toEqual(["netWorth", "xirr"]);
-  });
-
-  it("PUT /me/preferences second call updates without clobbering unspecified fields", async () => {
-    const t = await token("prefs-user-3");
-
-    // First PUT: set period and kpis
-    await app.inject({
-      method: "PUT",
-      url: "/me/preferences",
-      headers: auth(t),
-      payload: { dashboardPeriod: "5y", dashboardKpis: ["netWorth"] },
-    });
-
-    // Second PUT: update only kpis
-    const put2 = await app.inject({
-      method: "PUT",
-      url: "/me/preferences",
-      headers: auth(t),
-      payload: { dashboardKpis: ["netWorth", "cash"] },
-    });
-    expect(put2.statusCode).toBe(200);
-    expect(put2.json().dashboardKpis).toEqual(["netWorth", "cash"]);
   });
 
   it("GET /networth?period=ytd response includes period field", async () => {
@@ -271,14 +222,16 @@ describe("preferences", () => {
     expect(res.statusCode).toBe(400);
   });
 
-  it("PUT /me/preferences rejects invalid period", async () => {
-    const t = await token("prefs-user-bad");
+  it("PUT /me/preferences ignores a removed key sent by an old client", async () => {
+    const t = await token("prefs-user-old-client");
     const res = await app.inject({
       method: "PUT",
       url: "/me/preferences",
       headers: auth(t),
-      payload: { dashboardPeriod: "10y" },
+      payload: { dashboardPeriod: "1y", taxRegime: "ID" },
     });
-    expect(res.statusCode).toBe(400);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().taxRegime).toBe("ID");
+    expect(res.json()).not.toHaveProperty("dashboardPeriod");
   });
 });

@@ -4,7 +4,6 @@ import {
   text,
   numeric,
   integer,
-  jsonb,
   date,
   timestamp,
   uniqueIndex,
@@ -17,8 +16,6 @@ export const userPreferences = pgTable("user_preferences", {
   userId: uuid("user_id")
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
-  dashboardPeriod: text("dashboard_period").notNull().default("max"),
-  dashboardKpis: jsonb("dashboard_kpis").$type<string[]>(),
   costBasisMode: text("cost_basis_mode").notNull().default("purchase_price"),
   taxRegime: text("tax_regime").notNull().default("DE"),
   riskFreeRate: numeric("risk_free_rate"),

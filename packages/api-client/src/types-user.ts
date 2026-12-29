@@ -51,8 +51,6 @@ export interface AccountHolderInput {
 }
 
 export interface UserPreferences {
-  dashboardPeriod: "ytd" | "1y" | "5y" | "max";
-  dashboardKpis: string[] | null;
   /** Global cost-basis method — replaces the old per-page `?costBasis=` toggle. */
   costBasisMode: "purchase_price" | "total_paid";
   /** Global tax regime — drives the Tax screen (DE/ID) and the sparplan harvest gate. */

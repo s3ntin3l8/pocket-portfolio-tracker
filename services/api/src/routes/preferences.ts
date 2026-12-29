@@ -45,8 +45,6 @@ export async function preferencesRoute(app: FastifyInstance) {
     request.timingName = "GET /me/preferences";
     request.timingMeta = {};
     return {
-      dashboardPeriod: prefs?.dashboardPeriod ?? "max",
-      dashboardKpis: prefs?.dashboardKpis ?? null,
       costBasisMode: prefs?.costBasisMode ?? "purchase_price",
       taxRegime: prefs?.taxRegime ?? "DE",
       benchmarkSymbols:
@@ -97,8 +95,6 @@ export async function preferencesRoute(app: FastifyInstance) {
         .insert(userPreferences)
         .values({
           userId: id,
-          dashboardPeriod: body.dashboardPeriod ?? "max",
-          dashboardKpis: body.dashboardKpis ?? null,
           costBasisMode: body.costBasisMode ?? "purchase_price",
           taxRegime: body.taxRegime ?? "DE",
           riskFreeRate: body.riskFreeRate != null ? String(body.riskFreeRate) : null,
@@ -111,10 +107,6 @@ export async function preferencesRoute(app: FastifyInstance) {
         .onConflictDoUpdate({
           target: userPreferences.userId,
           set: {
-            ...(body.dashboardPeriod !== undefined
-              ? { dashboardPeriod: body.dashboardPeriod }
-              : {}),
-            ...(body.dashboardKpis !== undefined ? { dashboardKpis: body.dashboardKpis } : {}),
             ...(body.costBasisMode !== undefined ? { costBasisMode: body.costBasisMode } : {}),
             ...(body.taxRegime !== undefined ? { taxRegime: body.taxRegime } : {}),
             ...(body.riskFreeRate !== undefined
@@ -166,8 +158,6 @@ export async function preferencesRoute(app: FastifyInstance) {
     request.timingMeta = {};
 
     return {
-      dashboardPeriod: updated?.dashboardPeriod ?? "max",
-      dashboardKpis: updated?.dashboardKpis ?? null,
       costBasisMode: updated?.costBasisMode ?? "purchase_price",
       taxRegime: updated?.taxRegime ?? "DE",
       benchmarkSymbols: finalSymbols,

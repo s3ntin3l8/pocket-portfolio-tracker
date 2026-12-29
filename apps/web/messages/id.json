@@ -3215,19 +3215,6 @@
     "dismissedShowAgain": "{count} disembunyikan · Tampilkan lagi",
     "portfolioTag": "Portofolio"
   },
-  "KpiPicker": {
-    "title": "Sesuaikan dasbor",
-    "description": "Pilih KPI yang ingin ditampilkan.",
-    "netWorth": "Kekayaan bersih",
-    "xirr": "Imbal hasil (XIRR)",
-    "dayChange": "Perubahan harian",
-    "totalPnL": "Total untung/rugi",
-    "income": "Pendapatan",
-    "cash": "Kas",
-    "positions": "Posisi",
-    "save": "Simpan",
-    "cancel": "Batal"
-  },
   "unmappedTypes": {
     "owner": "Akun: {email}",
     "ownerDescription": "Ini sampai ke pengimpor tetapi belum memiliki pemetaan, sehingga dikecualikan dari saldo akun tersebut hingga ditambahkan ke mapper.",
