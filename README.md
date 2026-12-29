@@ -302,6 +302,20 @@ check in mind (and make sure your e-mail scope maps `email_verified` truthfully)
 it is explicitly `development` (the `.env.example` default for local dev); never set that
 on a deployment.
 
+### Deleting an account
+
+Anyone can delete their own account in **Settings → Maintenance → Delete account**: the user,
+every depot, transaction and stored document, the broker connections and the access tokens.
+A local account confirms with its current password, a single sign-on account with its e-mail
+address; signing in through Authentik again creates a new, empty account, while a token issued
+before the deletion is refused. If a stored file cannot be removed, the account is kept and the
+request can be repeated. An admin who is the
+only admin cannot delete themselves while other users exist (make another user an admin first).
+The sole user of an install can, which resets it: with no users left, the root page offers the
+"create your admin account" form again (local auth). Server-wide settings and cached market
+data stay, and so does an audit-log entry naming the deleted account's sign-in subject (for a
+local account that contains the e-mail address).
+
 ## Conventions
 
 - **ESM throughout** (`"type": "module"`); `.ts` sources import with `.js` specifiers

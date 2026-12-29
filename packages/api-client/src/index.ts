@@ -240,6 +240,10 @@ export function createApiClient(config: ApiClientConfig) {
     me: () => request<User>("GET", "/me"),
     updateMe: (input: UserUpdate) => request<User>("PATCH", "/me", input),
     completeOnboarding: () => request<User>("POST", "/me/onboarding/complete"),
+    // Deletes the whole account. A local account confirms with its password, a single
+    // sign-on account with its e-mail address. 400 confirmation_mismatch, 409 last_admin.
+    deleteMe: (input: { password: string } | { email: string }) =>
+      request<{ deleted: true }>("DELETE", "/me", input),
 
     // Personal access tokens (programmatic API access scoped to the user).
     listApiTokens: () => request<ApiToken[]>("GET", "/me/tokens"),

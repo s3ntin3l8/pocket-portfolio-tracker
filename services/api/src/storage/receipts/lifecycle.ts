@@ -201,18 +201,30 @@ export async function getStagedDocumentId(
   return row?.id ?? null;
 }
 
+/**
+ * Best-effort by default: a failed delete is logged and ignored. With `strict` it throws
+ * once every delete has been tried, for a caller that must not drop the rows naming a
+ * file that is still there. A key that no longer exists is a success either way (the
+ * providers resolve for it).
+ */
 export async function deleteStorageObjects(
   app: Pick<FastifyInstance, "storage" | "log">,
   rows: { id: string; storageKey: string }[],
   context: string,
+  { strict = false }: { strict?: boolean } = {},
 ): Promise<void> {
+  let failed = 0;
   await Promise.all(
     rows.map(async (row) => {
       try {
         await app.storage.delete(row.storageKey);
       } catch (err) {
-        app.log.warn({ err, key: row.storageKey, context }, "storage.delete failed (non-fatal)");
+        failed++;
+        app.log.warn({ err, key: row.storageKey, context }, "storage.delete failed");
       }
     }),
   );
+  if (strict && failed > 0) {
+    throw new Error(`storage delete failed for ${failed} of ${rows.length} objects (${context})`);
+  }
 }

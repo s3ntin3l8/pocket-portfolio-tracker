@@ -25,6 +25,7 @@ import { ApiTokens } from "@/components/api-tokens";
 import { McpConnectRow } from "@/components/mcp-connect-card";
 import { IntegrityCheck } from "@/components/integrity-check";
 import { HistoryRecheck } from "@/components/history-recheck";
+import { DeleteAccount } from "@/components/delete-account";
 import { DisplayCurrency } from "@/components/display-currency";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { ThemeSwitcher } from "@/components/theme-switcher";
@@ -256,6 +257,7 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
             <IntegrityCheck lead />
             <HistoryRecheck />
             <ConnectedSources tr={tr} ibkr={ibkr} />
+            {me && <DeleteAccount email={me.email} local={me.authSub.startsWith("local|")} />}
           </GroupGrid>
         </SectionBox>
       ),

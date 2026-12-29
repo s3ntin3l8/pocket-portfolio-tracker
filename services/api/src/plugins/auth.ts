@@ -7,6 +7,7 @@ import type { JWTVerifyGetKey, JWTVerifyOptions } from "jose";
 import { eq } from "drizzle-orm";
 import { users, apiTokens } from "@portfolio/db";
 import { ownedPortfolio } from "../routes/helpers.js";
+import { wasAccountDeletedSince } from "../services/deleted-accounts.js";
 import type { PortfolioWithHolder } from "../lib/portfolio.js";
 
 // A key (local public key for tests) or a JWKS resolver function (remote, prod).
@@ -321,6 +322,7 @@ export const authPlugin = fp<AuthPluginOptions>(async (app: FastifyInstance, opt
           isAdmin = adminGroup !== "" && groups.includes(adminGroup);
           emailVerified = payload.email_verified === true;
           authMethod = "jwt";
+          tokenIssuedAt = payload.iat;
         }
       } catch {
         // OIDC verification failed — fall through to local auth if configured
@@ -395,6 +397,11 @@ export const authPlugin = fp<AuthPluginOptions>(async (app: FastifyInstance, opt
       // user rows, and everyone the connector application admits would get an account.
       if (authMethod === "oauth") {
         return reply.code(401).send({ error: "account_required" });
+      }
+      // A token from before the account was deleted (an open tab, a second device) must
+      // not bring it back.
+      if (await wasAccountDeletedSince(app.db, sub!, tokenIssuedAt)) {
+        return reply.code(401).send({ error: "invalid_token" });
       }
       // OIDC JIT-insert. The happy path is a brand-new user; the recovery path handles
       // the local→OIDC migration when the email we want to use is already taken by a

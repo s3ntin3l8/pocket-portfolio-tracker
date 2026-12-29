@@ -952,6 +952,19 @@
       "tags": ["check", "audit"]
     },
     {
+      "name": "settings-delete-account",
+      "path": "/en/settings/maintenance",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"Delete account…\"]"
+        },
+        {
+          "waitFor": "role=dialog"
+        }
+      ]
+    },
+    {
       "name": "settings-revoke-token",
       "path": "/en/settings/assistant",
       "tags": ["check", "audit"],
