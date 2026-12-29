@@ -407,7 +407,14 @@
       "over": "{pp} pp melebihi target",
       "under": "{pp} pp di bawah target",
       "legendCurrent": "Bobot saat ini",
-      "legendTarget": "Target"
+      "legendTarget": "Target",
+      "newCashLabel": "Dana baru",
+      "newCashSubmit": "Lihat pembagian",
+      "newCashResult": "Saran pembelian",
+      "newCashTotal": "Total",
+      "newCashEmpty": "Tidak ada kelas aset di bawah target, jadi tidak ada yang perlu dibagi.",
+      "newCashInvalid": "Masukkan jumlah lebih besar dari nol.",
+      "newCashFailed": "Gagal menghitung pembagian. Coba lagi."
     },
     "concentration": {
       "label": "Konsentrasi",

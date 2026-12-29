@@ -407,7 +407,14 @@
       "over": "{pp} pp over",
       "under": "{pp} pp under",
       "legendCurrent": "Current weight",
-      "legendTarget": "Target"
+      "legendTarget": "Target",
+      "newCashLabel": "New cash",
+      "newCashSubmit": "Show split",
+      "newCashResult": "Suggested purchases",
+      "newCashTotal": "Total",
+      "newCashEmpty": "No asset class is under target, so there is nothing to split.",
+      "newCashInvalid": "Enter an amount greater than zero.",
+      "newCashFailed": "Could not calculate the split. Try again."
     },
     "concentration": {
       "label": "Concentration",
