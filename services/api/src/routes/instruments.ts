@@ -136,13 +136,13 @@ export async function instrumentsRoute(app: FastifyInstance) {
                 .select()
                 .from(instruments)
                 .where(conditions)
-                .orderBy(asc(instruments.symbol))
+                .orderBy(asc(instruments.symbol), asc(instruments.market))
                 .limit(pageSize)
                 .offset((page - 1) * pageSize)
             : app.db
                 .select()
                 .from(instruments)
-                .orderBy(asc(instruments.symbol))
+                .orderBy(asc(instruments.symbol), asc(instruments.market))
                 .limit(pageSize)
                 .offset((page - 1) * pageSize),
         ]);
@@ -164,9 +164,11 @@ export async function instrumentsRoute(app: FastifyInstance) {
           ilike(instruments.wkn, `%${q}%`),
         )
       : undefined;
-    const rows = conditions
-      ? await app.db.select().from(instruments).where(conditions).orderBy(asc(instruments.symbol))
-      : await app.db.select().from(instruments).orderBy(asc(instruments.symbol));
+    const rows = await app.db
+      .select()
+      .from(instruments)
+      .where(conditions)
+      .orderBy(asc(instruments.symbol), asc(instruments.market));
     request.timingName = "GET /instruments";
     request.timingMeta = { q, rowCount: rows.length };
     return rows.map(withValidatedSchedule);

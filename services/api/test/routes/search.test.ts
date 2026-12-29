@@ -196,6 +196,87 @@ describe("GET /search", () => {
     expect(ownedIdx).toBeLessThan(catalogIdx);
   });
 
+  describe("with more matching instruments than the default limit", () => {
+    const symbols = Array.from({ length: 25 }, (_, i) => `LIMITMATCH${String(i).padStart(2, "0")}`);
+    const lastSymbol = symbols[24];
+    const url = "/search?q=LIMITMATCH";
+    let owner: string;
+
+    beforeAll(async () => {
+      const listings = await app.db
+        .insert(instruments)
+        .values(
+          symbols.map((symbol) => ({
+            symbol,
+            market: "IDX",
+            assetClass: "equity" as const,
+            currency: "IDR",
+            name: symbol,
+          })),
+        )
+        .returning();
+      const owned = listings.find((listing) => listing.symbol === lastSymbol)!;
+      owner = await token("search-limit-owner");
+      const pfId = await createPortfolio(owner);
+      await createTransaction(owner, pfId, {
+        type: "buy",
+        instrumentId: owned.id,
+        quantity: "1",
+        price: "1000",
+        currency: "IDR",
+        executedAt: "2026-01-15T00:00:00.000Z",
+      });
+    });
+
+    it("includes the alphabetically last match first when owned", async () => {
+      const res = await app.inject({ method: "GET", url, headers: auth(owner) });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().instruments).toMatchObject([
+        { symbol: lastSymbol, owned: true },
+        ...symbols.slice(0, 19).map((symbol) => ({ symbol, owned: false })),
+      ]);
+    });
+
+    it.each([true, false])(
+      "returns the first 20 unowned matches for another user (has portfolio: %s)",
+      async (hasPortfolio) => {
+        const t = await token(`search-limit-other-${hasPortfolio}`);
+        if (hasPortfolio) await createPortfolio(t);
+
+        const res = await app.inject({ method: "GET", url, headers: auth(t) });
+        expect(res.statusCode).toBe(200);
+        expect(res.json().instruments).toMatchObject(
+          symbols.slice(0, 20).map((symbol) => ({ symbol, owned: false })),
+        );
+      },
+    );
+
+    it("excludes ownership from portfolios outside the selected holder", async () => {
+      const headers = auth(owner);
+      const holder = await app.inject({
+        method: "POST",
+        url: "/account-holders",
+        headers,
+        payload: { name: "Other holder", type: "self" },
+      });
+      expect(holder.statusCode).toBe(201);
+      const holderId: string = holder.json().id;
+      const pf = await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers,
+        payload: { name: "Other portfolio", baseCurrency: "IDR", accountHolderId: holderId },
+      });
+      expect(pf.statusCode).toBe(201);
+
+      const res = await app.inject({ method: "GET", url: `${url}&holderId=${holderId}`, headers });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().instruments).toMatchObject(
+        symbols.slice(0, 20).map((symbol) => ({ symbol, owned: false })),
+      );
+    });
+  });
+
   it("does not leak another user's transactions", async () => {
     const alice = await token("search-alice");
     const bob = await token("search-bob");
