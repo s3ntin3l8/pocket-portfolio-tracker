@@ -63,6 +63,15 @@ answered the approval poll with a status pytr doesn't treat as pending or confir
 vendored login tolerated a response with no terminal state if it set a session cookie; pytr's
 does not.
 
+## One connection per login
+
+A login holds one Trade Republic connection. Connecting a second Trade Republic account under the
+same login **replaces the first one's stored credentials** (phone, PIN and session) and points the
+connection at the depot you connected from, so the first account stops syncing. This happens as
+soon as the new pairing starts, even if you never approve it. To track more than one Trade Republic
+account, either give each person their own login (each login has its own connections), or keep the
+further account current by CSV or PDF import into that account's portfolio.
+
 ## Session lifetime
 
 A Trade Republic login lasts **24 hours**, and syncing does not extend it. The `tr_refresh` cookie

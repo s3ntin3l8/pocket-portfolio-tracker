@@ -9,6 +9,10 @@ Brokers, Trade Republic, Coinbase), and direct **broker sync** — Trade Republi
 gold, bonds, mutual funds (reksa dana), and cash** with live IDX prices and a real-time
 gold ticker.
 
+Broker sync holds one account per broker per login (see
+[Trade Republic](docs/trade_republic.md#one-connection-per-login) and
+[Interactive Brokers](docs/interactive_brokers.md#one-connection-per-login)).
+
 Beyond holdings and P&L, it covers a full portfolio-management workflow: contribution
 vs. performance tracking (XIRR/TWR), a round-trip **trade log**, **allocation** breakdown
 with drift/rebalancing targets, German and Indonesian **tax** reporting (Freistellungsauftrag,

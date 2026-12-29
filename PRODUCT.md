@@ -11,7 +11,8 @@ web
 - **Primary: one household managing its real money.** Adults with assets in Germany and
   Indonesia, holding depots at several brokers, plus joint and children's accounts
   (account holders, per-depot Freistellungsauftrag). They check net worth and performance
-  regularly, import new activity from their brokers, and prepare yearly tax figures.
+  regularly, import new activity from their brokers, and prepare yearly tax figures. Direct
+  broker sync is one account per broker per login.
 - **Secondary: self-hosting investors.** Privacy-minded people who run Pocket on their own
   server for their own household, typically with German and/or Indonesian brokers. The
   product should serve them deliberately (first-run admin setup, local email/password
