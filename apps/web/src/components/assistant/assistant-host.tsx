@@ -35,17 +35,17 @@ function readWide(): boolean {
   }
 }
 
-/**
- * Owns the conversation (so it survives closing and reopening the panel, and a resize between the
- * phone dialog and the desktop dock) and renders the right container. Loaded lazily the first time
- * the assistant is opened, so none of this, nor the markdown renderer, is in the initial bundle.
- */
 /** A seeded open starts typing only on wide screens: on a phone, focusing the composer raises
  *  the keyboard over the suggestions (the dialog leaves focus alone there for the same reason). */
 function focusOnWide(ref: RefObject<HTMLTextAreaElement | null>) {
   if (window.matchMedia?.("(min-width: 768px)").matches) ref.current?.focus();
 }
 
+/**
+ * Owns the conversation (so it survives closing and reopening the panel, and a resize between the
+ * phone dialog and the desktop dock) and renders the right container. Loaded lazily the first time
+ * the assistant is opened, so none of this, nor the markdown renderer, is in the initial bundle.
+ */
 export default function AssistantHost({
   open,
   onOpenChange,
