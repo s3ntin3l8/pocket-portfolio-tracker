@@ -1,4 +1,5 @@
 import { withTimeout } from "./http.js";
+import { LookupFailures } from "./lookup-failures.js";
 import { toDateKey } from "@portfolio/core";
 import {
   MarketDataError,
@@ -69,8 +70,9 @@ export class CoinGeckoProvider implements MarketDataProvider {
   private readonly baseUrl: string;
   private readonly apiKey?: string;
   private readonly doFetch: typeof fetch;
-  /** Memoised ticker → coin-id resolution (caches misses as `null`). */
+  /** Memoised ticker → coin-id resolution (caches a successful "no match" as `null`). */
   private readonly idCache = new Map<string, string | null>();
+  private readonly idFailures = new LookupFailures();
 
   constructor(opts: CoinGeckoOptions = {}) {
     this.baseUrl = opts.baseUrl ?? "https://api.coingecko.com/api/v3";
@@ -95,16 +97,18 @@ export class CoinGeckoProvider implements MarketDataProvider {
     if (!ticker) return null;
     const cached = this.idCache.get(ticker);
     if (cached !== undefined) return cached;
+    if (this.idFailures.isRecent(ticker)) return null;
 
-    let id: string | null = null;
     const res = await this.fetchJson(`/search?query=${encodeURIComponent(ticker)}`);
-    if (res.ok) {
-      const data = (await res.json()) as { coins?: CoinGeckoSearchCoin[] };
-      // `/search` ranks by market-cap; take the first exact symbol match so "BTC" → bitcoin
-      // rather than a low-cap coin that merely contains the query in its name.
-      const match = (data.coins ?? []).find((c) => c.symbol?.toLowerCase() === ticker);
-      id = match?.id ?? null;
+    if (!res.ok) {
+      this.idFailures.record(ticker);
+      return null;
     }
+    const data = (await res.json()) as { coins?: CoinGeckoSearchCoin[] };
+    // `/search` ranks by market-cap; take the first exact symbol match so "BTC" → bitcoin
+    // rather than a low-cap coin that merely contains the query in its name.
+    const match = (data.coins ?? []).find((c) => c.symbol?.toLowerCase() === ticker);
+    const id = match?.id ?? null;
     this.idCache.set(ticker, id);
     return id;
   }
