@@ -155,7 +155,9 @@ export function AppShell({
                       top padding is the safe-area inset, and its 62px row matches
                       `--topbar-h`, which sticky table heads and the selection bar sit under.
                       No backdrop blur (a flat frame), so no `material-chrome` and no
-                      `useRepaintOnResume` (#451 is a backdrop-filter bug).
+                      `useRepaintOnResume` (#451 is a backdrop-filter bug). The layers that
+                      do blur and use the hook are `SelectionBarShell` and the income
+                      timeline's year headers.
 
                       w-full + will-change-transform: iOS Safari otherwise paints a sticky
                       element's background only part way across the scroll container (#472).

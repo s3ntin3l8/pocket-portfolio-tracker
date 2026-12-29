@@ -1,9 +1,11 @@
 "use client";
 
+import { useRef } from "react";
 import { InfoTip } from "@/components/ui/tooltip";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useFullScreenOverlayRegistration } from "@/components/full-screen-overlay";
+import { useRepaintOnResume } from "@/lib/use-repaint-on-resume";
 
 /**
  * Shared chrome for a contextual batch-action bar (row selection mode) — used by both
@@ -36,9 +38,13 @@ export function SelectionBarShell({
   children?: React.ReactNode;
 }) {
   useFullScreenOverlayRegistration(true);
+  // The phone bar is a tappable `backdrop-filter` layer (#451).
+  const ref = useRef<HTMLDivElement>(null);
+  useRepaintOnResume(ref);
 
   return (
     <div
+      ref={ref}
       className={cn(
         "material-chrome flex min-h-12 items-center justify-between gap-3 border-border bg-card/60 px-4 py-2 text-sm",
         "max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:mb-0 max-md:z-30 max-md:min-h-14 max-md:rounded-none max-md:border-t max-md:bg-background/95 max-md:px-4 max-md:py-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:shadow-modal max-md:backdrop-blur-sm",

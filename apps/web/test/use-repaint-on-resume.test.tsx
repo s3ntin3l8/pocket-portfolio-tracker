@@ -72,4 +72,38 @@ describe("useRepaintOnResume", () => {
     box.raf?.(0);
     expect(el.style.backdropFilter).toBe("blur(12px)");
   });
+
+  it("keeps the original styles when both resume events fire before the next frame", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => frames.push(cb));
+
+    const { getByTestId } = render(<Fixture />);
+    const el = getByTestId("target");
+
+    setVisibility("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("pageshow"));
+    frames.splice(0).forEach((cb) => cb(0));
+
+    expect(el.style.backdropFilter).toBe("blur(12px)");
+    expect(el.style.transform).toBe("");
+
+    // A later resume repaints again.
+    window.dispatchEvent(new Event("pageshow"));
+    expect(el.style.backdropFilter).toBe("none");
+  });
+
+  it("restores the styles and cancels the frame when unmounted mid-repaint", () => {
+    mockNextFrame();
+    const cancel = vi.spyOn(window, "cancelAnimationFrame");
+
+    const { getByTestId, unmount } = render(<Fixture />);
+    const el = getByTestId("target");
+
+    window.dispatchEvent(new Event("pageshow"));
+    unmount();
+
+    expect(cancel).toHaveBeenCalledWith(1);
+    expect(el.style.backdropFilter).toBe("blur(12px)");
+  });
 });
