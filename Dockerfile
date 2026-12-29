@@ -74,7 +74,8 @@ ENV PYTR_PYTHON_BIN=/opt/pytr-venv/bin/python
 # Pre-create /app/logs (default LOG_DIR mount point, see docker-compose.yml) so a fresh
 # named volume mounted there inherits node:node ownership from the image instead of
 # root's default — otherwise the non-root `node` user can't mkdir/write into it.
-RUN mkdir -p /app/logs && chown -R node:node /app
+# /app/storage is the same for folder storage (docker-compose.prod.yml's `apistorage`).
+RUN mkdir -p /app/logs /app/storage && chown -R node:node /app
 USER node
 
 EXPOSE 3000
