@@ -4,7 +4,6 @@ import {
   MAX_PDF_TEXT_CHARS,
   attachmentLogFields,
   attachmentMarkers,
-  countAttachments,
   isValidAttachment,
   MAX_PDF_TEXT_TOTAL_CHARS,
   prepareAttachments,
@@ -83,13 +82,12 @@ describe("names, markers and log fields", () => {
     expect(attachmentMarkers(undefined)).toBe("");
   });
 
-  it("counts user attachments and logs count, types and size, never names or data", () => {
+  it("logs count, types and size, never names or data", () => {
     const messages: ChatMessage[] = [
       userWith([png("secret-name.png"), pdf("iban-statement.pdf")]),
       { role: "assistant", text: "ok", toolCalls: [] },
       { role: "user", content: "and?" },
     ];
-    expect(countAttachments(messages)).toBe(2);
     const fields = attachmentLogFields(messages);
     expect(fields).toEqual({
       attachments: 2,

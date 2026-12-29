@@ -9,7 +9,6 @@ import {
   marketValue,
   toDateKey,
   transferValueFlow,
-  type FxRateFn,
   type Holding,
   type PriceSeriesKind,
 } from "@portfolio/core";
@@ -29,12 +28,6 @@ import { isMarketOpen } from "./market-hours.js";
 
 /** Rows are pruned after ~8 days — comfortably enough for a 7D chart with headroom. */
 const INTRADAY_RETENTION_MS = 8 * 24 * 60 * 60 * 1000;
-
-/** A point on a net-worth-over-time series. */
-export interface NetWorthPoint {
-  date: string; // YYYY-MM-DD
-  netWorth: string;
-}
 
 /**
  * Record today's net-worth snapshot for every portfolio, in its base currency.
@@ -340,25 +333,4 @@ export function rangeStart(range: string, now: Date = new Date()): string | null
   const d = new Date(now);
   d.setUTCDate(d.getUTCDate() - span);
   return toDateKey(d);
-}
-
-/**
- * Collapse per-portfolio snapshots into one net-worth series in `displayCurrency`,
- * summing same-date values and converting each via the FX function for that row's own
- * date (`fxFor(date)`), so historical points use the rate that applied on the day.
- */
-export function aggregateByDate(
-  rows: { date: string; netWorth: string; currency: string }[],
-  fxFor: (date: string) => FxRateFn,
-  displayCurrency: string,
-): NetWorthPoint[] {
-  // Decimal sum (audit B12): the result is serialised as a money string.
-  const byDate = new Map<string, Decimal>();
-  for (const r of rows) {
-    const converted = convert(r.netWorth, r.currency, displayCurrency, fxFor(r.date));
-    byDate.set(r.date, (byDate.get(r.date) ?? new Decimal(0)).add(converted));
-  }
-  return [...byDate.entries()]
-    .sort((a, b) => (a[0] < b[0] ? -1 : 1))
-    .map(([date, netWorth]) => ({ date, netWorth: netWorth.toFixed() }));
 }

@@ -2,12 +2,7 @@ import { extractPdfText } from "../parsers/pdf-text.js";
 import type { AttachmentSupport, ChatAttachment, ChatMessage } from "./types.js";
 
 /** Opt-in document attachments for the assistant. Bytes live in memory for one request only. */
-export const ATTACHMENT_MEDIA_TYPES = [
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-  "application/pdf",
-] as const;
+
 /**
  * Per request. The web sends a file once, with the message it was attached to, so this is per
  * message (plus the files of a turn that failed and is being retried).
@@ -56,10 +51,6 @@ export function isValidAttachment(a: ChatAttachment): boolean {
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(a.data)) return false;
   const bytes = Buffer.from(a.data, "base64");
   return bytes.length <= MAX_ATTACHMENT_BYTES && sniffMediaType(bytes) === a.mediaType;
-}
-
-export function countAttachments(messages: readonly ChatMessage[]): number {
-  return messages.reduce((n, m) => n + (m.role === "user" ? (m.attachments?.length ?? 0) : 0), 0);
 }
 
 /** A file name safe to put in a prompt or a history marker: no markup, no line breaks. */
