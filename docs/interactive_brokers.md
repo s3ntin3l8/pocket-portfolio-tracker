@@ -229,6 +229,17 @@ New transactions appear as drafts on the **Import** page. Review and confirm the
 
 ---
 
+## One connection per login
+
+A login holds one Interactive Brokers connection. Connecting a second IBKR account under the same
+login **replaces the first one's stored credentials** (token and query id) and points the
+connection at the depot you connected from, so the first account stops syncing. To track more than
+one IBKR account, either give each person their own login (each login has its own connections),
+or keep the further account current by file import: upload a CSV of its Flex Query **Trades**
+section (trades only) into that account's portfolio.
+
+---
+
 ## Booking automatically
 
 Each connection has a setting, `autoBookSynced`, **off by default**
