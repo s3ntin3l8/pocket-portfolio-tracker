@@ -1,5 +1,6 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { EodhdProvider, type InstrumentRef } from "../src/index.js";
+import { LOOKUP_FAILURE_RETRY_MS } from "../src/lookup-failures.js";
 import { mockFetch } from "./helpers.js";
 
 describe("EodhdProvider", () => {
@@ -114,6 +115,74 @@ describe("EodhdProvider", () => {
     expect(urls.at(-1)).toContain("/real-time/AEMD.XETRA");
     // Only one /search call (ISIN resolution) — currency resolution reused its result.
     expect(urls.filter((u) => u.includes("/search/")).length).toBe(1);
+  });
+
+  describe("failed lookups", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    /** A provider whose first `/search` answers 500 and every later one returns `hits`. */
+    function flakyProvider(hits: unknown[]) {
+      const calls = { search: 0 };
+      const provider = new EodhdProvider({
+        apiKey: "k",
+        fetch: mockFetch((url) => {
+          if (url.includes("/search/")) {
+            calls.search++;
+            return calls.search === 1 ? { ok: false, body: {} } : { body: hits };
+          }
+          return { body: { close: 51 } };
+        }),
+      });
+      return { provider, calls };
+    }
+
+    it("retries a failed ISIN search once the retry window has passed", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const { provider, calls } = flakyProvider([
+        { Code: "AEMD", Exchange: "XETRA", Currency: "EUR" },
+      ]);
+      const ref = { ...xetra, symbol: "IE00B4L5Y983" };
+      expect(await provider.getQuote(ref)).toBeNull();
+      expect(await provider.getQuote(ref)).toBeNull();
+      expect(calls.search).toBe(1); // within the window
+      vi.advanceTimersByTime(LOOKUP_FAILURE_RETRY_MS);
+      expect((await provider.getQuote(ref))?.price).toBe("51");
+      expect(calls.search).toBe(2);
+    });
+
+    it("uses the declared currency only until the failed currency lookup is retried", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const { provider, calls } = flakyProvider([
+        { Code: "AEMD", Exchange: "XETRA", Currency: "USD" },
+      ]);
+      expect((await provider.getQuote(xetra))?.currency).toBe("EUR");
+      expect((await provider.getQuote(xetra))?.currency).toBe("EUR");
+      expect(calls.search).toBe(1); // within the window
+      vi.advanceTimersByTime(LOOKUP_FAILURE_RETRY_MS);
+      expect((await provider.getQuote(xetra))?.currency).toBe("USD");
+      expect(calls.search).toBe(2);
+    });
+
+    it("memoises the declared currency after a successful search with no matching hit", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      let searchCalls = 0;
+      const provider = new EodhdProvider({
+        apiKey: "k",
+        fetch: mockFetch((url) => {
+          if (url.includes("/search/")) {
+            searchCalls++;
+            return { body: [] };
+          }
+          return { body: { close: 51 } };
+        }),
+      });
+      await provider.getQuote(xetra);
+      vi.advanceTimersByTime(LOOKUP_FAILURE_RETRY_MS);
+      expect((await provider.getQuote(xetra))?.currency).toBe("EUR");
+      expect(searchCalls).toBe(1);
+    });
   });
 
   it("memoises ISIN resolution and returns null on a missing/NA close", async () => {

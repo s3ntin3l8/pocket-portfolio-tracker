@@ -1,6 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { toDateKey } from "@portfolio/core";
 import { MarketDataError, YahooFinanceProvider, type InstrumentRef } from "../src/index.js";
+import { LOOKUP_FAILURE_RETRY_MS } from "../src/lookup-failures.js";
 import { bbca, mockFetch } from "./helpers.js";
 
 describe("YahooFinanceProvider", () => {
@@ -252,6 +253,10 @@ describe("YahooFinanceProvider", () => {
 });
 
 describe("YahooFinanceProvider ISIN fallback", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const chartBody = (price: number | null) => ({
     chart: {
       result: [
@@ -311,6 +316,26 @@ describe("YahooFinanceProvider ISIN fallback", () => {
     await provider.getQuote(isinRef);
     await provider.getQuote(isinRef);
     expect(searchCalls).toBe(1);
+  });
+
+  it("retries a failed ISIN search once the retry window has passed", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    let searchCalls = 0;
+    const provider = new YahooFinanceProvider({
+      fetch: mockFetch((url) => {
+        if (url.includes("/v1/finance/search")) {
+          searchCalls++;
+          return searchCalls === 1 ? { ok: false, body: {} } : { body: searchBody };
+        }
+        return { body: url.includes("AEMD.DE") ? chartBody(50) : chartBody(null) };
+      }),
+    });
+    expect(await provider.getQuote(isinRef)).toBeNull();
+    expect(await provider.getQuote(isinRef)).toBeNull();
+    expect(searchCalls).toBe(1); // within the window
+    vi.advanceTimersByTime(LOOKUP_FAILURE_RETRY_MS);
+    expect((await provider.getQuote(isinRef))?.price).toBe("50");
+    expect(searchCalls).toBe(2);
   });
 
   it("does not search when no ISIN is known", async () => {

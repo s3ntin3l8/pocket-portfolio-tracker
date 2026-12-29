@@ -1,4 +1,5 @@
 import { withTimeout } from "./http.js";
+import { LookupFailures } from "./lookup-failures.js";
 import { toDateKey } from "@portfolio/core";
 import type {
   AssetClass,
@@ -35,7 +36,7 @@ interface EodhdSearchHit {
  * (`/api/real-time/<code>.<exchange>`). When the instrument's symbol is an ISIN (or the
  * direct ticker misses), the search endpoint resolves the ISIN to a `<code>.<exchange>`
  * ticker, preferring the listing matching the instrument's market/currency. The resolved
- * ticker is memoised per ISIN.
+ * ticker is memoised per ISIN; a failed lookup is retried after `LOOKUP_FAILURE_RETRY_MS`.
  */
 export class EodhdProvider implements MarketDataProvider {
   readonly name = "eodhd";
@@ -43,6 +44,7 @@ export class EodhdProvider implements MarketDataProvider {
   private readonly baseUrl: string;
   private readonly doFetch: typeof fetch;
   private readonly isinTickerCache = new Map<string, string | null>();
+  private readonly isinTickerFailures = new LookupFailures();
   /**
    * Resolved native trading currency per EODHD ticker (e.g. `"MWOF.XETRA"` → `"USD"`).
    * Populated from the `/search` hit's `Currency` field — either as a side-effect of
@@ -50,6 +52,7 @@ export class EodhdProvider implements MarketDataProvider {
    * lookup on the direct-ticker path. Keyed by the full `<code>.<exchange>` ticker.
    */
   private readonly tickerCurrencyCache = new Map<string, string>();
+  private readonly tickerCurrencyFailures = new LookupFailures();
 
   constructor(opts: EodhdOptions) {
     this.apiKey = opts.apiKey;
@@ -89,27 +92,29 @@ export class EodhdProvider implements MarketDataProvider {
     if (!ref.isin) return null;
     const cached = this.isinTickerCache.get(ref.isin);
     if (cached !== undefined) return cached;
+    if (this.isinTickerFailures.isRecent(ref.isin)) return null;
 
     const res = await this.doFetch(
       `${this.baseUrl}/search/${encodeURIComponent(ref.isin)}?api_token=${this.apiKey}&fmt=json`,
     );
     this.assertNotQuota(res, "search");
-    let ticker: string | null = null;
-    if (res.ok) {
-      const hits = (await res.json()) as EodhdSearchHit[];
-      const usable = (hits ?? []).filter((h) => h.Code && h.Exchange);
-      const exchange = eodhdExchangeForMarket(ref.market);
-      const byMarket = exchange ? usable.find((h) => h.Exchange === exchange) : undefined;
-      const byCurrency = usable.find(
-        (h) => h.Currency === ref.currency || mapExchange(h.Exchange)?.currency === ref.currency,
-      );
-      const hit = byMarket ?? byCurrency ?? usable[0];
-      ticker = hit ? `${hit.Code}.${hit.Exchange}` : null;
-      // Opportunistically cache the chosen hit's trading currency so getQuote can stamp it
-      // without an extra /search call (zero additional API cost on the ISIN path).
-      if (ticker && hit?.Currency) {
-        this.tickerCurrencyCache.set(ticker, hit.Currency);
-      }
+    if (!res.ok) {
+      this.isinTickerFailures.record(ref.isin);
+      return null;
+    }
+    const hits = (await res.json()) as EodhdSearchHit[];
+    const usable = (hits ?? []).filter((h) => h.Code && h.Exchange);
+    const exchange = eodhdExchangeForMarket(ref.market);
+    const byMarket = exchange ? usable.find((h) => h.Exchange === exchange) : undefined;
+    const byCurrency = usable.find(
+      (h) => h.Currency === ref.currency || mapExchange(h.Exchange)?.currency === ref.currency,
+    );
+    const hit = byMarket ?? byCurrency ?? usable[0];
+    const ticker = hit ? `${hit.Code}.${hit.Exchange}` : null;
+    // Opportunistically cache the chosen hit's trading currency so getQuote can stamp it
+    // without an extra /search call (zero additional API cost on the ISIN path).
+    if (ticker && hit?.Currency) {
+      this.tickerCurrencyCache.set(ticker, hit.Currency);
     }
     this.isinTickerCache.set(ref.isin, ticker);
     return ticker;
@@ -123,11 +128,13 @@ export class EodhdProvider implements MarketDataProvider {
    * `resolveIsinTicker` (no extra calls). On the direct-ticker path (used by the scheduled
    * `refresh-prices` job which builds refs without an ISIN) we issue one memoised `/search`
    * by the bare symbol (e.g. `"MWOF"`) and find the hit whose `Code.Exchange` matches the
-   * ticker (`"MWOF.XETRA"`). Falls back to `ref.currency` on any miss / error.
+   * ticker (`"MWOF.XETRA"`). Falls back to `ref.currency` on any miss / error; the fallback
+   * is memoised only after a successful response.
    */
   private async resolveTickerCurrency(ref: InstrumentRef, ticker: string): Promise<string> {
     const cached = this.tickerCurrencyCache.get(ticker);
     if (cached !== undefined) return cached;
+    if (this.tickerCurrencyFailures.isRecent(ticker)) return ref.currency;
 
     const searchTerm = isIsin(ref.symbol) ? (ref.isin ?? ref.symbol) : ref.symbol;
     try {
@@ -140,17 +147,16 @@ export class EodhdProvider implements MarketDataProvider {
         const match = (hits ?? []).find(
           (h) => h.Code && h.Exchange && `${h.Code}.${h.Exchange}` === ticker,
         );
-        if (match?.Currency) {
-          this.tickerCurrencyCache.set(ticker, match.Currency);
-          return match.Currency;
-        }
+        // A successful answer is final, including one without a matching hit.
+        const currency = match?.Currency || ref.currency;
+        this.tickerCurrencyCache.set(ticker, currency);
+        return currency;
       }
     } catch (err) {
       if (err instanceof MarketDataError) throw err; // quota: let the breaker see it
       // network error — fall through to ref.currency
     }
-    // Cache the fallback so we don't keep retrying on every refresh tick.
-    this.tickerCurrencyCache.set(ticker, ref.currency);
+    this.tickerCurrencyFailures.record(ticker);
     return ref.currency;
   }
 

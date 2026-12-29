@@ -1,6 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { toDateKey } from "@portfolio/core";
 import { CoinGeckoProvider, type InstrumentRef } from "../src/index.js";
+import { LOOKUP_FAILURE_RETRY_MS } from "../src/lookup-failures.js";
 import { mockFetch } from "./helpers.js";
 
 describe("CoinGeckoProvider", () => {
@@ -61,6 +62,44 @@ describe("CoinGeckoProvider", () => {
     expect(priceUrl).toContain("vs_currencies=idr");
     expect(quote?.price).toBe("1000000000");
     expect(quote?.previousClose).toBeNull(); // no 24h change in the payload
+  });
+
+  describe("failed id lookup", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function flakyProvider() {
+      const calls = { search: 0 };
+      const provider = new CoinGeckoProvider({
+        fetch: mockFetch((url) => {
+          if (url.includes("/search")) {
+            calls.search++;
+            return calls.search === 1 ? { ok: false, status: 429, body: {} } : { body: searchBody };
+          }
+          return { body: { bitcoin: { usd: 65000 } } };
+        }),
+      });
+      return { provider, calls };
+    }
+
+    it("is retried once the retry window has passed", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const { provider, calls } = flakyProvider();
+      expect(await provider.getQuote(btc)).toBeNull();
+      vi.advanceTimersByTime(LOOKUP_FAILURE_RETRY_MS);
+      expect((await provider.getQuote(btc))?.price).toBe("65000");
+      expect(calls.search).toBe(2);
+    });
+
+    it("is not repeated within the retry window", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      const { provider, calls } = flakyProvider();
+      await provider.getQuote(btc);
+      vi.advanceTimersByTime(LOOKUP_FAILURE_RETRY_MS - 1);
+      expect(await provider.getQuote(btc)).toBeNull();
+      expect(calls.search).toBe(1);
+    });
   });
 
   it("memoises the ticker→id resolution across calls", async () => {

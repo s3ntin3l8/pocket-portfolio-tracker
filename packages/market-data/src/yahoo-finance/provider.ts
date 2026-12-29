@@ -1,4 +1,5 @@
 import { withTimeout } from "../http.js";
+import { LookupFailures } from "../lookup-failures.js";
 import type {
   AssetClass,
   Candle,
@@ -59,8 +60,9 @@ export class YahooFinanceProvider implements MarketDataProvider {
   readonly name = "yahoo";
   private readonly baseUrl: string;
   private readonly doFetch: typeof fetch;
-  /** Memoised ISIN → Yahoo symbol resolution (caches misses as `null`). */
+  /** Memoised ISIN → Yahoo symbol resolution (caches a successful "no match" as `null`). */
   private readonly isinSymbolCache = new Map<string, string | null>();
+  private readonly isinSymbolFailures = new LookupFailures();
   /**
    * Cached Yahoo crumb + cookie for the quoteSummary endpoint (valid ~23 hours).
    * The quoteSummary endpoint requires a crumb (fetched via /v1/test/getcrumb) and
@@ -175,13 +177,15 @@ export class YahooFinanceProvider implements MarketDataProvider {
    * listing whose venue matches the instrument's market, then its currency. A listing we
    * can't tie to the market or currency is rejected (no blind "first quote" fallback): the
    * quote stamps the result with `ref.currency`, so pricing an unrelated cross-listing — e.g.
-   * a USD London line for a EUR holding — would silently store a wrong-currency value. Result
-   * (incl. a miss) is memoised per ISIN.
+   * a USD London line for a EUR holding — would silently store a wrong-currency value. A
+   * successful answer (incl. a miss) is memoised per ISIN; a failed request is only
+   * remembered for `LOOKUP_FAILURE_RETRY_MS`.
    */
   private async resolveIsinSymbol(ref: InstrumentRef): Promise<string | null> {
     if (!ref.isin) return null;
     const cached = this.isinSymbolCache.get(ref.isin);
     if (cached !== undefined) return cached;
+    if (this.isinSymbolFailures.isRecent(ref.isin)) return null;
 
     const res = await this.doFetch(
       `${this.baseUrl}/v1/finance/search?q=${encodeURIComponent(
@@ -189,18 +193,19 @@ export class YahooFinanceProvider implements MarketDataProvider {
       )}&quotesCount=10&newsCount=0`,
       { headers: this.defaultHeaders },
     );
-    let symbol: string | null = null;
-    if (res.ok) {
-      const data = (await res.json()) as {
-        quotes?: { symbol?: string; exchange?: string }[];
-      };
-      const quotes = (data.quotes ?? []).filter((q): q is { symbol: string; exchange?: string } =>
-        Boolean(q.symbol),
-      );
-      const byMarket = quotes.find((q) => mapExchange(q.exchange)?.market === ref.market);
-      const byCurrency = quotes.find((q) => mapExchange(q.exchange)?.currency === ref.currency);
-      symbol = (byMarket ?? byCurrency)?.symbol ?? null;
+    if (!res.ok) {
+      this.isinSymbolFailures.record(ref.isin);
+      return null;
     }
+    const data = (await res.json()) as {
+      quotes?: { symbol?: string; exchange?: string }[];
+    };
+    const quotes = (data.quotes ?? []).filter((q): q is { symbol: string; exchange?: string } =>
+      Boolean(q.symbol),
+    );
+    const byMarket = quotes.find((q) => mapExchange(q.exchange)?.market === ref.market);
+    const byCurrency = quotes.find((q) => mapExchange(q.exchange)?.currency === ref.currency);
+    const symbol = (byMarket ?? byCurrency)?.symbol ?? null;
     this.isinSymbolCache.set(ref.isin, symbol);
     return symbol;
   }
