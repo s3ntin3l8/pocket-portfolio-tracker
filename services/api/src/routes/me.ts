@@ -54,12 +54,13 @@ function confirmsDeletion(
   user: { authSub: string; email: string; passwordHash: string | null },
   input: z.infer<typeof deleteAccountSchema>,
 ): boolean {
+  // Only stored data decides which check runs; what the request sent is only ever compared.
   if (user.authSub.startsWith("local|")) {
-    return Boolean(
-      input.password && user.passwordHash && verifyPassword(input.password, user.passwordHash),
-    );
+    return user.passwordHash ? verifyPassword(input.password ?? "", user.passwordHash) : false;
   }
-  return Boolean(input.email) && normalizeEmail(input.email!) === normalizeEmail(user.email);
+  // An account with no stored address cannot be confirmed by sending none.
+  const expected = normalizeEmail(user.email);
+  return expected !== "" && normalizeEmail(input.email ?? "") === expected;
 }
 
 export async function meRoute(app: FastifyInstance) {

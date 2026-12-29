@@ -218,6 +218,19 @@ describe("DELETE /me", () => {
     expect(await app.db.select().from(users)).toHaveLength(0);
   });
 
+  it("never confirms an account with no stored e-mail by an empty one", async () => {
+    const token = await oidcToken("sso-no-email", "");
+    expect((await app.inject({ method: "GET", url: "/me", headers: auth(token) })).statusCode).toBe(
+      200,
+    );
+    await app.db.update(users).set({ email: "" });
+
+    for (const payload of [undefined, {}, { email: "" }, { email: "  " }]) {
+      expect((await deleteMe(token, payload)).statusCode).toBe(400);
+    }
+    expect(await app.db.select().from(users)).toHaveLength(1);
+  });
+
   it("rate-limits guesses like a password change", async () => {
     const me = await localUser();
     const guess = () =>
