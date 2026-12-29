@@ -104,7 +104,8 @@ This repo's domain invariants live in `.claude/skills/pocket/SKILL.md`: the cash
   to run without it unless `FORCE=1`. Always invoke the prod stack via `-f docker-compose.prod.yml
 -f docker-compose.prod.override.yml --env-file .env.prod` (or `make prod`/`prod-build`/`prod-down`/
   `prod-logs`/`prod-ps`) — never add a `name:` to any compose file (the override included) without
-  checking them together.
+  checking them together. The optional Postgres add-on `docker-compose.selfhost.yml` is layered on
+  every `make prod*` target only with `SELFHOST=1` (`docs/self-hosting.md`).
 
 ## Commands
 

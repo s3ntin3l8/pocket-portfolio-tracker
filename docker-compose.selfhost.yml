@@ -1,0 +1,42 @@
+# Optional Postgres add-on for docker-compose.prod.yml, for self-hosting without a managed
+# database. Guide: docs/self-hosting.md.
+#
+# Never loaded on its own or by default: `make prod SELFHOST=1` (and every other prod-*
+# target with SELFHOST=1) layers it between the base file and your ingress override. A
+# deployment with an external database (Supabase) leaves SELFHOST unset.
+#
+# DO NOT set a top-level `name:` here — the base file pins the project name.
+
+services:
+  postgres:
+    # Same major as docker-compose.yml (17). A major upgrade needs a dump and restore: the
+    # new server refuses to start on the old data directory.
+    image: postgres:17-alpine
+    restart: unless-stopped
+    # `backend` only and no `ports:`: reachable from `api`, never published.
+    networks:
+      - backend
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pocket}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.prod}
+      POSTGRES_DB: ${POSTGRES_DB:-portfolio}
+    volumes:
+      # Not `pgdata`: `make dev-clean-legacy-volumes` removes the volume of that name in
+      # this project.
+      - selfhost-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP: during first-time setup the image runs a temporary socket-only server,
+      # which must not count as healthy.
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 30s
+
+  api:
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  selfhost-pgdata:

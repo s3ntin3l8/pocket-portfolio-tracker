@@ -204,6 +204,12 @@ All config is read from `app.config` (typed in `services/api/src/plugins/env.ts`
   config, just a Flex token pasted per-portfolio (see
   [docs/interactive_brokers.md](docs/interactive_brokers.md)).
 
+### Self-hosting with Docker
+
+[docs/self-hosting.md](docs/self-hosting.md) covers running the production stack on your own
+host: the minimum `.env.prod`, ingress, the optional Postgres add-on (`make prod SELFHOST=1`),
+updates and backups.
+
 ### Self-hosting without Authentik
 
 Set `AUTH_LOCAL_SECRET` (leave `AUTHENTIK_ISSUER` unset) and start the app as usual. With
