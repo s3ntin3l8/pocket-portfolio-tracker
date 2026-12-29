@@ -33,6 +33,7 @@ const saved = {
   NODE_ENV: process.env.NODE_ENV,
   STORAGE_PROVIDER: process.env.STORAGE_PROVIDER,
   STORAGE_ENDPOINT: process.env.STORAGE_ENDPOINT,
+  STORAGE_BUCKET: process.env.STORAGE_BUCKET,
 };
 
 /**
@@ -47,6 +48,7 @@ async function boot(
 ) {
   process.env.NODE_ENV = env.NODE_ENV;
   process.env.STORAGE_PROVIDER = "s3";
+  process.env.STORAGE_BUCKET = "probe-bucket";
   process.env.STORAGE_ENDPOINT = env.STORAGE_ENDPOINT ?? "";
   invalidateStorage();
   s3.constructed.length = 0;
