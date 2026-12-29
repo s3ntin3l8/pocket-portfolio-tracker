@@ -2,13 +2,18 @@ import fp from "fastify-plugin";
 import type { FastifyInstance } from "fastify";
 import type { StorageProvider, StorageStats } from "../storage/types.js";
 import { getStorageProvider, S3Provider } from "../storage/index.js";
+import {
+  lacksS3Bucket,
+  MissingBucketError,
+  resolveStorageSettings,
+} from "../services/storage-settings.js";
 
 /**
  * Whether the plugin probes (and creates) the S3 bucket at boot: only in development, and
  * only against an explicitly configured endpoint (a local MinIO, the case it exists for).
  * Production backends are provisioned. Without an endpoint the AWS SDK targets AWS S3
- * itself, which the env defaults (`STORAGE_PROVIDER=s3`, no `STORAGE_ENDPOINT`, path-style)
- * turn into a 301 — that probe used to leave the machine from every test that builds an
+ * itself, which a configuration without `STORAGE_ENDPOINT` but with path-style URLs
+ * turns into a 301 — that probe used to leave the machine from every test that builds an
  * app, and from a dev machine with no MinIO.
  */
 export function ensuresBucketAtBoot(
@@ -16,6 +21,21 @@ export function ensuresBucketAtBoot(
   provider: StorageProvider,
 ): provider is S3Provider {
   return nodeEnv === "development" && provider instanceof S3Provider && !!provider.endpoint;
+}
+
+/**
+ * Refuse S3 storage without a bucket. Decided from the saved settings and the env together,
+ * because either one can supply the bucket or choose the folder provider.
+ *
+ * With no saved row the env alone is wrong, so startup fails. With a row, the choice was made
+ * in Admin > Storage and is fixed there, so the app starts and `getStorageProvider` refuses
+ * each storage operation instead: a failed start would take that page down with it.
+ */
+async function checkS3Bucket(app: FastifyInstance): Promise<void> {
+  const settings = await resolveStorageSettings(app.db, app.config, app.encryption);
+  if (!lacksS3Bucket(settings)) return;
+  if (!settings.hasSavedRow) throw new MissingBucketError();
+  app.log.error({ err: new MissingBucketError() }, "storage is unusable until this is fixed");
 }
 
 /**
@@ -30,8 +50,12 @@ export function ensuresBucketAtBoot(
  * In development the plugin attempts to create the S3 bucket if it doesn't already
  * exist (best-effort — failure logs a warning and doesn't abort boot); see
  * {@link ensuresBucketAtBoot}.
+ *
+ * Fails startup for S3 without a bucket, see {@link checkS3Bucket}.
  */
 export const storagePlugin = fp(async (app: FastifyInstance) => {
+  await checkS3Bucket(app);
+
   // Build the facade — every method resolves the cached backend on each call
   // so that `invalidateStorage()` is transparent to callers holding `app.storage`.
   const facade: StorageProvider = {

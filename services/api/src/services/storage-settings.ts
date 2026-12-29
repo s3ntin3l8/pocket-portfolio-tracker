@@ -7,6 +7,24 @@ export const STORAGE_SETTINGS_ID = 1;
 
 export type StorageProvider = "s3" | "folder";
 
+/** Why S3 storage without a bucket is refused, at startup and on every storage operation. */
+export const MISSING_BUCKET_MESSAGE =
+  "S3 storage needs a bucket, and none is configured. Set STORAGE_BUCKET to your bucket, " +
+  "or set STORAGE_PROVIDER=folder to keep files on the server's disk. " +
+  "A choice saved in Admin > Storage overrides both, so change it there if you saved one.";
+
+export class MissingBucketError extends Error {
+  constructor() {
+    super(MISSING_BUCKET_MESSAGE);
+    this.name = "MissingBucketError";
+  }
+}
+
+/** True when S3 is the active provider and neither the saved row nor the env names a bucket. */
+export function lacksS3Bucket(settings: ResolvedStorageSettings): boolean {
+  return settings.activeProvider === "s3" && !settings.s3.bucket.trim();
+}
+
 export interface ResolvedS3Config {
   endpoint?: string;
   region: string;
@@ -25,6 +43,8 @@ export interface ResolvedStorageSettings {
   activeProvider: StorageProvider;
   s3: ResolvedS3Config;
   folder: ResolvedFolderConfig;
+  /** A `storage_settings` row exists, so the active provider comes from Admin, not the env. */
+  hasSavedRow: boolean;
   /** A secret is stored but the current encryption key cannot read it; env is used instead. */
   secretDecryptFailed: boolean;
 }
@@ -43,7 +63,7 @@ export interface StorageEnvFallback {
 }
 
 /** Validates STORAGE_PROVIDER against the supported set, defaulting to "s3" otherwise. */
-function envProvider(env: StorageEnvFallback): StorageProvider {
+export function envProvider(env: StorageEnvFallback): StorageProvider {
   return env.STORAGE_PROVIDER === "folder" ? "folder" : "s3";
 }
 
@@ -80,7 +100,7 @@ export async function resolveStorageSettings(
   const s3: ResolvedS3Config = {
     endpoint: (row?.s3Endpoint ?? env.STORAGE_ENDPOINT) || undefined,
     region: row?.s3Region ?? env.STORAGE_REGION,
-    bucket: row?.s3Bucket ?? env.STORAGE_BUCKET,
+    bucket: row?.s3Bucket?.trim() || env.STORAGE_BUCKET,
     accessKeyId: row?.s3AccessKeyId ?? env.STORAGE_ACCESS_KEY,
     secretAccessKey,
     forcePathStyle: row?.s3ForcePathStyle ?? env.STORAGE_FORCE_PATH_STYLE,
@@ -91,7 +111,7 @@ export async function resolveStorageSettings(
     folderPath: row?.folderPath ?? env.STORAGE_FOLDER_PATH,
   };
 
-  return { activeProvider, s3, folder, secretDecryptFailed };
+  return { activeProvider, s3, folder, hasSavedRow: !!row, secretDecryptFailed };
 }
 
 /**
@@ -168,8 +188,8 @@ export async function getStorageSettingsResponse(
       endpointSource: row?.s3Endpoint != null ? "db" : "env",
       region: row?.s3Region ?? env.STORAGE_REGION,
       regionSource: row?.s3Region != null ? "db" : "env",
-      bucket: row?.s3Bucket ?? env.STORAGE_BUCKET,
-      bucketSource: row?.s3Bucket != null ? "db" : "env",
+      bucket: row?.s3Bucket?.trim() || env.STORAGE_BUCKET,
+      bucketSource: row?.s3Bucket?.trim() ? "db" : "env",
       accessKeyId: row?.s3AccessKeyId ?? env.STORAGE_ACCESS_KEY ?? "",
       accessKeyIdSource: row?.s3AccessKeyId != null ? "db" : "env",
       forcePathStyle: row?.s3ForcePathStyle ?? env.STORAGE_FORCE_PATH_STYLE,
@@ -238,16 +258,24 @@ export async function updateStorageSettings(db: DB, patch: StorageSettingsPatch)
     });
 }
 
-/** Encrypt and store a new S3 secret access key. */
+/**
+ * Encrypt and store a new S3 secret access key. `providerIfNew` is what a first row gets as
+ * its active provider: saving a key must not switch the provider.
+ */
 export async function setStorageSecret(
   db: DB,
   encryption: EncryptionService,
   plaintext: string,
+  providerIfNew: StorageProvider = "s3",
 ): Promise<void> {
   const encrypted = encryption.encryptString(plaintext);
   await db
     .insert(storageSettings)
-    .values({ id: STORAGE_SETTINGS_ID, activeProvider: "s3", s3SecretAccessKeyEnc: encrypted })
+    .values({
+      id: STORAGE_SETTINGS_ID,
+      activeProvider: providerIfNew,
+      s3SecretAccessKeyEnc: encrypted,
+    })
     .onConflictDoUpdate({
       target: storageSettings.id,
       set: { s3SecretAccessKeyEnc: encrypted, updatedAt: new Date() },
@@ -255,10 +283,13 @@ export async function setStorageSecret(
 }
 
 /** Clear the stored S3 secret (revert to env fallback). */
-export async function clearStorageSecret(db: DB): Promise<void> {
+export async function clearStorageSecret(
+  db: DB,
+  providerIfNew: StorageProvider = "s3",
+): Promise<void> {
   await db
     .insert(storageSettings)
-    .values({ id: STORAGE_SETTINGS_ID, activeProvider: "s3", s3SecretAccessKeyEnc: null })
+    .values({ id: STORAGE_SETTINGS_ID, activeProvider: providerIfNew, s3SecretAccessKeyEnc: null })
     .onConflictDoUpdate({
       target: storageSettings.id,
       set: { s3SecretAccessKeyEnc: null, updatedAt: new Date() },
