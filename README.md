@@ -307,7 +307,9 @@ on a deployment.
 Anyone can delete their own account in **Settings → Maintenance → Delete account**: the user,
 every depot, transaction and stored document, the broker connections and the access tokens.
 A local account confirms with its current password, a single sign-on account with its e-mail
-address; signing in through Authentik again creates a new, empty account. An admin who is the
+address; signing in through Authentik again creates a new, empty account, while a token issued
+before the deletion is refused. If a stored file cannot be removed, the account is kept and the
+request can be repeated. An admin who is the
 only admin cannot delete themselves while other users exist (make another user an admin first).
 The sole user of an install can, which resets it: with no users left, the root page offers the
 "create your admin account" form again (local auth). Server-wide settings and cached market

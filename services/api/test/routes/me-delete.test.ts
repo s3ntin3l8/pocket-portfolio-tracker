@@ -1,7 +1,7 @@
 /**
  * `DELETE /me`: a user deleting their own account.
  */
-import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from "vitest";
 import { randomBytes } from "node:crypto";
 import { generateKeyPair, SignJWT } from "jose";
 import { eq } from "drizzle-orm";
@@ -16,6 +16,7 @@ import {
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
 import { hashPassword, hashToken } from "../../src/plugins/auth.js";
+import { lockAdminRows } from "../../src/services/delete-user.js";
 
 const ISSUER = "https://auth.test/application/o/portfolio/";
 const AUDIENCE = "portfolio-tracker";
@@ -27,13 +28,20 @@ let privateKey: CryptoKey;
 
 const auth = (t: string) => ({ authorization: `Bearer ${t}` });
 
-async function oidcToken(sub: string, email: string) {
-  return new SignJWT({ email })
+const MCP_AUDIENCE = "claude-connector-client";
+const nowSeconds = () => Math.floor(Date.now() / 1000);
+
+async function oidcToken(
+  sub: string,
+  email: string,
+  { issuedAt = nowSeconds(), audience = AUDIENCE, scope = "" } = {},
+) {
+  return new SignJWT({ email, scope })
     .setProtectedHeader({ alg: "ES256" })
     .setSubject(sub)
     .setIssuer(ISSUER)
-    .setAudience(AUDIENCE)
-    .setIssuedAt()
+    .setAudience(audience)
+    .setIssuedAt(issuedAt)
     .setExpirationTime("1h")
     .sign(privateKey);
 }
@@ -123,6 +131,7 @@ describe("DELETE /me", () => {
     process.env.AUTHENTIK_ISSUER = ISSUER;
     process.env.AUTHENTIK_AUDIENCE = AUDIENCE;
     process.env.AUTH_LOCAL_SECRET = randomBytes(36).toString("base64");
+    process.env.AUTHENTIK_MCP_AUDIENCE = MCP_AUDIENCE;
     process.env.RATE_LIMIT_MAX = "10000";
     app = await buildApp({ authKey: kp.publicKey });
   });
@@ -137,6 +146,7 @@ describe("DELETE /me", () => {
     delete process.env.AUTHENTIK_ISSUER;
     delete process.env.AUTHENTIK_AUDIENCE;
     delete process.env.AUTH_LOCAL_SECRET;
+    delete process.env.AUTHENTIK_MCP_AUDIENCE;
     delete process.env.RATE_LIMIT_MAX;
   });
 
@@ -263,11 +273,81 @@ describe("DELETE /me", () => {
     const second = await localUser({ isAdmin: true });
     await localUser();
 
-    const results = await Promise.all([
-      deleteMe(first.token, { password: PASSWORD }),
-      deleteMe(second.token, { password: PASSWORD }),
-    ]);
-    expect(results.map((r) => r.statusCode).sort()).toEqual([200, 409]);
+    expect((await deleteMe(first.token, { password: PASSWORD })).statusCode).toBe(200);
+    expect((await deleteMe(second.token, { password: PASSWORD })).statusCode).toBe(409);
+  });
+
+  // PGlite runs one transaction at a time, so two requests cannot race here: what stops
+  // them on Postgres is the row lock, asserted on the query the route runs.
+  it("locks the admin rows for the last-admin check", () => {
+    const { sql } = lockAdminRows(app.db, "00000000-0000-0000-0000-000000000000").toSQL();
+    expect(sql).toMatch(/for update$/);
+  });
+
+  it.each(["", "pocket:write"])("refuses a connector token with scope '%s'", async (scope) => {
+    const web = await oidcToken("sso-connector", "c@test.example");
+    await app.inject({ method: "GET", url: "/me", headers: auth(web) });
+    const connector = await oidcToken("sso-connector", "c@test.example", {
+      audience: MCP_AUDIENCE,
+      scope,
+    });
+
+    const res = await deleteMe(connector, { email: "c@test.example" });
+    expect(res.statusCode).toBe(403);
+    expect(res.json()).toEqual({
+      error: scope ? "interactive_session_required" : "read_only_token",
+    });
+    expect(await app.db.select().from(users)).toHaveLength(1);
+  });
+
+  it("does not let an old single sign-on token re-create a deleted account", async () => {
+    const email = "back@test.example";
+    const old = await oidcToken("sso-back", email, { issuedAt: nowSeconds() - 60 });
+    const getMe = (token: string) =>
+      app.inject({ method: "GET", url: "/me", headers: auth(token) });
+    const first = (await getMe(old)).json() as { id: string };
+    expect((await deleteMe(old, { email })).statusCode).toBe(200);
+
+    expect((await getMe(old)).statusCode).toBe(401);
+    expect(await app.db.select().from(users)).toHaveLength(0);
+
+    // A sign-in after the deletion starts over with a new, empty account.
+    const fresh = await getMe(await oidcToken("sso-back", email, { issuedAt: nowSeconds() + 1 }));
+    expect(fresh.statusCode).toBe(200);
+    expect((fresh.json() as { id: string }).id).not.toBe(first.id);
+  });
+
+  it("refuses the old token of a single sign-on user an admin deleted", async () => {
+    const admin = await localUser({ isAdmin: true });
+    const old = await oidcToken("sso-removed", "r@test.example", { issuedAt: nowSeconds() - 60 });
+    const getMe = () => app.inject({ method: "GET", url: "/me", headers: auth(old) });
+    const { id } = (await getMe()).json() as { id: string };
+
+    const res = await app.inject({
+      method: "POST",
+      url: `/admin/users/${id}/delete`,
+      headers: auth(admin.token),
+    });
+    expect(res.statusCode).toBe(200);
+    expect((await getMe()).statusCode).toBe(401);
+    expect(await app.db.select().from(users)).toHaveLength(1);
+  });
+
+  it("keeps the account when a stored file cannot be removed, so it can be retried", async () => {
+    const me = await localUser();
+    const failing = vi.spyOn(app.storage, "delete").mockRejectedValueOnce(new Error("down"));
+
+    expect((await deleteMe(me.token, { password: PASSWORD })).statusCode).toBe(500);
+    expect(await remains(me)).toEqual(ALL);
+    const log = await app.db
+      .select()
+      .from(adminAuditLog)
+      .where(eq(adminAuditLog.target, me.authSub));
+    expect(log).toHaveLength(0);
+    failing.mockRestore();
+
+    expect((await deleteMe(me.token, { password: PASSWORD })).statusCode).toBe(200);
+    expect(await remains(me)).toEqual(NOTHING);
   });
 
   it("lets a sole user delete themselves and reopens first-run setup", async () => {

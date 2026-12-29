@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { and, asc, desc, eq, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { users, apiTokens, adminAuditLog } from "@portfolio/db";
 import { userUpdateSchema, apiTokenCreateSchema } from "@portfolio/schema";
 import { z } from "zod";
@@ -12,7 +12,7 @@ import {
   hashToken,
 } from "../plugins/auth.js";
 import { getStorageProvider } from "../storage/index.js";
-import { deleteUserAccount } from "../services/delete-user.js";
+import { deleteUserAccount, lockAdminRows } from "../services/delete-user.js";
 import { normalizeEmail } from "./auth.js";
 import { deleteOwnedOr404 } from "./helpers.js";
 
@@ -112,15 +112,7 @@ export async function meRoute(app: FastifyInstance) {
       await getStorageProvider(app);
 
       const refusal = await app.db.transaction(async (tx) => {
-        // Lock every admin row (and the caller's) in one order: a second admin deleting
-        // themselves at the same time waits here, then no longer sees this one. The lock on
-        // the caller's row also holds back new documents until the delete is done.
-        const locked = await tx
-          .select({ id: users.id, isAdmin: users.isAdmin })
-          .from(users)
-          .where(or(eq(users.isAdmin, true), eq(users.id, id)))
-          .orderBy(asc(users.id))
-          .for("update");
+        const locked = await lockAdminRows(tx, id);
         const current = locked.find((u) => u.id === id);
         if (!current) return "user_not_found" as const;
         // The stored flag, not the token's: a single sign-on admin's right comes from the
@@ -133,7 +125,8 @@ export async function meRoute(app: FastifyInstance) {
           if (Number(count) > 0) return "last_admin" as const;
         }
 
-        // Nothing past this point may refuse: the stored files are gone for good.
+        // Nothing past this point may refuse: the stored files are gone for good. A file that
+        // cannot be removed throws, which rolls back and leaves the account for a retry.
         const { docCount } = await deleteUserAccount(app, tx, id, `delete-own-account-${id}`);
         await tx.insert(adminAuditLog).values({
           actorSub: authSub,
