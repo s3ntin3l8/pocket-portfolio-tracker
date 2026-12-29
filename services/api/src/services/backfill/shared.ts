@@ -150,6 +150,25 @@ export function laterDateKey(a: string, b: string): string {
 }
 
 /**
+ * The XAU spot close a buyback proxy's scale factor is anchored on: the newest candle
+ * dated on or before `today` and at most `MAX_PRICE_CARRY_FORWARD_DAYS` before it. Spot
+ * has no weekend candles (and may not have one yet early on a weekday), so requiring one
+ * dated `today` would write no proxy rows at all. `null` when no candle is that recent or
+ * the newest one is zero (the caller divides by it).
+ */
+export function latestSpotAnchor(history: Map<string, string>, today: string): string | null {
+  const from = new Date(`${today}T00:00:00.000Z`);
+  from.setUTCDate(from.getUTCDate() - MAX_PRICE_CARRY_FORWARD_DAYS);
+  const oldest = toDateKey(from);
+  let anchor: { date: string; close: string } | null = null;
+  for (const [date, close] of history) {
+    if (date < oldest || date > today) continue;
+    if (!anchor || date > anchor.date) anchor = { date, close };
+  }
+  return anchor && Number(anchor.close) !== 0 ? anchor.close : null;
+}
+
+/**
  * After a fetch of `fetchedDates` (all >= `fetchFrom`), does the instrument's price
  * history still have a hole longer than the carry-forward window — between prices, or
  * from the last price to `today`? The series graded is what the backfill will actually
