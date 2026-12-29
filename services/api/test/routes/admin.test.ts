@@ -147,7 +147,7 @@ describe("admin provider config", () => {
     // Only the config changes, so reading process.env instead would fail here.
     vi.stubEnv("TWELVEDATA_API_KEY", "");
     try {
-      app.config.TWELVEDATA_API_KEY = "config-key";
+      app.config.TWELVEDATA_API_KEY = "config-key"; // pragma: allowlist secret
       expect(await keySource()).toBe("env");
       app.config.TWELVEDATA_API_KEY = "";
       expect(await keySource()).toBeNull();
