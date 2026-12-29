@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "../../lib/trim-trailing-slashes.js";
 import type { ResolvedSecret } from "../market-data/types.js";
 import { AnthropicChatProvider } from "../chat/anthropic.js";
 import { GeminiChatProvider } from "../chat/gemini.js";
@@ -67,11 +68,11 @@ export interface AiProviderDescriptor {
 
 const key = (s: ResolvedSecret | undefined, envVar: string) => s?.apiKey ?? env(envVar) ?? "";
 const urlFrom = (s: ResolvedSecret | undefined, envVar: string) =>
-  (s?.url ?? env(envVar) ?? "").trim().replace(/\/+$/, "");
+  trimTrailingSlashes((s?.url ?? env(envVar) ?? "").trim());
 const url = (s: ResolvedSecret | undefined) => urlFrom(s, "OLLAMA_BASE_URL");
 
 /** The server root of an OpenAI-compatible URL, whether or not it was entered with `/v1`. */
-export const openAiRoot = (u: string) => u.trim().replace(/\/+$/, "").replace(/\/v1$/i, "");
+export const openAiRoot = (u: string) => trimTrailingSlashes(u.trim()).replace(/\/v1$/i, "");
 /** The same URL as the `/v1` base the chat and models endpoints hang off. */
 export const openAiV1 = (u: string) => (u.trim() ? `${openAiRoot(u)}/v1` : "");
 

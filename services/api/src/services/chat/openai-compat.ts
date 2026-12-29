@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "../../lib/trim-trailing-slashes.js";
 import { idleGuard, readSseFrames } from "./sse.js";
 import {
   ChatProviderError,
@@ -43,7 +44,7 @@ export class OpenAICompatChatProvider implements ChatProvider {
     this.name = opts.name;
     this.label = opts.label;
     this.local = opts.local;
-    this.baseUrl = opts.baseUrl.replace(/\/+$/, "");
+    this.baseUrl = trimTrailingSlashes(opts.baseUrl);
     this.model = opts.model;
     this.apiKey = opts.apiKey;
     this.extraBody = opts.extraBody ?? {};

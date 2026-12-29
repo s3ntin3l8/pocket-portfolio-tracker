@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "../../lib/trim-trailing-slashes.js";
 import { idleGuard, readSseFrames } from "./sse.js";
 import {
   ChatProviderError,
@@ -56,7 +57,7 @@ export class GeminiChatProvider implements ChatProvider {
     private readonly apiKey: string,
     opts: GeminiChatOptions,
   ) {
-    this.baseUrl = (opts.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
+    this.baseUrl = trimTrailingSlashes(opts.baseUrl ?? DEFAULT_BASE_URL);
     this.model = opts.model.replace(/^models\//, "");
     this.doFetch = opts.fetch ?? globalThis.fetch;
   }

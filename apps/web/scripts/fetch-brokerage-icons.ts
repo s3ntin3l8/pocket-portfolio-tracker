@@ -30,8 +30,12 @@ const SOURCES = {
 async function download(url: string, dest: string): Promise<void> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`${res.status} ${res.statusText} for ${url}`);
-  // codeql[js/http-to-file-access] URLs are hardcoded constants, not user input
-  await writeFile(dest, Buffer.from(await res.arrayBuffer()));
+  const body = await res.text();
+  // The CDN serves a third-party repo: only an SVG document may land in `public/`.
+  if (!/^\s*(<\?xml[^>]*>\s*)?<svg[\s>]/.test(body) || /<script[\s>]/i.test(body)) {
+    throw new Error(`not a plain SVG: ${url}`);
+  }
+  await writeFile(dest, body);
   console.log(`  ✓ ${url.split("/").pop()}`);
 }
 

@@ -30,9 +30,8 @@ export function registerProvidersRoutes(app: FastifyInstance) {
       actorSub: request.user!.authSub,
       action: "update_providers",
       target: updates.map((u) => u.id).join(","),
-      meta: updates.reduce<Record<string, unknown>>(
-        (acc, u) => ({ ...acc, [u.id]: { enabled: u.enabled, priority: u.priority } }),
-        {},
+      meta: Object.fromEntries(
+        updates.map((u) => [u.id, { enabled: u.enabled, priority: u.priority }]),
       ),
     });
     invalidateMarketData();

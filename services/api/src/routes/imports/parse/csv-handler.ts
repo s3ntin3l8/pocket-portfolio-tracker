@@ -76,7 +76,9 @@ export async function handleCsvUpload(
 
   const resolved = format === "auto" ? detectCsvFormat(content) : format;
   request.log.debug({ resolved, parser: PARSER_TAG[resolved] ?? "csv" }, "csv format detected");
-  const result = CSV_PARSERS[resolved](content);
+  // `resolved` is the body's enum value or a detected format, and every one has a parser.
+  const parse = CSV_PARSERS.get(resolved)!;
+  const result = parse(content);
   assignContentExternalIds(result.drafts, "csv");
   for (const e of result.errors) {
     request.log.debug({ line: e.line, message: e.message }, "csv row rejected");

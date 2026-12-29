@@ -44,14 +44,15 @@ function parseIbkrFlex(content: string): CsvParseResult {
   }
 }
 
-export const CSV_PARSERS: Record<string, (content: string) => CsvParseResult> = {
-  dkb: parseDkb,
-  ibkr: parseIbkr,
-  "ibkr-xml": parseIbkrFlex,
-  coinbase: parseCoinbase,
-  "tr-csv": parseTrCsv,
-  generic: parseCsv,
-};
+/** A Map, so a lookup can only ever return a parser listed here, never a prototype member. */
+export const CSV_PARSERS = new Map<string, (content: string) => CsvParseResult>([
+  ["dkb", parseDkb],
+  ["ibkr", parseIbkr],
+  ["ibkr-xml", parseIbkrFlex],
+  ["coinbase", parseCoinbase],
+  ["tr-csv", parseTrCsv],
+  ["generic", parseCsv],
+]);
 
 export const PARSER_TAG: Record<string, "dkb" | "csv" | "tr-csv" | "ibkr"> = {
   dkb: "dkb",
