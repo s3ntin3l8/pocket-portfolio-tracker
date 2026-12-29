@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import type { AssistantAttachment, AssistantStatus } from "@portfolio/api-client";
 import { AssistantDialog } from "@/components/assistant/assistant-dialog";
@@ -33,6 +33,12 @@ function readWide(): boolean {
   } catch {
     return false;
   }
+}
+
+/** A seeded open starts typing only on wide screens: on a phone, focusing the composer raises
+ *  the keyboard over the suggestions (the dialog leaves focus alone there for the same reason). */
+function focusOnWide(ref: RefObject<HTMLTextAreaElement | null>) {
+  if (window.matchMedia?.("(min-width: 768px)").matches) ref.current?.focus();
 }
 
 /**
@@ -129,7 +135,7 @@ export default function AssistantHost({
       return current.startsWith(prefill) ? current : `${prefill}${current}`;
     });
     setShowHistory(false);
-    inputRef.current?.focus();
+    focusOnWide(inputRef);
   }, [seed]);
 
   // An add-intent or scope-only open (without text or prefill) sets the pin and intro, leaving
@@ -148,7 +154,7 @@ export default function AssistantHost({
     if (seed.intent === "add") {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- sync history view with open seed
       setShowHistory(false);
-      inputRef.current?.focus();
+      focusOnWide(inputRef);
     }
   }, [seed]);
 
