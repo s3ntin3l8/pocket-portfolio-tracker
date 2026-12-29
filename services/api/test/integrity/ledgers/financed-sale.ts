@@ -21,6 +21,7 @@ const terms = {
 function financedSale(portfolio: string, full: boolean): LedgerTx[] {
   const row = { portfolio, currency };
   const financing = { ...row, loan: portfolio };
+  const contractAt = `${terms.startDate}T00:00:00Z`;
   const sale = {
     ...row,
     type: "sell" as const,
@@ -29,16 +30,18 @@ function financedSale(portfolio: string, full: boolean): LedgerTx[] {
     price: "1200",
   };
   return [
+    // Contract imports give these legs the same timestamp. Insert the fee first
+    // to exercise a ledger read that returns it before the buy.
+    { ...financing, type: "fee", price: "100", at: contractAt },
+    { ...financing, type: "loan_drawdown", price: "6000", at: contractAt },
     {
       ...financing,
       type: "buy",
       instrument: portfolio,
       quantity: "10",
       price: "1000",
-      at: "2025-07-01T10:00:00Z",
+      at: contractAt,
     },
-    { ...financing, type: "loan_drawdown", price: "6000", at: "2025-07-01T11:00:00Z" },
-    { ...financing, type: "fee", price: "100", at: "2025-07-01T12:00:00Z" },
     {
       ...financing,
       type: "loan_repayment",

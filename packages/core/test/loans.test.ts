@@ -190,6 +190,15 @@ describe("cost-basis toggle", () => {
     },
   );
 
+  it("allocates a contract fee to the buy even when the fee arrives first", () => {
+    const [buy, fee] = contract;
+    const drawdown = leg({ type: "loan_drawdown", price: "5000" });
+    expect(value([fee, drawdown, buy], "total_paid")).toMatchObject({
+      totalCost: "10100",
+      totalRealizedPnL: "0",
+    });
+  });
+
   it("uses split-adjusted shares and removes financing on transfer without realizing it", () => {
     const transfer = { ...exit, type: "transfer_out" as const, price: "0", quantity: "5" };
     const sale = { ...exit, quantity: "5" };
@@ -223,6 +232,26 @@ describe("cost-basis toggle", () => {
         "total_paid",
       ),
     ).toMatchObject({ totalCost: "0", totalUnrealizedPnL: "0", totalRealizedPnL: "1480" });
+  });
+
+  it("releases all financing on a sub-dust exit and realizes subsequent margin", () => {
+    const late = leg({
+      type: "loan_repayment",
+      price: "100",
+      fees: "20",
+      executedAt: new Date("2025-05-13"),
+    });
+    const transactions = [...contract, { ...exit, quantity: "9.9999995" }, late];
+    const purchase = value(transactions, "purchase_price");
+    const total = value(transactions, "total_paid");
+    // The exact ledger quantity still determines market value and purchase basis.
+    // Only the 500 financing paid before the sale and the late 20 move to realized.
+    expect(total).toMatchObject({
+      netWorth: purchase.netWorth,
+      totalCost: "0.0005",
+      totalUnrealizedPnL: "0.0001",
+      totalRealizedPnL: "1479.9999",
+    });
   });
 
   it("financingByInstrument sums admin + margin − discount to date", () => {

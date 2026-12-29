@@ -814,21 +814,25 @@ describe("computeTrades — costBasisMode (financed gold cicilan)", () => {
       });
     });
 
-    it("assigns a repayment while flat to the closed episode even after a new buy", () => {
-      const late = { ...contract[2], fees: "20", executedAt: new Date("2023-09-01") };
-      const next = {
-        ...contract[0],
-        loanId: null,
-        quantity: "1",
-        executedAt: new Date("2023-10-01"),
-      };
-      const { trades, totalRealized } = log([...contract, sale("10"), late, next]);
-      expect(totalRealized).toBe("1480");
-      expect(trades).toMatchObject([
-        { status: "open", invested: "1000", realizedPnL: "0", unrealizedPnL: "200" },
-        { status: "closed", invested: "10520", realizedPnL: "1480", unrealizedPnL: "0" },
-      ]);
-    });
+    it.each(["10", "9.9999995"])(
+      "assigns a repayment after selling %s units to the closed episode even after a new buy",
+      (quantity) => {
+        const late = { ...contract[2], fees: "20", executedAt: new Date("2023-09-01") };
+        const next = {
+          ...contract[0],
+          loanId: null,
+          quantity: "1",
+          executedAt: new Date("2023-10-01"),
+        };
+        const { trades, totalRealized } = log([...contract, sale(quantity), late, next]);
+        const realized = quantity === "10" ? "1480" : "1479.9999";
+        expect(totalRealized).toBe(realized);
+        expect(trades).toMatchObject([
+          { status: "open", invested: "1000", realizedPnL: "0", unrealizedPnL: "200" },
+          { status: "closed", invested: "10520", realizedPnL: realized, unrealizedPnL: "0" },
+        ]);
+      },
+    );
   });
 });
 

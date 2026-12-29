@@ -18,7 +18,8 @@ import type {
   Episode,
   Event,
 } from "./types.js";
-import { heldMoreThanOneYear, DEFAULT_DUST, makeEpisode, calcAvgHoldingDays } from "./helpers.js";
+import { DEFAULT_POSITION_DUST } from "../sanity-gates.js";
+import { heldMoreThanOneYear, makeEpisode, calcAvgHoldingDays } from "./helpers.js";
 import { finalizeLog } from "./finalize.js";
 import { augmentTransactionsWithSyntheticMergerLegs } from "../merger-augment.js";
 
@@ -32,7 +33,7 @@ export function computeTrades(input: ComputeTradesInput): TradeLog {
   const fx: FxRateFn = input.fx;
   const method = input.method ?? "average";
   const now = input.now ?? new Date();
-  const dust = D(input.dustEpsilon ?? DEFAULT_DUST);
+  const dust = D(input.dustEpsilon ?? DEFAULT_POSITION_DUST);
   const display = input.displayCurrency;
   const cas = input.corporateActions ?? [];
   const conv = (amount: Decimal | string, from: string): Decimal =>
@@ -54,7 +55,7 @@ export function computeTrades(input: ComputeTradesInput): TradeLog {
   // to write as a `kind:"merger"` pair — see packages/core/test/trade-log/merger-ca.test.ts.
   const txns = augmentTransactionsWithSyntheticMergerLegs(input.transactions, cas);
   const financing =
-    input.costBasisMode === "total_paid" ? financingSplitByInstrument(txns, cas) : undefined;
+    input.costBasisMode === "total_paid" ? financingSplitByInstrument(txns, cas, dust) : undefined;
   for (const tx of txns) {
     if (!tx.instrumentId) continue;
     if (tx.status === "archived" || tx.status === "draft") continue; // excluded from every derivation

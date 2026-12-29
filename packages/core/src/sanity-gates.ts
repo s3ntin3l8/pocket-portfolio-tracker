@@ -73,6 +73,9 @@ export const DEAD_FEED_MISS_THRESHOLD = 7;
 export const XIRR_MAX_RATE = 50;
 export const V_PAIR_TOLERANCE = 0.01;
 
+/** Share remainder at or below which a disposal counts as a full exit (import rounding). */
+export const DEFAULT_POSITION_DUST = "0.000001";
+
 /**
  * Amount band for matching an announced dividend to a projected cadence payment
  * (`blendAnnouncedDividends`): an announced per-share amount within

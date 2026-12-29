@@ -3,6 +3,7 @@ import { D, ZERO } from "./decimal.js";
 import { isAcquisitionType } from "./categorization.js";
 import { applyShareCorporateAction } from "./holdings.js";
 import { convert, type FxRateFn } from "./networth.js";
+import { DEFAULT_POSITION_DUST } from "./sanity-gates.js";
 import type { CoreTransaction, CorporateAction } from "./types.js";
 
 /**
@@ -57,8 +58,8 @@ export function totalLiabilities(
 /**
  * The financing cost one transaction carries, or null when it carries none: a loan's
  * admin/discount `fee` leg (its `price`; a discount is a negative fee) or the financing margin
- * booked in a `loan_repayment`'s `fees`. The one definition {@link financingByInstrument} and the
- * fees report (`fees.ts`) both sum.
+ * booked in a `loan_repayment`'s `fees`. Shared by the total-paid cost basis
+ * ({@link financingSplitByInstrument}) and the fees report (`fees.ts`).
  */
 export function financingCost(
   tx: Pick<CoreTransaction, "loanId" | "type" | "price" | "fees">,
@@ -113,15 +114,23 @@ interface FinancingSplit {
 type FinancingEvent =
   { at: Date; tx: CoreTransaction; cost: Decimal | null } | { at: Date; action: CorporateAction };
 
+function financingEventOrder(event: FinancingEvent): number {
+  if ("action" in event) return 2;
+  return event.cost === null ? 0 : 1;
+}
+
 /**
  * Replay financing against the instrument's shares, including any synthetic merger
  * legs already in the ledger. Shares leaving carry out proportional financing.
  * Sales realize it, transfers remove it, and charges booked while flat are realized
- * immediately. Transactions at an action's ex-date run before the action.
+ * immediately. At the same timestamp, share transactions run before financing
+ * charges so a contract's booking order cannot strand its fee outside the buy.
+ * All transactions at an action's ex-date still run before the action.
  */
 export function financingSplitByInstrument(
   transactions: CoreTransaction[],
   corporateActions: CorporateAction[] = [],
+  dust = D(DEFAULT_POSITION_DUST),
 ): Map<string, FinancingSplit> {
   const active = transactions.filter((tx) => tx.status !== "archived" && tx.status !== "draft");
   const loanInstrument = financedInstruments(active);
@@ -141,7 +150,9 @@ export function financingSplitByInstrument(
 
   const result = new Map<string, FinancingSplit>();
   for (const [instrument, events] of eventsByInstrument) {
-    events.sort((a, b) => a.at.getTime() - b.at.getTime());
+    events.sort(
+      (a, b) => a.at.getTime() - b.at.getTime() || financingEventOrder(a) - financingEventOrder(b),
+    );
     let quantity = ZERO;
     let open = ZERO;
     let released = ZERO;
@@ -177,10 +188,12 @@ export function financingSplitByInstrument(
         }
       } else if ((tx.type === "sell" || tx.type === "transfer_out") && quantity.gt(0)) {
         const removed = Decimal.min(tx.quantity, quantity);
-        const financing = removed.eq(quantity) ? open : open.mul(removed).div(quantity);
+        const remaining = quantity.sub(removed);
+        const closed = remaining.lte(dust);
+        const financing = closed ? open : open.mul(removed).div(quantity);
         open = open.sub(financing);
-        quantity = quantity.sub(removed);
-        if (quantity.isZero()) lastExit = tx;
+        quantity = closed ? ZERO : remaining;
+        if (closed) lastExit = tx;
         if (tx.type === "sell") {
           released = released.add(financing);
           assignRelease(tx, financing);
