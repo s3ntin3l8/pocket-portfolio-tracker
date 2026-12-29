@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { detectCsvFormat } from "../../../services/parsers/detect.js";
-import { assignContentExternalIds, shortHash } from "../../../services/parsers/hash.js";
+import { assignContentExternalIds, sha256Hex, shortHash } from "../../../services/parsers/hash.js";
 import { accountMismatchVerdict } from "../helpers.js";
 import { storeReceipt } from "../../../storage/receipts.js";
 import {
@@ -33,11 +33,16 @@ export async function handleCsvUpload(
   const target = await resolveTargetPortfolio(app, id, portfolioIdFromQuery(request.query));
   if (!target.ok) return reply.code(target.status).send({ error: target.error });
   const requestedPortfolioId = target.portfolioId;
-  const contentHash = shortHash(content);
+  const contentHash = sha256Hex(content);
 
   request.log.info({ requestedFormat: format, bytes: content.length }, "csv import started");
 
-  const existing = await resolveReuse(app, await existingImport(app, id, contentHash), force);
+  const existing = await resolveReuse(
+    app,
+    // `shortHash`: files uploaded before the SHA-256 content hash.
+    await existingImport(app, id, [contentHash, shortHash(content)]),
+    force,
+  );
   if (existing) {
     const isDraft = existing.status === "draft";
     const parsed = isDraft

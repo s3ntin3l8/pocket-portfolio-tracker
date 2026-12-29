@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { ParsedTransaction } from "@portfolio/schema";
 
 /**
@@ -8,6 +9,15 @@ export function shortHash(s: string): string {
   let h = 5381;
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
   return (h >>> 0).toString(16);
+}
+
+/**
+ * SHA-256 (hex) identity of an uploaded file, for file-level dedup. Uploads stored
+ * before it are keyed by `shortHash`, so lookups must try that value too. Row-level
+ * externalIds stay on `shortHash`: changing them would re-book already imported rows.
+ */
+export function sha256Hex(data: string | Buffer): string {
+  return createHash("sha256").update(data).digest("hex");
 }
 
 // Cross-source economic duplicate detection moved to `./dedup.ts` (#217): the old exact

@@ -14,6 +14,9 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
+import { eq } from "drizzle-orm";
+import { documents } from "@portfolio/db";
+import { shortHash } from "../../src/services/parsers/hash.js";
 import type { StorageProvider } from "../../src/storage/types.js";
 
 const ISSUER = "https://auth.test/application/o/portfolio/";
@@ -357,6 +360,17 @@ describe("POST /documents", () => {
 
     const list = await app.inject({ method: "GET", url: "/documents", headers: auth(t) });
     expect((list.json() as unknown[]).length).toBe(1);
+  });
+
+  it("treats a file stored under a legacy 32-bit id as a duplicate", async () => {
+    const { t, portfolioId } = await setup("doc-upload-legacy");
+    const { id } = (await upload(t, portfolioId)).json() as { id: string };
+    const legacy = `upload:${shortHash(Buffer.from("%PDF-1.4 fake pdf").toString("base64"))}`;
+    await app.db.update(documents).set({ sourceEventId: legacy }).where(eq(documents.id, id));
+
+    const again = await upload(t, portfolioId);
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toMatchObject({ id, duplicate: true });
   });
 });
 
