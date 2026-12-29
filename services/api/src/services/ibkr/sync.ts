@@ -29,6 +29,7 @@ export interface IbkrSyncResult {
   status: "connected" | "expired" | "error";
   importId?: string;
   drafts?: number;
+  heldBack?: number;
   errors?: number;
   reconciliation?: CashReconciliation;
 }
@@ -230,7 +231,7 @@ export async function syncIbkrConnection(
 
   // 5. Maintain a single stable anchor import (provenance for transactions.importId + holder
   //    of residual attention errors). Reuse the open ibkr import if present; create when
-  //    there is anything to anchor. Never discarded once created (keeps the importId FK valid).
+  //    there is anything to anchor. Remove a new anchor if it has no rows, enrichments or errors.
   let importId: string | undefined = collector?.id;
   const anchorStatus = mergedErrors.length > 0 ? "draft" : "confirmed";
   const anchorJson: CollectorJson = { drafts: [], errors: mergedErrors };
@@ -249,6 +250,7 @@ export async function syncIbkrConnection(
   }
 
   let materializedDrafts = 0;
+  let heldBack = 0;
   if (importId && draftsToMaterialize.length > 0) {
     // Cash transactions are always imported — the portfolio's `cashCounted` boundary
     // decides whether they are counted and shown, both read-time decisions over the stored
@@ -265,45 +267,39 @@ export async function syncIbkrConnection(
         status: "draft",
         isEu: true,
         mode: "sync",
+        discardImportIfUnused: !collector && mergedErrors.length === 0,
       },
     );
-    if (res.kind === "duplicate") {
-      // A broker event that duplicates an existing trade needs a decision. The sync
-      // cannot ask the user, so the events stay unresolved and re-stage on the next
-      // sync rather than being dropped or written twice.
+    importId = res.importId;
+    heldBack = res.heldBack;
+    if (heldBack > 0) {
       log?.warn(
-        {
-          connectionId,
-          importId,
-          duplicates: res.plainDuplicates.length,
-          pending: res.pendingDuplicates.length,
-        },
-        "ibkr sync: cross-source duplicates need a decision — events stay unresolved",
+        { connectionId, heldBack },
+        "ibkr sync: events match unconfirmed transactions and will be retried",
       );
-    } else {
-      materializedDrafts = res.written.length;
-      if (connection.autoBookSynced) {
-        await autoBookSyncedRows(db, {
-          portfolioId,
-          drafts: draftsToMaterialize,
-          written: res.written,
-          log,
-        });
-      }
-      // Only a successful enrichment collapses an event (see the pytr sync).
-      if (res.collapsed.length > 0) {
-        await db
-          .insert(trResolvedEvents)
-          .values(
-            res.collapsed.map((eventId) => ({
-              portfolioId,
-              source: "ibkr",
-              eventId,
-              resolution: "confirmed",
-            })),
-          )
-          .onConflictDoNothing();
-      }
+    }
+    materializedDrafts = res.written.length;
+    if (connection.autoBookSynced) {
+      await autoBookSyncedRows(db, {
+        portfolioId,
+        drafts: draftsToMaterialize,
+        written: res.written,
+        log,
+      });
+    }
+    // Only a successful enrichment collapses an event (see the pytr sync).
+    if (res.collapsed.length > 0) {
+      await db
+        .insert(trResolvedEvents)
+        .values(
+          res.collapsed.map((eventId) => ({
+            portfolioId,
+            source: "ibkr",
+            eventId,
+            resolution: "confirmed",
+          })),
+        )
+        .onConflictDoNothing();
     }
   }
 
@@ -347,6 +343,7 @@ export async function syncIbkrConnection(
     status: "connected",
     importId,
     drafts: materializedDrafts,
+    heldBack,
     errors: newErrors.length,
     reconciliation,
   };

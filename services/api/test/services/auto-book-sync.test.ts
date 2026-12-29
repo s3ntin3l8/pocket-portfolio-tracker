@@ -257,7 +257,7 @@ describe("auto-booking synced transactions", () => {
     expect(await ledger(u.portfolioId)).toEqual(booked);
   });
 
-  it("writes and books nothing while a pending draft of another source matches", async () => {
+  it("books an unrelated trade while holding back a pending cross-source match", async () => {
     const u = await makeUser("ab-pending");
     const [instrument] = await getDb().select().from(instruments).where(eq(instruments.isin, ISIN));
     await getDb()
@@ -275,10 +275,11 @@ describe("auto-booking synced transactions", () => {
         status: "draft",
       });
     const conn = await trConnect(u.userId, u.portfolioId, true);
-    await syncTr(conn, [BUY, DUPLICATE]);
+    const result = await syncTr(conn, [BUY, DUPLICATE]);
 
-    expect(await statuses(u.portfolioId)).toEqual({ "csv-pending": "draft" });
-    expect(await ledger(u.portfolioId)).toEqual([]);
+    expect(result).toMatchObject({ drafts: 1, heldBack: 1 });
+    expect(await statuses(u.portfolioId)).toEqual({ buy: "normal", "csv-pending": "draft" });
+    expect(await ledger(u.portfolioId)).toEqual(["pytr:buy:confirmed"]);
   });
 
   it("removes booked rows when the run's import is deleted, and the figures follow", async () => {
