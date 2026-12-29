@@ -242,3 +242,22 @@ describe("IncomeTimeline", () => {
     expect(screen.getAllByText("BBCA").length).toBeGreaterThan(0);
   });
 });
+
+describe("IncomeTimeline sticky year headers on resume (#451)", () => {
+  it("repaints every blurred header when the page becomes visible again", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => frames.push(cb));
+    wrap([bbca2026, sap2025]);
+    const headers = [/^2026/, /^2025/].map((name) => screen.getByRole("button", { name }));
+
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    act(() => void document.dispatchEvent(new Event("visibilitychange")));
+    for (const header of headers) {
+      expect(header.className).toContain("backdrop-blur");
+      expect(header.style.backdropFilter).toBe("none");
+    }
+
+    act(() => frames.forEach((cb) => cb(0)));
+    for (const header of headers) expect(header.style.backdropFilter).toBe("");
+  });
+});

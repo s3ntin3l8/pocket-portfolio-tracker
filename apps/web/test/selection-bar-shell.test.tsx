@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, cleanup, screen } from "@testing-library/react";
 import { SelectionBarShell } from "../src/components/ui/selection-bar-shell";
 import {
@@ -6,7 +6,10 @@ import {
   useAnyFullScreenOverlayOpen,
 } from "../src/components/full-screen-overlay";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 function NavProbe() {
   const open = useAnyFullScreenOverlayOpen();
@@ -57,6 +60,26 @@ describe("SelectionBarShell", () => {
     const root = container.firstElementChild as HTMLElement;
     expect(root.className).toContain("md:mx-6");
     expect(root.className).toContain("max-md:fixed");
+  });
+
+  it("repaints its blurred root when the page becomes visible again (#451)", () => {
+    let nextFrame: FrameRequestCallback = () => {};
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      nextFrame = cb;
+      return 1;
+    });
+    const { container } = render(
+      <SelectionBarShell label="Select rows" onDismiss={() => {}} dismissLabel="Cancel" />,
+    );
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.className).toContain("backdrop-blur");
+
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(root.style.backdropFilter).toBe("none");
+
+    nextFrame(0);
+    expect(root.style.backdropFilter).toBe("");
   });
 
   it("registers as a full-screen overlay while mounted, hiding BottomNav", () => {

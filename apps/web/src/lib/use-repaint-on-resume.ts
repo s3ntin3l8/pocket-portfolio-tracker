@@ -9,7 +9,10 @@ import { useEffect } from "react";
  * a blurred bar fully visible, taps dead, rest of the app fine). The bug was found on the old
  * frame's blurred bottom nav and sticky header; the redesigned frame's bars are opaque and no
  * longer need it. Any interactive `backdrop-filter` layer (fixed, sticky or overlay) must use
- * this hook (AGENTS.md, "Blurred surfaces").
+ * this hook (AGENTS.md, "Blurred surfaces"). Today those are the batch selection bar
+ * (`components/ui/selection-bar-shell.tsx`, fixed to the bottom on phones) and the sticky year
+ * headers of the income timeline (`components/income/income-timeline.tsx`). The sheet scrim
+ * (`components/ui/sheet.tsx`) blurs too but is not operated, so it does not.
  *
  * Forcing the browser to drop and recreate the backdrop-filter layer re-establishes hit
  * testing. We do that on every resume signal (`visibilitychange` → visible, and `pageshow`

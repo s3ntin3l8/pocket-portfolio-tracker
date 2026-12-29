@@ -2,11 +2,12 @@
 
 import { BentoBox } from "@/components/holdings/bento-box";
 import { EmptyState } from "@/components/empty-state";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ComponentProps, type ReactNode, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { usePathname } from "@/i18n/navigation";
 import { buildPeriodHref } from "@/components/period-select";
 import { replaceUrlParam } from "@/lib/url-state";
+import { useRepaintOnResume } from "@/lib/use-repaint-on-resume";
 import { useTranslations } from "next-intl";
 import { Calendar, ChevronDown, ChevronRight, Check, SearchX } from "lucide-react";
 import { useRegisterPageCommands } from "@/components/page-commands";
@@ -45,6 +46,21 @@ type TimelineGroup = {
   subtotal?: string;
   assumptions?: ReactNode;
 };
+
+/** A year group's sticky header: a tappable `backdrop-filter` layer, so it repaints on resume
+ *  (#451). Its own component so each header owns a ref. */
+function YearHeaderButton(props: Omit<ComponentProps<"button">, "type" | "className" | "ref">) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useRepaintOnResume(ref);
+  return (
+    <button
+      {...props}
+      ref={ref}
+      type="button"
+      className="sticky top-0 z-[2] flex min-h-hit w-full items-center justify-between material-chrome border-b border-line bg-card/95 py-2 backdrop-blur-sm text-left hover:bg-muted/30"
+    />
+  );
+}
 
 /**
  * "Payments timeline" card — year dropdown + received/forecast chips + search over
@@ -404,14 +420,12 @@ export function IncomeTimeline({
 
             return (
               <div key={g.year}>
-                <button
-                  type="button"
+                <YearHeaderButton
                   aria-expanded={isOpen}
                   onClick={() => {
                     toggle(g.year);
                     if (!hasRows && !lazyRows && loadingYear !== g.year) loadYear(g.year);
                   }}
-                  className="sticky top-0 z-[2] flex min-h-hit w-full items-center justify-between material-chrome border-b border-line bg-card/95 py-2 backdrop-blur-sm text-left hover:bg-muted/30"
                 >
                   <div className="flex min-w-0 items-baseline gap-2.5">
                     {loadingYear === g.year && !lazyRows ? (
@@ -431,7 +445,7 @@ export function IncomeTimeline({
                   {g.subtotal && (
                     <span className="tabular shrink-0 text-body font-medium">{g.subtotal}</span>
                   )}
-                </button>
+                </YearHeaderButton>
 
                 {isOpen && (
                   <>
