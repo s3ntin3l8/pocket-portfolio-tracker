@@ -204,6 +204,17 @@ describe("the add intro", () => {
     expect(screen.getByText(A.addIntro.into)).toBeInTheDocument();
   });
 
+  it("leaves the composer unfocused on a phone, so the keyboard stays closed", async () => {
+    setWide(false);
+    const input = await openFromAdd(null);
+    expect(input).not.toHaveFocus();
+  });
+
+  it("starts in the composer on a wide screen", async () => {
+    const input = await openFromAdd(null);
+    await waitFor(() => expect(input).toHaveFocus());
+  });
+
   it("shows Choose a depot on the depot chip when opened without a scope", async () => {
     await openFromAdd(null);
     expect(await screen.findByRole("button", { name: "Into: Choose a depot" })).toBeInTheDocument();
