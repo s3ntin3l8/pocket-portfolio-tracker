@@ -92,7 +92,9 @@ vi.mock("@/components/portfolio-form-dialog", () => ({
     <div data-testid="create-portfolio">{trigger}</div>
   ),
 }));
-vi.mock("@/components/export-csv-button", () => ({ ExportCsvButton: () => null }));
+vi.mock("@/components/export-transactions-button", () => ({
+  ExportTransactionsButton: () => null,
+}));
 vi.mock("@/components/export-documents-button", () => ({ ExportDocumentsButton: () => null }));
 vi.mock("@/components/recent-imports-section", () => ({ RecentImportsSection: () => null }));
 vi.mock("@/components/fx-missing-banner", () => ({ FxMissingBanner: () => null }));

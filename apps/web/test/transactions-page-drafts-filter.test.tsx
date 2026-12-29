@@ -47,7 +47,9 @@ vi.mock("@/components/portfolio-form-dialog", () => ({ PortfolioFormDialog: () =
 vi.mock("@/components/transactions-table", () => ({
   TransactionsTable: () => <div data-testid="table" />,
 }));
-vi.mock("@/components/export-csv-button", () => ({ ExportCsvButton: () => null }));
+vi.mock("@/components/export-transactions-button", () => ({
+  ExportTransactionsButton: () => null,
+}));
 vi.mock("@/components/export-documents-button", () => ({ ExportDocumentsButton: () => null }));
 vi.mock("@/components/recent-imports-section", () => ({ RecentImportsSection: () => null }));
 vi.mock("@/components/fx-missing-banner", () => ({ FxMissingBanner: () => null }));

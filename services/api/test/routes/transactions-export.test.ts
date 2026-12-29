@@ -215,6 +215,61 @@ describe("transactions CSV export", () => {
     expect(lines(res.body)).toHaveLength(list.json().total + 1);
   });
 
+  it("holderId narrows to that holder's portfolios, never another user's", async () => {
+    // Its own user: the other cases count the owner's rows.
+    const user = await token("export-holders");
+    await app.inject({ method: "GET", url: "/me", headers: auth(user) });
+    const holderIds: string[] = [];
+    for (const [i, name] of ["Holder one", "Holder two"].entries()) {
+      const holder = await app.inject({
+        method: "POST",
+        url: "/account-holders",
+        headers: auth(user),
+        payload: { name, type: "self" },
+      });
+      expect(holder.statusCode).toBe(201);
+      holderIds.push(holder.json().id as string);
+      const depot = await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers: auth(user),
+        payload: {
+          name: `${name} depot`,
+          baseCurrency: "EUR",
+          cashCounted: true,
+          accountHolderId: holderIds[i],
+        },
+      });
+      expect(depot.statusCode).toBe(201);
+      await app.db.insert(transactions).values({
+        portfolioId: depot.json().id as string,
+        type: "deposit",
+        quantity: "0",
+        price: String(i + 1),
+        currency: "EUR",
+        executedAt: new Date("2025-06-01T10:00:00Z"),
+        description: `row of ${name}`,
+      });
+    }
+    const get = (t: string, holderId: string) =>
+      app.inject({
+        method: "GET",
+        url: `/networth/transactions/export?holderId=${holderId}`,
+        headers: auth(t),
+      });
+    const own = await get(user, holderIds[0]!);
+    expect(own.statusCode).toBe(200);
+    expect(lines(own.body)).toHaveLength(2);
+    expect(own.body).toContain("row of Holder one");
+    expect(own.body).not.toContain("row of Holder two");
+
+    const foreign = await get(owner, holderIds[0]!);
+    expect(foreign.statusCode).toBe(404);
+    expect(foreign.json()).toEqual({ error: "holder_not_found" });
+
+    expect((await get(user, "abc")).statusCode).toBe(404);
+  });
+
   it("a read-scoped token may read it", async () => {
     const minted = await app.inject({
       method: "POST",

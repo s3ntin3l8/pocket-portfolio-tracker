@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { and, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
-import { instruments, portfolios, transactions } from "@portfolio/db";
+import { accountHolders, instruments, portfolios, transactions } from "@portfolio/db";
 import { txRowToCore } from "../../services/tx-core.js";
 import { csvStream, EXPORT_BATCH_SIZE, type ExportRow } from "../../services/transactions-csv.js";
 import {
@@ -147,11 +147,11 @@ export function registerExportRoutes(app: FastifyInstance) {
   );
 
   /**
-   * GET /networth/transactions/export
+   * GET /networth/transactions/export?holderId=
    * Every transaction across the user's portfolios the list (`/networth/transactions`) shows for
-   * the same filters, as CSV.
+   * the same filters, as CSV. `holderId` narrows it to one account holder's portfolios.
    */
-  app.get<{ Querystring: ExportQuery }>(
+  app.get<{ Querystring: ExportQuery & { holderId?: string } }>(
     "/networth/transactions/export",
     { preHandler: app.authenticate, config: EXPORT_RATE_LIMIT },
     async (request, reply) => {
@@ -159,10 +159,28 @@ export function registerExportRoutes(app: FastifyInstance) {
       if (badInstrumentId(request.query)) {
         return reply.code(400).send({ error: "invalid_instrument_id" });
       }
+      const { holderId } = request.query;
+      if (holderId !== undefined) {
+        const [holder] = UUID_RE.test(holderId)
+          ? await app.db
+              .select({ id: accountHolders.id })
+              .from(accountHolders)
+              .where(
+                and(eq(accountHolders.id, holderId), eq(accountHolders.userId, request.userId)),
+              )
+              .limit(1)
+          : [];
+        if (!holder) return reply.code(404).send({ error: "holder_not_found" });
+      }
       const pfs = await app.db
         .select({ id: portfolios.id, name: portfolios.name, cashCounted: portfolios.cashCounted })
         .from(portfolios)
-        .where(eq(portfolios.userId, request.userId));
+        .where(
+          and(
+            eq(portfolios.userId, request.userId),
+            holderId !== undefined ? eq(portfolios.accountHolderId, holderId) : undefined,
+          ),
+        );
       const ids = pfs.map((p) => p.id);
       // No portfolio: a header-only file (the condition matches nothing).
       const conditions: SQL[] = [

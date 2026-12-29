@@ -2058,6 +2058,7 @@
     "searchClear": "Clear search",
     "noResults": "No transactions match your search.",
     "exportCsv": "Export CSV",
+    "exportCsvFailed": "Couldn't export the transactions.",
     "exportDocuments": "Export Documents",
     "cashLabel": "Cash",
     "sources": {
