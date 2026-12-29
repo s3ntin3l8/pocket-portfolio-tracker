@@ -40,7 +40,9 @@ vi.mock("@/components/portfolio-form-dialog", () => ({
   ),
 }));
 vi.mock("@/components/transactions-table", () => ({ TransactionsTable: () => null }));
-vi.mock("@/components/export-csv-button", () => ({ ExportCsvButton: () => null }));
+vi.mock("@/components/export-transactions-button", () => ({
+  ExportTransactionsButton: () => null,
+}));
 vi.mock("@/components/export-documents-button", () => ({ ExportDocumentsButton: () => null }));
 vi.mock("@/components/recent-imports-section", () => ({ RecentImportsSection: () => null }));
 vi.mock("@/components/waiting-imports-section", () => ({

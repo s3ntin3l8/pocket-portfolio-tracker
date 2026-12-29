@@ -1027,6 +1027,8 @@ describe("exportTransactionsCsv", () => {
       "http://api.test/networth/transactions/export",
       "http://api.test/portfolios/p1/transactions/export?type=sell&year=2025&ids=a%2Cb&status=draft",
     ]);
+    await client.exportTransactionsCsv({ holderId: "h1", year: "2025" });
+    expect(urls.at(-1)).toBe("http://api.test/networth/transactions/export?year=2025&holderId=h1");
   });
 });
 

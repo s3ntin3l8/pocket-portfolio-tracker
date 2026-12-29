@@ -1312,12 +1312,14 @@ export function createApiClient(config: ApiClientConfig) {
 
     /**
      * Every transaction the list shows for these filters, as a CSV file (docs/transactions-export.md):
-     * one portfolio, or all portfolios when `portfolioId` is omitted. UTF-8 with a BOM,
-     * RFC 4180 quoting, formula-guarded cells. Returns a Blob (text/csv) ready to save.
+     * one portfolio, or all portfolios when `portfolioId` is omitted (`holderId` then narrows
+     * those to one account holder's). UTF-8 with a BOM, RFC 4180 quoting, formula-guarded
+     * cells. Returns a Blob (text/csv) ready to save.
      */
     exportTransactionsCsv: (
       filters: {
         portfolioId?: string;
+        holderId?: string;
         type?: string;
         year?: string;
         q?: string;
@@ -1334,6 +1336,7 @@ export function createApiClient(config: ApiClientConfig) {
       if (filters.instrumentId) params.set("instrumentId", filters.instrumentId);
       if (filters.ids?.length) params.set("ids", filters.ids.join(","));
       if (filters.status) params.set("status", filters.status);
+      if (filters.holderId) params.set("holderId", filters.holderId);
       const qs = params.toString();
       const base = filters.portfolioId
         ? `/portfolios/${filters.portfolioId}/transactions/export`

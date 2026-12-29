@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { openAddMenu } from "./add-menu";
 
@@ -176,6 +177,24 @@ for (const locale of LOCALES) {
     }
   });
 }
+
+test("Export CSV downloads every transaction of the list, with fees and tax", async ({ page }) => {
+  await gotoActivity(page, "en", 1440);
+  // The demo has more rows than one page, so the list states its total below the rows.
+  const showing = await page.getByText(/^Showing [\d,]+ of [\d,]+$/).innerText();
+  const total = Number(showing.split(" of ")[1]!.replaceAll(",", ""));
+  expect(total).toBeGreaterThan(25);
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Export CSV" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^transactions-\d{4}-\d{2}-\d{2}\.csv$/);
+  const csv = await readFile((await download.path())!, "utf8");
+  // Records end with CRLF; a line break inside a quoted note is a bare LF.
+  const [header, ...rows] = csv.trimEnd().split("\r\n");
+  expect(header).toContain("fees,tax,amount");
+  expect(rows).toHaveLength(total);
+});
 
 test("the ledger embedded on an instrument page fits its column", async ({ page }) => {
   await gotoActivity(page, "en", 1440);

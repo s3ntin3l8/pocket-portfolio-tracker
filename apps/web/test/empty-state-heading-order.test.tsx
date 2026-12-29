@@ -137,6 +137,9 @@ vi.mock("@/components/add-transaction-menu", () => ({ AddTransactionMenu: () => 
 vi.mock("@/components/portfolio-form-dialog", () => ({ PortfolioFormDialog: () => null }));
 vi.mock("@/components/transactions-table", () => ({ TransactionsTable: () => null }));
 vi.mock("@/components/export-csv-button", () => ({ ExportCsvButton: () => null }));
+vi.mock("@/components/export-transactions-button", () => ({
+  ExportTransactionsButton: () => null,
+}));
 vi.mock("@/components/export-documents-button", () => ({ ExportDocumentsButton: () => null }));
 vi.mock("@/components/recent-imports-section", () => ({ RecentImportsSection: () => null }));
 vi.mock("@/components/fx-missing-banner", () => ({ FxMissingBanner: () => null }));

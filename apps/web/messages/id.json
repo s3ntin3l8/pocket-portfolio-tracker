@@ -2058,6 +2058,7 @@
     "searchClear": "Hapus pencarian",
     "noResults": "Tidak ada transaksi yang cocok dengan pencarian Anda.",
     "exportCsv": "Ekspor CSV",
+    "exportCsvFailed": "Tidak dapat mengekspor transaksi.",
     "exportDocuments": "Ekspor Dokumen",
     "cashLabel": "Tunai",
     "sources": {

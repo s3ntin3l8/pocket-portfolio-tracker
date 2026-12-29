@@ -6,7 +6,7 @@ import { FxMissingBanner } from "@/components/fx-missing-banner";
 import { collectFxMissing } from "@/lib/fx-missing";
 import { EmptyState } from "@/components/empty-state";
 import { TransactionsTable, type TxRow } from "@/components/transactions-table";
-import { ExportCsvButton } from "@/components/export-csv-button";
+import { ExportTransactionsButton } from "@/components/export-transactions-button";
 import { ExportDocumentsButton } from "@/components/export-documents-button";
 import { AddTransactionMenu } from "@/components/add-transaction-menu";
 import { RecentImportsSection } from "@/components/recent-imports-section";
@@ -249,41 +249,24 @@ export default async function TransactionsPage({
   const importsSection =
     imports.length > 0 ? <RecentImportsSection items={imports} portfolios={portfolioList} /> : null;
 
-  // Plain-data CSV of the visible transactions (built client-side on click).
-  const exportHeaders = [
-    "Date",
-    "Type",
-    "Symbol",
-    "Name",
-    "Quantity",
-    "Price",
-    "Currency",
-    "Source",
-    ...(showPortfolio ? ["Portfolio"] : []),
-  ];
-  const exportRows: (string | number)[][] = rows.map((r) => [
-    r.executedAt.slice(0, 10),
-    r.type,
-    r.instrument?.symbol ?? "",
-    r.instrument?.name ?? "",
-    r.quantity,
-    r.price,
-    r.currency,
-    r.source,
-    ...(showPortfolio ? [r.portfolioName ?? ""] : []),
-  ]);
-
   // Export moved out of the heading into the table's filter toolbar (it exports the
   // table, so it belongs next to the table's own search/filters, right of the search
   // input) — same treatment as Holdings. Adding is handled by the global add-entry menu
   // in the app-shell header, so no Add button lives here either.
   const actions = (
     <>
-      <ExportCsvButton
-        filename="transactions.csv"
-        headers={exportHeaders}
-        rows={exportRows}
+      {/* The server's export of every row matching the list's filters, not the loaded page. */}
+      <ExportTransactionsButton
+        filters={{
+          portfolioId: effectiveScope.kind === "portfolio" ? effectiveScope.portfolioId : undefined,
+          holderId: effectiveScope.kind === "holder" ? effectiveScope.holderId : undefined,
+          type: typeFilter,
+          year: yearFilter,
+          q: searchQuery,
+          status: statusFilter,
+        }}
         label={t("exportCsv")}
+        disabled={rows.length === 0}
         iconOnly
         className="shrink-0"
       />

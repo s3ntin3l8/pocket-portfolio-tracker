@@ -3,9 +3,8 @@
 `GET /portfolios/:portfolioId/transactions/export` (one portfolio) and
 `GET /networth/transactions/export` (all of the caller's portfolios) stream **every** transaction the
 matching list route shows (`/portfolios/:id/transactions`, `/networth/transactions`) for the same
-query parameters, as a CSV file. They are what the web's export button should call instead of building the file
-in the browser from the loaded page (which has no fees or tax); wiring the button is part of the
-reports redesign, not this change.
+query parameters, as a CSV file. Activity's **Export CSV** button calls them with the list's current
+filters, so the file holds every matching row, not only the loaded page.
 
 - **Same rows as the list.** The filters are the list's own (`listFilterConditions` in
   `services/api/src/routes/transactions/list.ts`, shared by both): `type` (`buy`, `sell`,
@@ -17,6 +16,9 @@ reports redesign, not this change.
   `draft` cash rows stay visible in the list and are exported with `status=draft`). Drafts and
   archived rows the list shows are exported, with their `status`. Pagination parameters are ignored: the
   export is every matching row.
+- **One account holder.** `GET /networth/transactions/export?holderId=` narrows the export to
+  that holder's portfolios, each with its own cash boundary. A holder that is not the caller's is
+  a 404 (`holder_not_found`).
 - **Scope and auth.** Owner-scoped like the lists (`requirePortfolio`; the all-portfolios export
   reads only the caller's portfolios). A read-scoped token may read it. Rate-limited to 10 a minute.
 - **Format.** `text/csv; charset=utf-8`, served as an attachment
@@ -42,5 +44,5 @@ reports redesign, not this change.
   (`csvStream`, `services/api/src/services/transactions-csv.ts`). The next page is read only when
   the client has taken the previous one, so a large ledger never sits in memory.
 
-The typed client's `exportTransactionsCsv({ portfolioId?, …filters })` returns the file as a Blob.
+The typed client's `exportTransactionsCsv({ portfolioId?, holderId?, …filters })` returns the file as a Blob.
 Not exposed over MCP: an assistant reads transactions through `search_transactions`.
