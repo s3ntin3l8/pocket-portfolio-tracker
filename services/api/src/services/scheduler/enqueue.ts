@@ -153,7 +153,13 @@ export async function enqueueRecompute(portfolioId: string, fromDate: string): P
     }
   } catch (err) {
     // Non-fatal, but the snapshots stay stale until the nightly job.
-    console.error(`[recompute] enqueue failed for portfolio ${portfolioId} from ${fromDate}:`, err);
+    // Constant format string and no line breaks: both values come from request data.
+    console.error(
+      "[recompute] enqueue failed for portfolio %s from %s:",
+      portfolioId.replace(/[\r\n]/g, ""),
+      fromDate.replace(/[\r\n]/g, ""),
+      err,
+    );
   }
 }
 

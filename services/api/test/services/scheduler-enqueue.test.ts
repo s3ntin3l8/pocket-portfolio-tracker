@@ -246,11 +246,13 @@ describe("enqueueRecompute", () => {
     setActiveBoss(boss as unknown as PgBoss);
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    await expect(enqueueRecompute("p1", "2026-01-02")).resolves.toBeUndefined();
+    await expect(enqueueRecompute("p1\n%s", "2026-01-02\r\nforged")).resolves.toBeUndefined();
 
     expect(spy).toHaveBeenCalledTimes(1);
-    expect(spy.mock.calls[0][0]).toBe(
-      "[recompute] enqueue failed for portfolio p1 from 2026-01-02:",
-    );
+    expect(spy.mock.calls[0].slice(0, 3)).toEqual([
+      "[recompute] enqueue failed for portfolio %s from %s:",
+      "p1%s",
+      "2026-01-02forged",
+    ]);
   });
 });
