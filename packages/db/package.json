@@ -21,7 +21,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "npm run build --workspace @portfolio/schema && drizzle-kit generate"
   },
   "dependencies": {
     "@portfolio/schema": "*",
