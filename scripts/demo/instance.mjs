@@ -70,17 +70,21 @@ export function healthTimeoutMs(value = process.env.DEMO_HEALTH_TIMEOUT_MS) {
 const ISSUER = "https://demo.invalid/application/o/pocket-demo/";
 
 /**
- * Run one build/seed step to completion. Own process group (`detached`) so teardown
- * can kill it together with everything it forks (turbo runs tsc per package); a
- * terminal Ctrl-C no longer reaches it directly and goes through onSignal instead.
- * stdin is ignored: a background group reading the terminal would be stopped.
- * `onSpawn` hands the child to the caller for tracking.
+ * Run one build/seed step to completion. Own process group (`detached`, not on
+ * Windows) so teardown can kill it together with everything it forks (turbo runs
+ * tsc per package); a terminal Ctrl-C no longer reaches it directly and goes
+ * through onSignal instead. stdin is ignored: a background group reading the
+ * terminal would be stopped. `onSpawn` hands the child to the caller for tracking.
+ *
+ * Windows has no process groups, and `detached` there opens a console window, so
+ * it is off: teardown cannot stop the step's process tree on that platform.
  */
 function run(cmd, args, opts, onSpawn) {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, {
       stdio: ["ignore", "inherit", "inherit"],
-      detached: true,
+      detached: process.platform !== "win32",
+      windowsHide: true,
       ...opts,
     });
     onSpawn?.(child);
@@ -98,11 +102,17 @@ function run(cmd, args, opts, onSpawn) {
 }
 
 /**
- * Own process group (`detached`) so stop() can kill everything a server forks
- * (next dev spawns workers); a plain child.kill() would leak them.
+ * Own process group (`detached`, not on Windows, see run()) so stop() can kill
+ * everything a server forks (next dev spawns workers); a plain child.kill() would
+ * leak them.
  */
 function spawnServer(name, cmd, args, opts, quiet) {
-  const child = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"], detached: true, ...opts });
+  const child = spawn(cmd, args, {
+    stdio: ["ignore", "pipe", "pipe"],
+    detached: process.platform !== "win32",
+    windowsHide: true,
+    ...opts,
+  });
   const out = (d) => !quiet && process.stdout.write(`[${name}] ${d}`);
   child.stdout.on("data", out);
   child.stderr.on("data", (d) => process.stderr.write(`[${name}] ${d}`));
