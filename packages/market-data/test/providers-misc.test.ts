@@ -52,6 +52,26 @@ describe("GoldApiProvider", () => {
     });
     expect(await provider.getQuote(goldRef)).toBeNull();
   });
+
+  const quoteAt = (timestamp?: number) =>
+    new GoldApiProvider("k", {
+      fetch: mockFetch(() => ({ body: { price_gram_24k: 1150000, timestamp } })),
+    }).getQuote(goldRef);
+
+  it("uses the provider timestamp as asOf, in seconds or milliseconds", async () => {
+    const expected = "2026-04-24T04:42:45.000Z";
+    expect((await quoteAt(1777005765))?.asOf).toBe(expected);
+    expect((await quoteAt(1777005765000))?.asOf).toBe(expected);
+  });
+
+  it("stamps the fetch time when there is no usable timestamp", async () => {
+    for (const timestamp of [undefined, 0]) {
+      const before = Date.now();
+      const asOf = Date.parse((await quoteAt(timestamp))!.asOf);
+      expect(asOf).toBeGreaterThanOrEqual(before);
+      expect(asOf).toBeLessThanOrEqual(Date.now());
+    }
+  });
 });
 
 describe("BuybackProvider", () => {

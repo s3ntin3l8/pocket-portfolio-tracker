@@ -7,9 +7,11 @@ import {
   lastPrices,
   corporateActions,
 } from "@portfolio/db";
-import type { InstrumentRef, MarketDataService } from "@portfolio/market-data";
+import { MarketDataService, type InstrumentRef } from "@portfolio/market-data";
 import { ensureDb, getDb, closeDb } from "../../src/db/client.js";
 import { currentlyHeldInstrumentIds, refreshHeldPrices } from "../../src/services/refresh.js";
+import { ScrapedBuybackProvider } from "../../src/services/market-data/providers.js";
+import { ANTAM_BUYBACK_KEY, upsertScrapedQuote } from "../../src/services/scrapers/store.js";
 
 function service(counter: { n: number }): MarketDataService {
   return {
@@ -217,5 +219,53 @@ describe("refreshHeldPrices", () => {
     expect(asked).not.toContain("SPLITX");
     expect(asked).toContain("HELDX");
     expect(new Set(asked)).toEqual(new Set(["BBCA", "GOLD", "SXR8", "HELDX"]));
+  });
+
+  it("writes no price for a scraped buyback last updated 30 days ago", async () => {
+    const db = getDb();
+    const [u] = await db
+      .insert(users)
+      .values({ authSub: "refresh|scraped", email: "scraped@example.com" })
+      .returning();
+    const [pf] = await db
+      .insert(portfolios)
+      .values({ userId: u.id, name: "Antam", baseCurrency: "IDR" })
+      .returning();
+    const [gold] = await db
+      .insert(instruments)
+      .values({
+        symbol: "ANTAMGOLD",
+        market: "ANTAM",
+        assetClass: "gold",
+        unit: "grams",
+        currency: "IDR",
+        name: "Antam gold",
+      })
+      .returning();
+    await db.insert(transactions).values({
+      portfolioId: pf.id,
+      instrumentId: gold.id,
+      type: "buy",
+      quantity: "1",
+      price: "1",
+      currency: "IDR",
+      executedAt: new Date("2026-02-01T00:00:00.000Z"),
+    });
+    const svc = new MarketDataService([
+      new ScrapedBuybackProvider({ name: "antam", market: "ANTAM", key: ANTAM_BUYBACK_KEY }),
+    ]);
+    const now = new Date(Date.UTC(2026, 2, 9, 3));
+    const written = async () =>
+      (await db.select().from(lastPrices)).filter((r) => r.instrumentId === gold.id);
+
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 86_400_000);
+    await upsertScrapedQuote(db, ANTAM_BUYBACK_KEY, 2591100, "test", thirtyDaysAgo);
+    expect(await refreshHeldPrices(db, svc, now)).toBe(0);
+    expect(await written()).toEqual([]);
+
+    // Control: the same setup with a current row is written.
+    await upsertScrapedQuote(db, ANTAM_BUYBACK_KEY, 2591100, "test", now);
+    expect(await refreshHeldPrices(db, svc, now)).toBe(1);
+    expect(await written()).toHaveLength(1);
   });
 });

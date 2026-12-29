@@ -1,4 +1,5 @@
 import { withTimeout } from "./http.js";
+import { epochToIso } from "./quote-time.js";
 import { toDateKey } from "@portfolio/core";
 import {
   MarketDataError,
@@ -62,6 +63,8 @@ export class TwelveDataProvider implements MarketDataProvider {
     const data = (await res.json()) as {
       close?: string;
       previous_close?: string;
+      last_quote_at?: number;
+      timestamp?: number;
     };
     if (!data.close) return null;
 
@@ -70,7 +73,12 @@ export class TwelveDataProvider implements MarketDataProvider {
     return {
       price: toGram(data.close),
       currency: ref.currency,
-      asOf: new Date().toISOString(),
+      // The provider's own time (Unix seconds), so a long-dead symbol reads as stale.
+      // `timestamp` is only the bar's opening candle, hence second choice.
+      asOf:
+        epochToIso(data.last_quote_at, 1000) ??
+        epochToIso(data.timestamp, 1000) ??
+        new Date().toISOString(),
       previousClose: data.previous_close ? toGram(data.previous_close) : null,
     };
   }
