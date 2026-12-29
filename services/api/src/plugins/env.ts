@@ -163,11 +163,6 @@ const schema = {
       default: true,
     },
     // --- Interactive Brokers (Flex Web Service) ---
-    // Master switch for the IBKR Flex sync feature.
-    IBKR_FLEX_ENABLED: {
-      type: "boolean",
-      default: true,
-    },
     // Base URL for the Flex Web Service (override for testing/staging).
     IBKR_FLEX_BASE_URL: {
       type: "string",
@@ -465,7 +460,6 @@ declare module "fastify" {
       PYTR_PYTHON_BIN: string;
       PYTR_WAF_STRATEGY: "awswaf";
       PYTR_ENABLED: boolean;
-      IBKR_FLEX_ENABLED: boolean;
       IBKR_FLEX_BASE_URL: string;
       IBKR_SYNC_CRON: string;
       STORAGE_PROVIDER: string;
