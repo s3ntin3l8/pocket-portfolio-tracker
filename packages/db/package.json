@@ -24,6 +24,7 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
+    "@portfolio/schema": "*",
     "drizzle-orm": "^0.45.4"
   },
   "devDependencies": {

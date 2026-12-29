@@ -1,5 +1,6 @@
 "use client";
 
+import type { TxSource } from "@portfolio/api-client";
 import { useTranslations } from "next-intl";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -41,7 +42,7 @@ function toInitial(tx: TxRow): AddTransactionInitial {
     sources: tx.sources,
     hasFullTaxDetail: tx.hasFullTaxDetail,
     kind: tx.kind ?? null,
-    source: tx.source,
+    source: tx.source as TxSource,
     externalId: tx.externalId,
     loanId: tx.loanId,
     installmentN: tx.installmentN,

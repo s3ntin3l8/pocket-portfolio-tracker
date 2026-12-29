@@ -1,3 +1,4 @@
+import type { TxSource } from "@portfolio/api-client";
 import { DataState } from "@/components/data-state";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -77,7 +78,7 @@ export default async function EditTransactionPage({
           sources: tx.sources,
           hasFullTaxDetail: tx.hasFullTaxDetail,
           kind: tx.kind,
-          source: tx.source,
+          source: tx.source as TxSource,
           externalId: tx.externalId,
           loanId: tx.loanId,
           installmentN: tx.installmentN,
