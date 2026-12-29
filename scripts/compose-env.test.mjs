@@ -54,6 +54,15 @@ describe("compose API environment", () => {
     expect(apiEnvironment("docker-compose.prod.yml")).toMatchObject(passThrough(names));
   });
 
+  it("forwards the storage settings to the production api service and mounts the volume", () => {
+    expect(apiEnvironment("docker-compose.prod.yml")).toMatchObject({
+      STORAGE_PROVIDER: "${STORAGE_PROVIDER:-s3}",
+      STORAGE_FOLDER_PATH: "${STORAGE_FOLDER_PATH:-/app/storage}",
+      STORAGE_PUBLIC_URL: "${STORAGE_PUBLIC_URL:-}",
+    });
+    expect(read("docker-compose.prod.yml")).toMatch(/^ {6}- apistorage:\/app\/storage\r?$/m);
+  });
+
   it("forwards the overrides to the dev stack's api service", () => {
     expect(apiEnvironment("docker-compose.yml")).toMatchObject(passThrough(OVERRIDES));
   });

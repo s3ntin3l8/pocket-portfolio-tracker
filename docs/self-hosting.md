@@ -11,7 +11,8 @@ optional Postgres add-on (`docker-compose.selfhost.yml`). If you already run Pos
   `docker-compose.prod.yml` if your host needs IPv6 egress.
 - A way to reach the web app: a reverse proxy (with HTTPS) or a published port, see
   [Ingress](#ingress).
-- An S3-compatible bucket for uploaded documents, see [Document storage](#document-storage).
+- An S3-compatible bucket for uploaded documents, unless you keep them on the server's disk,
+  see [Document storage](#document-storage).
 - A checkout of this repository. The compose files and the Makefile come from it:
 
   ```bash
@@ -74,15 +75,16 @@ output), then `chmod 600 .env.prod`. Notes:
 
 ### Document storage
 
-The production stack supports an S3-compatible bucket (AWS S3, Cloudflare R2, Hetzner, a
-MinIO you run yourself, Supabase Storage). Create the bucket first: the API does not create it
-in production. Your browser downloads documents from signed URLs on `STORAGE_ENDPOINT`, so that
-address must be reachable from the browser, not only from the server.
+The default is an S3-compatible bucket (AWS S3, Cloudflare R2, Hetzner, a MinIO you run
+yourself, Supabase Storage). Create the bucket first: the API does not create it in production.
+Your browser downloads documents from signed URLs on `STORAGE_ENDPOINT`, so that address must
+be reachable from the browser, not only from the server.
 
-Local folder storage is not supported in this stack yet: no volume is mounted for it, so files
-would be lost when the container is recreated
-([#1759](https://github.com/s3ntin3l8/pocket-portfolio-tracker/issues/1759)). The add-on
-ships no object store.
+To keep documents on the server's disk instead, replace the `STORAGE_*` lines above with
+`STORAGE_PROVIDER=folder` and `STORAGE_PUBLIC_URL=/api/backend`. The files then live in the
+`apistorage` volume, see
+[Storing files on the server's disk](../README.md#storing-files-on-the-servers-disk). The
+add-on ships no object store.
 
 ## Ingress
 
@@ -159,7 +161,8 @@ notes.
 Back up three things:
 
 1. the database,
-2. the document storage (your bucket, with your provider's tools or a sync such as `rclone`),
+2. the document storage: your bucket (with your provider's tools or a sync such as `rclone`),
+   or with folder storage the [`apistorage` volume](#back-up-folder-storage),
 3. `DB_ENCRYPTION_KEY`, kept somewhere other than the database dump. Without it the stored
    broker and provider credentials cannot be read, and they have to be entered again.
 
@@ -183,6 +186,22 @@ pocket exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' >
 The data lives in the Docker volume `pocket-portfolio-tracker_selfhost-pgdata`. Use the dump
 rather than copying the volume of a running server. `docker compose down -v` and
 `docker volume rm` delete it.
+
+### Back up folder storage
+
+Only with `STORAGE_PROVIDER=folder`. With the stack running:
+
+```bash
+pocket exec -T api tar -C /app/storage -cf - . > storage.tar
+```
+
+To put the files back, once the stack is up again:
+
+```bash
+pocket exec -T api tar -C /app/storage -xf - < storage.tar
+```
+
+`docker compose down -v` and `docker volume rm` delete this volume too.
 
 ### Restore
 

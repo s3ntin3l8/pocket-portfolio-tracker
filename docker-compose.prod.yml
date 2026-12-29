@@ -112,6 +112,13 @@ services:
       # The API sits behind `web`'s proxy, not directly behind Traefik — trust `web` (the
       # `backend` network's pinned subnet below) as the sole forwarder, not Traefik's IP.
       TRUSTED_PROXY_CIDRS: ${API_TRUSTED_PROXY_CIDRS:-172.28.0.0/24}
+      # "s3" (the variables below) or "folder" (files on the `apistorage` volume, see README ›
+      # "Storing files on the server's disk"). A choice saved in Admin > Storage overrides it.
+      STORAGE_PROVIDER: ${STORAGE_PROVIDER:-s3}
+      # Keep it on the volume mounted below: anywhere else is lost when the container is recreated.
+      STORAGE_FOLDER_PATH: ${STORAGE_FOLDER_PATH:-/app/storage}
+      # Prefix of folder-storage download links; behind web's proxy this must be /api/backend.
+      STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL:-}
       STORAGE_ENDPOINT: ${STORAGE_ENDPOINT}
       STORAGE_REGION: ${STORAGE_REGION}
       STORAGE_BUCKET: ${STORAGE_BUCKET}
@@ -178,6 +185,7 @@ services:
       LOG_DIR: ${LOG_DIR:-}
     volumes:
       - apilogs:/app/logs
+      - apistorage:/app/storage
 
   web:
     # Pulled from GHCR — built & published by `.github/workflows/ci-cd.yml`'s
@@ -230,3 +238,4 @@ networks:
 
 volumes:
   apilogs:
+  apistorage:

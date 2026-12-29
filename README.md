@@ -210,6 +210,37 @@ All config is read from `app.config` (typed in `services/api/src/plugins/env.ts`
 host: the minimum `.env.prod`, ingress, the optional Postgres add-on (`make prod SELFHOST=1`),
 updates and backups.
 
+### Storing files on the server's disk
+
+The production compose stack can keep broker documents and receipts on the server instead of
+in an S3 bucket. Set this in `.env.prod`:
+
+```bash
+STORAGE_PROVIDER=folder
+STORAGE_PUBLIC_URL=/api/backend
+```
+
+Folder storage signs its download links with `DB_ENCRYPTION_KEY`, so that must be set. The
+files go to `/app/storage` in the `api` container, which is the named volume `apistorage`
+(`pocket-portfolio-tracker_apistorage` on the host). **Include that volume in your backups**:
+the database only records that a file exists. Do not set `STORAGE_FOLDER_PATH`; a path outside
+`/app/storage` is not on the volume (delete the line if you copied `.env.example`).
+
+`STORAGE_PUBLIC_URL` is what goes in front of `/storage/…` in a download link. In this stack
+the API is not public, so it must be `/api/backend`: the link then goes through the web app's
+same-origin proxy, which needs a signed-in browser session. Left empty, the link points at
+`/storage/…` on the web app, which answers 404. Use an absolute API origin
+(`https://api.example.com`) only if you expose the API's `/storage` route there yourself.
+
+Check these before you update an existing deployment:
+
+- Earlier versions of the compose file ignored `STORAGE_PROVIDER`. If you use S3 and your
+  `.env.prod` still says `folder` (as `.env.example` does), change it to `s3`.
+- A choice saved in **Admin → Storage** wins over `.env.prod`, folder path included. If you
+  saved "Folder" there before, set the path to `/app/storage`. Files already stored under
+  another path are inside the old container: copy them out (`docker cp`) before recreating it.
+- Switching providers does not move existing files.
+
 ### Self-hosting without Authentik
 
 Set `AUTH_LOCAL_SECRET` (leave `AUTHENTIK_ISSUER` unset) and start the app as usual. With
