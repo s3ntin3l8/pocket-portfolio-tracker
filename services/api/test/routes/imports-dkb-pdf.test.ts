@@ -22,6 +22,7 @@ const { buildApp } = await import("../../src/app.js");
 const { closeDb } = await import("../../src/db/client.js");
 import { importSettings, screenshotImports, transactionSources, transactions } from "@portfolio/db";
 import { eq } from "drizzle-orm";
+import { shortHash } from "../../src/services/parsers/hash.js";
 import { IMPORT_SETTINGS_ID } from "../../src/services/import-settings.js";
 import type { ScreenshotParser } from "../../src/services/parsers/types.js";
 
@@ -294,6 +295,29 @@ describe("DKB PDF deterministic import path", () => {
     // Only one import row exists for this user (the copy did not create a second).
     const list = await app.inject({ method: "GET", url: "/imports", headers: auth(t) });
     expect(list.json()).toHaveLength(1);
+  });
+
+  it("recognises a PDF stored under the legacy 32-bit hash of its text layer", async () => {
+    const t = await token("dkb-pdf-legacy-hash");
+    const upload = (bytes: string) => {
+      const form = pdfPart(Buffer.from(bytes));
+      return app.inject({
+        method: "POST",
+        url: "/imports/screenshot",
+        headers: { ...auth(t), ...form.headers },
+        payload: form.payload,
+      });
+    };
+    const { importId } = (await upload("%PDF-1.4 legacy original")).json();
+    await app.db
+      .update(screenshotImports)
+      .set({ contentHash: shortHash(DKB_DIVIDEND_TEXT.replace(/\s+/g, " ").trim()) })
+      .where(eq(screenshotImports.id, importId));
+
+    // Different bytes, so only the legacy text-layer hash can match.
+    const again = await upload("%PDF-1.4 legacy re-export");
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toMatchObject({ importId, alreadyExists: true });
   });
 
   it("/duplicates classifies a dkb-pdf re-import vs a committed pdf tx as duplicate", async () => {

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
 import { eq } from "drizzle-orm";
 import { screenshotImports } from "@portfolio/db";
+import { shortHash } from "../../src/services/parsers/hash.js";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
 import { ISSUER, AUDIENCE, auth, CSV, DKB_GIRO_CSV, type App } from "./imports-fixture.js";
@@ -92,6 +93,59 @@ describe("CSV import → confirm flow", () => {
       payload: { portfolioId, transactions: drafts },
     });
     expect(again.statusCode).toBe(409);
+  });
+
+  const upload = (t: string, content: string) =>
+    app.inject({ method: "POST", url: "/imports/csv", headers: auth(t), payload: { content } });
+
+  const storedHash = async (importId: string) => {
+    const [row] = await app.db
+      .select({ contentHash: screenshotImports.contentHash })
+      .from(screenshotImports)
+      .where(eq(screenshotImports.id, importId));
+    return row!.contentHash;
+  };
+
+  it("stores a SHA-256 content hash and recognises the same content again", async () => {
+    const t = await token("imp-sha");
+    const first = await upload(t, CSV);
+    expect(first.statusCode).toBe(201);
+    expect(await storedHash(first.json().importId)).toMatch(/^[0-9a-f]{64}$/);
+
+    const again = await upload(t, CSV);
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toMatchObject({ importId: first.json().importId, alreadyExists: true });
+  });
+
+  it("recognises an import stored under the legacy 32-bit hash, for its owner only", async () => {
+    const t = await token("imp-legacy-hash");
+    const first = await upload(t, CSV);
+    const { importId } = first.json();
+    await app.db
+      .update(screenshotImports)
+      .set({ contentHash: shortHash(CSV) })
+      .where(eq(screenshotImports.id, importId));
+
+    const again = await upload(t, CSV);
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toMatchObject({ importId, alreadyExists: true });
+    expect(await storedHash(importId)).toBe(shortHash(CSV));
+
+    const other = await upload(await token("imp-legacy-other"), CSV);
+    expect(other.statusCode).toBe(201);
+  });
+
+  it("creates two imports for contents that collide under the 32-bit hash", async () => {
+    const t = await token("imp-collision");
+    const a = CSV.replace("Bank Central Asia", "Fund 10");
+    const b = CSV.replace("Bank Central Asia", "Fund 0Q");
+    expect(shortHash(a)).toBe(shortHash(b));
+
+    const first = await upload(t, a);
+    const second = await upload(t, b);
+    expect(first.statusCode).toBe(201);
+    expect(second.statusCode).toBe(201);
+    expect(second.json().importId).not.toBe(first.json().importId);
   });
 
   it("writes every DKB cash row once, including repeats of a long number and identical rows", async () => {

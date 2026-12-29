@@ -6,7 +6,7 @@ import { visionErrorStatus } from "../../../services/ai/fallback-parser.js";
 import { detectDkbPdf, parseDkbPdf } from "../../../services/parsers/dkb-pdf.js";
 import { detectTrPdf, parseTrPdf } from "../../../services/parsers/tr-pdf.js";
 import { detectReportPdf } from "../../../services/parsers/report-pdf.js";
-import { assignContentExternalIds, shortHash } from "../../../services/parsers/hash.js";
+import { assignContentExternalIds, sha256Hex, shortHash } from "../../../services/parsers/hash.js";
 import { accountMismatchVerdict } from "../helpers.js";
 import { storeReceipt } from "../../../storage/receipts.js";
 import { getImportStrategy } from "../../../services/import-settings.js";
@@ -72,17 +72,21 @@ export async function handleScreenshotUpload(
   if (!target.ok) return reply.code(target.status).send({ error: target.error });
   const requestedPortfolioId = target.portfolioId;
 
-  const rawHash = shortHash(buf.toString("base64"));
+  // The `legacy*` values are how files uploaded before the SHA-256 content hash are keyed.
+  const rawHash = sha256Hex(buf);
+  const legacyRawHash = shortHash(buf.toString("base64"));
 
   let pdfText: string | null = null;
   let contentHash = rawHash;
+  let legacyContentHash = legacyRawHash;
   if (mimeType === "application/pdf") {
     try {
       const text = await extractPdfText(buf);
       const normalized = text.replace(/\s+/g, " ").trim();
       if (normalized) {
         pdfText = text;
-        contentHash = shortHash(normalized);
+        contentHash = sha256Hex(normalized);
+        legacyContentHash = shortHash(normalized);
       }
     } catch (err) {
       request.log.warn({ err }, "pdf text extraction for dedup failed; using raw-byte hash");
@@ -109,7 +113,7 @@ export async function handleScreenshotUpload(
 
   const existing = await resolveReuse(
     app,
-    await existingImport(app, id, [contentHash, rawHash]),
+    await existingImport(app, id, [contentHash, rawHash, legacyContentHash, legacyRawHash]),
     forceFromQuery(request.query),
   );
   if (existing) {

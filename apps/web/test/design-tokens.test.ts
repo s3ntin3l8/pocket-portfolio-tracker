@@ -5,7 +5,7 @@ import { cn } from "../src/lib/utils";
 import { buttonVariants } from "../src/components/ui/button";
 import { SEGMENTED, SEGMENT_ITEM } from "../src/components/ui/toggle-group";
 import { CHIP_BASE, CHIP_INACTIVE } from "../src/components/ui/table";
-import { softTintFor, tintFor } from "../src/lib/brokerages";
+import { tintFor } from "../src/lib/brokerages";
 
 /**
  * `globals.css` takes its colours from DESIGN.md's frontmatter (the source of every value, per
@@ -197,12 +197,9 @@ describe("The No Tell Rule", () => {
   it.each([
     ["light", light],
     ["dark", dark],
-  ] as const)("%s: tintFor and softTintFor return only neutral theme tones", (_t, theme) => {
+  ] as const)("%s: tintFor returns only neutral theme tones", (_t, theme) => {
     for (const name of NAMES) {
       expect(neutralIn(theme, tintFor(name)), `tintFor(${name})`).toBe(true);
-      const soft = softTintFor(name);
-      expect(neutralIn(theme, soft.bg), `softTintFor(${name}).bg`).toBe(true);
-      expect(neutralIn(theme, soft.fg), `softTintFor(${name}).fg`).toBe(true);
     }
   });
 });

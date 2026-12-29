@@ -14,10 +14,6 @@ export type DataFailure =
 
 export type DataFailureStatus = DataFailure["status"];
 
-export function isDataFailureStatus(status: string): status is DataFailureStatus {
-  return status === "unauthorized" || status === "rate_limited" || status === "unavailable";
-}
-
 /** Classify a thrown loader error (an `ApiError` from `@portfolio/api-client`, or anything). */
 export function classifyFailure(err: unknown): DataFailure {
   const status = (err as { status?: unknown } | null)?.status;

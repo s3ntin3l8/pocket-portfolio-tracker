@@ -1,11 +1,5 @@
-import type { Portfolio, ApiClient } from "@portfolio/api-client";
-import {
-  getServerApi,
-  listPortfoliosCached,
-  getSelectedPortfolioId,
-  type PortfolioWithValue,
-  type PortfolioResult,
-} from "./_shared";
+import type { Portfolio } from "@portfolio/api-client";
+import { getServerApi, listPortfoliosCached, type PortfolioWithValue } from "./_shared";
 import { classifyFailure, type DataFailure } from "@/lib/data-status";
 
 export async function loadPortfoliosList(): Promise<
@@ -46,22 +40,5 @@ export async function loadPortfolioList(): Promise<Portfolio[]> {
     return await listPortfoliosCached();
   } catch {
     return [];
-  }
-}
-
-export async function loadPortfolio<T>(
-  fn: (api: ApiClient, portfolio: Portfolio) => Promise<T>,
-): Promise<PortfolioResult<T>> {
-  const api = await getServerApi();
-  if (!api) return { status: "unauthorized" };
-  try {
-    const portfolios = await listPortfoliosCached();
-    if (portfolios.length === 0) return { status: "empty" };
-    const wanted = await getSelectedPortfolioId();
-    const portfolio = portfolios.find((p) => p.id === wanted) ?? portfolios[0];
-    const data = await fn(api, portfolio);
-    return { status: "ok", portfolio, data };
-  } catch (err) {
-    return classifyFailure(err);
   }
 }

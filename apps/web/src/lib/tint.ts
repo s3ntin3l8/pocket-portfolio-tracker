@@ -46,12 +46,3 @@ export function tint(tone: TintTone, pct = TINT_ALPHA[tone]): { bg: string; fg: 
   const fg = TONE_VAR[tone];
   return { bg: mixAlpha(fg, pct), fg };
 }
-
-/** Same as {@link tint} but shaped as inline-style properties (`background` / `color`). */
-export function tintStyle(
-  tone: TintTone,
-  pct = TINT_ALPHA[tone],
-): { background: string; color: string } {
-  const { bg, fg } = tint(tone, pct);
-  return { background: bg, color: fg };
-}

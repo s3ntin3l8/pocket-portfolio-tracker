@@ -4,7 +4,6 @@ import { NextIntlClientProvider } from "next-intl";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import messages from "../messages/en.json";
-import { AllocationDonut } from "../src/components/charts/allocation-donut";
 import { ContributionsChart } from "../src/components/charts/contributions-chart";
 import { SavingsChart } from "../src/components/charts/savings-chart";
 import { EpsActualEstimateChart } from "../src/components/charts/eps-actual-estimate-chart";
@@ -51,22 +50,6 @@ function chartSvg(container: HTMLElement): SVGSVGElement {
 }
 
 const charts: { name: string; render: () => HTMLElement; title: string }[] = [
-  {
-    name: "AllocationDonut",
-    render: () =>
-      render(
-        wrap(
-          <AllocationDonut
-            currency="EUR"
-            data={[
-              { key: "equity", label: "Equity", value: 70 },
-              { key: "cash", label: "Cash", value: 30 },
-            ]}
-          />,
-        ),
-      ).container,
-    title: "Allocation chart",
-  },
   {
     name: "ContributionsChart",
     render: () =>
@@ -228,10 +211,6 @@ describe("chart focus is visible (audit D11)", () => {
     // chart surface — the focusable <svg> that drives the keyboard tooltip — and from
     // every other focusable element inside a chart.
     expect(css).not.toContain(".recharts-wrapper :focus");
-    // Only the clickable pie sectors lose the default (box-shaped) ring …
-    expect(css).toContain(".recharts-pie-sector:focus");
-    // … and they get their own visible focus style.
-    expect(css).toMatch(/recharts-pie-sector:focus[^{]*\{[^}]*stroke:\s*var\(--color-ring\)/);
   });
 });
 

@@ -263,30 +263,6 @@ describe("loadTransactionsAcrossPortfolios", () => {
   });
 });
 
-describe("loadPortfolio", () => {
-  it("honors the selected portfolio, else falls back to the first", async () => {
-    h.client.listPortfolios = async () => PF;
-    h.cookies = { pf: "p2" };
-    const selected = await api.loadPortfolio(async (_c, p) => p.id);
-    expect(selected).toMatchObject({ status: "ok", data: "p2" });
-
-    h.cookies = { pf: "ghost" }; // unknown → first
-    const fallback = await api.loadPortfolio(async (_c, p) => p.id);
-    expect(fallback).toMatchObject({ status: "ok", data: "p1" });
-  });
-
-  it("is empty with no portfolios and unauthorized when signed out", async () => {
-    h.client.listPortfolios = async () => [];
-    expect(await api.loadPortfolio(async () => 1)).toMatchObject({
-      status: "empty",
-    });
-    h.accessToken = null;
-    expect(await api.loadPortfolio(async () => 1)).toMatchObject({
-      status: "unauthorized",
-    });
-  });
-});
-
 describe("aggregate + misc loaders", () => {
   it("loadNetWorth folds ok / empty / unavailable", async () => {
     h.client.listPortfolios = async () => PF;

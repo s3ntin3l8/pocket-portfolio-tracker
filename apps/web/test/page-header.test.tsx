@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
-import { PageHeader, PageTitle } from "../src/components/page-header";
+import { PageHeader } from "../src/components/page-header";
 
 vi.mock("@/i18n/navigation", () => ({
   Link: ({ href, children, ...props }: { href: string; children: React.ReactNode }) => (
@@ -11,20 +11,6 @@ vi.mock("@/i18n/navigation", () => ({
     </a>
   ),
 }));
-
-describe("PageTitle", () => {
-  it("renders a visible h1 at every width (the top bar carries no page title)", () => {
-    render(<PageTitle>Holdings</PageTitle>);
-    const h1 = screen.getByRole("heading", { level: 1, name: "Holdings" });
-    expect(h1.className).not.toContain("sr-only");
-  });
-
-  it("merges an optional className without leaving a trailing space", () => {
-    render(<PageTitle className="custom-class">Holdings</PageTitle>);
-    const h1 = screen.getByRole("heading", { level: 1 });
-    expect(h1.className).toBe("text-heading font-medium custom-class");
-  });
-});
 
 describe("PageHeader", () => {
   const wrapIntl = (ui: React.ReactNode) => (
