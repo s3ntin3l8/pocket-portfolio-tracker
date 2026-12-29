@@ -272,36 +272,43 @@ export async function recordIntradaySnapshots(
 
   const pfs = await db.select().from(portfolios);
   let count = 0;
+  let failed = 0;
   for (const p of pfs) {
     if (!openPortfolioIds.has(p.id)) continue;
-    const { summary } = await valuePortfolio(
-      db,
-      marketData,
-      ttlMs,
-      p.id,
-      p.baseCurrency,
-      undefined,
-      p.cashCounted,
-      undefined,
-      now,
-    );
-    // Same FX-missing skip as the daily snapshot (audit B2).
-    if (summary.fxMissingCurrencies.length > 0) {
-      log?.warn(
-        { portfolioId: p.id, missing: summary.fxMissingCurrencies },
-        "intraday snapshot skipped: FX rate missing",
+    try {
+      const { summary } = await valuePortfolio(
+        db,
+        marketData,
+        ttlMs,
+        p.id,
+        p.baseCurrency,
+        undefined,
+        p.cashCounted,
+        undefined,
+        now,
       );
-      continue;
+      // Same FX-missing skip as the daily snapshot (audit B2).
+      if (summary.fxMissingCurrencies.length > 0) {
+        log?.warn(
+          { portfolioId: p.id, missing: summary.fxMissingCurrencies },
+          "intraday snapshot skipped: FX rate missing",
+        );
+        continue;
+      }
+      await db.insert(portfolioIntradaySnapshots).values({
+        portfolioId: p.id,
+        capturedAt: now,
+        netWorth: summary.netWorth,
+        marketValue: summary.totalMarketValue,
+        currency: p.baseCurrency,
+      });
+      count++;
+    } catch (err) {
+      log?.error({ err, portfolioId: p.id }, "intraday snapshot failed for portfolio");
+      failed++;
     }
-    await db.insert(portfolioIntradaySnapshots).values({
-      portfolioId: p.id,
-      capturedAt: now,
-      netWorth: summary.netWorth,
-      marketValue: summary.totalMarketValue,
-      currency: p.baseCurrency,
-    });
-    count++;
   }
+  if (failed > 0) log?.warn({ failed, written: count }, "intraday snapshot run had failures");
 
   await db
     .delete(portfolioIntradaySnapshots)

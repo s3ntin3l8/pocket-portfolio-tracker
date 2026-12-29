@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { eq, inArray } from "drizzle-orm";
+import type { FastifyBaseLogger } from "fastify";
 import {
   fxRates as fxRatesTable,
   instruments,
@@ -18,6 +19,7 @@ import {
   recordIntradaySnapshots,
   rangeStart,
 } from "../../src/services/snapshots.js";
+import * as valuation from "../../src/services/valuation.js";
 
 describe("recordDailySnapshots", () => {
   let portfolioId: string;
@@ -668,6 +670,75 @@ describe("recordIntradaySnapshots", () => {
 
     await recordIntradaySnapshots(db, svc, 10_000, new Date("2026-02-10T10:00:00.000Z")); // Tue
     expect(await rows()).toHaveLength(1);
+  });
+
+  it("captures the next portfolio and prunes old rows after a valuation throws", async () => {
+    const db = getDb();
+    const [u] = await db
+      .insert(users)
+      .values({ authSub: "intraday-failure", email: "intraday-failure@example.com" })
+      .returning();
+    const pfs = await db
+      .insert(portfolios)
+      .values([
+        { userId: u.id, name: "Gold A", baseCurrency: "USD" },
+        { userId: u.id, name: "Gold B", baseCurrency: "USD" },
+      ])
+      .returning();
+    const portfolioIds = pfs.map((p) => p.id);
+    const [gold] = await db
+      .insert(instruments)
+      .values({ symbol: "XAU", market: "XAU", assetClass: "gold", currency: "USD", name: "Gold" })
+      .returning();
+    await db.insert(transactions).values(
+      portfolioIds.map((portfolioId) => ({
+        portfolioId,
+        instrumentId: gold.id,
+        type: "buy" as const,
+        quantity: "1",
+        price: "2000",
+        currency: "USD",
+        executedAt: new Date("2026-01-02"),
+      })),
+    );
+    await db.insert(portfolioIntradaySnapshots).values({
+      portfolioId: portfolioIds[0],
+      capturedAt: new Date("2026-02-01T22:30:00Z"),
+      netWorth: "2000",
+      marketValue: "2000",
+      currency: "USD",
+    });
+
+    // Sunday after the gold session opens. The other fixtures' markets are closed.
+    const now = new Date("2026-02-15T22:30:00Z");
+    const svc = new MarketDataService([new FixtureProvider({})]);
+    const err = new Error("valuation failed");
+    using valuePortfolio = vi.spyOn(valuation, "valuePortfolio").mockRejectedValueOnce(err);
+    const log = { error: vi.fn(), warn: vi.fn() };
+
+    await expect(
+      recordIntradaySnapshots(db, svc, 10_000, now, log as unknown as FastifyBaseLogger),
+    ).resolves.toBe(1);
+
+    expect(valuePortfolio).toHaveBeenCalledTimes(2);
+    expect(log.error).toHaveBeenCalledExactlyOnceWith(
+      { err, portfolioId: valuePortfolio.mock.calls[0][3] },
+      "intraday snapshot failed for portfolio",
+    );
+    expect(log.warn).toHaveBeenCalledExactlyOnceWith(
+      { failed: 1, written: 1 },
+      "intraday snapshot run had failures",
+    );
+    const rows = await db
+      .select()
+      .from(portfolioIntradaySnapshots)
+      .where(inArray(portfolioIntradaySnapshots.portfolioId, portfolioIds));
+    expect(rows).toEqual([
+      expect.objectContaining({
+        portfolioId: valuePortfolio.mock.calls[1][3],
+        capturedAt: now,
+      }),
+    ]);
   });
 });
 
