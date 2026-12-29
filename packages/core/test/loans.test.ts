@@ -142,6 +142,89 @@ describe("net worth — worked example (50g cicilan)", () => {
 });
 
 describe("cost-basis toggle", () => {
+  const contract = [
+    leg({ type: "buy", instrumentId: GOLD, quantity: "10", price: "1000" }),
+    leg({ price: "100" }),
+    leg({ type: "loan_repayment", price: "5000", fees: "400", executedAt: new Date("2025-03-13") }),
+  ];
+  const exit = leg({
+    type: "sell",
+    instrumentId: GOLD,
+    price: "1200",
+    executedAt: new Date("2025-04-13"),
+    loanId: null,
+  });
+  const value = (
+    transactions: CoreTransaction[],
+    costBasisMode: "purchase_price" | "total_paid",
+    corporateActions?: Parameters<typeof summarizePortfolio>[0]["corporateActions"],
+  ) =>
+    summarizePortfolio({
+      transactions,
+      costBasisMode,
+      corporateActions,
+      prices: { [GOLD]: { price: "1200", currency: "IDR" } },
+      displayCurrency: "IDR",
+    });
+
+  it.each([
+    ["0", "10500", "1500", "0", "10000", "2000", "0"],
+    ["5", "5250", "750", "750", "5000", "1000", "1000"],
+    ["10", "0", "0", "1500", "0", "0", "2000"],
+  ])(
+    "allocates financing after selling %s units",
+    (quantity, cost, unrealized, realized, ppCost, ppUnrealized, ppRealized) => {
+      const txns = quantity === "0" ? contract : [...contract, { ...exit, quantity }];
+      const summary = value(txns, "total_paid");
+      expect(summary).toMatchObject({
+        totalCost: cost,
+        totalUnrealizedPnL: unrealized,
+        totalRealizedPnL: realized,
+        holdings: [{ costBasis: cost, unrealizedPnL: unrealized, realizedPnL: realized }],
+      });
+      expect(value(txns, "purchase_price")).toMatchObject({
+        totalCost: ppCost,
+        totalUnrealizedPnL: ppUnrealized,
+        totalRealizedPnL: ppRealized,
+      });
+    },
+  );
+
+  it("uses split-adjusted shares and removes financing on transfer without realizing it", () => {
+    const transfer = { ...exit, type: "transfer_out" as const, price: "0", quantity: "5" };
+    const sale = { ...exit, quantity: "5" };
+    // Split to 20 units, then transfer and sell 5 each. Each carries out 125 financing.
+    expect(
+      value([...contract, transfer, sale], "total_paid", [
+        { instrumentId: GOLD, type: "split", ratio: "2", exDate: new Date("2025-04-01") },
+      ]),
+    ).toMatchObject({
+      totalCost: "5250",
+      totalRealizedPnL: "3375", // 6000 proceeds − 2500 purchase basis − 125 financing
+    });
+  });
+
+  it("realizes margin booked after the exit and ignores draft and archived charges", () => {
+    const late = leg({
+      type: "loan_repayment",
+      price: "100",
+      fees: "20",
+      executedAt: new Date("2025-05-13"),
+    });
+    expect(
+      value(
+        [
+          late,
+          ...contract,
+          { ...exit, quantity: "10" },
+          { ...late, status: "archived" },
+          { ...late, status: "draft" },
+        ],
+        "total_paid",
+      ),
+    ).toMatchObject({ totalCost: "0", totalUnrealizedPnL: "0", totalRealizedPnL: "1480" });
+  });
+
   it("financingByInstrument sums admin + margin − discount to date", () => {
     const txns = [...bookingLegs(), ...installments(12)];
     // 50,000 − 1,250,000 + 12·738,236 = 7,658,832

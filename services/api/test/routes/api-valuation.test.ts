@@ -2,6 +2,8 @@ import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest
 import { eq } from "drizzle-orm";
 import { instruments, prices } from "@portfolio/db";
 import { toDateKey } from "@portfolio/core";
+import { loadLedger } from "../integrity/ledger.js";
+import { financedSaleLedger } from "../integrity/ledgers/financed-sale.js";
 import {
   app,
   token,
@@ -25,6 +27,23 @@ describe("auth + portfolios + transactions", () => {
 
   afterAll(async () => {
     await teardownApiApp();
+  });
+
+  it("reports realized gain net of financing after a full sale in total-paid mode", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(financedSaleLedger.asOf) });
+    const { headers, portfolioIds } = await loadLedger(app, token, financedSaleLedger);
+    const res = await app.inject({
+      method: "GET",
+      url: `/portfolios/${portfolioIds.full}/summary?costBasis=total_paid`,
+      headers,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      totalCost: "0",
+      totalUnrealizedPnL: "0",
+      totalRealizedPnL: "1500",
+      gain: { costOfOpen: "0", unrealized: "0", realized: "1500" },
+    });
   });
 
   it("values the portfolio via /summary (priced by market data)", async () => {

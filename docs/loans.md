@@ -42,6 +42,12 @@ through the cash balance.
   (cost, not quantity), so a sale's cost-of-sold carries them out pro rata, as it does a buy's order
   fee. A full exit leaves nothing contributed, the same as an unfinanced one. Cash inside they never
   enter the pool: they left the value through cash and were never contributed.
+- **Total-paid cost basis** in the holdings summary and trade log follows the shares. A sale
+  moves its pro-rata share of financing from the open basis to the cost of the sale, reducing
+  realized gain by that amount. A transfer out removes the same proportion without realizing
+  a gain or loss. Splits change the share count used for that proportion. A charge booked
+  while no shares are held goes directly against realized gain. Purchase-price and tax
+  calculations continue to use the purchase basis.
 - **A skipped installment** books no repayment: nothing is contributed and its principal stays in
   the liabilities. Restoring it books it again, and it contributes on that date.
 - **An early payoff** is one repayment: the remaining principal plus the optional fee contribute on

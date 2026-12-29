@@ -26,6 +26,7 @@ import { fees } from "./fees.js";
 import { years, yearsFx } from "./years.js";
 import { insightsSeries } from "./insights-series.js";
 import { financedPurchase } from "./financed-purchase.js";
+import { financedSaleLedger } from "./financed-sale.js";
 
 /** Every golden ledger; the invariant suite must hold on all of them. */
 export const allLedgers: Ledger[] = [
@@ -60,4 +61,5 @@ export const allLedgers: Ledger[] = [
   yearsFx,
   insightsSeries,
   financedPurchase,
+  financedSaleLedger,
 ];
