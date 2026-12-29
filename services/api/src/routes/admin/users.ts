@@ -1,10 +1,9 @@
-import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { eq, sql, ne, and } from "drizzle-orm";
 import { z } from "zod";
 import { users, documents, apiTokens, adminAuditLog, screenshotImports } from "@portfolio/db";
 import { deleteStorageObjectsByKey } from "../../storage/receipts.js";
-import { hashPassword } from "../../plugins/auth.js";
+import { generateTempPassword, hashPassword } from "../../plugins/auth.js";
 import { normalizeEmail } from "../auth.js";
 import { groupUnmappedEvents } from "../../services/pytr/unmapped.js";
 
@@ -24,11 +23,6 @@ const setPasswordBodySchema = z.object({
 const setAdminSchema = z.object({
   isAdmin: z.boolean(),
 });
-
-/** pw_ + 24 url-safe chars (~144 bits) — shown once, same shape as a PAT secret. */
-function generateTempPassword(): string {
-  return `pw_${randomBytes(18).toString("base64url")}`;
-}
 
 const totalCount = (types: { count: number }[]) => types.reduce((n, t) => n + t.count, 0);
 

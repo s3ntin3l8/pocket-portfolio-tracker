@@ -226,6 +226,23 @@ personal access tokens unless `keepTokens: true` is passed, and an admin reset o
 OIDC-only user (no local password, signs in via Authentik) is refused unless the request
 sets `allowLocalFallback: true`.
 
+**Locked out.** If no admin can sign in, reset a password from the command line. It prints a
+temporary password once, ends the account's existing sessions and revokes its personal
+access tokens. Sign in with it and change it in **Settings**.
+
+```bash
+# local checkout (reads DATABASE_URL from .env)
+npm run auth:reset-password --workspace @portfolio/api -- <email>
+
+# production containers
+docker compose -f docker-compose.prod.yml -f docker-compose.prod.override.yml --env-file .env.prod \
+  exec api node services/api/dist/db/reset-password.js <email>
+```
+
+With the embedded `pglite://` database, stop the API first: only one process may open it.
+An account that only signs in through Authentik is refused unless you add
+`--allow-local-fallback`.
+
 **Moving from local accounts to Authentik.** If both are configured, a first OIDC login
 whose e-mail matches an existing local account re-binds that account to the OIDC identity
 (keeping its data). This only happens when the token carries `email_verified: true`;
