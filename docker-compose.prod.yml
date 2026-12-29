@@ -28,6 +28,13 @@
 # (the Makefile adds `-f docker-compose.prod.yml -f docker-compose.prod.override.yml
 # --env-file .env.prod`; type those flags yourself if you run `docker compose` directly)
 #
+# WITHOUT A MANAGED DATABASE: docker-compose.selfhost.yml adds a Postgres service. Set in
+# .env.prod
+#   POSTGRES_PASSWORD=<openssl rand -hex 32>   # POSTGRES_USER=pocket, POSTGRES_DB=portfolio
+#   DATABASE_URL=postgres://pocket:<that password>@postgres:5432/portfolio
+# and run `make prod SELFHOST=1` (pass SELFHOST=1 to every prod-* target). Guide:
+# docs/self-hosting.md.
+#
 # Both `api` and `web` are pulled from GHCR rather than built on the deploy host.
 # The repo's CI publishes them on every push to `main` (tags: `edge`, `sha-<shortsha>`)
 # and on Release Please releases (tags: `<version>`, `<major>.<minor>`, `latest`).
