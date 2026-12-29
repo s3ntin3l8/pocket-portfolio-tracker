@@ -30,6 +30,7 @@ import {
 } from "@portfolio/market-data";
 import { toDateKey } from "@portfolio/core";
 import { ensureDb, getDb, closeDb } from "../../src/db/client.js";
+import { upsertScrapedQuote, UBS_BUYBACK_KEY } from "../../src/services/scrapers/store.js";
 import { backfillPortfolioHistory, backfillStalePortfolios } from "../../src/services/backfill.js";
 
 // ---------------------------------------------------------------------------
@@ -360,5 +361,60 @@ describe("backfillStalePortfolios — force option", () => {
     const sat = byDate.get(FORCE_SATURDAY);
     expect(sat, "Saturday snapshot must exist after force rebuild").toBeDefined();
     expect(Number(sat!.marketValue)).toBeGreaterThan(0);
+  });
+});
+
+describe("backfillPortfolioHistory — buyback gold without a spot candle dated today", () => {
+  afterAll(async () => {
+    await closeDb();
+  });
+
+  it("writes proxy price rows when the spot history ends yesterday", async () => {
+    const db = await ensureDb();
+    const daysAgo = (n: number) => toDateKey(new Date(Date.now() - n * 86_400_000));
+    const [u] = await db
+      .insert(users)
+      .values({ authSub: "weekend-gold-user", email: "weekend-gold@example.com" })
+      .returning();
+    const [pf] = await db
+      .insert(portfolios)
+      .values({ userId: u.id, name: "Weekend Gold", baseCurrency: "IDR", cashCounted: false })
+      .returning();
+    const [instr] = await db
+      .insert(instruments)
+      .values({
+        symbol: "WKNDGOLD",
+        market: "UBS",
+        assetClass: "gold",
+        currency: "IDR",
+        name: "UBS Gold",
+      })
+      .returning();
+    await db.insert(transactions).values({
+      portfolioId: pf.id,
+      instrumentId: instr.id,
+      type: "buy",
+      quantity: "5",
+      price: "2000000",
+      fees: "0",
+      currency: "IDR",
+      executedAt: new Date(`${daysAgo(2)}T10:00:00.000Z`),
+    });
+    await upsertScrapedQuote(db, UBS_BUYBACK_KEY, 2348000, "galeri24-ubs");
+
+    // k = 2348000 / 100 (yesterday, the newest close) = 23480 → 90 → 2113200, 100 → 2348000.
+    const spot = new MarketDataService([
+      new WeekdayCandleProvider("XAUIDR", { [daysAgo(2)]: "90", [daysAgo(1)]: "100" }, "IDR"),
+    ]);
+    await backfillPortfolioHistory(db, spot, 10_000, pf.id);
+
+    const rows = await db.select().from(prices).where(eq(prices.instrumentId, instr.id));
+    const byDate = new Map(rows.map((r) => [r.date, Number(r.close)]));
+    expect(byDate).toEqual(
+      new Map([
+        [daysAgo(2), 2113200],
+        [daysAgo(1), 2348000],
+      ]),
+    );
   });
 });

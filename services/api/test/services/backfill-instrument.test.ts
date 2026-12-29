@@ -25,6 +25,7 @@ import {
   type InstrumentRef,
   type Candle,
 } from "@portfolio/market-data";
+import { MAX_PRICE_CARRY_FORWARD_DAYS } from "@portfolio/core";
 import { ensureDb, closeDb } from "../../src/db/client.js";
 import { fetchInstrumentPrices } from "../../src/services/backfill.js";
 import { upsertScrapedQuote, UBS_BUYBACK_KEY } from "../../src/services/scrapers/store.js";
@@ -453,6 +454,94 @@ describe("fetchInstrumentPrices (#761, #773)", () => {
     const byDate = new Map(rows.map((r) => [r.date, Number(r.close)]));
     expect(byDate.get(yesterday)).toBe(2113200);
     expect(byDate.get(TODAY)).toBe(2348000);
+  });
+
+  /** A UBS gold holding in its own portfolio. */
+  async function seedUbsHolding(tag: string, boughtOn: string) {
+    const db = await ensureDb();
+    const [u] = await db
+      .insert(users)
+      .values({ authSub: `${tag}-user`, email: `${tag}@example.com` })
+      .returning();
+    const [pf] = await db
+      .insert(portfolios)
+      .values({ userId: u.id, name: tag, baseCurrency: "IDR", cashCounted: false })
+      .returning();
+    const [instr] = await db
+      .insert(instruments)
+      .values({
+        symbol: tag.toUpperCase(),
+        market: "UBS",
+        assetClass: "gold",
+        currency: "IDR",
+        name: "UBS Gold",
+      })
+      .returning();
+    await db.insert(transactions).values({
+      portfolioId: pf.id,
+      instrumentId: instr.id,
+      type: "buy",
+      quantity: "5",
+      price: "2000000",
+      fees: "0",
+      currency: "IDR",
+      executedAt: new Date(`${boughtOn}T10:00:00.000Z`),
+    });
+    await upsertScrapedQuote(db, UBS_BUYBACK_KEY, 2348000, "galeri24-ubs");
+    return { db, portfolioId: pf.id, instrumentId: instr.id };
+  }
+
+  const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+
+  it("anchors the gold proxy on the newest spot close when today has no candle", async () => {
+    const { db, portfolioId, instrumentId } = await seedUbsHolding("ubs-weekend", daysAgo(3));
+
+    // Spot 90 three days ago, 100 two days ago (newest) → k = 2348000 / 100 = 23480 →
+    // proxies 90 × 23480 = 2113200 and 100 × 23480 = 2348000.
+    const svc = new MarketDataService([
+      new FixedCandleProvider(
+        "XAUIDR",
+        [
+          { date: daysAgo(3), close: "90" },
+          { date: daysAgo(2), close: "100" },
+        ],
+        "IDR",
+      ),
+    ]);
+
+    const result = await fetchInstrumentPrices(db, svc, {
+      portfolioId,
+      instrumentId,
+      chunkStart: daysAgo(3),
+      chunkEnd: TODAY,
+    });
+
+    expect(result.unpriced).toBe(false);
+    expect(result.days).toBe(2);
+    const rows = await db.select().from(prices).where(eq(prices.instrumentId, instrumentId));
+    const byDate = new Map(rows.map((r) => [r.date, Number(r.close)]));
+    expect(byDate.get(daysAgo(3))).toBe(2113200);
+    expect(byDate.get(daysAgo(2))).toBe(2348000);
+  });
+
+  it("leaves gold unpriced when the newest spot candle is past the carry-forward window", async () => {
+    const stale = daysAgo(MAX_PRICE_CARRY_FORWARD_DAYS + 1);
+    const { db, portfolioId, instrumentId } = await seedUbsHolding("ubs-stale", stale);
+    const svc = new MarketDataService([
+      new FixedCandleProvider("XAUIDR", [{ date: stale, close: "100" }], "IDR"),
+    ]);
+
+    const result = await fetchInstrumentPrices(db, svc, {
+      portfolioId,
+      instrumentId,
+      chunkStart: stale,
+      chunkEnd: TODAY,
+    });
+
+    expect(result.unpriced).toBe(true);
+    expect(result.days).toBe(0);
+    const rows = await db.select().from(prices).where(eq(prices.instrumentId, instrumentId));
+    expect(rows).toHaveLength(0);
   });
 
   it("returns unpriced for an unknown instrument without touching the DB further", async () => {
