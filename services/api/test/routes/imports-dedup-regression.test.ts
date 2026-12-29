@@ -322,7 +322,7 @@ describe("import dedup regressions", () => {
     expect(after.tax).toBe("1.50");
   });
 
-  it("a pending (unconfirmed) row blocks the import and is never enriched (C2)", async () => {
+  it("a pending (unconfirmed) row blocks the whole user import and is never enriched (C2)", async () => {
     const t = await token("reg-pending");
     const pid = await makePortfolio(t);
     const uid = await userIdFor(pid);
@@ -332,17 +332,19 @@ describe("import dedup regressions", () => {
       .set({ status: "draft" })
       .where(eq(transactions.id, committed.id));
 
+    const unrelatedTrade = { ...TRADE, executedAt: new Date("2026-06-22T00:00:00.000Z") };
+    const drafts = [TRADE_WITH_TAX, unrelatedTrade];
     const importId = await stageImport({
       userId: uid,
       portfolioId: pid,
       parser: "dkb-pdf",
-      drafts: [TRADE_WITH_TAX],
+      drafts,
     });
     const res = await confirmImport({
       t,
       importId,
       portfolioId: pid,
-      transactions: [TRADE_WITH_TAX],
+      transactions: drafts,
     });
 
     // A pending row is invisible to every derivation, so it must not count as "already

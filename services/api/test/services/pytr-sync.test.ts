@@ -1,10 +1,12 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import {
+  instruments,
   portfolios,
   trConnections,
   screenshotImports,
   transactions,
+  transactionSources,
   trResolvedEvents,
 } from "@portfolio/db";
 import { ensureDb, getDb, closeDb } from "../../src/db/client.js";
@@ -396,6 +398,129 @@ describe("syncTrConnection", () => {
       );
     expect(ledger).toHaveLength(1);
   });
+
+  it.each([
+    ["confirmed", "DE000BASF111"],
+    ["deleted", "DE000BAY0017"],
+  ] as const)(
+    "holds back only the look-alike buy and retries it after the pending row is %s",
+    async (disposition, isin) => {
+      const conn = await makeConnection(`pending-${disposition}`);
+      const db = getDb();
+      const portfolioId = conn.portfolioId!;
+      const [instrument] = await db
+        .insert(instruments)
+        .values({
+          isin,
+          symbol: isin,
+          name: isin,
+          market: "XETRA",
+          assetClass: "equity",
+          currency: "EUR",
+        })
+        .returning();
+      const [pending] = await db
+        .insert(transactions)
+        .values({
+          portfolioId,
+          instrumentId: instrument.id,
+          type: "buy",
+          quantity: "10",
+          price: "100",
+          currency: "EUR",
+          executedAt: new Date("2026-03-01T10:00:00.000Z"),
+          source: "csv",
+          status: "draft",
+          externalId: "csv-buy",
+        })
+        .returning();
+      const events = [
+        { ...EVENTS[0], isin, id: "buy", timestamp: "2026-03-02T10:00:00.000Z", amount: -1001 },
+        { ...EVENTS[0], isin, id: "dividend", eventType: "SSP_CORPORATE_ACTION_CASH", amount: 5 },
+        { ...EVENTS[1], id: "deposit" },
+      ];
+      const rows = () =>
+        db.select().from(transactions).where(eq(transactions.portfolioId, portfolioId));
+      const anchors = () =>
+        db
+          .select()
+          .from(screenshotImports)
+          .where(
+            and(
+              eq(screenshotImports.portfolioId, portfolioId),
+              eq(screenshotImports.parser, "pytr"),
+            ),
+          );
+      const ledger = () =>
+        db.select().from(trResolvedEvents).where(eq(trResolvedEvents.portfolioId, portfolioId));
+      const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+      const runner = runnerWith(async () => ({ events, sessionData: "J" }));
+      const sync = () => syncTrConnection(db, enc, runner, conn, log as never);
+
+      const first = await sync();
+      expect(first).toMatchObject({ status: "connected", drafts: 2, heldBack: 1, errors: 0 });
+      expect(log.warn).toHaveBeenCalledWith(
+        { connectionId: conn.id, heldBack: 1 },
+        expect.any(String),
+      );
+      const firstRows = await rows();
+      expect(firstRows).toHaveLength(3);
+      expect(firstRows).toEqual(
+        expect.arrayContaining([
+          pending,
+          expect.objectContaining({
+            externalId: "dividend",
+            type: "dividend",
+            status: "draft",
+            importId: first.importId,
+          }),
+          expect.objectContaining({
+            externalId: "deposit",
+            type: "deposit",
+            status: "draft",
+            importId: first.importId,
+          }),
+        ]),
+      );
+      expect(await ledger()).toEqual([]);
+      expect(
+        await db
+          .select()
+          .from(transactionSources)
+          .where(eq(transactionSources.transactionId, pending.id)),
+      ).toEqual([]);
+
+      // Only the held-back buy is new on the second run, so there is no new anchor.
+      const second = await sync();
+      expect(second).toMatchObject({ drafts: 0, heldBack: 1, errors: 0 });
+      expect(second.importId).toBeUndefined();
+      expect(await anchors()).toMatchObject([{ id: first.importId }]);
+      expect(await ledger()).toEqual([]);
+
+      if (disposition === "confirmed") {
+        await db
+          .update(transactions)
+          .set({ status: "normal" })
+          .where(eq(transactions.id, pending.id));
+        const third = await sync();
+        expect(third).toMatchObject({ drafts: 0, heldBack: 0 });
+        expect((await rows()).filter((row) => row.type === "buy")).toMatchObject([
+          { id: pending.id, status: "normal", source: "csv" },
+        ]);
+        expect(await ledger()).toMatchObject([
+          { source: "pytr", eventId: "buy", resolution: "confirmed" },
+        ]);
+        expect(await anchors()).toHaveLength(2); // the enrichment has provenance
+      } else {
+        await db.delete(transactions).where(eq(transactions.id, pending.id));
+        expect(await sync()).toMatchObject({ drafts: 1, heldBack: 0 });
+        expect((await rows()).filter((row) => row.type === "buy")).toMatchObject([
+          { externalId: "buy", status: "draft", source: "pytr" },
+        ]);
+        expect(await ledger()).toEqual([]);
+      }
+    },
+  );
 
   it("stages a second look-alike event of the same broker instead of merging it", async () => {
     const conn = await makeConnection("same-broker");
