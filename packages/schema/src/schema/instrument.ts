@@ -1,7 +1,7 @@
 import { Decimal } from "decimal.js";
 import { z } from "zod";
 import { assetClassSchema, couponScheduleSchema, unitSchema } from "./enums.js";
-import { currencyCode, decimalString } from "./primitives.js";
+import { currencyCode, decimalString, fractionRate, positiveDecimal } from "./primitives.js";
 
 /** `YYYY-MM-DD`. Compared lexicographically, which equals chronological order. */
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -14,7 +14,7 @@ export const bondRatePeriodSchema = z.object({
   from: z.string().regex(ISO_DATE, "must be YYYY-MM-DD"),
   to: z.string().regex(ISO_DATE, "must be YYYY-MM-DD").optional(),
   /** ANNUAL coupon rate for the period, as a FRACTION ("0.0685"), never a percent. */
-  rate: decimalString,
+  rate: fractionRate,
 });
 export type BondRatePeriod = z.infer<typeof bondRatePeriodSchema>;
 
@@ -38,31 +38,17 @@ export const bondCouponRateScheduleSchema = z
   .object({
     /** Contractual floor for the whole tenor (fraction). Applies to any period whose
      *  announced rate is not yet known. */
-    floorRate: decimalString,
+    floorRate: fractionRate,
     /** The announced rate periods, half-open `[from, to)`. At least one. */
     periods: z.array(bondRatePeriodSchema).min(1),
   })
   .superRefine((val, ctx) => {
-    const floor = new Decimal(val.floorRate);
-    if (floor.isNegative() || floor.gt(1)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "must be a rate between 0 and 1 (a fraction, not a percent)",
-        path: ["floorRate"],
-      });
-    }
+    // This also runs when a field above failed, so only compare values that parsed.
+    const floor = fractionRate.safeParse(val.floorRate).success ? new Decimal(val.floorRate) : null;
 
     let prev: BondRatePeriod | null = null;
     for (const [i, p] of val.periods.entries()) {
-      const rate = new Decimal(p.rate);
-      if (rate.isNegative() || rate.gt(1)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: "must be a rate between 0 and 1 (a fraction, not a percent)",
-          path: ["periods", i, "rate"],
-        });
-      }
-      if (!floor.isNegative() && !floor.gt(1) && rate.lt(floor)) {
+      if (floor && decimalString.safeParse(p.rate).success && new Decimal(p.rate).lt(floor)) {
         // The announced rate is max(reference + spread, floor) — it can never sit below
         // the floor, so a rate under it means the input is inconsistent.
         ctx.addIssue({
@@ -117,8 +103,8 @@ export const instrumentInputSchema = z
     // Bond terms — only meaningful (and only accepted) for assetClass "bond". `faceValue`
     // is the PER-UNIT nominal (e.g. "1000000" for an Rp 1,000,000 SR/ORI unit, not the
     // total position size); `couponRate` is a FRACTION ("0.0635"), not a percent.
-    faceValue: decimalString.optional(),
-    couponRate: decimalString.optional(),
+    faceValue: positiveDecimal.optional(),
+    couponRate: fractionRate.optional(),
     couponSchedule: couponScheduleSchema.optional(),
     // Floating-rate bonds (SBR/ST) carry a per-period RATE schedule instead of a single
     // constant rate. When present it OVERRIDES `couponRate` for the dates its periods

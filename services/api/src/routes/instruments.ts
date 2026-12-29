@@ -7,7 +7,9 @@ import {
   bondCouponRateScheduleSchema,
   couponScheduleSchema,
   decimalString,
+  fractionRate,
   instrumentInputSchema,
+  positiveDecimal,
   type BondCouponRateSchedule,
 } from "@portfolio/schema";
 import {
@@ -77,8 +79,8 @@ const patchInstrumentSchema = z.object({
   market: z.string().min(1).optional(),
   // Bond terms — nullable so an admin can clear a wrong value. Same units as
   // instrumentInputSchema: faceValue is per-unit nominal, couponRate is a fraction.
-  faceValue: z.string().nullable().optional(),
-  couponRate: z.string().nullable().optional(),
+  faceValue: positiveDecimal.nullable().optional(),
+  couponRate: fractionRate.nullable().optional(),
   couponSchedule: couponScheduleSchema.nullable().optional(),
   // Floating-rate coupon schedule — nullable so an admin can clear it (the bond then
   // falls back to its flat couponRate, or is not projected at all).
@@ -90,10 +92,7 @@ const patchInstrumentSchema = z.object({
     .optional(),
   // Teilfreistellung override as a fraction (0.30 = 30%). null clears it, so the
   // asset-class default applies again (see buildTfRates).
-  partialExemptionRate: decimalString
-    .refine((v) => Number(v) >= 0 && Number(v) <= 1, { message: "must be between 0 and 1" })
-    .nullable()
-    .optional(),
+  partialExemptionRate: fractionRate.nullable().optional(),
 });
 const enrichQuerySchema = z.object({ q: z.string().trim().min(1) });
 const manualPriceSchema = z.object({

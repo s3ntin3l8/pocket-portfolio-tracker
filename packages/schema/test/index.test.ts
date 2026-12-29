@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   decimalString,
+  fractionRate,
   currencyCode,
   countryCode,
   COUNTRY_CODES,
@@ -26,6 +27,16 @@ describe("decimalString", () => {
     for (const v of ["abc", "1,000", "", "1.2.3"]) {
       expect(() => decimalString.parse(v)).toThrow();
     }
+  });
+});
+
+describe("fractionRate", () => {
+  it.each(["0", "1", "0.0635"])("accepts %s", (v) => {
+    expect(fractionRate.safeParse(v).success).toBe(true);
+  });
+
+  it.each(["-0.01", "1.01", "6.35", "abc"])("rejects %s", (v) => {
+    expect(fractionRate.safeParse(v).success).toBe(false);
   });
 });
 
