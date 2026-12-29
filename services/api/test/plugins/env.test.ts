@@ -35,6 +35,9 @@ describe("env plugin", () => {
     // Clear the per-file DATABASE_URL injected by test/setup.ts to assert the
     // schema default is applied.
     delete process.env.DATABASE_URL;
+    // Likewise the folder storage test/setup.ts selects.
+    delete process.env.STORAGE_PROVIDER;
+    delete process.env.STORAGE_FOLDER_PATH;
     const app = await buildApp();
     expect(app.config.PORT).toBe(3000);
     expect(app.config.LOG_LEVEL).toBe("info");
