@@ -1,5 +1,6 @@
 import type {
   AdminAiResponse,
+  AdminAuditEntry,
   AdminStats,
   AdminUser,
   AdminJobsResponse,
@@ -27,7 +28,7 @@ export async function loadAdminJobs(): Promise<
 export type AdminLoaded<T> =
   { status: "ok"; data: T } | { status: "unavailable" } | { status: "skipped" };
 
-export type AdminSection = "jobs" | "market" | "ai" | "storage" | "users";
+export type AdminSection = "jobs" | "market" | "ai" | "storage" | "users" | "audit";
 
 export interface AdminPageData {
   /** The server's now (ISO): every derived time on the page is relative to it. */
@@ -42,6 +43,7 @@ export interface AdminPageData {
   stats: AdminLoaded<AdminStats>;
   storage: AdminLoaded<AdminStorageResponse>;
   users: AdminLoaded<AdminUser[]>;
+  audit: AdminLoaded<AdminAuditEntry[]>;
 }
 
 const SKIPPED = { status: "skipped" } as const;
@@ -83,18 +85,20 @@ export async function loadAdminPage(section?: AdminSection): Promise<AdminPageDa
       : api
         ? attempt(load)
         : Promise.resolve({ status: "unavailable" });
-  const [jobs, unmapped, providers, ai, importStrategy, stats, storage, users] = await Promise.all([
-    run(want("jobs"), () => api!.getAdminJobs()),
-    section === undefined && api
-      ? api.getAdminUnmappedEventTypes().catch(() => [] as AdminUnmappedEventTypes[])
-      : Promise.resolve([] as AdminUnmappedEventTypes[]),
-    run(want("market"), () => api!.getAdminProviders()),
-    run(want("ai"), () => api!.getAdminAi()),
-    run(want("ai"), async () => (await api!.getAdminImportSettings()).strategy),
-    run(want("storage"), () => api!.getAdminStats()),
-    run(want("storage"), () => api!.getAdminStorageProviders()),
-    run(want("users"), () => api!.getAdminUsers()),
-  ]);
+  const [jobs, unmapped, providers, ai, importStrategy, stats, storage, users, audit] =
+    await Promise.all([
+      run(want("jobs"), () => api!.getAdminJobs()),
+      section === undefined && api
+        ? api.getAdminUnmappedEventTypes().catch(() => [] as AdminUnmappedEventTypes[])
+        : Promise.resolve([] as AdminUnmappedEventTypes[]),
+      run(want("market"), () => api!.getAdminProviders()),
+      run(want("ai"), () => api!.getAdminAi()),
+      run(want("ai"), async () => (await api!.getAdminImportSettings()).strategy),
+      run(want("storage"), () => api!.getAdminStats()),
+      run(want("storage"), () => api!.getAdminStorageProviders()),
+      run(want("users"), () => api!.getAdminUsers()),
+      run(want("audit"), () => api!.getAdminAuditLog()),
+    ]);
   const { now, nowPinned } = serverNow();
   return {
     now,
@@ -107,5 +111,6 @@ export async function loadAdminPage(section?: AdminSection): Promise<AdminPageDa
     stats,
     storage,
     users,
+    audit,
   };
 }

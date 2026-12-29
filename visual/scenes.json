@@ -1101,6 +1101,12 @@
       "viewports": ["phone"]
     },
     {
+      "name": "admin-audit",
+      "path": "/en/admin/audit",
+      "tags": ["check", "audit"],
+      "viewports": ["phone"]
+    },
+    {
       "name": "admin-add-user",
       "path": "/en/admin",
       "tags": ["check", "audit"],

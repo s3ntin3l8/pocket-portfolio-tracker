@@ -56,6 +56,8 @@ export interface AdminProvidersResponse {
 export interface AdminAuditEntry {
   id: string;
   actorSub: string;
+  /** The actor's e-mail; null when that user no longer exists. */
+  actorEmail: string | null;
   action: string;
   target: string;
   meta: unknown | null;
