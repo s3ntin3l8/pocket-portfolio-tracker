@@ -191,6 +191,65 @@ describe("syncTrConnection", () => {
     expect(await draftTxIds(conn.portfolioId!)).toEqual(["tr-1", "tr-2", "tr-4"]);
   });
 
+  it("lists an unparseable event once however often it is synced", async () => {
+    const conn = await makeConnection("unparseable");
+    const events = [
+      { id: "bad-1", timestamp: "2026-03-01T10:00:00.000Z", eventType: null, amount: 0 },
+    ];
+    const sync = () =>
+      syncTrConnection(
+        getDb(),
+        enc,
+        runnerWith(async () => ({ events, sessionData: "J" })),
+        conn,
+      );
+
+    const first = await sync();
+    await sync();
+
+    const [imp] = await getDb()
+      .select()
+      .from(screenshotImports)
+      .where(eq(screenshotImports.id, first.importId!));
+    expect((imp.parsedJson as { errors: unknown[] }).errors).toEqual([
+      expect.objectContaining({ eventId: "bad-1", code: "unparseable_event" }),
+    ]);
+  });
+
+  it("drops stored id-less errors once a fresh export is mapped", async () => {
+    const conn = await makeConnection("leftover");
+    const stale = {
+      line: 0,
+      message: "unparseable event: Expected string",
+      severity: "attention",
+      code: "unparseable_event",
+    };
+    const [seeded] = await getDb()
+      .insert(screenshotImports)
+      .values({
+        userId: conn.userId,
+        portfolioId: conn.portfolioId,
+        parser: "pytr",
+        parsedJson: { drafts: [], errors: [stale, stale, stale] },
+        status: "draft",
+      })
+      .returning();
+
+    await syncTrConnection(
+      getDb(),
+      enc,
+      runnerWith(async () => ({ events: [], sessionData: "J" })),
+      conn,
+    );
+
+    const [imp] = await getDb()
+      .select()
+      .from(screenshotImports)
+      .where(eq(screenshotImports.id, seeded.id));
+    expect((imp.parsedJson as { errors: unknown[] }).errors).toEqual([]);
+    expect(imp.status).toBe("confirmed");
+  });
+
   it("syncs CARD_OCT cashback as a draft deposit and does not duplicate it on re-sync", async () => {
     const conn = await makeConnection("card-oct");
     const db = getDb();

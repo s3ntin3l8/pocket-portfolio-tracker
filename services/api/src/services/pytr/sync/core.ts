@@ -291,15 +291,22 @@ export async function syncTrConnection(
   );
   // Errors are NOT carried verbatim: any whose event is still in the export was just
   // re-derived above (into a fresh draft if its detail recovered, else a fresh error), so
-  // drop the stale copy to avoid duplication. Keep only errors with no id, or whose event
-  // has vanished from the export (and isn't resolved/cancelled).
+  // drop the stale copy to avoid duplication. Keep only errors whose event has vanished from
+  // the export (and isn't resolved/cancelled). An error without an id is dropped too: every
+  // error the mapper produces has one, so it is a leftover copy whose source event, if it
+  // still exists, was just re-derived from this export.
   const keptErrors = (existing?.errors ?? []).filter(
     (e) =>
-      !e.eventId ||
-      (!resolved.has(e.eventId) && !cancelledIds.has(e.eventId) && !exportIds.has(e.eventId)),
+      e.eventId &&
+      !resolved.has(e.eventId) &&
+      !cancelledIds.has(e.eventId) &&
+      !exportIds.has(e.eventId),
   );
   const draftsToMaterialize = [...keptDrafts, ...newDrafts];
-  const mergedErrors = [...keptErrors, ...newErrors];
+  // One error per event; a new one wins over a kept one.
+  const mergedErrors = [
+    ...new Map([...keptErrors, ...newErrors].map((e) => [e.eventId, e])).values(),
+  ];
 
   // 6. Maintain a single stable "anchor" import per connection: it owns the provenance/
   //    document linkage (transactions.importId) and holds the residual unmapped "attention"

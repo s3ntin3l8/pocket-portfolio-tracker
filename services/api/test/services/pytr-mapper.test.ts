@@ -935,6 +935,23 @@ describe("mapTrEventToDraft", () => {
 });
 
 describe("mapTrEvents", () => {
+  it("keeps the event id on an unparseable event so the sync can identify it", () => {
+    const { errors } = mapTrEvents([
+      { id: "evt-1", timestamp: base.timestamp, eventType: null, amount: 0 },
+    ]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({ eventId: "evt-1", code: "unparseable_event" });
+  });
+
+  it("yields an id-less error for a raw value that is not an object", () => {
+    const { errors } = mapTrEvents(["not-an-event", null]);
+    expect(errors).toHaveLength(2);
+    for (const error of errors) {
+      expect(error.code).toBe("unparseable_event");
+      expect(error.eventId).toBeUndefined();
+    }
+  });
+
   it("collects drafts and surfaces skips as errors", () => {
     const { drafts, errors } = mapTrEvents([
       { ...base, id: "a", eventType: "PAYMENT_INBOUND", amount: 100 },

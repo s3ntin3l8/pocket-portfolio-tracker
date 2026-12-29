@@ -75,16 +75,25 @@ function isReinvestment(eventType: string): boolean {
   );
 }
 
+/**
+ * The skip for an event that fails `trEventSchema`. It keeps the id and type where the raw value
+ * has usable ones: the sync identifies a stored error by its `eventId`.
+ */
+function skipUnparseable(raw: unknown, issue: string | undefined): MapResult {
+  const o = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  return {
+    skip: true,
+    reason: `unparseable event: ${issue}`,
+    severity: "attention",
+    code: "unparseable_event",
+    eventId: typeof o.id === "string" && o.id ? o.id : undefined,
+    eventType: typeof o.eventType === "string" ? o.eventType : undefined,
+  };
+}
+
 export function mapTrEventToDraft(raw: unknown): MapResult {
   const parsed = trEventSchema.safeParse(raw);
-  if (!parsed.success) {
-    return skip(
-      `unparseable event: ${parsed.error.issues[0]?.message}`,
-      "attention",
-      undefined,
-      "unparseable_event",
-    );
-  }
+  if (!parsed.success) return skipUnparseable(raw, parsed.error.issues[0]?.message);
   const ev = parsed.data;
 
   if (ev.status && ev.status.toUpperCase() !== "EXECUTED") {
