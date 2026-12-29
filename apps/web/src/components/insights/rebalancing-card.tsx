@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { BentoBox } from "@/components/holdings/bento-box";
 import { BoxNote } from "@/components/insights/kv-rows";
+import { NewCashWhatIf } from "@/components/insights/new-cash-what-if";
 import { useApiClient } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
 import { cn, formatFixed, formatPercentPoints } from "@/lib/utils";
@@ -271,6 +272,16 @@ export function RebalancingCard({
                 {t("legendTarget")}
               </li>
             </ul>
+          )}
+
+          {hasTargets && (
+            <NewCashWhatIf
+              // A scope switch starts over: the split belongs to one scope.
+              key={portfolioId ?? "all"}
+              portfolioId={portfolioId}
+              slices={slices}
+              onError={setError}
+            />
           )}
 
           <BoxNote>{t("note")}</BoxNote>

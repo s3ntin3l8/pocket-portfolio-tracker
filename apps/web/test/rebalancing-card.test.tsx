@@ -2,18 +2,26 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
-import type { TargetWeight, DriftRow } from "@portfolio/api-client";
+import {
+  ApiError,
+  type TargetWeight,
+  type DriftRow,
+  type RebalancingPlan,
+} from "@portfolio/api-client";
 
 const refresh = vi.fn();
 const getNetworthTargets = vi.fn<() => Promise<TargetWeight[]>>(async () => []);
 const putNetworthTargets = vi.fn<() => Promise<TargetWeight[]>>(async () => []);
+
+const getRebalancingPlan =
+  vi.fn<(dimension: string, newCash: string, portfolioId?: string) => Promise<RebalancingPlan>>();
 
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({ refresh }),
   Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
 }));
 vi.mock("@/lib/api", () => ({
-  useApiClient: () => ({ getNetworthTargets, putNetworthTargets }),
+  useApiClient: () => ({ getNetworthTargets, putNetworthTargets, getRebalancingPlan }),
 }));
 
 import {
@@ -33,10 +41,30 @@ const DRIFT: DriftRow[] = [
   { key: "bond", targetPct: 25, actualPct: 18, driftPct: -7, actualValue: "0", status: "under" },
 ];
 
-function renderCard(drift?: DriftRow[]) {
+function plan(overrides: Partial<RebalancingPlan> = {}): RebalancingPlan {
+  return {
+    dimension: "asset_class",
+    displayCurrency: "EUR",
+    newCash: "2000",
+    targets: [],
+    drift: DRIFT,
+    trades: [
+      { key: "bond", deltaValue: "1500.5", side: "buy" },
+      { key: "mutual_fund", deltaValue: "499.5", side: "buy" },
+    ],
+    ...overrides,
+  };
+}
+
+function enterAmount(amount: string) {
+  fireEvent.change(screen.getByLabelText("New cash"), { target: { value: amount } });
+  fireEvent.submit(screen.getByLabelText("New cash").closest("form")!);
+}
+
+function renderCard(drift?: DriftRow[], portfolioId?: string) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <RebalancingCard slices={SLICES} drift={drift} />
+      <RebalancingCard portfolioId={portfolioId} slices={SLICES} drift={drift} />
     </NextIntlClientProvider>,
   );
 }
@@ -46,6 +74,8 @@ describe("RebalancingCard", () => {
     refresh.mockClear();
     getNetworthTargets.mockClear();
     putNetworthTargets.mockClear();
+    getRebalancingPlan.mockReset();
+    getRebalancingPlan.mockResolvedValue(plan());
   });
 
   it("read view: shows actual% and signed drift per class when targets are saved", () => {
@@ -102,5 +132,68 @@ describe("RebalancingCard", () => {
       ]),
     );
     await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it("asks for the split of the entered amount and renders it with a total", async () => {
+    renderCard(DRIFT);
+    fireEvent.change(screen.getByLabelText("New cash"), { target: { value: "2000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Show split" }));
+
+    expect(getRebalancingPlan).toHaveBeenCalledWith("asset_class", "2000", undefined);
+    expect(await screen.findByText("€1,500.50")).toBeInTheDocument();
+    expect(screen.getByText("€499.50")).toBeInTheDocument();
+    expect(screen.getByText("€2,000.00")).toBeInTheDocument();
+    // A target class with nothing held has no slice; it is still named.
+    expect(screen.getByText(messages.AssetClass.mutual_fund)).toBeInTheDocument();
+    expect(refresh).not.toHaveBeenCalled();
+
+    // Editing the amount drops the split for the old one.
+    fireEvent.change(screen.getByLabelText("New cash"), { target: { value: "300" } });
+    expect(screen.queryByText("€1,500.50")).not.toBeInTheDocument();
+  });
+
+  it("sends a plain decimal string and the portfolio id", () => {
+    renderCard(DRIFT, "p1");
+    enterAmount("1,234.");
+    expect(getRebalancingPlan).toHaveBeenCalledWith("asset_class", "1234", "p1");
+  });
+
+  it("explains an empty split and names currencies without a rate", async () => {
+    getRebalancingPlan.mockResolvedValue(plan({ trades: [], fxMissingCurrencies: ["CHF"] }));
+    renderCard(DRIFT);
+    enterAmount("2000");
+    expect(await screen.findByText(/nothing to split/)).toBeInTheDocument();
+    expect(screen.getByText(/CHF/)).toBeInTheDocument();
+  });
+
+  it.each(["", "0", "0.00", "-5", "abc"])("does not call the client for %j", (amount) => {
+    renderCard(DRIFT);
+    enterAmount(amount);
+    expect(screen.getByRole("button", { name: "Show split" })).toBeDisabled();
+    expect(getRebalancingPlan).not.toHaveBeenCalled();
+  });
+
+  it("shows the field error on a 400", async () => {
+    getRebalancingPlan.mockRejectedValue(new ApiError(400, "invalid_new_cash"));
+    renderCard(DRIFT);
+    enterAmount("2000");
+    expect(await screen.findByText("Enter an amount greater than zero.")).toBeInTheDocument();
+  });
+
+  it("shows the card's error line when the request fails", async () => {
+    getRebalancingPlan.mockRejectedValue(new ApiError(500, "boom"));
+    renderCard(DRIFT);
+    enterAmount("2000");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not calculate the split");
+  });
+
+  it("has no new-cash field without saved targets, or while editing", async () => {
+    const { unmount } = renderCard(undefined);
+    expect(screen.queryByLabelText("New cash")).not.toBeInTheDocument();
+    unmount();
+    renderCard(DRIFT);
+    fireEvent.click(screen.getByRole("button", { name: /Edit/ }));
+    await screen.findByRole("button", { name: "Save targets" });
+    expect(screen.queryByLabelText("New cash")).not.toBeInTheDocument();
   });
 });
