@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "../../lib/trim-trailing-slashes.js";
 import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { and, eq, inArray } from "drizzle-orm";
@@ -60,7 +61,7 @@ function proposalHash(portfolioId: string | null, drafts: ParsedTransaction[]): 
 export function registerProposeRoute(app: FastifyInstance) {
   /** Absolute review link when the web origin is configured (external AI clients need one). */
   const reviewUrl = (path: string) => {
-    const base = app.config.PUBLIC_WEB_URL.trim().replace(/\/+$/, "");
+    const base = trimTrailingSlashes(app.config.PUBLIC_WEB_URL.trim());
     return base ? { reviewUrl: `${base}${path}` } : {};
   };
 

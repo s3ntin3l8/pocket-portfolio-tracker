@@ -76,8 +76,9 @@ export async function handleCsvUpload(
 
   const resolved = format === "auto" ? detectCsvFormat(content) : format;
   request.log.debug({ resolved, parser: PARSER_TAG[resolved] ?? "csv" }, "csv format detected");
-  // `resolved` is the body's enum value or a detected format, and every one has a parser.
-  const parse = CSV_PARSERS.get(resolved)!;
+  const parse = CSV_PARSERS.get(resolved);
+  // Unreachable: `resolved` is the body's enum value or a detected format, and each has a parser.
+  if (typeof parse !== "function") return reply.code(400).send({ error: "unsupported_format" });
   const result = parse(content);
   assignContentExternalIds(result.drafts, "csv");
   for (const e of result.errors) {
