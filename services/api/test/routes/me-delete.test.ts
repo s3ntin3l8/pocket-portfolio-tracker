@@ -19,7 +19,7 @@ import { hashPassword, hashToken } from "../../src/plugins/auth.js";
 
 const ISSUER = "https://auth.test/application/o/portfolio/";
 const AUDIENCE = "portfolio-tracker";
-const PASSWORD = "correct-horse-battery";
+const PASSWORD = "correct-horse-battery"; // pragma: allowlist secret
 
 type App = Awaited<ReturnType<typeof buildApp>>;
 let app: App;
@@ -186,7 +186,7 @@ describe("DELETE /me", () => {
   });
 
   it.each([
-    ["a wrong password", { password: "not-the-password" }],
+    ["a wrong password", { password: "not-the-password" }], // pragma: allowlist secret
     ["its e-mail instead of the password", "email"],
     ["no body", undefined],
   ])("refuses %s and deletes nothing", async (_name, payload) => {
@@ -239,7 +239,7 @@ describe("DELETE /me", () => {
         url: "/me",
         headers: auth(me.token),
         remoteAddress: "10.9.9.9",
-        payload: { password: "guess" },
+        payload: { password: "guess" }, // pragma: allowlist secret
       });
     const codes: number[] = [];
     for (let i = 0; i < 8; i++) codes.push((await guess()).statusCode);

@@ -42,7 +42,7 @@ describe("DeleteAccountPanel", () => {
     fireEvent.click(confirmButton());
 
     await waitFor(() => expect(signOutAndClearCaches).toHaveBeenCalledTimes(1));
-    expect(fn).toHaveBeenCalledWith({ password: "hunter2hunter2" });
+    expect(fn).toHaveBeenCalledWith({ password: "hunter2hunter2" }); // pragma: allowlist secret
   });
 
   it("asks a single sign-on account for its e-mail and says it is created again", async () => {
