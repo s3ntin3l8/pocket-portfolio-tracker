@@ -77,6 +77,27 @@ describe("estimateVorabRows", () => {
     expect(rows[0]!.vorabBase).toBe("8.86"); // 10 x 1.771 x 6/12 = 8.855
   });
 
+  it.each([
+    ["transfer_in", { type: "transfer_in" }],
+    ["legacy bonus + kind transfer_in", { type: "bonus", kind: "transfer_in" }],
+  ] as const)("%s in September: no monthly reduction (not a purchase)", (_name, p) => {
+    const rows = run([tx({ ...p, quantity: "10", executedAt: new Date("2025-09-10") })]);
+    expect(rows[0]!.vorabBase).toBe("17.71"); // 10 x 1.771
+  });
+
+  it.each(["buy", "savings_plan", "bonus"] as const)("%s in September gets 4/12", (type) => {
+    const rows = run([tx({ type, quantity: "10", executedAt: new Date("2025-09-10") })]);
+    expect(rows[0]!.vorabBase).toBe("5.90"); // 10 x 1.771 x 4/12
+  });
+
+  it("mixes reduced bought units with unreduced transferred ones", () => {
+    const rows = run([
+      tx({ quantity: "10", price: "100", executedAt: new Date("2025-03-05") }),
+      tx({ type: "transfer_in", quantity: "10", executedAt: new Date("2025-09-10") }),
+    ]);
+    expect(rows[0]!.vorabBase).toBe("32.47"); // 17.71 x 10/12 + 17.71 x 12/12 = 32.4683
+  });
+
   it("applies the cap per unit before the monthly reduction", () => {
     const rows = run(
       [tx({ quantity: "10", price: "100", executedAt: new Date("2025-07-15") })],
