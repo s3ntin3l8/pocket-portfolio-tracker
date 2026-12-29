@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
+import { eq } from "drizzle-orm";
+import { screenshotImports } from "@portfolio/db";
 import { buildApp } from "../../src/app.js";
+import { shortHash } from "../../src/services/parsers/hash.js";
 import { closeDb } from "../../src/db/client.js";
 import { parsedGoldContractSchema } from "@portfolio/schema";
 import {
@@ -78,6 +81,29 @@ describe("screenshot import → confirm flow", () => {
     expect(confirm.statusCode).toBe(201);
     expect(confirm.json().confirmed).toBe(1);
     expect(confirm.json().transactions[0].source).toBe("screenshot");
+  });
+
+  it("recognises a screenshot stored under the legacy 32-bit hash", async () => {
+    const t = await ssToken("ss-legacy-hash");
+    const buf = Buffer.from("legacy-png");
+    const upload = () => {
+      const form = screenshotPart(buf, "image/png", "legacy.png");
+      return ssApp.inject({
+        method: "POST",
+        url: "/imports/screenshot",
+        headers: { ...auth(t), ...form.headers },
+        payload: form.payload,
+      });
+    };
+    const { importId } = (await upload()).json();
+    await ssApp.db
+      .update(screenshotImports)
+      .set({ contentHash: shortHash(buf.toString("base64")) })
+      .where(eq(screenshotImports.id, importId));
+
+    const again = await upload();
+    expect(again.statusCode).toBe(200);
+    expect(again.json()).toMatchObject({ importId, alreadyExists: true });
   });
 
   it("accepts a PDF document and rejects an unsupported media type", async () => {

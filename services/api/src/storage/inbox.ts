@@ -10,8 +10,8 @@
  *
  * Idempotency: pytr-sourced docs carry `sourceEventId` (the TR postbox event id) and are
  * deduped per user via `documents_user_source_event_unique_idx` — a daily re-sync that
- * re-lists the same report is a no-op. Uploads have no sourceEventId and dedup at the route
- * layer via content hash (mirroring the screenshot/CSV import upload path).
+ * re-lists the same report is a no-op. Uploads use `upload:<SHA-256 of the file>` as their
+ * sourceEventId, so the same index dedups them.
  *
  * Key convention: inbox/{userId}/{category}/{taxYear|misc}/{name}-{uniqueId}{.ext}, where
  * uniqueId is a per-document UUID, so two uploads sharing a filename never share an object.
@@ -67,8 +67,10 @@ export interface StoreInboxDocumentOptions {
   originalFilename?: string | null;
   /** "pytr" for TR postbox fetches, "upload" for user uploads. */
   source?: string | null;
-  /** TR postbox event id — the idempotency key for pytr-sourced docs. Omit for uploads. */
+  /** Idempotency key: the TR postbox event id, or `upload:<content hash>` for an upload. */
   sourceEventId?: string | null;
+  /** An older key for the same content: a row stored under it also counts as a duplicate. */
+  legacySourceEventId?: string;
 }
 
 export type StoreInboxDocumentResult =
@@ -113,10 +115,12 @@ export async function storeInboxDocument(
     originalFilename,
     source,
     sourceEventId,
+    legacySourceEventId,
   } = opts;
 
-  if (sourceEventId) {
-    const existingId = await _findBySourceEvent(app, userId, sourceEventId);
+  for (const eventId of [sourceEventId, legacySourceEventId]) {
+    if (!eventId) continue;
+    const existingId = await _findBySourceEvent(app, userId, eventId);
     if (existingId) return { ok: true, documentId: existingId, duplicate: true };
   }
 

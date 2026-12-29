@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { documentUploadFieldsSchema } from "@portfolio/schema";
 import { ownedPortfolio } from "../helpers.js";
-import { shortHash } from "../../services/parsers/hash.js";
+import { sha256Hex, shortHash } from "../../services/parsers/hash.js";
 import { getInboxDocument, storeInboxDocument } from "../../storage/inbox.js";
 import { fieldValue } from "./helpers.js";
 
@@ -52,7 +52,6 @@ export async function handleUploadDocument(
   if (!portfolio) return reply.code(404).send({ error: "portfolio_not_found" });
   const portfolioId = portfolio.id;
 
-  const contentHash = shortHash(buf.toString("base64"));
   const result = await storeInboxDocument(app, {
     userId: id,
     portfolioId,
@@ -63,7 +62,9 @@ export async function handleUploadDocument(
     mimeType,
     originalFilename: part.filename,
     source: "upload",
-    sourceEventId: `upload:${contentHash}`,
+    sourceEventId: `upload:${sha256Hex(buf)}`,
+    // Documents uploaded before the SHA-256 content hash.
+    legacySourceEventId: `upload:${shortHash(buf.toString("base64"))}`,
   });
 
   if (!result.ok) {
