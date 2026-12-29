@@ -114,6 +114,27 @@ describe("syncIbkrConnection", () => {
     expect(pair).toHaveLength(0);
   });
 
+  it("stages a withholding row without a dividend once", async () => {
+    const { conn, portfolio } = await makeConnection("t-wht");
+    const xml =
+      `<FlexQueryResponse><FlexStatements><FlexStatement accountId="U1"><CashTransactions>` +
+      `<CashTransaction assetCategory="STK" symbol="WHT" isin="US0000000002" currency="USD" ` +
+      `amount="-15" dateTime="2024-05-16" type="Withholding Tax" transactionID="wht-1" />` +
+      `</CashTransactions></FlexStatement></FlexStatements></FlexQueryResponse>`;
+    const rows = () =>
+      getDb().select().from(transactions).where(eq(transactions.portfolioId, portfolio.id));
+
+    const first = await syncIbkrConnection(getDb(), enc, mockFlex(xml), conn);
+    expect(first).toMatchObject({ drafts: 1, errors: 0 });
+    const [draft] = await rows();
+    expect(draft).toMatchObject({ type: "tax", status: "draft", externalId: "ibkr:cash:wht-1" });
+    expect(Number(draft!.price)).toBe(15);
+
+    const second = await syncIbkrConnection(getDb(), enc, mockFlex(xml), conn);
+    expect(second.drafts).toBe(0);
+    expect(await rows()).toHaveLength(1);
+  });
+
   it("does not re-materialize events already in the table", async () => {
     const { conn } = await makeConnection("t2", { cashCounted: true });
 

@@ -100,7 +100,7 @@ Transaction types the tracker acts on:
 
 All other types (fees, debit interest, commission adjustments, etc.) are intentionally ignored — they are internal broker bookings, not portfolio-level events.
 
-> **Withholding tax:** IBKR reports dividends as the _net_ amount after withholding. The tracker matches each `Withholding Tax` row to its `Dividends` row by symbol + date, adds the absolute withholding amount to the dividend's `tax` field, and reconstructs the gross dividend. This preserves the correct gross/net split for tax reporting.
+> **Withholding tax:** the Flex `Dividends` amount is _gross_. The tracker matches each `Withholding Tax` row to its `Dividends` row by symbol + date (in the same currency), whatever order the rows are in, and nets it into the dividend's `tax` field: a refund (a positive row) reduces the tax. The dividend is booked at the net cash (gross − tax). With several dividends on one symbol and date, a row goes to the dividend whose description its own starts with, else to the first. A withholding row without a dividend on that date is staged as its own draft: a `tax` draft for a net deduction, an `interest` draft for a net refund.
 
 ---
 
@@ -278,11 +278,12 @@ Two confirm-time rules apply to the duplicate flags in the import review:
 
 ## Troubleshooting
 
-| Symptom                              | Likely cause                                                                                                                                                                                |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Status: "Token expired"              | The Flex Web Service token has passed its expiry date — regenerate it in IBKR portal and reconnect                                                                                          |
-| Card pill: "Needs attention"         | Invalid token, IP mismatch, deleted Flex query, or a failed fetch (outage, timeout). Retried at the next scheduled sync; reconnecting in the form with a valid token and query id clears it |
-| Dividends imported with wrong amount | `Withholding Tax` rows are missing from your query — enable the field in Cash Transactions                                                                                                  |
-| Transfer can't be confirmed          | `Cost Basis Price` / `Cost Basis Money` missing from the Transfers section — enter the cost basis on the draft                                                                              |
-| No data after sync                   | Query date range may not cover the activity period, or the query has no Trades/Cash Transactions sections enabled                                                                           |
-| Duplicate drafts                     | Unlikely with dedup active — if it happens, use "Re-import everything" to wipe and re-stage                                                                                                 |
+| Symptom                                               | Likely cause                                                                                                                                                                                           |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Status: "Token expired"                               | The Flex Web Service token has passed its expiry date — regenerate it in IBKR portal and reconnect                                                                                                     |
+| Card pill: "Needs attention"                          | Invalid token, IP mismatch, deleted Flex query, or a failed fetch (outage, timeout). Retried at the next scheduled sync; reconnecting in the form with a valid token and query id clears it            |
+| Dividends imported with wrong amount                  | `Withholding Tax` rows are missing from your query — enable the field in Cash Transactions                                                                                                             |
+| A separate `tax` draft instead of tax on the dividend | The statement has no dividend with the same symbol and date as the `Withholding Tax` row (dated differently, or outside the query's date range). Check the dividend, then confirm or discard the draft |
+| Transfer can't be confirmed                           | `Cost Basis Price` / `Cost Basis Money` missing from the Transfers section — enter the cost basis on the draft                                                                                         |
+| No data after sync                                    | Query date range may not cover the activity period, or the query has no Trades/Cash Transactions sections enabled                                                                                      |
+| Duplicate drafts                                      | Unlikely with dedup active — if it happens, use "Re-import everything" to wipe and re-stage                                                                                                            |
