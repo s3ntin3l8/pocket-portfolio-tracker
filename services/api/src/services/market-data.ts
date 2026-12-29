@@ -1,3 +1,4 @@
+export * from "./market-data/config.js";
 export * from "./market-data/types.js";
 export * from "./market-data/providers.js";
 export * from "./market-data/registry.js";

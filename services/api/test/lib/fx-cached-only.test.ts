@@ -6,11 +6,11 @@ import {
 } from "../../src/lib/fx-cached-only.js";
 import { createStore, withDerivationCache } from "../../src/lib/derivation-cache.js";
 import { derivationCacheKey } from "../../src/services/valuation.js";
-import { defaultFxProvider } from "../../src/services/fx.js";
+import { configureFx, defaultFxProvider } from "../../src/services/fx.js";
 
 // A configured provider (resolved lazily on first use), so "cached-only" is observable: the
 // test environment otherwise has none at all.
-process.env.FX_BASE_URL = "https://fx.test/latest";
+configureFx({ FX_PROVIDER: "", FX_BASE_URL: "https://fx.test/latest" });
 
 /** Run `fn` inside a cached-only scope whose check returns `cachedOnly`. */
 function inScope<T>(cachedOnly: boolean, fn: () => Promise<T> | T): Promise<T> {

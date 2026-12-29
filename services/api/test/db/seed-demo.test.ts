@@ -1034,13 +1034,11 @@ describe("getFxProvider — FX_PROVIDER=none", () => {
   it("FX_PROVIDER=none disables live lookups", async () => {
     vi.resetModules();
     vi.stubEnv("NODE_ENV", "development");
-    vi.stubEnv("FX_PROVIDER", "none");
     const fresh = await import("../../src/services/fx.js");
+    fresh.configureFx({ FX_PROVIDER: "none", FX_BASE_URL: "" });
     expect(fresh.getFxProvider()).toBeNull();
-    vi.stubEnv("FX_PROVIDER", "");
-    vi.resetModules();
-    const live = await import("../../src/services/fx.js");
-    expect(live.getFxProvider()).not.toBeNull();
+    fresh.configureFx({ FX_PROVIDER: "", FX_BASE_URL: "" });
+    expect(fresh.getFxProvider()).not.toBeNull();
     vi.unstubAllEnvs();
   });
 });

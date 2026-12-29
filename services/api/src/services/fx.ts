@@ -3,6 +3,7 @@ import { Decimal } from "decimal.js";
 import { fxRates } from "@portfolio/db";
 import { FX_MAX_CARRY_FORWARD_DAYS, toDateKey, type FxRateFn } from "@portfolio/core";
 import type { DB } from "../db/client.js";
+import type { AppConfig } from "../plugins/env.js";
 import { recordFxMissing } from "../lib/fx-missing.js";
 import { isFxCachedOnly } from "../lib/fx-cached-only.js";
 import { chunk } from "../lib/chunk.js";
@@ -98,6 +99,16 @@ export class FrankfurterFxProvider implements FxProvider {
 }
 
 let provider: FxProvider | null | undefined;
+let settings: Pick<AppConfig, "FX_PROVIDER" | "FX_BASE_URL"> = {
+  FX_PROVIDER: "",
+  FX_BASE_URL: "",
+};
+
+/** Set the FX settings; the next {@link getFxProvider} call builds its provider from them. */
+export function configureFx(config: typeof settings): void {
+  settings = config;
+  provider = undefined;
+}
 
 /**
  * The configured FX provider. A custom `FX_BASE_URL` selects the keyed
@@ -108,10 +119,10 @@ let provider: FxProvider | null | undefined;
  */
 export function getFxProvider(): FxProvider | null {
   if (provider === undefined) {
-    if (process.env.FX_PROVIDER === "none") {
+    if (settings.FX_PROVIDER === "none") {
       provider = null;
-    } else if (process.env.FX_BASE_URL) {
-      provider = new HttpFxProvider(process.env.FX_BASE_URL);
+    } else if (settings.FX_BASE_URL) {
+      provider = new HttpFxProvider(settings.FX_BASE_URL);
     } else if (process.env.NODE_ENV === "test") {
       provider = null;
     } else {

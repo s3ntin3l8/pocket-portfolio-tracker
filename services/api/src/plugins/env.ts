@@ -1,3 +1,4 @@
+import Fastify, { type FastifyInstance } from "fastify";
 import fp from "fastify-plugin";
 import env from "@fastify/env";
 import fs from "node:fs";
@@ -230,6 +231,68 @@ const schema = {
       type: "string",
       default: "",
     },
+    // --- FX ---
+    // "none" disables live FX lookups (cached/seeded rates only); "" picks a provider.
+    FX_PROVIDER: {
+      type: "string",
+      default: "",
+      enum: ["", "none"],
+    },
+    FX_BASE_URL: {
+      type: "string",
+      default: "",
+    },
+    // --- Market data. A credential stored by an admin wins over these. ---
+    TWELVEDATA_API_KEY: {
+      type: "string",
+      default: "",
+    },
+    GOLDAPI_KEY: {
+      type: "string",
+      default: "",
+    },
+    EODHD_API_KEY: {
+      type: "string",
+      default: "",
+    },
+    COINGECKO_API_KEY: {
+      type: "string",
+      default: "",
+    },
+    OPENFIGI_API_KEY: {
+      type: "string",
+      default: "",
+    },
+    ANTAM_BUYBACK_URL: {
+      type: "string",
+      default: "",
+    },
+    GALERI24_BUYBACK_URL: {
+      type: "string",
+      default: "",
+    },
+    UBS_BUYBACK_URL: {
+      type: "string",
+      default: "",
+    },
+    NAV_BASE_URL: {
+      type: "string",
+      default: "",
+    },
+    // Instrument enrichment from Boerse Frankfurt. Only "true" switches it on.
+    BORSE_FRANKFURT_ENABLED: {
+      type: "boolean",
+      default: false,
+    },
+    OLLAMA_VISION_MODEL: {
+      type: "string",
+      default: "",
+    },
+    // Request timing output. Only "true" switches it on.
+    TIMING_ENABLED: {
+      type: "boolean",
+      default: false,
+    },
     // Directory for rolling log files. Empty (default) = disabled; logs go to stdout only.
     // Set to an absolute path (e.g. /var/log/api) or a relative one (e.g. ./logs) in .env
     // to also persist logs to a rotating file (daily rotation, 20 MB size cap, 14-day retention).
@@ -326,11 +389,24 @@ export function loadDotenvEarly(
   }
 }
 
+/**
+ * These two switches are on only for the exact value "true". Any other set value (including
+ * "" or "1") has always meant off, so map it to "false" instead of failing validation.
+ *
+ * Deliberately rewrites `env` in place, like `resolveFileSecrets`: @fastify/env reads it next.
+ */
+function normalizeSwitches(env: NodeJS.ProcessEnv = process.env): void {
+  for (const key of ["BORSE_FRANKFURT_ENABLED", "TIMING_ENABLED"]) {
+    if (env[key] !== undefined && env[key] !== "true") env[key] = "false";
+  }
+}
+
 /** Minimum length of AUTH_LOCAL_SECRET (the HS256 signing key for local-login JWTs). */
 export const MIN_AUTH_LOCAL_SECRET_LENGTH = 32;
 
 export const envPlugin = fp(async (app) => {
   resolveFileSecrets();
+  normalizeSwitches();
   await app.register(env, {
     schema: schema,
     // Don't read the developer's .env during tests — keep them hermetic (#1154).
@@ -344,6 +420,18 @@ export const envPlugin = fp(async (app) => {
     );
   }
 });
+
+export type AppConfig = FastifyInstance["config"];
+
+/** The validated config for a command-line script, which has no app of its own. */
+export async function loadConfig(): Promise<AppConfig> {
+  loadDotenvEarly();
+  const app = Fastify();
+  await app.register(envPlugin);
+  const { config } = app;
+  await app.close();
+  return config;
+}
 
 declare module "fastify" {
   interface FastifyInstance {
@@ -390,6 +478,20 @@ declare module "fastify" {
       STORAGE_SIGNED_URL_TTL: number;
       STORAGE_FOLDER_PATH: string;
       STORAGE_PUBLIC_URL: string;
+      FX_PROVIDER: "" | "none";
+      FX_BASE_URL: string;
+      TWELVEDATA_API_KEY: string;
+      GOLDAPI_KEY: string;
+      EODHD_API_KEY: string;
+      COINGECKO_API_KEY: string;
+      OPENFIGI_API_KEY: string;
+      ANTAM_BUYBACK_URL: string;
+      GALERI24_BUYBACK_URL: string;
+      UBS_BUYBACK_URL: string;
+      NAV_BASE_URL: string;
+      BORSE_FRANKFURT_ENABLED: boolean;
+      OLLAMA_VISION_MODEL: string;
+      TIMING_ENABLED: boolean;
       LOG_DIR: string;
     };
   }

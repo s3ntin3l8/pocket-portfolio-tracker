@@ -13,7 +13,7 @@ export interface ProviderDescriptor {
   configured: (secrets?: ResolvedSecret) => boolean;
   create: (secrets?: ResolvedSecret) => MarketDataProvider;
   goldMarket?: string;
-  keyEnvVar?: string;
+  keyEnvVar?: "TWELVEDATA_API_KEY" | "GOLDAPI_KEY" | "EODHD_API_KEY" | "COINGECKO_API_KEY";
 }
 
 export interface ResolvedProvider {

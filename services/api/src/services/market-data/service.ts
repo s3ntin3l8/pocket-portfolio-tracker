@@ -8,6 +8,7 @@ import { BorseFrankfurtProvider } from "../borse-frankfurt.js";
 import { providerSettings, providerCredentials } from "@portfolio/db";
 import { getDb, getEncryption } from "../../db/client.js";
 import type { ProviderDescriptor, ResolvedSecret } from "./types.js";
+import { marketDataConfig } from "./config.js";
 import { PROVIDER_REGISTRY, resolveProviderConfig } from "./registry.js";
 import { recordCall, clearUsageCache } from "./call-tracker.js";
 import { demoMarketProviderFromEnv } from "./demo-stub.js";
@@ -70,7 +71,9 @@ export async function getMarketData(): Promise<MarketDataService> {
       if (!r.enabled || !r.configured) continue;
       providers.push(byId.get(r.id)!.create(credentials.get(r.id)));
     }
-    providers.push(new OpenFigiProvider({ apiKey: process.env.OPENFIGI_API_KEY }));
+    providers.push(
+      new OpenFigiProvider({ apiKey: marketDataConfig().OPENFIGI_API_KEY || undefined }),
+    );
   }
   providers.push(new FixtureProvider());
   service = new MarketDataService(providers, {
@@ -90,7 +93,7 @@ export async function getMarketData(): Promise<MarketDataService> {
 }
 
 export function getBorseFrankfurt(): BorseFrankfurtProvider | null {
-  if (process.env.BORSE_FRANKFURT_ENABLED !== "true") return null;
+  if (!marketDataConfig().BORSE_FRANKFURT_ENABLED) return null;
   return new BorseFrankfurtProvider();
 }
 

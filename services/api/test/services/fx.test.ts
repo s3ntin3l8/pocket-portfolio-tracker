@@ -10,6 +10,8 @@ import {
   makeFxRateFn,
   HttpFxProvider,
   FrankfurterFxProvider,
+  configureFx,
+  getFxProvider,
   type FxProvider,
 } from "../../src/services/fx.js";
 
@@ -24,6 +26,25 @@ describe("makeFxRateFn", () => {
     const fx = makeFxRateFn({ USD: "16000" }, "IDR");
     expect(fx("EUR", "IDR")).toBeNull();
     expect(fx("IDR", "USD")).toBeNull(); // only foreign → base is known
+  });
+});
+
+describe("getFxProvider with injected config", () => {
+  afterAll(() => configureFx({ FX_PROVIDER: "", FX_BASE_URL: "" }));
+
+  it("returns an HttpFxProvider for FX_BASE_URL", () => {
+    configureFx({ FX_PROVIDER: "", FX_BASE_URL: "https://fx.example/latest" });
+    expect(getFxProvider()).toBeInstanceOf(HttpFxProvider);
+  });
+
+  it("returns null for FX_PROVIDER=none, even with a base URL", () => {
+    configureFx({ FX_PROVIDER: "none", FX_BASE_URL: "https://fx.example/latest" });
+    expect(getFxProvider()).toBeNull();
+  });
+
+  it("creates no provider under test when nothing is set", () => {
+    configureFx({ FX_PROVIDER: "", FX_BASE_URL: "" });
+    expect(getFxProvider()).toBeNull();
   });
 });
 

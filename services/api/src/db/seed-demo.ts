@@ -4,6 +4,8 @@ import { eq } from "drizzle-orm";
 import { users, apiTokens, transactions, transactionSources } from "@portfolio/db";
 import { PAT_PREFIX, hashToken, hashPassword } from "../plugins/auth.js";
 import { ensureDb, getDb, closeDb } from "./client.js";
+import { loadConfig } from "../plugins/env.js";
+import { configureServices } from "../services/configure.js";
 import { seedAccounts } from "./seed-demo/accounts.js";
 import { seedBibit } from "./seed-demo/bibit.js";
 import { ensureIncomeThisYear } from "./seed-demo/current-year-income.js";
@@ -196,6 +198,7 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
 // Allow running directly: `tsx src/db/seed-demo.ts [patOutPath]`.
 const invokedDirectly = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
 if (invokedDirectly) {
+  configureServices(await loadConfig());
   await ensureDb();
   await seedDemo(process.argv[2]);
   await closeDb();

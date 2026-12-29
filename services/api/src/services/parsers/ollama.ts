@@ -1,3 +1,4 @@
+import type { AppConfig } from "../../plugins/env.js";
 import type { Logger, ParserImage, ParseResult, ScreenshotParser } from "./types.js";
 import { visionFetch } from "./request.js";
 import { openAiImagePart } from "../ai/media-blocks.js";
@@ -8,10 +9,17 @@ import {
   validateDrafts,
 } from "./shared.js";
 
+let defaultModel = "";
+
+/** Set the model used when a parser is built without one. */
+export function configureOllama(config: Pick<AppConfig, "OLLAMA_VISION_MODEL">): void {
+  defaultModel = config.OLLAMA_VISION_MODEL;
+}
+
 export interface OllamaParserOptions {
   /** Base URL of the Ollama (or LM Studio) instance. Empty string = not configured. */
   baseUrl?: string;
-  /** Vision model to use (e.g. qwen2.5vl:7b). Falls back to OLLAMA_VISION_MODEL env. */
+  /** Vision model to use (e.g. qwen2.5vl:7b). Falls back to the OLLAMA_VISION_MODEL setting. */
   model?: string;
   /** Sent as `Authorization: Bearer` when set (an authenticated OpenAI-compatible server). */
   apiKey?: string;
@@ -47,7 +55,7 @@ export class OllamaVisionParser implements ScreenshotParser {
     this.code = this.name.replace(/\W+/g, "_");
     this.apiKey = opts.apiKey || undefined;
     this.baseUrl = opts.baseUrl ?? "";
-    this.model = opts.model ?? process.env.OLLAMA_VISION_MODEL ?? "qwen2.5vl:7b";
+    this.model = opts.model ?? (defaultModel || "qwen2.5vl:7b");
     this.doFetch = opts.fetch ?? globalThis.fetch;
   }
 
