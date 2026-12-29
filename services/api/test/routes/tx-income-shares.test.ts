@@ -212,6 +212,47 @@ describe("dividend perShare/shares (#508)", () => {
     expect(row?.sharesEstimated).toBe(true);
   });
 
+  it("can edit a dividend reversal without writing its derived per-share amount", async () => {
+    const { t, portfolioId } = await setup("reversal");
+    const headers = auth(t);
+    const url = `/portfolios/${portfolioId}/transactions`;
+    const reversal = {
+      type: "dividend",
+      instrumentId,
+      quantity: "0",
+      price: "-0.07",
+      tax: "-0.01",
+      currency: "EUR",
+      executedAt: "2026-06-01",
+    };
+    const div = await app.inject({
+      method: "POST",
+      url,
+      headers,
+      payload: { ...reversal, shares: "5" },
+    });
+    expect(div.statusCode).toBe(201);
+    const { id } = div.json();
+    const list = await app.inject({ method: "GET", url: `${url}?all=1`, headers });
+    expect(list.json()).toEqual([
+      expect.objectContaining({ id, perShare: "-0.016", sharesEstimated: true }),
+    ]);
+
+    const edit = await app.inject({
+      method: "PATCH",
+      url: `${url}/${id}`,
+      headers,
+      payload: reversal,
+    });
+    expect(edit.statusCode).toBe(200);
+    expect(edit.json()).toMatchObject({
+      price: "-0.07",
+      tax: "-0.01",
+      perShare: null,
+      shares: "5",
+    });
+  });
+
   it("does not derive shares for a dividend on an instrument never held (no positive holding)", async () => {
     const { t, portfolioId } = await setup("no-holding");
     const [otherIns] = await app.db

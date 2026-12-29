@@ -1,25 +1,26 @@
 import { z } from "zod";
 import { transactionTypeSchema, transactionSourceSchema } from "./enums.js";
-import { decimalString, currencyCode } from "./primitives.js";
+import { executedAtSchema } from "./parse.js";
+import { decimalString, nonNegativeDecimal, positiveDecimal, currencyCode } from "./primitives.js";
 
 export const transactionInputSchema = z
   .object({
     portfolioId: z.guid(),
     instrumentId: z.guid().nullable().optional(),
     type: transactionTypeSchema,
-    quantity: decimalString.default("0"),
+    quantity: nonNegativeDecimal.default("0"),
     price: decimalString.default("0"),
     fees: decimalString.default("0"),
     tax: decimalString.nullable().optional(),
     fxRate: decimalString.nullable().optional(),
-    perShare: decimalString.nullable().optional(),
-    shares: decimalString.nullable().optional(),
+    perShare: nonNegativeDecimal.nullable().optional(),
+    shares: nonNegativeDecimal.nullable().optional(),
     nativeCurrency: currencyCode.nullable().optional(),
     grossNative: decimalString.nullable().optional(),
     description: z.string().nullable().optional(),
     tags: z.array(z.string()).nullable().optional(),
     currency: currencyCode,
-    executedAt: z.coerce.date(),
+    executedAt: executedAtSchema,
     source: transactionSourceSchema.default("manual"),
     externalId: z.string().optional(),
     kind: z.string().nullable().optional(),
@@ -50,14 +51,16 @@ export const transactionInputSchema = z
   });
 export type TransactionInput = z.infer<typeof transactionInputSchema>;
 
+const mergerQuantity = nonNegativeDecimal.pipe(positiveDecimal);
+
 export const mergerInputSchema = z
   .object({
     portfolioId: z.guid(),
     fromInstrumentId: z.guid(),
     toInstrumentId: z.guid(),
-    outQty: decimalString,
-    inQty: decimalString,
-    executedAt: z.coerce.date(),
+    outQty: mergerQuantity,
+    inQty: mergerQuantity,
+    executedAt: executedAtSchema,
     taxable: z.boolean().default(false),
     marketValue: decimalString.optional(),
   })

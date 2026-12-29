@@ -14,6 +14,7 @@ import type {
 } from "@portfolio/api-client";
 import { apiErrorCode, apiErrorIssues } from "@portfolio/api-client";
 import { isTradeType, isShareReceiptType, isTransferType } from "@portfolio/core";
+import { nonNegativeDecimal } from "@portfolio/schema";
 import { clearFieldError, clearFieldErrors, publishFieldErrors } from "@/components/ui/form-field";
 import {
   INCOME_TYPES,
@@ -97,6 +98,13 @@ export interface AddTransactionInitial {
 
 /** An installment/payoff booked by the schedule itself — its link to the loan is fixed. */
 const AUTO_BOOKED_LEG = /^loan:[^:]+:(inst:\d+|payoff)$/;
+
+/** Read-time estimates and legacy metadata can fall outside today's write bounds. */
+function incomeFieldForWrite(value: string, original?: string | null): string | null | undefined {
+  if (!value) return null;
+  if (value === original && !nonNegativeDecimal.safeParse(value).success) return undefined;
+  return value;
+}
 
 /**
  * The form's fields: the API's input field name, the ids of the controls that carry the
@@ -736,8 +744,10 @@ export function useTransactionForm({
         // still correctly submits `null` for it.
         tax: tax || null,
         fxRate: fxRate || null,
-        perShare: isIncome && perShare ? perShare : null,
-        shares: isIncome && shares ? shares : null,
+        perShare: isIncome
+          ? incomeFieldForWrite(perShare, isEdit ? initial?.perShare : null)
+          : null,
+        shares: isIncome ? incomeFieldForWrite(shares, isEdit ? initial?.shares : null) : null,
         nativeCurrency: isIncome && nativeCurrency ? nativeCurrency : null,
         grossNative: isIncome && grossNative ? grossNative : null,
         kind: kind || null,

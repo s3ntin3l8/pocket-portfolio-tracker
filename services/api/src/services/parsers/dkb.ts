@@ -130,7 +130,7 @@ function parseDkbDepot(lines: string[]): CsvParseResult {
       isin: cols[cIsin] || undefined,
       wkn: cWkn >= 0 ? cols[cWkn] || undefined : undefined,
       name: collapse(cols[cName] ?? "") || undefined,
-      quantity: parseEuroDecimal(cols[cQty]) ?? "",
+      quantity: parseEuroDecimal(cols[cQty])?.replace(/^-/, "") ?? "",
       unit: assetClass === "bond" ? ("units" as const) : ("shares" as const),
       price: parseEuroDecimal(cols[cEntry]) ?? "",
       fees: "0",

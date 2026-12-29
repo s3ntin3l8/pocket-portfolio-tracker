@@ -1,6 +1,24 @@
 import { z } from "zod";
 import { assetClassSchema, unitSchema } from "./enums.js";
-import { decimalString, currencyCode } from "./primitives.js";
+import { decimalString, nonNegativeDecimal, currencyCode } from "./primitives.js";
+
+export const ISO_DATE =
+  /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
+
+/** An ISO 8601 date or datetime. A string so it has a JSON Schema form. */
+const isoDateString = z
+  .string()
+  .regex(ISO_DATE, "must be an ISO 8601 date or datetime")
+  .refine((v) => !Number.isNaN(Date.parse(v)), { message: "must be a real date" })
+  .describe("ISO 8601 date or datetime, e.g. 2026-03-02 or 2026-03-02T14:30:00Z");
+
+const calendarDate = z.iso.date();
+export const executedAtSchema = z.union([
+  z.date(),
+  isoDateString
+    .refine((v) => calendarDate.safeParse(v.slice(0, 10)).success, "must be a real calendar date")
+    .transform((v) => new Date(v)),
+]);
 
 export const taxComponentsSchema = z.object({
   kapitalertragsteuer: decimalString.nullish(),
@@ -53,13 +71,13 @@ export const parsedTransactionSchema = z.object({
   isin: z.string().nullish(),
   wkn: z.string().nullish(),
   name: z.string().nullish(),
-  quantity: decimalString,
+  quantity: nonNegativeDecimal,
   unit: unitSchema.nullish(),
   price: decimalString,
   fees: decimalString.default("0"),
   total: decimalString.nullish(),
   currency: currencyCode,
-  executedAt: z.coerce.date(),
+  executedAt: executedAtSchema,
   exchangeCode: z.string().nullish(),
   externalId: z.string().nullish(),
   savingsPlanId: z.string().nullish(),
@@ -135,28 +153,18 @@ const PROPOSAL_CASH_ACTIONS: ReadonlySet<string> = new Set([
   "tax",
 ]);
 
-/**
- * What an AI model may propose for a draft import: the economic fields of a trade and nothing
- * that steers the import itself (no externalId, tax components, document refs, attention
- * flags or confidence — the server sets those). Unknown fields are rejected so a model can't
- * smuggle them in.
- */
-const ISO_DATE =
-  /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/;
-
-/** An ISO 8601 date or datetime. A string (not `z.coerce.date()`) so it has a JSON Schema form. */
-const isoDateString = z
-  .string()
-  .regex(ISO_DATE, "must be an ISO 8601 date or datetime")
-  .refine((v) => !Number.isNaN(Date.parse(v)), { message: "must be a real date" })
-  .describe("ISO 8601 date or datetime, e.g. 2026-03-02 or 2026-03-02T14:30:00Z");
-
 /** Like `currencyCode` without the upper-casing transform (which has no JSON Schema form). */
 const isoCurrency = z
   .string()
   .regex(/^[A-Za-z]{3}$/, "must be a 3-letter ISO 4217 currency code")
   .describe("ISO 4217 currency code, e.g. EUR");
 
+/**
+ * What an AI model may propose for a draft import: the economic fields of a trade and nothing
+ * that steers the import itself (no externalId, tax components, document refs, attention
+ * flags or confidence — the server sets those). Unknown fields are rejected so a model can't
+ * smuggle them in.
+ */
 export const proposedTransactionSchema = parsedTransactionSchema
   .pick({
     assetClass: true,
@@ -173,7 +181,7 @@ export const proposedTransactionSchema = parsedTransactionSchema
     exchangeCode: true,
     description: true,
   })
-  .extend({ executedAt: isoDateString, currency: isoCurrency })
+  .extend({ quantity: decimalString, executedAt: isoDateString, currency: isoCurrency })
   .strict()
   .refine(
     (t) => PROPOSAL_CASH_ACTIONS.has(t.action) || Boolean(t.ticker || t.isin || t.wkn || t.name),

@@ -662,6 +662,39 @@ describe("AddTransactionForm", () => {
     );
   });
 
+  it.each(["-0.016", "0.026666666666666666667"])(
+    "omits an unchanged out-of-bounds per-share estimate %s when editing",
+    async (perShare) => {
+      const client = makeClient();
+      render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <AddTransactionForm
+            client={client}
+            portfolioId="p1"
+            transactionId="t-reversal"
+            initial={{
+              ...EDIT_INITIAL,
+              type: "dividend",
+              quantity: "0",
+              price: "-0.07",
+              tax: "-0.01",
+              shares: "5",
+              perShare,
+            }}
+          />
+        </NextIntlClientProvider>,
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: m.save }));
+      await waitFor(() => expect(client.updateTransaction).toHaveBeenCalled());
+      expect(client.updateTransaction).toHaveBeenCalledWith(
+        "p1",
+        "t-reversal",
+        expect.objectContaining({ price: "-0.07", tax: "-0.01", perShare: undefined, shares: "5" }),
+      );
+    },
+  );
+
   it("sends tax and notes/tags in the payload for a sell (a buy never withholds tax — v2 design)", async () => {
     const client = makeClient();
     renderForm(client);

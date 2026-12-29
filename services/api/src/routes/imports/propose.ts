@@ -4,6 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { and, eq, inArray } from "drizzle-orm";
 import { portfolios, transactions } from "@portfolio/db";
 import {
+  parsedTransactionSchema,
   proposeTransactionsBodySchema,
   transferNeedsCostBasis,
   type ParsedTransaction,
@@ -111,13 +112,13 @@ export function registerProposeRoute(app: FastifyInstance) {
       portfolioId = own.id;
     }
 
-    const drafts: ParsedTransaction[] = body.data.transactions.map((t) => ({
-      ...t,
-      executedAt: new Date(t.executedAt),
-      currency: t.currency.toUpperCase(),
-      confidence: PROPOSAL_CONFIDENCE,
-      ...(transferNeedsCostBasis(t) ? { attention: ["needs_cost_basis" as const] } : {}),
-    }));
+    const drafts = body.data.transactions.map((t) =>
+      parsedTransactionSchema.parse({
+        ...t,
+        confidence: PROPOSAL_CONFIDENCE,
+        ...(transferNeedsCostBasis(t) ? { attention: ["needs_cost_basis"] } : {}),
+      }),
+    );
     const contentHash = proposalHash(portfolioId, drafts);
 
     const reuse = await resolveReuse(app, await existingImport(app, userId, contentHash), false);

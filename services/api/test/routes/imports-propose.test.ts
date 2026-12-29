@@ -149,6 +149,15 @@ describe("validation", () => {
     expect(res.issues.length).toBeLessThanOrEqual(5);
   });
 
+  it("rejects a proposal whose quantity cannot be stored as an import draft", async () => {
+    const res = await propose(owner, { transactions: [{ ...BUY, quantity: "-5" }] });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({
+      error: "validation_error",
+      issues: [expect.objectContaining({ path: ["quantity"] })],
+    });
+  });
+
   it("404s a portfolio that is not the caller's, and 400s a non-uuid", async () => {
     const otherPortfolio = (
       await app.inject({ method: "GET", url: "/portfolios", headers: auth(other) })

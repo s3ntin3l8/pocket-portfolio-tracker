@@ -84,6 +84,64 @@ describe("auth + portfolios + transactions", () => {
     });
   });
 
+  it("rejects invalid quantities and dates while allowing edits to a sell with a tax refund", async () => {
+    const headers = auth(await token("transaction-validation-user"));
+    const portfolio = await app.inject({
+      method: "POST",
+      url: "/portfolios",
+      headers,
+      payload: { name: "Transaction validation test", baseCurrency: "EUR" },
+    });
+    expect(portfolio.statusCode).toBe(201);
+    const [instrument] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "VALID",
+        market: "XETRA",
+        assetClass: "equity",
+        currency: "EUR",
+        name: "Transaction Validation Co",
+      })
+      .returning();
+    const url = `/portfolios/${portfolio.json().id}/transactions`;
+    const payload = {
+      type: "sell",
+      instrumentId: instrument.id,
+      quantity: "5",
+      price: "100",
+      tax: "-5.06",
+      currency: "EUR",
+      executedAt: "2026-01-10",
+    };
+
+    for (const invalid of [{ quantity: "-5" }, { executedAt: null }]) {
+      const res = await app.inject({
+        method: "POST",
+        url,
+        headers,
+        payload: { ...payload, ...invalid },
+      });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toBe("validation_error");
+    }
+
+    const created = await app.inject({ method: "POST", url, headers, payload });
+    expect(created.statusCode).toBe(201);
+    const editUrl = `${url}/${created.json().id}`;
+    const invalidEdit = await app.inject({
+      method: "PATCH",
+      url: editUrl,
+      headers,
+      payload: { ...payload, quantity: "-5" },
+    });
+    expect(invalidEdit.statusCode).toBe(400);
+    expect(invalidEdit.json().error).toBe("validation_error");
+
+    const unchangedEdit = await app.inject({ method: "PATCH", url: editUrl, headers, payload });
+    expect(unchangedEdit.statusCode).toBe(200);
+    expect(unchangedEdit.json()).toMatchObject({ tax: "-5.06", quantity: "5" });
+  });
+
   it("filters the paginated transaction list by year across a calendar boundary", async () => {
     // Regression: the year filter went from `EXTRACT(YEAR FROM executed_at) = y` to a
     // sargable [start, end) date range — this pins the boundary dates (Dec 31 23:59 vs

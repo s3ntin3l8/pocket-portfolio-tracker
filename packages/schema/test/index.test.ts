@@ -7,6 +7,7 @@ import {
   COUNTRY_CODES,
   portfolioPatchSchema,
   transactionInputSchema,
+  mergerInputSchema,
   parsedTransactionSchema,
   portfolioInputSchema,
   accountHolderInputSchema,
@@ -125,6 +126,54 @@ describe("accountHolderInputSchema", () => {
 });
 
 describe("transactionInputSchema", () => {
+  const buy = {
+    portfolioId: UUID,
+    type: "buy",
+    quantity: "5",
+    price: "100",
+    currency: "EUR",
+    executedAt: "2026-01-10",
+  };
+
+  it.each(["-5", "+5", "1".repeat(200), `0.${"1".repeat(19)}`])(
+    "rejects quantity %s",
+    (quantity) => {
+      expect(transactionInputSchema.safeParse({ ...buy, quantity }).success).toBe(false);
+    },
+  );
+
+  it("accepts a quantity at the precision limit", () => {
+    const quantity = `${"1".repeat(24)}.${"1".repeat(18)}`;
+    expect(transactionInputSchema.parse({ ...buy, quantity }).quantity).toBe(quantity);
+  });
+
+  it.each(["perShare", "shares"])("rejects a negative %s", (field) => {
+    expect(transactionInputSchema.safeParse({ ...buy, [field]: "-5" }).success).toBe(false);
+  });
+
+  it.each([null, true, 0, "01/10/2026", "2026-13-10", "2026-02-30T09:30:00Z"])(
+    "rejects executedAt %s",
+    (executedAt) => {
+      expect(transactionInputSchema.safeParse({ ...buy, executedAt }).success).toBe(false);
+    },
+  );
+
+  it.each(["2026-01-10", "2026-01-10T09:30:00Z", new Date()])(
+    "returns a Date for executedAt %s",
+    (executedAt) => {
+      expect(transactionInputSchema.parse({ ...buy, executedAt }).executedAt).toEqual(
+        new Date(executedAt),
+      );
+    },
+  );
+
+  it("accepts negative adjustment prices and sell tax refunds", () => {
+    expect(
+      transactionInputSchema.parse({ ...buy, type: "adjustment", price: "-26.70" }).price,
+    ).toBe("-26.70");
+    expect(transactionInputSchema.parse({ ...buy, type: "sell", tax: "-5.06" }).tax).toBe("-5.06");
+  });
+
   it("applies defaults and uppercases the currency", () => {
     const tx = transactionInputSchema.parse({
       portfolioId: UUID,
@@ -256,7 +305,43 @@ describe("transactionInputSchema", () => {
   });
 });
 
+describe("mergerInputSchema", () => {
+  const merger = {
+    portfolioId: UUID,
+    fromInstrumentId: UUID,
+    toInstrumentId: "22222222-2222-2222-2222-222222222222",
+    outQty: "1",
+    inQty: "0.000000000000000001",
+    executedAt: "2026-01-10",
+  };
+
+  it("accepts positive quantities and returns a Date", () => {
+    expect(mergerInputSchema.parse(merger).executedAt).toEqual(new Date("2026-01-10"));
+  });
+
+  it.each([{ outQty: "0.000" }, { inQty: "-5" }, { inQty: "0" }, { executedAt: null }])(
+    "rejects %j",
+    (invalid) => {
+      expect(mergerInputSchema.safeParse({ ...merger, ...invalid }).success).toBe(false);
+    },
+  );
+});
+
 describe("parsedTransactionSchema", () => {
+  it.each([{ quantity: "-5" }, { executedAt: 0 }])("rejects %j", (invalid) => {
+    expect(
+      parsedTransactionSchema.safeParse({
+        action: "sell",
+        quantity: "5",
+        price: "100",
+        currency: "EUR",
+        executedAt: "2026-01-10",
+        confidence: 1,
+        ...invalid,
+      }).success,
+    ).toBe(false);
+  });
+
   it("parses a gold-per-gram draft and coerces the date", () => {
     const parsed = parsedTransactionSchema.parse({
       assetClass: "gold",
