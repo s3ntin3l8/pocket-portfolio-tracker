@@ -8,9 +8,8 @@ import { cn } from "@/lib/utils";
  * The refinement tier's desktop chrome — anchored to its trigger, doesn't take over the
  * screen, closes on outside-click/Escape but not on clicks to its own content (unlike
  * DropdownMenu's Item, nothing here auto-selects-and-closes). Pairs with `Sheet` for the
- * same refinement's mobile chrome: `Popover` at `md:`+, a compact `Sheet` below it — see
- * `kpi-picker-sheet.tsx` for the pattern. Not for task-tier content; that's
- * `DialogContent`.
+ * same refinement's mobile chrome: `Popover` at `md:`+, a compact `Sheet` below it. Not for
+ * task-tier content; that's `DialogContent`.
  */
 const Popover = PopoverPrimitive.Root;
 const PopoverTrigger = PopoverPrimitive.Trigger;

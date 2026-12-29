@@ -429,8 +429,6 @@ export function createApiClient(config: ApiClientConfig) {
     getPreferences: () => request<UserPreferences>("GET", "/me/preferences"),
     putPreferences: (
       prefs: Partial<{
-        dashboardPeriod: string;
-        dashboardKpis: string[];
         costBasisMode: "purchase_price" | "total_paid";
         taxRegime: "DE" | "ID";
         benchmarkSymbols: { symbol: string; displayName?: string }[];
