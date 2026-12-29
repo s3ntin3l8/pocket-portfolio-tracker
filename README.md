@@ -194,7 +194,9 @@ All config is read from `app.config` (typed in `services/api/src/plugins/env.ts`
   (dev/non-production only) bypasses login entirely — the dev default, paired with
   `make seed-demo`'s deterministic PAT.
 - **Storage** — `STORAGE_PROVIDER` (`folder`, the dev default — no bucket required — or
-  `s3` for Supabase Storage/MinIO/S3-compatible) and the matching `STORAGE_*` fields.
+  `s3` for Supabase Storage/MinIO/S3-compatible) and the matching `STORAGE_*` fields. Unset,
+  the provider is `s3`, and `s3` needs `STORAGE_BUCKET`: the API refuses to start without a
+  bucket (see [docs/self-hosting.md](docs/self-hosting.md#document-storage)).
 - **AI providers** (screenshot parsing + the assistant) — per-provider keys (Claude / Gemini /
   OpenRouter / Ollama URL). The provider and model for each task are chosen in **Admin → AI
   providers**; `SCREENSHOT_PARSER`, `CHAT_PROVIDER` and the `*_MODEL` variables only seed that
@@ -238,6 +240,10 @@ same-origin proxy, which needs a signed-in browser session. Left empty, the link
 
 Check these before you update an existing deployment:
 
+- `STORAGE_BUCKET` no longer defaults to `screenshots`. With S3, set it (to `screenshots` if
+  that is the bucket you use), or the API refuses to start. If you ever pressed Save in
+  **Admin → Storage** without having set it, the old default may be saved there: check the
+  bucket shown is one you own.
 - Earlier versions of the compose file ignored `STORAGE_PROVIDER`. If you use S3 and your
   `.env.prod` still says `folder` (as `.env.example` does), change it to `s3`.
 - A choice saved in **Admin → Storage** wins over `.env.prod`, folder path included. If you

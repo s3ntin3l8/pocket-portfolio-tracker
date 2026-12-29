@@ -46,6 +46,7 @@ import { getChatProvider, resolveScreenshotParser } from "./services/ai/resolve.
 import { seedAiTaskSettings } from "./services/ai/seed.js";
 import type { ChatProvider } from "./services/chat/types.js";
 import { storageRoute } from "./routes/storage.js";
+import { MissingBucketError } from "./services/storage-settings.js";
 import { targetsRoute } from "./routes/targets.js";
 import { preferencesRoute } from "./routes/preferences.js";
 import { authRoute } from "./routes/auth.js";
@@ -238,6 +239,11 @@ export async function buildApp(opts: BuildAppOptions = {}) {
       // request value from a bad stored value cast in SQL, and the latter is a bug.
       app.log.error({ err: error }, "invalid text representation (22P02), answered 400");
       return reply.code(400).send({ error: "invalid_input" });
+    }
+    // A configuration fault the operator can fix: say how. The message holds no stored value.
+    if (error instanceof MissingBucketError) {
+      app.log.error({ err: error }, "storage operation refused");
+      return reply.code(503).send({ error: error.message });
     }
     // Routes exclude what they can't convert and report `fxMissingCurrencies` (audit B2);
     // reaching here means a conversion path forgot to — a bug, logged distinctly.

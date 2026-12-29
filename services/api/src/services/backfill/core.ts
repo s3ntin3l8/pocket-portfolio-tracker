@@ -14,6 +14,7 @@ import {
   loadSeedPrices,
   firstHeldDateFrom,
   isManualPriceBond,
+  latestSpotAnchor,
   laterDateKey,
   isDeadFeedCoolingDown,
   priceGapRemains,
@@ -209,10 +210,10 @@ export async function backfillPortfolioHistory(
       const todayBuyback = goldBuybackByMarket.get(instr.market);
       if (!todayBuyback || !xauSpotHistory) continue;
 
-      const todaySpot = xauSpotHistory.get(today);
-      if (!todaySpot || Number(todaySpot) === 0) continue;
+      const anchorSpot = latestSpotAnchor(xauSpotHistory, today);
+      if (!anchorSpot) continue;
 
-      const k = new Decimal(todayBuyback).div(new Decimal(todaySpot));
+      const k = new Decimal(todayBuyback).div(new Decimal(anchorSpot));
       for (const [date, spot] of xauSpotHistory) {
         if (date < fetchFrom) continue;
         const proxyClose = k.mul(new Decimal(spot)).toString();

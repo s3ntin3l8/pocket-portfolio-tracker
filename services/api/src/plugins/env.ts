@@ -192,9 +192,11 @@ const schema = {
       type: "string",
       default: "us-east-1",
     },
+    // No default: a made-up name would be somebody else's bucket. With S3 as the provider,
+    // startup refuses an empty value (see plugins/storage.ts).
     STORAGE_BUCKET: {
       type: "string",
-      default: "screenshots",
+      default: "",
     },
     STORAGE_ACCESS_KEY: {
       type: "string",

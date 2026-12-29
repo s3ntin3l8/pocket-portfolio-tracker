@@ -19,9 +19,6 @@ export function heldMoreThanOneYear(acq: Date, sell: Date): boolean {
   return sellDay > anniversary;
 }
 
-/** Quantity residual below which a position counts as fully closed (import rounding dust). */
-export const DEFAULT_DUST = "0.000001";
-
 export function calcAvgHoldingDays(flows: CashFlowPoint[], holdingDays: number): number {
   if (flows.length < 2) return holdingDays;
   const MS_PER_YEAR = MS_PER_DAY * 365;

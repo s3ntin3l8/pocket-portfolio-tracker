@@ -212,7 +212,8 @@ describe("refreshHeldPrices", () => {
         return {};
       },
     } as unknown as MarketDataService;
-    await refreshHeldPrices(db, capturing, new Date(Date.UTC(2026, 1, 9, 3)));
+    // Monday 08:00 UTC → IDX, XETRA and gold all open.
+    await refreshHeldPrices(db, capturing, new Date(Date.UTC(2026, 1, 9, 8)));
     // Exactly the held, market-open instruments from this and the earlier fixtures — none of the sold/never-held.
     expect(asked).not.toContain("SOLDX");
     expect(asked).not.toContain("NEVERX");
@@ -267,5 +268,41 @@ describe("refreshHeldPrices", () => {
     await upsertScrapedQuote(db, ANTAM_BUYBACK_KEY, 2591100, "test", now);
     expect(await refreshHeldPrices(db, svc, now)).toBe(1);
     expect(await written()).toHaveLength(1);
+  });
+
+  it("does not quote a held US instrument on a Sunday", async () => {
+    const db = getDb();
+    const [u] = await db
+      .insert(users)
+      .values({ authSub: "refresh|us", email: "us@example.com" })
+      .returning();
+    const [pf] = await db
+      .insert(portfolios)
+      .values({ userId: u.id, name: "US", baseCurrency: "USD" })
+      .returning();
+    const [us] = await db
+      .insert(instruments)
+      .values({
+        symbol: "AAPL",
+        market: "US",
+        assetClass: "equity",
+        currency: "USD",
+        name: "Apple",
+      })
+      .returning();
+    await db.insert(transactions).values({
+      portfolioId: pf.id,
+      instrumentId: us.id,
+      type: "buy",
+      quantity: "1",
+      price: "1",
+      currency: "USD",
+      executedAt: new Date("2026-02-01T00:00:00.000Z"),
+    });
+
+    const counter = { n: 0 };
+    const sunday = new Date(Date.UTC(2026, 1, 15, 15));
+    expect(await refreshHeldPrices(db, service(counter), sunday)).toBe(0);
+    expect(counter.n).toBe(0);
   });
 });

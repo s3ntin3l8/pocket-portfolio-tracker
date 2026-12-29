@@ -111,6 +111,133 @@ describe("mapFlexToDrafts — dividends and withholding tax", () => {
   });
 });
 
+describe("mapFlexToDrafts — withholding tax pairing", () => {
+  type CashRow = FlexStatement["cashTransactions"][number];
+
+  function row(type: string, amount: string, extra: Partial<CashRow>): CashRow {
+    return {
+      assetCategory: "STK",
+      symbol: "AAPL",
+      isin: "US0378331005",
+      currency: "USD",
+      dateTime: "2024-05-16",
+      type,
+      amount,
+      ...extra,
+    };
+  }
+  const dividend = (amount: string, extra: Partial<CashRow> = {}) =>
+    row("Dividends", amount, { transactionID: "D1", ...extra });
+  const tax = (amount: string, extra: Partial<CashRow> = {}) =>
+    row("Withholding Tax", amount, { transactionID: "W1", ...extra });
+
+  function mapCash(...rows: CashRow[]) {
+    const s = stmt();
+    s.trades = [];
+    s.transfers = [];
+    s.corporateActions = [];
+    s.cashReport = [];
+    s.cashTransactions = rows;
+    return mapFlexToDrafts(s).drafts;
+  }
+
+  it("gives the same draft when the tax row comes before the dividend", () => {
+    const s = stmt();
+    s.cashTransactions = [...s.cashTransactions].reverse();
+    const pick = (x: FlexStatement) =>
+      mapFlexToDrafts(x).drafts.find((d) => d.externalId === "ibkr:cash:5001");
+    expect(pick(s)).toEqual(pick(stmt()));
+    expect(pick(s)!.tax).toBe("0.32");
+  });
+
+  it("nets a refund against the tax, leaving price at gross", () => {
+    const drafts = mapCash(dividend("100.00"), tax("-15"), tax("15", { transactionID: "W2" }));
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]!.tax).toBeUndefined();
+    expect(drafts[0]!.price).toBe("100.00");
+  });
+
+  it("adds several withholdings", () => {
+    const [div] = mapCash(dividend("100"), tax("-15"), tax("-3", { transactionID: "W2" }));
+    expect(div).toMatchObject({ tax: "18", price: "82.00" });
+  });
+
+  it("keeps two same-day dividends apart by description", () => {
+    const drafts = mapCash(
+      tax("-3", { description: "SPECIAL DIVIDEND - US TAX" }),
+      tax("-15", { description: "ORDINARY DIVIDEND - US TAX", transactionID: "W2" }),
+      dividend("100", { description: "ORDINARY DIVIDEND" }),
+      dividend("20", { description: "SPECIAL DIVIDEND", transactionID: "D2" }),
+    );
+    expect(drafts).toHaveLength(2);
+    expect(drafts[0]).toMatchObject({ externalId: "ibkr:cash:D1", tax: "15", price: "85.00" });
+    expect(drafts[1]).toMatchObject({ externalId: "ibkr:cash:D2", tax: "3", price: "17.00" });
+  });
+
+  it("falls back to the first same-day dividend when no description matches", () => {
+    const drafts = mapCash(
+      dividend("100", { description: "A" }),
+      dividend("20", { description: "B", transactionID: "D2" }),
+      tax("-15", { description: "OTHER" }),
+    );
+    expect(drafts.map((d) => d.tax)).toEqual(["15", undefined]);
+  });
+
+  it("stages a tax row without a dividend as its own tax draft", () => {
+    const drafts = mapCash(tax("-15", { description: "US TAX" }));
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]).toMatchObject({
+      action: "tax",
+      assetClass: "equity",
+      price: "15",
+      quantity: "0",
+      ticker: "AAPL",
+      isin: "US0378331005",
+      name: "US TAX",
+      currency: "USD",
+      executedAt: new Date("2024-05-16"),
+      externalId: "ibkr:cash:W1",
+    });
+    expect(drafts[0]!.kind).toBeUndefined();
+  });
+
+  it("sums unmatched rows per symbol and date", () => {
+    const drafts = mapCash(tax("-15"), tax("5", { transactionID: "W2" }));
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]).toMatchObject({ action: "tax", price: "10", externalId: "ibkr:cash:W1" });
+  });
+
+  it("maps a net unmatched refund like a positive tax reversal", () => {
+    const [refund] = mapCash(tax("15"));
+    expect(refund).toMatchObject({ action: "interest", assetClass: null, price: "15" });
+  });
+
+  it("produces nothing for unmatched rows that net to zero", () => {
+    expect(mapCash(tax("-15"), tax("15", { transactionID: "W2" }))).toHaveLength(0);
+  });
+
+  it("derives a stable externalId without a transactionID", () => {
+    const id = () => mapCash(tax("-15", { transactionID: undefined }))[0]!.externalId;
+    expect(id()).toMatch(/^ibkr:cash:.+/);
+    expect(id()).toBe(id());
+  });
+
+  it("does not fold a withholding row of another currency into the dividend", () => {
+    const drafts = mapCash(dividend("100"), tax("-15", { currency: "EUR" }));
+    expect(drafts).toHaveLength(2);
+    expect(drafts[0]!.tax).toBeUndefined();
+    expect(drafts[1]).toMatchObject({ action: "tax", currency: "EUR", price: "15" });
+  });
+
+  it("reports a tax row with an unparseable date", () => {
+    const s = stmt();
+    s.cashTransactions = [tax("-15", { dateTime: "NOTADATE" })];
+    expect(mapFlexToDrafts(s).errors.map((e) => e.message)).toEqual([
+      "Unparseable dateTime: NOTADATE",
+    ]);
+  });
+});
+
 describe("mapFlexToDrafts — cash (deposit/withdrawal/interest)", () => {
   it("maps a deposit", () => {
     const { drafts } = mapFlexToDrafts(stmt());

@@ -747,6 +747,93 @@ describe("computeTrades — costBasisMode (financed gold cicilan)", () => {
     expect(pp.trades[0].invested).toBe("1000");
     expect(pp.trades[0].unrealizedPnL).toBe("0");
   });
+
+  describe.each(["average", "fifo"] as const)("%s allocation", (method) => {
+    const contract = [
+      { ...txns[0], quantity: "10" },
+      { ...txns[1], instrumentId: null, price: "100" },
+      { ...txns[2], instrumentId: null, fees: "400" },
+    ];
+    const sale = (quantity: string): CoreTransaction =>
+      tx({
+        type: "sell",
+        instrumentId: gold,
+        quantity,
+        price: "1200",
+        executedAt: new Date("2023-08-01"),
+      });
+    const log = (
+      transactions: CoreTransaction[],
+      corporateActions?: CorporateAction[],
+      costBasisMode: "purchase_price" | "total_paid" = "total_paid",
+    ) =>
+      computeTrades({
+        transactions,
+        corporateActions,
+        prices: { [gold]: { price: "1200", currency: "EUR" } },
+        displayCurrency: "EUR",
+        costBasisMode,
+        now: new Date("2024-01-01"),
+        method,
+      });
+
+    it.each([
+      ["0", "open", "1500", "0", "0"],
+      ["5", "open", "750", "750", "1000"],
+      ["10", "closed", "0", "1500", "2000"],
+    ])(
+      "allocates financing after selling %s units",
+      (quantity, status, unrealized, realized, purchaseRealized) => {
+        const transactions = quantity === "0" ? contract : [...contract, sale(quantity)];
+        const result = log(transactions);
+        expect(result.totalRealized).toBe(realized);
+        expect(result.trades[0]).toMatchObject({
+          status,
+          invested: "10500",
+          realizedPnL: realized,
+          unrealizedPnL: unrealized,
+          totalReturn: "1500",
+        });
+        const purchase = log(transactions, undefined, "purchase_price");
+        expect(purchase.totalRealized).toBe(purchaseRealized);
+        expect(result.trades[0].legs).toEqual(purchase.trades[0].legs);
+      },
+    );
+
+    it("allocates against the post-split share count", () => {
+      const split: CorporateAction = {
+        instrumentId: gold,
+        type: "split",
+        ratio: "2",
+        exDate: new Date("2023-07-01"),
+      };
+      expect(log([...contract, { ...sale("10"), price: "600" }], [split]).trades[0]).toMatchObject({
+        quantity: "10",
+        invested: "10500",
+        realizedPnL: "750",
+      });
+    });
+
+    it.each(["10", "9.9999995"])(
+      "assigns a repayment after selling %s units to the closed episode even after a new buy",
+      (quantity) => {
+        const late = { ...contract[2], fees: "20", executedAt: new Date("2023-09-01") };
+        const next = {
+          ...contract[0],
+          loanId: null,
+          quantity: "1",
+          executedAt: new Date("2023-10-01"),
+        };
+        const { trades, totalRealized } = log([...contract, sale(quantity), late, next]);
+        const realized = quantity === "10" ? "1480" : "1479.9999";
+        expect(totalRealized).toBe(realized);
+        expect(trades).toMatchObject([
+          { status: "open", invested: "1000", realizedPnL: "0", unrealizedPnL: "200" },
+          { status: "closed", invested: "10520", realizedPnL: realized, unrealizedPnL: "0" },
+        ]);
+      },
+    );
+  });
 });
 
 describe("computeTrades — multi-currency & dust", () => {

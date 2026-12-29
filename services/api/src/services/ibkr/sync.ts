@@ -56,7 +56,7 @@ function reconcileCash(
     const prev = derived.get(d.currency) ?? new Decimal(0);
     if (action === "deposit" || action === "interest" || action === "dividend") {
       derived.set(d.currency, prev.add(amt));
-    } else if (action === "withdrawal") {
+    } else if (action === "withdrawal" || action === "tax") {
       derived.set(d.currency, prev.sub(amt));
     } else if (isAcquisitionType(action)) {
       const total = amt.mul(new Decimal(d.quantity ?? "0")).add(new Decimal(d.fees ?? "0"));

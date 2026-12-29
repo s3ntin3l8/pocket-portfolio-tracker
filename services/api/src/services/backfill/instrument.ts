@@ -10,6 +10,7 @@ import {
   firstHeldDateFor,
   isDeadFeedCoolingDown,
   isManualPriceBond,
+  latestSpotAnchor,
   priceGapRemains,
 } from "./shared.js";
 
@@ -163,12 +164,12 @@ export async function fetchInstrumentPrices(
 
     const today = new Date().toISOString().slice(0, 10);
     const todayBuyback = buybackRow[0]?.value;
-    const todaySpot = xauSpotHistory.get(today);
-    if (!todayBuyback || !todaySpot || Number(todaySpot) === 0) {
+    const anchorSpot = latestSpotAnchor(xauSpotHistory, today);
+    if (!todayBuyback || !anchorSpot) {
       return { instrumentId, days: 0, truncated: false, unpriced: true };
     }
 
-    const k = new Decimal(todayBuyback).div(new Decimal(todaySpot));
+    const k = new Decimal(todayBuyback).div(new Decimal(anchorSpot));
     for (const [date, spot] of xauSpotHistory) {
       if (date < chunkStart || date > chunkEnd) continue;
       const proxyClose = k.mul(new Decimal(spot)).toString();

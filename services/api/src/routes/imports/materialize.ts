@@ -2,9 +2,8 @@ import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { screenshotImports } from "@portfolio/db";
-import { parsedTransactionSchema } from "@portfolio/schema";
 import type { DuplicateMatch } from "../../services/materialize-drafts.js";
-import { materializeResolvedDrafts } from "../../services/materialize-import.js";
+import { materializeResolvedDrafts, parseStoredDrafts } from "../../services/materialize-import.js";
 import { accountMismatchVerdict } from "./helpers.js";
 import { ownedPortfolio } from "../helpers.js";
 
@@ -49,6 +48,7 @@ export function registerMaterializeRoutes(app: FastifyInstance) {
         )
         .limit(1);
       if (!imp) return reply.code(404).send({ error: "import_not_found" });
+      // Fast path only: the guard that counts is the row lock in materializeResolvedDrafts.
       if (imp.status === "confirmed") {
         return reply.code(409).send({ error: "already_confirmed" });
       }
@@ -58,14 +58,11 @@ export function registerMaterializeRoutes(app: FastifyInstance) {
         contracts?: unknown[];
         accountNumber?: string | null;
       };
-      const drafts = z
-        .array(parsedTransactionSchema)
-        .parse(Array.isArray(parsed.drafts) ? parsed.drafts : []);
       const contracts = Array.isArray(parsed.contracts) ? parsed.contracts : [];
       if (contracts.length > 0) {
         return reply.code(400).send({ error: "use_confirm_for_contracts" });
       }
-      if (drafts.length === 0) {
+      if (parseStoredDrafts(parsed).length === 0) {
         return reply.code(400).send({ error: "nothing_to_materialize" });
       }
 
@@ -85,19 +82,25 @@ export function registerMaterializeRoutes(app: FastifyInstance) {
 
       const mat = await materializeResolvedDrafts(app, {
         imp,
-        drafts,
+        userId: id,
         parserTag: imp.parser ?? "csv",
         targetPortfolioId: portfolioId,
         acknowledgeDuplicates,
         resolutions,
       });
+      if (mat.kind === "not_found") {
+        return reply.code(404).send({ error: "import_not_found" });
+      }
+      if (mat.kind === "not_draft") {
+        return reply.code(409).send({ error: mat.error });
+      }
       if (mat.kind === "duplicate") {
         // Same 409 shape as the confirm path, so the client handles both entry points
         // identically.
         const isoDay = (v: Date | string) =>
           (v instanceof Date ? v.toISOString() : new Date(v).toISOString()).slice(0, 10);
         const describe = (entry: DuplicateMatch, pending: boolean) => {
-          const d = drafts[entry.draftIndex];
+          const d = mat.drafts[entry.draftIndex];
           return {
             draftIndex: entry.draftIndex,
             externalId: d?.externalId ?? `import:${imp.id}:${entry.draftIndex}`,
