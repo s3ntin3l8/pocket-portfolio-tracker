@@ -28,6 +28,9 @@ const freePort = () =>
     });
   });
 
+// Windows has no process groups or POSIX signals, so tests that need them are skipped there.
+const onWindows = process.platform === "win32";
+
 const groupAlive = (pid) => {
   try {
     process.kill(-pid, 0);
@@ -89,42 +92,46 @@ afterAll(() => {
 });
 
 describe("startDemo startup failure", () => {
-  it("kills the started process groups and removes the scratch dir", async () => {
-    const listeners = process.listenerCount("SIGINT");
-    let demoDir;
-    let pid;
-    const failure = new Error("Timed out waiting for http://127.0.0.1:3910/health");
-    process.env.DEMO_HEALTH_TIMEOUT_MS = "4321";
+  it.skipIf(onWindows)(
+    "kills the started process groups and removes the scratch dir",
+    async () => {
+      const listeners = process.listenerCount("SIGINT");
+      let demoDir;
+      let pid;
+      const failure = new Error("Timed out waiting for http://127.0.0.1:3910/health");
+      process.env.DEMO_HEALTH_TIMEOUT_MS = "4321";
 
-    await expect(
-      startDemo({
-        quiet: true,
-        boot: async (ctx) => {
-          demoDir = ctx.demoDir;
-          expect(ctx.timeoutMs).toBe(4321);
-          // Stands in for the API: a long-lived server in its own process group.
-          const child = ctx.spawnServer(
-            "api",
-            process.execPath,
-            ["-e", "setInterval(() => {}, 1000)"],
-            { cwd: ctx.runDir, env: ctx.apiEnv },
-            true,
-          );
-          pid = child.pid;
-          expect(existsSync(path.join(demoDir, "home"))).toBe(true);
-          expect(groupAlive(pid)).toBe(true);
-          throw failure;
-        },
-      }),
-    ).rejects.toBe(failure);
-    delete process.env.DEMO_HEALTH_TIMEOUT_MS;
+      await expect(
+        startDemo({
+          quiet: true,
+          boot: async (ctx) => {
+            demoDir = ctx.demoDir;
+            expect(ctx.timeoutMs).toBe(4321);
+            // Stands in for the API: a long-lived server in its own process group.
+            const child = ctx.spawnServer(
+              "api",
+              process.execPath,
+              ["-e", "setInterval(() => {}, 1000)"],
+              { cwd: ctx.runDir, env: ctx.apiEnv },
+              true,
+            );
+            pid = child.pid;
+            expect(existsSync(path.join(demoDir, "home"))).toBe(true);
+            expect(groupAlive(pid)).toBe(true);
+            throw failure;
+          },
+        }),
+      ).rejects.toBe(failure);
+      delete process.env.DEMO_HEALTH_TIMEOUT_MS;
 
-    expect(demoDir.startsWith(scratchRoot)).toBe(true);
-    expect(existsSync(demoDir)).toBe(false);
-    expect(groupAlive(pid)).toBe(false);
-    expect(readdirSync(scratchRoot)).toEqual([]);
-    expect(process.listenerCount("SIGINT")).toBe(listeners);
-  }, 20_000);
+      expect(demoDir.startsWith(scratchRoot)).toBe(true);
+      expect(existsSync(demoDir)).toBe(false);
+      expect(groupAlive(pid)).toBe(false);
+      expect(readdirSync(scratchRoot)).toEqual([]);
+      expect(process.listenerCount("SIGINT")).toBe(listeners);
+    },
+    20_000,
+  );
 
   it("refuses to start a server once a stop is in progress", async () => {
     let demoDir;
@@ -272,7 +279,7 @@ const pidAlive = (pid) => {
   }
 };
 
-describe("startDemo stop during a build/seed step", () => {
+describe.skipIf(onWindows)("startDemo stop during a build/seed step", () => {
   it("SIGTERM terminates the in-flight step and its subprocesses before removing the scratch dir", async () => {
     const { proc, exited, ready } = bootWithLongStep();
     let pids = [];
@@ -342,136 +349,139 @@ describe("startDemo stop during a build/seed step", () => {
 // turbo runs each task in a process group of its own. If turbo is SIGKILLed while
 // its tasks still run, they would outlive it; neither carries the scratch HOME here,
 // so only the process-tree walk before the SIGKILL can find them (#1035).
-describe("startDemo stop during a build step whose subprocess has its own group", () => {
-  it("the SIGKILL after the grace period also kills the step's descendant groups", async () => {
-    const { proc, exited, ready } = bootWithLongStep({ ignoreTerm: "both", taskGroup: true });
-    let pids = [];
-    try {
-      const started = await ready();
-      pids = started.pids;
-      const [stepPid, taskPid] = pids;
-      expect(groupAlive(taskPid)).toBe(true);
-      expect(taskPid).not.toBe(stepPid);
-      proc.kill("SIGTERM");
-      expect(await exited).toBe(0);
-      expect(pids.some(pidAlive)).toBe(false);
-      expect(existsSync(started.demoDir)).toBe(false);
-      await new Promise((r) => setTimeout(r, 300));
-      expect(existsSync(started.demoDir)).toBe(false);
-    } finally {
-      proc.kill("SIGKILL");
-      for (const pid of pids) if (pidAlive(pid)) process.kill(pid, "SIGKILL");
-    }
-  }, 60_000);
-
-  it("a second signal also hard-kills the step's descendant groups", async () => {
-    const { proc, exited, ready } = bootWithLongStep({ ignoreTerm: "both", taskGroup: true });
-    let pids = [];
-    try {
-      const started = await ready();
-      pids = started.pids;
-      proc.kill("SIGTERM");
-      await new Promise((r) => setTimeout(r, 300));
-      proc.kill("SIGINT");
-      expect(await exited).toBe(130);
-      expect(pids.some(pidAlive)).toBe(false);
-      expect(existsSync(started.demoDir)).toBe(false);
-      await new Promise((r) => setTimeout(r, 300));
-      expect(existsSync(started.demoDir)).toBe(false);
-    } finally {
-      proc.kill("SIGKILL");
-      for (const pid of pids) if (pidAlive(pid)) process.kill(pid, "SIGKILL");
-    }
-  }, 60_000);
-  // Fails soft: without `ps` the walk finds nothing, and the step's own group is
-  // still killed as before.
-  it("without a usable ps, still hard-kills the step's own group", async () => {
-    const noPs = mkdtempSync(path.join(scratchRoot, "no-ps-"));
-    const { proc, exited, ready } = bootWithLongStep({
-      ignoreTerm: "both",
-      driverEnv: { PATH: noPs },
-    });
-    let pids = [];
-    try {
-      const started = await ready();
-      pids = started.pids;
-      proc.kill("SIGTERM");
-      await new Promise((r) => setTimeout(r, 300));
-      proc.kill("SIGINT");
-      expect(await exited).toBe(130);
-      expect(pids.some(pidAlive)).toBe(false);
-      expect(existsSync(started.demoDir)).toBe(false);
-    } finally {
-      proc.kill("SIGKILL");
-      for (const pid of pids) if (pidAlive(pid)) process.kill(pid, "SIGKILL");
-      rmSync(noPs, { recursive: true, force: true });
-    }
-  }, 60_000);
-
-  // A delete that fails (here EACCES, which is not retried) must not crash the hard stop:
-  // uncaught, it exited 1 instead of 130. Root bypasses the mode bits, so skip there.
-  it.skipIf(process.getuid?.() === 0)(
-    "a failing scratch delete still ends the hard stop with exit 130",
-    async () => {
-      const { proc, exited, ready } = bootWithLongStep({ ignoreTerm: "both" });
+describe.skipIf(onWindows)(
+  "startDemo stop during a build step whose subprocess has its own group",
+  () => {
+    it("the SIGKILL after the grace period also kills the step's descendant groups", async () => {
+      const { proc, exited, ready } = bootWithLongStep({ ignoreTerm: "both", taskGroup: true });
       let pids = [];
-      let locked;
-      let demoDir;
       try {
         const started = await ready();
-        ({ pids, demoDir } = started);
-        locked = path.join(demoDir, "locked");
-        mkdirSync(locked);
-        writeFileSync(path.join(locked, "file"), "x");
-        chmodSync(locked, 0o555);
+        pids = started.pids;
+        const [stepPid, taskPid] = pids;
+        expect(groupAlive(taskPid)).toBe(true);
+        expect(taskPid).not.toBe(stepPid);
+        proc.kill("SIGTERM");
+        expect(await exited).toBe(0);
+        expect(pids.some(pidAlive)).toBe(false);
+        expect(existsSync(started.demoDir)).toBe(false);
+        await new Promise((r) => setTimeout(r, 300));
+        expect(existsSync(started.demoDir)).toBe(false);
+      } finally {
+        proc.kill("SIGKILL");
+        for (const pid of pids) if (pidAlive(pid)) process.kill(pid, "SIGKILL");
+      }
+    }, 60_000);
+
+    it("a second signal also hard-kills the step's descendant groups", async () => {
+      const { proc, exited, ready } = bootWithLongStep({ ignoreTerm: "both", taskGroup: true });
+      let pids = [];
+      try {
+        const started = await ready();
+        pids = started.pids;
         proc.kill("SIGTERM");
         await new Promise((r) => setTimeout(r, 300));
         proc.kill("SIGINT");
         expect(await exited).toBe(130);
         expect(pids.some(pidAlive)).toBe(false);
+        expect(existsSync(started.demoDir)).toBe(false);
+        await new Promise((r) => setTimeout(r, 300));
+        expect(existsSync(started.demoDir)).toBe(false);
       } finally {
         proc.kill("SIGKILL");
         for (const pid of pids) if (pidAlive(pid)) process.kill(pid, "SIGKILL");
-        if (locked && existsSync(locked)) chmodSync(locked, 0o755);
-        if (demoDir) rmSync(demoDir, { recursive: true, force: true });
       }
-    },
-    60_000,
-  );
+    }, 60_000);
+    // Fails soft: without `ps` the walk finds nothing, and the step's own group is
+    // still killed as before.
+    it("without a usable ps, still hard-kills the step's own group", async () => {
+      const noPs = mkdtempSync(path.join(scratchRoot, "no-ps-"));
+      const { proc, exited, ready } = bootWithLongStep({
+        ignoreTerm: "both",
+        driverEnv: { PATH: noPs },
+      });
+      let pids = [];
+      try {
+        const started = await ready();
+        pids = started.pids;
+        proc.kill("SIGTERM");
+        await new Promise((r) => setTimeout(r, 300));
+        proc.kill("SIGINT");
+        expect(await exited).toBe(130);
+        expect(pids.some(pidAlive)).toBe(false);
+        expect(existsSync(started.demoDir)).toBe(false);
+      } finally {
+        proc.kill("SIGKILL");
+        for (const pid of pids) if (pidAlive(pid)) process.kill(pid, "SIGKILL");
+        rmSync(noPs, { recursive: true, force: true });
+      }
+    }, 60_000);
 
-  // The other half of the fail-soft contract: without `ps` there is no tree to walk,
-  // so a task group of its own is left behind by design (the old behaviour), and
-  // only the step's own group is killed.
-  it("without a usable ps, leaves a separate task group alone", async () => {
-    const noPs = mkdtempSync(path.join(scratchRoot, "no-ps-"));
-    const { proc, exited, ready } = bootWithLongStep({
-      ignoreTerm: "both",
-      taskGroup: true,
-      driverEnv: { PATH: noPs },
-    });
-    let pids = [];
-    let demoDir;
-    try {
-      const started = await ready();
-      ({ pids, demoDir } = started);
-      const [stepPid, taskPid] = pids;
-      proc.kill("SIGTERM");
-      await new Promise((r) => setTimeout(r, 300));
-      proc.kill("SIGINT");
-      expect(await exited).toBe(130);
-      expect(pidAlive(stepPid)).toBe(false);
-      // The whole task group survives, not just its leader.
-      expect(groupAlive(taskPid)).toBe(true);
-    } finally {
-      proc.kill("SIGKILL");
-      for (const pid of pids) if (pidAlive(pid)) process.kill(pid, "SIGKILL");
-      for (let i = 0; i < 40 && pids.some(pidAlive); i++)
-        await new Promise((r) => setTimeout(r, 50));
-      if (demoDir) rmSync(demoDir, { recursive: true, force: true });
-      rmSync(noPs, { recursive: true, force: true });
-    }
-  }, 60_000);
-});
+    // A delete that fails (here EACCES, which is not retried) must not crash the hard stop:
+    // uncaught, it exited 1 instead of 130. Root bypasses the mode bits, so skip there.
+    it.skipIf(process.getuid?.() === 0)(
+      "a failing scratch delete still ends the hard stop with exit 130",
+      async () => {
+        const { proc, exited, ready } = bootWithLongStep({ ignoreTerm: "both" });
+        let pids = [];
+        let locked;
+        let demoDir;
+        try {
+          const started = await ready();
+          ({ pids, demoDir } = started);
+          locked = path.join(demoDir, "locked");
+          mkdirSync(locked);
+          writeFileSync(path.join(locked, "file"), "x");
+          chmodSync(locked, 0o555);
+          proc.kill("SIGTERM");
+          await new Promise((r) => setTimeout(r, 300));
+          proc.kill("SIGINT");
+          expect(await exited).toBe(130);
+          expect(pids.some(pidAlive)).toBe(false);
+        } finally {
+          proc.kill("SIGKILL");
+          for (const pid of pids) if (pidAlive(pid)) process.kill(pid, "SIGKILL");
+          if (locked && existsSync(locked)) chmodSync(locked, 0o755);
+          if (demoDir) rmSync(demoDir, { recursive: true, force: true });
+        }
+      },
+      60_000,
+    );
+
+    // The other half of the fail-soft contract: without `ps` there is no tree to walk,
+    // so a task group of its own is left behind by design (the old behaviour), and
+    // only the step's own group is killed.
+    it("without a usable ps, leaves a separate task group alone", async () => {
+      const noPs = mkdtempSync(path.join(scratchRoot, "no-ps-"));
+      const { proc, exited, ready } = bootWithLongStep({
+        ignoreTerm: "both",
+        taskGroup: true,
+        driverEnv: { PATH: noPs },
+      });
+      let pids = [];
+      let demoDir;
+      try {
+        const started = await ready();
+        ({ pids, demoDir } = started);
+        const [stepPid, taskPid] = pids;
+        proc.kill("SIGTERM");
+        await new Promise((r) => setTimeout(r, 300));
+        proc.kill("SIGINT");
+        expect(await exited).toBe(130);
+        expect(pidAlive(stepPid)).toBe(false);
+        // The whole task group survives, not just its leader.
+        expect(groupAlive(taskPid)).toBe(true);
+      } finally {
+        proc.kill("SIGKILL");
+        for (const pid of pids) if (pidAlive(pid)) process.kill(pid, "SIGKILL");
+        for (let i = 0; i < 40 && pids.some(pidAlive); i++)
+          await new Promise((r) => setTimeout(r, 50));
+        if (demoDir) rmSync(demoDir, { recursive: true, force: true });
+        rmSync(noPs, { recursive: true, force: true });
+      }
+    }, 60_000);
+  },
+);
 
 describe("signalGroup", () => {
   // Probing with signal 0 is harmless, and kill(-1, 0) would succeed for any user,
@@ -480,7 +490,7 @@ describe("signalGroup", () => {
     expect(signalGroup(pgid, 0)).toBe(false);
   });
 
-  it("signals a real group, and reports one that is gone", () => {
+  it.skipIf(onWindows)("signals a real group, and reports one that is gone", () => {
     const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], {
       detached: true,
       stdio: "ignore",
@@ -722,9 +732,14 @@ describe("startDemo clock and session hand-off", () => {
       const demo = await startDemo({ quiet: true, login, handoff: true, boot });
       // One open file for the mode and the content: no stat-then-read of the path.
       const fd = openSync(HANDOFF_FILE, "r");
-      const info = JSON.parse(readFileSync(fd, "utf8"));
-      expect(fstatSync(fd).mode & 0o777).toBe(0o600);
-      closeSync(fd);
+      let info;
+      try {
+        info = JSON.parse(readFileSync(fd, "utf8"));
+        // Windows has no POSIX file modes.
+        if (!onWindows) expect(fstatSync(fd).mode & 0o777).toBe(0o600);
+      } finally {
+        closeSync(fd);
+      }
       expect(info.webUrl).toBe(demo.webUrl);
       expect(info.cookie.name).toBe("authjs.session-token");
       // The cookie is for the user the seed creates, and carries the demo's PAT.
