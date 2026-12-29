@@ -320,7 +320,11 @@ verified against the statute text):
   stored close on or before 1 Jan / 31 Dec (at most 5 days back — an older close is a miss).
 - **Purchase year** (Abs. 2): the _Vorabpauschale itself_ (after the cap and distributions)
   is reduced by 1/12 for every full month before the purchase month. The cap uses the
-  year's first/last price for every unit, whenever it was bought.
+  year's first/last price for every unit, whenever it was bought. A depot transfer
+  (`transfer_in`, or a legacy `bonus` row with `kind: "transfer_in"`) is not a purchase, so those
+  units get 12/12. The row carries no original purchase date, so it is assumed to lie in an earlier
+  year: units bought in the same year they were transferred are overstated, until a broker-booked
+  row with a base replaces the estimate.
 - **Only units held at 31 Dec** count (lots are consumed FIFO by sales/`transfer_out`);
   units sold during the year get none. The statute text does not spell this out; it follows
   the Vorabpauschale arising at year end (a sale before then settles via the disposal gain).

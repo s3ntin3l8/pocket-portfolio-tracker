@@ -19,6 +19,7 @@ export interface VorabEstimateInput {
 interface Lot {
   qty: Decimal; // current share terms (corporate actions applied)
   acquiredAt: Date;
+  fromTransfer: boolean; // a depot transfer is not a purchase (no §18 Abs. 2 reduction)
 }
 
 const ACQUIRE = new Set(["buy", "savings_plan", "transfer_in", "bonus"]);
@@ -47,7 +48,8 @@ function brokerRowYear(at: Date): number {
  *  - the per-unit amount uses the price at the start and end of the year for EVERY unit
  *    (§18 Abs. 1: the cap uses the first/last Rücknahmepreis of the calendar year), then
  *    units bought during the year are reduced 1/12 per full month before the purchase
- *    month (§18 Abs. 2);
+ *    month (§18 Abs. 2). Units that arrived by depot transfer are not reduced: the original
+ *    purchase date is not stored and is assumed to lie in an earlier year;
  *  - a missing price, a price in another currency, or an unknown Basiszins yields NO row
  *    (and a warning) — never a zero or guessed base.
  *
@@ -98,7 +100,9 @@ export function estimateVorabRows(input: VorabEstimateInput): CoreTransaction[] 
         const factor = splitAdjustmentFactor(cas, id, dateKey(r.executedAt));
         if (ACQUIRE.has(r.type)) {
           const qty = D(r.quantity).mul(factor);
-          if (qty.gt(0)) lots.push({ qty, acquiredAt: r.executedAt });
+          const fromTransfer =
+            r.type === "transfer_in" || (r.type === "bonus" && r.kind === "transfer_in");
+          if (qty.gt(0)) lots.push({ qty, acquiredAt: r.executedAt, fromTransfer });
         } else if (DISPOSE.has(r.type)) {
           let remaining = D(r.quantity).mul(factor);
           while (remaining.gt(0) && lots.length > 0) {
@@ -156,7 +160,9 @@ export function estimateVorabRows(input: VorabEstimateInput): CoreTransaction[] 
       let total = ZERO;
       for (const lot of lots) {
         const months =
-          lot.acquiredAt.getUTCFullYear() < year ? 12 : 12 - lot.acquiredAt.getUTCMonth();
+          lot.fromTransfer || lot.acquiredAt.getUTCFullYear() < year
+            ? 12
+            : 12 - lot.acquiredAt.getUTCMonth();
         total = total.add(lot.qty.mul(perUnit).mul(months).div(12));
       }
       const base = total.toFixed(2);
