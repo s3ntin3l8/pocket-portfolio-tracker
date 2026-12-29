@@ -1,6 +1,13 @@
+import path from "node:path";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
+  resolve: {
+    // Resolve workspace packages to their TS source so tests need no prior build.
+    alias: {
+      "@portfolio/schema": path.resolve(import.meta.dirname, "../schema/src/index.ts"),
+    },
+  },
   test: {
     globals: true,
     environment: "node",

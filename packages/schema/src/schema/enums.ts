@@ -43,7 +43,9 @@ export type TransactionType = z.infer<typeof transactionTypeSchema>;
 export const costBasisModeSchema = z.enum(["purchase_price", "total_paid"]);
 export type CostBasisMode = z.infer<typeof costBasisModeSchema>;
 
-export const transactionSourceSchema = z.enum(["screenshot", "csv", "manual", "pytr", "pdf"]);
+/** Every transaction source; the DB's `transaction_source` enum is built from this list. */
+export const TRANSACTION_SOURCES = ["screenshot", "csv", "manual", "pytr", "pdf", "ibkr"] as const;
+export const transactionSourceSchema = z.enum(TRANSACTION_SOURCES);
 export type TransactionSource = z.infer<typeof transactionSourceSchema>;
 
 /**

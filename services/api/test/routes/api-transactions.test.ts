@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
-import { instruments } from "@portfolio/db";
+import { instruments, transactions } from "@portfolio/db";
+import { eq } from "drizzle-orm";
 import {
   app,
   token,
@@ -685,6 +686,81 @@ describe("auth + portfolios + transactions", () => {
       externalId: "csv-row-42",
       kind: "saveback",
     });
+  });
+
+  it("PATCH never rewrites source or externalId (IBKR edit, omitted or changed source)", async () => {
+    const t = await token("user-src");
+    const portfolioId = (
+      await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers: auth(t),
+        payload: { name: "Source Test", baseCurrency: "eur" },
+      })
+    ).json().id;
+    const seed = async (source: "ibkr" | "pytr" | "csv") => {
+      const [row] = await app.db
+        .insert(transactions)
+        .values({
+          portfolioId,
+          type: "deposit",
+          quantity: "0",
+          price: "100",
+          currency: "EUR",
+          executedAt: new Date("2026-03-10T00:00:00.000Z"),
+          source,
+          externalId: `${source}-event-1`,
+        })
+        .returning();
+      return row!;
+    };
+    const stored = async (id: string) =>
+      (await app.db.select().from(transactions).where(eq(transactions.id, id)))[0]!;
+    // The web edit form's payload for a cash row.
+    const body = {
+      type: "deposit",
+      instrumentId: null,
+      quantity: "0",
+      price: "100",
+      fees: "2",
+      tax: null,
+      fxRate: null,
+      perShare: null,
+      shares: null,
+      nativeCurrency: null,
+      grossNative: null,
+      kind: null,
+      description: null,
+      tags: null,
+      currency: "EUR",
+      executedAt: "2026-03-10T00:00:00.000Z",
+      idReinvested: false,
+    };
+    const patch = (id: string, payload: object) =>
+      app.inject({
+        method: "PATCH",
+        url: `/portfolios/${portfolioId}/transactions/${id}`,
+        headers: auth(t),
+        payload,
+      });
+
+    const ibkr = await seed("ibkr");
+    const edit = await patch(ibkr.id, { ...body, source: "ibkr", externalId: ibkr.externalId });
+    expect(edit.statusCode).toBe(200);
+    expect(await stored(ibkr.id)).toMatchObject({
+      fees: expect.stringMatching(/^2(\.0+)?$/),
+      source: "ibkr",
+      externalId: "ibkr-event-1",
+    });
+
+    const pytr = await seed("pytr");
+    expect((await patch(pytr.id, body)).statusCode).toBe(200);
+    expect(await stored(pytr.id)).toMatchObject({ source: "pytr", externalId: "pytr-event-1" });
+
+    const csv = await seed("csv");
+    const changed = await patch(csv.id, { ...body, source: "manual", externalId: "other" });
+    expect(changed.statusCode).toBe(200);
+    expect(await stored(csv.id)).toMatchObject({ source: "csv", externalId: "csv-event-1" });
   });
 
   it("batch-deletes transactions, ignoring foreign ids (owner only)", async () => {

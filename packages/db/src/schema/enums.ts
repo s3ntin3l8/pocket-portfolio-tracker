@@ -1,4 +1,5 @@
 import { pgEnum } from "drizzle-orm/pg-core";
+import { TRANSACTION_SOURCES } from "@portfolio/schema";
 
 export const assetClassEnum = pgEnum("asset_class", [
   "equity",
@@ -41,14 +42,7 @@ export const txStatusEnum = pgEnum("transaction_status", [
   "draft",
 ]);
 
-export const txSourceEnum = pgEnum("transaction_source", [
-  "screenshot",
-  "csv",
-  "manual",
-  "pytr",
-  "pdf",
-  "ibkr",
-]);
+export const txSourceEnum = pgEnum("transaction_source", TRANSACTION_SOURCES);
 
 export const txSourceTypeEnum = pgEnum("tx_source_type", [
   "csv",
