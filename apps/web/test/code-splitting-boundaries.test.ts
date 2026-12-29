@@ -40,8 +40,6 @@ describe("code-splitting boundaries (audit D11)", () => {
     for (const heavy of [
       "@/components/import-flow-client",
       "@/components/new-entry-tabs",
-      "@/components/portfolio-form-dialog/body",
-      "@/components/holder-form-dialog/body",
       "@/components/add-transaction-form",
     ]) {
       expect(imports, heavy).not.toContain(heavy);
@@ -69,7 +67,6 @@ describe("code-splitting boundaries (audit D11)", () => {
 
   it("only chart modules and the lazy wrapper import recharts / the heavy chart modules", () => {
     const heavyCharts = [
-      "allocation-donut",
       "price-chart",
       "hero-overlay-chart",
       "income-bar-chart",
@@ -96,19 +93,15 @@ describe("code-splitting boundaries (audit D11)", () => {
   });
 
   it("chart modules outside lazy.tsx reach heavy sibling charts only through lazy.tsx", () => {
-    // e.g. net-worth-history-chart / contributions-chart -> price-chart, income-sections -> allocation-donut.
+    // e.g. a composite chart module must not pull price-chart in statically.
     const dir = path.join(src, "components/charts");
     for (const f of readdirSync(dir).filter((n) => /\.tsx?$/.test(n) && n !== "lazy.tsx")) {
       const imports = staticImports(path.join(dir, f)).filter((i) => !i.endsWith("-legend"));
       expect(
         imports.filter((i) =>
-          [
-            "price-chart",
-            "hero-overlay-chart",
-            "allocation-donut",
-            "income-bar-chart",
-            "forecast-chart",
-          ].some((c) => i.endsWith(`/${c}`)),
+          ["price-chart", "hero-overlay-chart", "income-bar-chart", "forecast-chart"].some((c) =>
+            i.endsWith(`/${c}`),
+          ),
         ),
         f,
       ).toEqual([]);

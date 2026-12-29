@@ -1,7 +1,6 @@
 "use client";
 
 import { BackLink } from "@/components/back-button";
-import { useIsShellIndex } from "@/components/section-heading-context";
 import { cn } from "@/lib/utils";
 
 /**
@@ -17,7 +16,6 @@ import { cn } from "@/lib/utils";
  *   end: `md` (768px, the default) or `tab` (760px, where the Reports pill row appears).
  * - `eyebrow`: a small label above the title ("Reports"), on the same switch as a phone-only
  *   back link (shown wherever the back link is).
- * - Inside the settings shell index the shell owns the <h1>, so this renders an <h2> there.
  */
 export function PageHeader({
   title,
@@ -42,15 +40,11 @@ export function PageHeader({
   eyebrow?: string;
   className?: string;
 }) {
-  const isShellIndex = useIsShellIndex();
-  const Heading = isShellIndex ? "h2" : "h1";
   const hasExtras = Boolean(subtitle || action);
   // Where the phone-only back link (and the eyebrow with it) stops being drawn.
   const phoneOnly = desktopBack ? undefined : backFrom === "tab" ? "tab:hidden" : "md:hidden";
   const heading = (
-    <Heading className={titleHidden ? "sr-only" : "truncate text-heading font-medium"}>
-      {title}
-    </Heading>
+    <h1 className={titleHidden ? "sr-only" : "truncate text-heading font-medium"}>{title}</h1>
   );
   // No wrapper: its margin, and its slot in a `gap` / `space-y` parent, would still take room.
   if (titleHidden && !hasExtras && !backHref && !eyebrow) return heading;
@@ -85,15 +79,4 @@ export function PageHeader({
       </div>
     </>
   );
-}
-
-/** The page's single, visible <h1>, for headers that sit inside a custom layout (the instrument hero). */
-export function PageTitle({
-  children,
-  className,
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return <h1 className={cn("text-heading font-medium", className)}>{children}</h1>;
 }

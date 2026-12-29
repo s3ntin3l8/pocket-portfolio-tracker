@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mixAlpha, tint, tintStyle } from "@/lib/tint";
+import { mixAlpha, tint } from "@/lib/tint";
 
 describe("tint", () => {
   it("returns a translucent bg and a solid fg that follow the theme tokens", () => {
@@ -37,13 +37,6 @@ describe("tint", () => {
     expect(mixAlpha("var(--primary-foreground)", 55)).toBe(
       "color-mix(in srgb, var(--primary-foreground) 55%, transparent)",
     );
-  });
-
-  it("tintStyle maps to inline-style keys", () => {
-    expect(tintStyle("teal", 16)).toEqual({
-      background: "color-mix(in srgb, var(--muted-foreground) 16%, transparent)",
-      color: "var(--muted-foreground)",
-    });
   });
 
   // The fg is drawn as text (monograms, chips), so it must be a token the contrast test measures

@@ -283,7 +283,6 @@ describe("TransactionDetailSheet", () => {
 
   it("shows a Delete control", () => {
     renderSheet();
-    // The DeleteTransactionButton renders a button with the delete label
     expect(screen.getByRole("button", { name: messages.Manage.delete.label })).toBeInTheDocument();
   });
 

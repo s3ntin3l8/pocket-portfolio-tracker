@@ -19,14 +19,6 @@ import { ChartSkeleton } from "@/components/charts/chart-skeleton";
  */
 const loading = () => <ChartSkeleton />;
 
-export const LazyAllocationDonut = dynamic(
-  () => import("@/components/charts/allocation-donut").then((m) => m.AllocationDonut),
-  { ssr: false, loading },
-);
-export const AllocationDonutSsr = dynamic(
-  () => import("@/components/charts/allocation-donut").then((m) => m.AllocationDonut),
-  { loading },
-);
 export const LazyIncomeBarChart = dynamic(
   () => import("@/components/charts/income-bar-chart").then((m) => m.IncomeBarChart),
   { ssr: false, loading },

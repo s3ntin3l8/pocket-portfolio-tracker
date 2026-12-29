@@ -1,13 +1,7 @@
 import { deltaToneOf } from "@/lib/tone";
-import { isIncomeType, INCOME_TYPES as INCOME_TYPE_VALUES } from "@portfolio/core";
+import { isIncomeType } from "@portfolio/core";
 import { txAmountDisplay, txNetAmountDisplay, type TxRow } from "@/components/transactions-table";
 import { formatMoney, formatPercent } from "@/lib/utils";
-
-/** Cash-in transaction types that count as "income" for the Activity banners — dividends,
- *  bond coupons, cash interest, and broker cash bonuses (same set the Income screen treats
- *  as recurring income, minus corporate-action share bonuses which carry no cash). Exported
- *  so `TransactionsTable` can classify its `typeFilter` selection the same way. */
-export const ACTIVITY_INCOME_TYPES = new Set(INCOME_TYPE_VALUES);
 
 /** One row of an Activity summary breakdown (cash-flow mix, income by source, most bought or
  *  sold): label, exact value, bar width and the raw amount. */

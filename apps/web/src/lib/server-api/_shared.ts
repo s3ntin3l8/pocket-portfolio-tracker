@@ -478,9 +478,6 @@ export interface HoldingsView {
   byPortfolio?: NetWorth["byPortfolio"];
 }
 
-export type PortfolioResult<T> =
-  { status: "ok"; portfolio: Portfolio; data: T } | { status: "empty" } | DataFailure;
-
 const ID_ALL_PORTFOLIOS_ID = "__id_all_portfolios__";
 
 export interface TaxDisposalLot {

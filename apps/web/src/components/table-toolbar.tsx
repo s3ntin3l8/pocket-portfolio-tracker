@@ -44,12 +44,6 @@ export const TOOLBAR_FILTERS =
   "[&::-webkit-scrollbar]:hidden";
 
 /**
- * Filters-wrapper class for toolbars whose mobile chips live in a filter `Sheet` instead
- * (Activity) — hidden below `md`, where the Sheet trigger takes over.
- */
-export const TOOLBAR_FILTERS_DESKTOP_ONLY = "hidden min-w-0 flex-wrap items-center gap-2 md:flex";
-
-/**
  * The search input shared by every toolbar: icon + input + conditional clear button.
  * Deliberately dumb/controlled — callers own their own state (and, for Activity, the
  * debounce + URL-param navigation on top of it).

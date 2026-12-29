@@ -4,7 +4,6 @@ import { resolve } from "node:path";
 import { render } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
-import { ResponsiveMoney } from "../src/components/ui/responsive-money";
 import {
   Table,
   TableHeader,
@@ -37,27 +36,6 @@ function wrap(ui: React.ReactNode) {
 }
 
 describe("money never truncates (audit G5)", () => {
-  it("ResponsiveMoney shows the compact form below sm and the full form from sm up", () => {
-    const { container } = render(<ResponsiveMoney full="€1,234,567.89" compact="€1.2M" />);
-    const compact = container.querySelector('[data-money="compact"]')!;
-    const full = container.querySelector('[data-money="full"]')!;
-    expect(compact).toHaveTextContent("€1.2M");
-    expect(compact.className).toContain("sm:hidden");
-    expect(full).toHaveTextContent("€1,234,567.89");
-    expect(full.className).toContain("hidden");
-    expect(full.className).toContain("sm:inline");
-    // Screen readers get the full-precision figure exactly once.
-    expect(container.querySelector(".sr-only")).toHaveTextContent("€1,234,567.89");
-    expect(container.firstElementChild!.className).toContain("whitespace-nowrap");
-    expect(container.innerHTML).not.toContain("truncate");
-  });
-
-  it("ResponsiveMoney renders a single nowrap span when there is no distinct compact form", () => {
-    const { container } = render(<ResponsiveMoney full="€12.00" />);
-    expect(container.querySelectorAll("span")).toHaveLength(1);
-    expect(container.firstElementChild!.className).toContain("whitespace-nowrap");
-  });
-
   it("table money cells are nowrap", () => {
     expect(TABLE_VALUE).toContain("whitespace-nowrap");
     expect(TABLE_VALUE_STRONG).toContain("whitespace-nowrap");
