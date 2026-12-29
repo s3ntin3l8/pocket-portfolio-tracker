@@ -1,8 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { eq, sql, ne, and } from "drizzle-orm";
 import { z } from "zod";
-import { users, documents, apiTokens, adminAuditLog, screenshotImports } from "@portfolio/db";
-import { deleteStorageObjectsByKey } from "../../storage/receipts.js";
+import { users, apiTokens, adminAuditLog, screenshotImports } from "@portfolio/db";
+import { deleteUserAccount } from "../../services/delete-user.js";
 import { generateTempPassword, hashPassword } from "../../plugins/auth.js";
 import { normalizeEmail } from "../auth.js";
 import { groupUnmappedEvents } from "../../services/pytr/unmapped.js";
@@ -351,22 +351,13 @@ export function registerUsersRoutes(app: FastifyInstance) {
         return reply.code(400).send({ error: "cannot_delete_self" });
       }
 
-      const docs = await app.db
-        .select({ id: documents.id, storageKey: documents.storageKey })
-        .from(documents)
-        .where(eq(documents.userId, id));
-
-      if (docs.length > 0) {
-        await deleteStorageObjectsByKey(app, docs, `admin-delete-user-${id}`);
-      }
-
-      await app.db.delete(users).where(eq(users.id, id));
+      const { docCount } = await deleteUserAccount(app, app.db, id, `admin-delete-user-${id}`);
 
       await app.db.insert(adminAuditLog).values({
         actorSub: request.user!.authSub,
         action: "delete_user",
         target: id,
-        meta: { docCount: docs.length },
+        meta: { docCount },
       });
 
       return { deleted: true };
