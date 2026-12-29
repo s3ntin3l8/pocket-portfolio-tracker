@@ -98,6 +98,59 @@ describe("POST /instruments — bond terms", () => {
   });
 });
 
+describe("bond term ranges", () => {
+  const bond = (symbol: string, terms: Record<string, unknown>) => ({
+    symbol,
+    market: "IDX",
+    assetClass: "bond",
+    unit: "units",
+    currency: "IDR",
+    name: symbol,
+    ...terms,
+  });
+  const post = async (symbol: string, terms: Record<string, unknown>) =>
+    app.inject({
+      method: "POST",
+      url: "/instruments",
+      headers: auth(await token("range-user")),
+      payload: bond(symbol, terms),
+    });
+
+  it("rejects a coupon rate given as a percent and accepts the fraction", async () => {
+    expect((await post("RANGE-PCT", { couponRate: "6.35" })).statusCode).toBe(400);
+    expect((await post("RANGE-FRAC", { couponRate: "0.0635" })).statusCode).toBe(201);
+  });
+
+  it("rejects a negative face value", async () => {
+    expect((await post("RANGE-FACE", { faceValue: "-1000000" })).statusCode).toBe(400);
+  });
+
+  it("rejects a non-numeric rate in a schedule with 400", async () => {
+    const res = await post("RANGE-SCHED", {
+      couponRateSchedule: { floorRate: "abc", periods: [{ from: "2026-01-10", rate: "abc" }] },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it("validates PATCH the same way and still lets an admin clear a term", async () => {
+    const created = (await post("RANGE-PATCH", { couponRate: "0.0635" })).json();
+    const patch = async (payload: Record<string, unknown>) =>
+      app.inject({
+        method: "PATCH",
+        url: `/instruments/${created.id}`,
+        headers: auth(await token("range-admin", [ADMIN_GROUP])),
+        payload,
+      });
+
+    for (const bad of [{ couponRate: "abc" }, { couponRate: "6.35" }, { faceValue: "0" }]) {
+      expect((await patch(bad)).statusCode).toBe(400);
+    }
+    const cleared = await patch({ couponRate: null, faceValue: null });
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.json().couponRate).toBeNull();
+  });
+});
+
 describe("PATCH /instruments/:id — bond terms, admin-gated", () => {
   async function createBond(sub: string, symbol: string) {
     const t = await token(sub);
