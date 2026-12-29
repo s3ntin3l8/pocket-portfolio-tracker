@@ -24,9 +24,13 @@ export function useRepaintOnResume(ref: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
+    // Set while the filter is dropped: a bfcache restore fires both events before the next frame,
+    // and a second capture would save "none" as the value to restore.
+    let pending: { frame: number; restore: () => void } | null = null;
+
     const repaint = () => {
       const el = ref.current;
-      if (!el) return;
+      if (!el || pending) return;
 
       const prevFilter = el.style.backdropFilter;
       const prevTransform = el.style.transform;
@@ -34,10 +38,12 @@ export function useRepaintOnResume(ref: React.RefObject<HTMLElement | null>) {
       el.style.backdropFilter = "none";
       el.style.transform = "translateZ(0)";
 
-      requestAnimationFrame(() => {
+      const restore = () => {
+        pending = null;
         el.style.backdropFilter = prevFilter;
         el.style.transform = prevTransform;
-      });
+      };
+      pending = { frame: requestAnimationFrame(restore), restore };
     };
 
     const onVisibilityChange = () => {
@@ -50,6 +56,10 @@ export function useRepaintOnResume(ref: React.RefObject<HTMLElement | null>) {
     return () => {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("pageshow", repaint);
+      if (pending) {
+        cancelAnimationFrame(pending.frame);
+        pending.restore();
+      }
     };
   }, [ref]);
 }
