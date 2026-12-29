@@ -39,6 +39,11 @@ export function hashPassword(password: string): string {
   return `${HASH_ALGO}:${salt}:${derived}`;
 }
 
+/** pw_ + 24 url-safe chars (~144 bits) — shown once, same shape as a PAT secret. */
+export function generateTempPassword(): string {
+  return `pw_${randomBytes(18).toString("base64url")}`;
+}
+
 /** Verify a password against a stored hash produced by `hashPassword`. */
 export function verifyPassword(password: string, stored: string): boolean {
   const parts = stored.split(":");

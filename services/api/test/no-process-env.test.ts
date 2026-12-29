@@ -13,6 +13,7 @@ const ALLOWED: Record<string, string> = {
   "plugins/logging.ts": "documents the bootstrap LOG_LEVEL it reconciles",
   "db/client.ts": "database URL for callers without an app",
   "db/migrate.ts": "standalone migration script",
+  "db/reset-password.ts": "standalone password reset CLI",
   "db/seed-demo.ts": "seed script options",
   "db/seed-demo/context.ts": "seed script option (SEED_DEMO_EMAIL)",
   "lib/subprocess-env.ts": "builds the allow-listed environment of child processes",
