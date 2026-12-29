@@ -24,7 +24,6 @@ export {
   type Selection,
   type NetWorthResult,
   type PortfolioWithValue,
-  type PortfolioResult,
   type HoldingsView,
   type TransactionWithPortfolio,
   type InstrumentDetail,
@@ -51,7 +50,6 @@ import { classifyFailure, type DataFailure } from "@/lib/data-status";
 import type {
   PerformancePoint,
   ContributionStats,
-  SparplanStats,
   TradeLog,
   TradeMethod,
   IncomeStats,
@@ -114,29 +112,6 @@ export async function loadContributions(): Promise<ContributionsView> {
       // History unavailable — chart degrades gracefully.
     }
     return { status: "ok", data, valueHistory };
-  } catch (err) {
-    return classifyFailure(err);
-  }
-}
-
-export type SparplanView =
-  | { status: "ok"; data: SparplanStats; portfolioId: string | null }
-  | { status: "empty" }
-  | DataFailure;
-
-export async function loadSparplan(): Promise<SparplanView> {
-  const api = await getServerApi();
-  if (!api) return { status: "unauthorized" };
-  try {
-    const portfolios = await listPortfoliosCached();
-    if (portfolios.length === 0) return { status: "empty" };
-    const wanted = await getSelectedPortfolioId();
-    const selected = portfolios.find((p) => p.id === wanted);
-    const holderId = selected ? undefined : await resolveHolderScope(portfolios);
-    const data = selected
-      ? await api.getPortfolioSparplan(selected.id)
-      : await api.getSparplan(holderId);
-    return { status: "ok", data, portfolioId: selected?.id ?? null };
   } catch (err) {
     return classifyFailure(err);
   }

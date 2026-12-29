@@ -103,19 +103,6 @@ export function tintFor(_name: string): string {
 }
 
 /**
- * Rounded-square tone (wash + initials) for a monogram whose asset class isn't known (the
- * savings-plan rows). Neutral since the redesign: colour does two jobs only (DESIGN.md "The Two
- * Jobs Rule"), and the old hash-derived hues included cyan and magenta and missed 4.5:1 on their
- * own wash. The name is kept in the signature so callers don't change.
- */
-export function softTintFor(_name: string): { bg: string; fg: string } {
-  return {
-    bg: "color-mix(in srgb, var(--muted-foreground) 16%, transparent)",
-    fg: "var(--muted-foreground)",
-  };
-}
-
-/**
  * Soft tinted background + matching foreground color for a monogram badge, keyed by
  * asset class — matches the reference (`Pocket Prototype.dc.html`'s per-holding
  * `chipBg`/`chipFg`): a pastel fill with colored (not white) initials, one hue per

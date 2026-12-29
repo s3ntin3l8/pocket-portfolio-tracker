@@ -3,19 +3,16 @@ import { render } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messagesEn from "../messages/en.json";
 import messagesId from "../messages/id.json";
-import { AllocationDonut } from "../src/components/charts/allocation-donut";
 import { ContributionsChart } from "../src/components/charts/contributions-chart";
 import { PriceChart } from "../src/components/charts/price-chart";
-import { formatMoneyCompact } from "../src/lib/utils";
 
 /**
- * Audit E4/E5/E6a/E7 — the charts' numbers must be the real ones.
+ * Audit E4/E5/E6a — the charts' numbers must be the real ones.
  *
  * - E4: the contributions chart gets a value axis (money ticks + the currency) and its
  *   value line is toned by the sign of the gain instead of a hard-coded green.
  * - E5: a missing value breaks the line — it is never substituted with 0.
  * - E6a: percent labels go through the canonical `formatPercentPoints` (locale-correct).
- * - E7: the donut uses the app's one compact-money formatter.
  */
 
 // jsdom gives a ResponsiveContainer no size, so recharts would render nothing at all —
@@ -171,24 +168,5 @@ describe("percent labels use the canonical formatter (audit E6a)", () => {
     const ticks = axisTicks("id");
     expect(ticks.some((t) => t.includes("15,00%"))).toBe(true);
     expect(ticks.some((t) => t.includes("15.00%"))).toBe(false);
-  });
-});
-
-describe("the allocation donut uses the app's compact-money formatter (audit E7)", () => {
-  it("prints the canonical compact amount in the legend", () => {
-    const { container } = render(
-      wrap(
-        <AllocationDonut
-          currency="EUR"
-          data={[
-            { key: "equity", label: "Equity", value: 1_200_000 },
-            { key: "cash", label: "Cash", value: 300_000 },
-          ]}
-        />,
-      ),
-    );
-    const text = container.textContent ?? "";
-    expect(text).toContain(formatMoneyCompact(1_200_000, "EUR", "en"));
-    expect(text).toContain(formatMoneyCompact(300_000, "EUR", "en"));
   });
 });
