@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "../lib/trim-trailing-slashes.js";
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import fp from "fastify-plugin";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -232,7 +233,7 @@ export const authPlugin = fp<AuthPluginOptions>(async (app: FastifyInstance, opt
   // A 401 on the OAuth-protected MCP resource tells the client where to find the metadata
   // that starts the flow (RFC 9728 / MCP authorization).
   if (app.config.PUBLIC_API_URL && mcpAudience) {
-    const metadataUrl = `${app.config.PUBLIC_API_URL.trim().replace(/\/+$/, "")}/.well-known/oauth-protected-resource/mcp`;
+    const metadataUrl = `${trimTrailingSlashes(app.config.PUBLIC_API_URL.trim())}/.well-known/oauth-protected-resource/mcp`;
     app.addHook("onSend", async (request, reply, payload) => {
       if (reply.statusCode === 401 && request.routeOptions?.config?.oauthResource) {
         reply.header(

@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "../../lib/trim-trailing-slashes.js";
 import type { ResolvedSecret } from "../market-data/types.js";
 import { compatKey, env, findProvider, openAiV1, type AiTask } from "./registry.js";
 
@@ -123,7 +124,7 @@ async function listGemini(doFetch: Fetch, apiKey: string): Promise<AiModel[]> {
 }
 
 async function listOllama(doFetch: Fetch, baseUrl: string): Promise<AiModel[]> {
-  const base = baseUrl.replace(/\/+$/, "");
+  const base = trimTrailingSlashes(baseUrl);
   const json = await getJson(doFetch, `${base}/api/tags`);
   const names = rows(json.models).flatMap((m) => {
     const n = str(m.name) ?? str(m.model);

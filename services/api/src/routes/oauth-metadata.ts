@@ -1,3 +1,4 @@
+import { trimTrailingSlashes } from "../lib/trim-trailing-slashes.js";
 import type { FastifyInstance } from "fastify";
 
 /**
@@ -8,7 +9,7 @@ import type { FastifyInstance } from "fastify";
  * this API only verifies the tokens it issues (see `plugins/auth.ts`).
  */
 export async function oauthMetadataRoute(app: FastifyInstance) {
-  const base = app.config.PUBLIC_API_URL.trim().replace(/\/+$/, "");
+  const base = trimTrailingSlashes(app.config.PUBLIC_API_URL.trim());
   const issuer = app.config.AUTHENTIK_MCP_ISSUER || app.config.AUTHENTIK_ISSUER;
   if (!base || !app.config.AUTHENTIK_MCP_AUDIENCE || !issuer) return;
 
