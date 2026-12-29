@@ -626,6 +626,49 @@ describe("recordIntradaySnapshots", () => {
       .where(eq(portfolioIntradaySnapshots.portfolioId, portfolioId));
     expect(rows.every((r) => r.capturedAt.getTime() > new Date("2026-01-10").getTime())).toBe(true);
   });
+
+  it("skips a XETRA-only portfolio on Saturday and captures it on Tuesday", async () => {
+    const db = getDb();
+    const [u] = await db
+      .insert(users)
+      .values({ authSub: "intraday-xetra", email: "intraday-xetra@example.com" })
+      .returning();
+    const [p] = await db
+      .insert(portfolios)
+      .values({ userId: u.id, name: "Xetra", baseCurrency: "EUR" })
+      .returning();
+    const [inst] = await db
+      .insert(instruments)
+      .values({
+        symbol: "INTRAXE",
+        market: "XETRA",
+        assetClass: "equity",
+        currency: "EUR",
+        name: "Intraday Xetra Co",
+      })
+      .returning();
+    await db.insert(transactions).values({
+      portfolioId: p.id,
+      instrumentId: inst.id,
+      type: "buy",
+      quantity: "10",
+      price: "100",
+      currency: "EUR",
+      executedAt: new Date("2026-01-02"),
+    });
+    const svc = new MarketDataService([new FixtureProvider({ INTRAXE: "110" })]);
+    const rows = () =>
+      db
+        .select()
+        .from(portfolioIntradaySnapshots)
+        .where(eq(portfolioIntradaySnapshots.portfolioId, p.id));
+
+    await recordIntradaySnapshots(db, svc, 10_000, new Date("2026-02-14T10:00:00.000Z")); // Sat
+    expect(await rows()).toHaveLength(0);
+
+    await recordIntradaySnapshots(db, svc, 10_000, new Date("2026-02-10T10:00:00.000Z")); // Tue
+    expect(await rows()).toHaveLength(1);
+  });
 });
 
 describe("rangeStart", () => {
