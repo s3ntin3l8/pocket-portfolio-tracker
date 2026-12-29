@@ -453,3 +453,84 @@ describe("mapFlexToDrafts — decimal sums (audit B12)", () => {
     expect(div.price).toBe("1.83"); // 2.13 − 0.3
   });
 });
+
+describe("mapFlexToDrafts — corporate actions and cancelled trades", () => {
+  function mapCa(overrides: Partial<FlexStatement["corporateActions"][number]>) {
+    const s = stmt();
+    s.corporateActions = [
+      {
+        assetCategory: "STK",
+        symbol: "SPLT",
+        currency: "USD",
+        type: "FS",
+        dateTime: "2024-03-01",
+        actionDescription: "SPLT SPLIT",
+        quantity: "100",
+        transactionID: "CA-1",
+        ...overrides,
+      },
+    ];
+    const { drafts, errors } = mapFlexToDrafts(s);
+    return { added: drafts.filter((d) => d.externalId === "ibkr:ca:CA-1"), errors };
+  }
+
+  it("maps a forward split as a low-confidence bonus draft", () => {
+    const { added, errors } = mapCa({});
+    expect(errors).toHaveLength(0);
+    expect(added).toHaveLength(1);
+    expect(added[0]).toMatchObject({ action: "bonus", quantity: "100", confidence: 0.5 });
+  });
+
+  it("reports a reverse split instead of drafting it", () => {
+    const { added, errors } = mapCa({ type: "RS", quantity: "-90" });
+    expect(added).toHaveLength(0);
+    expect(errors).toHaveLength(1);
+    for (const part of ["SPLT", "2024-03-01", "-90", "SPLT SPLIT", "by hand"]) {
+      expect(errors[0]!.message).toContain(part);
+    }
+  });
+
+  it.each([undefined, "", "0", "-0", "abc", "NaN"])(
+    "reports a split with quantity %j",
+    (quantity) => {
+      const { added, errors } = mapCa({ quantity });
+      expect(added).toHaveLength(0);
+      expect(errors).toHaveLength(1);
+      expect(errors[0]!.message).toContain("SPLT");
+    },
+  );
+
+  it("reports a corporate action of another type", () => {
+    const { added, errors } = mapCa({ type: "TC" });
+    expect(added).toHaveLength(0);
+    expect(errors).toHaveLength(1);
+    for (const part of ["TC", "SPLT", "2024-03-01", "SPLT SPLIT"]) {
+      expect(errors[0]!.message).toContain(part);
+    }
+  });
+
+  it.each([
+    ["BUY", "10"],
+    ["SELL", "-10"],
+  ])("drafts a %s once and reports its cancellation row", (side, quantity) => {
+    const s = stmt();
+    const trade = {
+      assetCategory: "STK",
+      symbol: "CXL",
+      tradeID: "C-1",
+      tradeDate: "2024-02-15",
+      currency: "USD",
+      quantity,
+      tradePrice: "100",
+      ibCommission: "0",
+      buySell: side,
+    };
+    s.trades = [trade, { ...trade, tradeID: "C-2", buySell: `${side} (Ca.)` }];
+    const { drafts, errors } = mapFlexToDrafts(s);
+    expect(drafts.filter((d) => d.ticker === "CXL")).toHaveLength(1);
+    expect(errors).toHaveLength(1);
+    for (const part of ["CXL", "2024-02-15", quantity, "C-2", "removed by hand"]) {
+      expect(errors[0]!.message).toContain(part);
+    }
+  });
+});

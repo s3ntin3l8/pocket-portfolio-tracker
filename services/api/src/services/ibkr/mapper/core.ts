@@ -55,11 +55,20 @@ export function mapFlexToDrafts(
       continue;
     }
 
-    // Cancelled/partial-cancel rows: BUY (Ca.) / SELL (Ca.) are reversals —
-    // treat them like their non-Ca. counterparts so the sign logic still works.
     const buySellRaw = (trade.buySell ?? "").toUpperCase();
     if (!buySellRaw.startsWith("BUY") && !buySellRaw.startsWith("SELL")) {
       errors.push({ message: `Unrecognised buySell value: ${trade.buySell}`, raw: trade });
+      continue;
+    }
+    // BUY (Ca.) / SELL (Ca.) reverse an earlier trade; a draft would book it a second time.
+    if (buySellRaw.includes("(CA.)")) {
+      errors.push({
+        message:
+          `Cancelled trade not imported: ${trade.symbol} on ${trade.tradeDate}, quantity ` +
+          `${trade.quantity}, trade id ${trade.tradeID || "unknown"}. This row cancels an ` +
+          "earlier trade, which must be removed by hand",
+        raw: trade,
+      });
       continue;
     }
     const action: ParsedAction = buySellRaw.startsWith("BUY") ? "buy" : "sell";
@@ -358,19 +367,48 @@ export function mapFlexToDrafts(
   // ── 4. Corporate actions (splits only) ──────────────────────────────────
   for (const ca of statement.corporateActions) {
     const caType = (ca.type ?? "").toUpperCase();
+    const rawDate = ca.dateTime || ca.reportDate || "";
+    const date = parseIbkrDate(rawDate);
+    const symbol = ca.symbol || ca.isin || "unknown symbol";
+    const day = date || rawDate || "unknown date";
+    const description = ca.actionDescription || ca.description || "no description";
     if (!CA_SPLIT_TYPES.has(caType)) {
-      // Mergers, spinoffs, rights, etc. are too varied — skip for now.
+      // Mergers, spinoffs, rights, etc. are too varied to map.
+      errors.push({
+        message:
+          `Corporate action not imported: type ${ca.type || "unknown"}, ${symbol} on ${day} ` +
+          `(${description}). Record it by hand`,
+        raw: ca,
+      });
       continue;
     }
 
-    const date = parseIbkrDate(ca.dateTime ?? ca.reportDate ?? "");
+    // The quantity is a signed share delta; a draft can only add shares.
+    const delta = toDecimalSafe(strNum(ca.quantity));
+    if (!delta.isFinite() || delta.isZero()) {
+      errors.push({
+        message:
+          `Split not imported: no usable quantity (${ca.quantity || "missing"}) for ${symbol} ` +
+          `on ${day} (${description})`,
+        raw: ca,
+      });
+      continue;
+    }
+    if (delta.isNegative()) {
+      errors.push({
+        message:
+          `Reverse split not imported: ${symbol} on ${day}, quantity ${ca.quantity} ` +
+          `(${description}). Record the reverse split as a corporate action by hand`,
+        raw: ca,
+      });
+      continue;
+    }
+
     if (!date) continue;
     if (!ca.symbol && !ca.isin) continue;
 
-    // Splits are captured as corporate actions in the app, not as buy/sell
-    // transactions — but ParsedTransaction doesn't have a "split" action.
-    // Emit as low-confidence drafts tagged with a description so the user
-    // can review them; the confirm flow will create the right corp-action row.
+    // ParsedTransaction has no "split" action, so a forward split is staged as a
+    // zero-cost share addition for the user to review.
     const externalId = ca.transactionID
       ? `ibkr:ca:${ca.transactionID}`
       : `ibkr:ca:${shortHash([ca.symbol ?? "", caType, date].join("|"))}`;
