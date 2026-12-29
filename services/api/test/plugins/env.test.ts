@@ -8,6 +8,9 @@ import { loadDotenvEarly } from "../../src/plugins/env.js";
 
 // test/setup.ts points DATABASE_URL at this file's copy of the pre-migrated template.
 const FILE_DB_URL = process.env.DATABASE_URL;
+// And storage at a temporary folder.
+const FILE_STORAGE_PROVIDER = process.env.STORAGE_PROVIDER;
+const FILE_STORAGE_PATH = process.env.STORAGE_FOLDER_PATH;
 
 describe("env plugin", () => {
   // These tests clear DATABASE_URL to check the config default, which would have
@@ -29,12 +32,17 @@ describe("env plugin", () => {
     delete process.env.RATE_LIMIT_MAX;
     delete process.env.RATE_LIMIT_WINDOW;
     delete process.env.TRUSTED_PROXY_CIDRS;
+    process.env.STORAGE_PROVIDER = FILE_STORAGE_PROVIDER;
+    process.env.STORAGE_FOLDER_PATH = FILE_STORAGE_PATH;
   });
 
   it("loads with default values (NODE_ENV may be set by test runner)", async () => {
     // Clear the per-file DATABASE_URL injected by test/setup.ts to assert the
     // schema default is applied.
     delete process.env.DATABASE_URL;
+    // Likewise the folder storage test/setup.ts selects.
+    delete process.env.STORAGE_PROVIDER;
+    delete process.env.STORAGE_FOLDER_PATH;
     const app = await buildApp();
     expect(app.config.PORT).toBe(3000);
     expect(app.config.LOG_LEVEL).toBe("info");

@@ -2,6 +2,8 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
+import type { StorageProvider } from "../../src/storage/types.js";
+import { receiptlessStorage } from "../receiptless-storage.js";
 import { type ParsedTransaction } from "@portfolio/schema";
 import type { ScreenshotParser } from "../../src/services/parsers/types.js";
 import { screenshotPart, GOLD_DRAFT, ISSUER, AUDIENCE, auth } from "./imports-fixture.js";
@@ -24,11 +26,9 @@ describe("import dedup + account mismatch (#196, #197)", () => {
   // Each test gets its own app + signing key. buildApp reuses the shared db singleton, but
   // closing one app closes that db — so every test builds fresh (getting an empty db) and
   // closes at the end, keeping the cases isolated.
-  async function freshApp(parser?: ScreenshotParser) {
+  async function freshApp(parser?: ScreenshotParser, storage?: StorageProvider) {
     const kp = await generateKeyPair("ES256");
-    const a = await buildApp(
-      parser ? { authKey: kp.publicKey, screenshotParser: parser } : { authKey: kp.publicKey },
-    );
+    const a = await buildApp({ authKey: kp.publicKey, screenshotParser: parser, storage });
     const mkTok = (sub: string) =>
       new SignJWT({})
         .setProtectedHeader({ alg: "ES256" })
@@ -361,11 +361,14 @@ describe("import dedup + account mismatch (#196, #197)", () => {
   // then return an app whose vision parser yields `draft` so a screenshot of the "same" trade
   // can be confirmed and asserted on.
   async function committedCsvThenScreenshot(draft: ParsedTransaction, sub: string) {
-    const { a, mkTok } = await freshApp({
-      name: "mock-217",
-      isConfigured: () => true,
-      parse: async () => ({ drafts: [draft], contracts: [] }),
-    });
+    const { a, mkTok } = await freshApp(
+      {
+        name: "mock-217",
+        isConfigured: () => true,
+        parse: async () => ({ drafts: [draft], contracts: [] }),
+      },
+      receiptlessStorage,
+    );
     const t = await mkTok(sub);
     const pid = (
       await a.inject({

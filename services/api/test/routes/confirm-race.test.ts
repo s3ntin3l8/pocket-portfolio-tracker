@@ -8,6 +8,7 @@ import { lockDraftImport, type LockDraftImportResult } from "../../src/routes/im
 import type * as HelpersModule from "../../src/routes/imports/helpers.js";
 import type { ParsedTransaction } from "@portfolio/schema";
 import type { ScreenshotParser } from "../../src/services/parsers/types.js";
+import { receiptlessStorage } from "../receiptless-storage.js";
 
 const lockOverride = vi.hoisted(() => ({
   fn: null as null | (() => Promise<LockDraftImportResult>),
@@ -99,7 +100,11 @@ beforeAll(async () => {
   process.env.AUTHENTIK_ISSUER = ISSUER;
   process.env.AUTHENTIK_AUDIENCE = AUDIENCE;
   process.env.RATE_LIMIT_MAX = "10000";
-  app = await buildApp({ authKey: kp.publicKey, screenshotParser: SCREENSHOT_PARSER });
+  app = await buildApp({
+    authKey: kp.publicKey,
+    screenshotParser: SCREENSHOT_PARSER,
+    storage: receiptlessStorage,
+  });
 });
 
 afterAll(async () => {
