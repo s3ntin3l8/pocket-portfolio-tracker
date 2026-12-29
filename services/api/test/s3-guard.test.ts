@@ -14,7 +14,7 @@ describe("test environment storage", () => {
       region: "us-east-1",
       bucket: "screenshots",
       accessKeyId: "guard-test",
-      secretAccessKey: "guard-test",
+      secretAccessKey: "guard-test", // pragma: allowlist secret
       forcePathStyle: true,
       signedUrlTtl: 60,
     });

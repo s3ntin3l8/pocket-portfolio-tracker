@@ -8,7 +8,7 @@ import net from "node:net";
  * neither is a child process.
  */
 const HOSTED_S3 =
-  /(^|\.)(amazonaws\.com(\.cn)?|r2\.cloudflarestorage\.com|supabase\.(co|in)|your-objectstorage\.com)\.?$/i;
+  /(^|\.)(amazonaws\.com(\.cn)?|r2\.cloudflarestorage\.com|supabase\.(co|in)|your-objectstorage\.com|digitaloceanspaces\.com|backblazeb2\.com|storage\.googleapis\.com)\.?$/i;
 
 // On globalThis, so a second module instance in the same process shares one patch and list.
 const state = globalThis as typeof globalThis & { __s3Guard?: { blocked: string[] } };
