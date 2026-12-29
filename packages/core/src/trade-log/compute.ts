@@ -2,7 +2,7 @@ import { Decimal } from "decimal.js";
 import { D, ZERO } from "../decimal.js";
 import { isTradeType, isAcquisitionType } from "../categorization.js";
 import { cashFlow } from "../cash.js";
-import { financingByInstrument } from "../loans.js";
+import { financingSplitByInstrument } from "../loans.js";
 import { convert, type FxRateFn } from "../networth.js";
 import { xirr } from "../xirr.js";
 import type { CoreTransaction } from "../types.js";
@@ -18,7 +18,8 @@ import type {
   Episode,
   Event,
 } from "./types.js";
-import { heldMoreThanOneYear, DEFAULT_DUST, makeEpisode, calcAvgHoldingDays } from "./helpers.js";
+import { DEFAULT_POSITION_DUST } from "../sanity-gates.js";
+import { heldMoreThanOneYear, makeEpisode, calcAvgHoldingDays } from "./helpers.js";
 import { finalizeLog } from "./finalize.js";
 import { augmentTransactionsWithSyntheticMergerLegs } from "../merger-augment.js";
 
@@ -32,7 +33,7 @@ export function computeTrades(input: ComputeTradesInput): TradeLog {
   const fx: FxRateFn = input.fx;
   const method = input.method ?? "average";
   const now = input.now ?? new Date();
-  const dust = D(input.dustEpsilon ?? DEFAULT_DUST);
+  const dust = D(input.dustEpsilon ?? DEFAULT_POSITION_DUST);
   const display = input.displayCurrency;
   const cas = input.corporateActions ?? [];
   const conv = (amount: Decimal | string, from: string): Decimal =>
@@ -48,15 +49,13 @@ export function computeTrades(input: ComputeTradesInput): TradeLog {
     return assetClass ? TAX_FREE_ELIGIBLE_CLASSES.has(assetClass) : true;
   };
 
-  // Financing capitalized into the open episode's cost basis under "total_paid".
-  const financing =
-    input.costBasisMode === "total_paid" ? financingByInstrument(input.transactions) : {};
-
   // Group price-bearing transactions + corporate actions per instrument.
   const byInstrument = new Map<string, Event[]>();
   // Synthesize the sell+buy pair for any taxable merger CA that the importer forgot
   // to write as a `kind:"merger"` pair — see packages/core/test/trade-log/merger-ca.test.ts.
   const txns = augmentTransactionsWithSyntheticMergerLegs(input.transactions, cas);
+  const financing =
+    input.costBasisMode === "total_paid" ? financingSplitByInstrument(txns, cas, dust) : undefined;
   for (const tx of txns) {
     if (!tx.instrumentId) continue;
     if (tx.status === "archived" || tx.status === "draft") continue; // excluded from every derivation
@@ -97,6 +96,8 @@ export function computeTrades(input: ComputeTradesInput): TradeLog {
     let avgCost = ZERO; // average-method running cost (fees incl.)
     let avgClean = ZERO; // average-method running cost (fees excluded)
     let episode: Episode | null = null;
+    const instrumentFinancing = financing?.get(instrumentId);
+    let releasedFinancing = ZERO;
     // Vorabpauschale accrual pool (display currency), gross — drawn down proportionally on
     // each sell (see the "tax"/vorabpauschale branch and the sell branch below). Persists
     // across episode boundaries within an instrument (a full close naturally drains it to
@@ -138,7 +139,8 @@ export function computeTrades(input: ComputeTradesInput): TradeLog {
       }
 
       // Remaining cost basis of the OPEN portion (method-aware), + financing.
-      const fin = status === "open" ? D(financing[instrumentId] ?? "0") : ZERO;
+      const fin =
+        status === "open" && currentQty.gt(0) ? (instrumentFinancing?.open ?? ZERO) : ZERO;
       const remainingCost =
         method === "fifo" ? lots.reduce((s, l) => s.add(l.qty.mul(l.unitCost)), ZERO) : avgCost;
       const remainingCostFin = remainingCost.add(fin);
@@ -157,8 +159,13 @@ export function computeTrades(input: ComputeTradesInput): TradeLog {
         flows.push({ amount: mvDisplay.toNumber(), date: periodEnd });
       }
 
-      const realizedDisplay = conv(ep.realized, costCcy);
-      const investedDisplay = conv(ep.acqCost.add(fin), costCcy);
+      // Trade-level performance includes financing. Disposal legs retain purchase-price
+      // gains and costs for the tax calculations.
+      const realizedDisplay = conv(
+        instrumentFinancing ? ep.realized.sub(releasedFinancing) : ep.realized,
+        costCcy,
+      );
+      const investedDisplay = conv(ep.acqCost.add(fin).add(releasedFinancing), costCcy);
       const totalReturn = realizedDisplay.add(unrealized).add(dividends);
       const totalReturnPct = investedDisplay.isZero()
         ? null
@@ -247,6 +254,8 @@ export function computeTrades(input: ComputeTradesInput): TradeLog {
       }
 
       const tx = ev.tx;
+      const release = instrumentFinancing?.releasedByTradeEvent.get(tx);
+      if (episode && release) releasedFinancing = releasedFinancing.add(release);
       const q = D(tx.quantity);
       const p = D(tx.price);
       const f = D(tx.fees);
@@ -255,7 +264,10 @@ export function computeTrades(input: ComputeTradesInput): TradeLog {
         // `bonus` = free-share receipt (TR perk / FREE_RECEIPT grant): opens/extends an
         // episode at its recorded basis (price 0 → zero-cost lot, full gain on exit).
         if (q.lte(0)) continue;
-        if (!episode) episode = makeEpisode(tx.executedAt);
+        if (!episode) {
+          episode = makeEpisode(tx.executedAt);
+          releasedFinancing = release ?? ZERO;
+        }
         const cost = q.mul(p).add(f);
         lots.push({ acqDate: tx.executedAt, qty: q, unitCost: cost.div(q), unitPrice: p });
         avgQty = avgQty.add(q);
