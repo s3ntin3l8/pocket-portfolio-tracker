@@ -22,13 +22,6 @@
  */
 export const CONFIRMED_TX_STATUSES = ["normal", "cash_neutral"] as const;
 
-export type ConfirmedTxStatus = (typeof CONFIRMED_TX_STATUSES)[number];
-
-/** Is this transaction status one a derivation actually counts? */
-export function isConfirmedTxStatus(status: string | null | undefined): boolean {
-  return status != null && (CONFIRMED_TX_STATUSES as readonly string[]).includes(status);
-}
-
 /**
  * Import kinds that never carry a document of their own.
  *

@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
   ASSET_CLASSES,
-  isAssetClass,
   isIsin,
   isWkn,
   findGaps,
@@ -15,10 +14,8 @@ import {
 } from "../src/index.js";
 
 describe("asset classes", () => {
-  it("lists and narrows asset classes", () => {
+  it("lists asset classes", () => {
     expect(ASSET_CLASSES).toContain("gold");
-    expect(isAssetClass("bond")).toBe(true);
-    expect(isAssetClass("nope")).toBe(false);
   });
 });
 

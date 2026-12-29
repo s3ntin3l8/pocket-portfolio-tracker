@@ -10,10 +10,6 @@ export const ASSET_CLASSES = [
 
 export type AssetClass = (typeof ASSET_CLASSES)[number];
 
-export function isAssetClass(value: string): value is AssetClass {
-  return (ASSET_CLASSES as readonly string[]).includes(value);
-}
-
 /** Enough to identify an instrument for a quote/history lookup. */
 export interface InstrumentRef {
   symbol: string;
