@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getChatProvider, resolveScreenshotParser } from "../../../src/services/ai/resolve.js";
+import { getEncryption, setEncryption } from "../../../src/db/client.js";
+import {
+  decryptCredentials,
+  getChatProvider,
+  resolveScreenshotParser,
+} from "../../../src/services/ai/resolve.js";
+import { EncryptionService } from "../../../src/services/encryption.js";
 
 const ENV = [
   "ANTHROPIC_API_KEY",
@@ -112,5 +118,27 @@ describe("getChatProvider (env-only under test)", () => {
     await (await getChatProvider())!.complete(req);
     expect(bodies[0]!.provider).toEqual({ data_collection: "deny" });
     expect(bodies[1]!.provider).toBeUndefined();
+  });
+});
+
+describe("decryptCredentials", () => {
+  it("logs the provider of an undecryptable key, without the ciphertext, and skips it", () => {
+    const previous = getEncryption();
+    const stored = new EncryptionService({ key: Buffer.alloc(32, 1).toString("base64url") });
+    const ciphertext = stored.encryptString("stored-value");
+    setEncryption(new EncryptionService({ key: Buffer.alloc(32, 2).toString("base64url") }));
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const out = decryptCredentials([
+        { provider: "gemini", apiKeyEnc: ciphertext, urlOverride: null },
+      ]);
+      expect(out.has("gemini")).toBe(false);
+      expect(error).toHaveBeenCalledTimes(1);
+      expect(String(error.mock.calls[0][0])).toContain("gemini");
+      expect(error.mock.calls.flat().map(String).join(" ")).not.toContain(ciphertext);
+    } finally {
+      error.mockRestore();
+      setEncryption(previous);
+    }
   });
 });

@@ -66,8 +66,12 @@ export function decryptCredentials(rows: StoredCredentialRow[]): Map<string, Res
     if (row.apiKeyEnc) {
       try {
         secret.apiKey = enc.decryptString(row.apiKeyEnc);
-      } catch {
-        // Decryption failure: skip the key; the env var acts as fallback.
+      } catch (err) {
+        // Skip the key; the env var acts as fallback.
+        console.error(
+          `[ai] stored API key for ${row.provider} cannot be decrypted with the current encryption key:`,
+          err,
+        );
       }
     }
     if (row.urlOverride) secret.url = row.urlOverride;

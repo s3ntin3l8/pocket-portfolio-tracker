@@ -1,4 +1,5 @@
 import { storageSettings } from "@portfolio/db";
+import type { FastifyBaseLogger } from "fastify";
 import type { DB } from "../db/client.js";
 import type { EncryptionService } from "./encryption.js";
 
@@ -24,6 +25,8 @@ export interface ResolvedStorageSettings {
   activeProvider: StorageProvider;
   s3: ResolvedS3Config;
   folder: ResolvedFolderConfig;
+  /** A secret is stored but the current encryption key cannot read it; env is used instead. */
+  secretDecryptFailed: boolean;
 }
 
 /** Env fallbacks — supplied by the caller (app.config). */
@@ -53,6 +56,7 @@ export async function resolveStorageSettings(
   db: DB,
   env: StorageEnvFallback,
   encryption: EncryptionService,
+  log?: Pick<FastifyBaseLogger, "error">,
 ): Promise<ResolvedStorageSettings> {
   const [row] = await db.select().from(storageSettings).limit(1);
 
@@ -60,11 +64,16 @@ export async function resolveStorageSettings(
 
   // S3 — each field: DB row value ?? env fallback
   let secretAccessKey = env.STORAGE_SECRET_KEY;
+  let secretDecryptFailed = false;
   if (row?.s3SecretAccessKeyEnc) {
     try {
       secretAccessKey = encryption.decryptString(row.s3SecretAccessKeyEnc);
-    } catch {
-      // Decryption failure: fall back to env
+    } catch (err) {
+      secretDecryptFailed = true;
+      log?.error(
+        { err },
+        "stored S3 secret cannot be decrypted with the current encryption key; using env fallback",
+      );
     }
   }
 
@@ -82,7 +91,7 @@ export async function resolveStorageSettings(
     folderPath: row?.folderPath ?? env.STORAGE_FOLDER_PATH,
   };
 
-  return { activeProvider, s3, folder };
+  return { activeProvider, s3, folder, secretDecryptFailed };
 }
 
 /**
@@ -115,6 +124,7 @@ export interface StorageSettingsResponse {
     pathSource: "db" | "env";
   };
   encryptionEnabled: boolean;
+  secretDecryptFailed: boolean;
 }
 
 /**
@@ -134,6 +144,7 @@ export async function getStorageSettingsResponse(
   let hasSecret = false;
   let secretHint = "";
   let secretSource: "db" | "env" = "env";
+  let secretDecryptFailed = false;
   if (row?.s3SecretAccessKeyEnc) {
     hasSecret = true;
     secretSource = "db";
@@ -142,6 +153,7 @@ export async function getStorageSettingsResponse(
       secretHint = maskKey(plaintext);
     } catch {
       secretHint = "••••????";
+      secretDecryptFailed = true;
     }
   } else if (env.STORAGE_SECRET_KEY) {
     hasSecret = true;
@@ -173,6 +185,7 @@ export async function getStorageSettingsResponse(
       pathSource: row?.folderPath != null ? "db" : "env",
     },
     encryptionEnabled: encryption.isEnabled,
+    secretDecryptFailed,
   };
 }
 

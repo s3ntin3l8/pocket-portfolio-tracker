@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
 import { buildApp } from "../../src/app.js";
-import { closeDb } from "../../src/db/client.js";
+import { closeDb, getDb } from "../../src/db/client.js";
+import { clearStorageSecret, setStorageSecret } from "../../src/services/storage-settings.js";
 import type { StorageProvider } from "../../src/storage/types.js";
 
 const ISSUER = "https://auth.test/application/o/portfolio/";
@@ -96,6 +97,26 @@ describe("admin storage routes", () => {
       expect(body).toHaveProperty("encryptionEnabled");
       // Secret must not be present as plaintext
       expect(JSON.stringify(body)).not.toContain("minioadmin");
+    });
+
+    it("flags a stored secret that does not decrypt", async () => {
+      const t = await token("admin", [ADMIN_GROUP]);
+      await setStorageSecret(getDb(), app.encryption, "stored-secret-value");
+      // The test env has no DB_ENCRYPTION_KEY, so stand in for a key mismatch.
+      const spy = vi.spyOn(app.encryption, "decryptString").mockImplementation(() => {
+        throw new Error("Decryption failed");
+      });
+      try {
+        const res = await app.inject({
+          method: "GET",
+          url: "/admin/storage-providers",
+          headers: auth(t),
+        });
+        expect(res.json()).toMatchObject({ secretDecryptFailed: true });
+      } finally {
+        spy.mockRestore();
+        await clearStorageSecret(getDb());
+      }
     });
   });
 

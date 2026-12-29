@@ -61,6 +61,7 @@ const STORAGE: AdminStorageResponse = {
   },
   folder: { path: "/data/storage", pathSource: "db" },
   encryptionEnabled: true,
+  secretDecryptFailed: false,
 } as AdminStorageResponse;
 
 function makeClient(over: Partial<AdminStorageSectionClient> = {}): AdminStorageSectionClient {
@@ -221,5 +222,19 @@ describe("StorageSection", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Clear key" }));
     await waitFor(() => expect(client.clearAdminStorageS3Secret).toHaveBeenCalled());
     await waitFor(() => expect(toast.current!.done).toHaveBeenCalledWith("Key cleared"));
+  });
+});
+
+describe("StorageSection unreadable secret", () => {
+  const s3Storage = { ...STORAGE, activeProvider: "s3" as const };
+
+  it("asks for the secret again when the stored one cannot be decrypted", () => {
+    renderSection(makeClient(), STATS, { ...s3Storage, secretDecryptFailed: true });
+    expect(screen.getByText(/cannot be read with the current encryption key/)).toBeInTheDocument();
+  });
+
+  it("shows no such line otherwise", () => {
+    renderSection(makeClient(), STATS, s3Storage);
+    expect(screen.queryByText(/cannot be read with the current encryption key/)).toBeNull();
   });
 });

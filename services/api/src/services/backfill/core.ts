@@ -356,8 +356,9 @@ export async function backfillPortfolioHistory(
     try {
       const { refreshDividends } = await import("../dividends.js");
       await refreshDividends(db, marketData, new Date());
-    } catch {
+    } catch (err) {
       // non-fatal
+      console.warn(`[backfill] dividend refresh failed for portfolio ${portfolioId}:`, err);
     }
   }
 
@@ -476,8 +477,9 @@ export async function computeBackfillSnapshots(
       const { refreshDividends } = await import("../dividends.js");
       const { getMarketData } = await import("../market-data.js");
       await refreshDividends(db, await getMarketData(), new Date());
-    } catch {
+    } catch (err) {
       // non-fatal
+      console.warn(`[backfill] dividend refresh failed for portfolio ${portfolioId}:`, err);
     }
   }
 

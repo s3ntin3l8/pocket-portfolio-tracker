@@ -684,6 +684,7 @@
     "storageTestOk": "Koneksi berhasil",
     "storageTestFailed": "Koneksi gagal",
     "storageEncryptionRequired": "Kunci enkripsi (DB_ENCRYPTION_KEY) diperlukan untuk menyimpan kredensial.",
+    "storageSecretUnreadable": "Kunci rahasia yang tersimpan tidak dapat dibaca dengan kunci enkripsi saat ini. Masukkan lagi.",
     "storageObjectCount": "Jumlah objek",
     "storageTotalBytes": "Penyimpanan digunakan",
     "storageFreeBytes": "Disk tersedia",

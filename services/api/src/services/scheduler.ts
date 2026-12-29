@@ -581,8 +581,11 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
                 .update(backfillJobs)
                 .set({ status: "failed" })
                 .where(eq(backfillJobs.id, backfillJobId));
-            } catch {
-              // best-effort
+            } catch (cleanupErr) {
+              app.log.error(
+                { err: cleanupErr, backfillJobId },
+                "backfill-instrument: could not mark the job failed",
+              );
             }
           }
           app.log.error(

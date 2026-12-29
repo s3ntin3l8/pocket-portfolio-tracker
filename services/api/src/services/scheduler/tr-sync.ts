@@ -117,8 +117,8 @@ export async function runTrSyncSweep(
           .update(trConnections)
           .set({ syncing: false, updatedAt: new Date() })
           .where(eq(trConnections.id, targetId));
-      } catch {
-        // best-effort
+      } catch (cleanupErr) {
+        log.error({ err: cleanupErr, connectionId: targetId }, "tr sync cleanup failed");
       }
     }
     log.error({ err }, "tr sync failed");

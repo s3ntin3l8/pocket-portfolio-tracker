@@ -151,8 +151,15 @@ export async function enqueueRecompute(portfolioId: string, fromDate: string): P
         },
       );
     }
-  } catch {
-    // non-fatal
+  } catch (err) {
+    // Non-fatal, but the snapshots stay stale until the nightly job.
+    // Constant format string and no line breaks: both values come from request data.
+    console.error(
+      "[recompute] enqueue failed for portfolio %s from %s:",
+      portfolioId.replace(/[\r\n]/g, ""),
+      fromDate.replace(/[\r\n]/g, ""),
+      err,
+    );
   }
 }
 
@@ -165,7 +172,7 @@ export async function enqueueRecompute(portfolioId: string, fromDate: string): P
  *
  * Returns whether the send actually succeeded. Unlike `enqueueRecompute`/
  * `enqueueInstrumentMetadata` (a debounce over an otherwise-idempotent nightly job, where
- * swallowing a send failure is harmless), this is the SOLE delivery mechanism for the
+ * a send failure is only logged), this is the SOLE delivery mechanism for the
  * whole backfill fan-out — the caller (`backfillStalePortfolios`) counts this return value
  * into `SweepResult.queued`/`enqueueFailed` so a DB hiccup mid-loop shows up as a real
  * count instead of a "queued: N" log that overclaims how many portfolios were actually
@@ -261,7 +268,7 @@ export async function enqueueInstrumentMetadata(): Promise<void> {
       {},
       { singletonKey: "sector-self-heal", singletonSeconds: INSTRUMENT_META_SINGLETON_SECONDS },
     );
-  } catch {
-    // non-fatal
+  } catch (err) {
+    console.error("[instrument-meta] enqueue failed:", err);
   }
 }
