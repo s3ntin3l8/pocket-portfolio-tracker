@@ -2496,6 +2496,7 @@
     }
   },
   "InteractiveBrokers": {
+    "boundElsewhere": "This Interactive Brokers account is connected to another portfolio. Connecting here will move it to this portfolio.",
     "title": "Interactive Brokers",
     "subtitle": "Connect your IBKR account via a Flex Web Service token to import transactions automatically.",
     "sectionTitle": "Interactive Brokers Connection",

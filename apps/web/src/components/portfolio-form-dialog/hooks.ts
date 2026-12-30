@@ -257,6 +257,13 @@ export function usePortfolioForm(
       ? { ...trConnection, status: "disconnected", portfolioId: null }
       : trConnection;
 
+  const ibkrBoundElsewhere =
+    !!ibkrConnection &&
+    effectivePortfolio != null &&
+    ibkrConnection.status !== "disconnected" &&
+    ibkrConnection.portfolioId !== null &&
+    ibkrConnection.portfolioId !== effectivePortfolio.id;
+
   return {
     api,
     router,
@@ -303,7 +310,10 @@ export function usePortfolioForm(
     trConnection,
     trFetchSeq,
     setTrFetchSeq,
-    ibkrConnection,
+    ibkrConnection: ibkrBoundElsewhere
+      ? ({ ...ibkrConnection, status: "disconnected", portfolioId: null } satisfies IbkrConnection)
+      : ibkrConnection,
+    ibkrBoundElsewhere,
     ibkrFetchSeq,
     setIbkrFetchSeq,
     isTr,

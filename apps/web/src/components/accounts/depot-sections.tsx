@@ -65,6 +65,12 @@ export function DepotConnection({
   // `false` = the connection could not be loaded (the box says so); refetched after each change.
   const [tr, setTr] = useState<TrConnection | false>(initialTr ?? false);
   const [ibkr, setIbkr] = useState<IbkrConnection | false>(initialIbkr ?? false);
+  const [previousInitialIbkr, setPreviousInitialIbkr] = useState(initialIbkr);
+  // A server refresh can deliver a new binding while preserving this mounted section.
+  if (previousInitialIbkr !== initialIbkr) {
+    setPreviousInitialIbkr(initialIbkr);
+    setIbkr(initialIbkr ?? false);
+  }
 
   if (isTr && portfolio.portfolioType === "child") {
     return (
@@ -109,10 +115,18 @@ export function DepotConnection({
     );
   }
   if (isIbkr) {
+    const boundElsewhere =
+      ibkr !== false &&
+      ibkr.status !== "disconnected" &&
+      ibkr.portfolioId !== null &&
+      ibkr.portfolioId !== portfolio.id;
     return (
       <div id="connection" className="scroll-mt-24">
         <IbkrConnectionSection
-          ibkrConnection={ibkr}
+          ibkrConnection={
+            boundElsewhere ? { ...ibkr, status: "disconnected", portfolioId: null } : ibkr
+          }
+          boundElsewhere={boundElsewhere}
           effectivePortfolio={{ id: portfolio.id }}
           client={api}
           onRefresh={() => router.refresh()}

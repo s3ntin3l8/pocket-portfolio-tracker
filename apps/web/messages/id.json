@@ -2496,6 +2496,7 @@
     }
   },
   "InteractiveBrokers": {
+    "boundElsewhere": "Akun Interactive Brokers ini terhubung ke portofolio lain. Menghubungkan di sini akan memindahkannya ke portofolio ini.",
     "title": "Interactive Brokers",
     "subtitle": "Hubungkan akun IBKR melalui token Flex Web Service untuk mengimpor transaksi secara otomatis.",
     "sectionTitle": "Koneksi Interactive Brokers",
