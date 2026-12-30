@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { useSaveToast } from "@/components/ui/save-toast";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { SegmentedSwitch } from "@/components/ui/segmented-switch";
 
 const LOCALES = ["en", "id"] as const;
 type AppLocale = (typeof LOCALES)[number];
@@ -15,9 +15,10 @@ export const LOCALE_SAVED_KEY = "pocket:locale-saved-from";
 const isLocale = (v: string | null): v is AppLocale => LOCALES.some((l) => l === v);
 
 /**
- * The language choice: a segmented pair, saved by switching the route's locale. That is a
- * navigation, so the save toast is drawn on arrival (the previous language is kept in session
- * storage for Undo). The section hash (`#preferences`) is kept across the switch.
+ * The language choice: a segmented pair from 760px and a picker below it, saved by switching the
+ * route's locale. That is a navigation, so the save toast is drawn on arrival (the previous
+ * language is kept in session storage for Undo). The section hash (`#preferences`) is kept
+ * across the switch.
  */
 export function LocaleSwitcher() {
   const locale = useLocale();
@@ -46,19 +47,16 @@ export function LocaleSwitcher() {
   }, []);
 
   return (
-    <ToggleGroup
+    <SegmentedSwitch
+      label={t("language")}
       value={locale}
-      onValueChange={(next) => {
+      onChange={(next) => {
         if (isLocale(next) && next !== locale && isLocale(locale)) go(next, locale);
       }}
-      aria-label={t("language")}
-      className="w-full tab:w-auto"
-    >
-      {LOCALES.map((l) => (
-        <ToggleGroupItem key={l} value={l} className="flex-1 px-2 tab:flex-none tab:px-[0.9rem]">
-          {t.has(`languageOptions.${l}`) ? t(`languageOptions.${l}`) : t("language")}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
+      options={LOCALES.map((l) => ({
+        value: l,
+        label: t.has(`languageOptions.${l}`) ? t(`languageOptions.${l}`) : t("language"),
+      }))}
+    />
   );
 }

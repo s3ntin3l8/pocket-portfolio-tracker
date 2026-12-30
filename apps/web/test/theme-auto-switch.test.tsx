@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
+import { choose, pickerTrigger } from "./picker-helpers";
 import messages from "../messages/en.json";
 import { ThemeColorSync } from "../src/components/theme-color-sync";
 import { ThemeToggle } from "../src/components/theme-toggle";
@@ -169,5 +171,25 @@ describe("ThemeSwitcher", () => {
 
     fireEvent.click(screen.getByRole("radio", { name: "System" }));
     await waitFor(() => expect(setTheme).toHaveBeenCalledWith("system"));
+  });
+
+  it("renders the selected theme in a picker and saves from it", async () => {
+    wrap(<ThemeSwitcher />);
+
+    expect(pickerTrigger("Appearance")).toHaveAccessibleName("Appearance: Dark");
+    choose("Appearance", "Light");
+    await waitFor(() => expect(setTheme).toHaveBeenCalledWith("light"));
+  });
+
+  it("renders a layout-stable placeholder for both variants before mount", () => {
+    const html = renderToString(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ThemeSwitcher />
+      </NextIntlClientProvider>,
+    );
+    expect(html).toContain("Appearance");
+    expect(html).toContain("max-tab:hidden");
+    expect(html).toContain("tab:hidden");
+    expect(html).toContain("System");
   });
 });

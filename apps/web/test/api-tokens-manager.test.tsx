@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import type { ApiToken } from "@portfolio/api-client";
 import { ApiTokensManager, type ApiTokensClient } from "../src/components/api-tokens-manager";
 import messages from "../messages/en.json";
+import { choose } from "./picker-helpers";
 
 const toastDone = vi.fn();
 const toastFailed = vi.fn();
@@ -174,6 +175,80 @@ describe("ApiTokensManager", () => {
     fireEvent.click(screen.getByRole("button", { name: m.tokensCopy }));
     await waitFor(() => expect(exec).toHaveBeenCalledWith("copy"));
     await screen.findByText(m.tokensCopied);
+  });
+
+  it("renders the scope and expiry as segmented switches and pickers", () => {
+    renderManager({ listApiTokens: vi.fn(), createApiToken: vi.fn(), deleteApiToken: vi.fn() });
+    const dialog = openCreateModal();
+
+    const scopeGroup = dialog.getByRole("radiogroup", { name: m.tokensScope });
+    expect(scopeGroup.parentElement).toHaveClass("max-tab:hidden");
+    expect(dialog.getByRole("radio", { name: m.tokensScopeRead })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    const scopePicker = dialog.getByRole("button", {
+      name: `${m.tokensScope}: ${m.tokensScopeRead}`,
+    });
+    expect(scopePicker.parentElement).toHaveClass("tab:hidden");
+
+    const expiryGroup = dialog.getByRole("radiogroup", { name: m.tokensExpiry });
+    expect(expiryGroup.parentElement).toHaveClass("max-tab:hidden");
+    expect(dialog.getByRole("radio", { name: m.tokensExpiryNever })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    const expiryPicker = dialog.getByRole("button", {
+      name: `${m.tokensExpiry}: ${m.tokensExpiryNever}`,
+    });
+    expect(expiryPicker.parentElement).toHaveClass("tab:hidden");
+  });
+
+  it("creates a token with the scope and expiry chosen through the pickers", async () => {
+    const client: ApiTokensClient = {
+      listApiTokens: vi.fn(async () => []),
+      createApiToken: vi.fn(async () => ({ ...existing, token: "pt_picked" })),
+      deleteApiToken: vi.fn(),
+    };
+    renderManager(client);
+    const dialog = openCreateModal();
+    fireEvent.change(dialog.getByLabelText(m.tokensName), {
+      target: { value: "picked" },
+    });
+
+    choose(m.tokensScope, m.tokensScopeWrite);
+    expect(
+      dialog.getByRole("button", { name: `${m.tokensScope}: ${m.tokensScopeWrite}` }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+
+    choose(m.tokensExpiry, m.tokensExpiry365);
+    expect(dialog.getByText("Stops working automatically after 365 days.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+
+    fireEvent.click(dialog.getByRole("button", { name: m.tokensCreate }));
+    await waitFor(() =>
+      expect(client.createApiToken).toHaveBeenCalledWith({
+        name: "picked",
+        scope: "write",
+        expiresInDays: 365,
+      }),
+    );
+  });
+
+  it("switches the expiry note through the picker, including back to No expiry", async () => {
+    renderManager({ listApiTokens: vi.fn(), createApiToken: vi.fn(), deleteApiToken: vi.fn() });
+    const dialog = openCreateModal();
+
+    choose(m.tokensExpiry, m.tokensExpiry90);
+    expect(dialog.getByText("Stops working automatically after 90 days.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+
+    choose(m.tokensExpiry, m.tokensExpiryNever);
+    expect(dialog.getByText(m.tokensExpiryNoteNever)).toBeInTheDocument();
+    expect(
+      dialog.getByRole("button", { name: `${m.tokensExpiry}: ${m.tokensExpiryNever}` }),
+    ).toBeInTheDocument();
   });
 
   it("passes an expiry when an Expires chip is selected", async () => {

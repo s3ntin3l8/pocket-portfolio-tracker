@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
+import { choose, pickerTrigger } from "./picker-helpers";
 
 const refresh = vi.fn();
 const updateMe = vi.fn(async () => ({}));
@@ -27,15 +28,22 @@ describe("DisplayCurrency", () => {
   beforeEach(() => {
     refresh.mockClear();
     updateMe.mockClear();
+    document.cookie = "display_currency=; max-age=0; path=/";
   });
 
-  it("marks the current currency as pressed", () => {
+  it("marks the current currency as pressed and names the picker", () => {
     renderCurrency("EUR");
+    expect(
+      screen.getByRole("radiogroup", { name: messages.Settings.displayCurrency }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "EUR" })).toHaveAttribute("aria-checked", "true");
     expect(screen.getByRole("radio", { name: "USD" })).toHaveAttribute("aria-checked", "false");
+    expect(pickerTrigger(messages.Settings.displayCurrency)).toHaveAccessibleName(
+      `${messages.Settings.displayCurrency}: EUR`,
+    );
   });
 
-  it("persists a new currency immediately and refreshes", async () => {
+  it("persists a new currency immediately from the segmented switch and refreshes", async () => {
     renderCurrency("IDR");
     fireEvent.click(screen.getByRole("radio", { name: "USD" }));
     await waitFor(() => expect(updateMe).toHaveBeenCalledWith({ displayCurrency: "USD" }));
@@ -44,12 +52,35 @@ describe("DisplayCurrency", () => {
     await waitFor(() =>
       expect(screen.getByRole("radio", { name: "USD" })).toHaveAttribute("aria-checked", "true"),
     );
+    await waitFor(() =>
+      expect(pickerTrigger(messages.Settings.displayCurrency)).toHaveAccessibleName(
+        `${messages.Settings.displayCurrency}: USD`,
+      ),
+    );
+    expect(document.cookie).toContain("display_currency=USD");
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("persists a new currency immediately from the picker and refreshes", async () => {
+    renderCurrency("IDR");
+    choose(messages.Settings.displayCurrency, "USD");
+    await waitFor(() => expect(updateMe).toHaveBeenCalledWith({ displayCurrency: "USD" }));
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: "USD" })).toHaveAttribute("aria-checked", "true"),
+    );
+    await waitFor(() =>
+      expect(pickerTrigger(messages.Settings.displayCurrency)).toHaveAccessibleName(
+        `${messages.Settings.displayCurrency}: USD`,
+      ),
+    );
+    expect(document.cookie).toContain("display_currency=USD");
     expect(refresh).toHaveBeenCalled();
   });
 
   it("does nothing when the current currency is clicked again", () => {
     renderCurrency("IDR");
     fireEvent.click(screen.getByRole("radio", { name: "IDR" }));
+    choose(messages.Settings.displayCurrency, "IDR");
     expect(updateMe).not.toHaveBeenCalled();
   });
 });
