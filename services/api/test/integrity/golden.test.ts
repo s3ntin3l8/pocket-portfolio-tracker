@@ -19,6 +19,7 @@ import { degraded, degradedExpected } from "./ledgers/degraded.js";
 import { deTax, deTaxExpected } from "./ledgers/de-tax.js";
 import { deTaxPots, deTaxPotsExpected } from "./ledgers/de-tax-pots.js";
 import { history, historyExpected } from "./ledgers/history.js";
+import { twrFundedBuy, twrFundedBuyExpected } from "./ledgers/twr-funded-buy.js";
 import { twrVPair, twrVPairExpected } from "./ledgers/twr-v-pair.js";
 import { insightsSeries, insightsSeriesExpected } from "./ledgers/insights-series.js";
 import { income, incomeExpected } from "./ledgers/income.js";
@@ -761,24 +762,28 @@ describe("history", () => {
   });
 });
 
-describe("twr-v-pair", () => {
-  let l: LoadedLedger;
-  beforeAll(async () => {
-    vi.useFakeTimers({ toFake: ["Date"], now: new Date(twrVPair.asOf) });
-    l = await loadLedger(app, sign, twrVPair);
-  }, 60_000);
-
-  it("a one-day artifact and its rebound chain as neutral (#1263)", async () => {
-    const h = (await get(l, `/portfolios/${l.portfolioIds.depot}/history?range=all`)) as {
-      date: string;
-      pct: string;
-    }[];
-    expect(h.map((p) => p.date)).toEqual(twrVPairExpected.pct.map((p) => p.date));
-    for (const [i, e] of twrVPairExpected.pct.entries()) {
-      expectDecimal(h[i]!.pct, e.pct, `${e.date} pct`);
+it.each([
+  {
+    ledger: twrFundedBuy,
+    expected: twrFundedBuyExpected,
+    portfolio: null,
+    tolerance: ROUNDING,
+  },
+  { ledger: twrVPair, expected: twrVPairExpected.pct, portfolio: "depot", tolerance: "0" },
+])(
+  "history TWR: $ledger.name",
+  async ({ ledger, expected, portfolio, tolerance }) => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(ledger.asOf) });
+    const l = await loadLedger(app, sign, ledger);
+    const scope = portfolio ? `/portfolios/${l.portfolioIds[portfolio]}` : "/networth";
+    const points: { date: string; pct: string }[] = await get(l, `${scope}/history?range=all`);
+    expect(points.map(({ date }) => date)).toEqual(expected.map(({ date }) => date));
+    for (const [i, { date, pct }] of expected.entries()) {
+      expectDecimal(points[i]!.pct, pct, `${date} pct`, tolerance);
     }
-  });
-});
+  },
+  60_000,
+);
 
 describe("insights-series", () => {
   let l: LoadedLedger;

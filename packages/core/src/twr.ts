@@ -448,16 +448,15 @@ function logVPairs(found: { dates: [string, string]; growths: [Decimal, Decimal]
  *   carry the portfolio's last known value forward, contributing zero flow. Before the
  *   portfolio's first-ever point it contributes nothing at all (unchanged from prior
  *   behaviour) — that is not a gap, the portfolio simply doesn't exist yet.
- * - **Present but implausible row** (day-over-day change exceeds `maxSingleDayReturn` given
- *   the row's own recorded flow — same threshold `chainIndex` uses): also carried forward, and
- *   the row's flow is dropped too — a bad row's flow isn't trustworthy either. This is what a
- *   stale/missing price for a single instrument in one portfolio looks like (e.g. a snapshot
- *   recorded at a small fraction of its true value that later recovers).
+ * - **Present but implausible row**: carry the prior value forward and accumulate the row's
+ *   flow in a per-leg pending amount. The pending flow is booked once in `entry.flow` on the
+ *   day the leg next accepts a value (a plausible day or the re-anchor day), then reset. The
+ *   plausibility test nets out both today's flow and deferred flows; for an inflow it measures
+ *   the residual gain against the prior value plus today's flow.
  * - **Present, implausible, AND exactly zero**: treated as a genuine termination (the position
  *   was liquidated, or its transactions were deleted/moved out) rather than a data artifact —
- *   the prior value is booked as an *outflow* on this date instead of carried forward, so the
- *   portfolio's disappearance from the aggregate is flow-neutral rather than read as a −100%
- *   return. A later reappearance (this leg's value coming back from zero) is accepted
+ *   any deferred flows are settled. Without a recorded flow for the day, the prior value
+ *   is booked as an *outflow* to account for the disappearance. A later reappearance is accepted
  *   unconditionally, mirroring `chainIndex`'s own reset-proof handling of `prevMv.isZero()`.
  * - **Implausible for more than MAX_IMPLAUSIBLE_STREAK_BEFORE_REANCHOR consecutive days**: the carried-forward
  *   anchor is deliberately never updated on a single implausible day (so a one-day glitch that
@@ -485,14 +484,13 @@ export function aggregateValueFlows(
   // aggregate) was chosen over unbounded freezing (a leg silently vanishing from the
   // aggregate forever) — do not "fix" this back to freezing indefinitely.
   //
-  // Named "before reanchor" rather than "max streak": the comparison below is
-  // `implausibleStreak > N`, so a streak of exactly N is still rejected and
-  // reanchoring happens on the (N+1)th consecutive implausible day.
+  // Carry at most this many consecutive implausible days before re-anchoring.
   const MAX_IMPLAUSIBLE_STREAK_BEFORE_REANCHOR = 3;
 
   for (const series of perPortfolio) {
     const byRawDate = new Map(series.map((p) => [p.date, p]));
     let lastGoodMv: Decimal | null = null;
+    let pendingFlow = ZERO;
     let implausibleStreak = 0;
 
     // V-pairs within this leg (same shared rule as chainIndex), keyed by the artifact day.
@@ -536,49 +534,38 @@ export function aggregateValueFlows(
         continue;
       }
 
-      const rt = mv.sub(flow).div(lastGoodMv).sub(1);
+      const netFlow = pendingFlow.add(flow);
+      const netMv = mv.sub(netFlow);
+      const rt: Decimal = flow.gt(0)
+        ? netMv.sub(lastGoodMv).div(lastGoodMv.add(flow))
+        : netMv.div(lastGoodMv).sub(1);
       const growth = D(1).add(rt);
-      const plausible = growth.gt(0) && rt.abs().lte(maxSingleDayReturn);
+      const plausible: boolean = growth.gt(0) && rt.abs().lte(maxSingleDayReturn);
 
-      if (plausible && artifactDays.has(date)) {
-        // First day of a V-pair: book it neutral (value = prior anchor + this row's own flow,
-        // so growth = 1) and keep the flow; the rebound day is then judged against that
-        // corrected anchor instead of the artifact value.
-        const neutralMv = lastGoodMv.add(flow);
-        entry.mv = entry.mv.add(neutralMv);
-        entry.flow = entry.flow.add(flow);
-        lastGoodMv = neutralMv;
-        implausibleStreak = 0;
-      } else if (plausible) {
-        entry.mv = entry.mv.add(mv);
-        entry.flow = entry.flow.add(flow);
-        lastGoodMv = mv;
-        implausibleStreak = 0;
-      } else if (mv.isZero()) {
-        // Genuine termination: book the prior value as an outflow rather than as a return.
-        entry.flow = entry.flow.sub(lastGoodMv);
+      if (!plausible && mv.isZero()) {
+        // Settle deferred flows once, using the prior value as an inferred outflow
+        // when there is no recorded flow on the termination day.
+        entry.flow = entry.flow.add(flow.isZero() ? pendingFlow.sub(lastGoodMv) : netFlow);
         lastGoodMv = ZERO;
+        pendingFlow = ZERO;
         implausibleStreak = 0;
-      } else {
-        implausibleStreak++;
-        if (implausibleStreak > MAX_IMPLAUSIBLE_STREAK_BEFORE_REANCHOR) {
-          // Sustained implausibility relative to the OLD anchor is more likely a genuine
-          // new price level than an ongoing artifact — accept it as the new baseline
-          // rather than freezing this leg's contribution forever. Without this, a
-          // multi-day gap that resolves to a value outside ±50% of the pre-gap anchor
-          // (a real large move, or the price feed resuming at a rebased level) would
-          // never recover.
-          entry.mv = entry.mv.add(mv);
-          entry.flow = entry.flow.add(flow);
-          lastGoodMv = mv;
-          implausibleStreak = 0;
-        } else {
-          // Implausible non-zero value: a data artifact. Carry the last known value
-          // forward and drop this row's flow — an untrustworthy row's flow isn't
-          // trustworthy either.
-          entry.mv = entry.mv.add(lastGoodMv);
-        }
+        continue;
       }
+
+      if (!plausible && implausibleStreak < MAX_IMPLAUSIBLE_STREAK_BEFORE_REANCHOR) {
+        implausibleStreak++;
+        entry.mv = entry.mv.add(lastGoodMv);
+        pendingFlow = netFlow;
+        continue;
+      }
+
+      // On the first day of a V-pair, book a neutral move so the rebound is judged
+      // against the corrected anchor. Otherwise accept the value, including on re-anchor.
+      lastGoodMv = plausible && artifactDays.has(date) ? lastGoodMv.add(netFlow) : mv;
+      entry.mv = entry.mv.add(lastGoodMv);
+      entry.flow = entry.flow.add(netFlow);
+      pendingFlow = ZERO;
+      implausibleStreak = 0;
     }
   }
 

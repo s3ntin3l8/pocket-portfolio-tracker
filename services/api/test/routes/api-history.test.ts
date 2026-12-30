@@ -4,6 +4,7 @@ import {
   benchmarkPrices,
   instruments,
   portfolioSnapshots,
+  prices,
   transactions,
   userBenchmarkSymbols,
   users as schemaUsers,
@@ -189,6 +190,66 @@ describe("auth + portfolios + transactions", () => {
       headers: auth(await token("user-b")),
     });
     expect(cross.statusCode).toBe(404);
+  });
+
+  it("keeps all-portfolios TWR near zero after a large buy at flat prices", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-02-07T12:00:00Z") });
+    const headers = auth(await token("history-funded-buy"));
+    const createPortfolio = async (name: string) => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers,
+        payload: { name, baseCurrency: "IDR", cashCounted: false },
+      });
+      expect(res.statusCode).toBe(201);
+      return res.json().id as string;
+    };
+    const large = await createPortfolio("Large depot");
+    const small = await createPortfolio("Small depot");
+    const [instrument] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "FUNDEDBUY",
+        market: "IDX",
+        assetClass: "equity",
+        currency: "IDR",
+        name: "Flat price equity",
+      })
+      .returning();
+    const dates = Array.from({ length: 7 }, (_, i) => `2026-02-0${i + 1}`);
+    await app.db
+      .insert(prices)
+      .values(
+        dates.map((date) => ({ instrumentId: instrument.id, date, close: "1", currency: "IDR" })),
+      );
+    // The large buy costs 5,000 including a 15 fee. The price stays at 1.
+    await app.db.insert(transactions).values(
+      [
+        { portfolioId: large, quantity: "100000", fees: "0", date: dates[0] },
+        { portfolioId: small, quantity: "10", fees: "0", date: dates[0] },
+        { portfolioId: small, quantity: "4985", fees: "15", date: dates[2] },
+      ].map(({ date, ...buy }) => ({
+        ...buy,
+        type: "buy" as const,
+        instrumentId: instrument.id,
+        price: "1",
+        currency: "IDR",
+        executedAt: new Date(`${date}T00:00:00Z`),
+      })),
+    );
+    const marketData = new MarketDataService([]);
+    for (const id of [large, small]) {
+      await backfillPortfolioHistory(app.db, marketData, 0, id);
+    }
+
+    const res = await app.inject({ method: "GET", url: "/networth/history?range=all", headers });
+    expect(res.statusCode).toBe(200);
+    const points = res.json<{ date: string; marketValue: string; pct: string }[]>();
+    expect(points.map((point) => point.date)).toEqual(dates);
+    const last = points.at(-1)!;
+    expect(last.marketValue).toBe("104995");
+    expect(Number(last.pct)).toBeCloseTo((-15 / 100010) * 100, 8);
   });
 
   it("includes benchmarkIndex/benchmarkPct on /portfolios/:id/history when the user has a benchmark configured", async () => {
