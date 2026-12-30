@@ -114,9 +114,9 @@ export function IncomeTimeline({
   // Collapsible state — current year + next year expanded by default
   const [expanded, setExpanded] = useState<Set<string>>(() => {
     const s = new Set<string>();
-    const current = String(new Date().getUTCFullYear());
-    s.add(current);
-    s.add(String(current + 1));
+    const year = new Date().getUTCFullYear();
+    s.add(String(year));
+    s.add(String(year + 1));
     return s;
   });
   const toggle = (year: string) =>
