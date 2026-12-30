@@ -28,6 +28,7 @@ function generate(seed: number) {
     // Half the rows land on whole days so same-instant tx + corporate action ties occur.
     const at = T0 + Math.floor(r() * 40) * DAY + (r() < 0.5 ? 0 : Math.floor(r() * DAY));
     txns.push({
+      id: String(i),
       instrumentId: ids[Math.floor(r() * 4)]!, // "E" is only ever in a corporate action
       type,
       quantity: String(1 + Math.floor(r() * 9)),
@@ -95,6 +96,42 @@ describe("createHoldingsCursor parity with computeHoldings", () => {
       }
     });
   }
+
+  it("folds shuffled same-instant rows before applying the split", () => {
+    const at = new Date(T0);
+    const buy: CoreTransaction = {
+      id: "z-buy",
+      instrumentId: "A",
+      type: "buy",
+      executedAt: at,
+      quantity: "10",
+      price: "105",
+      fees: "0",
+      currency: "EUR",
+    };
+    const sell: CoreTransaction = {
+      ...buy,
+      id: "a-sell",
+      type: "sell",
+      quantity: "5",
+      price: "110",
+    };
+    const cas: CorporateAction[] = [{ instrumentId: "A", type: "split", ratio: "2", exDate: at }];
+
+    for (const txns of [
+      [sell, buy],
+      [buy, sell],
+    ]) {
+      const cursor = createHoldingsCursor(txns, cas);
+      cursor.advanceTo(at);
+      expect(cursor.snapshot()).toEqual(computeHoldings(txns, cas, at));
+      expect(cursor.snapshot()[0]).toMatchObject({
+        quantity: "10",
+        avgCost: "52.5",
+        realizedPnL: "25",
+      });
+    }
+  });
 
   it("rewinds when advanceTo goes backwards", () => {
     const { txns, cas } = generate(11);

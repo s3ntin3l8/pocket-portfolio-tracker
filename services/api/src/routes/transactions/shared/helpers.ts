@@ -242,7 +242,11 @@ export async function computePortfolioAnomalies(
 ): Promise<ListedAnomaly[]> {
   const { filtered } = await withDerivationCache(anomaliesCache, portfolio.id, async () => {
     const [rows, trConn, ibkrConn, dismissed, dismissedPortfolio, pytrImports] = await Promise.all([
-      app.db.select().from(transactions).where(eq(transactions.portfolioId, portfolio.id)),
+      app.db
+        .select()
+        .from(transactions)
+        .where(eq(transactions.portfolioId, portfolio.id))
+        .orderBy(transactions.executedAt, transactions.id),
       app.db
         .select({ lastReconciliation: trConnections.lastReconciliation })
         .from(trConnections)

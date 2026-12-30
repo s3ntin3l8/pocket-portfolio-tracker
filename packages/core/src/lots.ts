@@ -13,7 +13,7 @@
 import { Decimal } from "decimal.js";
 import { D } from "./decimal.js";
 import { isAcquisitionType } from "./categorization.js";
-import { toDateKey } from "./date-utils.js";
+import { compareLedgerEvents, toDateKey } from "./date-utils.js";
 import type { CoreTransaction, CorporateAction } from "./types.js";
 import { augmentTransactionsWithSyntheticMergerLegs } from "./merger-augment.js";
 
@@ -69,7 +69,7 @@ export function openLots(
   const result = new Map<string, LotView[]>();
 
   for (const [instrumentId, events] of byInstrument) {
-    events.sort((a, b) => a.at.getTime() - b.at.getTime());
+    events.sort(compareLedgerEvents);
 
     const lots: Lot[] = [];
 

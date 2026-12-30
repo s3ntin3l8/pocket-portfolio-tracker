@@ -44,7 +44,8 @@ export async function deriveIncomeShares(
   const historyRows = await app.db
     .select()
     .from(transactions)
-    .where(inArray(transactions.portfolioId, portfolioIdsNeeded));
+    .where(inArray(transactions.portfolioId, portfolioIdsNeeded))
+    .orderBy(transactions.executedAt, transactions.id);
   const historyByPortfolio = new Map<string, (typeof transactions.$inferSelect)[]>();
   for (const r of historyRows) {
     const list = historyByPortfolio.get(r.portfolioId) ?? [];

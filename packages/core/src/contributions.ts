@@ -4,7 +4,7 @@ import { isAcquisitionType, isTransferType } from "./categorization.js";
 import { cashFlow } from "./cash.js";
 import { financingCost } from "./loans.js";
 import { convert, type FxRateFn } from "./networth.js";
-import { toDateKey } from "./date-utils.js";
+import { compareLedgerOrder, toDateKey } from "./date-utils.js";
 import { applyShareCorporateAction } from "./holdings.js";
 import { mergerCarry } from "./contribution-merger.js";
 import type { CoreTransaction, CorporateAction } from "./types.js";
@@ -313,7 +313,7 @@ function transferOutCarriedCosts(
 ): Map<CoreTransaction, { cost: Decimal; costCurrency: string }> {
   const out = new Map<CoreTransaction, { cost: Decimal; costCurrency: string }>();
   if (!txns.some((tx) => tx.type === "transfer_out")) return out;
-  const sorted = [...txns].sort((a, b) => a.executedAt.getTime() - b.executedAt.getTime());
+  const sorted = [...txns].sort(compareLedgerOrder);
   const skipped = mixedCurrencyInstruments(sorted, false);
   const pool = new Map<string, PoolPosition>();
   const advanceCorporateActions = corporateActionCursor(pool, corporateActions);
@@ -434,7 +434,7 @@ function walkOutsideDays(
   display: string,
   corporateActions: CorporateAction[] = [],
 ): DayWalkResult {
-  const sorted = [...txns].sort((a, b) => a.executedAt.getTime() - b.executedAt.getTime());
+  const sorted = [...txns].sort(compareLedgerOrder);
   // Pool is denominated in costCurrency (the trade currency of the instrument's
   // buys) — mirror of computeHoldings. Mixing currencies for one instrument is
   // meaningless (cost basis is currency-blind). Rather than crash the entire

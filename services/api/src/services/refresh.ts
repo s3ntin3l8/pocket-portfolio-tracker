@@ -17,7 +17,11 @@ import { toCoreTxns } from "./tx-core.js";
  * conservatively treated as held rather than silently dropping their quotes.
  */
 export async function currentlyHeldInstrumentIds(db: DB): Promise<string[]> {
-  const rows = await db.select().from(transactions).where(isNotNull(transactions.instrumentId));
+  const rows = await db
+    .select()
+    .from(transactions)
+    .where(isNotNull(transactions.instrumentId))
+    .orderBy(transactions.executedAt, transactions.id);
   if (rows.length === 0) return [];
   const byPortfolio = new Map<string, typeof rows>();
   for (const r of rows) {

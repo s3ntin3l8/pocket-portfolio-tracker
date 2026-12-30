@@ -1,3 +1,4 @@
+import { compareLedgerEvents } from "./date-utils.js";
 import { Decimal } from "decimal.js";
 import { D, ZERO } from "./decimal.js";
 import { isAcquisitionType, isTradeType, isTransferType } from "./categorization.js";
@@ -150,7 +151,7 @@ export function computeHoldings(
   const holdings: Holding[] = [];
 
   for (const [instrumentId, events] of byInstrument) {
-    events.sort((a, b) => a.at.getTime() - b.at.getTime());
+    events.sort(compareLedgerEvents);
 
     const st = newFoldState();
     for (const ev of events) foldEvent(instrumentId, st, ev);
@@ -246,7 +247,7 @@ export function createHoldingsCursor(
     inst.firstCaIdx = Math.min(inst.firstCaIdx, idx);
   });
   for (const inst of byInstrument.values()) {
-    inst.events.sort((a, b) => a.ev.at.getTime() - b.ev.at.getTime());
+    inst.events.sort((a, b) => compareLedgerEvents(a.ev, b.ev));
   }
   const instruments = [...byInstrument.values()];
   // Synthetic merger legs are sized from the quantity held, so leaving one row out can
@@ -395,7 +396,7 @@ export function buildShareTimelines(
 
   const out = new Map<string, ShareCheckpoint[]>();
   for (const [instrumentId, events] of byInstrument) {
-    events.sort((a, b) => a.at.getTime() - b.at.getTime());
+    events.sort(compareLedgerEvents);
 
     let qty = ZERO;
     const checkpoints: ShareCheckpoint[] = [];

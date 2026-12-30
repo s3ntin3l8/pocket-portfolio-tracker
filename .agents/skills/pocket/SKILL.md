@@ -18,6 +18,7 @@ in AGENTS.md › Conventions and `docs/` (`tax.md`, `integrity.md`, `mcp.md`, `a
 
 ## Money and derivation
 
+- **Ledger folds order by `compareLedgerOrder`, never by input order.**
 - **Money is a decimal string or `Decimal`, never a JS `number`**, and every amount has a
   currency next to it. Look for `parseFloat`/`Number(`/`+amount`/`toFixed` on amounts, and new
   DB money columns that aren't `numeric`. Serialized money can be in Decimal.js exponent form

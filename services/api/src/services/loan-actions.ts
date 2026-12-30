@@ -173,7 +173,11 @@ export async function payoffLoan(
     if (loan.closedAt) throw new LoanActionError(409, "loan_closed");
     if (input.date > toDateKey(now)) throw new LoanActionError(400, "payoff_in_future");
 
-    const rows = await tx.select().from(transactions).where(eq(transactions.loanId, loanId));
+    const rows = await tx
+      .select()
+      .from(transactions)
+      .where(eq(transactions.loanId, loanId))
+      .orderBy(transactions.executedAt, transactions.id);
     const legs = toCoreTxns(rows);
     const lastRepayment = legs
       .filter((t) => t.type === "loan_repayment")
@@ -310,7 +314,8 @@ export async function listPortfolioLoans(
         transactions.loanId,
         loanRows.map((l) => l.id),
       ),
-    );
+    )
+    .orderBy(transactions.executedAt, transactions.id);
   const legs = toCoreTxns(rows);
   const today = isoDay(now);
   return loanRows.map((l) => {

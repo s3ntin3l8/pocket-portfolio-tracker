@@ -158,6 +158,7 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
 
 ## Conventions
 
+- **Ledger folds order by `compareLedgerOrder`, never by input order.**
 - **ESM throughout** (`"type": "module"`); `.ts` sources import with `.js` specifiers
   (NodeNext resolution). Prefer `import type` (ESLint-enforced).
 - **Money is never a float** — use Postgres `numeric`/decimal; every amount carries an

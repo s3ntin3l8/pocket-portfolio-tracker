@@ -113,7 +113,8 @@ export async function valuePortfolio(
   const rows = await db
     .select()
     .from(transactions)
-    .where(eq(transactions.portfolioId, portfolioId));
+    .where(eq(transactions.portfolioId, portfolioId))
+    .orderBy(transactions.executedAt, transactions.id);
   const tSql = performance.now();
 
   const instrumentIds = [

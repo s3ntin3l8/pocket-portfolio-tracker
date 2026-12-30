@@ -1,3 +1,4 @@
+import { compareLedgerOrder } from "./date-utils.js";
 /**
  * Indonesian final-tax helpers for a resident individual: the flat tax on listed-share
  * sale proceeds plus a final tax on investment income whose rate depends on the TYPE and
@@ -710,7 +711,7 @@ export function idCashBalancesAtPayments(
   const out = new Map<CoreTransaction, Record<string, string> | null>();
   const wanted = new Set(payments);
   if (wanted.size === 0) return out;
-  const sorted = [...transactions].sort((a, b) => a.executedAt.getTime() - b.executedAt.getTime());
+  const sorted = [...transactions].sort(compareLedgerOrder);
   const totals = new Map<string, Decimal>();
   // Rows per currency, so a currency only the payment itself uses isn't reported as "0".
   const rows = new Map<string, number>();
