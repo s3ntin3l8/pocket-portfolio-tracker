@@ -131,6 +131,27 @@ describe("IncomeTimeline", () => {
     expect(screen.getByText("2025")).toBeInTheDocument();
   });
 
+  it("starts next year's forecast group expanded and older years collapsed", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-30T12:00:00Z"));
+    try {
+      wrap([{ ...tlkm2026Forecast, date: "2027-08-20" }, sap2025]);
+      expect(screen.getByRole("button", { name: /^2027/ })).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
+      expect(screen.getAllByText("TLKM").length).toBeGreaterThan(0);
+      expect(screen.getByText(messages.Income.assumptionsBase)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /^2025/ })).toHaveAttribute(
+        "aria-expanded",
+        "false",
+      );
+      expect(screen.queryByText("SAP")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("filters to received rows only", () => {
     wrap([bbca2026, tlkm2026Forecast]);
     fireEvent.click(screen.getByRole("radio", { name: "Received" }));
