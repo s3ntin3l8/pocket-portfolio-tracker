@@ -18,6 +18,7 @@ import {
   type LedgerColumn,
 } from "@/lib/reports/overview";
 import { cn, formatMoney, formatPercent, formatSignedMoney } from "@/lib/utils";
+import type { CoverageDepot } from "@/lib/reports/documents-coverage";
 import { YearSheet } from "./year-sheet";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -38,11 +39,6 @@ const PHONE_ORDER = {
   rest: "order-3",
 } as const;
 
-export interface LedgerDepot {
-  id: string;
-  name: string;
-}
-
 /**
  * Reports overview › "Money by year" (`GET /networth/years`): one row per year, newest first,
  * the current year marked YTD, a total row, then the note on what each column is. A row opens
@@ -56,7 +52,7 @@ export function YearLedgerSection({
 }: {
   ledger: YearLedger;
   documents: InboxDocument[];
-  depots: LedgerDepot[];
+  depots: CoverageDepot[];
   currentYear: number;
 }) {
   const t = useTranslations("Reports.ledger");

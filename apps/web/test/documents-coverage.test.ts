@@ -6,6 +6,7 @@ import {
   filterDocuments,
   groupByYear,
   parseUploadParam,
+  toCoverageDepot,
   uploadParam,
 } from "../src/lib/reports/documents-coverage";
 
@@ -28,71 +29,107 @@ function doc(p: Partial<InboxDocument>): InboxDocument {
   };
 }
 
-const A = { id: "a", name: "Depot A" };
-const B = { id: "b", name: "Depot B" };
-const C = { id: "c", name: "Depot C" };
+const depot = (
+  id: string,
+  firstTransactionDate: string | null,
+  annualTaxReportExpected = true,
+) => ({ id, name: `Depot ${id}`, firstTransactionDate, annualTaxReportExpected });
+const A = depot("a", "2023-05-02");
+const B = depot("b", "2025-01-15");
+
+const kinds = (cov: ReturnType<typeof documentsCoverage>, row: number) =>
+  cov.rows[row]!.cells.map((c) => c.kind);
 
 describe("documentsCoverage", () => {
-  it("spans the earliest report year to the last completed year", () => {
-    const cov = documentsCoverage(
-      [A, B],
-      [doc({ taxYear: 2023 }), doc({ portfolioId: "b" })],
-      2026,
-    );
+  it("spans the earliest expected year over the depots to the last completed year", () => {
+    const cov = documentsCoverage([B, A], [], 2026);
     expect(cov.years).toEqual([2023, 2024, 2025]);
     expect(cov.latestYear).toBe(2025);
   });
 
-  it("marks in, missing from the depot's first report on, and not expected before it", () => {
-    const cov = documentsCoverage(
-      [A, B],
-      [doc({ taxYear: 2023 }), doc({ taxYear: 2025, portfolioId: "b" })],
-      2026,
-    );
-    expect(cov.rows[0]!.cells.map((c) => c.kind)).toEqual(["in", "missing", "missing"]);
-    expect(cov.rows[1]!.cells.map((c) => c.kind)).toEqual(["none", "none", "in"]);
-    expect(cov.latestIn).toBe(1);
+  it("is missing from the year of the first transaction on, and not expected before it", () => {
+    const cov = documentsCoverage([depot("o", "2021-12-31"), A], [doc({ taxYear: 2024 })], 2026);
+    expect(cov.years).toEqual([2021, 2022, 2023, 2024, 2025]);
+    expect(kinds(cov, 1)).toEqual(["none", "none", "missing", "in", "missing"]);
+  });
+
+  it("does not fill a cell with a document of another kind", () => {
+    const cov = documentsCoverage([A], [doc({ kind: "other" }), doc({ kind: null })], 2026);
+    expect(kinds(cov, 0)).toEqual(["missing", "missing", "missing"]);
+    expect(cov.latestIn).toBe(0);
     expect(cov.latestMissing).toEqual([A]);
   });
 
-  it("expects a depot with no report only for the last completed year", () => {
-    const cov = documentsCoverage([A, C], [doc({ taxYear: 2024 })], 2026);
-    expect(cov.rows[1]!.cells.map((c) => c.kind)).toEqual(["none", "missing"]);
-    expect(cov.latestMissing).toEqual([A, C]);
+  it("leaves out a depot that issues no annual report, even with a document", () => {
+    const gold = depot("g", "2019-03-01", false);
+    const cov = documentsCoverage([A, gold], [doc({ portfolioId: "g" })], 2026);
+    expect(cov.rows.map((r) => r.depot.id)).toEqual(["a"]);
+    expect(cov.years).toEqual([2023, 2024, 2025]);
+    expect(cov.latestMissing).toEqual([A]);
+  });
+
+  it("expects nothing yet from a depot opened this year", () => {
+    const cov = documentsCoverage([depot("n", "2026-02-01")], [], 2026);
+    expect(cov.years).toEqual([2025]);
+    expect(kinds(cov, 0)).toEqual(["none"]);
+    expect(cov.latestMissing).toEqual([]);
+  });
+
+  it("shows a report filed before the first transaction when the year is in the grid", () => {
+    const cov = documentsCoverage([A, B], [doc({ portfolioId: "b", taxYear: 2024 })], 2026);
+    expect(kinds(cov, 1)).toEqual(["none", "in", "missing"]);
   });
 
   it("ignores this year's documents, other depots and documents without a year", () => {
     const cov = documentsCoverage(
-      [A],
+      [B],
       [
-        doc({ taxYear: 2026 }),
-        doc({ taxYear: null }),
+        doc({ taxYear: 2026, portfolioId: "b" }),
+        doc({ taxYear: null, portfolioId: "b" }),
         doc({ portfolioId: "z", taxYear: 2019 }),
         doc({ portfolioId: null, taxYear: 2018 }),
       ],
       2026,
     );
     expect(cov.years).toEqual([2025]);
-    expect(cov.rows[0]!.cells[0]!.kind).toBe("missing");
+    expect(kinds(cov, 0)).toEqual(["missing"]);
   });
 
   it("opens the newest upload when a depot has two for one year", () => {
     const older = doc({ storedAt: "2026-01-01T00:00:00Z" });
     const newer = doc({ storedAt: "2026-03-01T00:00:00Z" });
-    const cell = documentsCoverage([A], [older, newer], 2026).rows[0]!.cells[0]!;
+    const cell = documentsCoverage([B], [older, { ...newer, portfolioId: "b" }], 2026).rows[0]!
+      .cells[0]!;
     expect(cell.kind === "in" && cell.doc.id).toBe(newer.id);
   });
 
-  it("has no years without a depot", () => {
+  it("has no years without a depot row", () => {
     expect(documentsCoverage([], [doc({})], 2026).years).toEqual([]);
+    expect(documentsCoverage([depot("g", null, false)], [], 2026).years).toEqual([]);
+  });
+});
+
+describe("toCoverageDepot", () => {
+  it("keeps the API's fields and expects a report when they are absent", () => {
+    expect(toCoverageDepot(A)).toEqual(A);
+    expect(toCoverageDepot({ id: "x", name: "X" })).toEqual({
+      id: "x",
+      name: "X",
+      firstTransactionDate: null,
+      annualTaxReportExpected: true,
+    });
   });
 });
 
 describe("documentsSummary", () => {
-  it("counts by source, depots and the newest document", () => {
+  it("counts by source, depots, other documents and the newest document", () => {
     const a = doc({ source: "pytr", storedAt: "2026-04-14T00:00:00Z" });
-    const s = documentsSummary([a, doc({ portfolioId: "b" }), doc({ portfolioId: null })]);
-    expect(s).toMatchObject({ total: 3, fromSync: 1, uploaded: 2, depots: 2 });
+    const s = documentsSummary([
+      a,
+      doc({ portfolioId: "b", kind: "other" }),
+      doc({ portfolioId: null }),
+    ]);
+    expect(s).toMatchObject({ total: 3, fromSync: 1, uploaded: 2, other: 1, depots: 2 });
     expect(s.newest?.id).toBe(a.id);
   });
 });

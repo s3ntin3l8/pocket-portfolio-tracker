@@ -100,6 +100,8 @@ const depot = (id: string, name: string): DocumentsDepot => ({
   accountHolderId: "h1",
   accountHolder: "Sample Investor",
   country: "DE",
+  firstTransactionDate: "2024-03-01",
+  annualTaxReportExpected: true,
 });
 const A = depot("a", "Broker A");
 const B = depot("b", "Bank B");
@@ -245,6 +247,7 @@ describe("DocumentsReport", () => {
     });
     expect(uploadDocument).toHaveBeenCalledWith(file, {
       category: "tax_report",
+      kind: "annual_tax_report",
       portfolioId: "b",
       taxYear: 2025,
     });
@@ -253,6 +256,58 @@ describe("DocumentsReport", () => {
     expect(listDocuments).toHaveBeenCalledWith("tax_report", "a");
     expect(listDocuments).toHaveBeenCalledWith("tax_report", "b");
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it("sends the picked kind, and starts on the annual report again after closing", async () => {
+    listDocuments.mockResolvedValueOnce(DOCS);
+    renderReport();
+    const open = () =>
+      fireEvent.click(screen.getByRole("link", { name: "Upload the Bank B report for 2025" }));
+    open();
+    let dialog = await screen.findByRole("dialog", { name: "Upload a document" });
+    const kind = within(dialog).getByRole("combobox", { name: "Kind" });
+    expect(kind).toHaveValue("annual_tax_report");
+    fireEvent.change(kind, { target: { value: "other" } });
+    const file = new File([new Uint8Array([1])], "statement.pdf", { type: "application/pdf" });
+    fireEvent.change(within(dialog).getByLabelText("Choose a PDF"), { target: { files: [file] } });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Upload" }));
+    });
+    expect(uploadDocument).toHaveBeenCalledWith(file, expect.objectContaining({ kind: "other" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    open();
+    dialog = await screen.findByRole("dialog", { name: "Upload a document" });
+    expect(within(dialog).getByRole("combobox", { name: "Kind" })).toHaveValue("annual_tax_report");
+  });
+
+  it("keeps a year-end statement's cell missing and counts it as another document", () => {
+    const statement = doc({
+      id: "s25",
+      kind: "other",
+      portfolioId: "b",
+      originalFilename: "statement.pdf",
+    });
+    renderReport({ initialDocuments: [...DOCS, statement] });
+    const strip = screen.getByRole("region", { name: "Documents at a glance" });
+    expect(within(strip).getByText(/1 other document/)).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("coverage-grid")).getByRole("link", {
+        name: "Upload the Bank B report for 2025",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("leaves a depot that issues no annual report out of the grid and the missing list", () => {
+    const gold = { ...depot("g", "Gold vault"), annualTaxReportExpected: false };
+    renderReport({ scopeDepots: [A, B, gold], depots: [A, B, gold] });
+    expect(
+      within(screen.getByTestId("coverage-grid")).queryByText("Gold vault"),
+    ).not.toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("missing-list")).queryByText("Gold vault"),
+    ).not.toBeInTheDocument();
+    const strip = screen.getByRole("region", { name: "Documents at a glance" });
+    expect(within(strip).getByText("1 of 2")).toBeInTheDocument();
   });
 
   it("says so when the PDF is already in Pocket instead of reporting an upload", async () => {

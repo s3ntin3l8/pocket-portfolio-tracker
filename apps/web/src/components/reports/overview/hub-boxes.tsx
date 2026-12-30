@@ -22,7 +22,12 @@ import { mergeContributionValue } from "@/lib/chart-series";
 import { ID_ALL_PORTFOLIOS_ID } from "@/lib/server-api/_shared";
 import { toneOf } from "@/lib/tone";
 import { firstCostYear, largestKind, yearRow } from "@/lib/reports/costs";
-import { documentsCoverage, documentsSummary, uploadParam } from "@/lib/reports/documents-coverage";
+import {
+  documentsCoverage,
+  documentsSummary,
+  toCoverageDepot,
+  uploadParam,
+} from "@/lib/reports/documents-coverage";
 import {
   INCOME_BAR_CLASS,
   gainLossBarClass,
@@ -528,18 +533,16 @@ export async function DocumentsBox({ currentYear }: BoxProps) {
     documentsScopeReport(),
   ]);
   const summary = documentsSummary(documents);
-  const coverage = documentsCoverage(
-    scope.portfolios.map((p) => ({ id: p.id, name: p.name })),
-    documents,
-    currentYear,
-  );
+  const coverage = documentsCoverage(scope.portfolios.map(toCoverageDepot), documents, currentYear);
   const missing = coverage.latestMissing[0];
   const uploadHref = missing
     ? `/reports/documents?upload=${encodeURIComponent(uploadParam(missing.id, coverage.latestYear))}`
     : "/reports/documents";
-  const dots = coverage.rows.map((row) => {
+  // One dot per depot with a report in or due for that year.
+  const dots = coverage.rows.flatMap((row) => {
     const cell = row.cells[row.cells.length - 1];
-    return { id: row.depot.id, name: row.depot.name, in: cell?.kind === "in" };
+    if (!cell || cell.kind === "none") return [];
+    return [{ id: row.depot.id, name: row.depot.name, in: cell.kind === "in" }];
   });
 
   return (

@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { CalendarRange } from "lucide-react";
 import { DataState } from "@/components/data-state";
+import { toCoverageDepot } from "@/lib/reports/documents-coverage";
 import {
   documentsScopeReport,
   taxDocumentsReport,
@@ -32,7 +33,7 @@ export async function HubLedger({ currentYear }: { currentYear: number }) {
     <YearLedgerSection
       ledger={years.data}
       documents={documents}
-      depots={scope.portfolios.map((p) => ({ id: p.id, name: p.name }))}
+      depots={scope.portfolios.map(toCoverageDepot)}
       currentYear={currentYear}
     />
   );
