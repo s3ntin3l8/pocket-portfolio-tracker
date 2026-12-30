@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/* global document, window */
+/* global document */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetDialogScroll, scrollPageToEnd } from "../visual/hooks.mjs";
 
@@ -38,36 +38,39 @@ describe("resetDialogScroll", () => {
 });
 
 describe("scrollPageToEnd", () => {
-  // jsdom has no layout: the offset and height are defined here, on the objects the function reads.
-  const layout = ({ scrollY, scrollHeight }) => {
-    vi.spyOn(window, "scrollY", "get").mockImplementation(scrollY);
-    Object.defineProperty(document.documentElement, "scrollHeight", {
-      configurable: true,
-      get: scrollHeight,
-    });
-    return vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  // The app shell scrolls this element, never the window. jsdom has no layout, so both are defined here.
+  const shell = ({ scrollTop, scrollHeight }) => {
+    document.body.innerHTML = '<div data-shell="scroll"></div>';
+    const el = document.querySelector("[data-shell=scroll]");
+    Object.defineProperty(el, "scrollTop", { configurable: true, ...scrollTop });
+    Object.defineProperty(el, "scrollHeight", { configurable: true, get: scrollHeight });
+    return el;
   };
-  afterEach(() => delete document.documentElement.scrollHeight);
 
-  it("scrolls to the end only after offset and height held for six ticks (#1457)", async () => {
+  it("scrolls the app shell to its end only after offset and height held for six ticks (#1457)", async () => {
     let height = 2000;
-    const scrollTo = layout({ scrollY: () => 900, scrollHeight: () => height });
+    const el = shell({ scrollTop: { value: 900, writable: true }, scrollHeight: () => height });
     const done = scrollPageToEnd();
     await vi.advanceTimersByTimeAsync(3 * 250);
     height = 2100;
     await vi.advanceTimersByTimeAsync(6 * 250);
-    expect(scrollTo).not.toHaveBeenCalled();
+    expect(el.scrollTop).toBe(900);
     await vi.advanceTimersByTimeAsync(250);
     await done;
-    expect(scrollTo).toHaveBeenCalledWith(0, 2100);
+    expect(el.scrollTop).toBe(2100);
   });
 
   it("gives up after 80 ticks on a page that keeps scrolling", async () => {
     let offset = 0;
-    const scrollTo = layout({ scrollY: () => ++offset, scrollHeight: () => 2000 });
+    const set = vi.fn();
+    shell({ scrollTop: { get: () => ++offset, set }, scrollHeight: () => 2000 });
     const failed = expect(scrollPageToEnd()).rejects.toThrow("the page keeps scrolling");
     await vi.advanceTimersByTimeAsync(80 * 250);
     await failed;
-    expect(scrollTo).not.toHaveBeenCalled();
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it("fails when the app shell's scroll container is missing", async () => {
+    await expect(scrollPageToEnd()).rejects.toThrow("no scroll container");
   });
 });

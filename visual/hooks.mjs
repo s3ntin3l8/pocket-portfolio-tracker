@@ -577,10 +577,14 @@ export async function resetDialogScroll() {
   for (const el of all()) if (el.scrollTop > 0) el.scrollTop = 0;
 }
 
-// Puts the page at its end, once its scroll offset and height have held for 1.5 s. Works behind an open
-// dialog too: the scroll lock stops wheel and touch, not `scrollTo`. Runs in the page (self-contained).
+// Puts the app's scroll container at its end, once its offset and height have held for 1.5 s. The window
+// never scrolls (`AppShell` scrolls `[data-shell="scroll"]`), so a missing container fails the scene.
+// Works behind an open dialog too: the scroll lock stops wheel and touch, not a `scrollTop` write.
+// Runs in the page (self-contained).
 export async function scrollPageToEnd() {
-  const read = () => `${window.scrollY},${document.documentElement.scrollHeight}`;
+  const scroller = () => document.querySelector('[data-shell="scroll"]');
+  if (!scroller()) throw new Error("no scroll container to put at its end");
+  const read = () => `${scroller()?.scrollTop},${scroller()?.scrollHeight}`;
   let last = read();
   let steady = 0;
   for (let i = 0; steady < 6; i++) {
@@ -590,7 +594,8 @@ export async function scrollPageToEnd() {
     steady = now === last ? steady + 1 : 0;
     last = now;
   }
-  window.scrollTo(0, document.documentElement.scrollHeight);
+  const end = scroller();
+  end.scrollTop = end.scrollHeight;
 }
 
 export async function settle({ page, scene }) {
