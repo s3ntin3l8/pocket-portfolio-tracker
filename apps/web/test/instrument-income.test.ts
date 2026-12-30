@@ -44,7 +44,7 @@ describe("lastPayment", () => {
         ],
         "i1",
       ),
-    ).toEqual({ date: "2026-11-25", amount: "3.91", currency: "USD" });
+    ).toEqual({ date: "2026-11-25", amount: "3.91", currency: "USD", tax: null });
   });
 
   it("sums one payment booked in two depots on the same day", () => {
@@ -56,7 +56,7 @@ describe("lastPayment", () => {
         ],
         "i1",
       ),
-    ).toEqual({ date: "2026-11-25", amount: "3.3", currency: "USD" });
+    ).toEqual({ date: "2026-11-25", amount: "3.3", currency: "USD", tax: null });
   });
 
   it("skips a day a same-day reversal nets to zero, and takes the payment before it", () => {
@@ -69,7 +69,7 @@ describe("lastPayment", () => {
         ],
         "i1",
       ),
-    ).toEqual({ date: "2026-08-01", amount: "3", currency: "USD" });
+    ).toEqual({ date: "2026-08-01", amount: "3", currency: "USD", tax: null });
   });
 
   it("shows nothing when a reversal is dated after the latest payment", () => {
@@ -95,7 +95,32 @@ describe("lastPayment", () => {
         ],
         "i1",
       ),
-    ).toEqual({ date: "2026-11-25", amount: "4.1", currency: "USD" });
+    ).toEqual({ date: "2026-11-25", amount: "4.1", currency: "USD", tax: null });
+  });
+
+  it("sums the withheld tax of the day's rows, or null when none is carried", () => {
+    expect(
+      lastPayment(
+        [
+          event({ date: "2026-08-01", amount: "3", tax: "0.4" }),
+          event({ date: "2026-11-25", amount: "1.1", tax: "0.2" }),
+          event({ date: "2026-11-25", amount: "2.2", tax: "0.49" }),
+        ],
+        "i1",
+      ),
+    ).toEqual({ date: "2026-11-25", amount: "3.3", currency: "USD", tax: "0.69" });
+    expect(lastPayment([event({ date: "2026-11-25", amount: "3.91", tax: "0" })], "i1")).toEqual({
+      date: "2026-11-25",
+      amount: "3.91",
+      currency: "USD",
+      tax: null,
+    });
+    expect(lastPayment([event({ date: "2026-11-25", amount: "3.91" })], "i1")).toEqual({
+      date: "2026-11-25",
+      amount: "3.91",
+      currency: "USD",
+      tax: null,
+    });
   });
 
   it("shows nothing when the latest day mixes currencies, or there is no payment", () => {

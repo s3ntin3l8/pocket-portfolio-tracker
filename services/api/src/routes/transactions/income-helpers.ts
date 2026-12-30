@@ -388,6 +388,8 @@ export async function buildIncomeStats(
         type: e.type,
         date: e.date,
         amount: e.price,
+        // Native currency; omitted when the row stored no tax (or zero).
+        tax: new Decimal(e.tax).isZero() ? undefined : e.tax,
         currency: e.currency,
         perShare,
         quantity,

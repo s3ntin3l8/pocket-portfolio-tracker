@@ -99,6 +99,7 @@ const stats = (over: Partial<IncomeStats> = {}): IncomeStats => ({
       displayName: null,
       total: "300",
       pct: 0.6,
+      paymentCount: 3,
     },
     {
       instrumentId: "i-vwce",
@@ -107,6 +108,7 @@ const stats = (over: Partial<IncomeStats> = {}): IncomeStats => ({
       displayName: null,
       total: "200",
       pct: 0.4,
+      paymentCount: 2,
     },
   ],
   byAssetClass: [

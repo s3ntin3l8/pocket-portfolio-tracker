@@ -5,10 +5,12 @@ import type { IncomeEvent, UpcomingPayment } from "@portfolio/api-client";
  * The instrument income box's payment rows, picked from the `/networth/income` payload the
  * page already loads (`incomeStatsOnce`). Nothing here projects or converts:
  *
- * - `events` only reaches back three years (the route trims it), so there is no lifetime
- *   payment count to derive from it, and an event carries no withheld tax. Neither is shown.
+ * - `events` only reaches back three years (the route trims it); the lifetime payment count
+ *   comes from `byInstrument[].paymentCount`, not from counting `events`.
  * - An event's `amount` is the net cash booked, in the event's own currency. The web has no
  *   FX rates, so the last payment stays in that currency instead of the display currency.
+ * - An event's `tax` is the withholding on that payment in the event's own currency (absent
+ *   when the stored tax was null or zero). `lastPayment` sums the chosen day's rows.
  * - In `upcoming`, only `announced` / `paid` dividend rows carry an issuer's ex-date. A
  *   `projected` / `grown` row's date is an estimated pay date, not an ex-date, so it is never
  *   offered as the next ex-dividend. A bond's `scheduled` coupon is not shown either: its date
@@ -19,6 +21,8 @@ export interface LastPayment {
   date: string;
   amount: string;
   currency: string;
+  /** Summed withholding of the day's rows, in `currency`; null when none or zero. */
+  tax: string | null;
 }
 
 /**
@@ -45,7 +49,15 @@ export function lastPayment(
     const currency = rows[0]!.currency;
     if (rows.some((e) => e.currency !== currency)) return null;
     const amount = rows.reduce((sum, e) => sum.add(e.amount), new Decimal(0));
-    if (amount.gt(0)) return { date, amount: amount.toString(), currency };
+    if (amount.gt(0)) {
+      const tax = rows.reduce((sum, e) => sum.add(e.tax ?? "0"), new Decimal(0));
+      return {
+        date,
+        amount: amount.toString(),
+        currency,
+        tax: tax.isZero() ? null : tax.toString(),
+      };
+    }
     // A later reversal that is not netted on its own payment's day: unattributable.
     if (amount.lt(0)) return null;
   }

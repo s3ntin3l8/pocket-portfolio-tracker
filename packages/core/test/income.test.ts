@@ -140,6 +140,60 @@ describe("aggregateIncome", () => {
     expect(bbca?.pct).toBeCloseTo(600 / 17650);
   });
 
+  it("counts each instrument's payments over the lifetime, including rows older than three years", () => {
+    expect(stats.byInstrument.find((i) => i.symbol === "BBCA")?.paymentCount).toBe(3);
+    expect(stats.byInstrument.find((i) => i.symbol === "VWRL")?.paymentCount).toBe(1);
+    expect(stats.byInstrument.find((i) => i.symbol === "FR01")?.paymentCount).toBe(1);
+
+    const long = aggregateIncome({
+      events: [
+        {
+          instrumentId: "old",
+          symbol: "OLD",
+          assetClass: "equity",
+          type: "dividend",
+          price: "10",
+          currency: "IDR",
+          executedAt: d("2021-01-15"),
+        },
+        {
+          instrumentId: "old",
+          symbol: "OLD",
+          assetClass: "equity",
+          type: "dividend",
+          price: "20",
+          currency: "IDR",
+          executedAt: d("2026-05-01"),
+        },
+        {
+          instrumentId: "old",
+          symbol: "OLD",
+          assetClass: "equity",
+          type: "dividend",
+          price: "30",
+          currency: "IDR",
+          executedAt: d("2026-05-01"),
+        },
+      ],
+      displayCurrency: "IDR",
+      fx,
+      now: NOW,
+    });
+    // The 2021 row is older than the route's three-year event window; two rows on one day count
+    // twice (like the scope-wide paymentCount), and the count matches the lifetime total.
+    expect(long.byInstrument).toEqual([
+      {
+        instrumentId: "old",
+        symbol: "OLD",
+        name: null,
+        displayName: null,
+        total: "60",
+        pct: 1,
+        paymentCount: 3,
+      },
+    ]);
+  });
+
   it("breaks income down by asset class and by currency (native + normalized)", () => {
     const etf = stats.byAssetClass.find((c) => c.assetClass === "etf");
     expect(etf?.total).toBe("17000");
@@ -992,7 +1046,12 @@ describe("aggregateIncome — non-instrument income (#1167)", () => {
 
   it("keeps the per-instrument bars about securities: shares of what they paid, summing to 100%", () => {
     expect(stats.byInstrument).toHaveLength(1);
-    expect(stats.byInstrument[0]).toMatchObject({ symbol: "BBCA", total: "100", pct: 1 });
+    expect(stats.byInstrument[0]).toMatchObject({
+      symbol: "BBCA",
+      total: "100",
+      pct: 1,
+      paymentCount: 1,
+    });
   });
 
   it("books the rest under the cash class, so the classes add up to the lifetime total", () => {

@@ -669,4 +669,98 @@ describe("auth + portfolios + transactions", () => {
     expect(await get("/networth/income")).toEqual(networthBefore);
     expect(await get(depotUrl)).toEqual(depotBefore);
   });
+
+  it("reports per-instrument lifetime payment count and withheld tax on income events", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-07-01T00:00:00Z") });
+    const t = await token("income-count-tax-user");
+    const portfolioId = (
+      await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers: auth(t),
+        payload: { name: "Count and tax", baseCurrency: "IDR" },
+      })
+    ).json().id;
+
+    const [instr] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "LIFCNT",
+        market: "IDX",
+        assetClass: "equity",
+        currency: "IDR",
+        name: "Lifetime count",
+      })
+      .returning();
+
+    const post = (payload: object) =>
+      app.inject({
+        method: "POST",
+        url: `/portfolios/${portfolioId}/transactions`,
+        headers: auth(t),
+        payload,
+      });
+
+    // Older than three years: counted in byInstrument.paymentCount, trimmed from events.
+    await post({
+      type: "dividend",
+      instrumentId: instr!.id,
+      quantity: "0",
+      price: "50",
+      currency: "IDR",
+      executedAt: "2021-03-01T00:00:00.000Z",
+    });
+    // Recent rows: one with stored tax, one with none.
+    await post({
+      type: "dividend",
+      instrumentId: instr!.id,
+      quantity: "0",
+      price: "100",
+      tax: "0.69",
+      currency: "IDR",
+      executedAt: "2026-03-01T00:00:00.000Z",
+    });
+    await post({
+      type: "dividend",
+      instrumentId: instr!.id,
+      quantity: "0",
+      price: "200",
+      currency: "IDR",
+      executedAt: "2026-02-01T00:00:00.000Z",
+    });
+
+    const res = await app.inject({
+      method: "GET",
+      url: "/networth/income",
+      headers: auth(t),
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+
+    expect(body.byInstrument).toHaveLength(1);
+    expect(body.byInstrument[0]).toMatchObject({
+      instrumentId: instr!.id,
+      total: "350",
+      paymentCount: 3,
+    });
+    expect(body.events).toHaveLength(2);
+    const withTax = body.events.find((e: { amount: string }) => e.amount === "100");
+    expect(withTax).toMatchObject({ tax: "0.69" });
+    const withoutTax = body.events.find((e: { amount: string }) => e.amount === "200");
+    expect(withoutTax).toBeDefined();
+    expect(withoutTax).not.toHaveProperty("tax");
+
+    // The lazy events-year producer carries the same tax field.
+    const yearRes = await app.inject({
+      method: "GET",
+      url: "/networth/income?eventsYear=2026",
+      headers: auth(t),
+    });
+    expect(yearRes.statusCode).toBe(200);
+    const yearEvents = yearRes.json().events as { amount: string; tax?: string }[];
+    expect(yearEvents.find((e) => e.amount === "100")?.tax).toBe("0.69");
+    const yearWithoutTax = yearEvents.find((e) => e.amount === "200");
+    expect(yearWithoutTax).toBeDefined();
+    expect(yearWithoutTax).not.toHaveProperty("tax");
+  });
 });
