@@ -167,6 +167,10 @@ const AI_IMPORT_SCENES = new Set([
 // They settle with its scroll containers back at the top. So does the open search list: filling the
 // field scrolls it into view while the results are still arriving.
 const SCROLL_TOP_SCENES = new Set(["add-event-search", "add-manual-filled", "add-manual-search"]);
+// Scenes that open a dialog from a button at the foot of a long page: the click scrolls the button into
+// view first, so what shows behind the dialog is wherever that left the page. They settle at the page's
+// end, before the click (it then has nothing to scroll) and after it (#1457).
+const SCROLL_END_SCENES = new Set(["admin-add-user"]);
 const queueDraftsRemoved = new Map();
 const aiImportsRemoved = new Map();
 // Scenes shot signed out: the landing / sign-in page (`/en`) sends a signed-in visitor on to
@@ -573,6 +577,22 @@ export async function resetDialogScroll() {
   for (const el of all()) if (el.scrollTop > 0) el.scrollTop = 0;
 }
 
+// Puts the page at its end, once its scroll offset and height have held for 1.5 s. Works behind an open
+// dialog too: the scroll lock stops wheel and touch, not `scrollTo`. Runs in the page (self-contained).
+export async function scrollPageToEnd() {
+  const read = () => `${window.scrollY},${document.documentElement.scrollHeight}`;
+  let last = read();
+  let steady = 0;
+  for (let i = 0; steady < 6; i++) {
+    if (i >= 80) throw new Error("the page keeps scrolling");
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const now = read();
+    steady = now === last ? steady + 1 : 0;
+    last = now;
+  }
+  window.scrollTo(0, document.documentElement.scrollHeight);
+}
+
 export async function settle({ page, scene }) {
   const min = MIN_CHARTS[scene.name] ?? 0;
   const args = [min, scene.path, END_PREFIX[scene.name] ?? null].map((a) => JSON.stringify(a));
@@ -593,6 +613,10 @@ export async function settle({ page, scene }) {
     });
   if (SCROLL_TOP_SCENES.has(scene.name))
     await page.evaluate(resetDialogScroll).catch((err) => {
+      throw new Error(`${scene.name}: ${err.message.split("\n")[0]}`);
+    });
+  if (SCROLL_END_SCENES.has(scene.name))
+    await page.evaluate(scrollPageToEnd).catch((err) => {
       throw new Error(`${scene.name}: ${err.message.split("\n")[0]}`);
     });
   await page.evaluate(maskDemoValues).catch((err) => {
