@@ -3,6 +3,7 @@
  * per-user isolation through the in-process client, redaction, and error flagging.
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { instruments, prices } from "@portfolio/db";
 import { generateKeyPair, SignJWT } from "jose";
 
 import { buildApp } from "../../src/app.js";
@@ -163,10 +164,10 @@ describe("POST /mcp", () => {
     expect(result.instructions).toMatch(/net contributed/);
   });
 
-  it("lists the read-only tools, all annotated readOnly", async () => {
+  it("lists read-only tools and marks the ones that can reach market-data providers", async () => {
     const tools = (await rpc(ownerPat, "tools/list")).json().result.tools as {
       name: string;
-      annotations?: { readOnlyHint?: boolean };
+      annotations?: { readOnlyHint?: boolean; openWorldHint?: boolean };
     }[];
     expect(tools.map((t) => t.name)).toEqual(
       expect.arrayContaining([
@@ -187,7 +188,38 @@ describe("POST /mcp", () => {
       ]),
     );
     expect(tools.length).toBeGreaterThanOrEqual(16);
-    expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true);
+    for (const tool of tools) {
+      expect(tool.annotations).toMatchObject({
+        readOnlyHint: true,
+        openWorldHint: ["get_instrument", "resolve_instrument"].includes(tool.name),
+      });
+    }
+  });
+
+  it("serves instrument identity and stored daily closes through a read-scoped PAT", async () => {
+    const [inst] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "MCP-HIST",
+        name: "History fixture",
+        market: "IDX",
+        assetClass: "equity",
+        currency: "IDR",
+      })
+      .returning();
+    const candle = { date: "2025-01-02", close: "9500.25", currency: "IDR" };
+    await app.db.insert(prices).values({ instrumentId: inst.id, ...candle });
+
+    const out = await callTool(ownerPat, "get_instrument", { instrumentId: inst.id, range: "max" });
+    expect(out.isError).toBe(false);
+    expect(out.data).toMatchObject({
+      instrument: { id: inst.id, symbol: inst.symbol, name: inst.name },
+      totalPoints: 1,
+      points: [candle],
+      latestClose: candle,
+      historyNote: expect.stringMatching(/stored daily closes only.*sparse or empty/),
+      fundamentalsNote: expect.stringMatching(/read-only/),
+    });
   });
 
   it("serves the German tax year summary to a read-scoped token, without names", async () => {

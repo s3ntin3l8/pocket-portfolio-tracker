@@ -14,5 +14,7 @@ export interface AiTool<S extends z.ZodType = z.ZodType> {
    * only. Write tools are offered only to write-scoped credentials.
    */
   readOnly?: boolean;
+  /** Whether the tool can reach a third-party service. */
+  openWorld?: boolean;
   handler: (input: z.infer<S>) => Promise<unknown>;
 }
