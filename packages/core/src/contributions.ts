@@ -6,6 +6,7 @@ import { financingCost } from "./loans.js";
 import { convert, type FxRateFn } from "./networth.js";
 import { toDateKey } from "./date-utils.js";
 import { applyShareCorporateAction } from "./holdings.js";
+import { mergerCarry } from "./contribution-merger.js";
 import type { CoreTransaction, CorporateAction } from "./types.js";
 
 /**
@@ -17,7 +18,9 @@ import type { CoreTransaction, CorporateAction } from "./types.js";
  * capital — so it's excluded here while still building the average-cost pool.
  * `merger` is the buy leg of a fund merger (Fondsverschmelzung): the new shares
  * replace old ones rather than being newly-funded, so they are not contributed
- * capital (its sell leg is likewise kept out of `outflow` — see {@link outsideDays}).
+ * capital (its sell leg is likewise kept out of `outflow` — see {@link outsideDays}). A later
+ * sale of the new fund withdraws the contributed cost carried over from the old one, not the
+ * buy leg's price, which a taxable merger steps up to market value.
  */
 const EXCLUDED_ACQUISITION_KINDS = new Set(["saveback", "merger", "reinvestment", "crypto_bonus"]);
 
@@ -189,7 +192,11 @@ interface DayWalkResult {
 /** A running average-cost position for one instrument, in its cost (trade) currency. */
 interface PoolPosition {
   qty: Decimal;
+  /** Tax-basis cost: what a `transfer_out` carries to the receiving depot. */
   cost: Decimal;
+  /** The pool's contributed capital: what a `sell` withdraws. Differs from `cost` only
+   * after a merger buy leg priced away from the carried cost. */
+  contributed: Decimal;
   costCurrency: string;
 }
 
@@ -265,30 +272,34 @@ function poolAcquire(pool: Map<string, PoolPosition>, tx: CoreTransaction): Deci
   const id = tx.instrumentId!;
   let p = pool.get(id);
   if (!p) {
-    p = { qty: D(0), cost: D(0), costCurrency: tx.currency };
+    p = { qty: D(0), cost: D(0), contributed: D(0), costCurrency: tx.currency };
     pool.set(id, p);
   }
   const gross = D(tx.quantity).abs().mul(D(tx.price)).add(D(tx.fees));
   p.qty = p.qty.add(D(tx.quantity).abs());
   p.cost = p.cost.add(gross);
+  p.contributed = p.contributed.add(gross);
   return gross;
 }
 
 /**
  * Remove `tx.quantity` (clamped to the held quantity) from the pool at the running average
- * cost; returns that cost in the pool's costCurrency, or null when nothing is held.
+ * cost; returns that cost (tax basis and contributed capital) in the pool's costCurrency, or
+ * null when nothing is held.
  */
 function poolRemove(
   pool: Map<string, PoolPosition>,
   tx: CoreTransaction,
-): { cost: Decimal; costCurrency: string } | null {
+): { cost: Decimal; contributed: Decimal; costCurrency: string } | null {
   const p = pool.get(tx.instrumentId!);
   if (!p || p.qty.lte(0)) return null;
   const qty = Decimal.min(D(tx.quantity).abs(), p.qty);
   const cost = p.cost.div(p.qty).mul(qty);
+  const contributed = p.contributed.div(p.qty).mul(qty);
   p.qty = p.qty.sub(qty);
   p.cost = p.cost.sub(cost);
-  return { cost, costCurrency: p.costCurrency };
+  p.contributed = p.contributed.sub(contributed);
+  return { cost, contributed, costCurrency: p.costCurrency };
 }
 
 /**
@@ -341,11 +352,12 @@ function addFinancingToPool(
   let p = pool.get(id);
   if (!p) {
     // A leg sorted ahead of its buy (same instant): open the position at zero quantity.
-    p = { qty: D(0), cost: D(0), costCurrency: tx.currency };
+    p = { qty: D(0), cost: D(0), contributed: D(0), costCurrency: tx.currency };
     pool.set(id, p);
   }
   if (p.costCurrency !== tx.currency) return;
   p.cost = p.cost.add(cost);
+  p.contributed = p.contributed.add(cost);
 }
 
 /**
@@ -411,7 +423,7 @@ function insideDays(
 /**
  * Per-day {inflow, outflow} when cash is OUTSIDE the boundary: net invested
  * capital. Inflow = externally-funded acquisitions at cost; outflow = sells at
- * running average cost (so the cumulative net equals the cost basis still
+ * running average contributed cost (so the cumulative net equals the cost basis still
  * deployed, pairing correctly with the securities-only value used downstream).
  * All real acquisitions (incl. broker-credited ones) build the average-cost pool;
  * only externally-funded ones count toward `inflow`.
@@ -444,7 +456,9 @@ function walkOutsideDays(
       loanInstrument.set(tx.loanId, tx.instrumentId);
   }
 
-  for (const tx of sorted) {
+  const merger = mergerCarry(sorted, corporateActions);
+
+  for (const tx of merger.ordered) {
     advanceCorporateActions(tx.executedAt);
     if (isFinancingLeg(tx)) {
       // A financed purchase contributes the investor's own money only (docs/loans.md, #1459):
@@ -478,6 +492,13 @@ function walkOutsideDays(
       // at outflow time using tx.currency (the depot's base) — wrong for cross-currency
       // holdings where buys were priced in a non-base currency.
       const gross = poolAcquire(pool, tx);
+      // A merger's buy leg is no new money: it takes over the contributed cost its sell leg(s)
+      // drew, whatever price it carries (a taxable merger prices it at market value).
+      const carried = merger.carried(tx);
+      if (carried) {
+        const p = pool.get(tx.instrumentId)!;
+        p.contributed = p.contributed.sub(gross).add(carried);
+      }
       if (isExternalAcquisition(tx)) {
         // Convert from costCurrency to display only at the inflow boundary.
         const amount = D(convert(gross.toString(), tx.currency, display, fx));
@@ -502,17 +523,15 @@ function walkOutsideDays(
       points.push({ date: tx.executedAt, amount, isTransfer: true });
     } else if (tx.type === "sell") {
       const p = pool.get(tx.instrumentId);
-      const sellQty = p ? Decimal.min(D(tx.quantity).abs(), p.qty) : D(0);
-      const avg = p && p.qty.gt(0) ? p.cost.div(p.qty) : D(0);
-      const costOfSold = avg.mul(sellQty); // in costCurrency
-      if (p) {
-        p.qty = p.qty.sub(sellQty);
-        p.cost = p.cost.sub(costOfSold);
-      }
-      // A merger's sell leg removes the old position but returns no capital — the
-      // basis moves into the new instrument's buy leg. Draw the pool, skip outflow.
-      if (tx.kind !== "merger" && p) {
-        const amount = D(convert(costOfSold.toString(), p.costCurrency, display, fx));
+      const removed = poolRemove(pool, tx);
+      // A merger's sell leg removes the old position but returns no capital — its contributed
+      // cost moves into the new instrument's buy leg, and a later real sale of that fund
+      // withdraws it (not the stepped-up tax basis). Draw the pool, skip outflow.
+      if (tx.kind === "merger") {
+        if (removed) merger.draw(tx, removed);
+      } else if (p) {
+        const contributed = removed?.contributed ?? D(0); // in costCurrency
+        const amount = D(convert(contributed.toString(), p.costCurrency, display, fx));
         m.outflow = m.outflow.add(amount);
         points.push({ date: tx.executedAt, amount, isTransfer: false });
       }
