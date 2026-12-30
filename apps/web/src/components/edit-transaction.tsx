@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { AddTransactionForm, type AddTransactionInitial } from "@/components/add-transaction-form";
 import type { PickablePortfolio } from "@/components/portfolio-picker";
+import { useScopedHref } from "@/components/scope-link";
 import { depotOptionsFor, type CodedPortfolio } from "@/components/transactions-table/row-parts";
 import { useApiClient } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
@@ -26,6 +27,7 @@ export function EditTransaction({
 }) {
   const api = useApiClient();
   const router = useRouter();
+  const scoped = useScopedHref();
   const depotOptions = useMemo(
     () => (portfolios ? depotOptionsFor(portfolios) : undefined),
     [portfolios],
@@ -38,7 +40,7 @@ export function EditTransaction({
       transactionId={txId}
       initial={initial}
       onSuccess={() => {
-        router.push("/transactions");
+        router.push(scoped("/transactions"));
         router.refresh();
       }}
     />

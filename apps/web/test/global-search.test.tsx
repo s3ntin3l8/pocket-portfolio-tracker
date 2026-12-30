@@ -7,6 +7,9 @@ const push = vi.fn();
 const replace = vi.fn();
 const globalSearch = vi.fn();
 const suppressNextHistoryBack = vi.fn();
+const search = vi.hoisted(() => ({ params: new URLSearchParams() }));
+
+vi.mock("next/navigation", () => ({ useSearchParams: () => search.params }));
 
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({ push, replace }),
@@ -102,6 +105,7 @@ async function openAndSearch(query: string) {
 
 describe("GlobalSearch", () => {
   beforeEach(() => {
+    search.params = new URLSearchParams();
     push.mockClear();
     globalSearch.mockClear();
     suppressNextHistoryBack.mockClear();
@@ -179,6 +183,17 @@ describe("GlobalSearch", () => {
     await waitFor(() => {
       expect(screen.queryByPlaceholderText(s.placeholder)).not.toBeInTheDocument();
     });
+  });
+
+  it("keeps the URL scope when opening a searched instrument", async () => {
+    search.params = new URLSearchParams("scope=h%3AX");
+    globalSearch.mockResolvedValue({ instruments: [INSTRUMENT_RESULT], transactions: [] });
+
+    renderSearch();
+    await openAndSearch("BBCA");
+    fireEvent.click(screen.getByText("BBCA"));
+
+    expect(push).toHaveBeenCalledWith("/instruments/instr-1?scope=h%3AX");
   });
 
   it("navigates to transaction edit page on transaction select", async () => {
