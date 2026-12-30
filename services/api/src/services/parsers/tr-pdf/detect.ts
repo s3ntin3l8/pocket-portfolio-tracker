@@ -5,7 +5,7 @@ export const TR_ISIN_LABELED_RE = /ISIN:\s+([A-Z]{2}[A-Z0-9]{9}\d)/;
 export const BARE_ISIN_RE = /\b([A-Z]{2}[A-Z0-9]{9}\d)\b/;
 
 export const TR_BUCHUNG_RE =
-  /(?:WERTSTELLUNG|DATUM DER ZAHLUNG|BUCHUNGSDATUM)[^]*?(\d{2}\.\d{2}\.\d{4}|\d{4}-\d{2}-\d{2})\s+(-?[\d.,]+)\s+EUR/;
+  /(?:WERTSTELLUNG|DATUM DER ZAHLUNG|BUCHUNGSDATUM)[^]{1,200}?(\d{2}\.\d{2}\.\d{4}|\d{4}-\d{2}-\d{2})\s+(-?[\d.,]+)\s+EUR/;
 
 export function detectTrPdf(text: string): boolean {
   if (!TR_SIG_RE.test(text)) return false;

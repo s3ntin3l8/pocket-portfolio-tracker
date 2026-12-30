@@ -31,7 +31,7 @@ export function parseTrDividend(text: string): TrPdfResult {
   let name: string | undefined;
   if (isin) {
     const labeledM = text.match(new RegExp(`BETRAG\\s+([^:]{1,120}?)\\s*ISIN:\\s+${isin}`));
-    const m = labeledM ?? text.match(new RegExp(`BETRAG\\s+(.*?)${isin}`));
+    const m = labeledM ?? text.match(new RegExp(`BETRAG\\s+(.{1,200}?)${isin}`));
     name = m ? collapse(m[1]) : undefined;
   }
 

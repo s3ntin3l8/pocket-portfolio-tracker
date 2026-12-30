@@ -225,7 +225,7 @@ function parseDkbUmsatzliste(lines: string[]): CsvParseResult {
         // (money is never a float) — this price feeds the cross-source dedup fingerprint.
         price = new Decimal(amount).abs().div(new Decimal(quantity)).toFixed(8);
       }
-      const name = collapse(vz.match(/Gesch\.Art\s+\S+\s+(.*?)\s+ISIN\b/)?.[1] ?? "");
+      const name = collapse(vz.match(/Gesch\.Art\s+\S+\s+(.{1,200}?)\s+ISIN\b/)?.[1] ?? "");
       // DKB renamed the savings-plan label "Fondssparplan" → "Wertpapier-Sparplan"
       // around mid-2025; historical statements still carry the older wording, so match both.
       const isSavingsPlan = vz.includes("Wertpapier-Sparplan") || vz.includes("Fondssparplan");
@@ -267,7 +267,7 @@ function parseDkbUmsatzliste(lines: string[]): CsvParseResult {
         parseDkbDate(vz.match(/Wertpapierertrag\s+(\d{2}\.\d{2}\.\d{4})/)?.[1]) ?? date;
       const isin = vz.match(ISIN_RE)?.[1];
       const wkn = vz.match(WKN_RE)?.[1];
-      const name = collapse(vz.match(/WKN\s+\S+\s+(.*?)\s+ISIN\b/)?.[1] ?? "");
+      const name = collapse(vz.match(/WKN\s+\S+\s+(.{1,200}?)\s+ISIN\b/)?.[1] ?? "");
       draft = {
         assetClass: "equity",
         action: "dividend",

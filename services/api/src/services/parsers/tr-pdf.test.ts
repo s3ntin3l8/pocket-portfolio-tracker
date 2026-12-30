@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { detectTrPdf, parseTrPdf } from "./tr-pdf.js";
+import { MAX_PDF_PARSER_TEXT_CHARS } from "./pdf-text.js";
 
 // ---------------------------------------------------------------------------
 // Minimal fixture builders
@@ -466,5 +467,57 @@ describe("parseTrPdf — USD dividend", () => {
   it("generates a stable externalId from depot+isin+paydate", () => {
     const [d] = parseTrPdf(text).drafts;
     expect(d.externalId).toBe("tr:div:9876543210:US0378331005:2025-02-25");
+  });
+});
+
+describe("parseTrPdf — trade name picks the last valid BETRAG", () => {
+  it("keeps the last BETRAG that precedes the labeled ISIN", () => {
+    const base = trTradeFixture({ name: "Later Name" });
+    const text =
+      base.replace(
+        "BETRAG Later Name ISIN:",
+        "BETRAG Earlier Name ISIN: IE00B5BMR087 10 Stk. 1,00 EUR 10,00 EUR\n" +
+          "BETRAG Later Name ISIN:",
+      ) + "\nBETRAG Orphan without isin";
+    expect(parseTrPdf(text).drafts[0].name).toBe("Later Name");
+  });
+});
+
+function repeatToLength(piece: string, length: number): string {
+  return piece.repeat(Math.ceil(length / piece.length)).slice(0, length);
+}
+
+describe("parseTrPdf — adversarial text is bounded and linear", () => {
+  it("parses a 150k-character trade text with a leading ISIN and no BETRAG in under 1s", () => {
+    const adversarial = (
+      "Trade Republic Bank GmbH DATUM 25.02.2025 DEPOT 1234567890 WERTPAPIERABRECHNUNG " +
+      "AUSFÜHRUNG abc123 ISIN: DE0001234567 " +
+      repeatToLength("a ", 150_000)
+    ).slice(0, 150_000);
+    const started = performance.now();
+    const result = parseTrPdf(adversarial);
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(result.drafts).toEqual([]);
+  });
+
+  it("parses a 150k-character dividend text of BETRAG labels without a trailing ISIN in under 1s", () => {
+    const adversarial = (
+      "Trade Republic Bank GmbH DATUM 25.02.2025 DEPOT 1234567890 DIVIDENDE " +
+      "ISIN: DE0001234567 " +
+      repeatToLength("BETRAG x ", 150_000)
+    ).slice(0, 150_000);
+    const started = performance.now();
+    parseTrPdf(adversarial);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
+
+describe("parseTrPdf — text length cap", () => {
+  it("returns no drafts and one error when rawText exceeds MAX_PDF_PARSER_TEXT_CHARS", () => {
+    expect(MAX_PDF_PARSER_TEXT_CHARS).toBe(200_000);
+    const overCap = trTradeFixture() + " " + "x".repeat(MAX_PDF_PARSER_TEXT_CHARS);
+    const result = parseTrPdf(overCap);
+    expect(result.drafts).toEqual([]);
+    expect(result.errors).toHaveLength(1);
   });
 });

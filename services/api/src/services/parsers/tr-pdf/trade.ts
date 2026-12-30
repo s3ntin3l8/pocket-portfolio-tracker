@@ -60,8 +60,22 @@ export function parseTrTrade(text: string): TrPdfResult {
   const isin = text.match(TR_ISIN_LABELED_RE)?.[1];
   let name: string | undefined;
   if (isin) {
-    const m = text.match(new RegExp(`.*BETRAG\\s+([^:]{1,120}?)\\s*ISIN:\\s+${isin}`));
-    name = m ? collapse(m[1]) : undefined;
+    // The old greedy `.*` picked the LAST `BETRAG` followed within 120 non-colon
+    // characters by `ISIN: <isin>`. Walk backwards from the last `BETRAG` with a sticky
+    // body regex instead, keeping the same choice in linear time.
+    const body = new RegExp(`\\s+([^:]{1,120}?)\\s*ISIN:\\s+${isin}`, "y");
+    for (
+      let at = text.lastIndexOf("BETRAG");
+      at !== -1;
+      at = at > 0 ? text.lastIndexOf("BETRAG", at - 1) : -1
+    ) {
+      body.lastIndex = at + "BETRAG".length;
+      const m = body.exec(text);
+      if (m) {
+        name = collapse(m[1]);
+        break;
+      }
+    }
   }
 
   const qtyM = text.match(/([0-9][0-9.,]*)\s+Stk\./);

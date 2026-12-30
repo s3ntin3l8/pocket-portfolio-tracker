@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { detectDkbPdf, parseDkbPdf } from "./dkb-pdf.js";
+import { MAX_PDF_PARSER_TEXT_CHARS } from "./pdf-text.js";
 
 // Fixtures are the real `unpdf` text output of actual DKB settlement PDFs (the flattened,
 // space-joined stream), SANITISED: account holder names → Max Mustermann, IBANs / Konto /
@@ -277,5 +278,41 @@ describe("parseDkbPdf — ETF savings-plan execution", () => {
       venue: "Börse Tradegate",
       externalId: "dkb:1785786700",
     });
+  });
+});
+
+function repeatToLength(piece: string, length: number): string {
+  return piece.repeat(Math.ceil(length / piece.length)).slice(0, length);
+}
+
+describe("parseDkbPdf — adversarial text is bounded and linear", () => {
+  it("parses a 150k-character merger text without a matching leg in under 1s", () => {
+    const adversarial = (
+      "Kapitalmaßnahme Fondsverschmelzung Einbuchung Kurswert Depotnummer 999999001 " +
+      repeatToLength("Ausbuchung Stück 1 x ", 150_000)
+    ).slice(0, 150_000);
+    const started = performance.now();
+    const result = parseDkbPdf(adversarial);
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(result.drafts).toEqual([]);
+    expect(result.errors).toHaveLength(1);
+  });
+
+  it("parses a 150k-character security-name text with the ISIN first in under 1s", () => {
+    const adversarial = ("US5949181045 " + repeatToLength("Stück 1 x ", 150_000)).slice(0, 150_000);
+    const started = performance.now();
+    const result = parseDkbPdf(adversarial);
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(result.drafts).toEqual([]);
+  });
+});
+
+describe("parseDkbPdf — text length cap", () => {
+  it("returns no drafts and one error when rawText exceeds MAX_PDF_PARSER_TEXT_CHARS", () => {
+    expect(MAX_PDF_PARSER_TEXT_CHARS).toBe(200_000);
+    const overCap = DIVIDEND + " " + "x".repeat(MAX_PDF_PARSER_TEXT_CHARS);
+    const result = parseDkbPdf(overCap);
+    expect(result.drafts).toEqual([]);
+    expect(result.errors).toHaveLength(1);
   });
 });

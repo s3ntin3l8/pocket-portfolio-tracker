@@ -250,6 +250,23 @@ describe("parseDkb — Girokonto Umsatzliste, hand-curated / transliterated rows
   });
 });
 
+describe("parseDkb — adversarial Verwendungszweck is bounded", () => {
+  it("parses a row whose purpose cell has 150k characters of Gesch.Art without ISIN in under 1s", () => {
+    const filler = "Gesch.Art x ".repeat(12_500); // 150 000 characters
+    const vz = `Depot 0506740786 Wertp.Abrechn. 05.06.2026 000006520078300 WKN A2H9Q0 ${filler}`;
+    const csv = [
+      '"Girokonto u18";"DE78120300001066505387"',
+      '""',
+      '"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"',
+      `"08.06.26";"09.06.26";"Gebucht";"Max Mustermann";"DKB AG";"${vz}";"Ausgang";"0000000000";"-25";"";"";""`,
+    ].join("\n");
+    const started = performance.now();
+    const result = parseDkb(csv);
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(result).toBeDefined();
+  });
+});
+
 describe("parseDkb — unrecognised format", () => {
   it("reports an error rather than throwing", () => {
     const { drafts, errors } = parseDkb("foo;bar;baz\n1;2;3");
