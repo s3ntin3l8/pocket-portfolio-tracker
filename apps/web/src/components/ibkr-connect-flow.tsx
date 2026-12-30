@@ -37,6 +37,7 @@ export function IbkrConnectFlow({
   onChanged,
   compact = false,
   boundElsewhere = false,
+  connectionSettings,
 }: {
   client: IbkrConnectClient;
   portfolioId: string;
@@ -46,6 +47,8 @@ export function IbkrConnectFlow({
    *  status keeps the full flow. */
   compact?: boolean;
   boundElsewhere?: boolean;
+  /** Connection settings rendered below the state while the connection is connected or expired. */
+  connectionSettings?: React.ReactNode;
 }) {
   const t = useTranslations("InteractiveBrokers");
   const [phase, setPhase] = useState<Phase>(phaseFor(initial.status));
@@ -272,6 +275,9 @@ export function IbkrConnectFlow({
           </div>
         </div>
       )}
+
+      {phase === "connected" && connectionSettings}
+      {phase === "form" && initial.status === "expired" && connectionSettings}
     </div>
   );
 }

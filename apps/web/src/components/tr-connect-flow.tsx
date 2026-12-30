@@ -58,6 +58,7 @@ export function TrConnectFlow({
   onChanged,
   compact = false,
   wide = false,
+  connectionSettings,
 }: {
   client: TrConnectClient;
   /**
@@ -79,6 +80,9 @@ export function TrConnectFlow({
   /** Use the whole width of a wide card at `desk` (the depot page): the renew explanation
    *  beside its action. Dialogs, panels and onboarding leave it off and stay narrow. */
   wide?: boolean;
+  /** Connection settings rendered below the state (connected or expired without the credentials
+   *  form open). The connection card passes the auto-book switch; other callers pass nothing. */
+  connectionSettings?: React.ReactNode;
 }) {
   const t = useTranslations("TradeRepublic");
   const [phase, setPhase] = useState<Phase>(phaseFor(initial.status, initial.pairingMethod));
@@ -607,6 +611,12 @@ export function TrConnectFlow({
           </div>
         </div>
       )}
+
+      {/* Settings belong on a working or expired connection, not on a fresh pairing or
+          credentials entry: while the alternate credentials form is open the expired state
+          stays a setup. */}
+      {phase === "connected" && connectionSettings}
+      {phase === "form" && initial.status === "expired" && !showForm && connectionSettings}
     </div>
   );
 }
