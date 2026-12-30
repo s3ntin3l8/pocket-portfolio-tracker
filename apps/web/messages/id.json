@@ -4221,6 +4221,7 @@
     "auditAction": "Tindakan",
     "auditTarget": "Target",
     "auditDetails": "Detail",
+    "auditDetailsFor": "Detail: {action}, {target}, {time}",
     "usersSummary": "{count} pengguna · {stored} tersimpan{newest, select, none {} other { · terbaru {newest}}}",
     "usersYou": "Anda",
     "usersEmail": "Email",

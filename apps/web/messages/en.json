@@ -4221,6 +4221,7 @@
     "auditAction": "Action",
     "auditTarget": "Target",
     "auditDetails": "Details",
+    "auditDetailsFor": "Details: {action}, {target}, {time}",
     "usersSummary": "{count, plural, one {# user} other {# users}} · {stored} stored{newest, select, none {} other { · newest {newest}}}",
     "usersYou": "You",
     "usersEmail": "Email",

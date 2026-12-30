@@ -67,6 +67,17 @@ describe("AuditSection", () => {
     expect(container.querySelector("pre")).toHaveTextContent('"note": "<img src=x>"');
   });
 
+  it("names each disclosure after its entry", async () => {
+    client.getAdminAuditLog.mockResolvedValue([
+      entry({ meta: { force: true } }),
+      entry({ id: "a2", action: "create_user", target: "user-2", meta: { isAdmin: false } }),
+    ]);
+    const { container } = await renderSection();
+    const [first, second] = container.querySelectorAll("summary");
+    expect(first).toHaveAccessibleName("Details: trigger_job, scrape-antam, Dec 5, 2026, 14:30");
+    expect(second).toHaveAccessibleName("Details: create_user, user-2, Dec 5, 2026, 14:30");
+  });
+
   it("shows the empty state for no entries", async () => {
     client.getAdminAuditLog.mockResolvedValue([]);
     await renderSection();

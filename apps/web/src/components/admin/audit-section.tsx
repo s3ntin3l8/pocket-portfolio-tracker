@@ -28,13 +28,14 @@ export function AuditSection({ entries, fmt }: { entries: AdminAuditEntry[]; fmt
           {entries.map((e) => {
             const at = new Date(e.at);
             const meta = metaText(e.meta);
+            const time = `${fmt.date(at)}, ${fmt.time(at)}`;
             return (
               <li
                 key={e.id}
                 className="grid min-w-0 gap-x-4 gap-y-1 border-t border-line py-3 text-body-sm tab:grid-cols-[11rem_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]"
               >
                 <time dateTime={e.at} className="tabular text-muted-foreground">
-                  {fmt.date(at)}, {fmt.time(at)}
+                  {time}
                 </time>
                 <span className="min-w-0 break-words">
                   <span className="sr-only">{t("auditActor")}: </span>
@@ -50,7 +51,14 @@ export function AuditSection({ entries, fmt }: { entries: AdminAuditEntry[]; fmt
                 </span>
                 {meta && (
                   <details className="min-w-0 tab:col-span-full">
-                    <summary className="min-h-hit cursor-pointer py-3 text-muted-foreground hover:text-foreground">
+                    <summary
+                      aria-label={t("auditDetailsFor", {
+                        action: e.action,
+                        target: e.target,
+                        time,
+                      })}
+                      className="min-h-hit cursor-pointer py-3 text-muted-foreground hover:text-foreground"
+                    >
                       {t("auditDetails")}
                     </summary>
                     <pre className="whitespace-pre-wrap break-words rounded-tile bg-muted p-2 font-mono text-body-sm">
