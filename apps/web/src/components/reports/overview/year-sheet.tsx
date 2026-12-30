@@ -28,11 +28,11 @@ interface Line {
 }
 
 /** Start value, net contributed and gain side by side, each as wide as its size (a withdrawal
- *  or a loss too). Decorative: the sheet writes all three amounts. */
+ *  or a loss too); a year measured at zero throughout is the bare track. Decorative: the sheet
+ *  writes all three amounts. */
 function GainBar({ start, contributed, gain }: Record<"start" | "contributed" | "gain", number>) {
   const total = Math.abs(start) + Math.abs(contributed) + Math.abs(gain);
-  if (total === 0) return null;
-  const width = (v: number) => ({ width: `${(Math.abs(v) / total) * 100}%` });
+  const width = (v: number) => ({ width: `${total === 0 ? 0 : (Math.abs(v) / total) * 100}%` });
   return (
     <div aria-hidden data-gain-bar className="flex h-2 overflow-hidden rounded-full bg-muted">
       <span data-segment="start" style={{ ...width(start), ...neutralStepStyle(3) }} />

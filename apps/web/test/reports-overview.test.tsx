@@ -583,6 +583,39 @@ describe("Money by year", () => {
     expect(bar.querySelector("[data-segment=gain]")).toHaveClass(fill);
   });
 
+  const barWidths = (sheet: HTMLElement) =>
+    [...sheet.querySelectorAll<HTMLElement>("[data-gain-bar] [data-segment]")].map((e) =>
+      parseFloat(e.style.width),
+    );
+
+  it("makes each bar segment as wide as its share of the three sizes", async () => {
+    const sheet = await openYear({
+      netWorthYearStart: { value: "1100", date: "2024-12-31" },
+      netContributed: "-500",
+      gain: "120",
+    });
+    const widths = barWidths(sheet);
+    expect(widths).toHaveLength(3);
+    [1100, 500, 120].forEach((size, i) => expect(widths[i]).toBeCloseTo((size / 1720) * 100, 3));
+  });
+
+  it("writes a measured zero gain unsigned and untoned", async () => {
+    const sheet = await openYear({ gain: "0" });
+    const line = sheet.querySelector<HTMLElement>("[data-year-gain]")!;
+    const figure = within(line).getByText("€0.00");
+    expect(figure).not.toHaveClass("text-success");
+    expect(figure).not.toHaveClass("text-destructive");
+  });
+
+  it("keeps an empty bar for a year measured at zero throughout", async () => {
+    const sheet = await openYear({
+      netWorthYearStart: { value: "0", date: "2024-12-31" },
+      netContributed: "0",
+      gain: "0",
+    });
+    expect(barWidths(sheet)).toEqual([0, 0, 0]);
+  });
+
   it("takes the start from the start snapshot, not the year before's end", async () => {
     const sheet = await openYear({ netWorthYearStart: { value: "990", date: "2024-12-30" } });
     expect(within(sheet).getByText(/from €990\.00 at the start of 2025/)).toBeInTheDocument();
