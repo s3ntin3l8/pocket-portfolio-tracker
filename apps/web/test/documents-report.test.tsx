@@ -179,8 +179,11 @@ describe("DocumentsReport", () => {
     const gold = { ...A, annualTaxReportExpected: false };
     renderReport({ scopeDepots: [gold] });
     const strip = screen.getByRole("region", { name: "Documents at a glance" });
-    expect(within(strip).getByText("no report due")).toBeInTheDocument();
+    // Coverage and Missing both read "—", never a zero that looks like a complete year.
+    expect(within(strip).getAllByText("no report due")).toHaveLength(2);
+    expect(within(strip).getAllByText("—")).toHaveLength(2);
     expect(within(strip).queryByText("0 of 0")).not.toBeInTheDocument();
+    expect(within(strip).queryByText("for 2025")).not.toBeInTheDocument();
     expect(screen.getByText("No depot has a 2025 report due.")).toBeInTheDocument();
     expect(screen.queryByText("Every depot's 2025 report is in.")).not.toBeInTheDocument();
   });

@@ -366,8 +366,8 @@ export function DocumentsReport({
           {
             key: "missing",
             label: t("figMissing"),
-            value: coverage.latestMissing.length,
-            sub: t("missingSub", { year: latest }),
+            value: due === 0 ? "—" : coverage.latestMissing.length,
+            sub: t(due === 0 ? "coverageNotExpected" : "missingSub", { year: latest }),
           },
           {
             key: "sync",
