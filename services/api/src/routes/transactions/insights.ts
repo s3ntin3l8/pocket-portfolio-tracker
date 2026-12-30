@@ -185,7 +185,7 @@ export function registerInsightsRoutes(app: FastifyInstance) {
           portfolioReturn: string;
           benchmarkReturn: string;
           trackingError: string | null;
-          correlation: string;
+          correlation: string | null;
           since: string;
         } | null = null;
         if (indexed.length > 0) {

@@ -87,6 +87,27 @@ describe("BenchmarkCard", () => {
     expect(screen.queryByText("—")).not.toBeInTheDocument();
   });
 
+  it("shows a measured zero correlation as 0.00, not as unmeasurable", () => {
+    renderCard({ symbol: "^GSPC", activeReturn: "0.01", trackingError: "0.01", correlation: "0" });
+    expect(screen.getByText("0.00")).toBeInTheDocument();
+    expect(screen.queryByText("—")).not.toBeInTheDocument();
+  });
+
+  it("shows a dash when correlation could not be measured", () => {
+    renderCard({ symbol: "^GSPC", activeReturn: "0.01", trackingError: "0.01", correlation: null });
+    expect(screen.getByText("—")).toBeInTheDocument();
+  });
+
+  it("shows a dash when an older API omits correlation", () => {
+    renderCard({
+      symbol: "^GSPC",
+      activeReturn: "0.01",
+      trackingError: "0.01",
+    } as unknown as InsightsBenchmark);
+    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.queryByText("NaN")).not.toBeInTheDocument();
+  });
+
   it("keeps the plain label for a response without a window start", () => {
     renderCard({
       symbol: "^GSPC",

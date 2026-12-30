@@ -131,6 +131,55 @@ describe("computeActiveReturn", () => {
     expect(d.activeReturn).toBe(w.activeReturn);
   });
 
+  it("returns null correlation when either series is flat (not measurable)", () => {
+    const compound = (rets: number[]) => {
+      let index = 100;
+      const pts: number[] = [0];
+      for (const r of rets) {
+        index *= 1 + r;
+        pts.push((index / 100 - 1) * 100);
+      }
+      return pts;
+    };
+    const dates = ["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04"];
+    const flatPortfolio = dates.map((date) => ({ date, pct: "0" }));
+    const movingBenchmark = compound([0.01, -0.02, 0.015]).map((pct, i) => ({
+      date: dates[i],
+      pct: String(pct),
+    }));
+    expect(computeActiveReturn(flatPortfolio, movingBenchmark)!.correlation).toBeNull();
+
+    const movingPortfolio = compound([0.01, 0.02, -0.01]).map((pct, i) => ({
+      date: dates[i],
+      pct: String(pct),
+    }));
+    const flatBenchmark = dates.map((date) => ({ date, pct: "0" }));
+    expect(computeActiveReturn(movingPortfolio, flatBenchmark)!.correlation).toBeNull();
+  });
+
+  it("returns a measured number (not null) for an uncorrelated pair", () => {
+    const compound = (rets: number[]) => {
+      let index = 100;
+      const pts: number[] = [0];
+      for (const r of rets) {
+        index *= 1 + r;
+        pts.push((index / 100 - 1) * 100);
+      }
+      return pts;
+    };
+    // Both have non-zero variance; the period returns are uncorrelated (covariance 0).
+    const pfRets = [0.01, -0.01, 0.01, -0.01];
+    const bmRets = [0.01, 0.01, -0.01, -0.01];
+    const dates = ["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04", "2026-01-05"];
+    const portfolioIndex = compound(pfRets).map((pct, i) => ({ date: dates[i], pct: String(pct) }));
+    const benchmarkIndex = compound(bmRets).map((pct, i) => ({ date: dates[i], pct: String(pct) }));
+
+    const result = computeActiveReturn(portfolioIndex, benchmarkIndex);
+    expect(result).not.toBeNull();
+    expect(result!.correlation).not.toBeNull();
+    expect(Number(result!.correlation)).toBeCloseTo(0, 6);
+  });
+
   it("leaves correlation unscaled (dimensionless, scale-invariant)", () => {
     // Portfolio moves in perfect lockstep with the benchmark — the benchmark's
     // period-over-period RETURN is exactly 2× the portfolio's every period (not just

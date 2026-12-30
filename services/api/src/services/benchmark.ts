@@ -424,7 +424,8 @@ export function computeActiveReturn(
   benchmarkReturn: string;
   /** Null when the series' sampling frequency can't be measured (no positive date span). */
   trackingError: string | null;
-  correlation: string;
+  /** Pearson's r; null when either series has zero variance (not measurable), "0" is a real 0. */
+  correlation: string | null;
   /** First date both series cover — the start of the window every figure measures. */
   since: string;
 } | null {
@@ -520,7 +521,7 @@ export function computeActiveReturn(
     varPf += dPf ** 2;
     varBm += dBm ** 2;
   }
-  const correlation = varPf > 0 && varBm > 0 ? cov / Math.sqrt(varPf * varBm) : 0;
+  const correlation = varPf > 0 && varBm > 0 ? cov / Math.sqrt(varPf * varBm) : null;
 
   // `pf`/`bm` (and thus trackingError above) are in percentage-POINT units, because
   // chainIndex's `pct` is already ×100 (e.g. 12.5 meaning +12.5%). Divide by 100 here so it
@@ -533,7 +534,7 @@ export function computeActiveReturn(
     portfolioReturn: portfolioReturn.toString(),
     benchmarkReturn: benchmarkReturn.toString(),
     trackingError: trackingError === null ? null : String(trackingError / 100),
-    correlation: String(correlation),
+    correlation: correlation === null ? null : String(correlation),
     since: raw[0].date,
   };
 }
