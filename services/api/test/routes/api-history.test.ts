@@ -1,9 +1,12 @@
+import * as marketData from "../../src/services/market-data.js";
+import { callCounts } from "../../src/services/market-data/call-tracker.js";
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import {
   benchmarkPrices,
   instruments,
   portfolioSnapshots,
+  prices,
   transactions,
   userBenchmarkSymbols,
   users as schemaUsers,
@@ -16,6 +19,7 @@ import {
   app,
   token,
   auth,
+  mintReadPat,
   setupApiApp,
   teardownApiApp,
   seedUserAPortfolio,
@@ -24,6 +28,7 @@ import {
 describe("auth + portfolios + transactions", () => {
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   beforeAll(async () => {
@@ -116,6 +121,74 @@ describe("auth + portfolios + transactions", () => {
       headers: auth(t),
     });
     expect(missing.statusCode).toBe(404);
+  });
+
+  it("serves only stored daily closes to a read-scoped PAT", async () => {
+    const session = await token("history-reader");
+    const headers = auth(await mintReadPat(session));
+    const [inst, other, empty] = await app.db
+      .insert(instruments)
+      .values(
+        ["HIST-STORED", "HIST-OTHER", "HIST-EMPTY"].map((symbol) => ({
+          symbol,
+          market: "IDX",
+          assetClass: "equity" as const,
+          currency: "IDR",
+          name: symbol,
+        })),
+      )
+      .returning();
+
+    const now = new Date();
+    vi.setSystemTime(now);
+    const date = (offset: number) => {
+      const day = new Date(now);
+      day.setUTCDate(day.getUTCDate() + offset);
+      return toDateKey(day);
+    };
+    const older = { date: date(-31), close: "99", currency: "IDR" };
+    const boundary = { date: date(-30), close: "100.25", currency: "IDR" };
+    const latest = { date: date(0), close: "105.50", currency: "IDR" };
+    const future = { date: date(1), close: "110", currency: "IDR" };
+    await app.db
+      .insert(prices)
+      .values([
+        ...[latest, older, boundary, future].map((row) => ({ instrumentId: inst.id, ...row })),
+        { instrumentId: other.id, ...latest, close: "200" },
+      ]);
+
+    const getMarketData = vi.spyOn(marketData, "getMarketData");
+    const getHistory = vi.spyOn(MarketDataService.prototype, "getHistory");
+    callCounts.clear();
+    const historyUrl = `/instruments/${inst.id}/history`;
+    for (const [url, expected] of [
+      [`${historyUrl}?range=1mo`, [boundary, latest]],
+      [`${historyUrl}?range=max`, [older, boundary, latest, future]],
+      [`/instruments/${empty.id}/history`, []],
+    ] as const) {
+      const res = await app.inject({ url, headers });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual(expected);
+    }
+
+    const missing = await app.inject({
+      url: "/instruments/00000000-0000-0000-0000-000000000000/history",
+      headers,
+    });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.json()).toEqual({ error: "instrument_not_found" });
+    expect(getMarketData).not.toHaveBeenCalled();
+    expect(getHistory).not.toHaveBeenCalled();
+    expect(callCounts.size).toBe(0);
+
+    const live = await app.inject({ url: `${historyUrl}?range=1mo`, headers: auth(session) });
+    expect(live.statusCode).toBe(200);
+    expect(live.json()).toEqual([]);
+    expect(getMarketData).toHaveBeenCalledOnce();
+    expect(getHistory).toHaveBeenCalledWith(
+      { symbol: inst.symbol, market: "IDX", assetClass: "equity", currency: "IDR" },
+      "1mo",
+    );
   });
 
   it("isolates portfolios between users", async () => {

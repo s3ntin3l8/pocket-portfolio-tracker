@@ -70,12 +70,12 @@ function buildMcpServer(client: ApiClient, write: boolean, skills?: SkillsExtens
         // A write tool only ever creates drafts the user confirms: additive, repeatable (the same
         // content is the same import), never destructive.
         annotations: readOnly
-          ? { readOnlyHint: true, openWorldHint: false }
+          ? { readOnlyHint: true, openWorldHint: tool.openWorld === true }
           : {
               readOnlyHint: false,
               destructiveHint: false,
               idempotentHint: true,
-              openWorldHint: false,
+              openWorldHint: tool.openWorld === true,
             },
       },
       async (args: unknown, ctx: ServerContext) => {

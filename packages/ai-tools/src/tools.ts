@@ -510,12 +510,14 @@ export function createTools(client: ApiClient, opts: CreateToolsOptions = {}): A
 
   add({
     name: "get_instrument",
+    openWorld: true,
     title: "Instrument & price history",
     description:
       "One instrument: identity (symbol, name, ISIN, asset class, market, currency), its price history over a " +
       "range as a downsampled series (≤60 points, native currency, with the latest close) and, for a " +
       "write-scoped login only, fundamentals (P/E, dividend yield, 52-week range). Get the instrumentId " +
-      "from get_holdings, search_transactions or lookup_instrument. Prices are market data, not advice.",
+      "from get_holdings, search_transactions or lookup_instrument. With a read-only login, history " +
+      "uses stored daily closes only and can be sparse or empty. Prices are market data, not advice.",
     inputSchema: z.object({
       instrumentId: id().describe("Instrument id"),
       range: z.enum(INSTRUMENT_RANGES).default("1y"),
@@ -558,6 +560,12 @@ export function createTools(client: ApiClient, opts: CreateToolsOptions = {}): A
         points,
         fundamentals,
         ...(fundamentalsNote ? { fundamentalsNote } : {}),
+        ...(!opts.write
+          ? {
+              historyNote:
+                "From stored daily closes only with a read-only login; can be sparse or empty.",
+            }
+          : {}),
       };
     },
   });
@@ -996,12 +1004,15 @@ export function createTools(client: ApiClient, opts: CreateToolsOptions = {}): A
 
   add({
     name: "resolve_instrument",
+    openWorld: true,
     title: "Resolve an unknown instrument",
     description:
       "Look an instrument up at the market-data providers by ticker, name or ISIN (including ISIN to " +
       "ticker resolution) when it is not yet in the user's data: returns symbol, isin, name, assetClass, " +
       "market and currency, up to 10 matches. Use lookup_instrument for instruments already known to " +
-      "Pocket. Present candidates and let the user choose; never assume one when several match.",
+      "Pocket. With a read-only login, this tool lists only instruments Pocket already stores, so an " +
+      "empty list does not mean the market does not know the instrument. Present candidates and let " +
+      "the user choose; never assume one when several match.",
     inputSchema: z.object({ q: z.string().min(1).max(100) }),
     handler: async ({ q }) => {
       const list = await client.lookupInstruments(q);

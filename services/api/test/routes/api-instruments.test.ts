@@ -1,10 +1,21 @@
+import * as marketData from "../../src/services/market-data.js";
+import { callCounts } from "../../src/services/market-data/call-tracker.js";
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 import { instruments } from "@portfolio/db";
-import { app, token, adminToken, auth, setupApiApp, teardownApiApp } from "./api-fixture.js";
+import {
+  app,
+  token,
+  adminToken,
+  auth,
+  mintReadPat,
+  setupApiApp,
+  teardownApiApp,
+} from "./api-fixture.js";
 
 describe("auth + portfolios + transactions", () => {
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   beforeAll(async () => {
@@ -152,6 +163,46 @@ describe("auth + portfolios + transactions", () => {
       headers: auth(t),
     });
     expect(blank.statusCode).toBe(400);
+  });
+
+  it("looks up stored instruments only with a read-scoped PAT", async () => {
+    const session = await token("lookup-reader");
+    const headers = auth(await mintReadPat(session));
+    const url = "/instruments/lookup?q=BBCA";
+    const getMarketData = vi.spyOn(marketData, "getMarketData");
+    callCounts.clear();
+
+    const miss = await app.inject({ url, headers });
+    expect(miss.statusCode).toBe(200);
+    expect(miss.json()).toEqual([]);
+
+    const stored = {
+      symbol: "BBCA",
+      name: "Stored Bank Central Asia",
+      market: "IDX",
+      assetClass: "equity" as const,
+      currency: "IDR",
+      isin: "ID1000109507",
+      wkn: "TEST01",
+    };
+    await app.db.insert(instruments).values(stored);
+    for (const q of ["BBCA", "stored bank", "id1000109507", "test01"]) {
+      const hit = await app.inject({
+        url: `/instruments/lookup?q=${encodeURIComponent(q)}`,
+        headers,
+      });
+      expect(hit.statusCode).toBe(200);
+      expect(hit.json()).toEqual([{ ...stored, source: "stored" }]);
+    }
+    expect(getMarketData).not.toHaveBeenCalled();
+    expect(callCounts.size).toBe(0);
+
+    const live = await app.inject({ url, headers: auth(session) });
+    expect(live.statusCode).toBe(200);
+    expect(live.json()).toContainEqual(
+      expect.objectContaining({ symbol: "BBCA", name: "Bank Central Asia Tbk", source: "fixture" }),
+    );
+    expect(getMarketData).toHaveBeenCalledOnce();
   });
 
   it("patches an instrument's ISIN and WKN (admin only)", async () => {

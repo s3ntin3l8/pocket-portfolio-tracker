@@ -35,6 +35,17 @@ describe("ai-tools", () => {
     for (const t of tools) expect(t.description.length).toBeGreaterThan(20);
   });
 
+  it("marks only instrument history and resolution as open world", () => {
+    for (const write of [false, true]) {
+      expect(
+        createTools(client, { write })
+          .filter((t) => t.openWorld)
+          .map((t) => t.name)
+          .sort(),
+      ).toEqual(["get_instrument", "resolve_instrument"]);
+    }
+  });
+
   it.each(Object.keys(inputs))("%s never leaks a sensitive key", async (name) => {
     const t = byName(name.split("#")[0]!);
     const out = await t.handler(t.inputSchema.parse(inputs[name]));

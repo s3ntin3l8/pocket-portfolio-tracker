@@ -1,7 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { asc, eq, ilike, or, count } from "drizzle-orm";
-import { instruments, providerSettings } from "@portfolio/db";
+import { and, asc, eq, gte, ilike, lte, or, count } from "drizzle-orm";
+import { toDateKey } from "@portfolio/core";
+import { instruments, prices, providerSettings } from "@portfolio/db";
 import {
   assetClassSchema,
   bondCouponRateScheduleSchema,
@@ -19,6 +20,7 @@ import {
   updateInstrument,
 } from "../services/instruments.js";
 import { getMarketData, goldSources, getBorseFrankfurt } from "../services/market-data.js";
+import { isReadOnlyPat } from "../plugins/auth.js";
 import { cacheKey } from "./helpers.js";
 import { withDerivationCache, createStore } from "../lib/derivation-cache.js";
 import {
@@ -70,6 +72,40 @@ export const HISTORY_RANGES = [
   "max",
 ] as const;
 const historyQuerySchema = z.object({ range: z.enum(HISTORY_RANGES).default("1y") });
+const HISTORY_RANGE_DAYS = {
+  "1d": 1,
+  "5d": 5,
+  "1mo": 30,
+  "3mo": 91,
+  "6mo": 182,
+  "1y": 365,
+  "2y": 730,
+  "5y": 1826,
+  "10y": 3652,
+} satisfies Record<Exclude<(typeof HISTORY_RANGES)[number], "ytd" | "max">, number>;
+
+function storedHistoryWindow(range: (typeof HISTORY_RANGES)[number]) {
+  if (range === "max") return undefined;
+  const start = new Date();
+  const today = toDateKey(start);
+  if (range === "ytd") {
+    start.setUTCMonth(0, 1);
+  } else {
+    start.setUTCDate(start.getUTCDate() - HISTORY_RANGE_DAYS[range]);
+  }
+  return and(gte(prices.date, toDateKey(start)), lte(prices.date, today));
+}
+
+function instrumentMatches(q: string) {
+  const pattern = `%${q}%`;
+  return or(
+    ilike(instruments.symbol, pattern),
+    ilike(instruments.name, pattern),
+    ilike(instruments.isin, pattern),
+    ilike(instruments.wkn, pattern),
+  );
+}
+
 const patchInstrumentSchema = z.object({
   isin: z.string().nullable().optional(),
   wkn: z.string().nullable().optional(),
@@ -112,14 +148,7 @@ export async function instrumentsRoute(app: FastifyInstance) {
       const page = parsed.page;
       const ck = cacheKey("instruments", q || "", page, pageSize);
       const { rows, total } = await withDerivationCache(instrumentsCache, ck, async () => {
-        const conditions = q
-          ? or(
-              ilike(instruments.symbol, `%${q}%`),
-              ilike(instruments.name, `%${q}%`),
-              ilike(instruments.isin, `%${q}%`),
-              ilike(instruments.wkn, `%${q}%`),
-            )
-          : undefined;
+        const conditions = q ? instrumentMatches(q) : undefined;
         const [cnt, _rows] = await Promise.all([
           conditions
             ? app.db
@@ -156,14 +185,7 @@ export async function instrumentsRoute(app: FastifyInstance) {
     }
 
     // Legacy path: no pagination, return bare array.
-    const conditions = q
-      ? or(
-          ilike(instruments.symbol, `%${q}%`),
-          ilike(instruments.name, `%${q}%`),
-          ilike(instruments.isin, `%${q}%`),
-          ilike(instruments.wkn, `%${q}%`),
-        )
-      : undefined;
+    const conditions = q ? instrumentMatches(q) : undefined;
     const rows = await app.db
       .select()
       .from(instruments)
@@ -179,6 +201,30 @@ export async function instrumentsRoute(app: FastifyInstance) {
   // which only matches already-saved reference data. Provider failures degrade to [].
   app.get("/instruments/lookup", { preHandler: app.authenticate }, async (request) => {
     const { q } = lookupQuerySchema.parse(request.query);
+    if (isReadOnlyPat(request)) {
+      return app.db
+        .select({
+          symbol: instruments.symbol,
+          name: instruments.name,
+          market: instruments.market,
+          assetClass: instruments.assetClass,
+          currency: instruments.currency,
+          isin: instruments.isin,
+          wkn: instruments.wkn,
+        })
+        .from(instruments)
+        .where(instrumentMatches(q))
+        .orderBy(asc(instruments.symbol), asc(instruments.market))
+        .limit(10)
+        .then((rows) =>
+          rows.map((row) => ({
+            ...row,
+            isin: row.isin ?? undefined,
+            wkn: row.wkn ?? undefined,
+            source: "stored",
+          })),
+        );
+    }
     try {
       const md = await getMarketData();
       return await md.search(q);
@@ -237,6 +283,14 @@ export async function instrumentsRoute(app: FastifyInstance) {
       if (!inst) {
         request.timingMeta = { instrumentId: request.params.id, range, found: false };
         return reply.code(404).send({ error: "instrument_not_found" });
+      }
+      if (isReadOnlyPat(request)) {
+        request.timingMeta = { instrumentId: inst.id, range, found: true };
+        return app.db
+          .select({ date: prices.date, close: prices.close, currency: prices.currency })
+          .from(prices)
+          .where(and(eq(prices.instrumentId, inst.id), storedHistoryWindow(range)))
+          .orderBy(asc(prices.date));
       }
       const md = await getMarketData();
       let result: Awaited<ReturnType<typeof md.getHistory>>;

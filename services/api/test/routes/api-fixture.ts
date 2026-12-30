@@ -34,6 +34,17 @@ export async function adminToken(sub: string) {
 
 export const auth = (t: string) => ({ authorization: `Bearer ${t}` });
 
+export async function mintReadPat(owner: string) {
+  const res = await app.inject({
+    method: "POST",
+    url: "/me/tokens",
+    headers: auth(owner),
+    payload: { name: "test read token", scope: "read" },
+  });
+  if (res.statusCode !== 201) throw new Error(`mint read PAT failed: ${res.body}`);
+  return res.json().token as string;
+}
+
 // Call from each suite's own beforeAll/afterAll, so every test file gets its own app.
 export async function setupApiApp() {
   const kp = await generateKeyPair("ES256");
