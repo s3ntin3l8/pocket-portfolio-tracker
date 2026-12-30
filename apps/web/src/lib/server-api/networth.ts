@@ -1,7 +1,6 @@
 import type { HistoryPoint } from "@portfolio/api-client";
 import {
   getServerApi,
-  normalizeCostBasis,
   listPortfoliosCached,
   getSelectedPortfolioId,
   getSummaryCached,
@@ -18,7 +17,6 @@ export async function loadNetWorth(
 ): Promise<NetWorthResult> {
   const api = await getServerApi();
   if (!api) return { status: "unauthorized" };
-  const resolvedCostBasis = normalizeCostBasis(costBasis);
   try {
     const portfolios = await listPortfoliosCached();
     if (portfolios.length === 0) return { status: "empty" };
@@ -26,7 +24,7 @@ export async function loadNetWorth(
     const selected = portfolios.find((p) => p.id === wanted);
     if (selected) {
       const [summary, perf] = await Promise.all([
-        getSummaryCached(selected.id, resolvedCostBasis),
+        getSummaryCached(selected.id, costBasis),
         getPerformanceCached(selected.id),
       ]);
       return {
@@ -35,7 +33,7 @@ export async function loadNetWorth(
       };
     }
     const holderId = await resolveHolderScope(portfolios);
-    const data = await getNetWorthCached(resolvedCostBasis, holderId, period);
+    const data = await getNetWorthCached(costBasis, holderId, period);
     if (data.portfolioCount === 0) return { status: "empty" };
     return { status: "ok", data };
   } catch (err) {

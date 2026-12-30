@@ -35,9 +35,7 @@ export const yearsReport = cache(() => loadYearLedger());
 export const feesReport = cache(() => loadFeesOverview());
 
 /** The user's saved cost-basis mode / tax regime (only trades and tax need them). */
-export const costBasisOf = cache(
-  async () => (await prefsReport())?.costBasisMode ?? "purchase_price",
-);
+export const costBasisOf = cache(async () => (await prefsReport())?.costBasisMode);
 export const taxRegimeOf = cache(async () => (await prefsReport())?.taxRegime ?? "DE");
 
 export const tradesReport = cache(async () => loadTrades(undefined, await costBasisOf()));
