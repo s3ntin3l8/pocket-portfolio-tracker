@@ -117,15 +117,6 @@ export function rowForParam(
   return years.find((r) => r.year === Number(param)) ?? null;
 }
 
-/** The year before's year-end value: where the year started (null for the first year or a
- *  year before any snapshot). */
-export function yearStartValue(
-  years: readonly YearLedgerRow[],
-  year: number,
-): { value: string; date: string } | null {
-  return years.find((r) => r.year === year - 1)?.netWorthYearEnd ?? null;
-}
-
 /** The cost kinds a year paid, in `FEE_KINDS` order (nothing for a year without costs). */
 export function paidKinds(fees: FeeTotals): { kind: FeeKind; amount: string }[] {
   return FEE_KINDS.filter((kind) => (num(fees[kind]) ?? 0) !== 0).map((kind) => ({

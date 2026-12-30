@@ -9,7 +9,6 @@ import {
   paidKinds,
   rowForParam,
   yearCsv,
-  yearStartValue,
 } from "@/lib/reports/overview";
 import { fees, row, sampleLedger } from "./overview-fixtures";
 
@@ -69,12 +68,6 @@ describe("reports overview helpers", () => {
     expect(rowForParam(years, "1999")).toBeNull();
     expect(rowForParam(years, "25")).toBeNull();
     expect(rowForParam(years, null)).toBeNull();
-  });
-
-  it("starts a year at the year before's year-end value", () => {
-    const years = sampleLedger().years;
-    expect(yearStartValue(years, 2025)?.value).toBe("1100");
-    expect(yearStartValue(years, 2024)).toBeNull();
   });
 
   it("lists the cost kinds a year paid, in the Costs order", () => {
