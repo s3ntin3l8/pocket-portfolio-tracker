@@ -242,6 +242,22 @@ describe("auto-book synced transactions setting", () => {
     expect(screen.queryByRole("switch", { name: m.autoBookSynced })).toBeNull();
   });
 
+  it("shows on an expired Interactive Brokers connection but not on an error one", () => {
+    const m = messages.BrokerConnection;
+    const expired = renderIbkr({
+      ...IBKR_CONNECTED,
+      status: "expired",
+      lastError: "session expired",
+    });
+    expect(screen.getByRole("switch", { name: m.autoBookSynced })).toBeInTheDocument();
+    expect(screen.getByText(m.autoBookSyncedHint)).toBeInTheDocument();
+    expired.unmount();
+
+    renderIbkr({ ...IBKR_CONNECTED, status: "error", lastError: "auth failed" });
+    expect(screen.queryByRole("switch", { name: m.autoBookSynced })).toBeNull();
+    expect(screen.queryByText(m.autoBookSynced)).toBeNull();
+  });
+
   it("renders the Indonesian strings under messages/id.json", () => {
     const m = idMessages.BrokerConnection;
     renderIbkr(IBKR_CONNECTED, { locale: "id" });
