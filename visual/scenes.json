@@ -1093,19 +1093,6 @@
       "viewports": ["phone"]
     },
     {
-      "name": "admin-ai",
-      "path": "/en/admin/ai",
-      "tags": ["check", "audit"],
-      "viewports": ["phone"]
-    },
-    {
-      "name": "admin-ai-id",
-      "path": "/id/admin/ai",
-      "tags": ["check", "audit"],
-      "schemes": ["dark"],
-      "viewports": ["phone"]
-    },
-    {
       "name": "admin-storage",
       "path": "/en/admin/storage",
       "tags": ["check", "audit"],
@@ -2109,6 +2096,21 @@
           "waitFor": "role=dialog"
         }
       ]
+    },
+    {
+      "name": "admin-ai",
+      "path": "/en/admin/ai",
+      "serial": true,
+      "tags": ["check", "audit"],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "admin-ai-id",
+      "path": "/id/admin/ai",
+      "serial": true,
+      "tags": ["check", "audit"],
+      "schemes": ["dark"],
+      "viewports": ["phone"]
     }
   ],
   "viewports": {
