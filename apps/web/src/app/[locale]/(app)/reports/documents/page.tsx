@@ -5,6 +5,7 @@ import {
   DocumentsUploadAction,
 } from "@/components/reports/documents/documents-report";
 import type { DocumentsDepot } from "@/components/reports/documents/depots";
+import { toCoverageDepot } from "@/lib/reports/documents-coverage";
 import { loadDocuments, resolveInboxScope } from "@/lib/server-api";
 import { listPortfoliosCached } from "@/lib/server-api/_shared";
 
@@ -25,12 +26,13 @@ export default async function TaxReportsPage({ params }: { params: Promise<{ loc
   const toDepot = (p: {
     id: string;
     name: string;
+    firstTransactionDate?: string | null;
+    annualTaxReportExpected?: boolean;
     accountHolderId?: string | null;
     accountHolder?: string | null;
     country?: string | null;
   }): DocumentsDepot => ({
-    id: p.id,
-    name: p.name,
+    ...toCoverageDepot(p),
     accountHolderId: p.accountHolderId ?? null,
     accountHolder: p.accountHolder ?? null,
     country: p.country ?? null,

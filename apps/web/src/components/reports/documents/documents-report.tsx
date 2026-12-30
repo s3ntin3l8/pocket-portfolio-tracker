@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { FileText, Plus } from "lucide-react";
-import type { InboxDocument } from "@portfolio/api-client";
+import type { DocumentKind, InboxDocument } from "@portfolio/api-client";
 import { BentoBox } from "@/components/holdings/bento-box";
 import { Button } from "@/components/ui/button";
 import { showSaveToast, useSaveToast } from "@/components/ui/save-toast";
@@ -95,7 +95,7 @@ export function DocumentsReport({
     [scopeDepots, documents, currentYear],
   );
   const summary = documentsSummary(documents);
-  const showGrid = scopeDepots.length > 1;
+  const showGrid = coverage.rows.length > 1;
   const df = new Intl.DateTimeFormat(locale, { dateStyle: "medium" });
   // Upload years: the grid's years plus the year in progress, newest first.
   const uploadYears = useMemo(() => {
@@ -119,10 +119,16 @@ export function DocumentsReport({
     }
   }
 
-  async function handleUpload(file: File, portfolioId: string, taxYear: number | null) {
+  async function handleUpload(
+    file: File,
+    portfolioId: string,
+    taxYear: number | null,
+    kind: DocumentKind,
+  ) {
     try {
       const res = await api.uploadDocument(file, {
         category: "tax_report",
+        kind,
         portfolioId,
         ...(taxYear == null ? {} : { taxYear }),
       });
@@ -174,7 +180,7 @@ export function DocumentsReport({
       failureToast(
         t("uploadError"),
         tToast("retry"),
-        () => void handleUpload(file, portfolioId, taxYear),
+        () => void handleUpload(file, portfolioId, taxYear, kind),
       );
       return false;
     }
@@ -294,11 +300,16 @@ export function DocumentsReport({
 
   const latest = coverage.latestYear;
   const newest = summary.newest;
+  // Depots with a report due for `latest`, in or not. None (all gold-only, or opened since) is
+  // neither complete nor missing.
+  const due = coverage.latestIn + coverage.latestMissing.length;
 
   const missingBox = (
     <BentoBox title={t("missingTitle", { year: latest })} tone="side" wrapTitle>
       {coverage.latestMissing.length === 0 ? (
-        <p className="text-body-sm text-muted-foreground">{t("missingNone", { year: latest })}</p>
+        <p className="text-body-sm text-muted-foreground">
+          {t(due === 0 ? "missingNotExpected" : "missingNone", { year: latest })}
+        </p>
       ) : (
         <ul className="grid" data-testid="missing-list">
           {coverage.latestMissing.map((d) => (
@@ -340,6 +351,7 @@ export function DocumentsReport({
           sub: [
             t("figDocumentsSub", { depots: summary.depots }),
             newest ? t("lastAdded", { date: df.format(new Date(newest.storedAt)) }) : null,
+            summary.other > 0 ? t("figOther", { count: summary.other }) : null,
           ]
             .filter(Boolean)
             .join(" · "),
@@ -348,14 +360,14 @@ export function DocumentsReport({
           {
             key: "coverage",
             label: t("figCoverage", { year: latest }),
-            value: t("coverageValue", { in: coverage.latestIn, total: scopeDepots.length }),
-            sub: t("coverageSub"),
+            value: due === 0 ? "—" : t("coverageValue", { in: coverage.latestIn, total: due }),
+            sub: t(due === 0 ? "coverageNotExpected" : "coverageSub"),
           },
           {
             key: "missing",
             label: t("figMissing"),
-            value: coverage.latestMissing.length,
-            sub: t("missingSub", { year: latest }),
+            value: due === 0 ? "—" : coverage.latestMissing.length,
+            sub: t(due === 0 ? "coverageNotExpected" : "missingSub", { year: latest }),
           },
           {
             key: "sync",

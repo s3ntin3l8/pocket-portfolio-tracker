@@ -4,20 +4,34 @@ import type { InboxDocument } from "@portfolio/api-client";
  * The Documents report's coverage: which annual tax report is in Pocket for which depot and
  * tax year (STRUCTURE-reports, "Documents").
  *
- * What the API gives and what it does not (so the page says only what it knows):
- * - A document carries a depot (`portfolioId`) and a tax year, but no kind. Every tax-report
- *   document with a year counts as that depot's report for that year; the page never splits
- *   "annual report" from "other document".
- * - A depot carries no opening date. A depot is taken to exist from the year of its first
- *   report on; the years before it are "no report expected" (neutral), never "missing". A
- *   depot with no report at all is expected only for the last completed tax year.
- * Both are said on the page in plain words.
+ * Only a document of kind `annual_tax_report` fills a cell. A depot's reports are expected from
+ * the year of its first transaction on; a depot the API says issues none (no transaction, or
+ * gold only) is not a row.
  */
 
-/** A depot as the grid lists it. */
+/** A depot as the grid reads it. */
 export interface CoverageDepot {
   id: string;
   name: string;
+  /** UTC `YYYY-MM-DD` of the earliest confirmed transaction, or null without one. */
+  firstTransactionDate: string | null;
+  annualTaxReportExpected: boolean;
+}
+
+/** A portfolio of `GET /portfolios` as a coverage depot. The two fields are optional on the
+ *  client type only because other portfolio responses omit them. */
+export function toCoverageDepot(p: {
+  id: string;
+  name: string;
+  firstTransactionDate?: string | null;
+  annualTaxReportExpected?: boolean;
+}): CoverageDepot {
+  return {
+    id: p.id,
+    name: p.name,
+    firstTransactionDate: p.firstTransactionDate ?? null,
+    annualTaxReportExpected: p.annualTaxReportExpected ?? true,
+  };
 }
 
 export type CoverageCell =
@@ -31,8 +45,8 @@ export interface CoverageRow {
 }
 
 export interface DocumentsCoverage {
-  /** Tax years across, oldest first: earliest report year (or the last completed year) to the
-   *  last completed year. Empty when there is no depot. */
+  /** Tax years across, oldest first: the earliest expected year over the depots (or the last
+   *  completed year) to the last completed year. Empty when no depot is a row. */
   years: number[];
   rows: CoverageRow[];
   /** The last completed tax year: the one whose reports are due. */
@@ -61,37 +75,33 @@ export function documentsCoverage(
 ): DocumentsCoverage {
   const latestYear = currentYear - 1;
   const byDepotYear = new Map<string, InboxDocument>();
-  const firstYear = new Map<string, number>();
   for (const doc of [...documents].sort(byStoredAtDesc)) {
-    if (!doc.portfolioId || doc.taxYear == null || doc.taxYear > latestYear) continue;
+    if (doc.kind !== "annual_tax_report" || !doc.portfolioId || doc.taxYear == null) continue;
     const key = `${doc.portfolioId}:${doc.taxYear}`;
     // The newest upload for a depot and year is the one the cell opens.
     if (!byDepotYear.has(key)) byDepotYear.set(key, doc);
-    const seen = firstYear.get(doc.portfolioId);
-    if (seen === undefined || doc.taxYear < seen) firstYear.set(doc.portfolioId, doc.taxYear);
   }
 
-  const depotIds = new Set(depots.map((d) => d.id));
-  const earliest = Math.min(
-    latestYear,
-    ...[...firstYear.entries()].filter(([id]) => depotIds.has(id)).map(([, y]) => y),
-  );
+  const expected = depots
+    .filter((d) => d.annualTaxReportExpected)
+    .map((depot) => ({
+      depot,
+      from: depot.firstTransactionDate ? Number(depot.firstTransactionDate.slice(0, 4)) : Infinity,
+    }));
+  const earliest = Math.min(latestYear, ...expected.map((e) => e.from));
   const years =
-    depots.length === 0
+    expected.length === 0
       ? []
       : Array.from({ length: latestYear - earliest + 1 }, (_, i) => earliest + i);
 
-  const rows = depots.map<CoverageRow>((depot) => {
-    const from = firstYear.get(depot.id) ?? latestYear;
-    return {
-      depot,
-      cells: years.map<CoverageCell>((year) => {
-        const doc = byDepotYear.get(`${depot.id}:${year}`);
-        if (doc) return { kind: "in", year, doc };
-        return year >= from ? { kind: "missing", year } : { kind: "none", year };
-      }),
-    };
-  });
+  const rows = expected.map<CoverageRow>(({ depot, from }) => ({
+    depot,
+    cells: years.map<CoverageCell>((year) => {
+      const doc = byDepotYear.get(`${depot.id}:${year}`);
+      if (doc) return { kind: "in", year, doc };
+      return year >= from ? { kind: "missing", year } : { kind: "none", year };
+    }),
+  }));
 
   const latestCell = (row: CoverageRow) => row.cells[row.cells.length - 1];
   return {
@@ -103,7 +113,8 @@ export function documentsCoverage(
   };
 }
 
-/** The strip's counts: all documents, by source, and the newest one. */
+/** The strip's counts: all documents, by source, those that are not annual reports, and the
+ *  newest one. */
 export function documentsSummary(documents: InboxDocument[]) {
   const fromSync = documents.filter((d) => d.source === "pytr").length;
   const newest = [...documents].sort(byStoredAtDesc)[0] ?? null;
@@ -111,6 +122,7 @@ export function documentsSummary(documents: InboxDocument[]) {
     total: documents.length,
     fromSync,
     uploaded: documents.length - fromSync,
+    other: documents.filter((d) => d.kind !== "annual_tax_report").length,
     depots: new Set(documents.map((d) => d.portfolioId).filter(Boolean)).size,
     newest,
   };

@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { FileText, Download, Upload } from "lucide-react";
-import type { InboxDocument } from "@portfolio/api-client";
+import type { DocumentKind, InboxDocument } from "@portfolio/api-client";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
@@ -295,9 +295,17 @@ export function DeleteDocumentOverlay({
   );
 }
 
+const EMPTY_UPLOAD = {
+  key: null,
+  portfolioId: "",
+  year: "",
+  kind: "annual_tax_report" as const,
+  file: null,
+};
+
 /**
  * The upload sheet (`?upload=1`, or `?upload=<portfolioId>~<year>` from a missing cell, which
- * presets depot and year). Picks a depot of the current scope and a tax year, then one PDF.
+ * presets depot and year). Picks a depot of the current scope, a tax year and a kind, then one PDF.
  */
 export function UploadDocumentOverlay({
   portfolios,
@@ -313,7 +321,12 @@ export function UploadDocumentOverlay({
   years: number[];
   defaultYear: number;
   /** Uploads the file; resolves true when the sheet may close (stored, or already in). */
-  onUpload: (file: File, portfolioId: string, taxYear: number | null) => Promise<boolean>;
+  onUpload: (
+    file: File,
+    portfolioId: string,
+    taxYear: number | null,
+    kind: DocumentKind,
+  ) => Promise<boolean>;
 }) {
   const t = useTranslations("TaxReports");
   const { value, close } = useReportDetail("upload");
@@ -321,15 +334,16 @@ export function UploadDocumentOverlay({
     key: string | null;
     portfolioId: string;
     year: string;
+    kind: DocumentKind;
     file: File | null;
-  }>({ key: null, portfolioId: "", year: "", file: null });
+  }>(EMPTY_UPLOAD);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
 
   // A new `?upload=` value starts a fresh form with its preset (render-time reset, no effect),
   // and a closed sheet forgets its form, so reopening the same `?upload=1` starts empty.
   if (value === null && form.key !== null) {
-    setForm({ key: null, portfolioId: "", year: "", file: null });
+    setForm(EMPTY_UPLOAD);
   }
   if (value !== null && value !== form.key) {
     const preset = parseUploadParam(value);
@@ -344,6 +358,7 @@ export function UploadDocumentOverlay({
       key: value,
       portfolioId,
       year: String(preset.year ?? defaultYear),
+      kind: "annual_tax_report",
       file: null,
     });
   }
@@ -365,6 +380,7 @@ export function UploadDocumentOverlay({
       form.file,
       form.portfolioId,
       form.year === "none" ? null : Number(form.year),
+      form.kind,
     );
     setBusy(false);
     if (ok) close();
@@ -431,6 +447,16 @@ export function UploadDocumentOverlay({
                   </option>
                 ))}
                 <option value="none">{t("noYear")}</option>
+              </Select>
+            </label>
+            <label className="grid gap-1.5 text-body-sm font-medium">
+              {t("kind")}
+              <Select
+                value={form.kind}
+                onChange={(e) => setForm((f) => ({ ...f, kind: e.target.value as DocumentKind }))}
+              >
+                <option value="annual_tax_report">{t("kindAnnual")}</option>
+                <option value="other">{t("kindOther")}</option>
               </Select>
             </label>
             <label

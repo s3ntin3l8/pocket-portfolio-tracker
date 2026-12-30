@@ -8,7 +8,12 @@ import { ExportCsvButton } from "@/components/export-csv-button";
 import { ScopeLink } from "@/components/scope-link";
 import { Button } from "@/components/ui/button";
 import { ReportDetailOverlay, useReportDetail } from "@/components/reports/frame/report-detail";
-import { byStoredAtDesc, documentsCoverage, uploadParam } from "@/lib/reports/documents-coverage";
+import {
+  byStoredAtDesc,
+  documentsCoverage,
+  uploadParam,
+  type CoverageDepot,
+} from "@/lib/reports/documents-coverage";
 import { taxReturnHref } from "@/lib/reports/tax-return";
 import { gainLossBarClass, gainLossTextClass, neutralStepStyle } from "@/lib/reports/report-colour";
 import { paidKinds, rowForParam, yearCsv, type SheetLine } from "@/lib/reports/overview";
@@ -61,7 +66,7 @@ export function YearSheet({
 }: {
   ledger: YearLedger;
   documents: InboxDocument[];
-  depots: { id: string; name: string }[];
+  depots: CoverageDepot[];
   currentYear: number;
 }) {
   const t = useTranslations("Reports.sheet");
@@ -268,14 +273,14 @@ export function YearSheet({
         const start = row.netWorthYearStart;
         const end = row.netWorthYearEnd;
         const gain = row.gain === null ? null : Number(row.gain);
-        // One row per depot (its newest upload), as the coverage counts depots; a document
-        // without a depot keeps its own row.
+        // One annual report per depot (its newest upload), as the coverage counts depots; other
+        // documents and a document without a depot keep their own row.
         const seen = new Set<string>();
         const docs = documents
           .filter((d) => d.taxYear === row.year)
           .sort(byStoredAtDesc)
           .filter((d) => {
-            if (!d.portfolioId) return true;
+            if (!d.portfolioId || d.kind !== "annual_tax_report") return true;
             if (seen.has(d.portfolioId)) return false;
             seen.add(d.portfolioId);
             return true;
@@ -404,6 +409,7 @@ export function YearSheet({
                         </span>
                         <span className="text-body-sm text-muted-foreground">
                           {d.source === "pytr" ? t("fromTr") : t("uploaded")}
+                          {d.kind !== "annual_tax_report" && ` · ${t("otherDoc")}`}
                         </span>
                         <Download aria-hidden className="size-4 text-muted-foreground" />
                       </ScopeLink>

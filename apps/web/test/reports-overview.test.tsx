@@ -108,6 +108,7 @@ const doc = (id: string, portfolioId: string, taxYear: number, source = "upload"
     portfolioId,
     taxYear,
     source,
+    kind: "annual_tax_report",
     storedAt: `${taxYear + 1}-02-01T00:00:00.000Z`,
     originalFilename: `${id}.pdf`,
   }) as unknown as InboxDocument;
@@ -380,8 +381,12 @@ describe("Reports overview boxes", () => {
   it("Tax reports: the latest year's coverage, and Upload goes to the first missing depot", async () => {
     data.documentsScopeReport.mockResolvedValue({
       portfolios: [
-        { id: "p1", name: "Broker One" },
-        { id: "p2", name: "Broker Two" },
+        { id: "p1", name: "Broker One", firstTransactionDate: "2024-01-01" },
+        { id: "p2", name: "Broker Two", firstTransactionDate: "2024-01-01" },
+        // Gold only: no annual report, so no dot and nothing missing.
+        { id: "p3", name: "Gold", annualTaxReportExpected: false },
+        // Opened this year: nothing due yet.
+        { id: "p4", name: "New", firstTransactionDate: "2026-01-02" },
       ],
       portfolioIds: null,
     });
@@ -438,8 +443,18 @@ function Ledger({ documents = [] as InboxDocument[] }) {
         ledger={sampleLedger()}
         documents={documents}
         depots={[
-          { id: "p1", name: "Broker One" },
-          { id: "p2", name: "Broker Two" },
+          {
+            id: "p1",
+            name: "Broker One",
+            firstTransactionDate: "2024-01-01",
+            annualTaxReportExpected: true,
+          },
+          {
+            id: "p2",
+            name: "Broker Two",
+            firstTransactionDate: "2024-01-01",
+            annualTaxReportExpected: true,
+          },
         ]}
         currentYear={2026}
       />
@@ -559,6 +574,20 @@ describe("Money by year", () => {
       "upload=",
     );
     expect(within(sheet).getByRole("button", { name: /Export 2025/ })).toBeInTheDocument();
+  });
+
+  it("lists and marks a year's other documents beside the annual report", async () => {
+    realReplace(null, "", "/en/reports?year=2025");
+    const statement = {
+      ...doc("d9", "p1", 2025),
+      kind: "other",
+      originalFilename: "statement.pdf",
+    } as InboxDocument;
+    render(<Ledger documents={[statement, doc("d1", "p1", 2025, "pytr")]} />);
+    const sheet = await screen.findByRole("dialog");
+    expect(within(sheet).getAllByText("Broker One")).toHaveLength(2);
+    expect(within(sheet).getByText(/Other document/)).toBeInTheDocument();
+    expect(within(sheet).getByText("1 of 2 depots")).toBeInTheDocument();
   });
 
   const openYear = async (o: Parameters<typeof row>[1]) => {
