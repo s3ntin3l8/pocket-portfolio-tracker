@@ -89,7 +89,7 @@ export function MergeDialog({
   }
 
   function optionLabel(row: TxRow) {
-    const date = new Date(row.executedAt).toLocaleDateString(locale);
+    const date = new Date(row.executedAt).toLocaleDateString(locale, { timeZone: "UTC" });
     const price = formatMoney(Number(row.price), row.currency, locale);
     return `${row.source} · ${row.quantity} @ ${price} · ${date}`;
   }
@@ -148,7 +148,9 @@ export function MergeDialog({
                 {t("previewLine", {
                   quantity: preview.merged.quantity,
                   price: formatMoney(Number(preview.merged.price), preview.merged.currency, locale),
-                  date: new Date(preview.merged.executedAt).toLocaleDateString(locale),
+                  date: new Date(preview.merged.executedAt).toLocaleDateString(locale, {
+                    timeZone: "UTC",
+                  }),
                 })}
               </div>
               {preview.merged.fees != null && (

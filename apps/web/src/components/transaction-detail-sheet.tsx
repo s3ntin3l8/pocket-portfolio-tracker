@@ -120,7 +120,10 @@ export function TransactionDetailSheet({
   const handleDelete = () => onDelete(onDeleted, onOpenChange, resetConfirmDelete);
 
   const m = (n: number, currency: string) => formatMoney(n, currency, locale);
-  const df = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }), [locale]);
+  const df = useMemo(
+    () => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }),
+    [locale],
+  );
   const numFmt = useMemo(() => new Intl.NumberFormat(locale), [locale]);
 
   useEffect(() => {

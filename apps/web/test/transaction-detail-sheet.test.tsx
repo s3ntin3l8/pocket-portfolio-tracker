@@ -73,6 +73,10 @@ describe("TransactionDetailSheet", () => {
     dismissAnomaly.mockClear();
   });
 
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("shows a negative_cash anomaly with its balance and dismisses it", async () => {
     const { onOpenChange } = renderSheet({
       anomaly: {
@@ -92,6 +96,15 @@ describe("TransactionDetailSheet", () => {
     );
     expect(onOpenChange).toHaveBeenCalledWith(false);
     await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it.each([
+    ["Europe/Berlin", "2026-12-31T23:30:00.000Z", "Dec 31, 2026"],
+    ["America/New_York", "2026-03-15T00:00:00.000Z", "Mar 15, 2026"],
+  ])("subtitle shows the UTC calendar day in %s", (timeZone, executedAt, date) => {
+    vi.stubEnv("TZ", timeZone);
+    renderSheet({ tx: { ...TX, executedAt } });
+    expect(screen.getByText(`${date} · Main`)).toBeInTheDocument();
   });
 
   it("renders no dismiss control when there is no anomaly", () => {
