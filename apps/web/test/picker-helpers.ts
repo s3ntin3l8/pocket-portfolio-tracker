@@ -2,7 +2,8 @@ import { fireEvent, screen } from "@testing-library/react";
 
 /** The `Picker` trigger: a button named "<label>: <selected option>". */
 export function pickerTrigger(label: string) {
-  return screen.getByRole("button", { name: new RegExp(`^${label}: `) });
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return screen.getByRole("button", { name: new RegExp(`^${escaped}: `) });
 }
 
 /** Opens a `Picker` the way a pointer does (Radix opens on pointerdown). */

@@ -1,7 +1,6 @@
 "use client";
 
-import { SEGMENTED, SEGMENT_ITEM } from "@/components/ui/toggle-group";
-import { useSlidingPill } from "@/components/ui/sliding-pill";
+import { SegmentedSwitch } from "@/components/ui/segmented-switch";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -29,7 +28,7 @@ const EXPIRY_OPTIONS = [
   { value: "30", labelKey: "tokensExpiry30" },
   { value: "90", labelKey: "tokensExpiry90" },
   { value: "365", labelKey: "tokensExpiry365" },
-  { value: "", labelKey: "tokensExpiryNever" },
+  { value: "never", labelKey: "tokensExpiryNever" },
 ] as const;
 
 /** The slice of the API client this manager needs (injectable for tests). */
@@ -57,8 +56,6 @@ export function ApiTokensManager({
   const t = useTranslations("Settings");
   const tp = useTranslations("SettingsPage");
   const toast = useSaveToast();
-  const scopeSwitchRef = useSlidingPill<HTMLDivElement>();
-  const expirySwitchRef = useSlidingPill<HTMLDivElement>();
   const [revoking, setRevoking] = useState<ApiToken | null>(null);
   const [revokeBusy, setRevokeBusy] = useState(false);
   const locale = useLocale();
@@ -265,54 +262,30 @@ export function ApiTokensManager({
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label id="token-scope-label">{t("tokensScope")}</Label>
-                    <div
-                      ref={scopeSwitchRef}
-                      role="radiogroup"
-                      aria-labelledby="token-scope-label"
-                      className={cn(SEGMENTED, "flex w-full")}
-                    >
-                      {(["read", "write"] as const).map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          role="radio"
-                          aria-checked={scope === s}
-                          onClick={() => setScope(s)}
-                          data-state={scope === s ? "on" : "off"}
-                          className={cn(SEGMENT_ITEM, "flex-1 px-2")}
-                        >
-                          {s === "read" ? t("tokensScopeRead") : t("tokensScopeWrite")}
-                        </button>
-                      ))}
-                    </div>
+                    <Label>{t("tokensScope")}</Label>
+                    <SegmentedSwitch
+                      label={t("tokensScope")}
+                      value={scope}
+                      onChange={setScope}
+                      options={[
+                        { value: "read", label: t("tokensScopeRead") },
+                        { value: "write", label: t("tokensScopeWrite") },
+                      ]}
+                    />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label id="token-expiry-label">{t("tokensExpiry")}</Label>
-                    <div
-                      ref={expirySwitchRef}
-                      role="radiogroup"
-                      aria-labelledby="token-expiry-label"
-                      className="flex flex-wrap gap-2"
-                    >
-                      {EXPIRY_OPTIONS.map((o) => (
-                        <button
-                          key={o.labelKey}
-                          type="button"
-                          role="radio"
-                          aria-checked={expiresInDays === o.value}
-                          onClick={() => setExpiresInDays(o.value)}
-                          data-state={expiresInDays === o.value ? "on" : "off"}
-                          className={cn(
-                            SEGMENT_ITEM,
-                            "border-0 px-3.5 shadow-[inset_0_0_0_1px_var(--line-strong)] data-[state=on]:shadow-none",
-                          )}
-                        >
-                          {t(o.labelKey)}
-                        </button>
-                      ))}
-                    </div>
+                    <Label>{t("tokensExpiry")}</Label>
+                    <SegmentedSwitch
+                      label={t("tokensExpiry")}
+                      value={expiresInDays === "" ? "never" : expiresInDays}
+                      onChange={(next) => setExpiresInDays(next === "never" ? "" : next)}
+                      options={EXPIRY_OPTIONS.map((o) => ({
+                        value: o.value,
+                        label: t(o.labelKey),
+                      }))}
+                      variant="chips"
+                    />
                     <p className="text-body-sm text-muted-foreground">
                       {expiresInDays
                         ? t("tokensExpiryNoteDays", { days: expiresInDays })
