@@ -155,6 +155,38 @@ describe("seedDemo — admin bootstrap", () => {
       expect(p.holder).toMatch(/^[0-9a-f]{8}-/);
     }
   }, 60_000);
+
+  it("gives the demo's transactions and instruments the same ids on every seed", async () => {
+    await ensureDb();
+    const db = getDb();
+    // One clock for both seeds, and a current one: the seeded quotes must not be stale.
+    const now = new Date();
+    const ids = async () => {
+      const [user] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.email, "seed-demo-admin-test@example.com"));
+      const txns = await db
+        .select({ id: transactions.id })
+        .from(transactions)
+        .innerJoin(portfolios, eq(transactions.portfolioId, portfolios.id))
+        .where(eq(portfolios.userId, user.id));
+      const insts = await db.select({ id: instruments.id }).from(instruments);
+      return {
+        transactions: txns.map((r) => r.id).sort(),
+        instruments: insts.map((r) => r.id).sort(),
+      };
+    };
+    await seedDemo(undefined, now);
+    const first = await ids();
+    await seedDemo(undefined, now);
+    const second = await ids();
+    expect(first.transactions.length).toBeGreaterThan(100);
+    expect(first.instruments.length).toBeGreaterThan(30);
+    expect(new Set(first.transactions).size).toBe(first.transactions.length);
+    expect(new Set(first.instruments).size).toBe(first.instruments.length);
+    expect(second).toEqual(first);
+  }, 60_000);
 });
 
 describe("seedDemo — snapshot history anchored to the live valuation (#989)", () => {

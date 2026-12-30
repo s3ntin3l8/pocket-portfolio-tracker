@@ -3,6 +3,7 @@ import { instruments, lastPrices, loans } from "@portfolio/db";
 import { toDateKey } from "@portfolio/core";
 import { SEED_EMAIL, type SeedContext } from "./context.js";
 import { demoId } from "./helpers.js";
+import { withDemoIds } from "./instruments.js";
 
 export const GOLD_PLAN_PRICE = { price: "1520000", previousClose: "1510000" };
 
@@ -151,14 +152,18 @@ export async function seedPegadaian(ctx: SeedContext): Promise<void> {
   for (const plan of GOLD_PLANS) {
     const [inst] = await db
       .insert(instruments)
-      .values({
-        symbol: `G24:${plan.contractNo}`,
-        market: "ANTAM",
-        assetClass: "gold",
-        unit: "grams",
-        currency: "IDR",
-        name: plan.goldName,
-      })
+      .values(
+        withDemoIds([
+          {
+            symbol: `G24:${plan.contractNo}`,
+            market: "ANTAM",
+            assetClass: "gold",
+            unit: "grams",
+            currency: "IDR",
+            name: plan.goldName,
+          },
+        ]),
+      )
       .returning();
     goldPlanInsts.push(inst!);
     await db.insert(lastPrices).values({
