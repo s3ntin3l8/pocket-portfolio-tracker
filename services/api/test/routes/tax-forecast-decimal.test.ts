@@ -117,8 +117,18 @@ describe("restOfYearForecastGross — Decimal sums (audit B12)", () => {
     expect(out).toBe("30.00");
   });
 
-  it("still matches by date only (known limitation, #1243): a special replaces its slot", async () => {
+  it("keeps the regular projection when a special is announced near its slot", async () => {
     const eId = await instrument("FCAST-E");
+    const buy = (id: string, iso: string, quantity: string): CoreTransaction => ({
+      id,
+      instrumentId: eId,
+      type: "buy",
+      quantity,
+      price: "100",
+      fees: "0",
+      currency: "EUR",
+      executedAt: new Date(`${iso}T00:00:00.000Z`),
+    });
     const pay = (id: string, iso: string): CoreTransaction => ({
       id,
       instrumentId: eId,
@@ -130,9 +140,9 @@ describe("restOfYearForecastGross — Decimal sums (audit B12)", () => {
       currency: "EUR",
       executedAt: new Date(`${iso}T00:00:00.000Z`),
     });
-    // Unlike the income forecast, this path passes no per-share amounts to the blend, so an
-    // announced 5.00/share special (5x the regular amount) covers the September slot:
-    // 10 (December) + 50 = 60. When #1243 lands this becomes 70.
+    // Quarterly history of 1.00/share (10 total on 10 shares) projects Sep 15 and Dec 15 2026
+    // at 10 each. The announced 5.00/share special (ex-date Sep 20) is 5x the run-rate, so it
+    // is outside the amount band and consumes neither slot: 10 + 10 + 50 = 70.
     await app.db.insert(dividendEvents).values({
       instrumentId: eId,
       exDate: "2026-09-20",
@@ -141,13 +151,60 @@ describe("restOfYearForecastGross — Decimal sums (audit B12)", () => {
     });
     const out = await restOfYearForecastGross(
       app,
-      [pay("div-e1", "2025-09-15"), pay("div-e2", "2025-12-15")],
+      [buy("buy-e0", "2024-01-02", "10"), pay("div-e1", "2025-09-15"), pay("div-e2", "2025-12-15")],
       summaryOf([{ instrumentId: eId, quantity: "10" }]),
       "EUR",
       2026,
       NOW,
     );
-    expect(out).toBe("60.00");
+    expect(out).toBe("70.00");
+  });
+
+  it("still replaces its slot for a regular announcement after the position grew >3x", async () => {
+    const fId = await instrument("FCAST-F");
+    const buy = (id: string, iso: string, quantity: string): CoreTransaction => ({
+      id,
+      instrumentId: fId,
+      type: "buy",
+      quantity,
+      price: "100",
+      fees: "0",
+      currency: "EUR",
+      executedAt: new Date(`${iso}T00:00:00.000Z`),
+    });
+    // The September 2025 payment of 10 was made on 1 share (10.00/share); the position grew
+    // to 10 shares before today. The announced regular 10.00/share (100 total) is therefore
+    // in band with the historical run-rate and replaces the projected September slot
+    // instead of being double-counted alongside a projection computed from today's quantity.
+    await app.db.insert(dividendEvents).values({
+      instrumentId: fId,
+      exDate: "2026-09-20",
+      amountPerShare: "10",
+      currency: "EUR",
+    });
+    const out = await restOfYearForecastGross(
+      app,
+      [
+        buy("buy-f0", "2024-09-01", "1"),
+        {
+          id: "div-f1",
+          instrumentId: fId,
+          type: "dividend",
+          quantity: "0",
+          price: "10",
+          fees: "0",
+          tax: "0",
+          currency: "EUR",
+          executedAt: new Date("2025-09-15T00:00:00.000Z"),
+        },
+        buy("buy-f2", "2026-01-15", "9"),
+      ],
+      summaryOf([{ instrumentId: fId, quantity: "10" }]),
+      "EUR",
+      2026,
+      NOW,
+    );
+    expect(out).toBe("100.00");
   });
 
   it("rounds the exact half-cent the float sum got wrong", async () => {

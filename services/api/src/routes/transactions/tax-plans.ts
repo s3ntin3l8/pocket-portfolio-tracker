@@ -10,6 +10,7 @@ import {
   partitionConvertible,
   taxSettingsFor,
   type AllowanceUsage,
+  type CorporateAction,
   type CoreTransaction,
   type PortfolioSummary,
   type TradeLog,
@@ -57,6 +58,7 @@ export interface PortfolioTaxBook {
   /** The convertible transactions the trade log was built from (German per-row figures). */
   deTxns: CoreTransaction[];
   summary: PortfolioSummary;
+  corporateActions: CorporateAction[];
   portfolioCountry: string | null;
   cryptoTaxVenue: string | null;
   rateByCcy: Record<string, string>;
@@ -242,6 +244,7 @@ export async function loadNetworthTaxPlans(
         coreTxns,
         deTxns,
         summary,
+        corporateActions: pCas,
         portfolioCountry: p.country,
         cryptoTaxVenue: p.cryptoTaxVenue,
         rateByCcy: pFxRates as Record<string, string>,

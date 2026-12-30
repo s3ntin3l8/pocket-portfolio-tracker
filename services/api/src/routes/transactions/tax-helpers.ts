@@ -29,9 +29,12 @@ import type {
   DeIncomeKind,
   DeIncomeRow,
   DeWithholdingRow,
+  CorporateAction,
 } from "@portfolio/core";
 import {
   cashFlow,
+  computeHoldings,
+  dividendRunRateSamples,
   projectCoupons,
   projectDividends,
   convert,
@@ -193,6 +196,7 @@ export async function restOfYearForecastGross(
   display: string,
   year: number,
   now: Date = new Date(),
+  corporateActions: CorporateAction[] = [],
 ): Promise<string> {
   if (year !== now.getUTCFullYear()) return "0";
 
@@ -203,7 +207,20 @@ export async function restOfYearForecastGross(
     summary.holdings.filter((h) => Number(h.quantity) > 0).map((h) => [h.instrumentId, h.quantity]),
   );
 
-  const qtyAt = (_instrumentId: string, _at: Date): string => heldQtyMap.get(_instrumentId) ?? "0";
+  // Historical shared quantity at each date, split-adjusted like the income route's, so
+  // per-share figures stay correct when the position changed by more than the band's ratio.
+  const holdingsCache = new Map<number, Map<string, string>>();
+  const qtyAt = (instrumentId: string, at: Date): string => {
+    const key = at.getTime();
+    let snapshot = holdingsCache.get(key);
+    if (!snapshot) {
+      snapshot = new Map(
+        computeHoldings(coreTxns, corporateActions, at).map((h) => [h.instrumentId, h.quantity]),
+      );
+      holdingsCache.set(key, snapshot);
+    }
+    return snapshot.get(instrumentId) ?? "0";
+  };
 
   const pastDivEvents: IncomeEntry[] = coreTxns
     .filter((t) => t.type === "dividend" && t.instrumentId)
@@ -248,7 +265,7 @@ export async function restOfYearForecastGross(
 
   const futureByInstrument = new Map<
     string,
-    { exDate: string; payDate: string; amount: string; currency: string }[]
+    { exDate: string; payDate: string; amount: string; currency: string; perShare: string }[]
   >();
   for (const row of announcedRows) {
     const qty = heldQtyMap.get(row.instrumentId);
@@ -260,6 +277,7 @@ export async function restOfYearForecastGross(
       payDate: row.payDate ?? row.exDate,
       amount: totalAmount,
       currency: row.currency,
+      perShare: row.amountPerShare,
     });
     futureByInstrument.set(row.instrumentId, list);
   }
@@ -269,9 +287,15 @@ export async function restOfYearForecastGross(
     [...futureByInstrument.entries()].flatMap(([instrumentId, rows]) =>
       rows
         .filter((r) => r.exDate > todayStr && r.exDate <= yearEndStr)
-        .map((r) => ({ instrumentId, date: r.payDate })),
+        .map((r) => ({
+          instrumentId,
+          date: r.payDate,
+          perShare: r.perShare,
+          currency: r.currency,
+        })),
     ),
     dividendIntervalMonths(pastDivEvents, now),
+    dividendRunRateSamples(pastDivEvents, qtyAt, now),
   );
   const announcedRestOfYear = [...futureByInstrument.values()]
     .flat()
