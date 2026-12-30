@@ -141,12 +141,14 @@ export function TrConnectionSection({
 
 export function IbkrConnectionSection({
   ibkrConnection,
+  boundElsewhere,
   effectivePortfolio,
   client,
   onRefresh,
   onFetchTrigger,
 }: {
   ibkrConnection: IbkrConnection | null | false;
+  boundElsewhere: boolean;
   effectivePortfolio: Pick<Portfolio, "id">;
   client: IbkrConnectClient;
   onRefresh: () => void;
@@ -169,16 +171,28 @@ export function IbkrConnectionSection({
       ) : ibkrConnection === false ? (
         <p className="text-body-sm text-muted-foreground">{te("unavailableBody")}</p>
       ) : (
-        <IbkrConnectFlow
-          client={client}
-          portfolioId={effectivePortfolio.id}
-          initial={ibkrConnection}
-          compact
-          onChanged={() => {
-            onRefresh();
-            onFetchTrigger();
-          }}
-        />
+        <>
+          {boundElsewhere && (
+            <div
+              role="note"
+              className="mb-3 rounded-tile px-3 py-2 text-body-sm text-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]"
+            >
+              {tibkr("boundElsewhere")}
+            </div>
+          )}
+          <IbkrConnectFlow
+            key={boundElsewhere ? "bound-elsewhere" : "local"}
+            boundElsewhere={boundElsewhere}
+            client={client}
+            portfolioId={effectivePortfolio.id}
+            initial={ibkrConnection}
+            compact
+            onChanged={() => {
+              onRefresh();
+              onFetchTrigger();
+            }}
+          />
+        </>
       )}
     </ConnectionCard>
   );

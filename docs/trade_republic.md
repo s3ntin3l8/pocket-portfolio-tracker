@@ -65,9 +65,9 @@ does not.
 
 ## One connection per login
 
-A login holds one Trade Republic connection. Connecting a second Trade Republic account under the
-same login **replaces the first one's stored credentials** (phone, PIN and session) and points the
-connection at the depot you connected from, so the first account stops syncing. This happens as
+Each login can have one connection per broker. The Trade Republic connection is bound to
+one depot. Connecting from another depot moves the connection to that depot and replaces the
+stored phone, PIN and session. The previous depot stops syncing. This happens as
 soon as the new pairing starts, even if you never approve it. To track more than one Trade Republic
 account, either give each person their own login (each login has its own connections), or keep the
 further account current by CSV or PDF import into that account's portfolio.

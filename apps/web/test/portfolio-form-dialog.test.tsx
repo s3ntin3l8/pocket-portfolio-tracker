@@ -444,6 +444,35 @@ describe("PortfolioFormDialog", () => {
     expect(within(card).queryByText(m.connectionConnected)).toBeNull();
   });
 
+  it("offers a fresh IBKR connect form when another portfolio owns the connection", async () => {
+    const ibkr = messages.InteractiveBrokers;
+    getIbkrConnection.mockResolvedValueOnce({
+      status: "connected",
+      portfolioId: "some-other-portfolio",
+      flexAccountId: "test-account",
+      lastSyncAt: null,
+      lastError: null,
+      lastReconciliation: null,
+      syncing: false,
+      autoBookSynced: false,
+    });
+    renderEdit({
+      ...TR_PORTFOLIO,
+      id: "p-ibkr",
+      name: "IBKR Portfolio",
+      brokerage: "Interactive Brokers",
+    });
+    fireEvent.click(screen.getByRole("button", { name: m.edit }));
+    const card = (await screen.findByText(ibkr.sectionTitle)).closest("section")!;
+    expect(await within(card).findByRole("note")).toHaveTextContent(ibkr.boundElsewhere);
+    expect(within(card).getByText(m.connectionNotConnected)).toBeInTheDocument();
+    expect(within(card).queryByText(m.connectionConnected)).not.toBeInTheDocument();
+    expect(within(card).getByLabelText(ibkr.flexToken)).toBeInTheDocument();
+    expect(within(card).getByRole("button", { name: ibkr.connect })).toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: ibkr.syncNow })).not.toBeInTheDocument();
+    expect(within(card).queryByRole("button", { name: "More options" })).not.toBeInTheDocument();
+  });
+
   it("does not offer the TR connection for a TR child account (Kinderdepot)", async () => {
     renderEdit({
       id: "p-tr-kid",

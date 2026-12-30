@@ -100,6 +100,7 @@ export function PortfolioFormDialog({
               {f.showIbkrSection && (
                 <IbkrConnectionSection
                   ibkrConnection={f.ibkrConnection}
+                  boundElsewhere={f.ibkrBoundElsewhere}
                   effectivePortfolio={{ id: f.effectivePortfolio!.id }}
                   client={f.api}
                   onRefresh={() => f.router.refresh()}

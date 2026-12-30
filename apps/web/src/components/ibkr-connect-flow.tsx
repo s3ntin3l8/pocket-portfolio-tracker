@@ -36,6 +36,7 @@ export function IbkrConnectFlow({
   initial,
   onChanged,
   compact = false,
+  boundElsewhere = false,
 }: {
   client: IbkrConnectClient;
   portfolioId: string;
@@ -44,6 +45,7 @@ export function IbkrConnectFlow({
   /** Collapse the connected state to a single row (last sync, Sync, ⋯ menu). Every other
    *  status keeps the full flow. */
   compact?: boolean;
+  boundElsewhere?: boolean;
 }) {
   const t = useTranslations("InteractiveBrokers");
   const [phase, setPhase] = useState<Phase>(phaseFor(initial.status));
@@ -80,7 +82,8 @@ export function IbkrConnectFlow({
     void run(async () => {
       await client.connectIbkr({ token, queryId, portfolioId });
       setToken("");
-      setPhase("connected");
+      // Wait for the refreshed connection to confirm the new depot binding.
+      if (!boundElsewhere) setPhase("connected");
       onChanged?.();
     });
   };
