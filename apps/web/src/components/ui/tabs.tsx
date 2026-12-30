@@ -3,12 +3,15 @@
 import * as React from "react";
 import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { cn } from "@/lib/utils";
+import { useSlidingPill } from "./sliding-pill";
 
 const Tabs = TabsPrimitive.Root;
 
-function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
+function TabsList({ className, ref, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
+  const pillRef = useSlidingPill(ref);
   return (
     <TabsPrimitive.List
+      ref={pillRef}
       className={cn(
         // Segmented switch: a pill outline holding the options; the selected one is an ink pill.
         "inline-flex items-center justify-center rounded-pill text-muted-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]",

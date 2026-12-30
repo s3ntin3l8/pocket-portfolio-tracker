@@ -1,6 +1,7 @@
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { SEGMENTED, SEGMENT_ITEM } from "@/components/ui/toggle-group";
+import { useSlidingPill } from "@/components/ui/sliding-pill";
 import { Icon, ICONS } from "../icon";
 import { choiceCardClass } from "../choice-card";
 import { FieldLabel, FieldError, GLASS_INPUT } from "./field";
@@ -65,6 +66,7 @@ export function PortfolioStep({
   cashCounted: boolean;
   onCashCountedChange: (value: boolean) => void;
 }) {
+  const currencySwitchRef = useSlidingPill<HTMLDivElement>();
   const cashOptions = [
     { key: false as const, title: copy.cashInvestOnly, desc: copy.cashInvestOnlyDesc },
     { key: true as const, title: copy.cashSavings, desc: copy.cashSavingsDesc },
@@ -150,7 +152,7 @@ export function PortfolioStep({
       <div className="mb-5.5">
         <FieldLabel className="mb-2">{copy.currencyLabel}</FieldLabel>
         {/* The shared segmented switch's look (DESIGN.md), kept as plain toggle buttons. */}
-        <div className={cn(SEGMENTED, "w-full")}>
+        <div ref={currencySwitchRef} className={cn(SEGMENTED, "w-full")}>
           {CURRENCY_OPTIONS.map((code) => {
             const selected = code === currency;
             return (

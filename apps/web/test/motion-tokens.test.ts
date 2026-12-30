@@ -55,3 +55,14 @@ describe("reduced motion", () => {
     }
   });
 });
+
+describe("segmented switch slide", () => {
+  it("declares the token in a plain @theme block and zeroes it for reduced motion", () => {
+    const plain = [...css.matchAll(/@theme \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join("\n");
+    const reduced = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g)]
+      .map((m) => m[1])
+      .join("\n");
+    expect(plain).toMatch(/--transition-segment-slide:\s*transform /);
+    expect(reduced).toMatch(/--transition-segment-slide:\s*none/);
+  });
+});

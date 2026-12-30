@@ -3,6 +3,7 @@
 import * as React from "react";
 import * as ToggleGroupPrimitive from "@radix-ui/react-toggle-group";
 import { cn } from "@/lib/utils";
+import { useSlidingPill } from "./sliding-pill";
 
 /** The segmented switch (DESIGN.md "Switches and pickers"): a pill outline holding the options. */
 export const SEGMENTED = "inline-flex rounded-pill shadow-[inset_0_0_0_1px_var(--line-strong)]";
@@ -23,13 +24,16 @@ function ToggleGroup<T extends string>({
   value,
   onValueChange,
   className,
+  ref,
   ...props
 }: Omit<
   React.ComponentProps<typeof ToggleGroupPrimitive.Root>,
   "type" | "value" | "defaultValue" | "onValueChange"
 > & { value: T; onValueChange: (value: T) => void }) {
+  const pillRef = useSlidingPill(ref);
   return (
     <ToggleGroupPrimitive.Root
+      ref={pillRef}
       data-slot="toggle-group"
       type="single"
       value={value}
