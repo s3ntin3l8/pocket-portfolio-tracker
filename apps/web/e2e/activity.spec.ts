@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { openAddMenu } from "./add-menu";
@@ -177,6 +178,18 @@ for (const locale of LOCALES) {
     }
   });
 }
+
+test("a scope naming a missing portfolio renders the aggregate ledger, not the unavailable state", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/en/transactions?scope=p:${randomUUID()}`);
+  await expect(page.getByTestId("activity-summary")).toBeAttached();
+  await expect(page.getByTestId("activity-row").first()).toBeAttached();
+  // The Portfolio column belongs to the aggregate (a single-portfolio scope hides it).
+  await expect(page.getByRole("columnheader", { name: "Portfolio" })).toBeVisible();
+  await expect(page.getByText("Can't reach the API")).toHaveCount(0);
+});
 
 test("Export CSV downloads every transaction of the list, with fees and tax", async ({ page }) => {
   await gotoActivity(page, "en", 1440);
