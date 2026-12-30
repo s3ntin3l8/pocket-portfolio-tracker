@@ -10,14 +10,8 @@ import { Button } from "@/components/ui/button";
 import { ReportDetailOverlay, useReportDetail } from "@/components/reports/frame/report-detail";
 import { byStoredAtDesc, documentsCoverage, uploadParam } from "@/lib/reports/documents-coverage";
 import { taxReturnHref } from "@/lib/reports/tax-return";
-import { gainLossTextClass } from "@/lib/reports/report-colour";
-import {
-  paidKinds,
-  rowForParam,
-  yearCsv,
-  yearStartValue,
-  type SheetLine,
-} from "@/lib/reports/overview";
+import { gainLossBarClass, gainLossTextClass, neutralStepStyle } from "@/lib/reports/report-colour";
+import { paidKinds, rowForParam, yearCsv, type SheetLine } from "@/lib/reports/overview";
 import { cn, formatMoney, formatPercent, formatSignedMoney } from "@/lib/utils";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -33,15 +27,31 @@ interface Line {
   csv: Omit<SheetLine, "figure">;
 }
 
+/** Start value, net contributed and gain side by side, each as wide as its size (a withdrawal
+ *  or a loss too). Decorative: the sheet writes all three amounts. */
+function GainBar({ start, contributed, gain }: Record<"start" | "contributed" | "gain", number>) {
+  const total = Math.abs(start) + Math.abs(contributed) + Math.abs(gain);
+  if (total === 0) return null;
+  const width = (v: number) => ({ width: `${(Math.abs(v) / total) * 100}%` });
+  return (
+    <div aria-hidden data-gain-bar className="flex h-2 overflow-hidden rounded-full bg-muted">
+      <span data-segment="start" style={{ ...width(start), ...neutralStepStyle(3) }} />
+      <span data-segment="contributed" style={{ ...width(contributed), ...neutralStepStyle(1) }} />
+      <span data-segment="gain" style={width(gain)} className={gainLossBarClass(gain)} />
+    </div>
+  );
+}
+
 /**
  * The year sheet (`?year=2025`): one year read across every report (STRUCTURE-reports round 7
  * §3), in the report details overlay. Each line links into its report, filtered to that year
  * where the report has a year (`?year=` on Income, Realized P&L, Costs and Tax).
  *
- * Every figure is that year's row of `/networth/years`; the start value is the year before's
- * year-end value (`netWorthYearEnd`). The tax reports are the year's documents and the depots
- * expected to have one (the Documents report's own coverage rule). A finished year with a German
- * tax estimate also links to the figures for the tax return (`/tax/return?year=`, Anlage KAP).
+ * Every figure is that year's row of `/networth/years`, the start value (`netWorthYearStart`)
+ * and the gain on the year (`gain`) included; the bar only scales them.
+ * The tax reports are the year's documents and the depots expected to have one (the Documents
+ * report's own coverage rule). A finished year with a German tax estimate also links to the
+ * figures for the tax return (`/tax/return?year=`, Anlage KAP).
  */
 export function YearSheet({
   ledger,
@@ -56,6 +66,7 @@ export function YearSheet({
 }) {
   const t = useTranslations("Reports.sheet");
   const tk = useTranslations("CostsReport.kinds");
+  const tg = useTranslations("Gain");
   const locale = useLocale();
   const { close } = useReportDetail("year");
   const currency = ledger.currency;
@@ -219,8 +230,21 @@ export function YearSheet({
           currency,
           note: row.netWorthYearEnd ? row.netWorthYearEnd.date : "",
         };
+        const startLine: SheetLine = {
+          figure: t("valueStart"),
+          amount: row.netWorthYearStart?.value ?? "",
+          currency,
+          note: row.netWorthYearStart?.date ?? "",
+        };
+        const gainLine: SheetLine = {
+          figure: t("gain"),
+          amount: row.gain ?? "",
+          currency,
+          note: row.gain === null ? t("gainNone") : tg("basisContributed"),
+        };
+        const figures = lines(row).map((l) => ({ figure: l.label, ...l.csv }));
         const csv = yearCsv(
-          [valueLine, ...lines(row).map((l) => ({ figure: l.label, ...l.csv }))],
+          [startLine, valueLine, gainLine, ...figures],
           t.raw("csvHeaders") as [string, string, string, string],
         );
         return (
@@ -241,8 +265,9 @@ export function YearSheet({
       {(value) => {
         const row = rowForParam(ledger.years, value);
         if (!row) return null;
-        const start = yearStartValue(ledger.years, row.year);
+        const start = row.netWorthYearStart;
         const end = row.netWorthYearEnd;
+        const gain = row.gain === null ? null : Number(row.gain);
         // One row per depot (its newest upload), as the coverage counts depots; a document
         // without a depot keeps its own row.
         const seen = new Set<string>();
@@ -280,6 +305,34 @@ export function YearSheet({
                   : t("valueNone")}
               </span>
             </div>
+
+            {gain !== null && start ? (
+              <div className="grid gap-2">
+                <GainBar
+                  start={Number(start.value)}
+                  contributed={Number(row.netContributed)}
+                  gain={gain}
+                />
+                <div data-year-gain className="flex items-baseline justify-between gap-3">
+                  <span className="grid min-w-0">
+                    <span className="text-body">{t("gain")}</span>
+                    <span className="text-body-sm text-muted-foreground">
+                      {tg("basisContributed")}
+                    </span>
+                  </span>
+                  <span
+                    className={cn(
+                      "tabular whitespace-nowrap text-body font-medium",
+                      gainLossTextClass(gain),
+                    )}
+                  >
+                    {gain === 0 ? m(0) : formatSignedMoney(gain, currency, locale)}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <p className="text-body-sm text-muted-foreground">{t("gainNone")}</p>
+            )}
 
             <ul className="grid">
               {lines(row).map((l) => (
