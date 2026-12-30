@@ -77,12 +77,14 @@ export function useBatchActions({
     return true;
   }
 
-  async function onResolveOne(tx: TxRow, action: "confirm" | "discard") {
+  async function onResolveOne(tx: TxRow, action: "confirm" | "discard", closeDetail: () => void) {
     setResolvingId(tx.id);
     try {
       await api.resolveDraftTransactions(tx.portfolioId, [tx.id], action);
       router.refresh();
-      await afterDraftsChanged([tx.importId]);
+      // The refresh can keep the confirmed row visible. Close its detail explicitly
+      // when handing off to the assistant so Back reveals Activity.
+      await afterDraftsChanged([tx.importId], false, closeDetail);
     } catch (err) {
       if (!handleResolveError(err)) throw err;
     } finally {

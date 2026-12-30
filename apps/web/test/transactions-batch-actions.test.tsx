@@ -69,10 +69,12 @@ describe("useBatchActions", () => {
       new ApiError(400, JSON.stringify({ error: "transfer_cost_basis_required" })),
     );
     const { result } = setup();
+    const closeDetail = vi.fn();
     await act(() =>
-      result.current.onResolveOne({ id: "a", portfolioId: "p1" } as never, "confirm"),
+      result.current.onResolveOne({ id: "a", portfolioId: "p1" } as never, "confirm", closeDetail),
     );
     expect(toast.error).toHaveBeenCalled();
+    expect(closeDetail).not.toHaveBeenCalled();
     expect(result.current.resolvingId).toBeNull();
   });
 
