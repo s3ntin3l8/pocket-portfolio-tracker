@@ -1,10 +1,9 @@
 import { PositionLogo } from "@/components/position-logo";
-import { buttonVariants } from "@/components/ui/button";
-import { Link } from "@/i18n/navigation";
 import type { HarvestSuggestion } from "@portfolio/api-client";
 import type { HarvestSummary } from "@portfolio/core";
 import { signToneClass } from "@/lib/tone";
 import { cn } from "@/lib/utils";
+import { HarvestLink } from "./harvest-link";
 import { AllowanceBar, signedMoney, type TaxTranslator } from "./tax-cards";
 import { TaxBox, TaxEmpty } from "./tax-table";
 
@@ -134,13 +133,11 @@ export function HarvestRow({
         <span className="text-body-sm text-muted-foreground">{t("harvest.unrealized")}</span>
       </span>
       {/* Stays on /tax: the shell's `AddTransactionMenu` picks up `?harvestInstrument=`
-          reactively and opens the Add sheet on a prefilled Sell draft. */}
-      <Link
-        href={`/tax?harvestInstrument=${s.instrumentId}`}
-        className={cn(buttonVariants({ variant: "outline", size: "sm" }), "max-tab:col-span-3")}
-      >
+          and `?harvestDepot=` reactively and opens the Add sheet on a prefilled Sell draft
+          for this row's depot. */}
+      <HarvestLink instrumentId={s.instrumentId} portfolioId={s.portfolioId}>
         {t("harvest.button")}
-      </Link>
+      </HarvestLink>
     </li>
   );
 }
