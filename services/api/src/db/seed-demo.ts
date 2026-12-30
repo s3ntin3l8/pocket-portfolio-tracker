@@ -154,6 +154,28 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
   );
   vwcePlan[0]!.source = "csv";
 
+  // Fixed ids (see demoId), built from the row's content so that a new seed row does not move
+  // the ids of the others; `seen` numbers rows that are otherwise equal.
+  const seen = new Map<string, number>();
+  for (const row of txRows) {
+    if (row.id) continue;
+    const content = [
+      row.portfolioId,
+      row.instrumentId ?? "",
+      row.type,
+      row.executedAt!.toISOString(),
+      row.quantity ?? "",
+      row.price ?? "",
+      row.fees ?? "",
+      row.tax ?? "",
+      row.currency,
+    ];
+    const key = content.join("|");
+    const n = seen.get(key) ?? 0;
+    seen.set(key, n + 1);
+    row.id = demoId(SEED_EMAIL, "transaction", ...content, String(n));
+  }
+
   await db.insert(transactions).values(txRows);
 
   // The itemised taxes of the two taxed dividends above, as a broker's dividend statement

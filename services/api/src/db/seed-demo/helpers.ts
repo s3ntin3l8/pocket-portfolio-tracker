@@ -7,6 +7,9 @@ import { toDateKey } from "@portfolio/core";
  * to assign depot codes (`apps/web/src/lib/holdings-map/depot-code.ts`): with random ids every
  * fresh demo coloured them differently, and the visual check saw that as a change. Shaped as a
  * version-4 UUID.
+ *
+ * Transactions and instruments need it too: transactions of the same instant are ordered by id
+ * (`compareLedgerOrder`), so a random id changes their order, and with it the figures.
  */
 export function demoId(...parts: string[]): string {
   const h = createHash("sha256").update(parts.join("\u0000")).digest("hex");
