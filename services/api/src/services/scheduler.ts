@@ -57,6 +57,7 @@ import { backfillJobs } from "@portfolio/db";
 import { getDb } from "../db/client.js";
 import { scheduleTracked } from "./scheduler/schedule-change.js";
 import { getMarketData, flushUsage } from "./market-data.js";
+import { clearDerivationCache } from "../lib/derivation-cache.js";
 import { refreshHeldPrices } from "./refresh.js";
 import { withPortfolioLock } from "./scheduler/portfolio-lock.js";
 import { runRecomputeJobs } from "./scheduler/recompute.js";
@@ -218,6 +219,9 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
       app.log.info({ count }, "daily snapshot complete");
     } catch (err) {
       app.log.error({ err }, "daily snapshot failed");
+    } finally {
+      // Also after a failure: some portfolios' rows may already be written.
+      clearDerivationCache();
     }
   });
   await scheduleTracked(boss, SNAPSHOT_QUEUE, SNAPSHOT_CRON);
@@ -237,6 +241,8 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
       app.log.info({ count }, "intraday snapshot complete");
     } catch (err) {
       app.log.error({ err }, "intraday snapshot failed");
+    } finally {
+      clearDerivationCache();
     }
   });
   await scheduleTracked(boss, INTRADAY_SNAPSHOT_QUEUE, INTRADAY_SNAPSHOT_CRON);
@@ -438,6 +444,7 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
           // Compute snapshots from the prices written by sub-jobs (or from an earlier
           // inline/tailOnly run with no instruments needing a fan-out).
           const result = await computeBackfillSnapshots(getDb(), portfolioId, { fromDate });
+          clearDerivationCache();
           await flushUsage();
           app.log.info(
             { portfolioId, fromDate, tailOnly, ...result },
