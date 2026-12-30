@@ -170,6 +170,14 @@ describe("parseCsv", () => {
     expect(errors[0].line).toBe(2);
   });
 
+  it("uses the action for direction and the quantity as a magnitude", () => {
+    const csv = `date,action,assetClass,ticker,quantity,unit,price,currency
+2026-01-01,sell,equity,X,-1.25,shares,100,IDR`;
+    const { drafts, errors } = parseCsv(csv);
+    expect(errors).toEqual([]);
+    expect(drafts).toMatchObject([{ action: "sell", quantity: "1.25" }]);
+  });
+
   it("returns empty for empty/headerless input", () => {
     expect(parseCsv("").drafts).toHaveLength(0);
     expect(parseCsv("just a header line").drafts).toHaveLength(0);
@@ -215,7 +223,7 @@ const COINBASE_CSV = [
   "",
   "Timestamp,Transaction Type,Asset,Quantity Transacted,Spot Price Currency,Spot Price at Transaction,Subtotal,Total,Fees and/or Spread,Notes",
   "2026-01-15T12:00:00Z,Buy,BTC,0.1,USD,60000,6000,6010,10,Bought 0.1 BTC",
-  "2026-02-01T08:30:00Z,Sell,ETH,2,USD,3000,6000,5990,10,Sold 2 ETH",
+  "2026-02-01 08:30:00 UTC,Sell,ETH,-2,USD,3000,6000,5990,10,Sold 2 ETH",
   '2026-02-03T09:00:00Z,Receive,BTC,0.01,USD,61000,610,610,0,"From a friend"',
 ].join("\n");
 
@@ -257,7 +265,12 @@ describe("parseCoinbase", () => {
       fees: "10",
       currency: "USD",
     });
-    expect(drafts[1]).toMatchObject({ ticker: "ETH", action: "sell", quantity: "2" });
+    expect(drafts[1]).toMatchObject({
+      ticker: "ETH",
+      action: "sell",
+      quantity: "2",
+      executedAt: new Date("2026-02-01T08:30:00Z"),
+    });
   });
 });
 

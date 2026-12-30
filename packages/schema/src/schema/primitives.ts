@@ -3,6 +3,13 @@ import { z } from "zod";
 
 export const decimalString = z.string().regex(/^-?\d+(\.\d+)?$/, "must be a decimal string");
 
+export const nonNegativeDecimal = z
+  .string()
+  .regex(
+    /^\d{1,24}(\.\d{1,18})?$/,
+    "must be an unsigned decimal with up to 24 integer and 18 fraction digits",
+  );
+
 // Zod still runs a refinement after the format check fails, and `new Decimal` throws on a
 // non-number, so these pass such a value through: `decimalString` has already rejected it.
 const refineDecimal = (check: (value: Decimal) => boolean, message: string) =>

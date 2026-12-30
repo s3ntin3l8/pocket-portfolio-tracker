@@ -10,6 +10,17 @@ const HEADER = [
   '"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"',
 ];
 
+it("uses the magnitude of the share count in a DKB depot snapshot", () => {
+  const { drafts, errors } = parseDkb(
+    [
+      '"Datum der Erstellung";"Wertpapierbezeichnung";"ISIN";"Einstiegskurs";"Stückzahl";"Assetklasse"',
+      '"08.06.2026";"Test Fund";"LU1737652583";"100,00";"-1,25";"ETF"',
+    ].join("\n"),
+  );
+  expect(errors).toEqual([]);
+  expect(drafts).toMatchObject([{ action: "buy", quantity: "1.25" }]);
+});
+
 describe("parseDkb — Decimal price back-out (no Preis token)", () => {
   it("backs the per-share price out of the settlement amount with Decimal precision", () => {
     // A one-off market buy: Stück present, NO "Preis" token, settlement Betrag -100.

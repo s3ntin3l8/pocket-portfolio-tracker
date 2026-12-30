@@ -67,7 +67,7 @@ export function parseCsv(content: string): CsvParseResult {
       action: col(cols, "action"),
       ticker: col(cols, "ticker") || undefined,
       name: col(cols, "name") || undefined,
-      quantity: col(cols, "quantity"),
+      quantity: col(cols, "quantity").replace(/^-/, ""),
       unit: col(cols, "unit"),
       price: col(cols, "price"),
       fees: col(cols, "fees") || "0",

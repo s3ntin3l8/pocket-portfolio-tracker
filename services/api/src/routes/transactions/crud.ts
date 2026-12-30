@@ -243,8 +243,9 @@ export function registerCrudRoutes(app: FastifyInstance) {
               fees: input.fees,
               tax: input.tax ?? null,
               fxRate: input.fxRate ?? null,
-              perShare: input.perShare ?? null,
-              shares: input.shares ?? null,
+              // Omitted values leave the stored metadata alone; null explicitly clears it.
+              perShare: input.perShare,
+              shares: input.shares,
               nativeCurrency: input.nativeCurrency ?? null,
               grossNative: input.grossNative ?? null,
               description: input.description ?? null,
