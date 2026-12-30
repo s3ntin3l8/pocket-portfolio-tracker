@@ -52,7 +52,8 @@ export function BenchmarkCard({
   // null (or absent, from an older API) = not measurable ("—"); a measured 0 is a real 0.00%
   // (an exactly-replicated index).
   const trackingError = benchmark.trackingError == null ? null : Number(benchmark.trackingError);
-  const correlation = Number(benchmark.correlation);
+  // null (or absent, from an older API) = not measurable ("—"); a measured 0 is a real 0.00.
+  const correlation = benchmark.correlation == null ? null : Number(benchmark.correlation);
   // Active return is cumulative portfolio return minus cumulative benchmark return over the
   // whole window, not an annual figure — say so, next to the per-year table on the page.
   const since = benchmark.since
@@ -119,7 +120,7 @@ export function BenchmarkCard({
           {
             key: "corr",
             label: t("correlation"),
-            value: correlation ? formatFixed(correlation, locale, 2) : "—",
+            value: correlation === null ? "—" : formatFixed(correlation, locale, 2),
           },
         ]}
       />

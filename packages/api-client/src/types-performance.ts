@@ -119,7 +119,9 @@ export interface InsightsBenchmark {
   /** Annualized with the series' own sampling frequency (a fraction, unsigned); null when
    *  that frequency can't be measured. */
   trackingError: string | null;
-  correlation: string;
+  /** Pearson's r between daily returns; null when either series has zero variance (not
+   *  measurable). "0" is a real measured zero. */
+  correlation: string | null;
   /** First date both series cover (YYYY-MM-DD). Optional for responses that predate it. */
   since?: string;
 }
