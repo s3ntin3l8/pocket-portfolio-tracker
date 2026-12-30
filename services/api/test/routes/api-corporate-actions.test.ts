@@ -127,6 +127,43 @@ describe("auth + portfolios + transactions", () => {
     ).rejects.toThrow();
   });
 
+  it("PATCH onto another corporate action's identity answers 409 corporate_action_exists", async () => {
+    const admin = await adminToken("ca-patch-dup-admin");
+    const [inst] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "PATCHDUPCA",
+        market: "IDX",
+        assetClass: "equity",
+        currency: "IDR",
+        name: "Patch Dupco",
+      })
+      .returning();
+    const first = await app.inject({
+      method: "POST",
+      url: "/corporate-actions",
+      headers: auth(admin),
+      payload: { instrumentId: inst.id, type: "split", ratio: "2", exDate: "2026-02-01" },
+    });
+    expect(first.statusCode).toBe(201);
+    const second = await app.inject({
+      method: "POST",
+      url: "/corporate-actions",
+      headers: auth(admin),
+      payload: { instrumentId: inst.id, type: "split", ratio: "3", exDate: "2026-03-01" },
+    });
+    expect(second.statusCode).toBe(201);
+
+    const patch = await app.inject({
+      method: "PATCH",
+      url: `/corporate-actions/${second.json().id}`,
+      headers: auth(admin),
+      payload: { exDate: "2026-02-01" },
+    });
+    expect(patch.statusCode).toBe(409);
+    expect(patch.json()).toEqual({ error: "corporate_action_exists" });
+  });
+
   it("edits and deletes a corporate action, recomputing holdings", async () => {
     const t = await token("ca-edit-user");
     const admin = await adminToken("ca-edit-admin");

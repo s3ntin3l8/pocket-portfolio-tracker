@@ -821,6 +821,135 @@ describe("auth + portfolios + transactions", () => {
     expect(await stored(csv.id)).toMatchObject({ source: "csv", externalId: "csv-event-1" });
   });
 
+  it("answers 404 instrument_not_found for an unknown instrument on POST and PATCH, writing nothing", async () => {
+    const headers = auth(await token("tx-bad-instrument-user"));
+    const portfolioId = (
+      await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers,
+        payload: { name: "Bad instrument test", baseCurrency: "EUR" },
+      })
+    ).json().id as string;
+    const [instrument] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "BINSTR",
+        market: "XETRA",
+        assetClass: "equity",
+        currency: "EUR",
+        name: "Bad Instrument Test Co",
+      })
+      .returning();
+    const unknownInstrumentId = "00000000-0000-4000-8000-000000000001";
+    const url = `/portfolios/${portfolioId}/transactions`;
+    const payload = {
+      type: "buy",
+      instrumentId: instrument.id,
+      quantity: "1",
+      price: "100",
+      currency: "EUR",
+      executedAt: "2026-05-01T00:00:00.000Z",
+    };
+
+    const postBad = await app.inject({
+      method: "POST",
+      url,
+      headers,
+      payload: { ...payload, instrumentId: unknownInstrumentId },
+    });
+    expect(postBad.statusCode).toBe(404);
+    expect(postBad.json()).toEqual({ error: "instrument_not_found" });
+    expect(
+      await app.db.select().from(transactions).where(eq(transactions.portfolioId, portfolioId)),
+    ).toHaveLength(0);
+
+    const created = await app.inject({ method: "POST", url, headers, payload });
+    expect(created.statusCode).toBe(201);
+    const txId = created.json().id as string;
+
+    const patchBad = await app.inject({
+      method: "PATCH",
+      url: `${url}/${txId}`,
+      headers,
+      payload: { ...payload, instrumentId: unknownInstrumentId },
+    });
+    expect(patchBad.statusCode).toBe(404);
+    expect(patchBad.json()).toEqual({ error: "instrument_not_found" });
+    const [stored] = await app.db.select().from(transactions).where(eq(transactions.id, txId));
+    expect(stored.instrumentId).toBe(instrument.id);
+  });
+
+  it("answers 409 transaction_exists for a duplicate source and externalId on POST", async () => {
+    const headers = auth(await token("tx-dup-external-user"));
+    const portfolioId = (
+      await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers,
+        payload: { name: "Duplicate externalId test", baseCurrency: "EUR" },
+      })
+    ).json().id as string;
+    const url = `/portfolios/${portfolioId}/transactions`;
+    const payload = {
+      type: "deposit",
+      quantity: "0",
+      price: "100",
+      currency: "EUR",
+      executedAt: "2026-05-02T00:00:00.000Z",
+      source: "manual",
+      externalId: "dup-external-1",
+    };
+
+    const first = await app.inject({ method: "POST", url, headers, payload });
+    expect(first.statusCode).toBe(201);
+    const second = await app.inject({ method: "POST", url, headers, payload });
+    expect(second.statusCode).toBe(409);
+    expect(second.json()).toEqual({ error: "transaction_exists" });
+    expect(
+      await app.db.select().from(transactions).where(eq(transactions.portfolioId, portfolioId)),
+    ).toHaveLength(1);
+  });
+
+  it("PATCH re-saving its own source and externalId succeeds", async () => {
+    const headers = auth(await token("tx-patch-own-external-user"));
+    const portfolioId = (
+      await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers,
+        payload: { name: "Patch own externalId test", baseCurrency: "EUR" },
+      })
+    ).json().id as string;
+    const url = `/portfolios/${portfolioId}/transactions`;
+    const payload = {
+      type: "deposit",
+      quantity: "0",
+      price: "100",
+      currency: "EUR",
+      executedAt: "2026-05-03T00:00:00.000Z",
+      source: "manual",
+      externalId: "patch-own-external-1",
+    };
+    const created = await app.inject({ method: "POST", url, headers, payload });
+    expect(created.statusCode).toBe(201);
+    const txId = created.json().id as string;
+
+    const patched = await app.inject({
+      method: "PATCH",
+      url: `${url}/${txId}`,
+      headers,
+      payload: { ...payload, price: "150", source: "manual", externalId: "patch-own-external-1" },
+    });
+    expect(patched.statusCode).toBe(200);
+    expect(patched.json()).toMatchObject({
+      id: txId,
+      price: expect.stringMatching(/^150(\.0+)?$/),
+      source: "manual",
+      externalId: "patch-own-external-1",
+    });
+  });
+
   it("batch-deletes transactions, ignoring foreign ids (owner only)", async () => {
     // A dedicated user/portfolio so the count isn't perturbed by other tests.
     const t = await token("bulk-user");

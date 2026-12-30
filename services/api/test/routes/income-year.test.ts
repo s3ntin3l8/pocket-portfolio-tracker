@@ -108,4 +108,16 @@ describe("GET /portfolios/:id/income-year", () => {
     expect(dividend?.instrument).toMatchObject({ symbol: "INCY", name: "Income Year AG" });
     expect(rows.find((r) => r.type === "interest")?.instrument).toBeNull();
   });
+
+  it("rejects a non-four-digit ?year= with invalid_year", async () => {
+    for (const year of ["abc", "999999"]) {
+      const res = await app.inject({
+        method: "GET",
+        url: `/portfolios/${pf}/income-year?year=${year}`,
+        headers: auth(t),
+      });
+      expect(res.statusCode, year).toBe(400);
+      expect(res.json()).toEqual({ error: "invalid_year" });
+    }
+  });
 });

@@ -163,6 +163,25 @@ describe("transaction list pagination contract (audit D5) + ids cache key (audit
     expect((mixed.json() as { id: string }[]).map((r) => r.id)).toEqual([ids[0]]);
   });
 
+  it("rejects a non-four-digit ?year= on both list and export routes", async () => {
+    for (const url of [
+      `/portfolios/${portfolioId}/transactions`,
+      "/networth/transactions",
+      `/portfolios/${portfolioId}/transactions/export`,
+      "/networth/transactions/export",
+    ]) {
+      for (const year of ["999999", "abc"]) {
+        const res = await app.inject({
+          method: "GET",
+          url: `${url}?year=${year}`,
+          headers: auth(t),
+        });
+        expect(res.statusCode, `${url}?year=${year}`).toBe(400);
+        expect(res.json()).toEqual({ error: "invalid_year" });
+      }
+    }
+  });
+
   it("an ?ids= page and a plain page do not share a cache entry (audit D4)", async () => {
     const plain = await app.inject({
       method: "GET",

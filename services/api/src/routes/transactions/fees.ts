@@ -5,7 +5,7 @@ import { feesReport, toDateKey, type CoreTransaction } from "@portfolio/core";
 import { currentFxMissing } from "../../lib/fx-missing.js";
 import { getFxRatesForDates, makeFxRateFn } from "../../services/fx.js";
 import { toCoreTxns } from "../../services/tx-core.js";
-import type { PortfolioParams } from "./shared.js";
+import { parseYear, type PortfolioParams } from "./shared.js";
 
 /**
  * The confirmed transactions of `portfolioIds` (callers pass ids already owned by the user), per
@@ -75,12 +75,6 @@ export async function feesReportFor(
   currency: string,
 ) {
   return feesFor(app, await loadBooks(app, portfolioIds), currency);
-}
-
-/** `?year=`: a four-digit year narrows the breakdowns; absent = lifetime; anything else is a 400. */
-function parseYear(raw: string | undefined): number | null | "invalid" {
-  if (raw === undefined || raw === "") return null;
-  return /^\d{4}$/.test(raw) ? Number(raw) : "invalid";
 }
 
 export function registerFeesRoutes(app: FastifyInstance) {

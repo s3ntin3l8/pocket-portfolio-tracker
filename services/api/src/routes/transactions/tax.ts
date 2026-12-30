@@ -44,6 +44,7 @@ function makeIdFxRateMap(fxRates: Record<string, string>): Map<string, number> {
 import {
   instrumentMeta,
   loadValuation,
+  parseYear,
   PORTFOLIO_VALUATION_CONCURRENCY,
   resolveCostBasisMode,
   resolveTaxRegime,
@@ -92,6 +93,11 @@ export function registerTaxRoutes(app: FastifyInstance) {
       const { portfolioId } = request.params;
       const portfolio = request.portfolio;
 
+      const now = new Date();
+      const parsedYear = parseYear(request.query.year);
+      if (parsedYear === "invalid") return reply.code(400).send({ error: "invalid_year" });
+      const year = parsedYear ?? now.getUTCFullYear();
+
       // Tax regime comes from userPreferences; default is "DE". The Indonesian path does
       // NOT require the holder/portfolio FSA allocation that the DE Sparerpauschbetrag
       // path needs — ID is a flat, withheld-at-source regime with no annual allowance.
@@ -105,9 +111,6 @@ export function registerTaxRoutes(app: FastifyInstance) {
       if (regime === "DE" && !portfolio.taxAllowanceAnnual) {
         return reply.code(422).send({ error: "tax_allowance_not_configured" });
       }
-
-      const now = new Date();
-      const year = request.query.year ? parseInt(request.query.year, 10) : now.getUTCFullYear();
 
       const holderId = portfolio.accountHolderId;
       let holderProfile: {
@@ -681,7 +684,9 @@ async function networthTax(
 ) {
   const id = request.userId;
   const { holderId: filterHolderId } = request.query;
-  const year = request.query.year ? parseInt(request.query.year, 10) : new Date().getUTCFullYear();
+  const parsedYear = parseYear(request.query.year);
+  if (parsedYear === "invalid") return reply.code(400).send({ error: "invalid_year" });
+  const year = parsedYear ?? new Date().getUTCFullYear();
 
   const [u] = await app.db
     .select({ displayCurrency: users.displayCurrency })

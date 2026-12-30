@@ -27,7 +27,10 @@ export const allocationTargetSetSchema = z
       return Math.abs(sum - 100) <= 0.5;
     },
     { message: "Target percentages must sum to 100 (±0.5)" },
-  );
+  )
+  .refine((d) => new Set(d.targets.map((t) => t.key)).size === d.targets.length, {
+    message: "Target keys must be unique",
+  });
 export type AllocationTargetSet = z.infer<typeof allocationTargetSetSchema>;
 
 export const lossCarryforwardEntrySchema = z.object({

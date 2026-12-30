@@ -45,6 +45,12 @@ export function yearRange(year: number): { start: Date; end: Date } {
   };
 }
 
+/** `?year=`: a four-digit year; absent/empty is null; anything else is "invalid" (a 400). */
+export function parseYear(raw: string | undefined): number | null | "invalid" {
+  if (raw === undefined || raw === "") return null;
+  return /^\d{4}$/.test(raw) ? Number(raw) : "invalid";
+}
+
 /** CASE expressions shared by the window-function and aggregate variants of the
  *  summary totals (Invested/Proceeds/Income). Kept in one place so the formulas
  *  can't silently drift between the per-portfolio and networth SQL queries. */

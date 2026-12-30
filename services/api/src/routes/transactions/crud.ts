@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
 import { and, eq, inArray, lte, or } from "drizzle-orm";
 import {
+  instruments,
   transactions,
   trResolvedEvents,
   dismissedAnomalies,
@@ -12,6 +13,7 @@ import { toDateKey } from "@portfolio/core";
 import { enqueueRecompute } from "../../services/scheduler.js";
 import { confirmDraftRows } from "../../services/confirm-drafts.js";
 import { bumpImportListVersion } from "../../lib/derivation-cache.js";
+import { isUniqueViolation } from "../../lib/db-errors.js";
 import { reassignTransactions } from "../../services/reassign.js";
 import { mergeTransactions, previewMerge, MergeBlockedError } from "../../services/merge.js";
 import { deleteReceiptsForTransactions } from "../../storage/receipts.js";
@@ -26,14 +28,30 @@ import {
 import type { PortfolioParams } from "./shared.js";
 import { bulkDeleteSchema, computePortfolioAnomalies } from "./shared.js";
 
-/** Run a loan-linking write; an invalid link is the caller's input, not a 500. */
+/** Run a loan-linking write; an invalid link or a duplicate (source, externalId) is the
+ *  caller's input, not a 500. */
 async function withLoanErrors<T>(reply: FastifyReply, fn: () => Promise<T>) {
   try {
     return await fn();
   } catch (err) {
     if (err instanceof LoanActionError) return reply.code(err.status).send({ error: err.code });
+    if (isUniqueViolation(err)) return reply.code(409).send({ error: "transaction_exists" });
     throw err;
   }
+}
+
+/** True when `instrumentId` is set but names no instruments row (the FK would otherwise 500). */
+async function instrumentMissing(
+  app: FastifyInstance,
+  instrumentId: string | null | undefined,
+): Promise<boolean> {
+  if (!instrumentId) return false;
+  const [inst] = await app.db
+    .select({ id: instruments.id })
+    .from(instruments)
+    .where(eq(instruments.id, instrumentId))
+    .limit(1);
+  return !inst;
 }
 
 export function registerCrudRoutes(app: FastifyInstance) {
@@ -46,6 +64,9 @@ export function registerCrudRoutes(app: FastifyInstance) {
         ...(request.body as Record<string, unknown>),
         portfolioId,
       });
+      if (await instrumentMissing(app, input.instrumentId)) {
+        return reply.code(404).send({ error: "instrument_not_found" });
+      }
       const created = await withLoanErrors(reply, () =>
         app.db.transaction(async (tx) => {
           if (input.loanId) {
@@ -185,6 +206,9 @@ export function registerCrudRoutes(app: FastifyInstance) {
         .limit(1);
       if (!previous) {
         return reply.code(404).send({ error: "transaction_not_found" });
+      }
+      if (await instrumentMissing(app, input.instrumentId)) {
+        return reply.code(404).send({ error: "instrument_not_found" });
       }
       // A merger leg is tied to its corporate-action row by day, instrument, type, kind and
       // externalId; moving any of them would make derivations book the merger twice. Decided

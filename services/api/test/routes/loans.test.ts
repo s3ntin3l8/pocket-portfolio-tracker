@@ -249,6 +249,19 @@ describe("loan routes (skip / payoff)", () => {
     expect((await loanRow(id)).closedAt).toBeNull();
   });
 
+  it("rejects an impossible calendar date with validation_error", async () => {
+    const id = await mkLoan();
+    const res = await app.inject({
+      method: "POST",
+      url: url(id, "payoff"),
+      headers: auth(owner),
+      payload: { date: "2026-13-45" },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toBe("validation_error");
+    expect((await loanRow(id)).closedAt).toBeNull();
+  });
+
   it("rejects negative payoff fees", async () => {
     const id = await mkLoan();
     const res = await app.inject({

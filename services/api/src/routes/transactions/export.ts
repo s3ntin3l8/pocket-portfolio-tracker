@@ -11,6 +11,7 @@ import {
   parseIdsParam,
   UUID_RE,
 } from "./list.js";
+import { parseYear } from "./shared.js";
 
 interface ExportQuery {
   type?: string;
@@ -102,13 +103,13 @@ async function withFeeFilter(
 }
 
 /** The filters of `query`, plus the draft filter the list applies to its rows. */
-function filters(query: ExportQuery): SQL[] {
+function filters(query: ExportQuery, year: number | null): SQL[] {
   return [
     ...listFilterConditions({
       ids: parseIdsParam(query.ids),
       instrumentId: query.instrumentId,
       type: query.type,
-      year: query.year,
+      year,
       q: query.q,
     }),
     ...(query.status === "draft" ? [eq(transactions.status, "draft")] : []),
@@ -129,6 +130,8 @@ export function registerExportRoutes(app: FastifyInstance) {
       if (badInstrumentId(request.query)) {
         return reply.code(400).send({ error: "invalid_instrument_id" });
       }
+      const year = parseYear(request.query.year);
+      if (year === "invalid") return reply.code(400).send({ error: "invalid_year" });
       const p = request.portfolio;
       const conditions = [eq(transactions.portfolioId, request.params.portfolioId)];
       // As the list: an explicit `ids` lookup returns those rows whatever the boundary.
@@ -138,7 +141,7 @@ export function registerExportRoutes(app: FastifyInstance) {
       if (cash) conditions.push(cash);
       const all = await withFeeFilter(
         app,
-        [...conditions, ...filters(request.query)],
+        [...conditions, ...filters(request.query, year)],
         request.query,
       );
       if (all === "invalid") return reply.code(400).send({ error: "invalid_fee_kind" });
@@ -159,6 +162,8 @@ export function registerExportRoutes(app: FastifyInstance) {
       if (badInstrumentId(request.query)) {
         return reply.code(400).send({ error: "invalid_instrument_id" });
       }
+      const year = parseYear(request.query.year);
+      if (year === "invalid") return reply.code(400).send({ error: "invalid_year" });
       const { holderId } = request.query;
       if (holderId !== undefined) {
         const [holder] = UUID_RE.test(holderId)
@@ -192,7 +197,7 @@ export function registerExportRoutes(app: FastifyInstance) {
       if (cash) conditions.push(cash);
       const all = await withFeeFilter(
         app,
-        [...conditions, ...filters(request.query)],
+        [...conditions, ...filters(request.query, year)],
         request.query,
       );
       if (all === "invalid") return reply.code(400).send({ error: "invalid_fee_kind" });
