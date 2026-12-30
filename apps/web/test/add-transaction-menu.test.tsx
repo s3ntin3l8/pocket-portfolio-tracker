@@ -577,12 +577,13 @@ describe("URL entry points (shell instance only)", () => {
       currency: "USD",
     };
 
-    it("prefills a Sell, summing the open lots in the selected depot", async () => {
+    it("prefills a Sell from the holding's exact quantity in the selected depot", async () => {
       getInstrument.mockResolvedValue(NVDA);
       getSummary.mockResolvedValue({
         holdings: [
           {
             instrumentId: "i1",
+            quantity: "5",
             lots: [
               { acqDate: "2024-01-01", qty: "2", unitCost: "10", cost: "20" },
               { acqDate: "2024-06-01", qty: "3", unitCost: "12", cost: "36" },
@@ -599,6 +600,57 @@ describe("URL entry points (shell instance only)", () => {
         initialTransaction: { type: "sell", instrumentId: "i1", currency: "USD", quantity: "5" },
       });
       expect(search().has("harvestInstrument")).toBe(false);
+    });
+
+    it("opens the Sell on harvestDepot with its exact fractional quantity and strips both params", async () => {
+      const second = { ...MAIN, id: "p2", name: "Second depot" };
+      listPortfolios.mockResolvedValue([MAIN, second]);
+      getInstrument.mockResolvedValue(NVDA);
+      getSummary.mockResolvedValue({
+        holdings: [
+          {
+            instrumentId: "i1",
+            quantity: "5.7708",
+            lots: [
+              { acqDate: "2024-01-01", qty: "0.3521", unitCost: "10", cost: "3.521" },
+              { acqDate: "2024-02-01", qty: "1.2847", unitCost: "10", cost: "12.847" },
+              { acqDate: "2024-03-01", qty: "0.9103", unitCost: "10", cost: "9.103" },
+              { acqDate: "2024-04-01", qty: "2.0041", unitCost: "10", cost: "20.041" },
+              { acqDate: "2024-05-01", qty: "0.4477", unitCost: "10", cost: "4.477" },
+              { acqDate: "2024-06-01", qty: "0.7719", unitCost: "10", cost: "7.719" },
+            ],
+          },
+        ],
+      });
+      window.history.replaceState(null, "", "/en/tax?harvestInstrument=i1&harvestDepot=p2");
+      renderShell();
+      await screen.findByTestId("entry-tabs");
+      expect(getSummary).toHaveBeenCalledWith("p2");
+      expect(lastEntryTabsProps.current).toMatchObject({
+        initialPortfolioId: "p2",
+        initialTransaction: {
+          type: "sell",
+          instrumentId: "i1",
+          currency: "USD",
+          quantity: "5.7708",
+        },
+      });
+      expect(search().has("harvestInstrument")).toBe(false);
+      expect(search().has("harvestDepot")).toBe(false);
+    });
+
+    it("falls back to the default depot when harvestDepot is unknown", async () => {
+      document.cookie = "pf=p2; path=/";
+      const second = { ...MAIN, id: "p2", name: "Second depot" };
+      listPortfolios.mockResolvedValue([MAIN, second]);
+      getInstrument.mockResolvedValue(NVDA);
+      getSummary.mockResolvedValue({ holdings: [] });
+      window.history.replaceState(null, "", "/en/tax?harvestInstrument=i1&harvestDepot=ghost");
+      renderShell();
+      await screen.findByTestId("entry-tabs");
+      expect(getSummary).toHaveBeenCalledWith("p2");
+      expect(lastEntryTabsProps.current).toMatchObject({ initialPortfolioId: "p2" });
+      expect(search().has("harvestDepot")).toBe(false);
     });
 
     it("opens once a slow lookup returns, after the params are already gone", async () => {

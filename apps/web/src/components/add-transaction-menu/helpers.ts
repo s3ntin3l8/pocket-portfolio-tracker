@@ -1,5 +1,6 @@
 import type { ApiClient } from "@portfolio/api-client";
 import type { AddTransactionInitial } from "@/components/add-transaction-form";
+import { localToday } from "@/components/add-transaction-form/use-transaction-form";
 
 export async function loadHarvestPrefill(
   api: ApiClient,
@@ -11,9 +12,7 @@ export async function loadHarvestPrefill(
       api.getInstrument(instrumentId),
       portfolioId ? api.getSummary(portfolioId) : Promise.resolve(null),
     ]);
-    const lots = summary?.holdings.find((h) => h.instrumentId === instrumentId)?.lots ?? [];
-    const quantity =
-      lots.length > 0 ? lots.reduce((sum, l) => sum + Number(l.qty), 0).toString() : "";
+    const holding = summary?.holdings.find((h) => h.instrumentId === instrumentId);
     return {
       type: "sell",
       instrumentId,
@@ -23,11 +22,11 @@ export async function loadHarvestPrefill(
         assetClass: instrument.assetClass,
         unit: instrument.unit,
       },
-      quantity,
+      quantity: holding?.quantity ?? "",
       price: "",
       fees: "",
       currency: instrument.currency,
-      executedAt: new Date().toISOString().slice(0, 10),
+      executedAt: localToday(),
     };
   } catch {
     return null;

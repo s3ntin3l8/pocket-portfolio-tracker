@@ -297,10 +297,11 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
   // dropped before the overlay opens, so the rest of the view state (`?scope=`…) survives and
   // the dialog's history marker is pushed on a clean entry.
   const harvestInstrumentParam = searchParams.get("harvestInstrument");
+  const harvestDepotParam = searchParams.get("harvestDepot");
   const entryParam = searchParams.get("entry");
   useEffect(() => {
     if (!harvestInstrumentParam && !entryParam) return;
-    syncUrlParams({ entry: null, harvestInstrument: null });
+    syncUrlParams({ entry: null, harvestInstrument: null, harvestDepot: null });
     if (!harvestInstrumentParam) {
       deepLinkRequest.current++;
       const flow: AddFlow =
@@ -322,19 +323,26 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
       const refresh = portfolioRequest.current;
       const list = await loading;
       if (list === null || request !== deepLinkRequest.current) return;
-      const depotId = currentDefaultPortfolioId();
+      // The harvest row names its own depot; accept it only when it is one of the user's
+      // portfolios, otherwise fall back to the scope's default depot.
+      const resolveDepotId = () =>
+        harvestDepotParam && list.some((p) => p.id === harvestDepotParam)
+          ? harvestDepotParam
+          : currentDefaultPortfolioId();
+      const depotId = resolveDepotId();
       const prefill = await loadHarvestPrefill(api, harvestInstrumentParam, depotId);
       // The lot quantity belongs to this depot and this opening.
       if (
         request !== deepLinkRequest.current ||
         refresh !== portfolioRequest.current ||
-        depotId !== currentDefaultPortfolioId()
+        depotId !== resolveDepotId()
       )
         return;
+      setDefaultPortfolioId(depotId);
       openFlow("manual", { returnFocus: returnTo, prefill: prefill ?? undefined, refresh: false });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [harvestInstrumentParam, entryParam]);
+  }, [harvestInstrumentParam, harvestDepotParam, entryParam]);
 
   /** Close everything and open the assistant's dock in add mode, leaving the composer untouched. */
   function handOffToAssistant(portfolio?: { id: string; name?: string }) {

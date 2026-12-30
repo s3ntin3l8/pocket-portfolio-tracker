@@ -1,5 +1,10 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+
+// The Harvest link reads the current scope and year from the URL.
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
 import messages from "../messages/en.json";
 import idMessages from "../messages/id.json";
 import { TaxLeadDe } from "../src/components/reports/tax/tax-lead";
@@ -630,11 +635,24 @@ describe("HarvestRow", () => {
     instrument: { symbol: "NIO", name: "NIO Inc.", assetClass: "equity", market: "US" },
   };
 
-  it("renders the harvest button linking to the prefilled sell draft", () => {
+  afterEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("renders the harvest button linking to the prefilled sell draft for its depot", () => {
     render(<HarvestRow s={suggestion} money={money} t={t} />);
     expect(screen.getByText("· NIO Inc.", { exact: false })).toBeInTheDocument();
     const link = screen.getByRole("link", { name: "Harvest" });
-    expect(link).toHaveAttribute("href", "/tax?harvestInstrument=i-nio");
+    expect(link).toHaveAttribute("href", "/tax?harvestInstrument=i-nio&harvestDepot=p1");
+  });
+
+  it("keeps the current scope and year on the harvest link", () => {
+    window.history.replaceState(null, "", "/en/tax?scope=h:X&year=2025");
+    render(<HarvestRow s={suggestion} money={money} t={t} />);
+    const href = screen.getByRole("link", { name: "Harvest" }).getAttribute("href") ?? "";
+    expect(href).toContain("harvestDepot=p1");
+    expect(href).toContain("scope=h%3AX");
+    expect(href).toContain("year=2025");
   });
 
   it("shows the Teilfreistellung note when a TF rate applies", () => {
