@@ -175,6 +175,16 @@ describe("DocumentsReport", () => {
     ).toContain("2024");
   });
 
+  it("claims neither a complete nor a missing year when no depot has a report due", () => {
+    const gold = { ...A, annualTaxReportExpected: false };
+    renderReport({ scopeDepots: [gold] });
+    const strip = screen.getByRole("region", { name: "Documents at a glance" });
+    expect(within(strip).getByText("no report due")).toBeInTheDocument();
+    expect(within(strip).queryByText("0 of 0")).not.toBeInTheDocument();
+    expect(screen.getByText("No depot has a 2025 report due.")).toBeInTheDocument();
+    expect(screen.queryByText("Every depot's 2025 report is in.")).not.toBeInTheDocument();
+  });
+
   it("drops the grid for a one-depot scope", () => {
     renderReport({ scopeDepots: [A], initialDocuments: DOCS.filter((d) => d.portfolioId === "a") });
     expect(screen.queryByTestId("coverage-grid")).not.toBeInTheDocument();

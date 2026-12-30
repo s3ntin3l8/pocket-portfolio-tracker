@@ -98,8 +98,14 @@ describe("documentsCoverage", () => {
   it("opens the newest upload when a depot has two for one year", () => {
     const older = doc({ storedAt: "2026-01-01T00:00:00Z" });
     const newer = doc({ storedAt: "2026-03-01T00:00:00Z" });
-    const cell = documentsCoverage([B], [older, { ...newer, portfolioId: "b" }], 2026).rows[0]!
-      .cells[0]!;
+    const cell = documentsCoverage(
+      [B],
+      [
+        { ...older, portfolioId: "b" },
+        { ...newer, portfolioId: "b" },
+      ],
+      2026,
+    ).rows[0]!.cells[0]!;
     expect(cell.kind === "in" && cell.doc.id).toBe(newer.id);
   });
 

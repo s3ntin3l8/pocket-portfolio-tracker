@@ -300,11 +300,16 @@ export function DocumentsReport({
 
   const latest = coverage.latestYear;
   const newest = summary.newest;
+  // Depots with a report due for `latest`, in or not. None (all gold-only, or opened since) is
+  // neither complete nor missing.
+  const due = coverage.latestIn + coverage.latestMissing.length;
 
   const missingBox = (
     <BentoBox title={t("missingTitle", { year: latest })} tone="side" wrapTitle>
       {coverage.latestMissing.length === 0 ? (
-        <p className="text-body-sm text-muted-foreground">{t("missingNone", { year: latest })}</p>
+        <p className="text-body-sm text-muted-foreground">
+          {t(due === 0 ? "missingNotExpected" : "missingNone", { year: latest })}
+        </p>
       ) : (
         <ul className="grid" data-testid="missing-list">
           {coverage.latestMissing.map((d) => (
@@ -355,11 +360,8 @@ export function DocumentsReport({
           {
             key: "coverage",
             label: t("figCoverage", { year: latest }),
-            value: t("coverageValue", {
-              in: coverage.latestIn,
-              total: coverage.latestIn + coverage.latestMissing.length,
-            }),
-            sub: t("coverageSub"),
+            value: due === 0 ? "—" : t("coverageValue", { in: coverage.latestIn, total: due }),
+            sub: t(due === 0 ? "coverageNotExpected" : "coverageSub"),
           },
           {
             key: "missing",
