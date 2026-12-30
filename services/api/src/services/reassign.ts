@@ -12,6 +12,15 @@
  *  - **Merger legs.** A merger's `corporate_actions` row is scoped to its depot and would
  *    stay behind, so such rows are skipped (`skippedMergers`).
  *
+ * What moves with a transaction, in the same DB transaction (skipped rows keep theirs):
+ *
+ *  - **Its documents.** Deleting a depot deletes its documents, so a receipt left behind would
+ *    be lost. A receipt that only reaches a moved row through a `transaction_sources` link but
+ *    also belongs to a row outside the target stays put.
+ *  - **Import-level documents** (no `transactionId`), when the import record itself moves; a
+ *    split import keeps them.
+ *  - **Its dismissed anomalies**, which are read by depot.
+ *
  * Returns the rows actually moved plus the `(portfolioId, day)` pairs the caller must
  * recompute — BOTH the source and the target change on each affected day.
  */
@@ -20,6 +29,7 @@ import { toDateKey } from "@portfolio/core";
 import { screenshotImports, transactions } from "@portfolio/db";
 import type { DB } from "../db/client.js";
 import { isMergerLeg } from "./merger-legs.js";
+import { moveDependents } from "./reassign-dependents.js";
 
 export interface ReassignResult {
   moved: number;
@@ -108,7 +118,10 @@ export async function reassignTransactions(
             ),
           );
       }
+      // Import records that move with this call.
+      let flippedImports: string[] = [];
       if (shouldUpdateImport) {
+        flippedImports = [args.importId];
         await tx
           .update(screenshotImports)
           .set({ portfolioId: toPortfolioId })
@@ -126,6 +139,7 @@ export async function reassignTransactions(
           );
         const stillSplit = new Set(remainingElsewhere.map((r) => r.importId));
         const completedImports = affectedImportIds.filter((id) => !stillSplit.has(id));
+        flippedImports = completedImports;
         if (completedImports.length > 0) {
           await tx
             .update(screenshotImports)
@@ -133,6 +147,8 @@ export async function reassignTransactions(
             .where(inArray(screenshotImports.id, completedImports));
         }
       }
+      const movedIds = toMove.map((r) => r.id);
+      await moveDependents(tx, { movedIds, toPortfolioId, flippedImports });
     });
   }
 

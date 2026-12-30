@@ -18,7 +18,14 @@ import { generateKeyPair, SignJWT } from "jose";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
 import type { StorageProvider } from "../../src/storage/types.js";
-import { documents, screenshotImports, users } from "@portfolio/db";
+import {
+  dismissedAnomalies,
+  documents,
+  screenshotImports,
+  transactions,
+  transactionSources,
+  users,
+} from "@portfolio/db";
 import { eq as _eq } from "drizzle-orm";
 
 const ISSUER = "https://auth.test/application/o/portfolio/";
@@ -504,6 +511,181 @@ describe("portfolio delete removes retained storage objects", () => {
       headers: auth(victim),
     });
     expect(ownerDelete.statusCode).toBe(204);
+  });
+});
+
+// =============================================================================
+// Reassign moves documents with their transactions (#1735)
+// =============================================================================
+
+describe("reassign moves retained documents to the target depot", () => {
+  async function addDepot(t: string) {
+    const res = await app.inject({
+      method: "POST",
+      url: "/portfolios",
+      headers: auth(t),
+      payload: { name: "Target", baseCurrency: "IDR", documentRetention: true, cashCounted: true },
+    });
+    expect(res.statusCode).toBe(201);
+    return (res.json() as { id: string }).id;
+  }
+
+  async function reassignRow(t: string, from: string, to: string, txId: string) {
+    const res = await app.inject({
+      method: "POST",
+      url: `/portfolios/${from}/transactions/reassign`,
+      headers: auth(t),
+      payload: { ids: [txId], targetPortfolioId: to },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().moved).toBe(1);
+  }
+
+  const docOfImport = async (importId: string) => {
+    const [doc] = await app.db.select().from(documents).where(_eq(documents.importId, importId));
+    return doc;
+  };
+
+  it("import reassign then deleting the old depot keeps the receipt", async () => {
+    const { t, portfolioId: a } = await setup("reassign-import-doc", true);
+    const b = await addDepot(t);
+    const { importId, drafts } = await uploadCsv(t);
+    const { transactions: txns } = await confirmImport(t, a, importId, drafts);
+    expect((await docOfImport(importId)).portfolioId).toBe(a);
+
+    const moved = await app.inject({
+      method: "POST",
+      url: `/imports/${importId}/reassign`,
+      headers: auth(t),
+      payload: { targetPortfolioId: b },
+    });
+    expect(moved.statusCode).toBe(200);
+    expect(moved.json().moved).toBe(1);
+
+    const del = await app.inject({ method: "DELETE", url: `/portfolios/${a}`, headers: auth(t) });
+    expect(del.statusCode).toBe(204);
+
+    const url = await app.inject({
+      method: "GET",
+      url: `/portfolios/${b}/transactions/${txns[0].id}/document-url`,
+      headers: auth(t),
+    });
+    expect(url.statusCode).toBe(200);
+    const doc = await docOfImport(importId);
+    expect(doc.portfolioId).toBe(b);
+    expect(store.deletes).not.toContain(doc.storageKey);
+  });
+
+  it("per-row reassign moves only the selected transaction's document", async () => {
+    const { t, portfolioId: a } = await setup("reassign-row-doc", true);
+    const b = await addDepot(t);
+
+    const confirmed: Array<{ txId: string; importId: string }> = [];
+    for (const [day, qty] of [
+      ["2026-03-03", "20"],
+      ["2026-04-04", "30"],
+    ]) {
+      const csv = CSV.replace("2026-03-01", day).replace(",100,", `,${qty},`);
+      const { importId, drafts } = await uploadCsv(t, csv);
+      const { transactions: txns } = await confirmImport(t, a, importId, drafts);
+      confirmed.push({ txId: txns[0].id, importId });
+    }
+    const [selected, kept] = confirmed;
+
+    await reassignRow(t, a, b, selected.txId);
+
+    expect((await docOfImport(selected.importId)).portfolioId).toBe(b);
+    expect((await docOfImport(kept.importId)).portfolioId).toBe(a);
+  });
+
+  it("a receipt shared by a split import stays until the last row moves", async () => {
+    const { t, portfolioId: a } = await setup("reassign-shared-doc", true);
+    const b = await addDepot(t);
+    const { importId, drafts } = await uploadCsv(
+      t,
+      `${CSV}\n2026-03-05,buy,equity,BBCA,Bank Central Asia,10,shares,9500,0,IDR`,
+    );
+    const { transactions: txns } = await confirmImport(t, a, importId, drafts);
+    // As a PDF import does: every source row points at the one retained document.
+    const doc = await docOfImport(importId);
+    await app.db
+      .update(transactionSources)
+      .set({ documentId: doc.id })
+      .where(_eq(transactionSources.importId, importId));
+
+    await reassignRow(t, a, b, txns[0].id);
+    expect((await docOfImport(importId)).portfolioId).toBe(a);
+    await reassignRow(t, a, b, txns[1].id);
+    expect((await docOfImport(importId)).portfolioId).toBe(b);
+  });
+
+  it("an import reassign leaves a skipped row's receipt and dismissal behind", async () => {
+    const { t, portfolioId: a } = await setup("reassign-skipped-doc", true);
+    const b = await addDepot(t);
+    const { importId, drafts } = await uploadCsv(
+      t,
+      `${CSV}\n2026-03-05,buy,equity,BBCA,Bank Central Asia,10,shares,9500,0,IDR`,
+    );
+    const { transactions: txns } = await confirmImport(t, a, importId, drafts);
+    const [skippedId, movedId] = txns.map((r) => r.id);
+
+    // The target already holds the first row's dedup key, so that row cannot move.
+    const [row] = await app.db
+      .update(transactions)
+      .set({ externalId: "dup-key" })
+      .where(_eq(transactions.id, skippedId))
+      .returning();
+    await app.db.insert(transactions).values({ ...row, id: undefined, portfolioId: b });
+
+    // One receipt attached directly to each row, plus a dismissal on each.
+    const importLevel = await docOfImport(importId);
+    const direct = new Map<string, string>();
+    for (const txId of [skippedId, movedId]) {
+      const [inserted] = await app.db
+        .insert(documents)
+        .values({
+          ...importLevel,
+          id: undefined,
+          transactionId: txId,
+          storageKey: `${importLevel.storageKey}-${txId}`,
+        })
+        .returning({ id: documents.id });
+      direct.set(txId, inserted.id);
+      await app.db.insert(dismissedAnomalies).values({
+        userId: importLevel.userId,
+        portfolioId: a,
+        transactionId: txId,
+        code: "negative_cash",
+      });
+    }
+
+    const res = await app.inject({
+      method: "POST",
+      url: `/imports/${importId}/reassign`,
+      headers: auth(t),
+      payload: { targetPortfolioId: b },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ moved: 1, skippedConflicts: 1 });
+
+    for (const [txId, depot] of [
+      [skippedId, a],
+      [movedId, b],
+    ]) {
+      const [receipt] = await app.db
+        .select()
+        .from(documents)
+        .where(_eq(documents.id, direct.get(txId)!));
+      expect(receipt.portfolioId).toBe(depot);
+      const [dismissal] = await app.db
+        .select()
+        .from(dismissedAnomalies)
+        .where(_eq(dismissedAnomalies.transactionId, txId));
+      expect(dismissal.portfolioId).toBe(depot);
+    }
+    // The split import keeps its import-level receipt.
+    const [stays] = await app.db.select().from(documents).where(_eq(documents.id, importLevel.id));
+    expect(stays.portfolioId).toBe(a);
   });
 });
 
