@@ -790,6 +790,50 @@ describe("aggregateValueFlows: a large buy into a near-empty leg", () => {
     expect(aggregate[3]).toMatchObject({ marketValue: "100000", effectiveFlow: "2990" });
     expect(aggregate[4]).toMatchObject({ marketValue: "100010", effectiveFlow: "10" });
   });
+
+  it("books a recovery day against prior value plus the net flow", () => {
+    // B's funded day (2,010 / 5,000) is deferred. On Jan 4 it buys 1 more and is worth
+    // 5,001: the residual is (5,001 − 1 − 5,000 − 10) / (10 + 5,000 + 1) ≈ −0.2%, so the
+    // day is plausible and books both the deferred 5,000 and today's 1.
+    const small = funded(["10", "10", "2010", "5001", "5001", "5001", "5001"]);
+    small[3]!.effectiveFlow = "1";
+    const aggregate = aggregateValueFlows([large, small]);
+
+    expect(aggregate[2]).toMatchObject({ marketValue: "100010", effectiveFlow: "0" });
+    expect(aggregate[3]).toMatchObject({ marketValue: "105001", effectiveFlow: "5001" });
+  });
+
+  it("does not stack a carried outflow on the inferred termination outflow", () => {
+    const legA = dates.map((date) => ({ date, marketValue: "100000", effectiveFlow: "0" }));
+    // B records an outflow of 50 and falls to 100 — implausible against 1,000, so both the
+    // outflow and the value are carried. On day 3 B's value is exactly zero with no flow.
+    const legB = [
+      { date: "2026-01-01", marketValue: "1000", effectiveFlow: "0" },
+      { date: "2026-01-02", marketValue: "100", effectiveFlow: "-50" },
+      { date: "2026-01-03", marketValue: "0", effectiveFlow: "0" },
+      { date: "2026-01-04", marketValue: "0", effectiveFlow: "0" },
+    ];
+    const aggregate = aggregateValueFlows([legA, legB]);
+
+    expect(aggregate[1]).toMatchObject({ marketValue: "101000", effectiveFlow: "0" });
+    // Day 3 books the recorded outflow alone (-50), not -50 plus the inferred -1,000.
+    expect(aggregate[2]).toMatchObject({ marketValue: "100000", effectiveFlow: "-50" });
+    const lastPct = Number(chainIndex(aggregate).at(-1)?.pct);
+    expect(lastPct).toBeCloseTo((-950 / 101000) * 100, 8);
+    expect(lastPct).toBeLessThan(0);
+  });
+
+  it("books a pending flow when a leg's series ends before it accepts another value", () => {
+    const shortSeries: DailyValueFlow[] = [
+      { date: "2026-01-01", marketValue: "10", effectiveFlow: "0" },
+      { date: "2026-01-02", marketValue: "10", effectiveFlow: "0" },
+      { date: "2026-01-03", marketValue: "2010", effectiveFlow: "5000" },
+    ];
+    const aggregate = aggregateValueFlows([shortSeries]);
+
+    expect(aggregate[2]).toMatchObject({ marketValue: "10", effectiveFlow: "5000" });
+    expect(aggregate.reduce((sum, row) => sum + Number(row.effectiveFlow), 0)).toBe(5000);
+  });
 });
 
 describe("aggregateValueFlows: a leg going to exact zero is booked as an outflow, not a −100% return", () => {

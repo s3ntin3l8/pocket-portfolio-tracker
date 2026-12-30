@@ -450,13 +450,16 @@ function logVPairs(found: { dates: [string, string]; growths: [Decimal, Decimal]
  *   behaviour) — that is not a gap, the portfolio simply doesn't exist yet.
  * - **Present but implausible row**: carry the prior value forward and accumulate the row's
  *   flow in a per-leg pending amount. The pending flow is booked once in `entry.flow` on the
- *   day the leg next accepts a value (a plausible day or the re-anchor day), then reset. The
- *   plausibility test nets out both today's flow and deferred flows; for an inflow it measures
- *   the residual gain against the prior value plus today's flow.
+ *   day the leg next accepts a value (a plausible day or the re-anchor day), then reset. If
+ *   the leg's series ends before it accepts another value, the pending flow is booked on its
+ *   last present date so a recorded flow is never lost. The plausibility test nets out both
+ *   today's flow and deferred flows; for an inflow (or a day with a deferred flow) it measures
+ *   the residual gain against the prior value plus the net flow.
  * - **Present, implausible, AND exactly zero**: treated as a genuine termination (the position
  *   was liquidated, or its transactions were deleted/moved out) rather than a data artifact —
- *   any deferred flows are settled. Without a recorded flow for the day, the prior value
- *   is booked as an *outflow* to account for the disappearance. A later reappearance is accepted
+ *   any deferred flows are settled. Without a recorded flow for the day, a deferred outflow
+ *   is booked on its own; otherwise the prior value is booked as an *outflow* to account for
+ *   the disappearance. A later reappearance is accepted
  *   unconditionally, mirroring `chainIndex`'s own reset-proof handling of `prevMv.isZero()`.
  * - **Implausible for more than MAX_IMPLAUSIBLE_STREAK_BEFORE_REANCHOR consecutive days**: the carried-forward
  *   anchor is deliberately never updated on a single implausible day (so a one-day glitch that
@@ -536,16 +539,20 @@ export function aggregateValueFlows(
 
       const netFlow = pendingFlow.add(flow);
       const netMv = mv.sub(netFlow);
-      const rt: Decimal = flow.gt(0)
-        ? netMv.sub(lastGoodMv).div(lastGoodMv.add(flow))
-        : netMv.div(lastGoodMv).sub(1);
+      const capital = lastGoodMv.add(netFlow);
+      const rt: Decimal =
+        (flow.gt(0) || !pendingFlow.isZero()) && !capital.isZero()
+          ? netMv.sub(lastGoodMv).div(capital)
+          : netMv.div(lastGoodMv).sub(1);
       const growth = D(1).add(rt);
       const plausible: boolean = growth.gt(0) && rt.abs().lte(maxSingleDayReturn);
 
       if (!plausible && mv.isZero()) {
-        // Settle deferred flows once, using the prior value as an inferred outflow
-        // when there is no recorded flow on the termination day.
-        entry.flow = entry.flow.add(flow.isZero() ? pendingFlow.sub(lastGoodMv) : netFlow);
+        // Settle deferred flows once. With a recorded flow, book the net flow; with none,
+        // a deferred outflow is booked alone, otherwise the prior value is an inferred outflow.
+        entry.flow = entry.flow.add(
+          flow.isZero() ? (pendingFlow.lt(0) ? pendingFlow : pendingFlow.sub(lastGoodMv)) : netFlow,
+        );
         lastGoodMv = ZERO;
         pendingFlow = ZERO;
         implausibleStreak = 0;
@@ -566,6 +573,13 @@ export function aggregateValueFlows(
       entry.flow = entry.flow.add(netFlow);
       pendingFlow = ZERO;
       implausibleStreak = 0;
+    }
+
+    // The leg's series ended while a flow was still deferred: book it on the leg's last
+    // present date so a recorded flow is never lost.
+    if (!pendingFlow.isZero() && rows.length > 0) {
+      const last = byDate.get(rows[rows.length - 1]!.date)!;
+      last.flow = last.flow.add(pendingFlow);
     }
   }
 
