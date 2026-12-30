@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { redirect } from "@/i18n/navigation";
 import {
   loadImports,
-  loadPortfolioList,
+  loadPortfoliosList,
   loadNetworthTransactionsPaginated,
   loadTransactionsAcrossPortfolios,
   loadTransactionsPaginated,
@@ -72,10 +72,35 @@ export default async function TransactionsPage({
 
   // Fire ALL API calls immediately — no serial dependency on portfolios.
   const importsPromise = loadImports();
-  const portfolioListPromise = loadPortfolioList();
+  const portfolioListPromise = loadPortfoliosList();
   const txLookupPromise = txId ? loadTransactionsAcrossPortfolios(txId) : null;
+  // A portfolio scope's ledger request starts now too; only if it fails does the page
+  // check the portfolio list to tell a deleted portfolio (stale cookie / bookmark) from a
+  // real API failure, then fall back to the aggregate ledger.
+  const scopedPortfolio =
+    scope.kind === "portfolio"
+      ? {
+          portfolioId: scope.portfolioId,
+          result: Promise.all([
+            loadTransactionsPaginated(
+              scope.portfolioId,
+              page,
+              PAGE_SIZE,
+              undefined,
+              typeFilter,
+              yearFilter,
+              searchQuery,
+              undefined,
+              statusFilter,
+            ),
+            loadScopeAnomalies(scope),
+          ]),
+        }
+      : null;
 
-  let status: "ok" | DataFailureStatus;
+  // Every execution path assigns this before it is read; the initializer only satisfies
+  // definite-assignment analysis through the scope branches.
+  let status: "ok" | DataFailureStatus = "unavailable";
   let retryAfter: number | null = null;
   let rows: TxRow[] = [];
   let total = 0;
@@ -98,88 +123,100 @@ export default async function TransactionsPage({
   // A holder scope only counts for a holder that owns ≥2 portfolios (the switcher's rule) —
   // the same qualification every other scope-aware page applies. Resolving it needs the
   // portfolio list, so only this branch waits for it.
-  const effectiveScope =
-    scope.kind === "holder" ? await resolveEffectiveScope(await portfolioListPromise) : scope;
+  let effectiveScope =
+    scope.kind === "holder"
+      ? await resolveEffectiveScope((await portfolioListPromise).portfolios)
+      : scope;
 
-  if (effectiveScope.kind === "portfolio") {
-    const [txResult, anomalyResult] = await Promise.all([
-      loadTransactionsPaginated(
-        effectiveScope.portfolioId,
-        page,
-        PAGE_SIZE,
-        undefined,
-        typeFilter,
-        yearFilter,
-        searchQuery,
-        undefined,
-        statusFilter,
-      ),
-      loadScopeAnomalies(effectiveScope),
-    ]);
-    status = txResult.status;
-    retryAfter = retryAfterOf(txResult);
-    if (txResult.status === "ok") {
-      rows = txResult.rows;
-      total = txResult.total;
-      txSummary = txResult.summary ?? null;
-      txYears = txResult.years ?? [];
-      draftCount = txResult.draftCount;
-      monthCounts = txResult.monthCounts;
+  let portfolioLedgerResolved = false;
+
+  if (scopedPortfolio) {
+    const [txResult, anomalyResult] = await scopedPortfolio.result;
+    // An unknown portfolio id (a depot deleted on another device, a stale `pf` cookie or
+    // bookmark) answers 404. Conclude it is unknown only from a portfolio list that LOADED
+    // without the id: a list that failed to load, or one that still contains it (a real API
+    // failure of an existing portfolio), keeps the failure state.
+    const listResult = txResult.status === "ok" ? null : await portfolioListPromise;
+    const portfolioIsGone =
+      listResult?.status === "ok" &&
+      !listResult.portfolios.some((p) => p.id === scopedPortfolio.portfolioId);
+    if (portfolioIsGone) {
+      // Treat the scope as the aggregate: the same ledger a scope-less request renders.
+      effectiveScope = { kind: "all" };
+    } else {
+      status = txResult.status;
+      retryAfter = retryAfterOf(txResult);
+      if (txResult.status === "ok") {
+        rows = txResult.rows;
+        total = txResult.total;
+        txSummary = txResult.summary ?? null;
+        txYears = txResult.years ?? [];
+        draftCount = txResult.draftCount;
+        monthCounts = txResult.monthCounts;
+      }
+      anomalies = anomalyResult;
+      portfolioLedgerResolved = true;
     }
-    anomalies = anomalyResult;
-  } else if (effectiveScope.kind === "holder") {
-    // A holder scope lists the holder's own portfolios only — never the other holders'
-    // rows. The loader hands back the holder's COMPLETE filtered set (the table pages
-    // through it itself), so no unscoped request can slip into this ledger.
-    scopeCurrency = me?.displayCurrency ?? "IDR";
-    const [txResult, anomalyResult] = await Promise.all([
-      loadHolderTransactions(effectiveScope.holderId, {
-        type: typeFilter,
-        year: yearFilter,
-        q: searchQuery,
-        status: statusFilter,
-        convertTo: scopeCurrency,
-      }),
-      loadScopeAnomalies(effectiveScope),
-    ]);
-    status = txResult.status;
-    retryAfter = retryAfterOf(txResult);
-    if (txResult.status === "ok") {
-      rows = txResult.rows;
-      total = txResult.total;
-      txSummary = null;
-      txYears = txResult.years;
-      // The holder loader returns the complete filtered set, so counting drafts over it is exact
-      // (and lets the table drop an empty `?status=draft` once the last draft is resolved).
-      draftCount = txResult.rows.filter((r) => r.status === "draft").length;
-      monthCounts = txResult.monthCounts;
+  }
+
+  // A holder scope resolves to the aggregate when its holder owns one portfolio; a gone
+  // portfolio scope was rewritten to the aggregate above. Either way the remaining paths
+  // share the holder and aggregate branches below.
+  if (!portfolioLedgerResolved) {
+    if (effectiveScope.kind === "holder") {
+      // A holder scope lists the holder's own portfolios only — never the other holders'
+      // rows. The loader hands back the holder's COMPLETE filtered set (the table pages
+      // through it itself), so no unscoped request can slip into this ledger.
+      scopeCurrency = me?.displayCurrency ?? "IDR";
+      const [txResult, anomalyResult] = await Promise.all([
+        loadHolderTransactions(effectiveScope.holderId, {
+          type: typeFilter,
+          year: yearFilter,
+          q: searchQuery,
+          status: statusFilter,
+          convertTo: scopeCurrency,
+        }),
+        loadScopeAnomalies(effectiveScope),
+      ]);
+      status = txResult.status;
+      retryAfter = retryAfterOf(txResult);
+      if (txResult.status === "ok") {
+        rows = txResult.rows;
+        total = txResult.total;
+        txSummary = null;
+        txYears = txResult.years;
+        // The holder loader returns the complete filtered set, so counting drafts over it is exact
+        // (and lets the table drop an empty `?status=draft` once the last draft is resolved).
+        draftCount = txResult.rows.filter((r) => r.status === "draft").length;
+        monthCounts = txResult.monthCounts;
+      }
+      anomalies = anomalyResult;
+    } else {
+      const [result, anomalyResult] = await Promise.all([
+        loadNetworthTransactionsPaginated(
+          page,
+          PAGE_SIZE,
+          typeFilter,
+          yearFilter,
+          searchQuery,
+          undefined,
+          statusFilter,
+        ),
+        loadScopeAnomalies(effectiveScope),
+      ]);
+      status = result.status;
+      retryAfter = retryAfterOf(result);
+      rows = result.rows;
+      total = result.total;
+      if (result.status === "ok") {
+        txSummary = result.summary ?? null;
+        txYears = result.years ?? [];
+        draftCount = result.draftCount;
+        monthCounts = result.monthCounts;
+      }
+      scopeCurrency = me?.displayCurrency ?? "IDR";
+      anomalies = anomalyResult;
     }
-    anomalies = anomalyResult;
-  } else {
-    const [result, anomalyResult] = await Promise.all([
-      loadNetworthTransactionsPaginated(
-        page,
-        PAGE_SIZE,
-        typeFilter,
-        yearFilter,
-        searchQuery,
-        undefined,
-        statusFilter,
-      ),
-      loadScopeAnomalies(effectiveScope),
-    ]);
-    status = result.status;
-    retryAfter = retryAfterOf(result);
-    rows = result.rows;
-    total = result.total;
-    if (result.status === "ok") {
-      txSummary = result.summary ?? null;
-      txYears = result.years ?? [];
-      draftCount = result.draftCount;
-      monthCounts = result.monthCounts;
-    }
-    scopeCurrency = me?.displayCurrency ?? "IDR";
-    anomalies = anomalyResult;
   }
 
   // Newest first (already ordered by the backend for paginated queries).
@@ -197,16 +234,18 @@ export default async function TransactionsPage({
   }
 
   // Portfolio metadata from the parallel-fetched list.
-  const portfolioList = await portfolioListPromise;
+  const { portfolios: portfolioList } = await portfolioListPromise;
   const selectedId = effectiveScope.kind === "portfolio" ? effectiveScope.portfolioId : null;
-  if (selectedId && portfolioList.length > 0) {
-    const selected = portfolioList.find((p) => p.id === selectedId) ?? portfolioList[0];
-    singlePortfolio = {
-      id: selected.id,
-      name: selected.name,
-      documentRetention: selected.documentRetention,
-    };
-    scopeCurrency = selected.baseCurrency;
+  if (selectedId) {
+    const selected = portfolioList.find((p) => p.id === selectedId);
+    if (selected) {
+      singlePortfolio = {
+        id: selected.id,
+        name: selected.name,
+        documentRetention: selected.documentRetention,
+      };
+      scopeCurrency = selected.baseCurrency;
+    }
   }
 
   // The Portfolio column belongs to every scope that spans more than one portfolio: the

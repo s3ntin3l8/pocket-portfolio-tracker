@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import messages from "../messages/en.json";
@@ -68,6 +69,10 @@ vi.mock("next-intl/server", () => ({
   },
 }));
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+
 // Client components are out of scope here — stub them with identifiable markers. The
 // transactions table is stubbed with its props, so the rendered rows can be asserted.
 vi.mock("@/components/transactions-table", () => ({
@@ -75,12 +80,14 @@ vi.mock("@/components/transactions-table", () => ({
     rows: { id: string }[];
     showPortfolio?: boolean;
     monthCounts?: Record<string, number>;
+    portfolioId?: string;
   }) => (
     <div
       data-testid="tx-table"
       data-rows={props.rows.map((r) => r.id).join(",")}
       data-show-portfolio={String(props.showPortfolio)}
       data-month-counts={props.monthCounts ? JSON.stringify(props.monthCounts) : ""}
+      data-portfolio-id={props.portfolioId ?? ""}
     />
   ),
 }));
@@ -244,6 +251,87 @@ describe("the Activity ledger follows the scope it is in (audit R4-C1)", () => {
 
     expect(h.calls.portfolioLists).toEqual(["p1"]);
     expect(h.calls.networthLists).toBe(0);
+  });
+
+  it("treats a portfolio scope absent from the loaded list as all portfolios (WEB-7)", async () => {
+    h.requestHeaders = { "x-pocket-scope": "p:deleted" };
+    h.client.listTransactionsPaginated = async (portfolioId: string) => {
+      h.calls.portfolioLists.push(portfolioId);
+      throw Object.assign(new Error("not found"), { status: 404 });
+    };
+    h.client.getAnomalies = async (portfolioId: string) => {
+      h.calls.anomalyReads.push(portfolioId);
+      throw Object.assign(new Error("not found"), { status: 404 });
+    };
+
+    const ui = await TransactionsPage({ params: Promise.resolve({ locale: "en" }) });
+    render(ui);
+
+    // The scoped request is tried first, then the aggregate ledger loads for the missing id.
+    expect(h.calls.portfolioLists).toEqual(["deleted"]);
+    expect(h.calls.networthLists).toBe(1);
+    expect(h.calls.networthAnomalyReads).toBe(1);
+    expect(screen.getByTestId("tx-table").getAttribute("data-rows")).toBe("t3,t1,t2");
+    expect(screen.getByTestId("tx-table").getAttribute("data-show-portfolio")).toBe("true");
+    expect(screen.getByTestId("tx-table").getAttribute("data-month-counts")).toBe(
+      JSON.stringify({ "2026-01": 9 }),
+    );
+    expect(screen.getByTestId("tx-table").getAttribute("data-portfolio-id")).toBe("");
+  });
+
+  it("keeps the failure state for a real API failure of a portfolio in the list", async () => {
+    h.requestHeaders = { "x-pocket-scope": "p:p1" };
+    h.client.listTransactionsPaginated = async (portfolioId: string) => {
+      h.calls.portfolioLists.push(portfolioId);
+      throw Object.assign(new Error("boom"), { status: 500 });
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => {})),
+    );
+
+    try {
+      const ui = await TransactionsPage({ params: Promise.resolve({ locale: "en" }) });
+      render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          {ui}
+        </NextIntlClientProvider>,
+      );
+
+      expect(screen.getByText(messages.Empty.unavailableTitle)).toBeInTheDocument();
+      expect(h.calls.networthLists).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps the failure state when the portfolio list itself failed to load", async () => {
+    h.requestHeaders = { "x-pocket-scope": "p:deleted" };
+    h.client.listPortfolios = async () => {
+      throw Object.assign(new Error("down"), { status: 500 });
+    };
+    h.client.listTransactionsPaginated = async (portfolioId: string) => {
+      h.calls.portfolioLists.push(portfolioId);
+      throw Object.assign(new Error("not found"), { status: 404 });
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise(() => {})),
+    );
+
+    try {
+      const ui = await TransactionsPage({ params: Promise.resolve({ locale: "en" }) });
+      render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          {ui}
+        </NextIntlClientProvider>,
+      );
+
+      expect(screen.getByText(messages.Empty.unavailableTitle)).toBeInTheDocument();
+      expect(h.calls.networthLists).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

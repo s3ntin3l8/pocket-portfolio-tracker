@@ -61,6 +61,7 @@ const portfoliosState = vi.hoisted(() => ({
 vi.mock("@/lib/server-api", () => ({
   getSelectedPortfolioId: async () => null,
   loadImports: async () => [],
+  loadPortfoliosList: async () => ({ status: "ok", portfolios: portfoliosState.list }),
   loadPortfolioList: async () => portfoliosState.list,
   loadNetworthTransactionsPaginated: async () => ({
     status: "ok",

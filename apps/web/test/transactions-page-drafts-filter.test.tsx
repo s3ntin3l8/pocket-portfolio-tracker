@@ -30,7 +30,10 @@ vi.mock("@/lib/server-api/_shared", () => ({
 }));
 vi.mock("@/lib/server-api", () => ({
   loadImports: async () => [],
-  loadPortfolioList: async () => [{ id: "a", name: "A", baseCurrency: "EUR" }],
+  loadPortfoliosList: async () => ({
+    status: "ok",
+    portfolios: [{ id: "a", name: "A", baseCurrency: "EUR" }],
+  }),
   loadNetworthTransactionsPaginated: async () => ({
     status: "ok",
     rows: [],

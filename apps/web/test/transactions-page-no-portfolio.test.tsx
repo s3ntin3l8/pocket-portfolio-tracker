@@ -16,7 +16,7 @@ vi.mock("next-intl/server", () => ({
 vi.mock("@/lib/server-api", () => ({
   getSelectedPortfolioId: async () => null,
   loadImports: () => loadImportsMock(),
-  loadPortfolioList: async () => [],
+  loadPortfoliosList: async () => ({ status: "ok", portfolios: [] }),
   loadNetworthTransactionsPaginated: async () => ({
     status: "ok",
     rows: [],
