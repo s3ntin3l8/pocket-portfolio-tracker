@@ -54,7 +54,8 @@ export async function mergersRoute(app: FastifyInstance) {
       const rows = await app.db
         .select()
         .from(transactions)
-        .where(eq(transactions.portfolioId, portfolioId));
+        .where(eq(transactions.portfolioId, portfolioId))
+        .orderBy(transactions.executedAt, transactions.id);
       const coreTxns: CoreTransaction[] = toCoreTxns(rows);
       const caRows = await app.db
         .select()

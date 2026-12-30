@@ -6,7 +6,7 @@ import { financingSplitByInstrument } from "../loans.js";
 import { convert, type FxRateFn } from "../networth.js";
 import { xirr } from "../xirr.js";
 import type { CoreTransaction } from "../types.js";
-import { toDateKey, daysBetween } from "../date-utils.js";
+import { compareLedgerEvents, toDateKey, daysBetween } from "../date-utils.js";
 import type {
   Trade,
   TradeLog,
@@ -72,7 +72,7 @@ export function computeTrades(input: ComputeTradesInput): TradeLog {
   const trades: Trade[] = [];
 
   for (const [instrumentId, events] of byInstrument) {
-    events.sort((a, b) => a.at.getTime() - b.at.getTime());
+    events.sort(compareLedgerEvents);
 
     // instrumentCcy — quote currency for market-value conversions (terminal MV, exposure).
     // costCcy      — trade currency of the actual buy/sell txns; used for cost basis,

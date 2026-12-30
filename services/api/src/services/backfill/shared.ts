@@ -18,7 +18,8 @@ export async function loadBackfillContext(
   const txRows = await db
     .select()
     .from(transactions)
-    .where(eq(transactions.portfolioId, portfolioId));
+    .where(eq(transactions.portfolioId, portfolioId))
+    .orderBy(transactions.executedAt, transactions.id);
 
   if (txRows.length === 0) return null;
 

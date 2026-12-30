@@ -65,7 +65,8 @@ export async function computeConcentrationSection(
     const allTxRows = await app.db
       .select()
       .from(transactions)
-      .where(inArray(transactions.portfolioId, pfIds));
+      .where(inArray(transactions.portfolioId, pfIds))
+      .orderBy(transactions.executedAt, transactions.id);
     const instIds = [
       ...new Set(allTxRows.filter((t) => t.instrumentId).map((t) => t.instrumentId!)),
     ];

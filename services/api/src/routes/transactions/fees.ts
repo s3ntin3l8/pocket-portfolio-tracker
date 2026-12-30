@@ -17,7 +17,8 @@ async function loadBooks(app: FastifyInstance, portfolioIds: string[]) {
   const rows = await app.db
     .select()
     .from(transactions)
-    .where(inArray(transactions.portfolioId, portfolioIds));
+    .where(inArray(transactions.portfolioId, portfolioIds))
+    .orderBy(transactions.executedAt, transactions.id);
   const byPortfolio = new Map<string, typeof rows>(portfolioIds.map((id) => [id, []]));
   for (const r of rows) byPortfolio.get(r.portfolioId)?.push(r);
   return portfolioIds.map((portfolioId) => ({

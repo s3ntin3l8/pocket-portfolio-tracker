@@ -1,3 +1,4 @@
+import { compareLedgerOrder } from "./date-utils.js";
 import { Decimal } from "decimal.js";
 import { D, ZERO } from "./decimal.js";
 import { isAcquisitionType } from "./categorization.js";
@@ -151,7 +152,10 @@ export function financingSplitByInstrument(
   const result = new Map<string, FinancingSplit>();
   for (const [instrument, events] of eventsByInstrument) {
     events.sort(
-      (a, b) => a.at.getTime() - b.at.getTime() || financingEventOrder(a) - financingEventOrder(b),
+      (a, b) =>
+        a.at.getTime() - b.at.getTime() ||
+        financingEventOrder(a) - financingEventOrder(b) ||
+        ("tx" in a && "tx" in b ? compareLedgerOrder(a.tx, b.tx) : 0),
     );
     let quantity = ZERO;
     let open = ZERO;

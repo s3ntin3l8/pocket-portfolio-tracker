@@ -1,6 +1,11 @@
 import { describe, it, expect } from "vitest";
 import {
   buildShareTimelines,
+  compareLedgerOrder,
+  computeHoldings,
+  computeTrades,
+  contributionStats,
+  detectAnomalies,
   sharesHeldAt,
   type CoreTransaction,
   type CorporateAction,
@@ -145,5 +150,62 @@ describe("buildShareTimelines / sharesHeldAt", () => {
     ];
     const timelines = buildShareTimelines(txns);
     expect(sharesHeldAt(timelines, INST, new Date("2021-12-01"))?.toString()).toBe("10");
+  });
+});
+
+describe("same-instant ledger order", () => {
+  const at = new Date("2021-02-01");
+  const buy = tx({ id: "z-buy", quantity: "10", price: "105", executedAt: at });
+  const sell = tx({ id: "a-sell", type: "sell", quantity: "10", price: "110", executedAt: at });
+
+  it("uses IDs within a rank and keeps equally ranked ID-less rows in input order", () => {
+    const unidentified = tx({ executedAt: at, type: "bonus" });
+    const anotherUnidentified = tx({ executedAt: at, type: "transfer_in" });
+    const earlierId = tx({ id: "A", executedAt: at, type: "savings_plan" });
+    const other = tx({ id: "0", executedAt: at, type: "dividend" });
+    expect(
+      [sell, unidentified, other, buy, anotherUnidentified, earlierId].sort(compareLedgerOrder),
+    ).toEqual([earlierId, buy, unidentified, anotherUnidentified, other, sell]);
+  });
+
+  it("derives the same holdings, trades and contributions from either input order", () => {
+    const earlier = tx({ id: "earlier", quantity: "10", price: "100" });
+    const buyFirst = [earlier, buy, sell];
+    const sellFirst = [earlier, sell, buy];
+    const trades = (transactions: CoreTransaction[]) =>
+      computeTrades({ transactions, displayCurrency: "EUR", prices: {}, now: at });
+    const contributions = (txns: CoreTransaction[]) =>
+      contributionStats({
+        txns,
+        displayCurrency: "EUR",
+        fx: () => "1",
+        now: at,
+        boundary: "outside",
+      });
+
+    expect(computeHoldings(sellFirst)).toEqual(computeHoldings(buyFirst));
+    expect(computeHoldings(sellFirst)[0]).toMatchObject({
+      quantity: "10",
+      avgCost: "102.5",
+      realizedPnL: "75",
+    });
+    expect(trades(sellFirst)).toEqual(trades(buyFirst));
+    expect(contributions(sellFirst)).toEqual(contributions(buyFirst));
+    expect(contributions(sellFirst).netContributed).toBe("1025");
+  });
+
+  it("closes a sell-first round trip without an oversell", () => {
+    const txns = [sell, buy];
+    expect(computeHoldings(txns)[0]).toMatchObject({ quantity: "0", realizedPnL: "50" });
+    expect(detectAnomalies(txns).some((anomaly) => anomaly.kind === "oversell")).toBe(false);
+  });
+
+  it("folds a same-instant transfer in before a transfer out", () => {
+    const txns = [
+      { ...sell, type: "transfer_out" as const, price: "0" },
+      { ...buy, type: "transfer_in" as const },
+    ];
+    expect(computeHoldings(txns)[0]).toMatchObject({ quantity: "0", realizedPnL: "0" });
+    expect(detectAnomalies(txns).some((anomaly) => anomaly.kind === "oversell")).toBe(false);
   });
 });

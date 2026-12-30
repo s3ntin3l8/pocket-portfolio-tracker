@@ -117,8 +117,13 @@ export async function backfillStalePortfolios(
         .from(transactions)
         .innerJoin(portfolios, eq(transactions.portfolioId, portfolios.id))
         .where(and(isNotNull(transactions.portfolioId), eq(portfolios.userId, opts.userId)))
+        .orderBy(transactions.executedAt, transactions.id)
         .then((r) => r.map((row) => row.transactions))
-    : await db.select().from(transactions).where(isNotNull(transactions.portfolioId));
+    : await db
+        .select()
+        .from(transactions)
+        .where(isNotNull(transactions.portfolioId))
+        .orderBy(transactions.executedAt, transactions.id);
   const txByPortfolio = new Map<string, typeof allTxRows>();
   for (const t of allTxRows) {
     if (!t.portfolioId) continue;

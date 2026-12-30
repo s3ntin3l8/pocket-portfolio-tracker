@@ -3,7 +3,7 @@ import { D, ZERO } from "./decimal.js";
 import { isTradeType, isAcquisitionType } from "./categorization.js";
 import type { CoreTransaction, CorporateAction } from "./types.js";
 import { cashFlow } from "./cash.js";
-import { toDateKey as dayKey } from "./date-utils.js";
+import { compareLedgerEvents, compareLedgerOrder, toDateKey as dayKey } from "./date-utils.js";
 
 export type AnomalyCode =
   | "oversell"
@@ -121,7 +121,7 @@ export function detectAnomalies(
   }
 
   for (const [instrumentId, events] of byInstrument) {
-    events.sort((a, b) => a.at.getTime() - b.at.getTime());
+    events.sort(compareLedgerEvents);
 
     let qty = ZERO;
 
@@ -217,13 +217,7 @@ export function detectAnomalies(
 
   // ── 2. Cash integrity pass — only for inside-boundary portfolios ───────────
   if (opts?.cashCounted && !opts?.allowNegativeCash) {
-    // Deterministic total order: same-day rows share executedAt (stored at midnight) and
-    // may even share createdAt, so id is the essential final tiebreaker. Without it the
-    // attributed transaction would flip between reads and a keyed dismissal would un-stick.
-    const sorted = [...transactions].sort((a, b) => {
-      const byTime = a.executedAt.getTime() - b.executedAt.getTime();
-      return byTime !== 0 ? byTime : (a.id ?? "").localeCompare(b.id ?? "");
-    });
+    const sorted = [...transactions].sort(compareLedgerOrder);
     // Track the first time each currency crosses into negative.
     const flagged = new Set<string>();
     const running = new Map<string, Decimal>();

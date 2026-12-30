@@ -1,3 +1,4 @@
+import { compareLedgerOrder } from "../date-utils.js";
 import type { Decimal } from "decimal.js";
 import { D, ZERO } from "../decimal.js";
 import { splitAdjustmentFactor } from "../twr.js";
@@ -73,7 +74,7 @@ export function estimateVorabRows(input: VorabEstimateInput): CoreTransaction[] 
 
   const out: CoreTransaction[] = [];
   for (const [id, txns] of byInstrument) {
-    const rows = [...txns].sort((a, b) => a.executedAt.getTime() - b.executedAt.getTime());
+    const rows = [...txns].sort(compareLedgerOrder);
     const currencies = new Set(rows.map((r) => r.currency));
     if (currencies.size !== 1) {
       warn?.(`Vorabpauschale estimate skipped for ${id}: mixed transaction currencies.`);

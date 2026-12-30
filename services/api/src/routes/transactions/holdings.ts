@@ -78,7 +78,8 @@ export function registerHoldingsRoutes(app: FastifyInstance) {
             vorabBase: transactions.vorabBase,
           })
           .from(transactions)
-          .where(inArray(transactions.portfolioId, portfolioIds));
+          .where(inArray(transactions.portfolioId, portfolioIds))
+          .orderBy(transactions.executedAt, transactions.id);
 
         if (txRows.length === 0) return { byInstrument, portfolioCount: pfs.length };
 
@@ -156,7 +157,8 @@ export function registerHoldingsRoutes(app: FastifyInstance) {
             eq(transactions.instrumentId, instrumentId),
             lte(transactions.executedAt, asOf),
           ),
-        ),
+        )
+        .orderBy(transactions.executedAt, transactions.id),
       corporateActionsFor(
         app,
         [instrumentId],
@@ -193,7 +195,11 @@ export function registerHoldingsRoutes(app: FastifyInstance) {
       const { portfolioId } = request.params;
       const portfolio = request.portfolio;
       const [rows, trConn, ibkrConn, dismissed, dismissedPortfolio] = await Promise.all([
-        app.db.select().from(transactions).where(eq(transactions.portfolioId, portfolioId)),
+        app.db
+          .select()
+          .from(transactions)
+          .where(eq(transactions.portfolioId, portfolioId))
+          .orderBy(transactions.executedAt, transactions.id),
         app.db
           .select({ lastReconciliation: trConnections.lastReconciliation })
           .from(trConnections)
