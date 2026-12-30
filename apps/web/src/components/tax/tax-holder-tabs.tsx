@@ -4,6 +4,7 @@ import { createContext, useContext, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Picker } from "@/components/ui/picker";
 import { SEGMENTED, SEGMENT_ITEM } from "@/components/ui/toggle-group";
+import { useSlidingPill } from "@/components/ui/sliding-pill";
 import { cn } from "@/lib/utils";
 import { replaceUrlParam } from "@/lib/url-state";
 
@@ -64,10 +65,12 @@ export function TaxHolderSwitch({
   className?: string;
 }) {
   const { active, setActive } = useContext(Ctx);
+  const switchRef = useSlidingPill<HTMLDivElement>();
   if (holders.length < 2) return null;
   return (
     <>
       <div
+        ref={switchRef}
         role="group"
         aria-label={label}
         className={cn(SEGMENTED, "hidden max-w-full tab:inline-flex", className)}
