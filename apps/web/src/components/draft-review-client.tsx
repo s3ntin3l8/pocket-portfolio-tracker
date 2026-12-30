@@ -22,6 +22,7 @@ import type { DuplicateAnnotation, LikelyDuplicate } from "@portfolio/api-client
 import { useApiClient } from "@/lib/api";
 import { announceImportChanged } from "@/lib/import-events";
 import { useAssistant } from "@/components/assistant/assistant-provider";
+import { useScopedHref } from "@/components/scope-link";
 import { consumeAssistantReturn, scheduleAssistantReopen } from "@/lib/assistant-return";
 import { useImportConfirm } from "@/lib/use-import-confirm";
 import { useTimeout } from "@/lib/use-timeout";
@@ -52,6 +53,7 @@ export function DraftReviewClient({
   const ti = useTranslations("Import");
   const api = useApiClient();
   const router = useRouter();
+  const scoped = useScopedHref();
   const locale = useLocale();
   const { open: openAssistant } = useAssistant();
 
@@ -78,7 +80,7 @@ export function DraftReviewClient({
   function backToImport() {
     const returnTo = consumeAssistantReturn(importId);
     if (returnTo !== null) scheduleAssistantReopen(returnTo);
-    router.push(returnTo ?? "/transactions");
+    router.push(returnTo ?? scoped("/transactions"));
     router.refresh(); // surface the new transactions (and updated history) elsewhere
   }
 

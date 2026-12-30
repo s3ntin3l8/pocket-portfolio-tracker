@@ -3,7 +3,7 @@
 import { X } from "lucide-react";
 import { forwardRef, useEffect, useRef } from "react";
 import { DepotCode } from "@/components/depot-code";
-import { Link } from "@/i18n/navigation";
+import { ScopeLink } from "@/components/scope-link";
 import { toneClass } from "@/lib/tone";
 import { cn } from "@/lib/utils";
 import type { MapPosition } from "./model";
@@ -58,7 +58,7 @@ function QtyLine({ p, text }: { p: MapPosition; text: MapText }) {
 function OpenLink({ p, text, className }: { p: MapPosition; text: MapText; className?: string }) {
   if (!p.instrumentId) return null;
   return (
-    <Link
+    <ScopeLink
       href={`/instruments/${p.instrumentId}`}
       className={cn(
         "inline-flex min-h-hit shrink-0 items-center justify-center rounded-pill px-4 text-body-sm font-semibold tracking-label whitespace-nowrap uppercase shadow-[inset_0_0_0_1px_var(--line-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
@@ -66,7 +66,7 @@ function OpenLink({ p, text, className }: { p: MapPosition; text: MapText; class
       )}
     >
       {text.t("open")}
-    </Link>
+    </ScopeLink>
   );
 }
 

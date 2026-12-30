@@ -13,6 +13,8 @@ import {
 import type { ImportDraft } from "../src/components/import-flow/types";
 
 const push = vi.fn();
+const search = vi.hoisted(() => ({ params: new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useSearchParams: () => search.params }));
 const refresh = vi.fn();
 const openAssistant = vi.fn();
 const confirmImport = vi.fn(async () => ({ confirmed: 1, transactions: [] }));
@@ -77,6 +79,7 @@ function renderClient() {
 
 describe("DraftReviewClient", () => {
   beforeEach(() => {
+    search.params = new URLSearchParams();
     push.mockClear();
     refresh.mockClear();
     openAssistant.mockClear();
@@ -639,6 +642,29 @@ describe("DraftReviewClient", () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith("/transactions"));
     expect(openAssistant).not.toHaveBeenCalled();
     expect(consumeAssistantReopen("/transactions")).toBe(false);
+  });
+
+  it("keeps the URL scope on the way back to /transactions", async () => {
+    search.params = new URLSearchParams("scope=h%3AX");
+    renderClient();
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/transactions?scope=h%3AX"));
+  });
+
+  it("uses the assistant return path unchanged under a URL scope", async () => {
+    search.params = new URLSearchParams("scope=h%3AX");
+    setAssistantReturn("imp1", "/en/holdings");
+    renderClient();
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.discard,
+      }),
+    );
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/holdings"));
   });
 
   it("returns to the assistant path and schedules reopen on discard when marker is set", async () => {
