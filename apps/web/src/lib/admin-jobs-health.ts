@@ -3,8 +3,9 @@ import { nextOccurrence, occurrences, parseCron, shortestInterval } from "@/lib/
 
 /**
  * What the Admin overview says about each background job, derived from what `GET /admin/jobs`
- * returns today: the cron, the last run (completed or failed), and the in-flight counts. There is
- * no run history, so "late" and "missed" are derived from the cron and the last run, and a job is
+ * returns today: the cron, the last run (completed or failed), and the in-flight counts. That
+ * response has no run history (`GET /admin/jobs/runs` does, for the opened panel only), so "late"
+ * and "missed" are derived from the cron and the last run, and a job is
  * only called late when that derivation is sound:
  *
  * - the cron parses (`lib/cron.ts`, UTC like pg-boss),

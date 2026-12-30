@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import type { AdminJob, AdminProvider } from "@portfolio/api-client";
+import type {
+  AdminJob,
+  AdminJobRunsResponse,
+  AdminJobTimeline,
+  AdminProvider,
+} from "@portfolio/api-client";
 import type { AdminPageData } from "../src/lib/server-api/admin";
 import { jobHealth } from "../src/lib/admin-jobs-health";
 import { makeToast, NOW, renderIntl, WithFmt } from "./admin-test-utils";
@@ -15,6 +20,7 @@ const api = vi.hoisted(() => ({
   client: {
     getAdminJobs: vi.fn(),
     triggerAdminJob: vi.fn(),
+    getAdminJobRuns: vi.fn(),
   } as Record<string, ReturnType<typeof vi.fn>>,
 }));
 vi.mock("@/lib/api", () => ({ useApiClient: () => api.client }));
@@ -25,10 +31,15 @@ vi.mock("@/i18n/navigation", async (orig) => ({
   useRouter: () => ({ push: vi.fn(), replace: router.replace, back: vi.fn() }),
 }));
 
+vi.mock("next/navigation", async (orig) => ({
+  ...(await orig<typeof import("next/navigation")>()),
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+
 import { AdminView } from "../src/components/admin/admin-view";
 import { AttentionStrip } from "../src/components/admin/attention-strip";
 import { JobsTable, JobsTimeline } from "../src/components/admin/jobs";
-import type { JobRuns } from "../src/components/admin/use-job-runs";
+import { POLL_INTERVAL_MS, type JobRuns } from "../src/components/admin/use-job-runs";
 
 function job(over: Partial<AdminJob> & Pick<AdminJob, "name" | "label">): AdminJob {
   return {
@@ -125,16 +136,84 @@ function data(over: Partial<AdminPageData> = {}): AdminPageData {
   };
 }
 
+function timeline(over: Partial<AdminJobTimeline> & { name: string }): AdminJobTimeline {
+  return {
+    label: over.name,
+    cron: "0 3 * * *",
+    timezone: "UTC",
+    nextRunAt: null,
+    missedJudgedFrom: null,
+    runs: [],
+    runsTruncated: false,
+    hourly: [],
+    missed: [],
+    late: false,
+    lateSince: null,
+    upcoming: [],
+    ...over,
+  };
+}
+
+function runsResponse(): AdminJobRunsResponse {
+  const run = {
+    startedAt: null,
+    finishedAt: null,
+    error: null,
+    status: "completed" as const,
+    trigger: "scheduled" as const,
+  };
+  return {
+    schedulerAvailable: true,
+    window: { from: "2026-12-04T16:02:00Z", to: "2026-12-07T16:02:00Z" },
+    now: NOW.toISOString(),
+    jobs: [
+      timeline({
+        name: "gc-staged-receipts",
+        runs: [
+          {
+            ...run,
+            id: "2",
+            createdAt: "2026-12-06T03:00:00Z",
+            status: "failed",
+            trigger: "manual",
+            error: "connect ECONNREFUSED <b>db</b>",
+          },
+          { ...run, id: "1", createdAt: "2026-12-05T03:00:00Z" },
+        ],
+        runsTruncated: true,
+        hourly: [
+          { hour: "2026-12-04T17:00:00Z", count: 12, failed: 1 },
+          { hour: "2026-12-04T18:00:00Z", count: 3, failed: 0 },
+        ],
+        missed: [{ from: "2026-12-06T12:00:00Z", to: "2026-12-06T12:00:00Z", count: 1 }],
+        late: true,
+        lateSince: "2026-12-06T12:00:00Z",
+        upcoming: ["2026-12-07T03:00:00Z"],
+      }),
+    ],
+  };
+}
+
 const health = JOBS.map((j) => jobHealth(j, NOW));
 
 function runs(over: Partial<JobRuns> = {}): JobRuns {
-  return { jobs: JOBS, pending: {}, busy: {}, failed: {}, run: vi.fn(async () => true), ...over };
+  const history = { data: null, error: null, open: vi.fn(), reload: vi.fn() };
+  return {
+    jobs: JOBS,
+    pending: {},
+    busy: {},
+    failed: {},
+    run: vi.fn(async () => true),
+    history,
+    ...over,
+  };
 }
 
 beforeEach(() => {
   toast.current = makeToast();
   api.client.getAdminJobs = vi.fn(async () => ({ schedulerAvailable: true, jobs: JOBS }));
   api.client.triggerAdminJob = vi.fn(async () => ({ queued: true }));
+  api.client.getAdminJobRuns = vi.fn(async () => runsResponse());
   router.replace.mockReset();
 });
 
@@ -207,6 +286,72 @@ describe("JobsTable", () => {
     expect(screen.getByText("Could not queue job. Is the scheduler running?")).toBeInTheDocument();
     expect(screen.getByText("3 scheduled · none can run")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Run now: Receipt GC" })).toBeDisabled();
+  });
+});
+
+describe("run history", () => {
+  const toggle = () => screen.getByRole("button", { name: "Run history: Receipt GC" });
+  const renderView = () =>
+    renderIntl(<AdminView data={data()} meId="u1" meIsAdmin localAuth={false} />);
+
+  it("loads on first open only and lists runs, errors, missed slots, lateness and next runs", async () => {
+    renderView();
+    expect(api.client.getAdminJobRuns).not.toHaveBeenCalled();
+    expect(toggle()).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle());
+    expect(toggle()).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Loading run history…")).toBeInTheDocument();
+    const row = within(toggle().closest("li")!);
+    await waitFor(() => expect(row.getByText("Failed", { selector: "span" })).toBeInTheDocument());
+    expect(row.getByText("Completed")).toBeInTheDocument();
+    expect(row.getByText("Manual")).toBeInTheDocument();
+    // Plain text: markup in a message is shown, not rendered.
+    expect(row.getByText("connect ECONNREFUSED <b>db</b>")).toBeInTheDocument();
+    expect(row.getByText("1 run missed at 12:00")).toBeInTheDocument();
+    expect(row.getByText("Late since 12:00")).toBeInTheDocument();
+    expect(row.getByText("tomorrow 03:00")).toBeInTheDocument();
+    expect(
+      row.getByText("15 more runs in this window are not listed (1 failed)."),
+    ).toBeInTheDocument();
+    fireEvent.click(toggle());
+    fireEvent.click(toggle());
+    expect(api.client.getAdminJobRuns).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the error state, and retry calls again", async () => {
+    api.client.getAdminJobRuns = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("boom"))
+      .mockResolvedValue(runsResponse());
+    renderView();
+    fireEvent.click(toggle());
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Manual")).toBeInTheDocument();
+    expect(api.client.getAdminJobRuns).toHaveBeenCalledTimes(2);
+  });
+
+  it("reloads after a run started here finishes, and stays open as the job moves groups", async () => {
+    vi.useFakeTimers();
+    api.client.getAdminJobs = vi.fn(async () => ({
+      schedulerAvailable: true,
+      jobs: JOBS.map((j) =>
+        j.name === "gc-staged-receipts"
+          ? { ...j, lastRunAt: "2026-12-06T16:02:10Z", lastStatus: "completed" as const }
+          : j,
+      ),
+    }));
+    renderView();
+    await act(async () => void fireEvent.click(toggle()));
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole("button", { name: "Run now: Receipt GC" }).at(-1)!);
+    });
+    expect(api.client.getAdminJobRuns).toHaveBeenCalledTimes(1);
+    await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
+    expect(api.client.getAdminJobRuns).toHaveBeenCalledTimes(2);
+    expect(toggle()).toHaveAttribute("aria-expanded", "true");
+    expect(toggle().closest("li")).not.toHaveClass("tab:hidden");
+    fireEvent.click(screen.getByRole("button", { name: "Show fewer" }));
+    expect(toggle()).toHaveAttribute("aria-expanded", "false");
   });
 });
 

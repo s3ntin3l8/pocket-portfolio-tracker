@@ -133,6 +133,52 @@ const LOOKUP_STUBS = {
   "add-event-search": VWCE_LISTINGS,
 };
 
+// The demo runs no scheduler (PGlite), so its jobs have no runs: the run-history scene answers
+// `GET /admin/jobs/runs` with a fixed window around DEMO_NOW (2026-10-15T10:00Z).
+const RUNS_SCENES = new Set(["admin-jobs-runs"]);
+const run = (id, createdAt, status, trigger = "scheduled", error = null) => ({
+  id,
+  createdAt,
+  startedAt: createdAt,
+  finishedAt: createdAt,
+  status,
+  trigger,
+  error,
+});
+const JOB_RUNS = {
+  schedulerAvailable: true,
+  window: { from: "2026-10-13T10:00:00.000Z", to: "2026-10-16T10:00:00.000Z" },
+  now: "2026-10-15T10:00:00.000Z",
+  jobs: [
+    {
+      name: "refresh-prices",
+      label: "Price refresh",
+      cron: "*/5 * * * *",
+      timezone: "UTC",
+      nextRunAt: "2026-10-15T10:05:00.000Z",
+      missedJudgedFrom: "2026-10-13T10:00:00.000Z",
+      runs: [
+        run("4", "2026-10-15T09:55:00.000Z", "completed"),
+        run(
+          "3",
+          "2026-10-15T09:42:00.000Z",
+          "failed",
+          "manual",
+          "request to https://query.example.com/v8/quote failed: connect ETIMEDOUT",
+        ),
+        run("2", "2026-10-15T09:25:00.000Z", "completed"),
+        run("1", "2026-10-14T16:00:00.000Z", "cancelled", "other"),
+      ],
+      runsTruncated: true,
+      hourly: [{ hour: "2026-10-14T15:00:00.000Z", count: 12, failed: 1 }],
+      missed: [{ from: "2026-10-15T09:30:00.000Z", to: "2026-10-15T09:40:00.000Z", count: 3 }],
+      late: false,
+      lateSince: null,
+      upcoming: ["2026-10-15T10:05:00.000Z", "2026-10-15T10:10:00.000Z"],
+    },
+  ],
+};
+
 // The import queue scenes hand "Choose files" two CSVs: one the generic parser reads into two drafts,
 // one it reads nothing from. Parsing them writes draft imports, which every scene discards again
 // before it renders (once per demo, as with the empty depot), so "Waiting for review" never shows them
@@ -363,6 +409,12 @@ export async function beforeScene({ context, page, scene, cfg, host }) {
   if (LOOKUP_STUBS[scene.name]) {
     const json = LOOKUP_STUBS[scene.name];
     await page.route("**/api/backend/instruments/lookup?**", (route) => route.fulfill({ json }));
+  }
+
+  if (RUNS_SCENES.has(scene.name)) {
+    await page.route("**/api/backend/admin/jobs/runs", (route) =>
+      route.fulfill({ json: JOB_RUNS }),
+    );
   }
 
   if (FILE_CHOOSER_SCENES.has(scene.name)) {
