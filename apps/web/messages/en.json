@@ -3554,7 +3554,9 @@
     "never": "Never",
     "details": "Details",
     "disconnectTitle": "Disconnect {broker}?",
-    "disconnectBody": "Syncing stops. Transactions already imported stay in this portfolio."
+    "disconnectBody": "Syncing stops. Transactions already imported stay in this portfolio.",
+    "autoBookSynced": "Book synced transactions automatically",
+    "autoBookSyncedHint": "Only clean rows are booked: known event type, no missing cost basis, no likely duplicate, not flagged for review. Everything else waits as a draft in Activity."
   },
   "Assistant": {
     "title": "Assistant",

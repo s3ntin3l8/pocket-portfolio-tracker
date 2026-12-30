@@ -227,6 +227,8 @@ Note the **Query ID** from the Flex Queries list (it is the numeric ID next to t
 
 New transactions appear as drafts on the **Import** page. Review and confirm them to add them to your portfolio, or see [Booking automatically](#booking-automatically).
 
+While the connection is connected or expired, the connection card also has the **Book synced transactions automatically** switch — off by default, saved at once with Undo.
+
 ---
 
 ## One connection per login

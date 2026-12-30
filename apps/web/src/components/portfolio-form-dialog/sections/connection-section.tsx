@@ -1,13 +1,53 @@
 "use client";
 
+import { useId } from "react";
 import { useTranslations } from "next-intl";
 import { Spinner } from "@/components/ui/spinner";
 import { BentoBox } from "@/components/holdings/bento-box";
+import { SettingRow } from "@/components/settings-page/parts";
+import { Switch } from "@/components/ui/switch";
 import { TrConnectFlow, type TrConnectClient } from "@/components/tr-connect-flow";
 import { IbkrConnectFlow, type IbkrConnectClient } from "@/components/ibkr-connect-flow";
-import type { Portfolio, TrConnection, IbkrConnection } from "@portfolio/api-client";
+import { useAutoSave } from "@/lib/use-auto-save";
+import type { ApiClient, Portfolio, TrConnection, IbkrConnection } from "@portfolio/api-client";
 
 type ConnectionStatus = "connected" | "awaiting_2fa" | "expired" | "error" | "disconnected";
+
+type TrSectionClient = TrConnectClient & Pick<ApiClient, "updateTrConnection">;
+type IbkrSectionClient = IbkrConnectClient & Pick<ApiClient, "updateIbkrConnection">;
+
+/**
+ * The per-connection "Book synced transactions automatically" switch. Off unless the connection
+ * says otherwise; flipping it saves at once through the save rule (toast with Undo, failure rolls
+ * back, a read-only token's 403 is the ordinary failure path).
+ */
+function AutoBookSyncedSetting({
+  value,
+  save,
+  onSaved,
+}: {
+  value: boolean;
+  save: (next: boolean) => Promise<unknown>;
+  onSaved: () => void;
+}) {
+  const t = useTranslations("BrokerConnection");
+  const labelId = useId();
+  const auto = useAutoSave({ value, save, onSaved });
+  return (
+    <SettingRow
+      label={t("autoBookSynced")}
+      labelId={labelId}
+      hint={t("autoBookSyncedHint")}
+      hintAlways
+    >
+      <Switch
+        checked={auto.value}
+        aria-labelledby={labelId}
+        onCheckedChange={(next) => void auto.commit(next)}
+      />
+    </SettingRow>
+  );
+}
 
 /**
  * The state pill: a micro label, neutral in every state (colour means gain or loss only,
@@ -86,7 +126,7 @@ export function TrConnectionSection({
   cashCounted: boolean;
   boundElsewhere: boolean;
   trInitForFlow: TrConnection | null;
-  client: TrConnectClient;
+  client: TrSectionClient;
   onRefresh: () => void;
   onFetchTrigger: () => void;
   /** The depot page's card: use its full width on desktop (the form dialog stays narrow). */
@@ -132,6 +172,16 @@ export function TrConnectionSection({
               onRefresh();
               onFetchTrigger();
             }}
+            connectionSettings={
+              <AutoBookSyncedSetting
+                value={trConnection.autoBookSynced}
+                save={(next) => client.updateTrConnection({ autoBookSynced: next })}
+                onSaved={() => {
+                  onRefresh();
+                  onFetchTrigger();
+                }}
+              />
+            }
           />
         </>
       )}
@@ -150,7 +200,7 @@ export function IbkrConnectionSection({
   ibkrConnection: IbkrConnection | null | false;
   boundElsewhere: boolean;
   effectivePortfolio: Pick<Portfolio, "id">;
-  client: IbkrConnectClient;
+  client: IbkrSectionClient;
   onRefresh: () => void;
   onFetchTrigger: () => void;
 }) {
@@ -191,6 +241,16 @@ export function IbkrConnectionSection({
               onRefresh();
               onFetchTrigger();
             }}
+            connectionSettings={
+              <AutoBookSyncedSetting
+                value={ibkrConnection.autoBookSynced}
+                save={(next) => client.updateIbkrConnection({ autoBookSynced: next })}
+                onSaved={() => {
+                  onRefresh();
+                  onFetchTrigger();
+                }}
+              />
+            }
           />
         </>
       )}

@@ -3554,7 +3554,9 @@
     "never": "Belum pernah",
     "details": "Detail",
     "disconnectTitle": "Putuskan {broker}?",
-    "disconnectBody": "Sinkronisasi berhenti. Transaksi yang sudah diimpor tetap ada di portofolio ini."
+    "disconnectBody": "Sinkronisasi berhenti. Transaksi yang sudah diimpor tetap ada di portofolio ini.",
+    "autoBookSynced": "Catat transaksi hasil sinkronisasi secara otomatis",
+    "autoBookSyncedHint": "Hanya baris bersih yang dicatat: jenis peristiwa dikenal, tidak ada biaya perolehan yang hilang, tidak mungkin duplikat, dan tidak ditandai untuk ditinjau. Sisanya menunggu sebagai draf di Aktivitas."
   },
   "Assistant": {
     "title": "Asisten",
