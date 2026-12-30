@@ -102,6 +102,9 @@ export class S3Provider implements StorageProvider {
     destKey: string,
     meta: { mimeType: string; originalFilename?: string },
   ): Promise<void> {
+    const safeFilename = meta.originalFilename
+      ? sanitiseHeaderFilename(meta.originalFilename)
+      : undefined;
     // Copy first — if this fails the source is untouched (safe to leave and retry).
     await this.client.send(
       new CopyObjectCommand({
@@ -110,9 +113,7 @@ export class S3Provider implements StorageProvider {
         Key: destKey,
         ContentType: meta.mimeType,
         MetadataDirective: "REPLACE",
-        ...(meta.originalFilename
-          ? { ContentDisposition: `attachment; filename="${meta.originalFilename}"` }
-          : {}),
+        ...(safeFilename ? { ContentDisposition: `attachment; filename="${safeFilename}"` } : {}),
       }),
     );
     // Copy succeeded — delete the source.

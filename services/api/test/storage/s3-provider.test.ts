@@ -3,6 +3,7 @@ import { mockClient } from "aws-sdk-client-mock";
 import {
   S3Client,
   PutObjectCommand,
+  CopyObjectCommand,
   DeleteObjectCommand,
   HeadObjectCommand,
   HeadBucketCommand,
@@ -109,6 +110,70 @@ describe("S3Provider", () => {
 
       const calls = s3Mock.commandCalls(PutObjectCommand);
       expect(calls[0].args[0].input.ContentDisposition).toBeUndefined();
+    });
+  });
+
+  describe("move", () => {
+    it("sanitises originalFilename in ContentDisposition and deletes the source", async () => {
+      s3Mock.on(CopyObjectCommand).resolves({});
+      s3Mock.on(DeleteObjectCommand).resolves({});
+
+      const provider = makeProvider();
+      await provider.move("a/src.pdf", "b/dest.pdf", {
+        mimeType: "application/pdf",
+        originalFilename: 'Abrechnung "März" – 2026.pdf',
+      });
+
+      const copyCalls = s3Mock.commandCalls(CopyObjectCommand);
+      expect(copyCalls).toHaveLength(1);
+      expect(copyCalls[0].args[0].input).toMatchObject({
+        Bucket: BUCKET,
+        CopySource: `${BUCKET}/a/src.pdf`,
+        Key: "b/dest.pdf",
+        ContentType: "application/pdf",
+      });
+      expect(copyCalls[0].args[0].input.ContentDisposition).toBe(
+        'attachment; filename="Abrechnung _M_rz_ _ 2026.pdf"',
+      );
+      expect(copyCalls[0].args[0].input.ContentDisposition).toMatch(
+        /^attachment; filename="[A-Za-z0-9 ._-]+"$/,
+      );
+
+      const deleteCalls = s3Mock.commandCalls(DeleteObjectCommand);
+      expect(deleteCalls).toHaveLength(1);
+      expect(deleteCalls[0].args[0].input).toMatchObject({
+        Bucket: BUCKET,
+        Key: "a/src.pdf",
+      });
+    });
+
+    it("keeps only the basename of a path-like originalFilename", async () => {
+      s3Mock.on(CopyObjectCommand).resolves({});
+      s3Mock.on(DeleteObjectCommand).resolves({});
+
+      const provider = makeProvider();
+      await provider.move("a/src.pdf", "b/dest.pdf", {
+        mimeType: "application/pdf",
+        originalFilename: "../../etc/passwd.pdf",
+      });
+
+      const copyCalls = s3Mock.commandCalls(CopyObjectCommand);
+      expect(copyCalls[0].args[0].input.ContentDisposition).toBe(
+        'attachment; filename="passwd.pdf"',
+      );
+    });
+
+    it("omits ContentDisposition when originalFilename is absent", async () => {
+      s3Mock.on(CopyObjectCommand).resolves({});
+      s3Mock.on(DeleteObjectCommand).resolves({});
+
+      const provider = makeProvider();
+      await provider.move("a/src.pdf", "b/dest.pdf", {
+        mimeType: "application/pdf",
+      });
+
+      const copyCalls = s3Mock.commandCalls(CopyObjectCommand);
+      expect(copyCalls[0].args[0].input.ContentDisposition).toBeUndefined();
     });
   });
 
