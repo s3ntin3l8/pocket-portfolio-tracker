@@ -336,7 +336,7 @@ export function TransactionsTable({
     () =>
       years.length > 0
         ? years
-        : [...new Set(rows.map((r) => String(new Date(r.executedAt).getFullYear())))].sort(
+        : [...new Set(rows.map((r) => r.executedAt.slice(0, 4)))].sort(
             (a, b) => Number(b) - Number(a),
           ),
     [years, rows],

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
@@ -37,11 +37,11 @@ const rowB: TxRow = {
 
 const t = messages.Transactions.merge;
 
-function renderDialog(onMerged = vi.fn()) {
+function renderDialog(onMerged = vi.fn(), a: TxRow = rowA) {
   const onOpenChange = vi.fn();
   render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <MergeDialog open rowA={rowA} rowB={rowB} onOpenChange={onOpenChange} onMerged={onMerged} />
+      <MergeDialog open rowA={a} rowB={rowB} onOpenChange={onOpenChange} onMerged={onMerged} />
     </NextIntlClientProvider>,
   );
   return { onOpenChange, onMerged };
@@ -52,6 +52,28 @@ describe("MergeDialog", () => {
     previewMergeTransactions.mockReset();
     mergeTransactions.mockClear();
   });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ["Europe/Berlin", "2026-12-31T23:30:00.000Z", "12/31/2026"],
+    ["America/New_York", "2026-03-15T00:00:00.000Z", "3/15/2026"],
+  ])(
+    "labels the options and the preview with the UTC calendar day in %s",
+    async (timeZone, executedAt, date) => {
+      vi.stubEnv("TZ", timeZone);
+      previewMergeTransactions.mockResolvedValue({
+        ok: true,
+        merged: { ...rowA, executedAt, documentCount: 0 },
+      });
+      renderDialog(vi.fn(), { ...rowA, executedAt });
+      expect(screen.getByRole("button", { name: /csv/ })).toHaveTextContent(date);
+      const preview = (await screen.findByText(t.previewTitle)).parentElement;
+      expect(preview).toHaveTextContent(date);
+    },
+  );
 
   it("previews with rowA as the default survivor, then re-previews when the choice flips", async () => {
     previewMergeTransactions.mockResolvedValue({

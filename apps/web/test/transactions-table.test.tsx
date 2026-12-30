@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
@@ -262,6 +262,33 @@ describe("TransactionsTable", () => {
   });
 
   describe("year filter chip", () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it.each([
+      ["Europe/Berlin", "2026-12-31T23:30:00.000Z", "2026"],
+      ["America/New_York", "2026-03-15T00:00:00.000Z", "2026"],
+    ])(
+      "derives the fallback year options from the UTC calendar in %s",
+      (timeZone, executedAt, year) => {
+        vi.stubEnv("TZ", timeZone);
+        // A second year, so the chip renders.
+        const rows = [
+          { ...FILTER_ROWS[0], executedAt: "2025-06-01T00:00:00.000Z" },
+          { ...FILTER_ROWS[1], executedAt },
+        ];
+        render(
+          <NextIntlClientProvider locale="en" messages={messages}>
+            <TransactionsTable rows={rows} total={rows.length} />
+          </NextIntlClientProvider>,
+        );
+        openPicker(messages.Transactions.filterYear);
+        expect(screen.getByRole("menuitemradio", { name: year })).toBeInTheDocument();
+        expect(screen.queryByRole("menuitemradio", { name: "2027" })).toBeNull();
+      },
+    );
+
     // Regression: the chip used to be gated on years *derived from the currently loaded
     // page* (`yearOptions` falling back to `rows` when the server `years` prop was empty),
     // so it only appeared once a filter (e.g. buy/sell) happened to span multiple years.
