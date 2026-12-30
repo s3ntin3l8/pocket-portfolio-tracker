@@ -1,24 +1,20 @@
 import { Decimal } from "decimal.js";
+import { incomeFlow } from "./cash.js";
 import { convert, type FxRateFn } from "./networth.js";
 import { toMonthKey } from "./date-utils.js";
+import type { CoreTransaction } from "./types.js";
 
-/** Trailing dividend/coupon income per instrument since `since`, in display currency. */
+/** Trailing dividend/coupon net income (`incomeFlow`) per instrument since `since`, in display currency. */
 export function trailingIncomeByInstrument(
-  txns: {
-    instrumentId: string | null;
-    type: string;
-    price: string;
-    currency: string;
-    executedAt: Date;
-  }[],
+  txns: CoreTransaction[],
   since: Date,
   displayCurrency: string,
-  fx: FxRateFn = () => "1",
+  fx: FxRateFn,
 ): Record<string, string> {
   const acc: Record<string, Decimal> = {};
   for (const t of txns) {
     if ((t.type === "dividend" || t.type === "coupon") && t.instrumentId && t.executedAt >= since) {
-      const amt = convert(t.price, t.currency, displayCurrency, fx);
+      const amt = convert(incomeFlow(t).toString(), t.currency, displayCurrency, fx);
       acc[t.instrumentId] = (acc[t.instrumentId] ?? new Decimal(0)).add(amt);
     }
   }
