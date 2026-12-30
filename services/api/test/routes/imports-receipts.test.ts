@@ -18,7 +18,14 @@ import { generateKeyPair, SignJWT } from "jose";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
 import type { StorageProvider } from "../../src/storage/types.js";
-import { documents, screenshotImports, transactionSources, users } from "@portfolio/db";
+import {
+  dismissedAnomalies,
+  documents,
+  screenshotImports,
+  transactions,
+  transactionSources,
+  users,
+} from "@portfolio/db";
 import { eq as _eq } from "drizzle-orm";
 
 const ISSUER = "https://auth.test/application/o/portfolio/";
@@ -610,6 +617,75 @@ describe("reassign moves retained documents to the target depot", () => {
     expect((await docOfImport(importId)).portfolioId).toBe(a);
     await reassignRow(t, a, b, txns[1].id);
     expect((await docOfImport(importId)).portfolioId).toBe(b);
+  });
+
+  it("an import reassign leaves a skipped row's receipt and dismissal behind", async () => {
+    const { t, portfolioId: a } = await setup("reassign-skipped-doc", true);
+    const b = await addDepot(t);
+    const { importId, drafts } = await uploadCsv(
+      t,
+      `${CSV}\n2026-03-05,buy,equity,BBCA,Bank Central Asia,10,shares,9500,0,IDR`,
+    );
+    const { transactions: txns } = await confirmImport(t, a, importId, drafts);
+    const [skippedId, movedId] = txns.map((r) => r.id);
+
+    // The target already holds the first row's dedup key, so that row cannot move.
+    const [row] = await app.db
+      .update(transactions)
+      .set({ externalId: "dup-key" })
+      .where(_eq(transactions.id, skippedId))
+      .returning();
+    await app.db.insert(transactions).values({ ...row, id: undefined, portfolioId: b });
+
+    // One receipt attached directly to each row, plus a dismissal on each.
+    const importLevel = await docOfImport(importId);
+    const direct = new Map<string, string>();
+    for (const txId of [skippedId, movedId]) {
+      const [inserted] = await app.db
+        .insert(documents)
+        .values({
+          ...importLevel,
+          id: undefined,
+          transactionId: txId,
+          storageKey: `${importLevel.storageKey}-${txId}`,
+        })
+        .returning({ id: documents.id });
+      direct.set(txId, inserted.id);
+      await app.db.insert(dismissedAnomalies).values({
+        userId: importLevel.userId,
+        portfolioId: a,
+        transactionId: txId,
+        code: "negative_cash",
+      });
+    }
+
+    const res = await app.inject({
+      method: "POST",
+      url: `/imports/${importId}/reassign`,
+      headers: auth(t),
+      payload: { targetPortfolioId: b },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ moved: 1, skippedConflicts: 1 });
+
+    for (const [txId, depot] of [
+      [skippedId, a],
+      [movedId, b],
+    ]) {
+      const [receipt] = await app.db
+        .select()
+        .from(documents)
+        .where(_eq(documents.id, direct.get(txId)!));
+      expect(receipt.portfolioId).toBe(depot);
+      const [dismissal] = await app.db
+        .select()
+        .from(dismissedAnomalies)
+        .where(_eq(dismissedAnomalies.transactionId, txId));
+      expect(dismissal.portfolioId).toBe(depot);
+    }
+    // The split import keeps its import-level receipt.
+    const [stays] = await app.db.select().from(documents).where(_eq(documents.id, importLevel.id));
+    expect(stays.portfolioId).toBe(a);
   });
 });
 

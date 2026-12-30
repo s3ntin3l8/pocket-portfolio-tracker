@@ -147,7 +147,8 @@ export async function reassignTransactions(
             .where(inArray(screenshotImports.id, completedImports));
         }
       }
-      await moveDependents(tx, { moved: toMove, toPortfolioId, flippedImports });
+      const movedIds = toMove.map((r) => r.id);
+      await moveDependents(tx, { movedIds, toPortfolioId, flippedImports });
     });
   }
 

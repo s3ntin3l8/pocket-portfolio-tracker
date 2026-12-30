@@ -317,5 +317,19 @@ describe("anomaly dismissal + negative-cash guard", () => {
       .values({ userId: moved.userId, portfolioId, transactionId: buyId, code: "negative_cash" });
     await reassign(targetId, portfolioId);
     expect((await dismissals()).map((r) => r.portfolioId)).toEqual([portfolioId]);
+
+    // A dismissal stranded on a depot the row is not in (an older move left it there).
+    const third = await app.inject({
+      method: "POST",
+      url: "/portfolios",
+      headers: auth(t),
+      payload: { name: "Third", baseCurrency: "EUR", cashCounted: true },
+    });
+    await getDb()
+      .update(dismissedAnomalies)
+      .set({ portfolioId: third.json().id as string })
+      .where(eq(dismissedAnomalies.transactionId, buyId));
+    await reassign(portfolioId, targetId);
+    expect((await dismissals()).map((r) => r.portfolioId)).toEqual([targetId]);
   });
 });

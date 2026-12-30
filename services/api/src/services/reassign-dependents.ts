@@ -9,18 +9,17 @@ type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 /**
  * Must run inside the reassign's DB transaction, after `transactions.portfolioId` was updated.
- * `moved` carries each row's source depot; `flippedImports` are the import records that moved.
+ * `flippedImports` are the import records that moved.
  */
 export async function moveDependents(
   tx: Tx,
   args: {
-    moved: Array<{ id: string; portfolioId: string }>;
+    movedIds: string[];
     toPortfolioId: string;
     flippedImports: string[];
   },
 ): Promise<void> {
-  const { moved, toPortfolioId, flippedImports } = args;
-  const movedIds = moved.map((r) => r.id);
+  const { movedIds, toPortfolioId, flippedImports } = args;
 
   if (movedIds.length > 0) {
     // A receipt can be shared by several rows' sources (one PDF, many transactions). Reached
@@ -39,12 +38,24 @@ export async function moveDependents(
       .from(transactionSources)
       .innerJoin(transactions, eq(transactions.id, transactionSources.transactionId))
       .where(
-        and(ne(transactions.portfolioId, toPortfolioId), isNotNull(transactionSources.documentId)),
+        and(
+          ne(transactions.portfolioId, toPortfolioId),
+          inArray(transactionSources.documentId, linkedToMoved),
+        ),
       );
+    const candidateImports = tx
+      .select({ id: documents.importId })
+      .from(documents)
+      .where(inArray(documents.id, linkedToMoved));
     const splitImports = tx
       .select({ id: transactions.importId })
       .from(transactions)
-      .where(and(ne(transactions.portfolioId, toPortfolioId), isNotNull(transactions.importId)));
+      .where(
+        and(
+          ne(transactions.portfolioId, toPortfolioId),
+          inArray(transactions.importId, candidateImports),
+        ),
+      );
 
     await tx
       .update(documents)
@@ -69,20 +80,13 @@ export async function moveDependents(
       .where(and(isNull(documents.transactionId), inArray(documents.importId, flippedImports)));
   }
 
-  // Delete and re-insert rather than update: the target can already hold the same
-  // (transaction, code) from an earlier move, which an update would collide with.
-  for (const sourceId of new Set(moved.map((r) => r.portfolioId))) {
+  // Matched by transaction alone: a dismissal can sit on a depot other than the row's current one
+  // (left behind by an earlier move). Delete and re-insert rather than update: two depots can
+  // hold the same (transaction, code), which an update would collide on.
+  if (movedIds.length > 0) {
     const dismissals = await tx
       .delete(dismissedAnomalies)
-      .where(
-        and(
-          eq(dismissedAnomalies.portfolioId, sourceId),
-          inArray(
-            dismissedAnomalies.transactionId,
-            moved.filter((r) => r.portfolioId === sourceId).map((r) => r.id),
-          ),
-        ),
-      )
+      .where(inArray(dismissedAnomalies.transactionId, movedIds))
       .returning();
     if (dismissals.length > 0) {
       await tx
