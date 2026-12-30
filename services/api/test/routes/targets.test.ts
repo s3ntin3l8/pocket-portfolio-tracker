@@ -92,6 +92,30 @@ describe("allocation targets routes", () => {
       expect(res.statusCode).toBe(400);
     });
 
+    it("PUT /networth/targets — rejects duplicate keys and stores no rows", async () => {
+      const t = await token("user-nt-dup");
+      const res = await app.inject({
+        method: "PUT",
+        url: "/networth/targets",
+        headers: auth(t),
+        payload: {
+          dimension: "asset_class",
+          targets: [
+            { key: "equity", targetPct: 50 },
+            { key: "equity", targetPct: 50 },
+          ],
+        },
+      });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toBe("validation_error");
+      const getRes = await app.inject({
+        method: "GET",
+        url: "/networth/targets?dimension=asset_class",
+        headers: auth(t),
+      });
+      expect(getRes.json()).toEqual([]);
+    });
+
     it("PUT /networth/targets — saves valid targets and GET round-trips", async () => {
       const t = await token("user-nt-4");
       const putRes = await app.inject({
@@ -223,6 +247,31 @@ describe("allocation targets routes", () => {
       const fetched = getRes.json() as { key: string; targetPct: number }[];
       expect(fetched.find((s) => s.key === "inst-world")?.targetPct).toBe(70);
       expect(fetched.find((s) => s.key === "inst-em")?.targetPct).toBe(30);
+    });
+
+    it("PUT /portfolios/:id/targets — rejects duplicate keys and stores no rows", async () => {
+      const t = await token("user-pt-dup");
+      const portfolioId = await createPortfolio(t);
+      const res = await app.inject({
+        method: "PUT",
+        url: `/portfolios/${portfolioId}/targets`,
+        headers: auth(t),
+        payload: {
+          dimension: "asset_class",
+          targets: [
+            { key: "equity", targetPct: 50 },
+            { key: "equity", targetPct: 50 },
+          ],
+        },
+      });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toBe("validation_error");
+      const getRes = await app.inject({
+        method: "GET",
+        url: `/portfolios/${portfolioId}/targets?dimension=asset_class`,
+        headers: auth(t),
+      });
+      expect(getRes.json()).toEqual([]);
     });
 
     it("portfolio targets are independent of networth targets for the same dimension", async () => {

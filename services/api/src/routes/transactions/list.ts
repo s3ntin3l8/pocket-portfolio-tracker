@@ -20,6 +20,7 @@ import { CONFIRMED_TX_STATUSES } from "../../services/import-policy.js";
 import { rowFeeKinds } from "../../services/tx-core.js";
 import { parsePagination, cacheKey, ALL_ROWS_CAP } from "../helpers.js";
 import {
+  parseYear,
   yearRange,
   computeConvertedSummary,
   transactionsCache,
@@ -167,7 +168,7 @@ export function listFilterConditions(f: {
   ids: string[] | null;
   instrumentId?: string;
   type?: string;
-  year?: string;
+  year?: number | null;
   q?: string;
 }): SQL[] {
   const out: SQL[] = [];
@@ -176,12 +177,9 @@ export function listFilterConditions(f: {
   if (f.type === "buy") out.push(inArray(transactions.type, ACQUISITION_TYPES));
   if (f.type === "sell") out.push(eq(transactions.type, "sell"));
   if (f.type === "income") out.push(inArray(transactions.type, INCOME_TYPES));
-  if (f.year) {
-    const y = parseInt(f.year, 10);
-    if (!isNaN(y)) {
-      const { start, end } = yearRange(y);
-      out.push(gte(transactions.executedAt, start), lt(transactions.executedAt, end));
-    }
+  if (f.year != null) {
+    const { start, end } = yearRange(f.year);
+    out.push(gte(transactions.executedAt, start), lt(transactions.executedAt, end));
   }
   if (f.q) {
     out.push(sql`(
@@ -303,6 +301,8 @@ export function registerListRoutes(app: FastifyInstance) {
       const convertTo = request.query.convertTo;
       const typeFilter = request.query.type;
       const yearFilter = request.query.year;
+      const year = parseYear(yearFilter);
+      if (year === "invalid") return reply.code(400).send({ error: "invalid_year" });
       const searchQuery = request.query.q;
       const idsFilter = parseIdsParam(request.query.ids);
       const instrumentIdFilter = request.query.instrumentId;
@@ -324,7 +324,7 @@ export function registerListRoutes(app: FastifyInstance) {
           ids: idsFilter,
           instrumentId: instrumentIdFilter,
           type: typeFilter,
-          year: yearFilter,
+          year,
           q: searchQuery,
         }),
       );
@@ -490,6 +490,8 @@ export function registerListRoutes(app: FastifyInstance) {
     });
     const typeFilter = request.query.type;
     const yearFilter = request.query.year;
+    const year = parseYear(yearFilter);
+    if (year === "invalid") return reply.code(400).send({ error: "invalid_year" });
     const searchQuery = request.query.q;
     const idsFilter = parseIdsParam(request.query.ids);
     const instrumentIdFilter = request.query.instrumentId;
@@ -531,7 +533,7 @@ export function registerListRoutes(app: FastifyInstance) {
         ids: idsFilter,
         instrumentId: instrumentIdFilter,
         type: typeFilter,
-        year: yearFilter,
+        year,
         q: searchQuery,
       }),
     );

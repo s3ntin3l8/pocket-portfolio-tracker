@@ -13,6 +13,7 @@ import { mapPool } from "../../lib/promise-pool.js";
 
 import {
   instrumentMeta,
+  parseYear,
   yearRange,
   PORTFOLIO_VALUATION_CONCURRENCY,
   loadValuation,
@@ -174,8 +175,10 @@ export function registerIncomeRoutes(app: FastifyInstance) {
   }>(
     "/portfolios/:portfolioId/income-year",
     { preHandler: [app.authenticate, app.requirePortfolio] },
-    async (request) => {
-      const year = parseInt(request.query.year ?? String(new Date().getUTCFullYear()), 10);
+    async (request, reply) => {
+      const parsedYear = parseYear(request.query.year);
+      if (parsedYear === "invalid") return reply.code(400).send({ error: "invalid_year" });
+      const year = parsedYear ?? new Date().getUTCFullYear();
       const rows = await incomeYearRows(app, request.params.portfolioId, year);
 
       // The api-client's Transaction shape: the tax page labels each income row by

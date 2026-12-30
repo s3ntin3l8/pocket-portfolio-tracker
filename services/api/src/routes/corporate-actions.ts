@@ -3,21 +3,13 @@ import { and, eq, getTableColumns, isNull, or } from "drizzle-orm";
 import { toDateKey } from "@portfolio/core";
 import { corporateActions, portfolios } from "@portfolio/db";
 import { createAndReturn, deleteOwnedOr404 } from "./helpers.js";
+import { isUniqueViolation } from "../lib/db-errors.js";
 import {
   corporateActionBaseSchema,
   corporateActionInputSchema,
   corporateActionTypeSchema,
   type CorporateActionType,
 } from "@portfolio/schema";
-
-function isUniqueViolation(err: unknown): boolean {
-  const e = err as { code?: string; cause?: { code?: string }; message?: string };
-  return (
-    e.code === "23505" ||
-    e.cause?.code === "23505" ||
-    /duplicate key|unique constraint/i.test(e.message ?? "")
-  );
-}
 
 export async function corporateActionsRoute(app: FastifyInstance) {
   // Record a corporate action (split/bonus/rights) for an instrument. Shared
@@ -66,11 +58,20 @@ export async function corporateActionsRoute(app: FastifyInstance) {
         reply.code(400);
         return { error: "no fields to update" };
       }
-      const [updated] = await app.db
-        .update(corporateActions)
-        .set(values)
-        .where(eq(corporateActions.id, request.params.id))
-        .returning();
+      let updated: typeof corporateActions.$inferSelect | undefined;
+      try {
+        [updated] = await app.db
+          .update(corporateActions)
+          .set(values)
+          .where(eq(corporateActions.id, request.params.id))
+          .returning();
+      } catch (err) {
+        // (instrumentId, type, exDate, portfolioId) is unique: moving a row onto another's
+        // key would be a duplicate split, the same conflict the POST refuses.
+        if (isUniqueViolation(err))
+          return reply.code(409).send({ error: "corporate_action_exists" });
+        throw err;
+      }
       if (!updated) {
         reply.code(404);
         return { error: "not found" };

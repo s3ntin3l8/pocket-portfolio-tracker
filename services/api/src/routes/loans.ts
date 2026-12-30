@@ -12,7 +12,16 @@ import {
 type LoanParams = { portfolioId: string; loanId: string };
 
 const payoffBodySchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "must be YYYY-MM-DD"),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "must be YYYY-MM-DD")
+    .refine(
+      (date) => {
+        const parsed = new Date(`${date}T00:00:00.000Z`);
+        return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+      },
+      { message: "must be a real calendar date" },
+    ),
   // Non-negative: a negative fee would be subtracted from the loan's financing cost.
   fees: z
     .string()

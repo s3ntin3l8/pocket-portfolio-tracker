@@ -87,7 +87,7 @@ export async function targetsRoute(app: FastifyInstance) {
     const id = request.userId;
     const parsed = allocationTargetSetSchema.safeParse(request.body);
     if (!parsed.success) {
-      return reply.code(400).send({ error: "invalid_input", issues: parsed.error.issues });
+      return reply.code(400).send({ error: "validation_error", issues: parsed.error.issues });
     }
     const { dimension, targets } = parsed.data;
 
@@ -165,7 +165,7 @@ export async function targetsRoute(app: FastifyInstance) {
       const { portfolioId } = request.params;
       const parsed = allocationTargetSetSchema.safeParse(request.body);
       if (!parsed.success) {
-        return reply.code(400).send({ error: "invalid_input", issues: parsed.error.issues });
+        return reply.code(400).send({ error: "validation_error", issues: parsed.error.issues });
       }
       const { dimension, targets } = parsed.data;
 

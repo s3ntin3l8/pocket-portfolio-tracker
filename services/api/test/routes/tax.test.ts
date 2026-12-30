@@ -1334,4 +1334,29 @@ describe("tax routes", () => {
       expect(pfBody.harvestSuggestions[0].portfolioId).toBe(depotA);
     });
   });
+
+  describe("invalid ?year= query", () => {
+    it("rejects non-four-digit years on both tax routes", async () => {
+      const t = await token("tax-invalid-year");
+      const holderId = await createHolder(t, {
+        name: "Invalid Year Holder",
+        taxAllowanceAnnual: "1000",
+      });
+      const portfolioId = await createPortfolio(t, {
+        accountHolderId: holderId,
+        taxAllowanceAnnual: "1000",
+      });
+      for (const url of [`/portfolios/${portfolioId}/tax`, "/networth/tax"]) {
+        for (const year of ["abc", "99999999999"]) {
+          const res = await app.inject({
+            method: "GET",
+            url: `${url}?year=${year}`,
+            headers: auth(t),
+          });
+          expect(res.statusCode, `${url}?year=${year}`).toBe(400);
+          expect(res.json()).toEqual({ error: "invalid_year" });
+        }
+      }
+    });
+  });
 });
