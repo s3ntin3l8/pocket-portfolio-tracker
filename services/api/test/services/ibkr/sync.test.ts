@@ -71,6 +71,33 @@ async function makeConnection(
   return { user, portfolio, conn };
 }
 
+async function seedPendingBuy(portfolioId: string, symbol: string) {
+  const db = getDb();
+  const [instrument] = await db
+    .insert(instruments)
+    .values({ symbol, name: symbol, market: "XETRA", assetClass: "equity", currency: "USD" })
+    .returning();
+  await db.insert(transactions).values({
+    portfolioId,
+    instrumentId: instrument.id,
+    type: "buy",
+    quantity: "10",
+    price: "100",
+    currency: "USD",
+    executedAt: new Date("2024-02-15"),
+    source: "csv",
+    status: "draft",
+    externalId: "csv-buy",
+  });
+  return `<Trade assetCategory="STK" symbol="${symbol}" tradeID="1001" tradeDate="2024-02-15" currency="USD" quantity="10" tradePrice="100" buySell="BUY" />`;
+}
+
+function flexTrades(...trades: string[]) {
+  return mockFlex(
+    `<FlexQueryResponse><FlexStatements><FlexStatement accountId="U1234567"><Trades>${trades.join("")}</Trades></FlexStatement></FlexStatements></FlexQueryResponse>`,
+  );
+}
+
 beforeAll(async () => {
   await ensureDb(); // uses the unique tmpDir DATABASE_URL set by setup.ts
 });
@@ -112,6 +139,31 @@ describe("syncIbkrConnection", () => {
     expect(rows).toHaveLength(1);
     const pair = await getDb().select().from(instruments).where(eq(instruments.symbol, "EUR.USD"));
     expect(pair).toHaveLength(0);
+  });
+
+  it("stages a withholding row without a dividend once", async () => {
+    const { conn, portfolio } = await makeConnection("t-wht");
+    const xml =
+      `<FlexQueryResponse><FlexStatements><FlexStatement accountId="U1"><CashTransactions>` +
+      `<CashTransaction assetCategory="STK" symbol="WHT" isin="US0000000002" currency="USD" ` +
+      `amount="-15" dateTime="2024-05-16" type="Withholding Tax" transactionID="wht-1" />` +
+      `</CashTransactions><CashReport><CashReportCurrency currency="USD" endingCash="-15" />` +
+      `</CashReport></FlexStatement></FlexStatements></FlexQueryResponse>`;
+    const rows = () =>
+      getDb().select().from(transactions).where(eq(transactions.portfolioId, portfolio.id));
+
+    const first = await syncIbkrConnection(getDb(), enc, mockFlex(xml), conn);
+    expect(first).toMatchObject({ drafts: 1, errors: 0 });
+    const cash = [{ currency: "USD", reported: "-15.00", derived: "-15.00", diff: "0.00" }];
+    expect(first.reconciliation?.cash).toEqual(cash);
+    const [draft] = await rows();
+    expect(draft).toMatchObject({ type: "tax", status: "draft", externalId: "ibkr:cash:wht-1" });
+    expect(Number(draft!.price)).toBe(15);
+
+    const second = await syncIbkrConnection(getDb(), enc, mockFlex(xml), conn);
+    expect(second.drafts).toBe(0);
+    expect(second.reconciliation?.cash).toEqual(cash);
+    expect(await rows()).toHaveLength(1);
   });
 
   it("does not re-materialize events already in the table", async () => {
@@ -346,6 +398,82 @@ describe("syncIbkrConnection", () => {
       .from(trResolvedEvents)
       .where(eq(trResolvedEvents.portfolioId, portfolio.id));
     expect(ledger.map((r) => r.eventId)).not.toContain(after[1]!.externalId);
+  });
+
+  it("holds back a pending match and stages the other trade", async () => {
+    const { conn, portfolio } = await makeConnection("mixed-pending");
+    const db = getDb();
+    const pending = await seedPendingBuy(portfolio.id, "PENDINGMIXED");
+    const unrelated =
+      '<Trade assetCategory="STK" symbol="OTHERSTOCK" tradeID="1002" tradeDate="2024-02-15" currency="USD" quantity="3" tradePrice="50" buySell="BUY" />';
+    const log = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+
+    const result = await syncIbkrConnection(
+      db,
+      enc,
+      flexTrades(pending, unrelated),
+      conn,
+      log as never,
+    );
+
+    expect(result).toMatchObject({ status: "connected", drafts: 1, heldBack: 1, errors: 0 });
+    expect(log.warn).toHaveBeenCalledWith(
+      { connectionId: conn.id, heldBack: 1 },
+      expect.any(String),
+    );
+    const rows = await db
+      .select()
+      .from(transactions)
+      .where(eq(transactions.portfolioId, portfolio.id));
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ externalId: "csv-buy", status: "draft" }),
+        expect.objectContaining({
+          externalId: "ibkr:trade:1002",
+          status: "draft",
+          importId: result.importId,
+        }),
+      ]),
+    );
+    expect(
+      await db
+        .select()
+        .from(trResolvedEvents)
+        .where(eq(trResolvedEvents.portfolioId, portfolio.id)),
+    ).toEqual([]);
+  });
+
+  it("removes a new empty sync anchor and preserves a pre-existing anchor", async () => {
+    const { conn, portfolio, user } = await makeConnection("empty-pending");
+    const db = getDb();
+    const pending = await seedPendingBuy(portfolio.id, "PENDINGONLY");
+    const sync = () => syncIbkrConnection(db, enc, flexTrades(pending), conn);
+    const anchors = () =>
+      db.select().from(screenshotImports).where(eq(screenshotImports.portfolioId, portfolio.id));
+
+    const first = await sync();
+    expect(first).toMatchObject({ drafts: 0, heldBack: 1, errors: 0 });
+    expect(first.importId).toBeUndefined();
+    expect(await anchors()).toEqual([]);
+
+    const [existing] = await db
+      .insert(screenshotImports)
+      .values({
+        userId: user.id,
+        portfolioId: portfolio.id,
+        parser: "ibkr",
+        status: "draft",
+        parsedJson: { drafts: [], errors: [] },
+      })
+      .returning();
+    expect(await sync()).toMatchObject({
+      importId: existing.id,
+      drafts: 0,
+      heldBack: 1,
+      errors: 0,
+    });
+    expect(await anchors()).toMatchObject([{ id: existing.id }]);
   });
 
   it("uses source='ibkr' in resolved-events ledger (not pytr)", async () => {

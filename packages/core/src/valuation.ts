@@ -2,7 +2,8 @@ import { Decimal } from "decimal.js";
 import { computeHoldings, marketValue } from "./holdings.js";
 import { cashBalances, incomeFlow, isCashAccountMovement } from "./cash.js";
 import { netWorth, convert, fxAvailable, type FxRateFn } from "./networth.js";
-import { financingByInstrument, liabilityBalances } from "./loans.js";
+import { financingSplitByInstrument, liabilityBalances } from "./loans.js";
+import { augmentTransactionsWithSyntheticMergerLegs } from "./merger-augment.js";
 import type { CoreTransaction, CorporateAction, Holding } from "./types.js";
 import type { LotView } from "./lots.js";
 import { SINGLE_DAY_MAX_PCT } from "./sanity-gates.js";
@@ -238,14 +239,14 @@ export function summarizePortfolio(input: SummarizeInput): PortfolioSummary {
     return false;
   };
 
-  // Total-paid cost basis adds financing incurred to date onto the purchase
-  // price; purchase-price mode leaves cost basis untouched.
+  const actions = input.corporateActions ?? [];
   const financing =
-    input.costBasisMode === "total_paid" ? financingByInstrument(input.transactions) : {};
-  const effectiveCost = (h: Holding): Decimal => {
-    const fin = financing[h.instrumentId];
-    return fin ? new Decimal(h.costBasis).add(fin) : new Decimal(h.costBasis);
-  };
+    input.costBasisMode === "total_paid"
+      ? financingSplitByInstrument(
+          augmentTransactionsWithSyntheticMergerLegs(input.transactions, actions),
+          actions,
+        )
+      : undefined;
 
   let totalCost = new Decimal(0);
   let totalMarketValue = new Decimal(0);
@@ -265,8 +266,12 @@ export function summarizePortfolio(input: SummarizeInput): PortfolioSummary {
     const costCcy = h.costCurrency ?? quoteCcy;
 
     // Effective (mode-dependent) cost basis and the derived average cost.
-    const cb = effectiveCost(h);
+    const fin = financing?.get(h.instrumentId);
+    const cb = fin ? new Decimal(h.costBasis).add(fin.open) : new Decimal(h.costBasis);
     const cbStr = cb.toString();
+    const realizedPnL = fin
+      ? new Decimal(h.realizedPnL).sub(fin.released).toString()
+      : h.realizedPnL;
     const qty = new Decimal(h.quantity);
     const avgCost = qty.isZero() ? h.avgCost : cb.div(qty).toString();
 
@@ -279,6 +284,7 @@ export function summarizePortfolio(input: SummarizeInput): PortfolioSummary {
       return {
         ...h,
         costBasis: cbStr,
+        realizedPnL,
         avgCost,
         price: quote?.price ?? null,
         currency: quote?.currency ?? null,
@@ -295,7 +301,7 @@ export function summarizePortfolio(input: SummarizeInput): PortfolioSummary {
     }
 
     totalRealized = totalRealized.add(
-      new Decimal(convert(h.realizedPnL, costCcy, input.displayCurrency, fx)),
+      new Decimal(convert(realizedPnL, costCcy, input.displayCurrency, fx)),
     );
 
     if (!quote) {
@@ -312,6 +318,7 @@ export function summarizePortfolio(input: SummarizeInput): PortfolioSummary {
         return {
           ...h,
           costBasis: cbStr,
+          realizedPnL,
           avgCost,
           price: null,
           currency: null,
@@ -334,6 +341,7 @@ export function summarizePortfolio(input: SummarizeInput): PortfolioSummary {
       return {
         ...h,
         costBasis: cbStr,
+        realizedPnL,
         avgCost,
         price: null,
         currency: null,
@@ -407,6 +415,7 @@ export function summarizePortfolio(input: SummarizeInput): PortfolioSummary {
     return {
       ...h,
       costBasis: cbStr,
+      realizedPnL,
       avgCost,
       price: quote.price,
       currency: quote.currency,

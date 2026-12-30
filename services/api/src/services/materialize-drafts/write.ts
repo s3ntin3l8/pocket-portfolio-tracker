@@ -1,5 +1,5 @@
-import { portfolios, transactions, transactionSources } from "@portfolio/db";
-import { sql } from "drizzle-orm";
+import { portfolios, screenshotImports, transactions, transactionSources } from "@portfolio/db";
+import { and, eq, notExists, sql } from "drizzle-orm";
 import type { ParsedTransaction } from "@portfolio/schema";
 import { enrichTransactionFromDrafts } from "../enrichment.js";
 import type { ResolvedDraft } from "./instruments.js";
@@ -105,21 +105,49 @@ export async function writeResolvedDrafts(
   return { written, attempted, skipped };
 }
 
+type MaterializedDrafts = {
+  kind: "ok";
+  importId?: string;
+  written: TxRow[];
+  attempted: number;
+  skipped: number;
+  enriched: number;
+  heldBack: number;
+  collapsed: string[];
+  matchedTransactionIds: string[];
+};
+
 export type MaterializeResult =
+  | MaterializedDrafts
   | {
       kind: "duplicate";
       plainDuplicates: DuplicateMatch[];
       pendingDuplicates: DuplicateMatch[];
+    };
+
+type MaterializeArgs = {
+  drafts: ParsedTransaction[];
+  targetPortfolioId: string;
+  source: TxSource;
+  importId: string;
+  status: TxStatus;
+  isEu: boolean;
+  /** See `resolveDraftInstruments`: ISIN-bearing drafts take the EU path (AI-assisted entry). */
+  euWhenIsin?: boolean;
+} & (
+  | {
+      mode: "sync";
+      /** Only set for a new sync anchor with no mapper errors. */
+      discardImportIfUnused?: boolean;
     }
   | {
-      kind: "ok";
-      written: TxRow[];
-      attempted: number;
-      skipped: number;
-      enriched: number;
-      collapsed: string[];
-      matchedTransactionIds: string[];
-    };
+      mode?: "user";
+      /** Per-draft dispositions for the duplicates the caller reports back. */
+      resolutions?: DuplicateResolution[];
+      /** Blanket acknowledgement of plain duplicates (historical behaviour). */
+      acknowledgeDuplicates?: boolean;
+    }
+);
 
 /**
  * Materialize parsed drafts as transaction rows.
@@ -134,48 +162,25 @@ export type MaterializeResult =
  * failed enrichment must not leave a draft "skipped and not enriched". A failure is
  * caught and the event is *not* collapsed, so the next sync re-stages it.
  */
+export function materializeDrafts(
+  ctx: Ctx,
+  args: MaterializeArgs & { mode: "sync" },
+): Promise<MaterializedDrafts>;
+export function materializeDrafts(ctx: Ctx, args: MaterializeArgs): Promise<MaterializeResult>;
 export async function materializeDrafts(
   ctx: Ctx,
-  args: {
-    drafts: ParsedTransaction[];
-    targetPortfolioId: string;
-    source: TxSource;
-    importId: string;
-    status: TxStatus;
-    isEu: boolean;
-    /** See `resolveDraftInstruments`: ISIN-bearing drafts take the EU path (AI-assisted entry). */
-    euWhenIsin?: boolean;
-    /**
-     * Who is asking. A user-facing import blocks on a duplicate until the user decides;
-     * a broker sync has no review screen, so a match against a row of a different source
-     * (and only such a match) is merged into that confirmed row (see `decideDuplicates`).
-     */
-    mode?: "user" | "sync";
-    /** Per-draft dispositions for the duplicates the caller reports back. */
-    resolutions?: DuplicateResolution[];
-    /** Blanket acknowledgement of plain duplicates (historical behaviour). */
-    acknowledgeDuplicates?: boolean;
-  },
+  args: MaterializeArgs,
 ): Promise<MaterializeResult> {
-  const {
-    drafts,
-    targetPortfolioId,
-    source,
-    importId,
-    status,
-    isEu,
-    euWhenIsin,
-    mode,
-    resolutions,
-    acknowledgeDuplicates,
-  } = args;
+  const { drafts, targetPortfolioId, source, importId, status, isEu, euWhenIsin, mode } = args;
   if (drafts.length === 0) {
     return {
       kind: "ok",
+      importId,
       written: [],
       attempted: 0,
       skipped: 0,
       enriched: 0,
+      heldBack: 0,
       collapsed: [],
       matchedTransactionIds: [],
     };
@@ -206,12 +211,16 @@ export async function materializeDrafts(
       },
     );
 
+    // A sync retries matches to pending rows on the next export. Leave them out
+    // of both the write and enrichment paths, so they never enter the resolved ledger.
+    const heldBackIndices =
+      mode === "sync" ? classification.pendingDuplicates.map((m) => m.draftIndex) : [];
     const decisions = decideDuplicates({
       enrichmentMatches: classification.enrichmentMatches,
       plainDuplicates: classification.plainDuplicates,
-      pendingDuplicates: classification.pendingDuplicates,
-      resolutions,
-      acknowledgeDuplicates,
+      pendingDuplicates: mode === "sync" ? [] : classification.pendingDuplicates,
+      resolutions: mode === "sync" ? undefined : args.resolutions,
+      acknowledgeDuplicates: mode === "sync" ? undefined : args.acknowledgeDuplicates,
       mode,
     });
 
@@ -226,6 +235,7 @@ export async function materializeDrafts(
     const skipDraftIndices = new Set<number>([
       ...decisions.enrichmentMatches.map((m) => m.draftIndex),
       ...decisions.skippedIndices,
+      ...heldBackIndices,
     ]);
 
     const { written, attempted, skipped } = await writeResolvedDrafts(tx, {
@@ -264,12 +274,31 @@ export async function materializeDrafts(
       }
     }
 
+    let remainingImportId: string | undefined = importId;
+    if (mode === "sync" && args.discardImportIfUnused && written.length === 0 && enriched === 0) {
+      const [deleted] = await tx
+        .delete(screenshotImports)
+        .where(
+          and(
+            eq(screenshotImports.id, importId),
+            notExists(tx.select().from(transactions).where(eq(transactions.importId, importId))),
+            notExists(
+              tx.select().from(transactionSources).where(eq(transactionSources.importId, importId)),
+            ),
+          ),
+        )
+        .returning({ id: screenshotImports.id });
+      if (deleted) remainingImportId = undefined;
+    }
+
     return {
       kind: "ok",
+      importId: remainingImportId,
       written,
       attempted,
       skipped,
       enriched,
+      heldBack: heldBackIndices.length,
       collapsed,
       matchedTransactionIds,
     };

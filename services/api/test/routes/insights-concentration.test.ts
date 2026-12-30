@@ -397,6 +397,89 @@ describe("computeConcentrationSection", () => {
     expect(sept!.classCount).toBe(2);
   });
 
+  // When the real moves share a sign, either flat proxy would take one end of the ranking.
+  it.each([
+    { trend: "rising", high: "120", low: "110", value: "430" },
+    { trend: "falling", high: "90", low: "80", value: "370" },
+  ])(
+    "excludes synthetic closes when equity prices are $trend",
+    async ({ trend, high, low, value }) => {
+      const t = await token(`mover-proxies-${trend}`);
+      const headers = { authorization: `Bearer ${t}` };
+      const pfId = (
+        await app.inject({
+          method: "POST",
+          url: "/portfolios",
+          headers,
+          payload: { name: `Movers ${trend}`, baseCurrency: "IDR" },
+        })
+      ).json().id;
+      const fixtures = [
+        { symbol: "PAR", assetClass: "bond", end: "100" },
+        { symbol: "NAV", assetClass: "mutual_fund", end: "100" },
+        { symbol: "HIGH", assetClass: "equity", end: high },
+        { symbol: "LOW", assetClass: "equity", end: low },
+      ] as const;
+      const rows = await app.db
+        .insert(instruments)
+        .values(
+          fixtures.map<typeof instruments.$inferInsert>(({ symbol, assetClass }) => ({
+            symbol: `${symbol}-${trend}`,
+            name: symbol,
+            market: "IDX",
+            assetClass,
+            unit: assetClass === "equity" ? "shares" : "units",
+            currency: "IDR",
+            faceValue: assetClass === "bond" ? "100" : undefined,
+          })),
+        )
+        .returning();
+      await app.db.insert(transactions).values(
+        rows.map<typeof transactions.$inferInsert>(({ id }) => ({
+          portfolioId: pfId,
+          instrumentId: id,
+          type: "buy",
+          quantity: "1",
+          price: "100",
+          currency: "IDR",
+          executedAt: new Date("2025-12-15T10:00:00.000Z"),
+        })),
+      );
+      const endDate = "2026-01-20";
+      await app.db.insert(prices).values(
+        rows.flatMap(({ id, symbol }) => [
+          { instrumentId: id, date: "2025-12-31", close: "100", currency: "IDR" },
+          {
+            instrumentId: id,
+            date: endDate,
+            close: fixtures.find((fixture) => `${fixture.symbol}-${trend}` === symbol)!.end,
+            currency: "IDR",
+          },
+        ]),
+      );
+      await app.db.insert(portfolioSnapshots).values({
+        portfolioId: pfId,
+        date: endDate,
+        netWorth: value,
+        marketValue: value,
+        effectiveFlow: "0",
+        currency: "IDR",
+      });
+
+      const res = await app.inject({ method: "GET", url: "/insights", headers });
+
+      expect(res.statusCode).toBe(200);
+      const { bestWorstMonthly, bestWorstYearly } = res.json();
+      for (const pair of [bestWorstMonthly, bestWorstYearly]) {
+        expect(pair).toMatchObject({
+          best: { symbol: `HIGH-${trend}` },
+          worst: { symbol: `LOW-${trend}` },
+          reason: null,
+        });
+      }
+    },
+  );
+
   // #1670: the start close is split-adjusted at its own date. Here the split is dated after that
   // close and on or before the period boundary, so dating the close at the boundary would treat a
   // pre-split price as post-split and read a doubling as 0%.

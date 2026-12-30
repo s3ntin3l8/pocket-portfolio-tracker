@@ -10,6 +10,7 @@ import type {
   Instrument,
   InstrumentSearchResult,
   BondCouponRateSchedule,
+  TxSource,
 } from "@portfolio/api-client";
 import { apiErrorCode, apiErrorIssues } from "@portfolio/api-client";
 import { isTradeType, isShareReceiptType, isTransferType } from "@portfolio/core";
@@ -85,7 +86,7 @@ export interface AddTransactionInitial {
   sources?: import("@portfolio/api-client").SourceSummary[];
   hasFullTaxDetail?: boolean;
   kind?: string | null;
-  source?: string | null;
+  source?: TxSource | null;
   externalId?: string | null;
   /** The cicilan loan / schedule installment a `loan_repayment` is linked to. */
   loanId?: string | null;
@@ -744,8 +745,7 @@ export function useTransactionForm({
         tags: parsedTags.length > 0 ? parsedTags : null,
         currency,
         executedAt: new Date(date),
-        source: (isEdit ? (initial?.source ?? "manual") : "manual") as
-          "manual" | "screenshot" | "csv" | "pytr",
+        source: isEdit ? (initial?.source ?? "manual") : "manual",
         externalId: isEdit ? (initial?.externalId ?? undefined) : undefined,
         // Only a loan repayment carries a link (the API rejects one on any other type).
         ...(isLoanRepaymentType

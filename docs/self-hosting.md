@@ -77,6 +77,11 @@ output), then `chmod 600 .env.prod`. Notes:
 
 The default is an S3-compatible bucket (AWS S3, Cloudflare R2, Hetzner, a MinIO you run
 yourself, Supabase Storage). Create the bucket first: the API does not create it in production.
+
+`STORAGE_BUCKET` is required with S3, and has no default: without it the API refuses to start.
+If settings were saved in **Admin → Storage**, they override `.env.prod`; when they select S3
+and no bucket is set in either place, the API starts but refuses every storage operation until
+you enter one there.
 Your browser downloads documents from signed URLs on `STORAGE_ENDPOINT`, so that address must
 be reachable from the browser, not only from the server.
 

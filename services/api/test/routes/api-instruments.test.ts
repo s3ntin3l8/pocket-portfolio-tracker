@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
+import { instruments } from "@portfolio/db";
 import { app, token, adminToken, auth, setupApiApp, teardownApiApp } from "./api-fixture.js";
 
 describe("auth + portfolios + transactions", () => {
@@ -57,6 +58,40 @@ describe("auth + portfolios + transactions", () => {
     });
     expect(search.statusCode).toBe(200);
     expect(search.json().some((i: { id: string }) => i.id === tlkm.id)).toBe(true);
+  });
+
+  it("orders listings with the same symbol by market, including across pages", async () => {
+    const headers = auth(await token("user-a"));
+    const symbol = "000PICKERTIE";
+    await app.db.insert(instruments).values(
+      ["XETRA", "FRA"].map((market) => ({
+        symbol,
+        market,
+        assetClass: "equity" as const,
+        currency: "EUR",
+        name: "Picker test",
+      })),
+    );
+    const expected = [
+      { symbol, market: "FRA" },
+      { symbol, market: "XETRA" },
+    ];
+
+    const list = await app.inject({ method: "GET", url: `/instruments?q=${symbol}`, headers });
+    expect(list.statusCode).toBe(200);
+    expect(list.json()).toMatchObject(expected);
+
+    for (const filter of [`&q=${symbol}`, ""]) {
+      for (const [index, listing] of expected.entries()) {
+        const page = await app.inject({
+          method: "GET",
+          url: `/instruments?page=${index + 1}&pageSize=1${filter}`,
+          headers,
+        });
+        expect(page.statusCode).toBe(200);
+        expect(page.json().rows).toMatchObject([listing]);
+      }
+    }
   });
 
   it("lists the configured gold buyback sources", async () => {

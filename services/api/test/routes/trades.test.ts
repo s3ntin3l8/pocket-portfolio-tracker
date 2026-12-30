@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
 import { eq } from "drizzle-orm";
 import { instruments } from "@portfolio/db";
@@ -6,6 +6,8 @@ import { FixtureProvider, MarketDataService } from "@portfolio/market-data";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
 import { overrideMarketData, invalidateMarketData } from "../../src/services/market-data.js";
+import { loadLedger } from "../integrity/ledger.js";
+import { financedSaleLedger } from "../integrity/ledgers/financed-sale.js";
 
 const ISSUER = "https://auth.test/application/o/portfolio/";
 const AUDIENCE = "portfolio-tracker";
@@ -50,6 +52,10 @@ describe("trade log", () => {
   let pf: string;
   let tlkm: string;
   let bbca: string;
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   beforeAll(async () => {
     const kp = await generateKeyPair("ES256");
@@ -139,6 +145,21 @@ describe("trade log", () => {
     delete process.env.AUTHENTIK_ISSUER;
     delete process.env.AUTHENTIK_AUDIENCE;
     delete process.env.RATE_LIMIT_MAX;
+  });
+
+  it("reports realized gain net of financing and includes it in closed invested cost", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(financedSaleLedger.asOf) });
+    const { headers, portfolioIds } = await loadLedger(app, token, financedSaleLedger);
+    const res = await app.inject({
+      method: "GET",
+      url: `/portfolios/${portfolioIds.full}/trades?costBasis=total_paid`,
+      headers,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      totalRealized: "1500",
+      trades: [{ status: "closed", invested: "10500", realizedPnL: "1500", unrealizedPnL: "0" }],
+    });
   });
 
   it("returns one closed and one open trade with dividends folded in", async () => {

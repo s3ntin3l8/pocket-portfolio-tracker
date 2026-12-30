@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Picker } from "@/components/ui/picker";
 import { InfoTip } from "@/components/ui/tooltip";
 import { SEGMENTED, SEGMENT_ITEM } from "@/components/ui/toggle-group";
+import { useSlidingPill } from "@/components/ui/sliding-pill";
 import { cn } from "@/lib/utils";
 
 type TypeKey = "all" | "buy" | "sell" | "income";
@@ -62,6 +63,7 @@ export function FilterBar({
   const tb = useTranslations("Transactions.batch");
   const tBanner = useTranslations("Transactions.banners");
 
+  const typeSwitchRef = useSlidingPill<HTMLDivElement>();
   const [localQuery, setLocalQuery] = useState(searchQuery ?? "");
   const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
@@ -98,6 +100,7 @@ export function FilterBar({
     <div className="flex flex-col gap-2 @2xl:flex-row @2xl:flex-wrap @2xl:items-center">
       {/* Type: a segmented switch from 672px. */}
       <div
+        ref={typeSwitchRef}
         role="group"
         aria-label={t("filterType")}
         className={cn(SEGMENTED, "hidden @2xl:inline-flex")}

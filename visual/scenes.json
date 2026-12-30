@@ -952,6 +952,19 @@
       "tags": ["check", "audit"]
     },
     {
+      "name": "settings-delete-account",
+      "path": "/en/settings/maintenance",
+      "tags": ["check", "audit"],
+      "steps": [
+        {
+          "click": "role=button[name=\"Delete account…\"]"
+        },
+        {
+          "waitFor": "role=dialog"
+        }
+      ]
+    },
+    {
       "name": "settings-revoke-token",
       "path": "/en/settings/assistant",
       "tags": ["check", "audit"],
@@ -1045,6 +1058,21 @@
       "viewports": ["phone"]
     },
     {
+      "name": "admin-jobs-runs",
+      "path": "/en/admin/jobs",
+      "tags": ["check", "audit"],
+      "schemes": ["dark"],
+      "viewports": ["phone"],
+      "steps": [
+        {
+          "click": "role=button[name='Run history: Price refresh']"
+        },
+        {
+          "waitFor": "text=ETIMEDOUT"
+        }
+      ]
+    },
+    {
       "name": "admin-market",
       "path": "/en/admin/market",
       "tags": ["check", "audit"],
@@ -1084,6 +1112,12 @@
     {
       "name": "admin-users",
       "path": "/en/admin/users",
+      "tags": ["check", "audit"],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "admin-audit",
+      "path": "/en/admin/audit",
       "tags": ["check", "audit"],
       "viewports": ["phone"]
     },

@@ -2,7 +2,11 @@ import type { FastifyInstance } from "fastify";
 import { S3Provider } from "./s3-provider.js";
 import { FolderProvider } from "./folder-provider.js";
 import type { StorageProvider } from "./types.js";
-import { resolveStorageSettings } from "../services/storage-settings.js";
+import {
+  lacksS3Bucket,
+  MissingBucketError,
+  resolveStorageSettings,
+} from "../services/storage-settings.js";
 import { getDb, getEncryption } from "../db/client.js";
 
 export type { StorageProvider } from "./types.js";
@@ -20,6 +24,8 @@ let cachedProvider: StorageProvider | null = null;
  * Mirrors the `getMarketData()` lazy-singleton pattern in `services/market-data.ts`.
  * The Fastify app instance is required to read `app.config` for env defaults and
  * `app.db` / `app.encryption` for the DB-backed credential layer.
+ *
+ * Throws {@link MissingBucketError}, and caches nothing, when S3 is active without a bucket.
  */
 export async function getStorageProvider(app: FastifyInstance): Promise<StorageProvider> {
   if (cachedProvider) return cachedProvider;
@@ -27,6 +33,8 @@ export async function getStorageProvider(app: FastifyInstance): Promise<StorageP
   const db = getDb();
   const encryption = getEncryption();
   const settings = await resolveStorageSettings(db, app.config, encryption, app.log);
+
+  if (lacksS3Bucket(settings)) throw new MissingBucketError();
 
   let provider: StorageProvider;
   if (settings.activeProvider === "folder") {

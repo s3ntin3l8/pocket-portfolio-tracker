@@ -39,6 +39,10 @@ import type { Ledger } from "../ledger.js";
 //        2026-04-01, 90 days before asOf (far beyond the 10-day carry-forward window). A manual
 //        price is the user's statement of the current value, so it is dated asOf and never
 //        stale: (102 / 96 − 1) × 100 = 0.0625 × 100 = 6.25.
+//   par  a bond with no manual price, valued at face value 100. Both stored closes are
+//        synthetic par values of 100, so the move is unmeasured → null.
+//   nav  a mutual fund with the latest NAV of 125 repeated in both stored closes. The end
+//        uses the recent stored close, but there is no historical observation → null.
 //   dual merged row and depot rows disagree. Close 2025-12-30 @ 80, quote 100, EUR. Depot a
 //        bought it in EUR: priced, (100 / 80 − 1) × 100 = 25. Depot b bought it in CHF (no
 //        rate): its row is fxMissing → null. The merged row OR-merges fxMissing → null.
@@ -121,6 +125,21 @@ export const ytd: Ledger = {
       name: "Manual Price Bond",
       manualPrice: { price: "102", at: "2026-04-01T09:00:00.000Z" },
     },
+    par: {
+      symbol: "PAR",
+      market: "IDX",
+      assetClass: "bond",
+      currency: "EUR",
+      name: "Par Bond",
+      faceValue: "100",
+    },
+    nav: {
+      symbol: "NAV",
+      market: "IDX",
+      assetClass: "mutual_fund",
+      currency: "EUR",
+      name: "Flat NAV Fund",
+    },
     chf: {
       symbol: "CHF",
       market: "SIX",
@@ -147,6 +166,10 @@ export const ytd: Ledger = {
     { instrument: "unk", date: "2025-12-30", close: "100" },
     { instrument: "dual", date: "2025-12-30", close: "80" },
     { instrument: "bnd", date: "2025-12-30", close: "96" },
+    { instrument: "par", date: "2025-12-30", close: "100" },
+    { instrument: "par", date: "2026-06-29", close: "100" },
+    { instrument: "nav", date: "2025-12-30", close: "125" },
+    { instrument: "nav", date: "2026-06-29", close: "125" },
   ],
   corporateActions: [
     { instrument: "spl", type: "split", ratio: "4", exDate: "2026-03-02" },
@@ -262,6 +285,24 @@ export const ytd: Ledger = {
       currency: "EUR",
       at: "2025-12-05T10:00:00.000Z",
     },
+    {
+      portfolio: "b",
+      type: "buy",
+      instrument: "par",
+      quantity: "10",
+      price: "100",
+      currency: "EUR",
+      at: "2025-12-05T10:00:00.000Z",
+    },
+    {
+      portfolio: "b",
+      type: "buy",
+      instrument: "nav",
+      quantity: "10",
+      price: "125",
+      currency: "EUR",
+      at: "2025-12-05T10:00:00.000Z",
+    },
   ],
 };
 
@@ -280,10 +321,12 @@ export const ytdExpected: Record<string, string | null> = {
   big: null,
   chf: null,
   bnd: "6.25",
+  par: null,
+  nav: null,
 };
 
 /** Each depot's own rows (`byPortfolio[].holdings`), hand-derived above. */
 export const ytdExpectedByDepot: Record<"a" | "b", Record<string, string | null>> = {
   a: { aaa: "25", spl: "50", mar: null, big: null, sil: "-50", dual: "25" },
-  b: { spl: "50", noq: null, chf: null, unk: null, dual: null, bnd: "6.25" },
+  b: { spl: "50", noq: null, chf: null, unk: null, dual: null, bnd: "6.25", par: null, nav: null },
 };

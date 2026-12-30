@@ -39,6 +39,8 @@ export interface LedgerInstrument {
   price?: string;
   /** A bond's user-maintained manual price and when it was set (ISO timestamp). */
   manualPrice?: { price: string; at: string };
+  /** Bond face value used for par valuation. */
+  faceValue?: string;
   /** ISIN (global unique column: use a synthetic one no other ledger uses). */
   isin?: string;
 }
@@ -250,6 +252,7 @@ export async function loadLedger(
         assetClass: i.assetClass,
         currency: i.currency,
         name: i.name,
+        faceValue: i.faceValue,
         ...(i.isin ? { isin: i.isin } : {}),
         ...(i.manualPrice
           ? { manualPrice: i.manualPrice.price, manualPriceAt: new Date(i.manualPrice.at) }

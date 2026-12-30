@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
 import { eq } from "drizzle-orm";
-import { instruments, portfolios, trConnections } from "@portfolio/db";
+import { dismissedAnomalies, instruments, portfolios, trConnections } from "@portfolio/db";
 import { buildApp } from "../../src/app.js";
 import { getDb, closeDb } from "../../src/db/client.js";
 
@@ -276,5 +276,60 @@ describe("anomaly dismissal + negative-cash guard", () => {
       headers: auth(t),
     });
     expect(summary.json().cash.EUR).toBe("973.3");
+  });
+
+  it("moves a dismissal along when its transaction is reassigned", async () => {
+    const { t, portfolioId, buyId } = await setupWithNegativeCash("reassign-dismiss-user");
+    const target = await app.inject({
+      method: "POST",
+      url: "/portfolios",
+      headers: auth(t),
+      payload: { name: "Target", baseCurrency: "EUR", cashCounted: true },
+    });
+    const targetId = target.json().id as string;
+    await app.inject({
+      method: "POST",
+      url: `/portfolios/${portfolioId}/anomalies/dismiss`,
+      headers: auth(t),
+      payload: { transactionId: buyId, code: "negative_cash" },
+    });
+
+    const reassign = async (from: string, to: string) => {
+      const res = await app.inject({
+        method: "POST",
+        url: `/portfolios/${from}/transactions/reassign`,
+        headers: auth(t),
+        payload: { ids: [buyId], targetPortfolioId: to },
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().moved).toBe(1);
+    };
+    const dismissals = () =>
+      getDb().select().from(dismissedAnomalies).where(eq(dismissedAnomalies.transactionId, buyId));
+
+    await reassign(portfolioId, targetId);
+    const [moved] = await dismissals();
+    expect(moved.portfolioId).toBe(targetId);
+
+    // A leftover row in the target (from a move before dismissals followed) must not collide.
+    await getDb()
+      .insert(dismissedAnomalies)
+      .values({ userId: moved.userId, portfolioId, transactionId: buyId, code: "negative_cash" });
+    await reassign(targetId, portfolioId);
+    expect((await dismissals()).map((r) => r.portfolioId)).toEqual([portfolioId]);
+
+    // A dismissal stranded on a depot the row is not in (an older move left it there).
+    const third = await app.inject({
+      method: "POST",
+      url: "/portfolios",
+      headers: auth(t),
+      payload: { name: "Third", baseCurrency: "EUR", cashCounted: true },
+    });
+    await getDb()
+      .update(dismissedAnomalies)
+      .set({ portfolioId: third.json().id as string })
+      .where(eq(dismissedAnomalies.transactionId, buyId));
+    await reassign(portfolioId, targetId);
+    expect((await dismissals()).map((r) => r.portfolioId)).toEqual([targetId]);
   });
 });

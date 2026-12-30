@@ -685,7 +685,7 @@ export function TransactionsTable({
           closeDetail();
           setReassignRows([tx]);
         }}
-        onResolve={(tx, action) => onResolveOne(tx, action)}
+        onResolve={(tx, action) => onResolveOne(tx, action, closeDetail)}
         resolving={resolvingId === detailTx?.id}
       />
 

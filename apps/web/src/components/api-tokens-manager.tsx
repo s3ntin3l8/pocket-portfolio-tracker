@@ -1,6 +1,7 @@
 "use client";
 
 import { SEGMENTED, SEGMENT_ITEM } from "@/components/ui/toggle-group";
+import { useSlidingPill } from "@/components/ui/sliding-pill";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
@@ -56,6 +57,8 @@ export function ApiTokensManager({
   const t = useTranslations("Settings");
   const tp = useTranslations("SettingsPage");
   const toast = useSaveToast();
+  const scopeSwitchRef = useSlidingPill<HTMLDivElement>();
+  const expirySwitchRef = useSlidingPill<HTMLDivElement>();
   const [revoking, setRevoking] = useState<ApiToken | null>(null);
   const [revokeBusy, setRevokeBusy] = useState(false);
   const locale = useLocale();
@@ -264,6 +267,7 @@ export function ApiTokensManager({
                   <div className="space-y-1.5">
                     <Label id="token-scope-label">{t("tokensScope")}</Label>
                     <div
+                      ref={scopeSwitchRef}
                       role="radiogroup"
                       aria-labelledby="token-scope-label"
                       className={cn(SEGMENTED, "flex w-full")}
@@ -287,6 +291,7 @@ export function ApiTokensManager({
                   <div className="space-y-1.5">
                     <Label id="token-expiry-label">{t("tokensExpiry")}</Label>
                     <div
+                      ref={expirySwitchRef}
                       role="radiogroup"
                       aria-labelledby="token-expiry-label"
                       className="flex flex-wrap gap-2"

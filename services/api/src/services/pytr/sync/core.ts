@@ -311,7 +311,7 @@ export async function syncTrConnection(
   // 6. Maintain a single stable "anchor" import per connection: it owns the provenance/
   //    document linkage (transactions.importId) and holds the residual unmapped "attention"
   //    errors. Reuse the open pytr import if present; create one when there is anything to
-  //    anchor. It is never discarded once created, so transactions keep a valid importId FK.
+  //    anchor. A newly created anchor is removed if it has no rows, enrichments or errors.
   //    Status reflects pending work: `draft` while attention errors remain (the existing
   //    mapping UI can still resolve them), else `confirmed`.
   let importId: string | undefined = collector?.id;
@@ -334,6 +334,7 @@ export async function syncTrConnection(
   // Materialize the drafts as status='draft' transactions (idempotent via the externalId
   // unique index). Same-source dups are absorbed; cross-source matches enrich the existing row.
   let materializedDrafts = 0;
+  let heldBack = 0;
   let materializedWritten: { id: string; externalId: string | null }[] = [];
   if (importId && draftsToMaterialize.length > 0) {
     const res = await materializeDrafts(
@@ -346,49 +347,43 @@ export async function syncTrConnection(
         status: "draft",
         isEu: true,
         mode: "sync",
+        discardImportIfUnused: !collector && mergedErrors.length === 0,
       },
     );
-    if (res.kind === "duplicate") {
-      // A broker event that duplicates an existing trade needs a decision. The sync
-      // cannot ask the user, so the events stay unresolved and re-stage on the next
-      // sync rather than being dropped or written twice.
+    importId = res.importId;
+    heldBack = res.heldBack;
+    if (heldBack > 0) {
       log?.warn(
-        {
-          connectionId,
-          importId,
-          duplicates: res.plainDuplicates.length,
-          pending: res.pendingDuplicates.length,
-        },
-        "tr sync: cross-source duplicates need a decision — events stay unresolved",
+        { connectionId, heldBack },
+        "tr sync: events match unconfirmed transactions and will be retried",
       );
-    } else {
-      materializedDrafts = res.written.length;
-      materializedWritten = res.written.map((r) => ({ id: r.id, externalId: r.externalId }));
-      if (connection.autoBookSynced) {
-        await autoBookSyncedRows(db, {
-          portfolioId,
-          drafts: draftsToMaterialize,
-          written: materializedWritten,
-          log,
-        });
-      }
-      // Events that collapsed into an existing (cross-source) row are represented
-      // already — record them resolved so the next sync doesn't re-process them. Only a
-      // *successful* enrichment collapses an event: a failed one stays unresolved and
-      // re-stages, so the broker's values are never silently lost.
-      if (res.collapsed.length > 0) {
-        await db
-          .insert(trResolvedEvents)
-          .values(
-            res.collapsed.map((eventId) => ({
-              portfolioId,
-              source: "pytr",
-              eventId,
-              resolution: "confirmed",
-            })),
-          )
-          .onConflictDoNothing();
-      }
+    }
+    materializedDrafts = res.written.length;
+    materializedWritten = res.written.map((r) => ({ id: r.id, externalId: r.externalId }));
+    if (connection.autoBookSynced) {
+      await autoBookSyncedRows(db, {
+        portfolioId,
+        drafts: draftsToMaterialize,
+        written: materializedWritten,
+        log,
+      });
+    }
+    // Events that collapsed into an existing (cross-source) row are represented
+    // already — record them resolved so the next sync doesn't re-process them. Only a
+    // *successful* enrichment collapses an event: a failed one stays unresolved and
+    // re-stages, so the broker's values are never silently lost.
+    if (res.collapsed.length > 0) {
+      await db
+        .insert(trResolvedEvents)
+        .values(
+          res.collapsed.map((eventId) => ({
+            portfolioId,
+            source: "pytr",
+            eventId,
+            resolution: "confirmed",
+          })),
+        )
+        .onConflictDoNothing();
     }
   }
 
@@ -510,6 +505,7 @@ export async function syncTrConnection(
     status: "connected",
     importId,
     drafts: materializedDrafts,
+    heldBack,
     errors: newErrors.length,
     cancelled,
     reconciliation,

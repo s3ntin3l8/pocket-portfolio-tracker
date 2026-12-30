@@ -24,6 +24,7 @@ import {
   type JobsSummary,
 } from "@/lib/admin-jobs-health";
 import type { AdminFormat } from "./format";
+import { JobHistoryPanel } from "./job-history";
 import type { JobRuns } from "./use-job-runs";
 import { StatusChip } from "./bits";
 
@@ -202,14 +203,20 @@ function JobRow({
   fmt,
   schedulerAvailable,
   className,
+  open,
+  onToggle,
 }: {
   health: JobHealth;
   runs: JobRuns;
   fmt: AdminFormat;
   schedulerAvailable: boolean;
   className?: string;
+  /** Whether the run history is shown. */
+  open: boolean;
+  onToggle: () => void;
 }) {
   const t = useTranslations("AdminView");
+  const historyId = React.useId();
   const { job } = health;
   const words = fmt.schedule(job.cron);
   const schedule = words && !schedulerAvailable ? t("jobNotRunning", { schedule: words }) : words;
@@ -234,6 +241,19 @@ function JobRow({
         <p className="mt-0.5 hidden text-body-sm text-muted-foreground tab:block">
           {fmt.jobDescription(job)}
         </p>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="-ml-3"
+          aria-expanded={open}
+          aria-controls={open ? historyId : undefined}
+          aria-label={t("jobHistoryFor", { job: fmt.jobLabel(job) })}
+          onClick={onToggle}
+        >
+          {open ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
+          {t("jobHistory")}
+        </Button>
       </div>
       <div className="col-start-2 row-span-2 row-start-1 tab:col-start-5 tab:row-span-1">
         <JobRunButtons
@@ -263,6 +283,11 @@ function JobRow({
       <div className="hidden text-body-sm text-muted-foreground tab:block">
         {health.next ? t("jobNext", { time: fmt.when(health.next) }) : "—"}
       </div>
+      {open && (
+        <div id={historyId} className="col-span-full min-w-0 border-t border-line pt-3">
+          <JobHistoryPanel name={job.name} history={runs.history} fmt={fmt} />
+        </div>
+      )}
     </li>
   );
 }
@@ -310,6 +335,16 @@ export function JobsTable({
   const t = useTranslations("AdminView");
   const [expanded, setExpanded] = React.useState(initiallyExpanded);
   const listId = React.useId();
+  // Held here, not in the row: a row moves between groups when its job starts or finishes.
+  const [openJobs, setOpenJobs] = React.useState<ReadonlySet<string>>(new Set());
+  const toggle = (name: string) => {
+    const next = new Set(openJobs);
+    if (!next.delete(name)) {
+      next.add(name);
+      runs.history.open(name);
+    }
+    setOpenJobs(next);
+  };
   const sorted = sortJobs(health);
   const attention = sorted.filter((h) => h.state === "failed" || h.state === "late");
   const running = sorted.filter((h) => h.state === "running");
@@ -323,9 +358,13 @@ export function JobsTable({
       fmt={fmt}
       schedulerAvailable={schedulerAvailable}
       className={className}
+      open={openJobs.has(h.job.name)}
+      onToggle={() => toggle(h.job.name)}
     />
   );
-  const collapsed = !expanded && "tab:hidden";
+  // An open history is never hidden: a job that finishes moves to Scheduled, which opens with it.
+  const showAll = expanded || scheduled.some((h) => openJobs.has(h.job.name));
+  const collapsed = !showAll && "tab:hidden";
 
   return (
     <div className="grid gap-2">
@@ -364,7 +403,7 @@ export function JobsTable({
             <li
               className={cn(
                 "hidden min-h-11 items-center gap-2 rounded-tile bg-muted pl-3 text-body",
-                !expanded && "tab:flex",
+                !showAll && "tab:flex",
               )}
             >
               <span className="min-w-0 flex-1 truncate">
@@ -395,7 +434,7 @@ export function JobsTable({
                 {t("jobsShowAll")}
               </Button>
             </li>
-            {expanded && (
+            {showAll && (
               <li className="hidden justify-end tab:flex">
                 <Button
                   type="button"
@@ -403,7 +442,11 @@ export function JobsTable({
                   size="sm"
                   aria-expanded
                   aria-controls={listId}
-                  onClick={() => setExpanded(false)}
+                  onClick={() => {
+                    setExpanded(false);
+                    const hidden = new Set(scheduled.map((h) => h.job.name));
+                    setOpenJobs(new Set([...openJobs].filter((n) => !hidden.has(n))));
+                  }}
                 >
                   <ChevronUp aria-hidden />
                   {t("jobsShowFewer")}
@@ -424,8 +467,8 @@ export function JobsTable({
 /**
  * The page lead from 760px: one lane per job across a day back and half a day ahead (UTC),
  * showing its scheduled times, last run, next run, missed runs, a failure and a running job.
- * Built only from what the API returns today (cron, last run, in-flight counts): there is no run
- * history, so a lane never shows a past run other than the last one.
+ * Built only from `GET /admin/jobs` (cron, last run, in-flight counts), not the run history, so a
+ * lane never shows a past run other than the last one.
  */
 export function JobsTimeline({
   health,

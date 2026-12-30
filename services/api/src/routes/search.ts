@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { and, asc, desc, eq, ilike, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, ilike, inArray, or, sql } from "drizzle-orm";
 import { accountHolders, instruments, portfolios, transactions } from "@portfolio/db";
 import { searchQuerySchema } from "@portfolio/schema";
 
@@ -43,12 +43,22 @@ export async function searchRoute(app: FastifyInstance) {
     const pfIds = pfs.map((p) => p.id);
 
     // ── Instruments query ────────────────────────────────────────────────────
-    // Search the global catalog by symbol / name / ISIN / WKN.  Separately
-    // compute the set of instruments the user actually holds/transacted to tag
-    // each result as owned or catalog-only.  Owned results sort first.
+    // Rank matching catalog entries by ownership before applying the limit.
     const pattern = `%${q}%`;
-    const matchedInstruments = await app.db
-      .select()
+    const owned =
+      pfIds.length > 0
+        ? sql<boolean>`exists ${app.db
+            .select({ one: sql`1` })
+            .from(transactions)
+            .where(
+              and(
+                eq(transactions.instrumentId, instruments.id),
+                inArray(transactions.portfolioId, pfIds),
+              ),
+            )}`
+        : sql<boolean>`false`;
+    const instrumentResults = await app.db
+      .select({ ...getTableColumns(instruments), owned: owned.as("owned") })
       .from(instruments)
       .where(
         or(
@@ -58,26 +68,8 @@ export async function searchRoute(app: FastifyInstance) {
           ilike(instruments.wkn, pattern),
         ),
       )
-      .orderBy(asc(instruments.symbol))
+      .orderBy(({ owned }) => [desc(owned), asc(instruments.symbol), asc(instruments.market)])
       .limit(limit);
-
-    // Compute the owned-instrument set only when the user has portfolios.
-    const ownedIds = new Set<string>();
-    if (pfIds.length > 0) {
-      const ownedRows = await app.db
-        .selectDistinct({ instrumentId: transactions.instrumentId })
-        .from(transactions)
-        .where(and(inArray(transactions.portfolioId, pfIds), isNotNull(transactions.instrumentId)));
-      for (const r of ownedRows) {
-        if (r.instrumentId) ownedIds.add(r.instrumentId);
-      }
-    }
-
-    // Sort owned instruments first, then catalog-only hits.
-    const instrumentResults = [
-      ...matchedInstruments.filter((i) => ownedIds.has(i.id)).map((i) => ({ ...i, owned: true })),
-      ...matchedInstruments.filter((i) => !ownedIds.has(i.id)).map((i) => ({ ...i, owned: false })),
-    ];
 
     // ── Transactions query ───────────────────────────────────────────────────
     // Match description (free-text memo) and tags (array → flattened string).

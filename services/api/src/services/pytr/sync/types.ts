@@ -8,6 +8,7 @@ export interface SyncResult {
   status: "connected" | "expired" | "error";
   importId?: string;
   drafts?: number;
+  heldBack?: number;
   errors?: number;
   /** Confirmed transactions removed because their source event was cancelled. */
   cancelled?: number;

@@ -133,6 +133,52 @@ const LOOKUP_STUBS = {
   "add-event-search": VWCE_LISTINGS,
 };
 
+// The demo runs no scheduler (PGlite), so its jobs have no runs: the run-history scene answers
+// `GET /admin/jobs/runs` with a fixed window around DEMO_NOW (2026-10-15T10:00Z).
+const RUNS_SCENES = new Set(["admin-jobs-runs"]);
+const run = (id, createdAt, status, trigger = "scheduled", error = null) => ({
+  id,
+  createdAt,
+  startedAt: createdAt,
+  finishedAt: createdAt,
+  status,
+  trigger,
+  error,
+});
+const JOB_RUNS = {
+  schedulerAvailable: true,
+  window: { from: "2026-10-13T10:00:00.000Z", to: "2026-10-16T10:00:00.000Z" },
+  now: "2026-10-15T10:00:00.000Z",
+  jobs: [
+    {
+      name: "refresh-prices",
+      label: "Price refresh",
+      cron: "*/5 * * * *",
+      timezone: "UTC",
+      nextRunAt: "2026-10-15T10:05:00.000Z",
+      missedJudgedFrom: "2026-10-13T10:00:00.000Z",
+      runs: [
+        run("4", "2026-10-15T09:55:00.000Z", "completed"),
+        run(
+          "3",
+          "2026-10-15T09:42:00.000Z",
+          "failed",
+          "manual",
+          "request to https://query.example.com/v8/quote failed: connect ETIMEDOUT",
+        ),
+        run("2", "2026-10-15T09:25:00.000Z", "completed"),
+        run("1", "2026-10-14T16:00:00.000Z", "cancelled", "other"),
+      ],
+      runsTruncated: true,
+      hourly: [{ hour: "2026-10-14T15:00:00.000Z", count: 12, failed: 1 }],
+      missed: [{ from: "2026-10-15T09:30:00.000Z", to: "2026-10-15T09:40:00.000Z", count: 3 }],
+      late: false,
+      lateSince: null,
+      upcoming: ["2026-10-15T10:05:00.000Z", "2026-10-15T10:10:00.000Z"],
+    },
+  ],
+};
+
 // The import queue scenes hand "Choose files" two CSVs: one the generic parser reads into two drafts,
 // one it reads nothing from. Parsing them writes draft imports, which every scene discards again
 // before it renders (once per demo, as with the empty depot), so "Waiting for review" never shows them
@@ -167,6 +213,10 @@ const AI_IMPORT_SCENES = new Set([
 // They settle with its scroll containers back at the top. So does the open search list: filling the
 // field scrolls it into view while the results are still arriving.
 const SCROLL_TOP_SCENES = new Set(["add-event-search", "add-manual-filled", "add-manual-search"]);
+// Scenes that open a dialog from a button at the foot of a long page: the click scrolls the button into
+// view first, so what shows behind the dialog is wherever that left the page. They settle at the page's
+// end, before the click (it then has nothing to scroll) and after it (#1457).
+const SCROLL_END_SCENES = new Set(["admin-add-user"]);
 const queueDraftsRemoved = new Map();
 const aiImportsRemoved = new Map();
 // Scenes shot signed out: the landing / sign-in page (`/en`) sends a signed-in visitor on to
@@ -363,6 +413,12 @@ export async function beforeScene({ context, page, scene, cfg, host }) {
   if (LOOKUP_STUBS[scene.name]) {
     const json = LOOKUP_STUBS[scene.name];
     await page.route("**/api/backend/instruments/lookup?**", (route) => route.fulfill({ json }));
+  }
+
+  if (RUNS_SCENES.has(scene.name)) {
+    await page.route("**/api/backend/admin/jobs/runs", (route) =>
+      route.fulfill({ json: JOB_RUNS }),
+    );
   }
 
   if (FILE_CHOOSER_SCENES.has(scene.name)) {
@@ -573,6 +629,27 @@ export async function resetDialogScroll() {
   for (const el of all()) if (el.scrollTop > 0) el.scrollTop = 0;
 }
 
+// Puts the app's scroll container at its end, once its offset and height have held for 1.5 s. The window
+// never scrolls (`AppShell` scrolls `[data-shell="scroll"]`), so a missing container fails the scene.
+// Works behind an open dialog too: the scroll lock stops wheel and touch, not a `scrollTop` write.
+// Runs in the page (self-contained).
+export async function scrollPageToEnd() {
+  const scroller = () => document.querySelector('[data-shell="scroll"]');
+  if (!scroller()) throw new Error("no scroll container to put at its end");
+  const read = () => `${scroller()?.scrollTop},${scroller()?.scrollHeight}`;
+  let last = read();
+  let steady = 0;
+  for (let i = 0; steady < 6; i++) {
+    if (i >= 80) throw new Error("the page keeps scrolling");
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const now = read();
+    steady = now === last ? steady + 1 : 0;
+    last = now;
+  }
+  const end = scroller();
+  end.scrollTop = end.scrollHeight;
+}
+
 export async function settle({ page, scene }) {
   const min = MIN_CHARTS[scene.name] ?? 0;
   const args = [min, scene.path, END_PREFIX[scene.name] ?? null].map((a) => JSON.stringify(a));
@@ -593,6 +670,10 @@ export async function settle({ page, scene }) {
     });
   if (SCROLL_TOP_SCENES.has(scene.name))
     await page.evaluate(resetDialogScroll).catch((err) => {
+      throw new Error(`${scene.name}: ${err.message.split("\n")[0]}`);
+    });
+  if (SCROLL_END_SCENES.has(scene.name))
+    await page.evaluate(scrollPageToEnd).catch((err) => {
       throw new Error(`${scene.name}: ${err.message.split("\n")[0]}`);
     });
   await page.evaluate(maskDemoValues).catch((err) => {

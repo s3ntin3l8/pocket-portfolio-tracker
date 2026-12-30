@@ -130,50 +130,65 @@ export function mapFlexToDrafts(
 
   // ── 2. Cash transactions ─────────────────────────────────────────────────
   //
-  // Withholding-tax rows need to be merged into the matching dividend's `tax`
-  // field rather than emitted as separate transactions.  Build an index of
-  // dividend rows first (by symbol + date), then fold in the withholding taxes.
+  // Withholding-tax rows are merged into the matching dividend's `tax` field.
+  // All dividend rows are indexed first, so row order doesn't matter. A
+  // withholding row with no dividend of its symbol, date and currency is staged
+  // below as its own draft (net per group), never dropped.
 
-  // Index: symbol|date → index in dividendRows
+  type CashRow = (typeof statement.cashTransactions)[number];
   const dividendRows: {
-    tx: (typeof statement.cashTransactions)[number];
-    taxAmt: Decimal; // accumulated withholding tax (positive = cost to holder)
-    idx: number; // index in the output drafts array (filled after push)
+    tx: CashRow;
+    taxAmt: Decimal; // net withholding (positive = cost to holder, negative = net refund)
   }[] = [];
-  const dividendIndex = new Map<string, number>(); // symbol|date → dividendRows index
+  const dividendIndex = new Map<string, number[]>(); // pairKey → dividendRows indexes
+  const unmatchedTax = new Map<string, CashRow[]>(); // pairKey → withholding rows
+  const pairKey = (tx: CashRow, date: string) => `${tx.symbol ?? ""}|${date}|${tx.currency ?? ""}`;
 
-  // First pass: separate dividends/withholding-tax from other cash transactions.
-  const otherCash: (typeof statement.cashTransactions)[number][] = [];
+  // First pass: separate dividends and withholding tax from other cash transactions.
+  const withholding: { tx: CashRow; date: string }[] = [];
+  const otherCash: CashRow[] = [];
   for (const tx of statement.cashTransactions) {
     if (tx.levelOfDetail && tx.levelOfDetail.toUpperCase() !== "DETAIL") {
       // Skip SUMMARY-level cash rows (they are totals, not individual events).
       continue;
     }
     const type = tx.type ?? "";
-    if (type === CASH_TX_TYPES.DIVIDENDS || type === CASH_TX_TYPES.PAYMENT_IN_LIEU) {
-      const date = parseIbkrDate(tx.dateTime);
-      if (date) {
-        const key = `${tx.symbol ?? ""}|${date}`;
-        dividendIndex.set(key, dividendRows.length);
-        dividendRows.push({ tx, taxAmt: new Decimal(0), idx: -1 });
-      } else {
-        otherCash.push(tx);
-      }
-    } else if (type === CASH_TX_TYPES.WITHHOLDING_TAX) {
-      const date = parseIbkrDate(tx.dateTime);
-      const key = `${tx.symbol ?? ""}|${date ?? ""}`;
-      const dividendIdx = dividendIndex.get(key);
-      if (dividendIdx !== undefined) {
-        // Accumulate the absolute withholding tax amount for this dividend.
-        const row = dividendRows[dividendIdx]!;
-        row.taxAmt = row.taxAmt.add(toDecimalSafe(strNum(tx.amount)).abs());
-      } else {
-        // No matching dividend found — emit as a standalone fee.
-        otherCash.push(tx);
-      }
+    const date = parseIbkrDate(tx.dateTime);
+    if (date && (type === CASH_TX_TYPES.DIVIDENDS || type === CASH_TX_TYPES.PAYMENT_IN_LIEU)) {
+      const key = pairKey(tx, date);
+      dividendIndex.set(key, [...(dividendIndex.get(key) ?? []), dividendRows.length]);
+      dividendRows.push({ tx, taxAmt: new Decimal(0) });
+    } else if (date && type === CASH_TX_TYPES.WITHHOLDING_TAX) {
+      withholding.push({ tx, date });
     } else {
+      // Includes rows with an unparseable date, which are reported below.
       otherCash.push(tx);
     }
+  }
+
+  // Second pass: fold each withholding row, with its sign, into its dividend.
+  for (const { tx, date } of withholding) {
+    const key = pairKey(tx, date);
+    const candidates = dividendIndex.get(key);
+    if (!candidates) {
+      unmatchedTax.set(key, [...(unmatchedTax.get(key) ?? []), tx]);
+      continue;
+    }
+    // Among same-day dividends take the one whose description prefixes the tax
+    // row's (the longest such), else the first.
+    const description = tx.description ?? "";
+    let match = candidates[0]!;
+    let matchLength = 0;
+    for (const i of candidates) {
+      const own = dividendRows[i]!.tx.description ?? "";
+      if (own.length > matchLength && description.startsWith(own)) {
+        match = i;
+        matchLength = own.length;
+      }
+    }
+    const row = dividendRows[match]!;
+    // Flex books withholding as negative and a refund as positive.
+    row.taxAmt = row.taxAmt.sub(toDecimalSafe(strNum(tx.amount)));
   }
 
   // Emit dividends with their merged withholding tax.
@@ -210,6 +225,41 @@ export function mapFlexToDrafts(
         price: netPrice,
         fees: "0",
         tax: taxAmt.gt(0) ? taxAmt.toFixed() : undefined,
+        currency: tx.currency ?? "USD",
+        executedAt: date,
+        externalId,
+        confidence: 1,
+      },
+      tx,
+    );
+  }
+
+  // Emit withholding rows without a dividend: one draft per group for its net amount.
+  for (const rows of unmatchedTax.values()) {
+    const tx = rows[0]!;
+    const date = parseIbkrDate(tx.dateTime)!;
+    const net = rows.reduce((sum, r) => sum.add(toDecimalSafe(strNum(r.amount))), new Decimal(0));
+    if (net.isZero()) continue;
+    // Net outflow is a tax; a net refund is mapped like a positive "Tax Reversal".
+    const isTax = net.isNegative();
+
+    const externalId = tx.transactionID
+      ? `ibkr:cash:${tx.transactionID}`
+      : `ibkr:cash:${shortHash([tx.type, tx.symbol ?? "", date, net.toFixed(), tx.currency ?? ""].join("|"))}`;
+
+    push(
+      {
+        // A tax row without an instrument (e.g. tax on interest) is a pure cash movement.
+        assetClass:
+          isTax && (tx.symbol || tx.isin) ? (assetClass(tx.assetCategory) ?? "equity") : null,
+        action: (isTax ? "tax" : "interest") as ParsedAction,
+        ticker: tx.symbol || undefined,
+        isin: tx.isin || undefined,
+        name: tx.description || tx.type,
+        quantity: "0",
+        unit: "shares",
+        price: net.abs().toFixed(),
+        fees: "0",
         currency: tx.currency ?? "USD",
         executedAt: date,
         externalId,

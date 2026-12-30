@@ -2,6 +2,8 @@ import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest
 import { eq } from "drizzle-orm";
 import { instruments, prices } from "@portfolio/db";
 import { toDateKey } from "@portfolio/core";
+import { loadLedger } from "../integrity/ledger.js";
+import { financedSaleLedger } from "../integrity/ledgers/financed-sale.js";
 import {
   app,
   token,
@@ -25,6 +27,23 @@ describe("auth + portfolios + transactions", () => {
 
   afterAll(async () => {
     await teardownApiApp();
+  });
+
+  it("reports realized gain net of financing after a full sale in total-paid mode", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(financedSaleLedger.asOf) });
+    const { headers, portfolioIds } = await loadLedger(app, token, financedSaleLedger);
+    const res = await app.inject({
+      method: "GET",
+      url: `/portfolios/${portfolioIds.full}/summary?costBasis=total_paid`,
+      headers,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({
+      totalCost: "0",
+      totalUnrealizedPnL: "0",
+      totalRealizedPnL: "1500",
+      gain: { costOfOpen: "0", unrealized: "0", realized: "1500" },
+    });
   });
 
   it("values the portfolio via /summary (priced by market data)", async () => {
@@ -367,5 +386,42 @@ describe("auth + portfolios + transactions", () => {
     // Per-holding market value stays in USD; the total is converted to IDR.
     expect(summary.holdings[0].marketValue).toBe("95000"); // 10 × 9500 USD
     expect(summary.totalMarketValue).toBe("1520000000"); // × 16000 IDR/USD
+  });
+
+  it("keeps allocation shares at 100% when a cash-inside portfolio has negative cash", async () => {
+    const t = await token("overdraft-user");
+    const portfolioId = (
+      await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers: auth(t),
+        payload: { name: "Margin book", baseCurrency: "IDR", cashCounted: true },
+      })
+    ).json().id;
+    const [bbca] = await app.db.select().from(instruments).where(eq(instruments.market, "IDX"));
+
+    for (const payload of [
+      { type: "deposit", quantity: "1", price: "760000" },
+      { type: "buy", instrumentId: bbca!.id, quantity: "100", price: "9500" },
+    ]) {
+      const created = await app.inject({
+        method: "POST",
+        url: `/portfolios/${portfolioId}/transactions`,
+        headers: auth(t),
+        payload: { ...payload, currency: "IDR", executedAt: "2026-01-10T00:00:00.000Z" },
+      });
+      expect(created.statusCode).toBe(201);
+    }
+
+    const res = await app.inject({ method: "GET", url: "/networth", headers: auth(t) });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.cash.IDR).toBe("-190000");
+    expect(body.netWorth).toBe("760000");
+    const total = body.allocation.byAssetClass.reduce(
+      (acc: number, x: { pct: number }) => acc + x.pct,
+      0,
+    );
+    expect(total).toBeCloseTo(100, 2);
   });
 });

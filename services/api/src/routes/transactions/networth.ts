@@ -112,7 +112,13 @@ export function registerNetworthRoutes(app: FastifyInstance) {
           p.cashCounted ? "inside" : "outside",
           corporateActions,
         );
-        return { summary, flows, contribution, priceDates };
+        return {
+          summary,
+          flows,
+          contribution,
+          priceDates,
+          hasConfirmedTransactions: coreTxns.length > 0,
+        };
       });
       const summaries = perPortfolio.map((r) => r.summary);
       const instrumentIds = new Set<string>();
@@ -197,8 +203,8 @@ export function registerNetworthRoutes(app: FastifyInstance) {
       const allocation = allocationBreakdown(aggregated, meta);
       const drift = await loadDrift(app, id, null, allocation);
 
-      // Period-scoped XIRR and P&L (audit B10): each portfolio is anchored at its OWN
-      // earliest snapshot at or after periodStart (FX-converted on that snapshot's date),
+      // Period-scoped XIRR and P&L (audit B10): each portfolio with confirmed transactions
+      // is anchored at its OWN earliest snapshot at or after periodStart (FX-converted on that date),
       // and only its own boundary flows after that snapshot are netted out — so a deposit
       // inside the period is not reported as profit, and no portfolio's flows are dropped
       // or double-counted by a shared cross-portfolio anchor date.
@@ -206,21 +212,24 @@ export function registerNetworthRoutes(app: FastifyInstance) {
       if (periodStart !== null && pfs.length > 0) {
         const periodStartStr = toDateKey(periodStart);
         const anchors = await mapPool(
-          pfs.map((pf, i) => ({ pf, flows: perPortfolio[i]!.flows })),
+          pfs.map((pf, i) => ({ portfolioId: pf.id, valuation: perPortfolio[i]! })),
           PORTFOLIO_VALUATION_CONCURRENCY,
-          async ({ pf, flows: pfFlows }): Promise<PeriodAnchor | null> => {
+          async ({ portfolioId, valuation }): Promise<PeriodAnchor | null> => {
+            if (!valuation.hasConfirmedTransactions) {
+              return { startNav: "0", snapshotDate: periodStartStr, flows: [] };
+            }
             const [snap] = await app.db
               .select()
               .from(portfolioSnapshots)
               .where(
                 and(
-                  eq(portfolioSnapshots.portfolioId, pf.id),
+                  eq(portfolioSnapshots.portfolioId, portfolioId),
                   gte(portfolioSnapshots.date, periodStartStr),
                 ),
               )
               .orderBy(asc(portfolioSnapshots.date))
               .limit(1);
-            // No snapshot at or after periodStart (brand-new or no history).
+            // A portfolio with confirmed transactions needs a snapshot in the period.
             if (!snap) return null;
             const ratesByDate = await getFxRatesForDates(app.db, [snap.currency], display, [
               snap.date,
@@ -232,12 +241,12 @@ export function registerNetworthRoutes(app: FastifyInstance) {
             return {
               startNav: convert(snap.netWorth, snap.currency, display, fx),
               snapshotDate: snap.date,
-              flows: pfFlows,
+              flows: valuation.flows,
             };
           },
         );
-        // Only produce period figures when every portfolio has an anchor — a partial sum
-        // would under-count the denominator and manufacture phantom period gains.
+        // Empty portfolios contribute a zero anchor. Withhold period figures if any portfolio
+        // with confirmed transactions lacks an FX-convertible anchor to avoid phantom gains.
         if (anchors.every((a) => a !== null)) {
           periodResult = periodReturn(anchors as PeriodAnchor[], aggregated.netWorth, asOf);
         }

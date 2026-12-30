@@ -6,6 +6,7 @@ import {
   updateStorageSettings,
   setStorageSecret,
   clearStorageSecret,
+  envProvider,
 } from "../../services/storage-settings.js";
 import { invalidateStorage } from "../../storage/index.js";
 
@@ -35,7 +36,7 @@ export function registerStorageRoutes(app: FastifyInstance) {
         return reply.code(503).send({ error: "encryption_required" });
       }
       const { apiKey } = storageSecretSchema.parse(request.body);
-      await setStorageSecret(app.db, app.encryption, apiKey);
+      await setStorageSecret(app.db, app.encryption, apiKey, envProvider(app.config));
       const keyHint = apiKey.length >= 4 ? `••••${apiKey.slice(-4)}` : "••••";
       await app.db.insert(adminAuditLog).values({
         actorSub: request.user!.authSub,
@@ -52,7 +53,7 @@ export function registerStorageRoutes(app: FastifyInstance) {
     "/admin/storage-providers/s3/secret",
     { preHandler: app.requireAdmin },
     async (request) => {
-      await clearStorageSecret(app.db);
+      await clearStorageSecret(app.db, envProvider(app.config));
       await app.db.insert(adminAuditLog).values({
         actorSub: request.user!.authSub,
         action: "clear_storage_secret",

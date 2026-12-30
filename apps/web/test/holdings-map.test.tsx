@@ -336,4 +336,17 @@ describe("HoldingsMap", () => {
     const { container } = renderMap({ ...DATA, positions: [], omitted: 0 });
     expect(container).toBeEmptyDOMElement();
   });
+
+  it.each([
+    ["scope=h%3AX", "/instruments/aaa?scope=h%3AX"],
+    ["", "/instruments/aaa"],
+  ])("keeps the URL scope on the Open link (query '%s')", (query, href) => {
+    search.params = new URLSearchParams(query);
+    renderMap();
+    act(() => cell("p1:aaa").focus());
+    expect(
+      within(screen.getByTestId("map-strip")).getByRole("link", { name: "Open position" }),
+    ).toHaveAttribute("href", href);
+    search.params = new URLSearchParams();
+  });
 });

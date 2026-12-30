@@ -188,7 +188,8 @@ export function registerCrudRoutes(app: FastifyInstance) {
       }
       // A merger leg is tied to its corporate-action row by day, instrument, type, kind and
       // externalId; moving any of them would make derivations book the merger twice. Decided
-      // on the stored row; an omitted kind/externalId keeps the stored one.
+      // on the stored row; an omitted kind/externalId keeps the stored one. A different
+      // externalId is refused here rather than ignored, so the client learns the leg is locked.
       const mergerLeg = isMergerLeg(previous);
       if (
         mergerLeg &&
@@ -250,8 +251,8 @@ export function registerCrudRoutes(app: FastifyInstance) {
               tags: input.tags ?? null,
               currency: input.currency,
               executedAt: input.executedAt,
-              source: input.source,
-              externalId: input.externalId,
+              // `source` / `externalId` are provenance and the dedup key: an edit never
+              // rewrites them, whatever the body carries.
               kind: mergerLeg ? previous.kind : (input.kind ?? null),
               loanId,
               installmentN,

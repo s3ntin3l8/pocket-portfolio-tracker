@@ -46,6 +46,7 @@ import { getChatProvider, resolveScreenshotParser } from "./services/ai/resolve.
 import { seedAiTaskSettings } from "./services/ai/seed.js";
 import type { ChatProvider } from "./services/chat/types.js";
 import { storageRoute } from "./routes/storage.js";
+import { MissingBucketError } from "./services/storage-settings.js";
 import { targetsRoute } from "./routes/targets.js";
 import { preferencesRoute } from "./routes/preferences.js";
 import { authRoute } from "./routes/auth.js";
@@ -239,6 +240,11 @@ export async function buildApp(opts: BuildAppOptions = {}) {
       app.log.error({ err: error }, "invalid text representation (22P02), answered 400");
       return reply.code(400).send({ error: "invalid_input" });
     }
+    // A configuration fault the operator can fix: say how. The message holds no stored value.
+    if (error instanceof MissingBucketError) {
+      app.log.error({ err: error }, "storage operation refused");
+      return reply.code(503).send({ error: error.message });
+    }
     // Routes exclude what they can't convert and report `fxMissingCurrencies` (audit B2);
     // reaching here means a conversion path forgot to — a bug, logged distinctly.
     if (error instanceof FxRateMissingError) {
@@ -319,7 +325,10 @@ export async function buildApp(opts: BuildAppOptions = {}) {
   // so a global "any write clears everything" hook is the only invalidation that's
   // reliably correct rather than correct-until-someone-adds-a-route-that-forgets-to-
   // invalidate. Clearing the whole cache is cheap (a few Map entries) and only costs one
-  // extra recompute per portfolio on the next read — never a staleness risk.
+  // extra recompute per portfolio on the next read — never a staleness risk for
+  // transaction-derived entries. Snapshot-backed ones (history, insights) can be re-cached
+  // before the asynchronous rebuild lands, so the jobs that write snapshots
+  // (services/scheduler.ts, scheduler/recompute.ts) clear the derivation cache again.
   app.addHook("onResponse", async (request, reply) => {
     // A POST that is itself read-only (`scope: "read"`, e.g. /mcp) never changes data.
     const readOnlyRoute = request.routeOptions?.config?.scope === "read";

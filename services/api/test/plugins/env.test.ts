@@ -4,13 +4,14 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { buildApp } from "../../src/app.js";
 import { closeDb, ensureDb } from "../../src/db/client.js";
-import { loadDotenvEarly } from "../../src/plugins/env.js";
+import { loadConfig, loadDotenvEarly } from "../../src/plugins/env.js";
 
 // test/setup.ts points DATABASE_URL at this file's copy of the pre-migrated template.
 const FILE_DB_URL = process.env.DATABASE_URL;
 // And storage at a temporary folder.
 const FILE_STORAGE_PROVIDER = process.env.STORAGE_PROVIDER;
 const FILE_STORAGE_PATH = process.env.STORAGE_FOLDER_PATH;
+const FILE_STORAGE_BUCKET = process.env.STORAGE_BUCKET;
 
 describe("env plugin", () => {
   // These tests clear DATABASE_URL to check the config default, which would have
@@ -34,6 +35,8 @@ describe("env plugin", () => {
     delete process.env.TRUSTED_PROXY_CIDRS;
     process.env.STORAGE_PROVIDER = FILE_STORAGE_PROVIDER;
     process.env.STORAGE_FOLDER_PATH = FILE_STORAGE_PATH;
+    if (FILE_STORAGE_BUCKET === undefined) delete process.env.STORAGE_BUCKET;
+    else process.env.STORAGE_BUCKET = FILE_STORAGE_BUCKET;
   });
 
   it("loads with default values (NODE_ENV may be set by test runner)", async () => {
@@ -43,7 +46,9 @@ describe("env plugin", () => {
     // Likewise the folder storage test/setup.ts selects.
     delete process.env.STORAGE_PROVIDER;
     delete process.env.STORAGE_FOLDER_PATH;
-    const app = await buildApp();
+    delete process.env.STORAGE_BUCKET;
+    // loadConfig, not buildApp: with these defaults the app refuses to start (no bucket).
+    const app = { config: await loadConfig() };
     expect(app.config.PORT).toBe(3000);
     expect(app.config.LOG_LEVEL).toBe("info");
     expect(app.config.DATABASE_URL).toBe("postgres://postgres:postgres@localhost:5432/portfolio");
@@ -57,13 +62,11 @@ describe("env plugin", () => {
     expect(app.config.STORAGE_PROVIDER).toBe("s3");
     expect(app.config.STORAGE_ENDPOINT).toBe("");
     expect(app.config.STORAGE_REGION).toBe("us-east-1");
-    expect(app.config.STORAGE_BUCKET).toBe("screenshots");
+    expect(app.config.STORAGE_BUCKET).toBe("");
     expect(app.config.STORAGE_ACCESS_KEY).toBe("");
     expect(app.config.STORAGE_SECRET_KEY).toBe("");
     expect(app.config.STORAGE_FORCE_PATH_STYLE).toBe(true);
     expect(app.config.STORAGE_SIGNED_URL_TTL).toBe(3600);
-    await app.close();
-    await closeDb();
   });
 
   it("respects environment variable overrides", async () => {
