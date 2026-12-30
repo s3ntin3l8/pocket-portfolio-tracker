@@ -328,21 +328,26 @@ test.describe("assistant panel", () => {
 
       // Phones have no selection mode (it is a desktop control): the row opens its detail
       // sheet, which confirms the one draft.
-      await page
+      const row = page
         .locator("main [data-testid=activity-row]:visible", { hasText: "VWCE" })
-        .first()
-        .click();
-      await page.getByRole("dialog").getByRole("button", { name: "Confirm", exact: true }).click();
+        .first();
+      await row.click();
+      const detail = page.getByRole("dialog", { name: "Buy · VWCE", exact: true });
+      await detail.getByRole("button", { name: "Confirm", exact: true }).click();
 
       // The last draft of the import is resolved: the chat is open again, the card says so.
+      const assistant = page.getByRole("dialog", { name: "Assistant", exact: true });
+      await expect(assistant).toBeVisible();
       await expect(card).toBeVisible({ timeout: 20_000 });
       await expect(card).toContainText("Added");
       await expect(card).not.toContainText("not added yet");
 
       // Pressing Back closes the reopened assistant page without leaving Activity.
       await page.goBack();
-      await expect(page.getByRole("dialog")).toBeHidden();
-      await expect(page).toHaveURL(/\/en\/transactions/);
+      await expect(page.getByRole("dialog", { includeHidden: true })).toHaveCount(0);
+      await expect(page).toHaveURL(/\/en\/transactions(?:\?|$)/);
+      await expect(page.getByRole("heading", { name: "Activity", exact: true })).toBeVisible();
+      await expect(row).toBeVisible();
     } finally {
       // The demo is shared by every spec after this one: undo the import, rows and all.
       for (const id of (await importIds()).filter((id) => !before.has(id))) {

@@ -773,8 +773,23 @@ describe("trailingIncomeByInstrument / trailingYield", () => {
       ],
       since,
       "IDR",
+      () => "1",
     );
     expect(income).toEqual({ a: "250", b: "300" });
+  });
+
+  it("counts each row's net amount: per unit by quantity, and minus fees", () => {
+    const executedAt = new Date("2026-01-10");
+    const income = trailingIncomeByInstrument(
+      [
+        ev({ instrumentId: "a", type: "dividend", quantity: "100", price: "0.50", executedAt }),
+        ev({ instrumentId: "b", type: "dividend", price: "40", fees: "5", executedAt }),
+      ],
+      since,
+      "IDR",
+      () => "1",
+    );
+    expect(income).toEqual({ a: "50", b: "35" });
   });
 
   it("computes yield as income over market value, null at zero value", () => {

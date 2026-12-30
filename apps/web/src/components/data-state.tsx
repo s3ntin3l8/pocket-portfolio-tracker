@@ -12,6 +12,8 @@ type EmptyCopy = { title: string; description: string; action?: React.ReactNode 
 
 export type DataStateProps = {
   retryAfter?: number | null;
+  /** A client-side loader's own retry; without it Retry re-runs the server loaders. */
+  onRetry?: () => void;
 } & (
   | {
       status: "empty";
@@ -41,7 +43,7 @@ export type DataStateProps = {
  * server page can pass its `LucideIcon` straight through.
  */
 export function DataState(props: DataStateProps) {
-  const { status, retryAfter } = props;
+  const { status, retryAfter, onRetry } = props;
   const t = useTranslations("DataState");
 
   if (props.status === "empty") {
@@ -69,7 +71,7 @@ export function DataState(props: DataStateProps) {
             <Button asChild>
               <Link href="/">{t("signIn")}</Link>
             </Button>
-            <DataStateRetry />
+            <DataStateRetry onRetry={onRetry} />
           </div>
         }
       />
@@ -85,7 +87,7 @@ export function DataState(props: DataStateProps) {
         description={
           retryAfter ? t("rateLimitedBody", { seconds: retryAfter }) : t("rateLimitedBodyNoTime")
         }
-        action={<DataStateRetry retryAfter={retryAfter} />}
+        action={<DataStateRetry retryAfter={retryAfter} onRetry={onRetry} />}
       />
     );
   }
@@ -98,7 +100,7 @@ export function DataState(props: DataStateProps) {
       description={t("unavailableBody")}
       action={
         <div className="flex flex-col items-center gap-2">
-          <DataStateRetry />
+          <DataStateRetry onRetry={onRetry} />
           {/* Extra diagnostic: what answered the API's health endpoint? A foreign service
               on the API's port is the difference between "the API is down" and "the
               request went somewhere else" — the empty request log is the other tell. */}

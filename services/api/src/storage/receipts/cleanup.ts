@@ -96,6 +96,7 @@ export async function deleteStorageObjectsByKey(
   app: Pick<FastifyInstance, "storage" | "log">,
   rows: { id: string; storageKey: string }[],
   context: string,
+  options?: { strict?: boolean },
 ): Promise<void> {
-  return deleteStorageObjects(app, rows, context);
+  return deleteStorageObjects(app, rows, context, options);
 }

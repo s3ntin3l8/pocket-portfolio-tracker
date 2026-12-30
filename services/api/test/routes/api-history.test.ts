@@ -4,10 +4,14 @@ import {
   benchmarkPrices,
   instruments,
   portfolioSnapshots,
+  transactions,
   userBenchmarkSymbols,
   users as schemaUsers,
 } from "@portfolio/db";
 import { toDateKey } from "@portfolio/core";
+import { MarketDataService } from "@portfolio/market-data";
+import { backfillPortfolioHistory } from "../../src/services/backfill.js";
+import { runRecomputeJobs } from "../../src/services/scheduler/recompute.js";
 import {
   app,
   token,
@@ -533,6 +537,45 @@ describe("auth + portfolios + transactions", () => {
     expect(daily.statusCode).toBe(200);
     const point = daily.json().find((p: { date: string }) => p.date === date);
     expect(point.netWorth).toBe("0.3"); // float: "0.30000000000000004"
+  });
+
+  it("serves the rebuilt series once a recompute job finishes, inside the cache TTL", async () => {
+    const t = await token("history-recompute-user");
+    const portfolioId = (
+      await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers: auth(t),
+        payload: { name: "Recompute", baseCurrency: "IDR", cashCounted: true },
+      })
+    ).json().id as string;
+    const date = toDateKey(new Date(Date.now() - 3 * 86_400_000));
+    // Written directly, so no request clears the cache and no job runs on its own.
+    await app.db.insert(transactions).values({
+      portfolioId,
+      type: "deposit",
+      price: "1000",
+      currency: "IDR",
+      executedAt: new Date(`${date}T00:00:00.000Z`),
+    });
+    await app.db
+      .insert(portfolioSnapshots)
+      .values({ portfolioId, date, netWorth: "1", currency: "IDR" });
+    const firstNetWorth = async () =>
+      (
+        await app.inject({
+          method: "GET",
+          url: `/portfolios/${portfolioId}/history?range=all`,
+          headers: auth(t),
+        })
+      ).json()[0].netWorth;
+
+    expect(await firstNetWorth()).toBe("1");
+    await runRecomputeJobs([{ data: { portfolioId, fromDate: date } }], {
+      recompute: async (id, fromDate) =>
+        backfillPortfolioHistory(app.db, new MarketDataService([]), 0, id, { fromDate }),
+    });
+    expect(await firstNetWorth()).toBe("1000");
   });
 
   it("computes XIRR performance from external cash flows", async () => {

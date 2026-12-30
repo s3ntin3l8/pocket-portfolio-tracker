@@ -428,6 +428,8 @@
      bottom bar. `translate` only, as above. */
   --animate-sheet-in: sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-sheet-out: sheet-out 160ms ease-in forwards;
+  /* The sliding pill of the segmented switches (`ui/sliding-pill.ts`, which reads it). */
+  --transition-segment-slide: transform 220ms var(--ease-out-quint);
   /* Skeleton shimmer sweep (`animate-shimmer`: `ui/skeleton.tsx`, pull-to-refresh) and a
      content fade-in (`animate-fade-in`, no user today). Here, not in the type-scale
      `@theme inline` block, for the same reason as above: the reduced-motion override has to
@@ -494,7 +496,18 @@
     --animate-drawer-out: none;
     --animate-sheet-in: none;
     --animate-sheet-out: none;
+    --transition-segment-slide: none;
   }
+}
+
+/* While a segmented switch's pill slides (`ui/sliding-pill.ts`) the moving element is the fill:
+   the selected item has none, and no item fades its own. Unlayered, so it beats the utilities. */
+[data-sliding] > [data-state] {
+  transition-property: color;
+}
+[data-sliding="on"] > [data-state="on"],
+[data-sliding="on"] > [data-state="active"] {
+  background-color: transparent;
 }
 
 /* Translucent chrome (header, bottom nav, selection bar, sticky list headers, sheet scrim).

@@ -97,12 +97,12 @@ holds the instrument.
 
   A live quote is **undated**: some providers stamp it with its market time, but `last_prices`
   stores only the fetch time, so a quote served from the cache has no date of its own, and a
-  freshly fetched quote is treated the same so the figure does not flip with cache state. A bond
-  valued at par is undated too. An undated price is measured as of today unless a split or bonus
-  issue is dated after the instrument's last known price date (its latest stored close on or
-  before today, one more batched query) and on or before today: whether the quote is in pre- or
-  post-split terms is then unknown, and the figure is null. On a merged `/networth` row the date comes from the same depot as its price (the last
-  depot with one, as `aggregatePortfolios` merges them).
+  freshly fetched quote is treated the same so the figure does not flip with cache state.
+  An undated quote is measured as of today unless a split or bonus issue is dated after the
+  instrument's last known price date (its latest stored close on or before today, one more
+  batched query) and on or before today. In that case the quote's split basis is unknown and the
+  figure is null. On a merged `/networth` row the date comes from the same depot as its price
+  (the last depot with one, as `aggregatePortfolios` merges them).
 
 - **Split adjustment:** each price is divided by `splitAdjustmentFactor` at its own date: the
   start close at its date, the end price at its date (today when undated). So a close carried
@@ -110,10 +110,14 @@ holds the instrument.
   bonus issues are global rows, loaded once per request, so a split is applied once even when
   several depots hold the instrument.
 - **Null, never 0,** when it cannot be measured: no close before 1 January (first priced during
-  the year), a stale end price (never a manual price), an undated price with a split after its last known date, a row
-  that is `valuedAtCost` or `fxMissing`, or a move beyond `PERIOD_GAIN_MAX_PCT` /
-  `PERIOD_LOSS_MAX_PCT`. A merged row's flags decide the merged value and a depot row's flags
-  decide that row's, so the two can differ.
+  the year), a stale end price (never a manual price), an undated price with a split after its
+  last known date, a row that is `valuedAtCost` or `fxMissing`, or a move beyond
+  `PERIOD_GAIN_MAX_PCT` / `PERIOD_LOSS_MAX_PCT`. A merged row's flags decide the merged value and
+  a depot row's flags decide that row's, so the two can differ. The figure is also null for bonds
+  without a positive manual price and for all mutual funds. Backfill fills those bond closes at
+  par and repeats one NAV across dates for mutual funds. The rule covers funds with accumulated
+  daily NAV rows until a historical NAV source is available. Insights uses the same rule to
+  exclude these instruments from the rankings.
 
 The calculation is `periodPriceChange` (`packages/core/src/period-change.ts`), the same function
 behind the Insights best and worst performers: the arithmetic, the staleness rule and the sanity

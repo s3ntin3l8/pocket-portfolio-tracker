@@ -1,8 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import { eq, sql, ne, and } from "drizzle-orm";
 import { z } from "zod";
-import { users, documents, apiTokens, adminAuditLog, screenshotImports } from "@portfolio/db";
-import { deleteStorageObjectsByKey } from "../../storage/receipts.js";
+import { users, apiTokens, adminAuditLog, screenshotImports } from "@portfolio/db";
+import { deleteUserAccount } from "../../services/delete-user.js";
+import { getStorageProvider } from "../../storage/index.js";
 import { generateTempPassword, hashPassword } from "../../plugins/auth.js";
 import { normalizeEmail } from "../auth.js";
 import { groupUnmappedEvents } from "../../services/pytr/unmapped.js";
@@ -351,22 +352,20 @@ export function registerUsersRoutes(app: FastifyInstance) {
         return reply.code(400).send({ error: "cannot_delete_self" });
       }
 
-      const docs = await app.db
-        .select({ id: documents.id, storageKey: documents.storageKey })
-        .from(documents)
-        .where(eq(documents.userId, id));
+      // Resolved before the transaction, as in `DELETE /me`.
+      await getStorageProvider(app);
 
-      if (docs.length > 0) {
-        await deleteStorageObjectsByKey(app, docs, `admin-delete-user-${id}`);
-      }
-
-      await app.db.delete(users).where(eq(users.id, id));
-
-      await app.db.insert(adminAuditLog).values({
-        actorSub: request.user!.authSub,
-        action: "delete_user",
-        target: id,
-        meta: { docCount: docs.length },
+      // One transaction: the audit entry is what keeps the deleted user's single sign-on
+      // token from creating the account again, so it must appear together with the delete.
+      await app.db.transaction(async (tx) => {
+        const context = `admin-delete-user-${id}`;
+        const { docCount, authSub } = await deleteUserAccount(app, tx, id, context);
+        await tx.insert(adminAuditLog).values({
+          actorSub: request.user!.authSub,
+          action: "delete_user",
+          target: id,
+          meta: { docCount, authSub },
+        });
       });
 
       return { deleted: true };

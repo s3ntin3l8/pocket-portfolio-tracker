@@ -64,6 +64,7 @@ import {
 } from "../src/components/reports/overview/hub-boxes";
 import { HubExport, HubLedger } from "../src/components/reports/overview/hub-ledger";
 import { YearLedgerSection } from "../src/components/reports/overview/year-ledger";
+import { YearSheet } from "../src/components/reports/overview/year-sheet";
 import { sampleReport, totals } from "./costs-fixtures";
 
 const realPush = window.history.pushState.bind(window.history);
@@ -536,7 +537,7 @@ describe("Money by year", () => {
     expect(window.location.search).toBe("?year=2025");
     const sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByText("2025")).toBeInTheDocument();
-    // The start is the year before's year-end value.
+    // The start is the row's netWorthYearStart.
     expect(within(sheet).getByText(/from €1,100\.00 at the start of 2025/)).toBeInTheDocument();
     const href = (key: string) =>
       sheet.querySelector(`[data-sheet-line=${key}]`)!.getAttribute("href");
@@ -558,6 +559,108 @@ describe("Money by year", () => {
       "upload=",
     );
     expect(within(sheet).getByRole("button", { name: /Export 2025/ })).toBeInTheDocument();
+  });
+
+  const openYear = async (o: Parameters<typeof row>[1]) => {
+    window.history.replaceState(null, "", "/en/reports?year=2025");
+    const ledger = sampleLedger();
+    ledger.years[1] = { ...ledger.years[1]!, ...o };
+    wrap(<YearSheet ledger={ledger} documents={[]} depots={[]} currentYear={2026} />);
+    return screen.findByRole("dialog");
+  };
+
+  it.each([
+    ["120", "+€120.00", "text-success", "bg-success"],
+    ["-50", "-€50.00", "text-destructive", "bg-destructive"],
+  ])("draws the gain bar and tones a gain of %s", async (gain, text, tone, fill) => {
+    const sheet = await openYear({ gain });
+    const line = sheet.querySelector<HTMLElement>("[data-year-gain]")!;
+    expect(within(line).getByText(messages.Reports.sheet.gain)).toBeInTheDocument();
+    expect(within(line).getByText(messages.Gain.basisContributed)).toBeInTheDocument();
+    expect(within(line).getByText(text)).toHaveClass(tone);
+    const bar = sheet.querySelector("[data-gain-bar]")!;
+    expect(bar.querySelectorAll("[data-segment]")).toHaveLength(3);
+    expect(bar.querySelector("[data-segment=gain]")).toHaveClass(fill);
+  });
+
+  const barWidths = (sheet: HTMLElement) =>
+    [...sheet.querySelectorAll<HTMLElement>("[data-gain-bar] [data-segment]")].map((e) =>
+      parseFloat(e.style.width),
+    );
+
+  it("makes each bar segment as wide as its share of the three sizes", async () => {
+    const sheet = await openYear({
+      netWorthYearStart: { value: "1100", date: "2024-12-31" },
+      netContributed: "-500",
+      gain: "120",
+    });
+    const widths = barWidths(sheet);
+    expect(widths).toHaveLength(3);
+    [1100, 500, 120].forEach((size, i) => expect(widths[i]).toBeCloseTo((size / 1720) * 100, 3));
+  });
+
+  it("writes a measured zero gain unsigned and untoned", async () => {
+    const sheet = await openYear({ gain: "0" });
+    const line = sheet.querySelector<HTMLElement>("[data-year-gain]")!;
+    const figure = within(line).getByText("€0.00");
+    expect(figure).not.toHaveClass("text-success");
+    expect(figure).not.toHaveClass("text-destructive");
+  });
+
+  it("keeps an empty bar for a year measured at zero throughout", async () => {
+    const sheet = await openYear({
+      netWorthYearStart: { value: "0", date: "2024-12-31" },
+      netContributed: "0",
+      gain: "0",
+    });
+    expect(barWidths(sheet)).toEqual([0, 0, 0]);
+  });
+
+  it("takes the start from the start snapshot, not the year before's end", async () => {
+    const sheet = await openYear({ netWorthYearStart: { value: "990", date: "2024-12-30" } });
+    expect(within(sheet).getByText(/from €990\.00 at the start of 2025/)).toBeInTheDocument();
+  });
+
+  it("says a gain is not measured, with no bar and no figure", async () => {
+    const sheet = await openYear({ gain: null, netWorthYearStart: null });
+    expect(within(sheet).getByText(messages.Reports.sheet.gainNone)).toBeInTheDocument();
+    expect(sheet.querySelector("[data-gain-bar]")).toBeNull();
+    expect(sheet.querySelector("[data-year-gain]")).toBeNull();
+    expect(within(sheet).queryByText(/at the start of/)).toBeNull();
+  });
+
+  it.each([
+    [{}, ["1100", "EUR", "2024-12-31"], ["200", "EUR", messages.Gain.basisContributed]],
+    [
+      { gain: null, netWorthYearStart: null },
+      ["", "", ""],
+      ["", "", messages.Reports.sheet.gainNone],
+    ],
+  ])("puts the start value and gain in the year's CSV (%o)", async (o, start, gain) => {
+    let blob: Blob | undefined;
+    const create = vi.spyOn(URL, "createObjectURL").mockImplementation((b) => {
+      blob = b as Blob;
+      return "blob:x";
+    });
+    const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    try {
+      const sheet = await openYear(o);
+      fireEvent.click(within(sheet).getByRole("button", { name: /Export 2025/ }));
+      const lines = (await blob!.text()).split(/\r?\n/);
+      const cells = (figure: string) =>
+        lines
+          .map((l) => l.replaceAll('"', ""))
+          .find((l) => l.startsWith(`${figure},`))!
+          .split(",")
+          .slice(1);
+      expect(cells(messages.Reports.sheet.valueStart)).toEqual(start);
+      expect(cells(messages.Reports.sheet.gain)).toEqual(gain);
+    } finally {
+      create.mockRestore();
+      revoke.mockRestore();
+      click.mockRestore();
+    }
   });
 
   it("says this year's reports come after the year ends", async () => {

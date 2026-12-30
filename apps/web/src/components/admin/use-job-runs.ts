@@ -1,11 +1,14 @@
 "use client";
 
 import * as React from "react";
-import type { AdminJob, ApiClient } from "@portfolio/api-client";
+import type { AdminJob, AdminJobRunsResponse, ApiClient } from "@portfolio/api-client";
 import { useInterval } from "@/lib/use-interval";
 
 /** The slice of the API client the jobs view needs (injectable for tests). */
-export type AdminJobsClient = Pick<ApiClient, "getAdminJobs" | "triggerAdminJob">;
+export type AdminJobsClient = Pick<
+  ApiClient,
+  "getAdminJobs" | "triggerAdminJob" | "getAdminJobRuns"
+>;
 
 export interface PendingRun {
   priorLastRunAt: string | null;
@@ -25,6 +28,52 @@ export const IDLE_REFRESH_MS = 60_000;
  * genuinely wedged). About two minutes at the 3s interval.
  */
 export const MAX_POLLS = 40;
+
+/**
+ * The run history (`GET /admin/jobs/runs`, default window) behind each job's disclosure. One
+ * response covers every job, so it is shared; it is loaded when a job is first opened (not with
+ * the page), and again once a run started from this page finishes (its pending entry goes).
+ */
+function useJobHistory(client: AdminJobsClient, pending: Record<string, PendingRun>) {
+  const [state, setState] = React.useState<{
+    data: AdminJobRunsResponse | null;
+    error: unknown;
+  }>({ data: null, error: null });
+  const opened = React.useRef(new Set<string>());
+  const latest = React.useRef(0);
+  const pendingNames = React.useRef<string[]>([]);
+
+  const reload = React.useCallback(async () => {
+    const request = ++latest.current;
+    setState((s) => (s.error ? { ...s, error: null } : s));
+    try {
+      const data = await client.getAdminJobRuns();
+      if (request === latest.current) setState({ data, error: null });
+    } catch (error) {
+      if (request === latest.current) setState((s) => ({ ...s, error }));
+    }
+  }, [client]);
+
+  const open = React.useCallback(
+    (name: string) => {
+      if (opened.current.has(name)) return;
+      opened.current.add(name);
+      void reload();
+    },
+    [reload],
+  );
+
+  React.useEffect(() => {
+    const names = Object.keys(pending);
+    const finished = pendingNames.current.some((n) => !names.includes(n));
+    pendingNames.current = names;
+    if (finished && opened.current.size > 0) void reload();
+  }, [pending, reload]);
+
+  return { ...state, open, reload };
+}
+
+export type JobHistory = ReturnType<typeof useJobHistory>;
 
 /**
  * The jobs list plus "Run now": a trigger marks the job pending and the list polls every 3s
@@ -113,7 +162,9 @@ export function useJobRuns(client: AdminJobsClient, initialJobs: AdminJob[], ena
     [client],
   );
 
-  return { jobs, pending, busy, failed, run };
+  const history = useJobHistory(client, pending);
+
+  return { jobs, pending, busy, failed, run, history };
 }
 
 export type JobRuns = ReturnType<typeof useJobRuns>;

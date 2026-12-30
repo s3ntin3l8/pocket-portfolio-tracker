@@ -1168,3 +1168,65 @@ describe("allocationBreakdown — merged at-cost row with mixed cost currencies 
     expect(assetTotal).toBeCloseTo(2100, 6);
   });
 });
+
+describe("allocationBreakdown — negative cash (#1750)", () => {
+  const meta: Record<string, AllocationInstrumentMeta> = {
+    [XETR]: { assetClass: "equity", market: "XETRA", sector: "Technology" },
+    [BOND]: { assetClass: "bond", market: "XETRA" },
+  };
+  const eur = (p: Parameters<typeof tx>[0]) => tx({ currency: "EUR", ...p });
+  const value = (transactions: CoreTransaction[]) =>
+    summarizePortfolio({
+      transactions,
+      prices: {
+        [XETR]: { price: "100", currency: "EUR" },
+        [BOND]: { price: "100", currency: "EUR" },
+      },
+      displayCurrency: "EUR",
+      fx,
+      cashCounted: true,
+    });
+  const deposit = eur({ instrumentId: null, type: "deposit", price: "8000" });
+
+  it("divides by the emitted slices, not by the net of the overdraft", () => {
+    const summary = value([deposit, eur({ instrumentId: XETR, quantity: "100", price: "100" })]);
+    expect(summary.netWorth).toBe("8000");
+
+    const result = allocationBreakdown(summary, meta);
+    expect(result.byAssetClass).toEqual([{ key: "equity", value: "10000", pct: 100 }]);
+    for (const slices of [result.byRegion, result.byCountry, result.bySector, result.byIndustry]) {
+      expect(slices.map((x) => x.pct)).toEqual([100]);
+    }
+    expect(result.topHoldings[0]!.pct).toBe(100);
+    expect(result.concentration).toMatchObject({ top1Pct: 100, top5Pct: 100, hhi: 10000 });
+    // The currency view still reports the net exposure.
+    expect(result.byCurrency).toEqual([{ key: "EUR", value: "8000", pct: 100 }]);
+  });
+
+  it("keeps two holdings' shares summing to 100", () => {
+    const summary = value([
+      deposit,
+      eur({ instrumentId: XETR, quantity: "75", price: "100" }),
+      eur({ instrumentId: BOND, quantity: "25", price: "100" }),
+    ]);
+
+    const result = allocationBreakdown(summary, meta);
+    expect(result.byAssetClass.map((x) => [x.key, x.pct])).toEqual([
+      ["equity", 75],
+      ["bond", 25],
+    ]);
+    expect(result.topHoldings.map((h) => h.pct)).toEqual([75, 25]);
+  });
+
+  it("leaves a positive-cash portfolio's shares unchanged", () => {
+    const result = allocationBreakdown(makeSummary(), instruments);
+    const share = (v: number) => Math.round((v / TOTAL) * 1_000_000) / 10_000;
+    expect(result.byAssetClass.map((x) => [x.key, x.pct])).toEqual([
+      ["equity", share(18_550_000)],
+      ["gold", share(5_500_000)],
+      ["bond", share(5_000_000)],
+      ["cash", share(500_000)],
+    ]);
+    expect(result.topHoldings[0]!.pct).toBe(share(17_600_000));
+  });
+});

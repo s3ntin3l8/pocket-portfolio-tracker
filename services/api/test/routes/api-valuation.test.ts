@@ -387,4 +387,41 @@ describe("auth + portfolios + transactions", () => {
     expect(summary.holdings[0].marketValue).toBe("95000"); // 10 × 9500 USD
     expect(summary.totalMarketValue).toBe("1520000000"); // × 16000 IDR/USD
   });
+
+  it("keeps allocation shares at 100% when a cash-inside portfolio has negative cash", async () => {
+    const t = await token("overdraft-user");
+    const portfolioId = (
+      await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers: auth(t),
+        payload: { name: "Margin book", baseCurrency: "IDR", cashCounted: true },
+      })
+    ).json().id;
+    const [bbca] = await app.db.select().from(instruments).where(eq(instruments.market, "IDX"));
+
+    for (const payload of [
+      { type: "deposit", quantity: "1", price: "760000" },
+      { type: "buy", instrumentId: bbca!.id, quantity: "100", price: "9500" },
+    ]) {
+      const created = await app.inject({
+        method: "POST",
+        url: `/portfolios/${portfolioId}/transactions`,
+        headers: auth(t),
+        payload: { ...payload, currency: "IDR", executedAt: "2026-01-10T00:00:00.000Z" },
+      });
+      expect(created.statusCode).toBe(201);
+    }
+
+    const res = await app.inject({ method: "GET", url: "/networth", headers: auth(t) });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.cash.IDR).toBe("-190000");
+    expect(body.netWorth).toBe("760000");
+    const total = body.allocation.byAssetClass.reduce(
+      (acc: number, x: { pct: number }) => acc + x.pct,
+      0,
+    );
+    expect(total).toBeCloseTo(100, 2);
+  });
 });

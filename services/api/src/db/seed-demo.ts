@@ -7,6 +7,7 @@ import { ensureDb, getDb, closeDb } from "./client.js";
 import { loadConfig } from "../plugins/env.js";
 import { configureServices } from "../services/configure.js";
 import { seedAccounts } from "./seed-demo/accounts.js";
+import { seedAuditLog } from "./seed-demo/audit-log.js";
 import { seedBibit } from "./seed-demo/bibit.js";
 import { ensureIncomeThisYear } from "./seed-demo/current-year-income.js";
 import { SEED_EMAIL, type SeedContext } from "./seed-demo/context.js";
@@ -187,6 +188,7 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
 
   await seedMarketData(ctx);
   await seedHistory(ctx);
+  await seedAuditLog(db, DEMO_AUTH_SUB, daysAgo);
 
   if (patOutPath) {
     await writeFile(patOutPath, secret, "utf8");

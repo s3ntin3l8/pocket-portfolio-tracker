@@ -4,6 +4,7 @@ import { ytdChangeFor, type YtdInputs } from "../../src/services/ytd-change.js";
 // ytdChangeFor is pure; the golden ledger (test/integrity/ledgers/ytd.ts) covers it end to end.
 const inputs = (over: Partial<YtdInputs> = {}): YtdInputs => ({
   asOf: "2026-06-30",
+  unmeasuredIds: new Set(),
   startPrices: new Map([["x", { close: "80", date: "2025-12-30" }]]),
   lastCloseDates: new Map([["x", "2026-06-29"]]),
   corporateActions: [],

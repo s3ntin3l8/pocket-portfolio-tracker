@@ -545,7 +545,7 @@ export function GlobalSearch({
                   <CommandItem
                     key={instr.id}
                     value={`instrument-${instr.id}`}
-                    onSelect={() => navigate(`/instruments/${instr.id}`)}
+                    onSelect={() => navigate(scoped(`/instruments/${instr.id}`))}
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-2">
                       <span className="font-mono text-sm font-medium">{instr.symbol}</span>

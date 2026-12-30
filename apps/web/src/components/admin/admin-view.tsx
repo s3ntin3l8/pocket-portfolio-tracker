@@ -16,6 +16,7 @@ import type { AdminPageData, AdminSection } from "@/lib/server-api/admin";
 import { cn } from "@/lib/utils";
 import { AiSection, EFFORT_LABEL } from "./ai-section";
 import { AttentionStrip } from "./attention-strip";
+import { AuditSection } from "./audit-section";
 import { useAdminFormat, type AdminFormat } from "./format";
 import { JobsTable, JobsTimeline, jobsSummaryText } from "./jobs";
 import { MarketSection, marketCounts } from "./market-section";
@@ -30,6 +31,7 @@ const SECTION_TITLE = {
   ai: "aiTitle",
   storage: "storageTitle",
   users: "usersTitle",
+  audit: "auditTitle",
 } as const;
 const SECTION_HINT = {
   jobs: "jobsPhoneHint",
@@ -37,6 +39,7 @@ const SECTION_HINT = {
   ai: "aiPhoneHint",
   storage: "storagePhoneHint",
   users: "usersPhoneHint",
+  audit: "auditPhoneHint",
 } as const;
 
 /**
@@ -255,6 +258,8 @@ function PhoneMenu({
   const market =
     data.providers.status === "ok" ? marketCounts(data.providers.data.providers, now) : null;
   const users = data.users.status === "ok" ? usersSummary(data.users.data) : null;
+  const audit = data.audit.status === "ok" ? data.audit.data : null;
+  const latest = audit?.[0];
   const os = data.stats.status === "ok" ? data.stats.data.objectStorage : null;
   const split = os ? diskSplit(os) : null;
 
@@ -387,6 +392,16 @@ function PhoneMenu({
             : undefined
         }
       />
+      <MenuTile
+        href="/admin/audit"
+        title={t("auditTitle")}
+        value={audit ? (latest ? latest.action : t("auditEmpty")) : unavailable}
+        status={
+          latest
+            ? `${latest.actorEmail ?? latest.actorSub} · ${fmt.date(new Date(latest.at))}`
+            : undefined
+        }
+      />
     </SettingsMenu>
   );
 }
@@ -415,9 +430,9 @@ function StorageTileFigures({ data, fmt }: { data: AdminPageData; fmt: AdminForm
 
 /**
  * The Admin page. From 760px one scrolling page under pinned jump pills: Overview (attention
- * strip, jobs timeline), Jobs, Market data, AI, Storage & database, Users. Below 760px `/admin`
- * is a menu of glanceable boxes and each section is its own sub-page (`/admin/<section>`, back to
- * the overview).
+ * strip, jobs timeline), Jobs, Market data, AI, Storage & database, Users, Audit log. Below 760px
+ * `/admin` is a menu of glanceable boxes and each section is its own sub-page (`/admin/<section>`,
+ * back to the overview).
  */
 export function AdminView({
   data,
@@ -493,6 +508,13 @@ export function AdminView({
       <Unavailable title={t("usersTitle")} />
     );
 
+  const audit =
+    data.audit.status === "ok" ? (
+      <AuditSection entries={data.audit.data} fmt={fmt} />
+    ) : (
+      <Unavailable title={t("auditTitle")} />
+    );
+
   if (section) {
     // A phone sub-page: its own header (back to the overview) and only its section.
     return (
@@ -512,6 +534,7 @@ export function AdminView({
         {section === "ai" && ai}
         {section === "storage" && storage}
         {section === "users" && users}
+        {section === "audit" && audit}
       </SettingsFrame>
     );
   }
@@ -523,6 +546,7 @@ export function AdminView({
     { id: "ai", label: t("aiTitle") },
     { id: "storage", label: t("storageTitle") },
     { id: "users", label: t("usersTitle") },
+    { id: "audit", label: t("auditTitle") },
   ];
 
   return (
@@ -581,6 +605,7 @@ export function AdminView({
         {show("ai") && <SettingsSection id="ai">{ai}</SettingsSection>}
         {show("storage") && <SettingsSection id="storage">{storage}</SettingsSection>}
         {show("users") && <SettingsSection id="users">{users}</SettingsSection>}
+        {show("audit") && <SettingsSection id="audit">{audit}</SettingsSection>}
       </div>
     </SettingsFrame>
   );

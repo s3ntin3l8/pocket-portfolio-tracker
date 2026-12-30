@@ -30,6 +30,66 @@ const auth = (t: string) => ({ authorization: `Bearer ${t}` });
 
 const DAY = 86_400_000;
 
+async function setupSnapshotScope(sub: string) {
+  const headers = auth(await token(sub));
+  await app.inject({ method: "GET", url: "/me", headers });
+  await app.db.update(users).set({ displayCurrency: "EUR" }).where(eq(users.authSub, sub));
+
+  const holder = await app.inject({
+    method: "POST",
+    url: "/account-holders",
+    headers,
+    payload: { name: "Holder", type: "self" },
+  });
+  expect(holder.statusCode).toBe(201);
+  const holderId = holder.json<{ id: string }>().id;
+
+  async function createPortfolio(name: string) {
+    const res = await app.inject({
+      method: "POST",
+      url: "/portfolios",
+      headers,
+      payload: { name, baseCurrency: "EUR", cashCounted: true, accountHolderId: holderId },
+    });
+    expect(res.statusCode).toBe(201);
+    return res.json<{ id: string }>().id;
+  }
+
+  const now = Date.now();
+  async function depositBeforePeriod(portfolioId: string) {
+    await app.db.insert(transactions).values({
+      portfolioId,
+      type: "deposit",
+      quantity: "0",
+      price: "1000",
+      fees: "0",
+      currency: "EUR",
+      executedAt: new Date(now - 400 * DAY),
+    });
+  }
+
+  const portfolioId = await createPortfolio("Savings");
+  await depositBeforePeriod(portfolioId);
+  await app.db.insert(portfolioSnapshots).values({
+    portfolioId,
+    date: toDateKey(new Date(now - 300 * DAY)),
+    netWorth: "1000",
+    currency: "EUR",
+  });
+
+  async function getNetworth(holderScoped = false) {
+    const res = await app.inject({
+      method: "GET",
+      url: `/networth?period=1y${holderScoped ? `&holderId=${holderId}` : ""}`,
+      headers,
+    });
+    expect(res.statusCode).toBe(200);
+    return res.json<{ periodPnL: string | null; portfolioCount: number }>();
+  }
+
+  return { createPortfolio, depositBeforePeriod, getNetworth };
+}
+
 describe("/networth period P&L nets out boundary flows (audit B10)", () => {
   beforeAll(async () => {
     const kp = await generateKeyPair("ES256");
@@ -108,5 +168,32 @@ describe("/networth period P&L nets out boundary flows (audit B10)", () => {
     // Pre-fix: "500" (the deposit booked as profit).
     expect(body.periodPnL).toBe("0");
     expect(Number(body.periodPnLPct)).toBe(0);
+  });
+
+  it.each([
+    { scope: "all portfolios", holderScoped: false },
+    { scope: "one holder", holderScoped: true },
+  ])("keeps period P&L with an empty depot in scope ($scope)", async ({ holderScoped }) => {
+    const { createPortfolio, getNetworth } = await setupSnapshotScope(
+      `networth-period-empty-${holderScoped}`,
+    );
+    const before = await getNetworth(holderScoped);
+    expect(before).toMatchObject({ periodPnL: "0", portfolioCount: 1 });
+
+    await createPortfolio("Empty");
+
+    const after = await getNetworth(holderScoped);
+    expect(after).toMatchObject({ periodPnL: before.periodPnL, portfolioCount: 2 });
+  });
+
+  it("withholds period P&L when a funded depot has no snapshot", async () => {
+    const { createPortfolio, depositBeforePeriod, getNetworth } = await setupSnapshotScope(
+      "networth-period-missing-snapshot",
+    );
+    expect((await getNetworth()).periodPnL).toBe("0");
+
+    await depositBeforePeriod(await createPortfolio("Funded"));
+
+    expect(await getNetworth()).toMatchObject({ periodPnL: null, portfolioCount: 2 });
   });
 });

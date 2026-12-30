@@ -12,6 +12,7 @@ import {
 import { MarketDataService, FixtureProvider } from "@portfolio/market-data";
 import type { PgBoss } from "pg-boss";
 import { ensureDb, getDb, closeDb } from "../../src/db/client.js";
+import { createStore, withDerivationCache } from "../../src/lib/derivation-cache.js";
 import { recordDailySnapshots } from "../../src/services/snapshots.js";
 import { runRecomputeJobs } from "../../src/services/scheduler/recompute.js";
 import { runIbkrSyncSweep } from "../../src/services/scheduler/ibkr-sync.js";
@@ -110,6 +111,20 @@ describe("runRecomputeJobs (audit D8)", () => {
     ).rejects.toThrow("transient");
     expect(calls).toEqual(["a", "b"]);
     expect(onError).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears the derivation cache for a completed portfolio, not for a failed one", async () => {
+    const store = createStore<number>();
+    let computed = 0;
+    const read = () => withDerivationCache(store, "k", async () => ++computed);
+    const run = (recompute: () => Promise<unknown>) =>
+      runRecomputeJobs([{ data: { portfolioId: "a", fromDate: "2026-01-01" } }], { recompute });
+
+    expect(await read()).toBe(1);
+    await expect(run(async () => Promise.reject(new Error("transient")))).rejects.toThrow();
+    expect(await read()).toBe(1);
+    await run(async () => "ok");
+    expect(await read()).toBe(2);
   });
 
   it("resolves when all jobs succeed", async () => {

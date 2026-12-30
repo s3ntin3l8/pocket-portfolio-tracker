@@ -20,7 +20,11 @@ export function useAfterDraftsChanged() {
   const api = useApiClient();
   const { open } = useAssistant();
   return useCallback(
-    async (importIds: Iterable<string | null | undefined>, unknownImport = false) => {
+    async (
+      importIds: Iterable<string | null | undefined>,
+      unknownImport = false,
+      beforeReturn?: () => void,
+    ) => {
       const ids = new Set<string>();
       for (const id of importIds) if (id) ids.add(id);
       const marked = peekAssistantReturnImportId();
@@ -35,6 +39,7 @@ export function useAfterDraftsChanged() {
       }
       if (peekAssistantReturnImportId() !== marked) return; // another review took over meanwhile
       clearAssistantReturn();
+      beforeReturn?.();
       open();
     },
     [api, open],
