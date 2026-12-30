@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
-import { desc, sql } from "drizzle-orm";
-import { adminAuditLog, importSettings } from "@portfolio/db";
+import { desc, eq, getTableColumns, sql } from "drizzle-orm";
+import { adminAuditLog, importSettings, users } from "@portfolio/db";
 import { importSettingsUpdateSchema } from "@portfolio/schema";
 import { getImportStrategy, IMPORT_SETTINGS_ID } from "../services/import-settings.js";
 import {
@@ -33,9 +33,15 @@ export async function adminRoute(app: FastifyInstance) {
 
   // ─── Audit log ───────────────────────────────────────────────────────────
 
-  // Recent admin actions (newest first, capped to 100 entries for the UI).
+  // Recent admin actions (newest first, capped to 100 entries for the UI). `actorEmail` is
+  // null when the actor's user row no longer exists.
   app.get("/admin/audit", { preHandler: app.requireAdmin }, async () => {
-    return app.db.select().from(adminAuditLog).orderBy(desc(adminAuditLog.at)).limit(100);
+    return app.db
+      .select({ ...getTableColumns(adminAuditLog), actorEmail: users.email })
+      .from(adminAuditLog)
+      .leftJoin(users, eq(users.authSub, adminAuditLog.actorSub))
+      .orderBy(desc(adminAuditLog.at))
+      .limit(100);
   });
 
   // ─── Scraper trigger ─────────────────────────────────────────────────────
