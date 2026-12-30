@@ -233,6 +233,7 @@ export function registerTaxRoutes(app: FastifyInstance) {
                 portfolio.baseCurrency,
                 year,
                 new Date(),
+                cas,
               )
             ).toString();
 
@@ -791,7 +792,17 @@ async function networthTax(
     let totalForecastGross = 0;
     for (const p of perPortfolio) {
       totalForecastGross += Number(
-        (await restOfYearForecastGross(app, p.coreTxns, p.summary, display, year, now)).toString(),
+        (
+          await restOfYearForecastGross(
+            app,
+            p.coreTxns,
+            p.summary,
+            display,
+            year,
+            now,
+            p.corporateActions,
+          )
+        ).toString(),
       );
     }
     const forecastIncomeRestOfYear = totalForecastGross > 0 ? totalForecastGross.toFixed(2) : "0";
