@@ -7,11 +7,18 @@ import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 /**
- * Inline Retry for `<DataState>`: re-runs the server loaders via `router.refresh()`.
+ * Inline Retry for `<DataState>`: re-runs the server loaders via `router.refresh()`, or calls
+ * `onRetry` for data a client component loaded itself.
  * With `retryAfter` it is disabled and shows a live countdown until the API's rate-limit
  * window has passed.
  */
-export function DataStateRetry({ retryAfter }: { retryAfter?: number | null }) {
+export function DataStateRetry({
+  retryAfter,
+  onRetry,
+}: {
+  retryAfter?: number | null;
+  onRetry?: () => void;
+}) {
   const t = useTranslations("DataState");
   const router = useRouter();
   const [elapsed, setElapsed] = useState(0);
@@ -32,7 +39,11 @@ export function DataStateRetry({ retryAfter }: { retryAfter?: number | null }) {
   }, [total]);
 
   return (
-    <Button variant="outline" disabled={remaining > 0} onClick={() => router.refresh()}>
+    <Button
+      variant="outline"
+      disabled={remaining > 0}
+      onClick={() => (onRetry ? onRetry() : router.refresh())}
+    >
       <RefreshCw className="size-4" />
       {remaining > 0 ? t("retryIn", { seconds: remaining }) : t("retry")}
     </Button>

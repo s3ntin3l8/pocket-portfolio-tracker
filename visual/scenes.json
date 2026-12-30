@@ -1058,6 +1058,21 @@
       "viewports": ["phone"]
     },
     {
+      "name": "admin-jobs-runs",
+      "path": "/en/admin/jobs",
+      "tags": ["check", "audit"],
+      "schemes": ["dark"],
+      "viewports": ["phone"],
+      "steps": [
+        {
+          "click": "role=button[name='Run history: Price refresh']"
+        },
+        {
+          "waitFor": "text=ETIMEDOUT"
+        }
+      ]
+    },
+    {
       "name": "admin-market",
       "path": "/en/admin/market",
       "tags": ["check", "audit"],
