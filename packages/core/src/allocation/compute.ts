@@ -16,7 +16,7 @@ export function allocationBreakdown(
   const meta = (id: string): AllocationInstrumentMeta | undefined =>
     instruments instanceof Map ? instruments.get(id) : instruments[id];
 
-  const total = Object.values(summary.exposureByCurrency).reduce(
+  const netExposure = Object.values(summary.exposureByCurrency).reduce(
     (acc, v) => acc.add(v),
     new Decimal(0),
   );
@@ -132,6 +132,11 @@ export function allocationBreakdown(
     add(byAssetClass, "cash", cashTotal);
   }
 
+  // Shares are of what is actually emitted. The net exposure also carries negative cash, which
+  // no slice shows, so dividing by it would push the parts past 100% (#1750). Only
+  // `byCurrency` keeps the net exposure as its denominator.
+  const sliceTotal = holdingsTotal.add(cashTotal);
+
   const byCurrencyMap = new Map<string, Decimal>(
     Object.entries(summary.exposureByCurrency)
       .filter(([, v]) => new Decimal(v).gt(0))
@@ -147,18 +152,18 @@ export function allocationBreakdown(
       assetClass: h.assetClass,
       value: h.mv.toString(),
       pct: (() => {
-        if (total.isZero()) return 0;
-        return h.mv.div(total).mul(100).toDecimalPlaces(4).toNumber();
+        if (sliceTotal.isZero()) return 0;
+        return h.mv.div(sliceTotal).mul(100).toDecimalPlaces(4).toNumber();
       })(),
     }));
 
   return {
-    byAssetClass: sortedSlices(byAssetClass, total),
-    byCurrency: sortedSlices(byCurrencyMap, total),
-    byRegion: sortedSlices(byRegion, total),
-    byCountry: sortedSlices(byCountry, total),
-    bySector: sortedSlices(bySector, total),
-    byIndustry: sortedSlices(byIndustry, total),
+    byAssetClass: sortedSlices(byAssetClass, sliceTotal),
+    byCurrency: sortedSlices(byCurrencyMap, netExposure),
+    byRegion: sortedSlices(byRegion, sliceTotal),
+    byCountry: sortedSlices(byCountry, sliceTotal),
+    bySector: sortedSlices(bySector, sliceTotal),
+    byIndustry: sortedSlices(byIndustry, sliceTotal),
     topHoldings,
     concentration: concentration(topHoldings),
   };
