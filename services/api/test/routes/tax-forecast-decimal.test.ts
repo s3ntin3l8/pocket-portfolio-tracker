@@ -207,6 +207,48 @@ describe("restOfYearForecastGross — Decimal sums (audit B12)", () => {
     expect(out).toBe("100.00");
   });
 
+  it("treats per-unit dividend rows as total cash for the band and projection", async () => {
+    const gId = await instrument("FCAST-G");
+    const buy: CoreTransaction = {
+      id: "buy-g0",
+      instrumentId: gId,
+      type: "buy",
+      quantity: "100",
+      price: "100",
+      fees: "0",
+      currency: "EUR",
+      executedAt: new Date("2024-01-02T00:00:00.000Z"),
+    };
+    // Per-unit rows: quantity 100 x price 0.50 = 50 net per payment (0.50/share).
+    const pay = (id: string, iso: string): CoreTransaction => ({
+      id,
+      instrumentId: gId,
+      type: "dividend",
+      quantity: "100",
+      price: "0.5",
+      fees: "0",
+      tax: "0",
+      currency: "EUR",
+      executedAt: new Date(`${iso}T00:00:00.000Z`),
+    });
+    await app.db.insert(dividendEvents).values({
+      instrumentId: gId,
+      exDate: "2026-09-20",
+      amountPerShare: "0.5",
+      currency: "EUR",
+    });
+    const out = await restOfYearForecastGross(
+      app,
+      [buy, pay("div-g1", "2025-09-15"), pay("div-g2", "2025-12-15")],
+      summaryOf([{ instrumentId: gId, quantity: "100" }]),
+      "EUR",
+      2026,
+      NOW,
+    );
+    // A regular 0.50/share announcement replaces the September slot, leaving December: 50 + 50.
+    expect(out).toBe("100.00");
+  });
+
   it("rounds the exact half-cent the float sum got wrong", async () => {
     const c = await instrument("FCAST-C");
     await app.db

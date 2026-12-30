@@ -230,7 +230,10 @@ export async function restOfYearForecastGross(
       name: null,
       assetClass: null,
       type: t.type,
-      price: t.price,
+      // Net total cash of the payment (`cashFlow` equals `incomeFlow` for dividends, and
+      // scales a per-unit row by its quantity), matching the income route's history so
+      // projectDividends and dividendRunRateSamples both see the total rather than t.price.
+      price: cashFlow(t).toString(),
       currency: t.currency,
       executedAt: t.executedAt,
     }));
