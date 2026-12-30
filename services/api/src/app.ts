@@ -325,7 +325,10 @@ export async function buildApp(opts: BuildAppOptions = {}) {
   // so a global "any write clears everything" hook is the only invalidation that's
   // reliably correct rather than correct-until-someone-adds-a-route-that-forgets-to-
   // invalidate. Clearing the whole cache is cheap (a few Map entries) and only costs one
-  // extra recompute per portfolio on the next read — never a staleness risk.
+  // extra recompute per portfolio on the next read — never a staleness risk for
+  // transaction-derived entries. Snapshot-backed ones (history, insights) can be re-cached
+  // before the asynchronous rebuild lands, so the jobs that write snapshots
+  // (services/scheduler.ts, scheduler/recompute.ts) clear the derivation cache again.
   app.addHook("onResponse", async (request, reply) => {
     // A POST that is itself read-only (`scope: "read"`, e.g. /mcp) never changes data.
     const readOnlyRoute = request.routeOptions?.config?.scope === "read";
