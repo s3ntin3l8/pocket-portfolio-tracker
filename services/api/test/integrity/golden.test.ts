@@ -24,6 +24,7 @@ import { insightsSeries, insightsSeriesExpected } from "./ledgers/insights-serie
 import { income, incomeExpected } from "./ledgers/income.js";
 import { ytd, ytdExpected, ytdExpectedByDepot } from "./ledgers/ytd.js";
 import { merger, mergerExpected } from "./ledgers/merger.js";
+import { mergerExit, mergerExitExpected } from "./ledgers/merger-exit.js";
 import { mixedBoundary, mixedBoundaryExpected } from "./ledgers/mixed-boundary.js";
 import { deTaxSlice, deTaxSliceExpected } from "./ledgers/de-tax-slice.js";
 import { deTaxDepots, deTaxDepotsExpected } from "./ledgers/de-tax-depots.js";
@@ -574,6 +575,20 @@ describe("merger", () => {
     // The closed position stays listed (it carries the realized P&L): 10 × 150 − 1,000 = 500.
     expectDecimal(by.get(l.instrumentIds.a!)!.quantity, "0", "FUNDA quantity");
     expectDecimal(by.get(l.instrumentIds.a!)!.realizedPnL, "500", "FUNDA realized");
+  });
+});
+
+describe("merger-exit", () => {
+  let l: LoadedLedger;
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(mergerExit.asOf) });
+    l = await loadLedger(app, sign, mergerExit);
+  }, 60_000);
+
+  it("withdraws the invested money, not the stepped-up basis, when the new fund is sold", async () => {
+    const s = await get(l, `/portfolios/${l.portfolioIds.depot}/summary`);
+    expect(s.gain.boundary).toBe("outside");
+    expectGain(s.gain, mergerExitExpected, "gain");
   });
 });
 

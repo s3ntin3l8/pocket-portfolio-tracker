@@ -5,6 +5,7 @@ import {
   mergeContributionStats,
   transferFlowPoints,
   type CoreTransaction,
+  type CorporateAction,
 } from "../src/index.js";
 
 function tx(p: Partial<CoreTransaction>): CoreTransaction {
@@ -261,44 +262,165 @@ describe("contributionStats — fund merger (sell+buy, kind:merger)", () => {
     expect(s.series).toEqual([{ month: "2026-01", contributed: "1000" }]);
   });
 
-  it("draws the cost pool so a later real sell of the new fund counts correctly", () => {
-    const txns: CoreTransaction[] = [
-      tx({
-        instrumentId: OLD,
-        type: "buy",
-        quantity: "10",
-        price: "100",
-        executedAt: new Date("2026-01-10"),
-      }),
-      tx({
-        instrumentId: OLD,
-        type: "sell",
-        quantity: "10",
-        price: "120",
-        kind: "merger",
-        executedAt: new Date("2026-02-01"),
-      }),
+  const buyOld = tx({
+    instrumentId: OLD,
+    type: "buy",
+    quantity: "10",
+    price: "100",
+    executedAt: new Date("2026-01-10"),
+  });
+  const leg = (instrumentId: string, type: "buy" | "sell", quantity: string, price: string) =>
+    tx({
+      instrumentId,
+      type,
+      quantity,
+      price,
+      kind: "merger",
+      executedAt: new Date("2026-02-01"),
+    });
+  const sellNew = (quantity: string, instrumentId = NEW) =>
+    tx({
+      instrumentId,
+      type: "sell",
+      quantity,
+      price: "300",
+      executedAt: new Date("2026-03-01"),
+    });
+  const stats = (txns: CoreTransaction[], corporateActions?: CorporateAction[]) =>
+    contributionStats({ txns, displayCurrency: "EUR", boundary: "outside", corporateActions });
+  // Taxable: the old fund leaves at market 1200, the new one arrives at a stepped-up 1200.
+  const taxable = [buyOld, leg(OLD, "sell", "10", "120"), leg(NEW, "buy", "5", "240")];
+  const ca = (instrumentId: string, targetInstrumentId: string): CorporateAction => ({
+    instrumentId,
+    targetInstrumentId,
+    type: "merger",
+    ratio: "2",
+    exDate: new Date("2026-02-01"),
+  });
+
+  it("withdraws the invested money, not the stepped-up basis, on a full exit", () => {
+    const s = stats([...taxable, sellNew("5")]);
+    expect(s.totalWithdrawn).toBe("1000");
+    expect(s.netContributed).toBe("0");
+  });
+
+  it("withdraws the pro-rata share on a half sale", () => {
+    const s = stats([...taxable, sellNew("2.5")]);
+    expect(s.totalWithdrawn).toBe("500");
+    expect(s.netContributed).toBe("500");
+  });
+
+  it("gives the same numbers for a neutral merger", () => {
+    const s = stats([
+      buyOld,
+      leg(OLD, "sell", "10", "100"),
+      leg(NEW, "buy", "5", "200"),
+      sellNew("5"),
+    ]);
+    expect(s.totalWithdrawn).toBe("1000");
+    expect(s.netContributed).toBe("0");
+  });
+
+  it("returns the same amounts from boundaryFlowPoints", () => {
+    const points = boundaryFlowPoints([...taxable, sellNew("5")], "outside", "EUR", () => "1");
+    expect(points.map((p) => p.amount)).toEqual([-1000, 1000]);
+  });
+
+  it("pairs the legs whatever their order at the shared instant", () => {
+    const s = stats([buyOld, taxable[2]!, taxable[1]!, sellNew("5")]);
+    expect(s.netContributed).toBe("0");
+  });
+
+  it("blends normal buys of the new fund before and after the merger into one average", () => {
+    const buyNew = (date: string) =>
       tx({
         instrumentId: NEW,
         type: "buy",
         quantity: "5",
-        price: "240",
-        kind: "merger",
-        executedAt: new Date("2026-02-01"),
+        price: "250",
+        executedAt: new Date(date),
+      });
+    // Contributed: 1000 (merged) + 1250 + 1250 over 15 shares; selling all takes all of it.
+    const s = stats([...taxable, buyNew("2026-01-15"), buyNew("2026-02-15"), sellNew("15")]);
+    expect(s.totalContributed).toBe("3500");
+    expect(s.netContributed).toBe("0");
+  });
+
+  it("carries only what the sell leg of a partial merger drew", () => {
+    const s = stats([
+      buyOld,
+      leg(OLD, "sell", "4", "120"),
+      leg(NEW, "buy", "2", "240"),
+      sellNew("2"),
+    ]);
+    expect(s.totalWithdrawn).toBe("400");
+    expect(s.netContributed).toBe("600");
+  });
+
+  it("does not cross-pair two mergers on the same instant", () => {
+    const txns = [
+      buyOld,
+      tx({
+        instrumentId: "old-2",
+        type: "buy",
+        quantity: "10",
+        price: "50",
+        executedAt: new Date("2026-01-10"),
       }),
-      // Later: a real sell of half the new fund → outflow at the (stepped-up) avg cost 240.
+      leg(NEW, "buy", "5", "240"),
+      leg("new-2", "buy", "5", "200"),
+      leg("old-2", "sell", "10", "100"),
+      leg(OLD, "sell", "10", "120"),
+      sellNew("5"),
+    ];
+    const cas = [ca(OLD, NEW), ca("old-2", "new-2")];
+    expect(stats(txns, cas).totalWithdrawn).toBe("1000");
+    expect(stats([...txns, sellNew("5", "new-2")], cas).totalWithdrawn).toBe("1500");
+  });
+
+  it("splits one old position over two new funds by the value each leg bought", () => {
+    const s = stats(
+      [
+        buyOld,
+        leg(OLD, "sell", "6", "120"),
+        leg(OLD, "sell", "4", "120"),
+        leg(NEW, "buy", "3", "240"),
+        leg("new-2", "buy", "2", "240"),
+        sellNew("3"),
+      ],
+      [ca(OLD, NEW), ca(OLD, "new-2")],
+    );
+    expect(s.totalWithdrawn).toBe("600");
+  });
+
+  it("keeps the leg's own cost when no sell leg matches", () => {
+    const s = stats([leg(NEW, "buy", "5", "240"), sellNew("5")]);
+    expect(s.totalWithdrawn).toBe("1200");
+  });
+
+  it("keeps the carried cost across a split of the new fund", () => {
+    const split: CorporateAction = {
+      instrumentId: NEW,
+      type: "split",
+      ratio: "2",
+      exDate: new Date("2026-02-15"),
+    };
+    const s = stats([...taxable, sellNew("10")], [split]);
+    expect(s.netContributed).toBe("0");
+  });
+
+  it("still transfers the merged-in fund out at its tax basis", () => {
+    const s = stats([
+      ...taxable,
       tx({
         instrumentId: NEW,
-        type: "sell",
-        quantity: "2.5",
-        price: "300",
+        type: "transfer_out",
+        quantity: "5",
+        price: "0",
         executedAt: new Date("2026-03-01"),
       }),
-    ];
-    const s = contributionStats({ txns, displayCurrency: "EUR", boundary: "outside" });
-    // 1000 in, then 2.5 × 240 = 600 of cost basis out.
-    expect(s.totalWithdrawn).toBe("600");
-    expect(s.netContributed).toBe("400");
+    ]);
+    expect(s.totalWithdrawn).toBe("1200");
   });
 });
 

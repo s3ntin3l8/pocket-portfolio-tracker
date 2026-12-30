@@ -17,6 +17,7 @@ import { deTaxDepots } from "./de-tax-depots.js";
 import { deTaxChurchCredit, deTaxSummary, deTaxSummaryRates } from "./de-tax-summary.js";
 import { taxYearDetailLedger } from "./tax-year-detail.js";
 import { merger } from "./merger.js";
+import { mergerExit } from "./merger-exit.js";
 import { mixedBoundary } from "./mixed-boundary.js";
 import { history } from "./history.js";
 import { twrVPair } from "./twr-v-pair.js";
@@ -50,6 +51,7 @@ export const allLedgers: Ledger[] = [
   deTaxChurchCredit,
   taxYearDetailLedger,
   merger,
+  mergerExit,
   mixedBoundary,
   history,
   twrVPair,
