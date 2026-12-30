@@ -757,7 +757,9 @@ exit are keyed on Radix `data-[state=…]` in the `ui/` primitives, and under
 `prefers-reduced-motion` every token is `none` (the skeleton shimmer included) and view
 transitions are instant. `test/motion-tokens.test.ts` checks that each `animate-*` class there
 resolves to a token, that the reduced-motion blocks zero every token, and that no `--animate-*`
-token sits in `@theme inline`.
+token sits in `@theme inline`. The segmented switches' selected pill slides under the
+`--transition-segment-slide` token, held to the same rules; under reduced motion it jumps, and the
+options' own colour transition is off too.
 
 ### Zoom
 

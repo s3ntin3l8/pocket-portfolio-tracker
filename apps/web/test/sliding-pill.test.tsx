@@ -99,11 +99,41 @@ describe.each([
     expect(screen.getByRole(list).style.isolation).toBe("");
   });
 
+  it("retargets from where a mid-slide pill shows", async () => {
+    render(<Switch />);
+    await select("B");
+    const pill = pills()[0]!;
+
+    // jsdom runs no transitions: report a pill caught half way, at half width.
+    const computed = globalThis.getComputedStyle.bind(globalThis);
+    vi.spyOn(globalThis, "getComputedStyle").mockImplementation((el, pseudo) =>
+      el === pill
+        ? ({ transform: "matrix(0.5, 0, 0, 1, 150, 3)" } as CSSStyleDeclaration)
+        : computed(el, pseudo),
+    );
+    // The hook reads the pill's width to flush the start position before moving it.
+    const starts: string[] = [];
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this === pill) starts.push(pill.style.transform);
+      return 0;
+    });
+
+    await select("C");
+    expect(starts).toEqual(["translate(150px, 3px) scale(0.5, 1)"]);
+    expect(pill.style.transform).toBe("translate(203px, 3px) scale(1)");
+  });
+
   it("jumps when the motion token is none (reduced motion)", async () => {
     document.documentElement.style.setProperty("--transition-segment-slide", "none");
     render(<Switch />);
     await select("B");
     expect(pills()).toHaveLength(0);
     expect(screen.getByRole(list)).not.toHaveAttribute("data-sliding");
+    // jsdom applies no CSS: pin the class that stops the items' own fill from cross-fading.
+    for (const item of screen.getAllByRole(role)) {
+      expect(item).toHaveClass("motion-reduce:transition-none");
+    }
   });
 });

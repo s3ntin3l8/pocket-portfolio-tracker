@@ -28,7 +28,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
       className={cn(
         // 44px tall; a 3px transparent border insets the ink pill inside the outline, so the
         // list's outer height stays the hit height.
-        "inline-flex min-h-hit cursor-pointer items-center justify-center whitespace-nowrap rounded-pill border-3 border-transparent bg-clip-padding px-[0.9rem] text-body-sm font-semibold uppercase tracking-label transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-pill data-[state=active]:text-pill-foreground",
+        "inline-flex min-h-hit cursor-pointer items-center justify-center whitespace-nowrap rounded-pill border-3 border-transparent bg-clip-padding px-[0.9rem] text-body-sm font-semibold uppercase tracking-label transition-colors motion-reduce:transition-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-pill data-[state=active]:text-pill-foreground",
         className,
       )}
       {...props}

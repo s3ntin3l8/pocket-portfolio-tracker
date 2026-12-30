@@ -13,7 +13,7 @@ export const SEGMENTED = "inline-flex rounded-pill shadow-[inset_0_0_0_1px_var(-
  * transparent border so the switch's outer height stays the hit height.
  */
 export const SEGMENT_ITEM =
-  "inline-flex min-h-hit cursor-pointer items-center justify-center whitespace-nowrap rounded-pill border-3 border-transparent bg-clip-padding px-[0.9rem] text-body-sm font-semibold uppercase tracking-label text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-pill data-[state=on]:text-pill-foreground";
+  "inline-flex min-h-hit cursor-pointer items-center justify-center whitespace-nowrap rounded-pill border-3 border-transparent bg-clip-padding px-[0.9rem] text-body-sm font-semibold uppercase tracking-label text-muted-foreground transition-colors motion-reduce:transition-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-pill data-[state=on]:text-pill-foreground";
 
 /**
  * Single-select segmented control (Radix): a `role="group"` of `role="radio"` items with
