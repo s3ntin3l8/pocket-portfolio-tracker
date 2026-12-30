@@ -8,6 +8,21 @@ import {
   PERIOD_LOSS_MAX_PCT,
 } from "./sanity-gates.js";
 
+/** Whether the instrument's stored closes can be used to measure a period move. */
+export function hasObservedPriceSeries({
+  assetClass,
+  manualPrice,
+}: {
+  assetClass: string;
+  manualPrice: string | null;
+}): boolean {
+  // Backfill writes par closes for bonds without a manual price and copies a single NAV
+  // across dates for mutual funds.
+  if (assetClass === "mutual_fund") return false;
+  if (assetClass === "bond") return manualPrice !== null && new Decimal(manualPrice).gt(0);
+  return true;
+}
+
 /** A price observation: the close (instrument currency, decimal string) and its YYYY-MM-DD date. */
 export interface DatedPrice {
   close: string;
