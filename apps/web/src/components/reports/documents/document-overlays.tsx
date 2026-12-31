@@ -43,16 +43,24 @@ function depotNode(doc: InboxDocument, depots: Map<string, DocumentsDepot>) {
   return name ? <DepotName name={name} code={d?.code} /> : "—";
 }
 
-/** The filing a document can be moved to: any depot of the user, a tax year or none. */
+/** The filing a document can be moved to: any depot of the user, a tax year or none, and a
+ *  kind for a document that has one. */
 export interface DocumentFiling {
   /** Omitted to leave the depot untouched (a legacy document without one). */
   portfolioId?: string;
   taxYear: number | null;
+  /** Omitted to leave the kind untouched (a document without one, kind null). */
+  kind?: DocumentKind;
+}
+
+/** "Annual tax report" / "Other document", the label for a document kind. */
+function kindLabel(kind: DocumentKind, t: (key: "kindAnnual" | "kindOther") => string) {
+  return kind === "annual_tax_report" ? t("kindAnnual") : t("kindOther");
 }
 
 /**
- * One document's details (`?doc=<id>`): file, depot, year, source, added; Edit (depot and tax
- * year, saved through the shared save toast), Download and Delete.
+ * One document's details (`?doc=<id>`): file, depot, year, kind, source, added; Edit (depot,
+ * tax year and kind, saved through the shared save toast), Download and Delete.
  */
 export function DocumentDetailOverlay({
   documents,
@@ -66,13 +74,18 @@ export function DocumentDetailOverlay({
   /** Tax years offered when editing, newest first. */
   years: number[];
   onDownload: (doc: InboxDocument) => void;
-  /** Files the document under another depot and/or year; resolves true when it is saved. */
+  /** Files the document under another depot, year and/or kind; resolves true when saved. */
   onUpdate: (doc: InboxDocument, filing: DocumentFiling) => Promise<boolean>;
 }) {
   const t = useTranslations("TaxReports");
   const locale = useLocale();
   const { value } = useReportDetail("doc");
-  const [edit, setEdit] = useState<{ id: string; portfolioId: string; year: string } | null>(null);
+  const [edit, setEdit] = useState<{
+    id: string;
+    portfolioId: string;
+    year: string;
+    kind: DocumentKind | null;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   // A closed overlay forgets its edit, so reopening a document starts on its details.
   if (value === null && edit !== null) setEdit(null);
@@ -81,12 +94,18 @@ export function DocumentDetailOverlay({
   const depotName = (doc: InboxDocument) =>
     (doc.portfolioId ? depots.get(doc.portfolioId)?.name : undefined) ?? doc.portfolioLabel;
 
-  async function save(doc: InboxDocument, e: { portfolioId: string; year: string }) {
+  async function save(
+    doc: InboxDocument,
+    e: { portfolioId: string; year: string; kind: DocumentKind | null },
+  ) {
     setBusy(true);
-    const ok = await onUpdate(doc, {
+    const filing: DocumentFiling = {
       portfolioId: e.portfolioId || undefined,
       taxYear: e.year === "none" ? null : Number(e.year),
-    });
+    };
+    // A document without a kind (a legacy receipt) has no picker and sends none.
+    if (e.kind !== null) filing.kind = e.kind;
+    const ok = await onUpdate(doc, filing);
     setBusy(false);
     if (ok) setEdit(null);
   }
@@ -110,12 +129,13 @@ export function DocumentDetailOverlay({
                 {t("cancel")}
               </Button>
               <Button
-                // A document with no depot can only change its year: nothing to send otherwise.
+                // A document with no depot can only change its year or kind: nothing otherwise.
                 disabled={
                   busy ||
                   (!edit.portfolioId &&
                     !doc.portfolioId &&
-                    edit.year === (doc.taxYear == null ? "none" : String(doc.taxYear)))
+                    edit.year === (doc.taxYear == null ? "none" : String(doc.taxYear)) &&
+                    edit.kind === doc.kind)
                 }
                 onClick={() => void save(doc, edit)}
               >
@@ -139,6 +159,7 @@ export function DocumentDetailOverlay({
                   id: doc.id,
                   portfolioId: doc.portfolioId ?? "",
                   year: doc.taxYear == null ? "none" : String(doc.taxYear),
+                  kind: doc.kind,
                 })
               }
             >
@@ -195,10 +216,31 @@ export function DocumentDetailOverlay({
                   <option value="none">{t("noYear")}</option>
                 </Select>
               </label>
+              {doc.kind !== null && (
+                <label className="grid gap-1.5 text-body-sm font-medium">
+                  {t("kind")}
+                  <Select
+                    value={edit.kind ?? doc.kind}
+                    onChange={(ev) => setEdit({ ...edit, kind: ev.target.value as DocumentKind })}
+                  >
+                    <option value="annual_tax_report">{t("kindAnnual")}</option>
+                    <option value="other">{t("kindOther")}</option>
+                  </Select>
+                </label>
+              )}
               <p className={NOTE}>{t("editNote")}</p>
             </>
           );
         }
+        const rows: [string, ReactNode][] = [
+          [t("kvPortfolio"), depotNode(doc, depots)],
+          [t("kvYear"), doc.taxYear ?? t("noYear")],
+        ];
+        if (doc.kind !== null) rows.push([t("kind"), kindLabel(doc.kind, t)]);
+        rows.push(
+          [t("kvSource"), doc.source === "pytr" ? t("sourceSync") : t("sourceUpload")],
+          [t("kvAdded"), df.format(new Date(doc.storedAt))],
+        );
         return (
           <>
             <div
@@ -212,14 +254,7 @@ export function DocumentDetailOverlay({
                 })}
               </span>
             </div>
-            <KeyValues
-              rows={[
-                [t("kvPortfolio"), depotNode(doc, depots)],
-                [t("kvYear"), doc.taxYear ?? t("noYear")],
-                [t("kvSource"), doc.source === "pytr" ? t("sourceSync") : t("sourceUpload")],
-                [t("kvAdded"), df.format(new Date(doc.storedAt))],
-              ]}
-            />
+            <KeyValues rows={rows} />
             <p className={NOTE}>{t("detailNote")}</p>
           </>
         );

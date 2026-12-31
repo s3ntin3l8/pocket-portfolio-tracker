@@ -187,12 +187,12 @@ export function DocumentsReport({
   }
 
   /**
-   * Files a document under another depot and/or year, then offers Undo (which files it back
-   * where it was). `from` is the filing to restore.
+   * Files a document under another depot, year and/or kind, then offers Undo (which files it
+   * back where it was). `from` is the filing to restore.
    */
   async function handleUpdate(
     id: string,
-    from: { portfolioId?: string | null; taxYear: number | null },
+    from: { portfolioId?: string | null; taxYear: number | null; kind?: DocumentKind | null },
     to: DocumentFiling,
     withUndo = true,
   ) {
@@ -200,6 +200,7 @@ export function DocumentsReport({
       const updated = await api.updateDocument(id, {
         portfolioId: to.portfolioId ?? undefined,
         taxYear: to.taxYear,
+        ...(to.kind === undefined ? {} : { kind: to.kind }),
       });
       const inScope =
         scopedPortfolioIds == null ||
@@ -215,7 +216,11 @@ export function DocumentsReport({
               void handleUpdate(
                 id,
                 to,
-                { portfolioId: from.portfolioId ?? undefined, taxYear: from.taxYear },
+                {
+                  portfolioId: from.portfolioId ?? undefined,
+                  taxYear: from.taxYear,
+                  ...(from.kind == null ? {} : { kind: from.kind }),
+                },
                 false,
               )
           : undefined,
@@ -233,7 +238,11 @@ export function DocumentsReport({
   }
 
   const handleEdit = (doc: InboxDocument, filing: DocumentFiling) =>
-    handleUpdate(doc.id, { portfolioId: doc.portfolioId, taxYear: doc.taxYear }, filing);
+    handleUpdate(
+      doc.id,
+      { portfolioId: doc.portfolioId, taxYear: doc.taxYear, kind: doc.kind },
+      filing,
+    );
 
   async function handleDelete(doc: InboxDocument) {
     try {

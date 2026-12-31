@@ -408,7 +408,11 @@ describe("DocumentsReport", () => {
     await act(async () => {
       fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     });
-    expect(updateDocument).toHaveBeenCalledWith("n1", { portfolioId: "b", taxYear: 2025 });
+    expect(updateDocument).toHaveBeenCalledWith("n1", {
+      portfolioId: "b",
+      taxYear: 2025,
+      kind: "annual_tax_report",
+    });
     expect(toastSaved).toHaveBeenCalledTimes(1);
     // The details now read the new filing, and the grid's cell is in without a reload.
     expect(within(dialog).getByText("2025")).toBeInTheDocument();
@@ -423,7 +427,11 @@ describe("DocumentsReport", () => {
     // Undo files it back where it was.
     updateDocument.mockResolvedValueOnce({ ...noYear });
     await act(async () => toastSaved.mock.calls[0][0]());
-    expect(updateDocument).toHaveBeenLastCalledWith("n1", { portfolioId: "a", taxYear: null });
+    expect(updateDocument).toHaveBeenLastCalledWith("n1", {
+      portfolioId: "a",
+      taxYear: null,
+      kind: "annual_tax_report",
+    });
     expect(within(dialog).getByText("No year")).toBeInTheDocument();
   });
 
@@ -448,7 +456,11 @@ describe("DocumentsReport", () => {
     await act(async () => {
       fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     });
-    expect(updateDocument).toHaveBeenCalledWith("l1", { portfolioId: undefined, taxYear: 2025 });
+    expect(updateDocument).toHaveBeenCalledWith("l1", {
+      portfolioId: undefined,
+      taxYear: 2025,
+      kind: "annual_tax_report",
+    });
     expect(toastSaved).toHaveBeenCalledTimes(1);
     expect(toastSaved.mock.calls[0][0]).toBeTypeOf("function");
 
@@ -457,7 +469,88 @@ describe("DocumentsReport", () => {
     expect(updateDocument).toHaveBeenLastCalledWith("l1", {
       portfolioId: undefined,
       taxYear: null,
+      kind: "annual_tax_report",
     });
+  });
+
+  it("shows an other document's kind and edits it into the coverage without a reload", async () => {
+    const statement = doc({
+      id: "b25",
+      kind: "other",
+      portfolioId: "b",
+      portfolioLabel: "Bank B",
+      taxYear: 2025,
+      originalFilename: "statement_2025.pdf",
+    });
+    updateDocument.mockResolvedValueOnce({ ...statement, kind: "annual_tax_report" });
+    realReplace(null, "", "/en/reports/documents?doc=b25");
+    renderReport({ initialDocuments: [...DOCS, statement] });
+    const dialog = await screen.findByRole("dialog", { name: "statement_2025.pdf" });
+    expect(within(dialog).getByText("Kind")).toBeInTheDocument();
+    expect(within(dialog).getByText("Other document")).toBeInTheDocument();
+    const strip = screen.getByRole("region", {
+      name: "Documents at a glance",
+      hidden: true,
+    });
+    expect(within(strip).getByText(/1 other document/)).toBeInTheDocument();
+    expect(within(strip).getByText("1 of 2")).toBeInTheDocument();
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Edit" }));
+    const kind = within(dialog).getByRole("combobox", { name: "Kind" });
+    expect(kind).toHaveValue("other");
+    fireEvent.change(kind, { target: { value: "annual_tax_report" } });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    });
+    expect(updateDocument).toHaveBeenCalledWith("b25", {
+      portfolioId: "b",
+      taxYear: 2025,
+      kind: "annual_tax_report",
+    });
+    // The details, the grid's cell and the strip's other-document count all follow the update.
+    expect(within(dialog).getByText("Annual tax report")).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("coverage-grid")).getByRole("link", {
+        name: /^Bank B 2025: open the report/,
+        hidden: true,
+      }),
+    ).toBeInTheDocument();
+    expect(within(strip).queryByText(/other document/)).not.toBeInTheDocument();
+    expect(within(strip).getByText("2 of 2")).toBeInTheDocument();
+
+    // Undo restores the kind it had before.
+    updateDocument.mockResolvedValueOnce({ ...statement });
+    await act(async () => toastSaved.mock.calls[0][0]());
+    expect(updateDocument).toHaveBeenLastCalledWith("b25", {
+      portfolioId: "b",
+      taxYear: 2025,
+      kind: "other",
+    });
+  });
+
+  it("hides the kind row and picker for a document without a kind and saves no kind", async () => {
+    const receipt = doc({
+      id: "r1",
+      kind: null,
+      taxYear: null,
+      originalFilename: "receipt.pdf",
+    });
+    updateDocument.mockResolvedValueOnce({ ...receipt, taxYear: 2025 });
+    realReplace(null, "", "/en/reports/documents?doc=r1");
+    renderReport({ initialDocuments: [receipt, ...DOCS] });
+    const dialog = await screen.findByRole("dialog", { name: "receipt.pdf" });
+    expect(within(dialog).queryByText("Kind")).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Edit" }));
+    expect(within(dialog).queryByRole("combobox", { name: "Kind" })).not.toBeInTheDocument();
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Tax year" }), {
+      target: { value: "2025" },
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    });
+    const patch = updateDocument.mock.calls[0]![1] as Record<string, unknown>;
+    expect(patch).toEqual({ portfolioId: "a", taxYear: 2025 });
+    expect(patch).not.toHaveProperty("kind");
   });
 
   it("keeps the edit open and says so when saving fails", async () => {
