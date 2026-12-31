@@ -3,12 +3,12 @@
 import { ChevronDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import { CurrencyOptions } from "@/components/ui/currency-options";
 import { cn } from "@/lib/utils";
 import { FormField } from "@/components/ui/form-field";
 
 // Form-specific: narrower than isIncomeType (excludes interest/bonus_cash shown as Cash)
 const INCOME_TYPES = ["dividend", "coupon"] as const;
-const CURRENCIES = ["IDR", "USD", "EUR", "SGD"];
 
 interface AdvancedFieldsProps {
   type: string;
@@ -120,11 +120,7 @@ export function AdvancedFields({
                 onChange={(e) => setNativeCurrency(e.target.value)}
               >
                 <option value="">{t("subTypeNone")}</option>
-                {CURRENCIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
+                <CurrencyOptions current={nativeCurrency} />
               </Select>
             </FormField>
           )}

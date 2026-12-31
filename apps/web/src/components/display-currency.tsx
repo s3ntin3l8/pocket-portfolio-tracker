@@ -4,9 +4,8 @@ import { useTranslations } from "next-intl";
 import { useApiClient } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
 import { useAutoSave } from "@/lib/use-auto-save";
-import { SegmentedSwitch } from "@/components/ui/segmented-switch";
-
-const CURRENCIES = ["IDR", "USD", "EUR", "SGD"];
+import { Select } from "@/components/ui/select";
+import { CurrencyOptions } from "@/components/ui/currency-options";
 
 /** Mirror the choice into a cookie (1y) so the logged-out landing page can format its demo
  *  figure in a returning user's currency; `user_preferences` stays the source of truth. */
@@ -15,10 +14,10 @@ function writeCurrencyCookie(ccy: string) {
 }
 
 /**
- * "Display currency": a segmented choice from 760px and a picker below it, saved the moment it
- * is picked (the save rule), with Undo in the save toast. Every total in the app is rendered
- * through this currency, so a save re-derives the server data via `router.refresh()`. The cookie
- * is written inside the save, so Undo and Retry set it too.
+ * "Display currency": a select saved the moment it is picked (the save rule), with Undo in
+ * the save toast. Every total in the app is rendered through this currency, so a save
+ * re-derives the server data via `router.refresh()`. The cookie is written inside the save, so
+ * Undo and Retry set it too.
  */
 export function DisplayCurrency({ current }: { current: string }) {
   const t = useTranslations("Settings");
@@ -34,11 +33,13 @@ export function DisplayCurrency({ current }: { current: string }) {
   });
 
   return (
-    <SegmentedSwitch
-      label={t("displayCurrency")}
+    <Select
       value={auto.value}
-      onChange={(ccy) => void auto.commit(ccy)}
-      options={CURRENCIES.map((c) => ({ value: c, label: c }))}
-    />
+      onChange={(e) => void auto.commit(e.target.value)}
+      aria-label={t("displayCurrency")}
+      className="w-full tab:w-auto"
+    >
+      <CurrencyOptions current={auto.value} />
+    </Select>
   );
 }

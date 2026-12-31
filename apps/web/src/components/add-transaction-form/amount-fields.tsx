@@ -5,14 +5,13 @@ import { useTranslations } from "next-intl";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { NumberField } from "@/components/ui/number-field";
+import { CurrencyOptions } from "@/components/ui/currency-options";
 import { AddField, FIELD_SURFACE, FIELD_WORKED_OUT } from "./add-field";
 import { LoanLinkFields } from "./loan-link-fields";
 import { toDecimal, toRaw } from "./totals";
 import type { useTransactionForm } from "./use-transaction-form";
 
 type Form = ReturnType<typeof useTransactionForm>;
-
-export const CURRENCIES = ["IDR", "USD", "EUR", "SGD"];
 
 /** A number field on the form's surface with its currency (or unit) as a suffix. The outer
  *  span is the surface; `aria-invalid`/`aria-describedby` from `AddField` reach the input. */
@@ -61,9 +60,6 @@ const suffixText = "shrink-0 text-xs leading-5 text-muted-foreground";
 /** The currency as the amount field's suffix: a real select (`tx-currency`), drawn as text. */
 function CurrencySuffix({ form }: { form: Form }) {
   const t = useTranslations("Manage.tx");
-  const options = CURRENCIES.includes(form.currency)
-    ? CURRENCIES
-    : [form.currency, ...CURRENCIES].filter(Boolean);
   return (
     <select
       id="tx-currency"
@@ -72,11 +68,7 @@ function CurrencySuffix({ form }: { form: Form }) {
       onChange={(e) => form.setCurrency(e.target.value)}
       className="min-h-hit shrink-0 cursor-pointer appearance-none bg-transparent pl-1 text-right text-xs leading-5 text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring [&>option]:bg-popover [&>option]:text-popover-foreground"
     >
-      {options.map((c) => (
-        <option key={c} value={c}>
-          {c}
-        </option>
-      ))}
+      <CurrencyOptions current={form.currency} />
     </select>
   );
 }

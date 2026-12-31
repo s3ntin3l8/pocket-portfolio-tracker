@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { AddTransactionForm } from "../src/components/add-transaction-form";
 import { ApiError, type Instrument } from "@portfolio/api-client";
@@ -348,6 +348,27 @@ describe("AddTransactionForm", () => {
         instrumentId: null,
         price: "5000000",
       }),
+    );
+  });
+
+  it("offers CHF for a deposit and submits that currency", async () => {
+    const client = makeClient();
+    renderForm(client);
+
+    selectType(messages.TxType.deposit);
+    const currency = document.querySelector<HTMLSelectElement>("#tx-currency")!;
+    expect(within(currency).getByRole("option", { name: "CHF" })).toBeInTheDocument();
+    fireEvent.change(currency, { target: { value: "CHF" } });
+    fireEvent.change(screen.getByLabelText(m.amount), { target: { value: "250" } });
+    fireEvent.change(screen.getByLabelText(m.date, { selector: "input" }), {
+      target: { value: "2026-01-15" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: m.submit }));
+
+    await waitFor(() => expect(client.createTransaction).toHaveBeenCalled());
+    expect(client.createTransaction).toHaveBeenCalledWith(
+      "p1",
+      expect.objectContaining({ type: "deposit", currency: "CHF", price: "250" }),
     );
   });
 
@@ -859,6 +880,16 @@ describe("AddTransactionForm", () => {
         description: "corrected note",
       }),
     );
+  });
+
+  it("offers CHF as the native currency of a dividend", () => {
+    const client = makeClient();
+    renderForm(client);
+
+    selectType(messages.TxType.dividend);
+    openAdvanced();
+    const native = screen.getByLabelText(m.nativeCurrency);
+    expect(within(native).getByRole("option", { name: "CHF" })).toBeInTheDocument();
   });
 
   it("sets kind in the payload when a sub-type is chosen (Advanced collapsible)", async () => {

@@ -11,7 +11,7 @@ import {
   TrConnectionSection,
 } from "@/components/portfolio-form-dialog/sections/connection-section";
 import { CountrySelect } from "@/components/portfolio-form-dialog/sections/country-select";
-import { CURRENCIES } from "@/components/portfolio-form-dialog/constants";
+import { CurrencyOptions } from "@/components/ui/currency-options";
 import { BrokerageIcon } from "@/components/brokerage-icon";
 import { Button } from "@/components/ui/button";
 import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
@@ -500,11 +500,7 @@ export function DepotDetails({
                 value={draft.baseCurrency ?? "EUR"}
                 onChange={(e) => set("baseCurrency", e.target.value)}
               >
-                {[...new Set([...CURRENCIES, draft.baseCurrency ?? "EUR"])].map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
+                <CurrencyOptions current={draft.baseCurrency ?? "EUR"} />
               </Select>
             </div>
             {/* Force the two hint-bearing fields onto their own desk row (col-start-1 keeps Country out of row 2) so their hints do not set the row height beside IBAN/Base currency. */}

@@ -1,7 +1,7 @@
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
+import { CurrencyOptions } from "@/components/ui/currency-options";
 import { cn } from "@/lib/utils";
-import { SEGMENTED, SEGMENT_ITEM } from "@/components/ui/toggle-group";
-import { useSlidingPill } from "@/components/ui/sliding-pill";
 import { Icon, ICONS } from "../icon";
 import { choiceCardClass } from "../choice-card";
 import { FieldLabel, FieldError, GLASS_INPUT } from "./field";
@@ -15,8 +15,6 @@ const BROKERAGE_LIST = [
   "Scalable Capital",
   "Bitpanda",
 ];
-
-const CURRENCY_OPTIONS = ["IDR", "USD", "EUR", "SGD"];
 
 export interface PortfolioCopy {
   nameLabel: string;
@@ -66,7 +64,6 @@ export function PortfolioStep({
   cashCounted: boolean;
   onCashCountedChange: (value: boolean) => void;
 }) {
-  const currencySwitchRef = useSlidingPill<HTMLDivElement>();
   const cashOptions = [
     { key: false as const, title: copy.cashInvestOnly, desc: copy.cashInvestOnlyDesc },
     { key: true as const, title: copy.cashSavings, desc: copy.cashSavingsDesc },
@@ -151,24 +148,14 @@ export function PortfolioStep({
 
       <div className="mb-5.5">
         <FieldLabel className="mb-2">{copy.currencyLabel}</FieldLabel>
-        {/* The shared segmented switch's look (DESIGN.md), kept as plain toggle buttons. */}
-        <div ref={currencySwitchRef} className={cn(SEGMENTED, "w-full")}>
-          {CURRENCY_OPTIONS.map((code) => {
-            const selected = code === currency;
-            return (
-              <button
-                key={code}
-                type="button"
-                aria-pressed={selected}
-                data-state={selected ? "on" : "off"}
-                onClick={() => onCurrencyChange(code)}
-                className={cn(SEGMENT_ITEM, "flex-1 px-2")}
-              >
-                {code}
-              </button>
-            );
-          })}
-        </div>
+        <Select
+          aria-label={copy.currencyLabel}
+          value={currency}
+          onChange={(e) => onCurrencyChange(e.target.value)}
+          className={GLASS_INPUT}
+        >
+          <CurrencyOptions current={currency} />
+        </Select>
       </div>
 
       <div className="mb-2">
