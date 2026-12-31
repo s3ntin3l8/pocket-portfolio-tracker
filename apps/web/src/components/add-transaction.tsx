@@ -19,7 +19,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useApiClient } from "@/lib/api";
 import { suppressNextHistoryBack } from "@/lib/back-to-close-stack";
 import { announceImportChanged } from "@/lib/import-events";
-import { syncUrlParams } from "@/lib/url-state";
+import { refreshWithShallowUrlParams, syncUrlParams } from "@/lib/url-state";
 import { Link, useRouter } from "@/i18n/navigation";
 
 /**
@@ -150,7 +150,7 @@ export function AddTransaction({
     }
     if (draftId) syncUrlParams({ [DRAFT_PARAM]: null });
     if (another) {
-      router.refresh();
+      refreshWithShallowUrlParams(router);
       return;
     }
     // Inside the "+" overlay, close it first, without its history Back (which would cancel
