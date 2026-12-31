@@ -253,6 +253,7 @@ export async function importsRoute(app: FastifyInstance) {
   // the Settings › Data & connections page and the admin panel instead of buried in a single import's errors JSON. Grouped
   // by event type (falling back to the message for the null-eventType / unparseable case),
   // scoped to the user's non-discarded imports, most-frequent first.
+  // API-only by design, see docs/mcp.md
   app.get("/imports/unmapped-types", { preHandler: app.authenticate }, async (request) => {
     const id = request.userId;
     const rows = await app.db

@@ -40,6 +40,7 @@ export function registerDocumentRoutes(app: FastifyInstance) {
     },
   );
 
+  // API-only by design, see docs/trade_republic.md
   app.post(
     "/tr/connection/diagnose-documents",
     { preHandler: app.authenticate },
@@ -207,6 +208,7 @@ export function registerDocumentRoutes(app: FastifyInstance) {
     },
   );
 
+  // API-only by design, see docs/trade_republic.md
   app.post(
     "/tr/connection/backfill-documents",
     { preHandler: app.authenticate },

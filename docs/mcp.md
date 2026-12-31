@@ -49,6 +49,20 @@ to confirm (see `docs/assistant.md`).
 The German tax year summary (`GET /networth/tax/summary`, `docs/tax.md` › "Year summary") is the
 `get_tax_year_summary` tool. The fees report (`GET /networth/fees`, `docs/fees.md`) is available through `get_fees`. The year ledger (`GET /networth/years`, `docs/years.md`) is not exposed either: each of its figures is already reachable through the tool for its source.
 
+`GET /imports/unmapped-types` is where `list_imports` gets its unmapped broker event types: the
+signed-in user's own event types that reached the importer but have no mapping yet (TR
+`unmapped_event_type` / `unparseable_event`, grouped by event type and message across their
+non-discarded imports, most-frequent first). It has no screen in the web app by design — the
+in-app assistant and the MCP `list_imports` tool read it — while the admin variant
+`GET /admin/imports/unmapped-types` (all users, admin-only), which backs the Settings › Data &
+connections server-status line and the Admin page's attention strip, is the one with a screen. Only
+the signed-in user (`app.authenticate`), scoped to their own imports, may call it:
+
+```bash
+curl https://<your-pocket-api>/imports/unmapped-types \
+  -H "Authorization: Bearer <token>"
+```
+
 ## Skills
 
 A 2026-07-28 client also gets Pocket's playbooks as **MCP skills** (`io.modelcontextprotocol/skills`): instructions the

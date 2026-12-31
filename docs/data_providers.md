@@ -219,8 +219,16 @@ and external integrations.
 
 **Run the scrapers on demand** (e.g. right after a deploy, so you don't wait for the cron):
 
-- Admin API: `POST /admin/market-data/scrape` (Authentik admin group) → runs all scrapers
-  and returns `{ antamBuyback, galeri24Buyback, ubsBuyback, navFunds }`.
+`POST /admin/market-data/scrape` runs the built-in scrapers now (Antam, Galeri24 and UBS gold
+buyback, reksa-dana NAV), caches the results in `scraped_quotes`, and returns
+`{ antamBuyback, galeri24Buyback, ubsBuyback, navFunds }`. It has no screen in the web app by
+design, and only an admin (`app.requireAdmin`, Authentik admin group) may call it:
+
+```bash
+curl -X POST https://<your-pocket-api>/admin/market-data/scrape \
+  -H "Authorization: Bearer <token>"
+```
+
 - CLI: `npm run scrape` (in `services/api`, loads `../../.env`), or in a container
   `node dist/db/scrape.js` with `DATABASE_URL` set.
 
