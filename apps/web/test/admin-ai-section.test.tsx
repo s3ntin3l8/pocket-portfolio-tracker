@@ -291,7 +291,7 @@ describe("AI task fallbacks", () => {
   });
 
   it("keeps a disconnected fallback visible and clearable", async () => {
-    renderSection(
+    const client = renderSection(
       makeClient(),
       view({
         tasks: [vision({ fallback: { ...fallback, usable: false } })],
@@ -305,6 +305,34 @@ describe("AI task fallbacks", () => {
       expect(row("vision").getByRole("combobox", { name: /Fallback model/ })).toHaveTextContent(
         "Claude Opus 5.5",
       ),
+    );
+    fireEvent.change(select(), { target: { value: "" } });
+    await waitFor(() =>
+      expect(client.updateAdminAiTask).toHaveBeenCalledWith("vision", {
+        provider: "gemini",
+        model: "gemini-3-flash",
+        effort: null,
+        fallback: null,
+      }),
+    );
+  });
+
+  it.each([
+    ["the fallback provider", "claude"],
+    ["a local provider", "ollama"],
+  ])("clears the remote fallback when switching the primary to %s", async (_label, provider) => {
+    const client = renderSection(makeClient(), view({ tasks: [vision({ fallback })] }));
+    fireEvent.change(row("vision").getByLabelText("Provider"), { target: { value: provider } });
+    expect(client.updateAdminAiTask).not.toHaveBeenCalled();
+    const list = await screen.findByRole("listbox");
+    fireEvent.click(await within(list).findByText("Claude Sonnet 5.5"));
+    await waitFor(() =>
+      expect(client.updateAdminAiTask).toHaveBeenCalledExactlyOnceWith("vision", {
+        provider,
+        model: "claude-sonnet-5-5",
+        effort: null,
+        fallback: null,
+      }),
     );
   });
 
