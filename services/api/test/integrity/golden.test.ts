@@ -44,6 +44,11 @@ import {
   deTaxYearSettingsExpected,
   deTaxYearSettingsRow,
 } from "./ledgers/de-tax-year-settings.js";
+import {
+  deTaxDepotAllocationRow,
+  deTaxDepotAllocationYear,
+  deTaxDepotAllocationYearExpected,
+} from "./ledgers/de-tax-depot-allocation-year.js";
 import { anomalies, anomaliesExpected } from "./ledgers/anomalies.js";
 import { metaBase, metaBaseExpected } from "./ledgers/meta-base.js";
 import { multiBase, multiBaseExpected } from "./ledgers/multi-base.js";
@@ -517,6 +522,56 @@ describe("de-tax-depots: each depot's FSA usage is its own bookings against its 
   });
 });
 
+describe("de-tax-depot-allocation-year: a past year's depot allocation beats today's", () => {
+  let l: LoadedLedger;
+  const e = deTaxDepotAllocationYearExpected;
+  beforeAll(async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(deTaxDepotAllocationYear.asOf) });
+    l = await loadLedger(app, sign, deTaxDepotAllocationYear);
+    const res = await app.inject({
+      method: "PUT",
+      url: `/portfolios/${l.portfolioIds.depot}/tax-allocation`,
+      headers: l.headers,
+      payload: deTaxDepotAllocationRow,
+    });
+    expect(res.statusCode).toBe(200);
+  }, 60_000);
+
+  it.each([e.y2023, e.y2024])(
+    "$year: /portfolios/:id/tax and /networth/tax use that year's allocation",
+    async (want) => {
+      const t = await get(l, `/portfolios/${l.portfolioIds.depot}/tax?year=${want.year}`);
+      expectDecimal(t.allowanceUsage.allowanceAnnual, want.allowanceAnnual, "allowanceAnnual");
+      expectDecimal(t.allowanceUsage.usedYtd, want.used, "usedYtd");
+      expectDecimal(t.allowanceUsage.taxableExcess, want.taxableExcess, "taxableExcess");
+      const depotRow = t.holderDistribution.depots.find(
+        (d: { portfolioId: string }) => d.portfolioId === l.portfolioIds.depot,
+      );
+      expect(depotRow.allocated).toBe(want.allowanceAnnual);
+      expect(depotRow.used).toBe(want.used);
+      expect(depotRow.taxableExcess).toBe(want.taxableExcess);
+      expect(t.holderDistribution.totalAllocated).toBe(want.totalAllocated);
+      expect(t.holderDistribution.remainingToDistribute).toBe(want.remainingToDistribute);
+
+      const [entry] = await get(l, `/networth/tax?year=${want.year}`);
+      expect(entry.distribution.totalAllocated).toBe(want.totalAllocated);
+      expect(entry.distribution.remainingToDistribute).toBe(want.remainingToDistribute);
+      const row = entry.distribution.depots.find(
+        (d: { portfolioId: string }) => d.portfolioId === l.portfolioIds.depot,
+      );
+      expect(row.allocated).toBe(want.allowanceAnnual);
+      expect(row.used).toBe(want.used);
+      expect(row.taxableExcess).toBe(want.taxableExcess);
+    },
+  );
+
+  it("year-less requests keep today's allocation", async () => {
+    const t = await get(l, `/portfolios/${l.portfolioIds.depot}/tax`);
+    expect(t.year).toBe(2025);
+    expectDecimal(t.allowanceUsage.allowanceAnnual, "600.00", "year-less allowanceAnnual");
+    expect(t.holderDistribution.totalAllocated).toBe("600.00");
+  });
+});
 describe("merger", () => {
   let l: LoadedLedger;
   beforeAll(async () => {

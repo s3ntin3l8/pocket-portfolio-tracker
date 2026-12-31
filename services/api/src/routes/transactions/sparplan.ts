@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import {
   accountHolders,
   allocationTargets,
+  portfolioTaxAllocationYear,
   portfolios,
   userPreferences,
   users,
@@ -32,6 +33,7 @@ import {
   eurTaxAmountsIn,
 } from "./tax-helpers.js";
 import type { PortfolioParams } from "./shared.js";
+import { depotAllocationFor } from "./tax-plans.js";
 import {
   loadValuation,
   resolveCostBasisMode,
@@ -210,7 +212,23 @@ export function registerSparplanRoutes(app: FastifyInstance) {
         if (holder) holderProfile = holder;
       }
 
-      if (!portfolio.taxAllowanceAnnual) {
+      // The FSA allocation for the current year (docs/tax.md): the year's own row when there
+      // is one, else today's `portfolios.taxAllowanceAnnual`. The sparplan route works on the
+      // current calendar year only.
+      const taxYear = new Date().getUTCFullYear();
+      const [allocationYearRow] = await app.db
+        .select()
+        .from(portfolioTaxAllocationYear)
+        .where(
+          and(
+            eq(portfolioTaxAllocationYear.portfolioId, portfolioId),
+            eq(portfolioTaxAllocationYear.taxYear, taxYear),
+          ),
+        )
+        .limit(1);
+      const allocationAnnualEur = depotAllocationFor(portfolio, allocationYearRow, taxYear);
+
+      if (!allocationAnnualEur) {
         request.timingMeta = {
           portfolioId,
           hasTargets: true,
@@ -249,17 +267,14 @@ export function registerSparplanRoutes(app: FastifyInstance) {
       // The FSA slice is a euro amount; the trade log is in the base currency (no rate →
       // no allowance to harvest against, reported as fxMissing — never read 1:1).
       const toLog = await eurTaxAmountsIn(app, portfolio.baseCurrency);
-      const allowanceAnnual = toLog ? toLog(portfolio.taxAllowanceAnnual) : "0";
+      const allowanceAnnual = toLog ? toLog(allocationAnnualEur) : "0";
       const taxRate = effectiveCapitalGainsTaxRate(holderProfile ?? {});
       // Same carry-forward rule as `GET /portfolios/:id/tax`: the holder's Verlustvortrag
       // (a euro amount, converted like the FSA slice) applies only when the holder has
       // exactly one depot — so this sell cap never exceeds the Tax page's remaining
       // allowance.
       const lossCarryForward = holderId
-        ? convertLossCarryForward(
-            await depotLossCarryForward(app, id, holderId, new Date().getUTCFullYear()),
-            toLog,
-          )
+        ? convertLossCarryForward(await depotLossCarryForward(app, id, holderId, taxYear), toLog)
         : undefined;
       const usage = allowanceUsageYTD({
         tradeLog,

@@ -89,3 +89,26 @@ export const holderTaxSettingsYear = pgTable(
   },
   (t) => [uniqueIndex("holder_tax_settings_year_holder_year_idx").on(t.holderId, t.taxYear)],
 ).enableRLS();
+
+/**
+ * One depot's German Freistellungsauftrag allocation for one tax year. A year without a row
+ * falls back to `portfolios.taxAllowanceAnnual` (today's value) — see `depotAllocationFor` in
+ * `services/api/src/routes/transactions/tax-plans.ts`. The amount is in EUR, like the depot
+ * allocation it overrides.
+ */
+export const portfolioTaxAllocationYear = pgTable(
+  "portfolio_tax_allocation_year",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    portfolioId: uuid("portfolio_id")
+      .notNull()
+      .references(() => portfolios.id, { onDelete: "cascade" }),
+    taxYear: integer("tax_year").notNull(),
+    taxAllowanceAnnual: numeric("tax_allowance_annual").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("portfolio_tax_allocation_year_portfolio_year_idx").on(t.portfolioId, t.taxYear),
+  ],
+).enableRLS();

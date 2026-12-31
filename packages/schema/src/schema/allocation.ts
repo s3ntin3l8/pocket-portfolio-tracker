@@ -61,3 +61,11 @@ export const holderTaxSettingsSetSchema = z.object({
   churchTax: z.boolean().nullish(),
 });
 export type HolderTaxSettingsSet = z.infer<typeof holderTaxSettingsSetSchema>;
+
+/** One depot's German FSA allocation for one tax year. A null deletes the year's row, so the
+ *  depot falls back to `portfolios.taxAllowanceAnnual` (today's value). */
+export const portfolioTaxAllocationSetSchema = z.object({
+  taxYear: z.number().int().min(2000).max(2100),
+  taxAllowanceAnnual: decimalString.nullish(),
+});
+export type PortfolioTaxAllocationSet = z.infer<typeof portfolioTaxAllocationSetSchema>;

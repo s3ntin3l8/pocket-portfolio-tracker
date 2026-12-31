@@ -149,6 +149,7 @@ import type {
   LossCarryforwardResponse,
   LossCarryforwardEntry,
   HolderTaxSettingsYear,
+  PortfolioTaxAllocationYear,
   PortfolioTaxSummary,
   TaxSummaryHolder,
   TaxYearSummaryEntry,
@@ -515,6 +516,19 @@ export function createApiClient(config: ApiClientConfig) {
     updatePortfolio: (portfolioId: string, input: Partial<PortfolioInput>) =>
       request<Portfolio>("PATCH", `/portfolios/${portfolioId}`, input),
     deletePortfolio: (portfolioId: string) => request<void>("DELETE", `/portfolios/${portfolioId}`),
+
+    /** One depot's per-year FSA allocation (docs/tax.md); null when the year has no row. */
+    getPortfolioTaxAllocation: (portfolioId: string, taxYear: number) =>
+      request<PortfolioTaxAllocationYear>(
+        "GET",
+        `/portfolios/${portfolioId}/tax-allocation?taxYear=${taxYear}`,
+      ),
+    /** Replaces the year's allocation; a null deletes the year's row. */
+    setPortfolioTaxAllocation: (
+      portfolioId: string,
+      data: { taxYear: number; taxAllowanceAnnual?: string | null },
+    ) =>
+      request<PortfolioTaxAllocationYear>("PUT", `/portfolios/${portfolioId}/tax-allocation`, data),
 
     // Financed-gold (cicilan) loans: depart from the repayment schedule.
     listLoans: (portfolioId: string) =>
