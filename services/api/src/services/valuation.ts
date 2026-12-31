@@ -20,6 +20,7 @@ import { getFxRates, makeFxRateFn, recordFxMissing, type FxProvider } from "./fx
 import { materializeManualPriceRow } from "./instruments.js";
 import { toCoreTxns } from "./tx-core.js";
 import { logTiming } from "../lib/timing.js";
+import { valuationNow } from "../lib/valuation-now.js";
 import { cachedOnlyKeySuffix, isFxCachedOnly } from "../lib/fx-cached-only.js";
 import type { FastifyBaseLogger } from "fastify";
 
@@ -103,8 +104,9 @@ export async function valuePortfolio(
   costBasisMode?: CostBasisMode,
   cashCounted = true,
   _log?: FastifyBaseLogger,
-  /** Injectable clock for deterministic date handling. Defaults to the real clock. */
-  now: Date = new Date(),
+  /** Injectable clock for deterministic date handling. Defaults to the real clock
+   *  (pinned to DEMO_NOW in the demo, like the other valuation read paths). */
+  now: Date = valuationNow(),
   /** FX provider for today's rates; `null` = cached rates only (read-scoped PAT, audit A7).
    *  Left `undefined`, the configured provider. */
   fxProvider?: FxProvider | null,
@@ -365,21 +367,27 @@ export async function valuePortfolioCached(
   costBasisMode?: CostBasisMode,
   cashCounted = true,
   /** Injectable clock for deterministic TTL tests (mirrors readThroughQuotes' `now` param) —
-   *  defaults to the real clock in production. */
-  now: number = Date.now(),
+   *  defaults to the real clock in production. Also the valuation instant when given;
+   *  left unset, the valuation follows valuationNow() (the pinned demo clock in the demo)
+   *  while the cache TTL still ticks on the real wall clock. */
+  now?: number,
   _log?: FastifyBaseLogger,
   /** See {@link valuePortfolio}. A cached-only (`null`) valuation is cached under its own
    *  key, so a read-scoped PAT's possibly-degraded result is never served to a session. */
   fxProvider?: FxProvider | null,
 ): Promise<Valuation> {
+  const cacheNow = now ?? Date.now();
   // `derivationCacheKey` already keys a read-scoped PAT's request apart; an explicit `null`
   // provider outside such a request gets the same suffix.
   const key =
     derivationCacheKey(portfolioId, displayCurrency, costBasisMode, cashCounted) +
     (fxProvider === null && !isFxCachedOnly() ? ":ro" : "");
   const hit = derivationCache.get(key);
-  if (hit && hit.expiresAt > now) {
-    logTiming(undefined, "valuePortfolioCached HIT", 0, { key, ttlRemaining: hit.expiresAt - now });
+  if (hit && hit.expiresAt > cacheNow) {
+    logTiming(undefined, "valuePortfolioCached HIT", 0, {
+      key,
+      ttlRemaining: hit.expiresAt - cacheNow,
+    });
     return withFxMissingRecorded(hit.promise);
   }
   logTiming(undefined, "valuePortfolioCached MISS", 0, { key });
@@ -392,10 +400,10 @@ export async function valuePortfolioCached(
     costBasisMode,
     cashCounted,
     _log,
-    new Date(now),
+    now === undefined ? valuationNow() : new Date(now),
     fxProvider,
   );
-  derivationCache.set(key, { expiresAt: now + DERIVATION_CACHE_TTL_MS, promise });
+  derivationCache.set(key, { expiresAt: cacheNow + DERIVATION_CACHE_TTL_MS, promise });
   // A failed computation must not poison the cache for the rest of the TTL window — drop
   // it immediately so the next call retries instead of re-throwing a stale error.
   promise.catch(() => {

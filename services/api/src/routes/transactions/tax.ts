@@ -28,6 +28,7 @@ import { loadEstimatedVorabRows } from "../../services/vorab-estimate.js";
 import { mapPool } from "../../lib/promise-pool.js";
 import { toDecimalSafe } from "../../lib/decimal-safe.js";
 import { currentFxMissing } from "../../lib/fx-missing.js";
+import { valuationNow } from "../../lib/valuation-now.js";
 
 /**
  * Coerce Drizzle's `fxRates: Record<string, string>` (returned by loadValuation) into the
@@ -93,7 +94,7 @@ export function registerTaxRoutes(app: FastifyInstance) {
       const { portfolioId } = request.params;
       const portfolio = request.portfolio;
 
-      const now = new Date();
+      const now = valuationNow();
       const parsedYear = parseYear(request.query.year);
       if (parsedYear === "invalid") return reply.code(400).send({ error: "invalid_year" });
       const year = parsedYear ?? now.getUTCFullYear();
@@ -235,7 +236,7 @@ export function registerTaxRoutes(app: FastifyInstance) {
                 valuation.summary,
                 portfolio.baseCurrency,
                 year,
-                new Date(),
+                valuationNow(),
                 cas,
               )
             ).toString();
@@ -460,7 +461,7 @@ export function registerTaxRoutes(app: FastifyInstance) {
       const portfolio = request.portfolio;
       const year = request.query.year
         ? parseInt(request.query.year, 10)
-        : new Date().getUTCFullYear();
+        : valuationNow().getUTCFullYear();
       const regime = await resolveTaxRegime(app, id);
       const log = await portfolioTradeLog(app, {
         portfolio,
@@ -581,7 +582,9 @@ async function networthTaxDetail(
 ) {
   const id = request.userId;
   const { holderId } = request.query;
-  const year = request.query.year ? parseInt(request.query.year, 10) : new Date().getUTCFullYear();
+  const year = request.query.year
+    ? parseInt(request.query.year, 10)
+    : valuationNow().getUTCFullYear();
 
   if (holderId != null) {
     const [holder] = await app.db
@@ -687,7 +690,7 @@ async function networthTax(
   const { holderId: filterHolderId } = request.query;
   const parsedYear = parseYear(request.query.year);
   if (parsedYear === "invalid") return reply.code(400).send({ error: "invalid_year" });
-  const year = parsedYear ?? new Date().getUTCFullYear();
+  const year = parsedYear ?? valuationNow().getUTCFullYear();
 
   const [u] = await app.db
     .select({ displayCurrency: users.displayCurrency })
@@ -737,7 +740,7 @@ async function networthTax(
     }));
   }
 
-  const now = new Date();
+  const now = valuationNow();
   const costBasisMode = await resolveCostBasisMode(app, id);
   const plans = await loadNetworthTaxPlans(app, {
     userId: id,

@@ -24,6 +24,7 @@ import {
 import { getFxRates, makeFxRateFn } from "../../services/fx.js";
 import { parseCouponRateSchedule } from "../../services/instruments.js";
 import { corporateActionsFor, instrumentMeta } from "./shared.js";
+import { valuationNow } from "../../lib/valuation-now.js";
 
 export async function buildIncomeStats(
   app: FastifyInstance,
@@ -33,7 +34,7 @@ export async function buildIncomeStats(
   /** The depot of each transaction: depot-scoped corporate actions apply to that depot only. */
   portfolioIdOf: (txId: string) => string | undefined,
 ) {
-  const now = new Date();
+  const now = valuationNow();
   const incomeTxns = coreTxns.filter((t) => t.type === "dividend" || t.type === "coupon");
   const interestTxns = coreTxns.filter((t) => t.type === "interest");
   // Non-instrument income that still counts toward the totals (see `otherEvents` below).
