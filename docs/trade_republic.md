@@ -298,6 +298,35 @@ Two independent, best-effort document paths, both non-fatal on failure:
   (`storeInboxDocument`, category `tax_report`, kind `annual_tax_report`) every sync, independent of the
   `documentRetention` toggle. Idempotent per `(userId, sourceEventId)`.
 
+`POST /tr/connection/diagnose-documents` is the end-to-end health check for a connection's
+document pipeline and has no screen in the web app by design. Only the signed-in user
+(`app.authenticate`), for their own connected TR connection (409 `not_connected` or
+`no_portfolio`), may call it. It round-trips a temporary object through storage (put, signed
+URL, get, delete) and, when pytr is enabled and a `pytr` transaction carries a document ref,
+tries to download that one candidate PDF. It returns `connectionId`, `portfolioId`,
+`documentRetention`, `storage`, `python` and counts of `pytr` transactions / with document
+refs / retained documents; raw storage and downloader error text is shown only to admins,
+other callers get a sanitised message:
+
+```bash
+curl -X POST https://<your-pocket-api>/tr/connection/diagnose-documents \
+  -H "Authorization: Bearer <token>"
+```
+
+`POST /tr/connection/backfill-documents` manually fills the gap the future-only retention
+download leaves and has no screen in the web app by design. Only the signed-in user
+(`app.authenticate`), for their own connected TR portfolio (409 `not_connected` or
+`no_portfolio`), may call it. For a portfolio with `documentRetention` enabled (else 409
+`document_retention_disabled`), it downloads the postbox PDFs of `pytr` transactions that have
+a document ref but no stored document yet, stores and links them, finalizes the receipts and
+enriches those transactions from the stored PDFs. It returns
+`{ scanned, eligible, downloaded, stored, linked, failures }`:
+
+```bash
+curl -X POST https://<your-pocket-api>/tr/connection/backfill-documents \
+  -H "Authorization: Bearer <token>"
+```
+
 ## Sync schedule
 
 TR sync runs **hourly** via a background job (`TR_SYNC_QUEUE`, cron `0 * * * *`,

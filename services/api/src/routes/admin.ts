@@ -49,6 +49,7 @@ export async function adminRoute(app: FastifyInstance) {
   // Run the built-in scrapers now and cache the results, instead of waiting for the
   // scheduler's cron. Handy right after a deploy to populate scraped_quotes immediately.
   // Each scraper handles its own failures, so a dead source just yields null / 0 here.
+  // API-only by design, see docs/data_providers.md
   app.post("/admin/market-data/scrape", { preHandler: app.requireAdmin }, async () => {
     const antamBuyback = await refreshAntamBuyback(app.db);
     const galeri24Buyback = await refreshGaleri24Buyback(app.db);
