@@ -227,7 +227,8 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   broker feed without the carried basis (TR always; IBKR without `costBasisPrice`/`costBasisMoney`
   — `positionAmount` is market value and is never booked as cost) emits the `transfer_in` draft
   at price 0 with `attention: ["needs_cost_basis"]`; both confirm paths
-  (`/imports/:id/confirm`, `…/transactions/resolve-drafts`) refuse a price-0 `transfer_in` with 400
+  (`/imports/:id/confirm`, `…/transactions/resolve-drafts`) and restoring an archived row through
+  `PATCH …/transactions/:id/status` refuse a price-0 `transfer_in` with 400
   `transfer_cost_basis_required` until the user enters it (#818).
 - **The TWR chain's single-day guard drops a day beyond ±`SINGLE_DAY_MAX_PCT` (50%) — and neutralizes a V-pair.**
   The cap is asymmetric in effect: an artifact removing 33–50% in one day is accepted, the
