@@ -85,7 +85,12 @@ export const loadAnomalyBadge = cache(async (): Promise<{ count: number }> => {
 });
 
 export type ContributionsView =
-  | { status: "ok"; data: ContributionStats; valueHistory: PerformancePoint[] }
+  | {
+      status: "ok";
+      data: ContributionStats;
+      valueHistory: PerformancePoint[];
+      scope: { portfolioId?: string; holderId?: string };
+    }
   | { status: "empty" }
   | DataFailure;
 
@@ -111,7 +116,8 @@ export async function loadContributions(): Promise<ContributionsView> {
     } catch {
       // History unavailable — chart degrades gracefully.
     }
-    return { status: "ok", data, valueHistory };
+    const scope = selected ? { portfolioId: selected.id } : holderId ? { holderId } : {};
+    return { status: "ok", data, valueHistory, scope };
   } catch (err) {
     return classifyFailure(err);
   }
