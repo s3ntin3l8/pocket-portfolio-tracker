@@ -2,13 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
-import { choose, pickerTrigger } from "./picker-helpers";
+import idMessages from "../messages/id.json";
+import { choose, openPicker, pickerTrigger } from "./picker-helpers";
 import { FilterBar } from "../src/components/transactions-table/filter-bar";
 
 const t = messages.Transactions;
 const b = messages.Transactions.banners;
 
-function renderBar(over: Partial<React.ComponentProps<typeof FilterBar>> = {}) {
+function renderBar(
+  over: Partial<React.ComponentProps<typeof FilterBar>> = {},
+  locale: "en" | "id" = "en",
+) {
   const props: React.ComponentProps<typeof FilterBar> = {
     showFlagged: false,
     flaggedCount: 0,
@@ -22,7 +26,7 @@ function renderBar(over: Partial<React.ComponentProps<typeof FilterBar>> = {}) {
     ...over,
   };
   render(
-    <NextIntlClientProvider locale="en" messages={messages}>
+    <NextIntlClientProvider locale={locale} messages={locale === "en" ? messages : idMessages}>
       <FilterBar {...props} />
     </NextIntlClientProvider>,
   );
@@ -55,9 +59,9 @@ describe("Activity FilterBar", () => {
     expect(screen.queryByRole("combobox")).toBeNull();
   });
 
-  it("treats an unknown type as All", () => {
+  it("treats an unknown type as All types", () => {
     renderBar({ typeFilter: "investments" });
-    expect(pickerTrigger(t.filterType)).toHaveTextContent(t.filterAll);
+    expect(pickerTrigger(t.filterType)).toHaveTextContent(t.filterAllTypes);
   });
 
   it("picks a year, and clears it with All years", () => {
@@ -69,12 +73,43 @@ describe("Activity FilterBar", () => {
     expect(props.onNavigateWithParam).toHaveBeenCalledWith("year", "2026");
   });
 
-  it("hides the year picker for a single year and the drafts picker without drafts", () => {
+  it("hides the year picker for a single year and the draft toggle without drafts", () => {
     renderBar({ yearOptions: ["2026"] });
     expect(screen.queryByRole("button", { name: new RegExp(`^${t.filterYear}: `) })).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: new RegExp(`^${t.filterDraftLabel}: `) }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Drafts \(/ })).toBeNull();
+  });
+
+  it.each([
+    ["en", t, "All types", "All years"],
+    ["id", idMessages.Transactions, "Semua jenis", "Semua tahun"],
+  ] as const)("names the neutral picker options in %s", (locale, labels, allTypes, allYears) => {
+    renderBar({}, locale);
+    expect(pickerTrigger(labels.filterType)).toHaveTextContent(allTypes);
+    openPicker(labels.filterType);
+    expect(screen.getByRole("menuitemradio", { name: allTypes })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    expect(pickerTrigger(labels.filterYear)).toHaveTextContent(allYears);
+    openPicker(labels.filterYear);
+    expect(screen.getByRole("menuitemradio", { name: allYears })).toBeInTheDocument();
+  });
+
+  it.each([0, 3])("keeps two filter rows with %i drafts", (draftCount) => {
+    renderBar({ draftCount });
+    const firstRow = pickerTrigger(t.filterType).parentElement;
+    const search = screen.getByRole("searchbox", { name: t.searchPlaceholder });
+    const toggle = screen.queryByRole("button", { name: /^Drafts \(/ });
+
+    expect(firstRow?.parentElement?.children).toHaveLength(2);
+    expect(firstRow).toContainElement(pickerTrigger(t.filterYear));
+    expect(firstRow?.nextElementSibling).toContainElement(search);
+    if (draftCount > 0) {
+      expect(firstRow).toContainElement(toggle);
+      expect(firstRow).toHaveClass("grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]");
+      expect(toggle).toHaveClass("h-hit");
+    } else {
+      expect(firstRow).toHaveClass("grid-cols-2");
+      expect(toggle).toBeNull();
+    }
   });
 
   it("toggles needs review, naming it in full while showing only the count on phones", () => {

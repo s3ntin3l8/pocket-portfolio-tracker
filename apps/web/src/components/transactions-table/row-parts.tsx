@@ -15,9 +15,11 @@ import type { DepotOption } from "@/components/add-transaction-form/depot-field"
 import type { PickablePortfolio } from "@/components/portfolio-picker";
 import type { TxRow } from "./types";
 
-/** A tag on a row: an outlined pill (Draft, Archived, Cash-neutral). */
-export const ROW_TAG =
-  "inline-flex shrink-0 items-center whitespace-nowrap rounded-pill px-2 text-micro font-medium text-muted-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]";
+const TAG_SHAPE =
+  "inline-flex shrink-0 items-center whitespace-nowrap rounded-pill px-2 text-micro font-medium";
+
+export const ROW_TAG = `${TAG_SHAPE} text-muted-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]`;
+export const DRAFT_TAG = `${TAG_SHAPE} bg-pill text-pill-foreground`;
 
 /**
  * The flags a row carries after its title: the anomaly marker (error or warning), the
@@ -55,7 +57,7 @@ export function TxFlags({
           </span>
         </InfoTip>
       )}
-      {tags && status === "draft" && <span className={ROW_TAG}>{tm("status.badgeDraft")}</span>}
+      {tags && status === "draft" && <span className={DRAFT_TAG}>{tm("status.badgeDraft")}</span>}
       {tags && status === "draft" && tx.viaAssistant && (
         <span className={cn(ROW_TAG, "gap-1")}>
           <Sparkles aria-hidden className="size-3" />

@@ -476,7 +476,7 @@ describe("aggregate + misc loaders", () => {
     expect(await api.loadGoldReport()).toMatchObject({ status: "unavailable" });
   });
 
-  it("loadContributions reads holder scope from the cookie; portfolio cookie wins", async () => {
+  it("loadContributions exposes the resolved URL scope for CSV export", async () => {
     h.client.listPortfolios = async () => PF;
     const getContributions = vi.fn(async () => ({ displayCurrency: "IDR", netContributed: "500" }));
     const getPortfolioContributions = vi.fn(async (id: string) => ({
@@ -487,34 +487,31 @@ describe("aggregate + misc loaders", () => {
     h.client.getContributions = getContributions;
     h.client.getPortfolioContributions = getPortfolioContributions;
 
-    // No selection → aggregate with undefined holderId.
+    h.cookies = { pf: "p2" };
+    h.requestHeaders = { "x-pocket-scope": "all" };
     let res = await api.loadContributions();
-    expect(res).toMatchObject({ status: "ok" });
+    expect(res.status === "ok" && res.scope).toEqual({});
     expect(getContributions).toHaveBeenCalledWith(undefined);
 
-    // Holder scope cookie → aggregate with holderId.
     // resolveHolderScope validates: need ≥2 portfolios owned by the holder.
     h.client.listPortfolios = async () => [
       { id: "p1", name: "A", baseCurrency: "IDR", accountHolderId: "holder-xyz" },
       { id: "p2", name: "B", baseCurrency: "EUR", accountHolderId: "holder-xyz" },
     ];
-    h.cookies = { pf: "holder:holder-xyz" };
+    h.requestHeaders = { "x-pocket-scope": "h:holder-xyz" };
     getContributions.mockClear();
     res = await api.loadContributions();
-    expect(res).toMatchObject({ status: "ok" });
+    expect(res.status === "ok" && res.scope).toEqual({ holderId: "holder-xyz" });
     expect(getContributions).toHaveBeenCalledWith("holder-xyz");
     // Restore PF for the next assertion.
     h.client.listPortfolios = async () => PF;
 
-    // Portfolio selected cookie → per-portfolio path, no holderId.
-    h.cookies = { pf: "p1" };
+    h.requestHeaders = { "x-pocket-scope": "p:p1" };
     getContributions.mockClear();
     res = await api.loadContributions();
-    expect(res).toMatchObject({ status: "ok" });
+    expect(res.status === "ok" && res.scope).toEqual({ portfolioId: "p1" });
     expect(getPortfolioContributions).toHaveBeenCalledWith("p1");
     expect(getContributions).not.toHaveBeenCalled();
-
-    h.cookies = {};
   });
 
   it("loadDocuments keeps a holder scope to that holder's portfolios", async () => {
