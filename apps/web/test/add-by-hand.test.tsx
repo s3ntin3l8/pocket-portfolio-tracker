@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within, act } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { ApiError, type ImportDetail, type Instrument } from "@portfolio/api-client";
 import { onImportChanged } from "../src/lib/import-events";
@@ -887,5 +887,58 @@ describe("AddTransaction with ?draft=", () => {
     api.current = { ...makeClient(), getImport };
     render(wrap(<AddTransaction portfolioId="p1" portfolios={portfolios} />));
     expect(getImport).not.toHaveBeenCalled();
+  });
+});
+
+describe("add and enter another on a shallow URL param (#1867)", () => {
+  it("refreshes again when Back leaves the overlay entry", async () => {
+    search.value = new URLSearchParams("add=manual");
+    // Next's history state on the overlay entry still says the page was rendered with no
+    // search params: what a shallow ?add= write leaves behind.
+    window.history.replaceState(
+      { __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: { tree: {}, renderedSearch: "" } },
+      "",
+      "/en/transactions?add=manual",
+    );
+    const client = makeClient();
+    api.current = client;
+    render(
+      wrap(
+        <AddTransaction
+          portfolioId="p1"
+          portfolios={[{ id: "p1", name: "Main", brokerage: null, accountHolder: null }]}
+          initial={{
+            type: "buy",
+            instrumentId: "i1",
+            instrument: {
+              symbol: "BBCA",
+              name: "Bank Central Asia",
+              assetClass: "equity",
+              unit: "shares",
+            },
+            quantity: "1",
+            price: "10",
+            fees: "0",
+            currency: "IDR",
+            executedAt: "2026-02-03T00:00:00.000Z",
+          }}
+        />,
+        true,
+      ),
+    );
+    fireEvent.click(screen.getByRole("button", { name: tb.another }));
+    await waitFor(() => expect(client.createTransaction).toHaveBeenCalled());
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+
+    // Back lands on the page entry below (clean URL, matching rendered search).
+    window.history.replaceState(
+      { __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: { tree: {}, renderedSearch: "" } },
+      "",
+      "/en/transactions",
+    );
+    act(() => {
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    expect(router.refresh).toHaveBeenCalledTimes(2);
   });
 });

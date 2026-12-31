@@ -39,3 +39,46 @@ export function syncUrlParams(updates: Record<string, string | null>): void {
   for (const key of NEXT_HISTORY_KEYS) delete state[key];
   window.history.replaceState(state, "", next);
 }
+
+/**
+ * Whether Next's history entry for this page was rendered with different search params than
+ * the address bar shows now: what a shallow write (`syncUrlParams` / `replaceUrlParam`) leaves,
+ * because Next's restore puts its old `renderedSearch` into the history state.
+ */
+function shallowUrlStatePending(): boolean {
+  if (typeof window === "undefined") return false;
+  const tree = window.history.state?.__PRIVATE_NEXTJS_INTERNALS_TREE as
+    { renderedSearch?: unknown } | undefined;
+  return typeof tree?.renderedSearch === "string" && tree.renderedSearch !== window.location.search;
+}
+
+let healArmed = false;
+
+/** Refresh once more after Back leaves an entry whose URL state was ahead of Next's tree. */
+function healOnLeave(router: { refresh: () => void }): void {
+  if (healArmed || !shallowUrlStatePending()) return;
+  healArmed = true;
+  window.addEventListener(
+    "popstate",
+    () => {
+      healArmed = false;
+      router.refresh();
+      // The entry Back landed on can itself be shallow-written; heal again when it is left.
+      healOnLeave(router);
+    },
+    { once: true },
+  );
+}
+
+/**
+ * `router.refresh()` for a change saved while the current history entry carries a shallow URL
+ * param (#1867); use it instead of calling the router directly. Next's tree on that entry was
+ * rendered for the earlier URL, so the refresh mismatches and Next (16.5) aborts the page
+ * segment's data in the entry's back/forward cache: going Back restores it, the page suspends
+ * for good and no later URL change renders. Refreshing again when that entry is left replaces
+ * the data on the entry below.
+ */
+export function refreshWithShallowUrlParams(router: { refresh: () => void }): void {
+  router.refresh();
+  healOnLeave(router);
+}
