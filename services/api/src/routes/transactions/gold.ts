@@ -14,6 +14,7 @@ import { getFxRates, makeFxRateFn } from "../../services/fx.js";
 import {
   instrumentMeta,
   loadValuation,
+  resolveCostBasisMode,
   PORTFOLIO_VALUATION_CONCURRENCY,
   type PortfolioParams,
 } from "./shared.js";
@@ -61,6 +62,7 @@ async function buildGoldReport(
   app: FastifyInstance,
   pfs: { id: string; cashCounted: boolean }[],
   display: string,
+  costBasisMode: Parameters<typeof loadValuation>[3],
 ) {
   const today = toDateKey(new Date());
   const perPortfolio = await mapPool(pfs, PORTFOLIO_VALUATION_CONCURRENCY, async (p) => {
@@ -68,7 +70,7 @@ async function buildGoldReport(
       app,
       p.id,
       display,
-      undefined,
+      costBasisMode,
       p.cashCounted,
     );
     return { portfolioId: p.id, coreTxns, summary, priceAsOf };
@@ -230,7 +232,7 @@ async function buildGoldReport(
 }
 
 export function registerGoldRoutes(app: FastifyInstance) {
-  app.get<{ Querystring: { holderId?: string } }>(
+  app.get<{ Querystring: { holderId?: string; costBasis?: string } }>(
     "/networth/gold",
     { preHandler: app.authenticate },
     async (request, reply) => {
@@ -262,21 +264,24 @@ export function registerGoldRoutes(app: FastifyInstance) {
             : eq(portfolios.userId, id),
         );
       request.timingMeta = { portfolioCount: pfs.length };
-      return buildGoldReport(app, pfs, display);
+      const costBasisMode = await resolveCostBasisMode(app, id, request.query);
+      return buildGoldReport(app, pfs, display, costBasisMode);
     },
   );
 
-  app.get<{ Params: PortfolioParams }>(
+  app.get<{ Params: PortfolioParams; Querystring: { costBasis?: string } }>(
     "/portfolios/:portfolioId/gold",
     { preHandler: [app.authenticate, app.requirePortfolio] },
     async (request) => {
       request.timingName = "GET /portfolios/:id/gold";
       request.timingMeta = { portfolioId: request.portfolio.id };
       const portfolio = request.portfolio;
+      const costBasisMode = await resolveCostBasisMode(app, request.userId, request.query);
       return buildGoldReport(
         app,
         [{ id: portfolio.id, cashCounted: portfolio.cashCounted }],
         portfolio.baseCurrency,
+        costBasisMode,
       );
     },
   );

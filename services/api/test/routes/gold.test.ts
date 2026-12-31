@@ -480,6 +480,65 @@ describe("gold report", () => {
     expect(res.statusCode).toBe(404);
     expect((await app.inject({ method: "GET", url: "/networth/gold" })).statusCode).toBe(401);
   });
+  it("keeps the purchase-price cost when no cost-basis preference is saved", async () => {
+    const res = await app.inject({ method: "GET", url: "/networth/gold", headers: auth(owner) });
+    expect(res.statusCode).toBe(200);
+    const planned = res.json().holdings[0];
+    expect(planned.symbol).toBe("G24:PLAN-1");
+    // Buy leg cost only (3 × 1166.66 + 0.02 = 3500): the booked repayment's margin is not added.
+    expect(Number(planned.cost)).toBeCloseTo(3500, 6);
+  });
+
+  it("values gold at total_paid when that cost-basis preference is saved", async () => {
+    const put = await app.inject({
+      method: "PUT",
+      url: "/me/preferences",
+      headers: auth(owner),
+      payload: { costBasisMode: "total_paid" },
+    });
+    expect(put.statusCode).toBe(200);
+    try {
+      const goldRes = await app.inject({
+        method: "GET",
+        url: "/networth/gold",
+        headers: auth(owner),
+      });
+      expect(goldRes.statusCode).toBe(200);
+      const planned = goldRes.json().holdings[0];
+      expect(planned.symbol).toBe("G24:PLAN-1");
+
+      const summaryRes = await app.inject({
+        method: "GET",
+        url: `/portfolios/${ownerPf}/summary`,
+        headers: auth(owner),
+      });
+      expect(summaryRes.statusCode).toBe(200);
+      const summaryHolding = summaryRes
+        .json()
+        .holdings.find((h: { instrumentId: string }) => h.instrumentId === planInstrumentId);
+      // The gold report's cost matches the portfolio summary's cost-basis display under the same
+      // saved preference, and is higher than the purchase-price cost because of the paid margin.
+      expect(planned.cost).toBe(summaryHolding.costBasisDisplay);
+      expect(Number(planned.cost)).toBeCloseTo(3600, 6);
+
+      const purchaseRes = await app.inject({
+        method: "GET",
+        url: "/networth/gold?costBasis=purchase_price",
+        headers: auth(owner),
+      });
+      expect(purchaseRes.statusCode).toBe(200);
+      const purchasePlanned = purchaseRes.json().holdings[0];
+      expect(Number(purchasePlanned.cost)).toBeCloseTo(3500, 6);
+      expect(planned.cost).not.toBe(purchasePlanned.cost);
+    } finally {
+      await app.inject({
+        method: "PUT",
+        url: "/me/preferences",
+        headers: auth(owner),
+        payload: { costBasisMode: "purchase_price" },
+      });
+    }
+  });
 });
 
 describe("the api-client's gold row type", () => {
