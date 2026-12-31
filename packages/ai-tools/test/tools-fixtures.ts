@@ -201,6 +201,8 @@ export const client = {
   getIncome: rec("getIncome", { total: "2", ...leaky }),
   getPortfolioContributions: rec("getPortfolioContributions", { net: "1", ...leaky }),
   getContributions: rec("getContributions", { net: "2", ...leaky }),
+  getNetworthFees: rec("getNetworthFees", { total: { total: "7" }, ...leaky }),
+  getPortfolioFees: rec("getPortfolioFees", { total: { total: "3" }, ...leaky }),
   getPortfolioTax: rec("getPortfolioTax", {
     year: 2026,
     regime: "DE",
@@ -384,6 +386,8 @@ export const inputs: Record<string, unknown> = {
   get_performance: { portfolioId: P1 },
   get_income: { portfolioId: P1 },
   get_contributions: {},
+  get_fees: {},
+  "get_fees#portfolio": { portfolioId: P1 },
   get_tax_summary: { year: 2025 },
   get_tax_year_summary: { year: 2025, holderId: H1 },
   "get_tax_summary#portfolio": { portfolioId: P1, year: 2025 },
