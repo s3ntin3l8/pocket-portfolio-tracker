@@ -223,7 +223,6 @@ in an S3 bucket. Set this in `.env.prod`:
 
 ```bash
 STORAGE_PROVIDER=folder
-STORAGE_PUBLIC_URL=/api/backend
 ```
 
 Folder storage signs its download links with `DB_ENCRYPTION_KEY`, so that must be set. The
@@ -233,10 +232,10 @@ the database only records that a file exists. Do not set `STORAGE_FOLDER_PATH`; 
 `/app/storage` is not on the volume (delete the line if you copied `.env.example`).
 
 `STORAGE_PUBLIC_URL` is what goes in front of `/storage/…` in a download link. In this stack
-the API is not public, so it must be `/api/backend`: the link then goes through the web app's
-same-origin proxy, which needs a signed-in browser session. Left empty, the link points at
-`/storage/…` on the web app, which answers 404. Use an absolute API origin
-(`https://api.example.com`) only if you expose the API's `/storage` route there yourself.
+the API is not public, so it defaults to `/api/backend` (also when set empty in `.env.prod`):
+the link then goes through the web app's same-origin proxy, which needs a signed-in browser
+session. You do not need to set it. Set an absolute API origin (`https://api.example.com`)
+only if you expose the API's `/storage` route there yourself.
 
 Check these before you update an existing deployment:
 

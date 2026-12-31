@@ -58,7 +58,7 @@ describe("compose API environment", () => {
     expect(apiEnvironment("docker-compose.prod.yml")).toMatchObject({
       STORAGE_PROVIDER: "${STORAGE_PROVIDER:-s3}",
       STORAGE_FOLDER_PATH: "${STORAGE_FOLDER_PATH:-/app/storage}",
-      STORAGE_PUBLIC_URL: "${STORAGE_PUBLIC_URL:-}",
+      STORAGE_PUBLIC_URL: "${STORAGE_PUBLIC_URL:-/api/backend}",
     });
     expect(read("docker-compose.prod.yml")).toMatch(/^ {6}- apistorage:\/app\/storage\r?$/m);
   });
