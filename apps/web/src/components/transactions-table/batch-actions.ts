@@ -8,7 +8,27 @@ import { useApiClient } from "@/lib/api";
 import { apiErrorCode } from "@portfolio/api-client";
 import { importIdsOf, useAfterDraftsChanged } from "@/lib/use-assistant-return-after-change";
 import type { TxRow } from "./types";
-import { groupIdsByPortfolio, runBulkByPortfolio, type SelectionEntry } from "./bulk";
+import {
+  groupIdsByPortfolio,
+  runBulkByPortfolio,
+  type BulkFailure,
+  type SelectionEntry,
+} from "./bulk";
+
+type BulkFailureKey = "deleteFailed" | "resolveFailed" | "reassignFailed" | "resolveOneFailed";
+
+/** Seconds to wait when `err` is a 429, null when it is a 429 without a hint, else undefined. */
+function rateLimitOf(err: unknown): number | null | undefined {
+  if (!err || typeof err !== "object" || (err as { status?: unknown }).status !== 429) {
+    return undefined;
+  }
+  const retryAfter = (err as { retryAfter?: unknown }).retryAfter;
+  return typeof retryAfter === "number" && retryAfter > 0 ? retryAfter : null;
+}
+
+function rateLimitedError(failures: BulkFailure[]): unknown {
+  return (failures.find((f) => rateLimitOf(f.error) !== undefined) ?? failures[0])?.error;
+}
 
 /**
  * Bulk/single mutations behind the Activity selection bar and detail sheet: batch delete,
@@ -18,9 +38,11 @@ import { groupIdsByPortfolio, runBulkByPortfolio, type SelectionEntry } from "./
 export function useBatchActions({
   selectedEntries,
   clearSelection,
+  keepSelected,
 }: {
   selectedEntries: SelectionEntry[];
   clearSelection: () => void;
+  keepSelected: (ids: Iterable<string>) => void;
 }) {
   const tTx = useTranslations("Transactions");
   const tr = useTranslations("Transactions.reassign");
@@ -33,14 +55,35 @@ export function useBatchActions({
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [reassignRows, setReassignRows] = useState<SelectionEntry[] | null>(null);
 
+  function toastFailure(err: unknown, fallbackKey: BulkFailureKey) {
+    const retryAfter = rateLimitOf(err);
+    if (retryAfter === null) toast.error(tTx("rateLimitedNoTime"));
+    else if (retryAfter !== undefined) toast.error(tTx("rateLimited", { seconds: retryAfter }));
+    else toast.error(tTx(fallbackKey));
+  }
+
+  // A partial failure leaves the server with some rows changed and some not: clear the
+  // selection only when every request went through, otherwise keep the entries of the
+  // portfolios that failed so the user can retry them.
+  function applyOutcomeSelection(failures: BulkFailure[]) {
+    if (failures.length === 0) {
+      clearSelection();
+      return;
+    }
+    const failed = new Set(failures.map((f) => f.portfolioId));
+    keepSelected(selectedEntries.filter((e) => failed.has(e.portfolioId)).map((e) => e.id));
+  }
+
   async function onBatchDelete() {
     setBusy(true);
     try {
-      await runBulkByPortfolio(groupIdsByPortfolio(selectedEntries), (portfolioId, ids) =>
-        api.bulkDeleteTransactions(portfolioId, ids),
+      const { failures } = await runBulkByPortfolio(
+        groupIdsByPortfolio(selectedEntries),
+        (portfolioId, ids) => api.bulkDeleteTransactions(portfolioId, ids),
       );
       const { ids, unknown } = importIdsOf(selectedEntries.filter((e) => e.status === "draft"));
-      clearSelection();
+      applyOutcomeSelection(failures);
+      if (failures.length > 0) toastFailure(rateLimitedError(failures), "deleteFailed");
       router.refresh();
       await afterDraftsChanged(ids, unknown);
     } finally {
@@ -53,16 +96,21 @@ export function useBatchActions({
     setBusy(true);
     try {
       const drafts = selectedEntries.filter((e) => e.status === "draft");
-      await runBulkByPortfolio(groupIdsByPortfolio(drafts), (portfolioId, ids) =>
-        api.resolveDraftTransactions(portfolioId, ids, action),
+      const { failures } = await runBulkByPortfolio(
+        groupIdsByPortfolio(drafts),
+        (portfolioId, ids) => api.resolveDraftTransactions(portfolioId, ids, action),
       );
       const { ids, unknown } = importIdsOf(drafts);
-      clearSelection();
+      applyOutcomeSelection(failures);
+      if (failures.length > 0) {
+        if (failures.some((f) => apiErrorCode(f.error) === "transfer_cost_basis_required")) {
+          toast.error(tTx("draftTransferCostBasisRequired"));
+        } else {
+          toastFailure(rateLimitedError(failures), "resolveFailed");
+        }
+      }
       router.refresh();
       await afterDraftsChanged(ids, unknown);
-    } catch (err) {
-      if (!handleResolveError(err)) throw err;
-      router.refresh(); // other portfolios' batches may have gone through
     } finally {
       setBusy(false);
     }
@@ -86,29 +134,43 @@ export function useBatchActions({
       // when handing off to the assistant so Back reveals Activity.
       await afterDraftsChanged([tx.importId], false, closeDetail);
     } catch (err) {
-      if (!handleResolveError(err)) throw err;
+      if (!handleResolveError(err)) toastFailure(err, "resolveOneFailed");
     } finally {
       setResolvingId(null);
     }
   }
 
   async function doReassign(targetPortfolioId: string) {
-    const queued = (reassignRows ?? []).filter((r) => r.portfolioId !== targetPortfolioId);
-    let moved = 0;
-    let skipped = 0;
-    const results = await runBulkByPortfolio(groupIdsByPortfolio(queued), (pid, ids) =>
-      api.reassignTransactions(pid, ids, targetPortfolioId),
-    );
-    for (const r of results) {
-      moved += r.moved;
-      skipped += r.skippedConflicts + r.skippedLoans;
+    setBusy(true);
+    try {
+      const queued = (reassignRows ?? []).filter((r) => r.portfolioId !== targetPortfolioId);
+      let moved = 0;
+      let skipped = 0;
+      const { results, failures } = await runBulkByPortfolio(
+        groupIdsByPortfolio(queued),
+        (pid, ids) => api.reassignTransactions(pid, ids, targetPortfolioId),
+      );
+      for (const r of results) {
+        moved += r.moved;
+        skipped += r.skippedConflicts + r.skippedLoans;
+      }
+      if (failures.length === 0) {
+        if (moved === 0) toast.info(tr("none"));
+        else if (skipped > 0) toast.success(tr("successWithSkips", { moved, skipped }));
+        else toast.success(tr("success", { count: moved }));
+      } else {
+        if (moved > 0) {
+          if (skipped > 0) toast.success(tr("successWithSkips", { moved, skipped }));
+          else toast.success(tr("success", { count: moved }));
+        }
+        toastFailure(rateLimitedError(failures), "reassignFailed");
+      }
+      applyOutcomeSelection(failures);
+      router.refresh();
+    } finally {
+      setReassignRows(null);
+      setBusy(false);
     }
-    if (moved === 0) toast.info(tr("none"));
-    else if (skipped > 0) toast.success(tr("successWithSkips", { moved, skipped }));
-    else toast.success(tr("success", { count: moved }));
-    setReassignRows(null);
-    clearSelection();
-    router.refresh();
   }
 
   return {
