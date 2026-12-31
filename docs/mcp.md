@@ -54,8 +54,8 @@ signed-in user's own event types that reached the importer but have no mapping y
 `unmapped_event_type` / `unparseable_event`, grouped by event type and message across their
 non-discarded imports, most-frequent first). It has no screen in the web app by design — the
 in-app assistant and the MCP `list_imports` tool read it — while the admin variant
-`GET /admin/imports/unmapped-types` (all users, admin-only), which backs the Settings › Data &
-connections server-status line and the Admin page's attention strip, is the one with a screen. Only
+`GET /admin/imports/unmapped-types` (all users, admin-only), which backs the Server box on the
+Settings page and the Admin page's attention strip, is the one with a screen. Only
 the signed-in user (`app.authenticate`), scoped to their own imports, may call it:
 
 ```bash
