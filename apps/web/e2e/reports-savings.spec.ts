@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
 /**
@@ -8,6 +9,35 @@ import { expect, test } from "@playwright/test";
  */
 
 const chart = (page: import("@playwright/test").Page) => page.getByTestId("savings-chart");
+
+test("downloads the monthly contributions CSV", async ({ page }) => {
+  await page.goto("/en/savings?scope=all");
+  await expect(chart(page)).toHaveAttribute("data-projection", "off");
+  const button = page.getByRole("button", { name: "Export CSV" });
+  await expect(button).toBeVisible();
+  const [download] = await Promise.all([page.waitForEvent("download"), button.click()]);
+  expect(download.suggestedFilename()).toBe("contributions.csv");
+  const csv = new TextDecoder().decode(await readFile(await download.path()));
+  const [header, firstRow] = csv.split(/\r?\n/);
+  expect(header).toMatch(/^month,net_contributed/);
+  expect(firstRow).toMatch(/^\d{4}-\d{2},/);
+});
+
+test("does not offer an export for a depot without contributions", async ({ page }) => {
+  const created = await page.request.post("/api/backend/portfolios", {
+    data: { name: "Empty Savings e2e", baseCurrency: "EUR", cashCounted: true },
+  });
+  expect(created.status()).toBe(201);
+  const { id } = (await created.json()) as { id: string };
+  try {
+    await page.goto(`/en/savings?scope=p:${id}`);
+    await expect(page.getByText("No contributions yet")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Export CSV" })).toHaveCount(0);
+  } finally {
+    const removed = await page.request.delete(`/api/backend/portfolios/${id}`);
+    expect(removed.ok()).toBe(true);
+  }
+});
 
 test("the projection switch is view state in the URL", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

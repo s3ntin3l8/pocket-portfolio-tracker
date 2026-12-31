@@ -2,6 +2,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { PiggyBank } from "lucide-react";
 import { DataState } from "@/components/data-state";
 import { ReportFrame } from "@/components/reports/frame/report-frame";
+import { SavingsExport } from "@/components/reports/savings/savings-export";
 import { SavingsReport } from "@/components/reports/savings/savings-report";
 import { retryAfterOf } from "@/lib/data-status";
 import { savingsCashOf } from "@/lib/savings-cash";
@@ -28,8 +29,8 @@ export default async function SavingsPage({ params }: { params: Promise<{ locale
     loadYearLedger(),
   ]);
 
-  const frame = (children: React.ReactNode) => (
-    <ReportFrame title={t("title")} subtitle={t("subtitle")}>
+  const frame = (children: React.ReactNode, actions?: React.ReactNode) => (
+    <ReportFrame title={t("title")} subtitle={t("subtitle")} actions={actions}>
       {children}
     </ReportFrame>
   );
@@ -88,5 +89,6 @@ export default async function SavingsPage({ params }: { params: Promise<{ locale
       }
       currentYear={currentYear}
     />,
+    <SavingsExport {...result.scope} />,
   );
 }

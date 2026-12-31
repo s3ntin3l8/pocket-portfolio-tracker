@@ -880,6 +880,8 @@
     "annualReturn": "Imbal hasil tahunan",
     "years": "{count, plural, other {# tahun}}",
     "emptyTitle": "Belum ada setoran",
+    "exportCsv": "Ekspor CSV",
+    "exportFailed": "Kontribusi tidak dapat diekspor",
     "emptyBody": "Catat setoran atau pembelian rencana tabungan, dan kemajuan menabung Anda muncul di sini.",
     "sparplanTitle": "Rencana tabungan",
     "nowPct": "{pct} sekarang",
