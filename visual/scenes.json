@@ -679,7 +679,8 @@
         }
       ],
       "tags": ["check", "audit"],
-      "schemes": ["dark"]
+      "schemes": ["dark"],
+      "viewports": ["desktop", "w768", "w1024", "phone"]
     },
     {
       "name": "holdings-depot-tr-expired",

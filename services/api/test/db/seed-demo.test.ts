@@ -6,6 +6,7 @@ import { generateKeyPair } from "jose";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { Decimal } from "decimal.js";
 import {
+  accountHolders,
   benchmarkPrices,
   documents,
   fxRates,
@@ -1166,4 +1167,51 @@ describe("seedDemo — savings plan status stability across dates", () => {
       vi.useRealTimers();
     }
   }, 180_000);
+});
+
+describe("seedDemo — the child's three positions (#1374)", () => {
+  afterEach(async () => {
+    await getDb().delete(users).where(eq(users.email, "seed-demo-admin-test@example.com"));
+    await closeDb();
+  });
+
+  // Two depots and three positions puts the child's Holdings scope in the nested-depots layout
+  // (`holdingsScopeLayout` in apps/web), so the `holdings-person` scene renders it.
+  it("gives the child three positions across two depots", async () => {
+    await ensureDb();
+    await seedDemo();
+    const db = getDb();
+    const [user] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, "seed-demo-admin-test@example.com"));
+    const [child] = await db
+      .select({ id: accountHolders.id })
+      .from(accountHolders)
+      .where(and(eq(accountHolders.userId, user!.id), eq(accountHolders.name, "Sample Child")));
+    const depots = await db
+      .select()
+      .from(portfolios)
+      .where(eq(portfolios.accountHolderId, child!.id));
+    expect(depots).toHaveLength(2);
+
+    const stub = { getQuotes: async () => ({}) } as unknown as MarketDataService;
+    const symbols: string[] = [];
+    for (const depot of depots) {
+      const { summary, metaById } = await valuePortfolio(
+        db,
+        stub,
+        24 * 60 * 60 * 1000,
+        depot.id,
+        depot.baseCurrency,
+        undefined,
+        depot.cashCounted,
+      );
+      for (const holding of summary.holdings) {
+        if (new Decimal(holding.quantity).isZero()) continue;
+        symbols.push(metaById.get(holding.instrumentId)?.symbol ?? holding.instrumentId);
+      }
+    }
+    expect(symbols.sort()).toEqual(["IWDA", "RDSAHAM", "VWCE"]);
+  }, 30_000);
 });
