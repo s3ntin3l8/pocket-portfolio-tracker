@@ -2147,6 +2147,12 @@
     },
     "draftsToggle": "Drafts ({count})",
     "draftTransferCostBasisRequired": "An incoming transfer has no cost basis yet. Edit the draft and enter the price you originally paid per share, then confirm it.",
+    "deleteFailed": "Couldn't delete all selected transactions. Some may not have been deleted — try again.",
+    "resolveFailed": "Couldn't update all selected drafts. Some may not have been updated — try again.",
+    "resolveOneFailed": "Couldn't update this draft. Please try again.",
+    "reassignFailed": "Couldn't move all selected transactions. Some may not have been moved — try again.",
+    "rateLimited": "Too many requests. Try again in {seconds} seconds.",
+    "rateLimitedNoTime": "Too many requests. Wait a moment, then try again.",
     "reassign": {
       "title": "Reassign to portfolio",
       "description": "Move these transactions to another portfolio. Holdings and contributions follow them.",
