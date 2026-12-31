@@ -2060,6 +2060,7 @@
   "Transactions": {
     "title": "Activity",
     "filterAll": "All",
+    "filterAllTypes": "All types",
     "filterType": "Type",
     "filterLabel": "Filters",
     "filterYear": "Year",
@@ -2144,9 +2145,7 @@
       "loadMore": "Load more",
       "showingCount": "Showing {shown} of {total}"
     },
-    "filterDraftLabel": "Draft filter",
-    "draftShowAll": "All",
-    "draftOnly": "Drafts only ({count})",
+    "draftsToggle": "Drafts ({count})",
     "draftTransferCostBasisRequired": "An incoming transfer has no cost basis yet. Edit the draft and enter the price you originally paid per share, then confirm it.",
     "reassign": {
       "title": "Reassign to portfolio",

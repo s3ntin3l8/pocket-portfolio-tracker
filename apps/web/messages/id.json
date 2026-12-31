@@ -2060,6 +2060,7 @@
   "Transactions": {
     "title": "Aktivitas",
     "filterAll": "Semua",
+    "filterAllTypes": "Semua jenis",
     "filterType": "Jenis",
     "filterLabel": "Filter",
     "filterYear": "Tahun",
@@ -2144,9 +2145,7 @@
       "loadMore": "Muat lainnya",
       "showingCount": "Menampilkan {shown} dari {total}"
     },
-    "filterDraftLabel": "Filter draf",
-    "draftShowAll": "Semua",
-    "draftOnly": "Hanya draf ({count})",
+    "draftsToggle": "Draf ({count})",
     "draftTransferCostBasisRequired": "Transfer masuk belum memiliki biaya perolehan. Ubah draf dan isi harga beli awal per unit, lalu konfirmasi.",
     "reassign": {
       "title": "Pindahkan ke portofolio",
