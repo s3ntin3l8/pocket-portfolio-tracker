@@ -452,8 +452,9 @@ function logVPairs(found: { dates: [string, string]; growths: [Decimal, Decimal]
  *   flow in a per-leg pending amount. The pending flow is booked once in `entry.flow` on the
  *   day the leg next accepts a value (a plausible day or the re-anchor day), then reset. If
  *   the leg's series ends before it accepts another value, its last raw value and the pending
- *   flow are accepted together on its last present date, so value and flow agree and a
- *   recorded flow is never booked against a stale anchor. The plausibility test nets out both
+ *   flow are accepted together on its last present date and that value is carried on every
+ *   later aggregate date where the leg has no row, so value and flow agree and a recorded
+ *   flow is never booked against a stale anchor. The plausibility test nets out both
  *   today's flow and deferred flows; for an inflow (or a day with a deferred flow) it measures
  *   the residual gain against the prior value plus the net flow.
  * - **Present, implausible, AND exactly zero**: treated as a genuine termination (the position
@@ -581,9 +582,16 @@ export function aggregateValueFlows(
     // against a stale carried value (which would read as a return on the aggregate).
     if (!pendingFlow.isZero() && rows.length > 0) {
       const lastRaw = rows[rows.length - 1]!;
-      const last = byDate.get(lastRaw.date)!;
-      last.mv = last.mv.add(D(lastRaw.marketValue).sub(lastGoodMv!));
-      last.flow = last.flow.add(pendingFlow);
+      const accepted = D(lastRaw.marketValue);
+      const delta = accepted.sub(lastGoodMv!);
+      // Correct the last present date's contribution and every later date where this leg
+      // has no row and would otherwise carry the stale anchor forward.
+      for (const date of dates) {
+        if (date < lastRaw.date) continue;
+        const entry = byDate.get(date)!;
+        entry.mv = entry.mv.add(delta);
+      }
+      byDate.get(lastRaw.date)!.flow = byDate.get(lastRaw.date)!.flow.add(pendingFlow);
     }
   }
 

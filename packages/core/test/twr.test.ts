@@ -856,6 +856,28 @@ describe("aggregateValueFlows: a large buy into a near-empty leg", () => {
     expect(lastPct).toBeCloseTo((-3000 / 100010) * 100, 8);
   });
 
+  it("carries the accepted series-end value to later dates where the leg has no row", () => {
+    const legA: DailyValueFlow[] = [
+      { date: "2026-01-01", marketValue: "100000", effectiveFlow: "0" },
+      { date: "2026-01-02", marketValue: "100000", effectiveFlow: "0" },
+      { date: "2026-01-03", marketValue: "100000", effectiveFlow: "0" },
+      { date: "2026-01-04", marketValue: "100000", effectiveFlow: "0" },
+    ];
+    const legB: DailyValueFlow[] = [
+      { date: "2026-01-01", marketValue: "10", effectiveFlow: "0" },
+      { date: "2026-01-02", marketValue: "10", effectiveFlow: "0" },
+      { date: "2026-01-03", marketValue: "2010", effectiveFlow: "5000" },
+    ];
+    const aggregate = aggregateValueFlows([legA, legB]);
+
+    expect(aggregate[2]).toMatchObject({ marketValue: "102010", effectiveFlow: "5000" });
+    // Jan 4 has no row for B: carry the accepted 2,010, not the stale 10, so the
+    // aggregate value stays flat instead of booking a spurious loss.
+    expect(aggregate[3]).toMatchObject({ marketValue: "102010", effectiveFlow: "0" });
+    const index = chainIndex(aggregate);
+    expect(Number(index[3]!.pct)).toBeCloseTo(Number(index[2]!.pct), 8);
+  });
+
   it("accepts a negative pending flow at series end with the leg's last value", () => {
     const legA: DailyValueFlow[] = [
       { date: "2026-01-01", marketValue: "100000", effectiveFlow: "0" },
