@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * Activity's "Drafts only" filter after the last draft is resolved (#1531): the filter leaves
+ * Activity's draft filter after the last draft is resolved (#1531): the filter leaves
  * the URL and the depot's full list shows, never the first-run empty state. Runs in a depot of
  * its own, deleted afterwards, so the shared demo is not changed for the specs after it.
  */
@@ -70,18 +70,23 @@ async function expectFullList(page: Page, depotId: string, rows: number) {
   await expect(page.getByText("No transactions yet")).toHaveCount(0);
 }
 
+async function enableDraftFilter(page: Page, count: number) {
+  const unpressed = page.getByRole("button", { name: `Drafts (${count})`, pressed: false });
+  // A click before hydration can be ignored. If a click takes effect between retries,
+  // wait for the URL without pressing the toggle again.
+  await expect(async () => {
+    if (await unpressed.isVisible()) await unpressed.click({ timeout: 2000 });
+    await expect(page).toHaveURL(/[?&]status=draft(?:&|$)/, { timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
+}
+
 test("confirming the last drafts returns to the full list", async ({ page }) => {
   const depot: Depot = {};
   try {
     const id = await seedDepot(page, depot, 2);
     await page.goto(`/en/transactions?scope=p:${id}`);
     await expect(detailButtons(page)).toHaveCount(3);
-    // Retried: the server-rendered picker can be used before React listens to it.
-    await expect(async () => {
-      await page.getByRole("button", { name: /^Draft filter: / }).click();
-      await page.getByRole("menuitemradio", { name: /^Drafts only/ }).click();
-      await expect(page).toHaveURL(/status=draft/, { timeout: 2000 });
-    }).toPass({ timeout: 20_000 });
+    await enableDraftFilter(page, 2);
     await expect(detailButtons(page)).toHaveCount(2);
     await page.getByRole("button", { name: "Select rows" }).click();
     await page.locator("main table thead [role=checkbox]").click();
@@ -119,3 +124,49 @@ test("a drafts deep link for a depot without drafts shows the full list", async 
     await removeDepot(page, depot);
   }
 });
+
+for (const drafts of [0, 2]) {
+  test(`phone filters occupy two rows with ${drafts} drafts`, async ({ page }) => {
+    const depot: Depot = {};
+    try {
+      const id = await seedDepot(page, depot, drafts);
+      // A second booked year makes the year picker available in both draft states.
+      const priorYear = await page.request.post(`${API}/portfolios/${id}/transactions`, {
+        data: {
+          type: "deposit",
+          price: "100",
+          quantity: "1",
+          currency: "EUR",
+          executedAt: "2025-01-05",
+        },
+      });
+      expect(priorYear.status()).toBe(201);
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/en/transactions?scope=p:${id}`);
+      const type = page.getByRole("button", { name: "Type: All types" });
+      const year = page.getByRole("button", { name: "Year: All years" });
+      const toggle = page.getByRole("button", { name: /^Drafts \(/ });
+      const search = page.getByRole("searchbox", { name: "Search transactions…" });
+
+      const top = await type.evaluate((el) => el.getBoundingClientRect().top);
+      expect(
+        Math.abs((await year.evaluate((el) => el.getBoundingClientRect().top)) - top),
+      ).toBeLessThanOrEqual(2);
+      expect(await search.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThan(top);
+      if (drafts > 0) {
+        expect(
+          Math.abs((await toggle.evaluate((el) => el.getBoundingClientRect().top)) - top),
+        ).toBeLessThanOrEqual(2);
+        await enableDraftFilter(page, drafts);
+        await expect(toggle).toHaveAttribute("aria-pressed", "true");
+        await toggle.click();
+        await expect(page).not.toHaveURL(/[?&]status=/);
+      } else {
+        await expect(toggle).toHaveCount(0);
+      }
+    } finally {
+      await removeDepot(page, depot);
+    }
+  });
+}

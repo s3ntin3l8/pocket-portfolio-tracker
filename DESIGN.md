@@ -741,11 +741,17 @@ label for file imports), the title, draft count, depot (`DepotName` or "Depot ch
 date, and **Review** / two-step **Discard** actions; more than three collapse behind "Show all N".
 No colour outside the depot code and the destructive confirm step.
 
-A draft the assistant wrote straight into the ledger is an ordinary draft row in the list, with an
-outlined neutral "Assistant" tag (the assistant's icon and the word) in the tag line next to
-Draft, on phone and desktop; confirmed, the tag goes and the row keeps its source chip. When the
+On phone and desktop, the tag line of a draft row starts with a filled neutral **Draft** pill.
+Assistant drafts also show the outlined **Assistant** tag. **Archived** and **Cash-neutral** use
+the same outline. Once a draft is confirmed, the row keeps its source chip. When the
 user reached Activity from the chat's Review draft and the last draft of that proposal is
 confirmed or discarded, the assistant opens again over Activity.
+
+On phones, Type and Year default to **All types** and **All years**. When drafts exist or the
+draft filter is active, the 44px **Drafts (N)** toggle shares the first row with the pickers.
+It sets or clears `?status=draft` and uses the filled neutral pill when pressed. Search and its
+actions occupy the second row in either state. From a 672px content width, Type uses a
+segmented switch whose neutral option is **All**, with Year and the draft toggle inline.
 
 ### Motion
 

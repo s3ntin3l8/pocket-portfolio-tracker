@@ -17,7 +17,6 @@ import {
   detailButton,
   setMockPathname,
 } from "./transactions-table-helpers";
-import { choose, openPicker, pickerTrigger } from "./picker-helpers";
 import { TransactionsTable, txNetAmount, type TxRow } from "../src/components/transactions-table";
 
 describe("TransactionsTable", () => {
@@ -215,9 +214,7 @@ describe("TransactionsTable", () => {
         </NextIntlClientProvider>,
       );
       // The chip count is the server's, not the 1 draft that happens to be loaded.
-      openPicker(messages.Transactions.filterDraftLabel);
-      expect(screen.getByRole("menuitemradio", { name: "Drafts only (30)" })).toBeInTheDocument();
-      fireEvent.click(screen.getByRole("menuitemradio", { name: "Drafts only (30)" }));
+      fireEvent.click(screen.getByRole("button", { name: "Drafts (30)", pressed: false }));
       expect(push).toHaveBeenCalledWith("/transactions?status=draft&page=1");
     });
 
@@ -255,10 +252,7 @@ describe("TransactionsTable", () => {
           <TransactionsTable rows={[]} total={0} draftCount={0} statusFilter="draft" />
         </NextIntlClientProvider>,
       );
-      expect(pickerTrigger(messages.Transactions.filterDraftLabel)).toHaveTextContent(
-        "Drafts only (0)",
-      );
-      choose(messages.Transactions.filterDraftLabel, messages.Transactions.draftShowAll);
+      fireEvent.click(screen.getByRole("button", { name: "Drafts (0)", pressed: true }));
       expect(push).toHaveBeenCalledWith("/transactions?page=1");
     });
 
@@ -368,7 +362,7 @@ describe("TransactionsTable", () => {
       // Page 1 has zero drafts — the draft filter should NOT be visible initially.
       expect(
         screen.queryByRole("button", {
-          name: new RegExp(`^${messages.Transactions.filterDraftLabel}: `),
+          name: /^Drafts \(/,
         }),
       ).toBeNull();
 
@@ -377,7 +371,7 @@ describe("TransactionsTable", () => {
       await waitFor(() => expect(spy).toHaveBeenCalled());
 
       // Now that the draft is accumulated, the filter must appear.
-      expect(pickerTrigger(messages.Transactions.filterDraftLabel)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Drafts (1)" })).toBeInTheDocument();
 
       vi.unstubAllGlobals();
     });
@@ -430,13 +424,7 @@ describe("TransactionsTable", () => {
       await waitFor(() => expect(spy).toHaveBeenCalled());
 
       // The filter should show the correct draft count (2).
-      expect(pickerTrigger(messages.Transactions.filterDraftLabel)).toHaveTextContent(
-        messages.Transactions.draftShowAll,
-      );
-      // The option text includes the count.
-      openPicker(messages.Transactions.filterDraftLabel);
-      expect(screen.getByRole("menuitemradio", { name: /Drafts only \(2\)/ })).toBeInTheDocument();
-      fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+      expect(screen.getByRole("button", { name: "Drafts (2)" })).toBeInTheDocument();
 
       vi.unstubAllGlobals();
     });
@@ -459,7 +447,7 @@ describe("TransactionsTable", () => {
 
       // Switch to drafts filter — 1 draft loaded, but total (26) > accumulatedRows.length
       // is now false (26 === 26), so Load more hides.
-      choose(messages.Transactions.filterDraftLabel, /Drafts only/);
+      fireEvent.click(screen.getByRole("button", { name: /^Drafts \(/ }));
 
       // All pages loaded — Load more should be hidden.
       expect(screen.queryByRole("button", { name: tb.loadMore })).toBeNull();
@@ -575,7 +563,7 @@ describe("TransactionsTable", () => {
       );
 
       // Switch to drafts filter.
-      choose(messages.Transactions.filterDraftLabel, /Drafts only/);
+      fireEvent.click(screen.getByRole("button", { name: /^Drafts \(/ }));
 
       // 10 drafts visible, all fit in one page — but total (30) > accumulatedRows (10),
       // so Load More must stay visible to allow loading more pages.

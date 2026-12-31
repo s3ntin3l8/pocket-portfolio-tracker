@@ -18,6 +18,7 @@ import {
   setMockPathname,
 } from "./transactions-table-helpers";
 import { openPicker, pickerTrigger } from "./picker-helpers";
+import { DRAFT_TAG, ROW_TAG } from "../src/components/transactions-table/row-parts";
 import { TransactionsTable, type TxRow } from "../src/components/transactions-table";
 
 describe("TransactionsTable", () => {
@@ -27,6 +28,32 @@ describe("TransactionsTable", () => {
     reassignTransactions.mockClear();
     push.mockClear();
     setMockPathname("/transactions");
+  });
+
+  it("shows a filled Draft tag before Assistant and keeps Archived outlined in both layouts", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <TransactionsTable
+          rows={[
+            { ...ROWS[0], status: "draft", viaAssistant: true },
+            { ...ROWS[1], status: "archived" },
+          ]}
+        />
+      </NextIntlClientProvider>,
+    );
+    const { badgeDraft, badgeAssistant, badgeArchived } = messages.Manage.status;
+    const draftTags = screen.getAllByText(badgeDraft, { exact: true });
+    expect(draftTags).toHaveLength(2);
+    for (const tag of draftTags) {
+      expect(tag).toHaveClass(DRAFT_TAG, { exact: true });
+      expect(tag).toHaveClass("bg-pill", "text-pill-foreground");
+      expect(tag.nextElementSibling).toHaveTextContent(badgeAssistant);
+    }
+    const archivedTags = screen.getAllByText(badgeArchived, { exact: true });
+    expect(archivedTags).toHaveLength(2);
+    for (const tag of archivedTags) {
+      expect(tag).toHaveClass(ROW_TAG, { exact: true });
+    }
   });
 
   describe("list filters", () => {
@@ -882,9 +909,7 @@ describe("TransactionsTable", () => {
 
       // Before turning on "Show flagged only": accumulatedRows has 2 rows, 1 is a draft
       // (NON_FLAGGED_DRAFT). draftCount = 1.
-      openPicker(messages.Transactions.filterDraftLabel);
-      expect(screen.getByRole("menuitemradio", { name: /Drafts only \(1\)/ })).toBeInTheDocument();
-      fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+      expect(screen.getByRole("button", { name: "Drafts (1)" })).toBeInTheDocument();
 
       // Turn on "Show flagged only" — flaggedRows has a1 (normal) + draft-flag (draft).
       // draftCount should now be 1 (draft-flag), not 2 (which it would be if sourced from
@@ -892,10 +917,7 @@ describe("TransactionsTable", () => {
       fireEvent.click(screen.getByRole("button", { name: messages.Anomalies.showFlagged }));
       await waitFor(() => expect(screen.getAllByText("Bank Central Asia")).toHaveLength(2));
 
-      // Re-open the picker after the re-render.
-      await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-      openPicker(messages.Transactions.filterDraftLabel);
-      expect(screen.getByRole("menuitemradio", { name: /Drafts only \(1\)/ })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Drafts (1)" })).toBeInTheDocument();
     });
   });
 

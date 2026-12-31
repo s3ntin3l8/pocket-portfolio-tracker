@@ -17,11 +17,9 @@ const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visi
 const OUTLINE = "shadow-[inset_0_0_0_1px_var(--line-strong)]";
 
 /**
- * Activity's filters (issue #1323). From a 672px content width the type is a segmented switch
- * and the year and draft filters are pickers beside it; narrower, every filter is a picker
- * (two per row) and the search field shares its row with the needs-review toggle and the
- * export buttons. Every control is 44px tall. All filter state lives in the URL (`?type=`,
- * `?year=`, `?status=`, `?q=`); only "needs review" is local, as before.
+ * Activity's controls share two rows on phones. From a 672px content width the type
+ * becomes a segmented switch and the controls flow inline. Filters live in the URL
+ * (`?type=`, `?year=`, `?status=`, `?q=`); only "needs review" is local.
  */
 export function FilterBar({
   typeFilter,
@@ -93,40 +91,52 @@ export function FilterBar({
   const setType = (key: string) => onNavigateWithParam("type", key === "all" ? undefined : key);
 
   const showYear = yearOptions.length > 1;
-  const showDrafts = draftCount > 0 || draftFilter !== "all";
+  const draftsActive = draftFilter === "drafts";
+  const showDrafts = draftCount > 0 || draftsActive;
+  const draftsLabel = t("draftsToggle", { count: draftCount });
+  const pickerClass = showDrafts ? "@max-2xl:gap-0.5 @max-2xl:px-1.5" : undefined;
   const flaggedLabel = tBanner("chipIssues", { count: flaggedCount });
 
   return (
     <div className="flex flex-col gap-2 @2xl:flex-row @2xl:flex-wrap @2xl:items-center">
-      {/* Type: a segmented switch from 672px. */}
       <div
-        ref={typeSwitchRef}
-        role="group"
-        aria-label={t("filterType")}
-        className={cn(SEGMENTED, "hidden @2xl:inline-flex")}
+        className={cn(
+          "grid gap-2 @2xl:flex @2xl:items-center",
+          showDrafts
+            ? showYear
+              ? "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+              : "grid-cols-[minmax(0,1fr)_auto]"
+            : "grid-cols-2",
+        )}
       >
-        {typeOptions.map((o) => (
-          <button
-            key={o.value}
-            type="button"
-            aria-pressed={activeType === o.value}
-            data-state={activeType === o.value ? "on" : "off"}
-            onClick={() => setType(o.value)}
-            className={SEGMENT_ITEM}
-          >
-            {o.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Pickers: type (phones only), year, drafts. Two per row on phones; inline from 672px. */}
-      <div className="grid grid-cols-2 gap-2 @2xl:flex @2xl:items-center">
+        {/* Type: a segmented switch from 672px. */}
+        <div
+          ref={typeSwitchRef}
+          role="group"
+          aria-label={t("filterType")}
+          className={cn(SEGMENTED, "hidden @2xl:inline-flex")}
+        >
+          {typeOptions.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              aria-pressed={activeType === o.value}
+              data-state={activeType === o.value ? "on" : "off"}
+              onClick={() => setType(o.value)}
+              className={SEGMENT_ITEM}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
         <Picker
           label={t("filterType")}
           value={activeType}
           onChange={setType}
-          options={typeOptions}
-          className="@2xl:hidden"
+          options={typeOptions.map((option) =>
+            option.value === "all" ? { ...option, label: t("filterAllTypes") } : option,
+          )}
+          className={cn("@2xl:hidden", pickerClass)}
         />
         {showYear && (
           <Picker
@@ -137,20 +147,25 @@ export function FilterBar({
               { value: "all", label: t("allYears") },
               ...yearOptions.map((y) => ({ value: y, label: y })),
             ]}
-            className="@2xl:w-auto"
+            className={cn("@2xl:w-auto", pickerClass)}
           />
         )}
         {showDrafts && (
-          <Picker
-            label={t("filterDraftLabel")}
-            value={draftFilter}
-            onChange={(v) => onDraftFilterChange(v as "all" | "drafts")}
-            options={[
-              { value: "all", label: t("draftShowAll") },
-              { value: "drafts", label: t("draftOnly", { count: draftCount }) },
-            ]}
-            className="@2xl:w-auto"
-          />
+          <button
+            type="button"
+            aria-label={draftsLabel}
+            aria-pressed={draftsActive}
+            onClick={() => onDraftFilterChange(draftsActive ? "all" : "drafts")}
+            className={cn(
+              "inline-flex h-hit cursor-pointer items-center justify-center whitespace-nowrap rounded-pill px-3 text-body-sm font-medium @2xl:px-4",
+              FOCUS,
+              draftsActive
+                ? "bg-pill text-pill-foreground"
+                : cn("bg-card text-foreground", OUTLINE),
+            )}
+          >
+            {draftsLabel}
+          </button>
         )}
       </div>
 
