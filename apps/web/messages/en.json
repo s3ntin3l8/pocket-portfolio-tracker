@@ -2525,6 +2525,8 @@
     "syncQueued": "Sync started — new transactions will appear shortly.",
     "disconnect": "Disconnect",
     "expiredHint": "Your Flex token has expired. Generate a new token in the IBKR portal and reconnect.",
+    "errorHint": "The last sync failed. Try again or reconnect below.",
+    "retry": "Try again",
     "error": "Something went wrong. Please try again.",
     "lastSync": "Last sync",
     "never": "Never",
@@ -2544,7 +2546,11 @@
     "errors": {
       "encryption_required": "The server can't store credentials securely yet (encryption key missing).",
       "not_connected": "Not connected. Reconnect and try again.",
-      "ibkr_sync_failed": "Sync failed. Please try again."
+      "ibkr_sync_failed": "Sync failed. Please try again.",
+      "token_expired": "Your Flex token has expired. Generate a new token in the IBKR portal and reconnect.",
+      "token_invalid": "IBKR didn't accept this Flex token. Check it in the IBKR portal and try again.",
+      "sync_in_progress": "A sync is running. Try again when it finishes.",
+      "portfolio_not_found": "That portfolio could no longer be found."
     }
   },
   "Trades": {

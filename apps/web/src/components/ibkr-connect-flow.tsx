@@ -91,16 +91,16 @@ export function IbkrConnectFlow({
     });
   };
 
+  const sync = async () => {
+    await client.syncIbkr();
+    toast.success(t("syncQueued"));
+    onChanged?.();
+  };
+
   const doSync = () => {
-    void client
-      .syncIbkr()
-      .then(() => {
-        toast.success(t("syncQueued"));
-        onChanged?.();
-      })
-      .catch((err: unknown) => {
-        toast.error(messageForError(err));
-      });
+    void sync().catch((err: unknown) => {
+      toast.error(messageForError(err));
+    });
   };
 
   const disconnect = () =>
@@ -121,6 +121,19 @@ export function IbkrConnectFlow({
   return (
     <div className="max-w-md space-y-4">
       {error && <ErrorBanner>{error}</ErrorBanner>}
+
+      {phase === "form" && initial.status === "error" && (
+        <div className="space-y-2">
+          <p className="text-body-sm text-muted-foreground">{t("errorHint")}</p>
+          {initial.lastError && (
+            <p className="text-body-sm text-muted-foreground">{initial.lastError}</p>
+          )}
+          <Button type="button" variant="outline" onClick={() => void run(sync)} disabled={busy}>
+            {busy ? <Spinner size="sm" /> : <RefreshCw className="size-4" />}
+            {t("retry")}
+          </Button>
+        </div>
+      )}
 
       {phase === "form" && (
         <form onSubmit={connect} className="space-y-4">
