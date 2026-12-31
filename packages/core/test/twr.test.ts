@@ -831,8 +831,46 @@ describe("aggregateValueFlows: a large buy into a near-empty leg", () => {
     ];
     const aggregate = aggregateValueFlows([shortSeries]);
 
-    expect(aggregate[2]).toMatchObject({ marketValue: "10", effectiveFlow: "5000" });
+    // The last raw value is accepted together with the pending flow; booking 5,000 against
+    // the carried 10 would read as a −50,000% day instead of the leg's real −59.9% move.
+    expect(aggregate[2]).toMatchObject({ marketValue: "2010", effectiveFlow: "5000" });
     expect(aggregate.reduce((sum, row) => sum + Number(row.effectiveFlow), 0)).toBe(5000);
+  });
+
+  it("accepts a positive pending flow at series end with the leg's last value", () => {
+    const legA: DailyValueFlow[] = [
+      { date: "2026-01-01", marketValue: "100000", effectiveFlow: "0" },
+      { date: "2026-01-02", marketValue: "100000", effectiveFlow: "0" },
+      { date: "2026-01-03", marketValue: "100000", effectiveFlow: "0" },
+    ];
+    const legB: DailyValueFlow[] = [
+      { date: "2026-01-01", marketValue: "10", effectiveFlow: "0" },
+      { date: "2026-01-02", marketValue: "10", effectiveFlow: "0" },
+      { date: "2026-01-03", marketValue: "2010", effectiveFlow: "5000" },
+    ];
+    const aggregate = aggregateValueFlows([legA, legB]);
+
+    expect(aggregate[2]).toMatchObject({ marketValue: "102010", effectiveFlow: "5000" });
+    // (102,010 − 5,000) / 100,010 − 1 = −3,000 / 100,010 ≈ −2.9997%, not a fake gain.
+    const lastPct = Number(chainIndex(aggregate).at(-1)?.pct);
+    expect(lastPct).toBeCloseTo((-3000 / 100010) * 100, 8);
+  });
+
+  it("accepts a negative pending flow at series end with the leg's last value", () => {
+    const legA: DailyValueFlow[] = [
+      { date: "2026-01-01", marketValue: "100000", effectiveFlow: "0" },
+      { date: "2026-01-02", marketValue: "100000", effectiveFlow: "0" },
+    ];
+    const legB: DailyValueFlow[] = [
+      { date: "2026-01-01", marketValue: "1000", effectiveFlow: "0" },
+      { date: "2026-01-02", marketValue: "100", effectiveFlow: "-50" },
+    ];
+    const aggregate = aggregateValueFlows([legA, legB]);
+
+    expect(aggregate[1]).toMatchObject({ marketValue: "100100", effectiveFlow: "-50" });
+    // (100,100 − (−50)) / 101,000 − 1 = −850 / 101,000 ≈ −0.8416%, not the pre-fix +0.05%.
+    const lastPct = Number(chainIndex(aggregate).at(-1)?.pct);
+    expect(lastPct).toBeCloseTo((-850 / 101000) * 100, 8);
   });
 });
 
