@@ -212,6 +212,7 @@ export function registerDocumentRoutes(app: FastifyInstance) {
     { preHandler: app.authenticate },
     async (request, reply) => {
       const id = request.userId;
+      const isAdmin = request.user?.isAdmin === true;
       const conn = await getConnection(app, id);
       if (!conn || conn.status !== "connected") {
         return reply.code(409).send({ error: "not_connected" });
@@ -314,7 +315,11 @@ export function registerDocumentRoutes(app: FastifyInstance) {
         );
 
         downloaded = result.docs.size;
-        failures.push(...result.failures);
+        failures.push(
+          ...(isAdmin
+            ? result.failures
+            : result.failures.map((f) => ({ docId: f.docId, error: oneLine(f.error) }))),
+        );
 
         for (const [docId, { buf, mimeType }] of result.docs) {
           const sourceEventId = pairs.find((p) => p.docId === docId)?.eventId ?? null;
@@ -331,7 +336,7 @@ export function registerDocumentRoutes(app: FastifyInstance) {
           if (receipt.ok) {
             stored++;
           } else {
-            failures.push({ docId, error: receipt.error });
+            failures.push({ docId, error: isAdmin ? receipt.error : "storage error" });
           }
         }
 
@@ -351,7 +356,14 @@ export function registerDocumentRoutes(app: FastifyInstance) {
         }
       } catch (err) {
         request.log.warn({ err, importId }, "backfill-documents: download failed (non-fatal)");
-        failures.push({ docId: null, error: err instanceof Error ? err.message : String(err) });
+        failures.push({
+          docId: null,
+          error: isAdmin
+            ? err instanceof Error
+              ? err.message
+              : String(err)
+            : sanitizeConnectionError(err),
+        });
       }
 
       request.log.info(

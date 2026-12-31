@@ -182,6 +182,12 @@ export function TransactionsTable({
     setSelectionMode(false);
   };
 
+  const keepSelected = (ids: Iterable<string>) => {
+    const keep = new Set(ids);
+    setSelected(keep);
+    setMatchingKeys((prev) => (prev ? prev.filter((k) => keep.has(k.id)) : prev));
+  };
+
   const { selectionMode, setSelectionMode, longPressHandlers, consumeLongPress } =
     useLongPressSelect((id) => {
       setSelected((prev) => new Set(prev).add(id));
@@ -463,7 +469,7 @@ export function TransactionsTable({
     onBatchResolve,
     onResolveOne,
     doReassign,
-  } = useBatchActions({ selectedEntries, clearSelection });
+  } = useBatchActions({ selectedEntries, clearSelection, keepSelected });
 
   const canReassign = portfolios.length > 1;
   const selectedRows = useMemo(

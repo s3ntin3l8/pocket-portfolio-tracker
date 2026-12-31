@@ -17,6 +17,7 @@ import {
   yearRange,
   PORTFOLIO_VALUATION_CONCURRENCY,
   loadValuation,
+  resolveCostBasisMode,
   type PortfolioParams,
 } from "./shared.js";
 import { buildIncomeStats } from "./income-helpers.js";
@@ -40,7 +41,7 @@ export async function incomeYearRows(app: FastifyInstance, portfolioId: string, 
 }
 
 export function registerIncomeRoutes(app: FastifyInstance) {
-  app.get<{ Querystring: { holderId?: string; eventsYear?: string } }>(
+  app.get<{ Querystring: { holderId?: string; eventsYear?: string; costBasis?: string } }>(
     "/networth/income",
     { preHandler: app.authenticate },
     async (request, reply) => {
@@ -72,12 +73,13 @@ export function registerIncomeRoutes(app: FastifyInstance) {
             : eq(portfolios.userId, id),
         );
 
+      const costBasisMode = await resolveCostBasisMode(app, id, request.query);
       const perPortfolio = await mapPool(pfs, PORTFOLIO_VALUATION_CONCURRENCY, async (p) => {
         const { coreTxns, summary } = await loadValuation(
           app,
           p.id,
           display,
-          undefined,
+          costBasisMode,
           p.cashCounted,
         );
         return { portfolioId: p.id, coreTxns, summary };
@@ -141,17 +143,18 @@ export function registerIncomeRoutes(app: FastifyInstance) {
     },
   );
 
-  app.get<{ Params: PortfolioParams }>(
+  app.get<{ Params: PortfolioParams; Querystring: { costBasis?: string } }>(
     "/portfolios/:portfolioId/income",
     { preHandler: [app.authenticate, app.requirePortfolio] },
     async (request) => {
       const { portfolioId } = request.params;
       const portfolio = request.portfolio;
+      const costBasisMode = await resolveCostBasisMode(app, request.userId, request.query);
       const { coreTxns, summary } = await loadValuation(
         app,
         portfolioId,
         portfolio.baseCurrency,
-        undefined,
+        costBasisMode,
         portfolio.cashCounted,
       );
       const result = buildIncomeStats(
@@ -220,8 +223,7 @@ export async function networthIncomeStats(
   pfs: { id: string; cashCounted: boolean }[],
   display: string,
   /**
-   * The valuation's cost-basis mode. `/networth/income` passes none; a caller that already
-   * loaded the valuations under a resolved mode passes it to reuse them. The income sums
+   * The valuation's cost-basis mode, resolved by the caller. The income sums
    * (`byYear`, totals) do not depend on it — only the yields' cost side does.
    */
   costBasisMode?: Parameters<typeof loadValuation>[3],

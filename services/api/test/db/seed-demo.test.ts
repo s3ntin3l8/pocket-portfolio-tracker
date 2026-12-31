@@ -6,6 +6,7 @@ import { generateKeyPair } from "jose";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { Decimal } from "decimal.js";
 import {
+  accountHolders,
   benchmarkPrices,
   documents,
   fxRates,
@@ -155,39 +156,34 @@ describe("seedDemo — admin bootstrap", () => {
       expect(p.holder).toMatch(/^[0-9a-f]{8}-/);
     }
   }, 60_000);
+});
 
-  it("gives the demo's transactions and instruments the same ids on every seed", async () => {
-    await ensureDb();
-    const db = getDb();
-    // One clock for both seeds, and a current one: the seeded quotes must not be stale.
-    const now = new Date();
-    const ids = async () => {
-      const [user] = await db
-        .select({ id: users.id })
-        .from(users)
-        .where(eq(users.email, "seed-demo-admin-test@example.com"));
-      const txns = await db
-        .select({ id: transactions.id })
-        .from(transactions)
-        .innerJoin(portfolios, eq(transactions.portfolioId, portfolios.id))
-        .where(eq(portfolios.userId, user.id));
+it("gives the demo's transactions and instruments the same ids in fresh databases", async () => {
+  // One clock for both seeds, and a current one: the seeded quotes must not be stale.
+  const now = new Date();
+  const seedIds = async () => {
+    try {
+      const db = await ensureDb("pglite://");
+      await seedDemo(undefined, now);
+      const txns = await db.select({ id: transactions.id }).from(transactions);
       const insts = await db.select({ id: instruments.id }).from(instruments);
       return {
         transactions: txns.map((r) => r.id).sort(),
         instruments: insts.map((r) => r.id).sort(),
       };
-    };
-    await seedDemo(undefined, now);
-    const first = await ids();
-    await seedDemo(undefined, now);
-    const second = await ids();
-    expect(first.transactions.length).toBeGreaterThan(100);
-    expect(first.instruments.length).toBeGreaterThan(30);
-    expect(new Set(first.transactions).size).toBe(first.transactions.length);
-    expect(new Set(first.instruments).size).toBe(first.instruments.length);
-    expect(second).toEqual(first);
-  }, 60_000);
-});
+    } finally {
+      await closeDb();
+    }
+  };
+
+  const first = await seedIds();
+  const second = await seedIds();
+  expect(first.transactions.length).toBeGreaterThan(100);
+  expect(first.instruments.length).toBeGreaterThan(30);
+  expect(new Set(first.transactions).size).toBe(first.transactions.length);
+  expect(new Set(first.instruments).size).toBe(first.instruments.length);
+  expect(second).toEqual(first);
+}, 60_000);
 
 describe("seedDemo — snapshot history anchored to the live valuation (#989)", () => {
   afterEach(async () => {
@@ -1171,4 +1167,51 @@ describe("seedDemo — savings plan status stability across dates", () => {
       vi.useRealTimers();
     }
   }, 180_000);
+});
+
+describe("seedDemo — the child's three positions (#1374)", () => {
+  afterEach(async () => {
+    await getDb().delete(users).where(eq(users.email, "seed-demo-admin-test@example.com"));
+    await closeDb();
+  });
+
+  // Two depots and three positions puts the child's Holdings scope in the nested-depots layout
+  // (`holdingsScopeLayout` in apps/web), so the `holdings-person` scene renders it.
+  it("gives the child three positions across two depots", async () => {
+    await ensureDb();
+    await seedDemo();
+    const db = getDb();
+    const [user] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.email, "seed-demo-admin-test@example.com"));
+    const [child] = await db
+      .select({ id: accountHolders.id })
+      .from(accountHolders)
+      .where(and(eq(accountHolders.userId, user!.id), eq(accountHolders.name, "Sample Child")));
+    const depots = await db
+      .select()
+      .from(portfolios)
+      .where(eq(portfolios.accountHolderId, child!.id));
+    expect(depots).toHaveLength(2);
+
+    const stub = { getQuotes: async () => ({}) } as unknown as MarketDataService;
+    const symbols: string[] = [];
+    for (const depot of depots) {
+      const { summary, metaById } = await valuePortfolio(
+        db,
+        stub,
+        24 * 60 * 60 * 1000,
+        depot.id,
+        depot.baseCurrency,
+        undefined,
+        depot.cashCounted,
+      );
+      for (const holding of summary.holdings) {
+        if (new Decimal(holding.quantity).isZero()) continue;
+        symbols.push(metaById.get(holding.instrumentId)?.symbol ?? holding.instrumentId);
+      }
+    }
+    expect(symbols.sort()).toEqual(["IWDA", "RDSAHAM", "VWCE"]);
+  }, 30_000);
 });

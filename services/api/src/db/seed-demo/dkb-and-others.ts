@@ -6,7 +6,7 @@ import { US_BASKET } from "./instruments.js";
 export async function seedDkbAndOthers(ctx: SeedContext): Promise<void> {
   const { now, txRows, daysAgo, monthsAgoDate, basket } = ctx;
   const { idPortfolio, mfPortfolio, cashPortfolio, ibkrPortfolio, kidPortfolio } = ctx.portfolios;
-  const { vwce } = ctx.instruments;
+  const { vwce, iwda } = ctx.instruments;
 
   // =========================================================================
   // DKB Tagesgeld (EUR, cash-inside boundary) — deposits, withdrawals,
@@ -299,7 +299,8 @@ export async function seedDkbAndOthers(ctx: SeedContext): Promise<void> {
 
   // =========================================================================
   // Trade Republic Kinderdepot (EUR, child, Germany) — a VWCE savings plan (up to 4 monthly
-  // executions in the current year; in January its single execution sits in the prior December).
+  // executions in the current year; in January its single execution sits in the prior December),
+  // plus one IWDA buy in its most recent month.
   // =========================================================================
   // One monthly execution per completed month of the current calendar year (up to 4), or 1
   // month back in January so `demoSnapshotWalk` always has a multi-day grid while keeping a
@@ -320,4 +321,17 @@ export async function seedDkbAndOthers(ctx: SeedContext): Promise<void> {
       executedAt: monthsAgoDate(monthsBack),
     });
   }
+  // Two depots and three positions in all, so the child's Holdings scope renders the nested
+  // depots panel (#1374). Priced at today's quote, so the extra position has no gain, and dated
+  // inside the savings plan's own month so the history starts where it did.
+  txRows.push({
+    portfolioId: kidPortfolio.id,
+    instrumentId: iwda.id,
+    type: "buy",
+    quantity: "4",
+    price: "89.75",
+    fees: "0",
+    currency: "EUR",
+    executedAt: monthsAgoDate(1, 11),
+  });
 }

@@ -67,7 +67,7 @@ export default async function TradesPage({
   // Cost basis is a single global preference (Settings › Investing). loadTrades needs it, so
   // the preferences fetch starts first.
   const prefs = await loadPreferences();
-  const costBasis = prefs?.costBasisMode ?? "purchase_price";
+  const costBasis = prefs?.costBasisMode;
   const [result, portfolios] = await Promise.all([
     loadTrades(method, costBasis),
     loadPortfolioList(),

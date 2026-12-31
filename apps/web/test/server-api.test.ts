@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { ApiError } from "@portfolio/api-client";
 import { h, PF } from "./server-api-helpers";
 import * as api from "../src/lib/server-api";
 
@@ -140,5 +141,134 @@ describe("loadAnomalyBadge", () => {
       throw new Error("x");
     };
     expect(await api.loadAnomalyBadge()).toEqual({ count: 0 });
+  });
+});
+
+describe("loadImport", () => {
+  it("classifies a 429 as rate_limited", async () => {
+    h.client.getImport = async () => {
+      throw new ApiError(429, JSON.stringify({ error: "rate_limited" }));
+    };
+    expect(await api.loadImport("imp1")).toEqual({ status: "rate_limited", retryAfter: null });
+  });
+
+  it("maps a 404 to not_found", async () => {
+    h.client.getImport = async () => {
+      throw new ApiError(404, '{"error":"not_found"}');
+    };
+    expect(await api.loadImport("imp1")).toEqual({ status: "not_found" });
+  });
+
+  it("classifies a 503 as unavailable", async () => {
+    h.client.getImport = async () => {
+      throw new ApiError(503, "boom");
+    };
+    expect(await api.loadImport("imp1")).toEqual({ status: "unavailable" });
+  });
+
+  it("reports unauthorized with no session", async () => {
+    h.accessToken = null;
+    expect(await api.loadImport("imp1")).toEqual({ status: "unauthorized" });
+  });
+
+  it("wraps a successful load", async () => {
+    h.client.getImport = async () => ({ id: "imp1", status: "draft", drafts: [] });
+    expect(await api.loadImport("imp1")).toEqual({
+      status: "ok",
+      data: { id: "imp1", status: "draft", drafts: [] },
+    });
+  });
+});
+
+describe("loadImports", () => {
+  it("returns a failure status when listImports rejects, not an empty list", async () => {
+    h.client.listImports = async () => {
+      throw new ApiError(503, "boom");
+    };
+    expect(await api.loadImports()).toEqual({ status: "unavailable" });
+  });
+
+  it("classifies a 429 as rate_limited", async () => {
+    h.client.listImports = async () => {
+      throw new ApiError(429, '{"error":"rate_limited"}', "12");
+    };
+    expect(await api.loadImports("batch1")).toEqual({
+      status: "rate_limited",
+      retryAfter: 12,
+    });
+  });
+
+  it("wraps a successful list", async () => {
+    const rows = [{ id: "imp1", status: "draft" }];
+    h.client.listImports = async () => rows;
+    expect(await api.loadImports("batch1")).toEqual({ status: "ok", data: rows });
+  });
+});
+
+describe("cost basis forwarding", () => {
+  it("loadNetWorth() sends no cost basis for the aggregate scope", async () => {
+    h.client.listPortfolios = async () => PF;
+    const getNetWorth = vi.fn(async () => ({ portfolioCount: 2, netWorth: "100" }));
+    h.client.getNetWorth = getNetWorth;
+    h.client.getSummary = vi.fn();
+
+    await api.loadNetWorth();
+    expect(getNetWorth).toHaveBeenCalledWith(undefined, undefined, "max");
+    expect(h.client.getSummary).not.toHaveBeenCalled();
+  });
+
+  it("loadNetWorth() sends no cost basis for a selected portfolio", async () => {
+    h.client.listPortfolios = async () => PF;
+    h.cookies = { pf: "p2" };
+    const getSummary = vi.fn(async () => ({ holdings: [], displayCurrency: "EUR" }));
+    h.client.getSummary = getSummary;
+    h.client.getPerformance = vi.fn(async () => ({
+      xirr: 0.12,
+      netWorth: "500",
+      asOf: "2026-01-01",
+    }));
+
+    await api.loadNetWorth();
+    expect(getSummary).toHaveBeenCalledWith("p2", undefined);
+  });
+
+  it('loadNetWorth("total_paid") sends the explicit mode', async () => {
+    h.client.listPortfolios = async () => PF;
+    const getNetWorth = vi.fn(async () => ({ portfolioCount: 2, netWorth: "100" }));
+    h.client.getNetWorth = getNetWorth;
+
+    await api.loadNetWorth("total_paid");
+    expect(getNetWorth).toHaveBeenCalledWith("total_paid", undefined, "max");
+  });
+
+  it("loadHoldings() sends no cost basis for the aggregate scope", async () => {
+    h.client.listPortfolios = async () => PF;
+    const getNetWorth = vi.fn(async () => ({
+      holdings: [],
+      displayCurrency: "IDR",
+      cash: {},
+      cashTracked: false,
+    }));
+    h.client.getNetWorth = getNetWorth;
+    h.client.getSummary = vi.fn();
+
+    await api.loadHoldings();
+    expect(getNetWorth).toHaveBeenCalledWith(undefined, undefined, "max");
+    expect(h.client.getSummary).not.toHaveBeenCalled();
+  });
+
+  it("loadHoldings() sends no cost basis for a selected portfolio", async () => {
+    h.client.listPortfolios = async () => PF;
+    h.cookies = { pf: "p2" };
+    const getSummary = vi.fn(async () => ({
+      holdings: [],
+      displayCurrency: "EUR",
+      cash: {},
+      cashTracked: false,
+    }));
+    h.client.getSummary = getSummary;
+
+    await api.loadHoldings();
+    expect(getSummary).toHaveBeenCalledWith("p2", undefined);
   });
 });

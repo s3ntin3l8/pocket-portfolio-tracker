@@ -2149,6 +2149,12 @@
     },
     "draftsToggle": "Draf ({count})",
     "draftTransferCostBasisRequired": "Transfer masuk belum memiliki biaya perolehan. Ubah draf dan isi harga beli awal per unit, lalu konfirmasi.",
+    "deleteFailed": "Tidak dapat menghapus semua transaksi terpilih. Beberapa mungkin belum terhapus — coba lagi.",
+    "resolveFailed": "Tidak dapat memperbarui semua draf terpilih. Beberapa mungkin belum diperbarui — coba lagi.",
+    "resolveOneFailed": "Tidak dapat memperbarui draf ini. Silakan coba lagi.",
+    "reassignFailed": "Tidak dapat memindahkan semua transaksi terpilih. Beberapa mungkin belum dipindahkan — coba lagi.",
+    "rateLimited": "Terlalu banyak permintaan. Coba lagi dalam {seconds} detik.",
+    "rateLimitedNoTime": "Terlalu banyak permintaan. Tunggu sebentar, lalu coba lagi.",
     "reassign": {
       "title": "Pindahkan ke portofolio",
       "description": "Pindahkan transaksi ini ke portofolio lain. Holdings dan kontribusi ikut berpindah.",

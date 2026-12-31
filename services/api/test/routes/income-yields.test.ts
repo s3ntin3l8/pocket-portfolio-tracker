@@ -166,4 +166,38 @@ describe("buildIncomeStats yields", () => {
     expect(body.yields[0]!.instrumentId).toBe(instrument!.id);
     expect(Number(body.yields[0]!.trailingIncome)).toBe(fromEvents);
   });
+
+  it("accepts ?costBasis=total_paid on the portfolio income route", async () => {
+    const token = await new SignJWT({ email: "yield-cost-basis@example.com" })
+      .setProtectedHeader({ alg: "ES256" })
+      .setSubject("yield-cost-basis")
+      .setIssuer(ISSUER)
+      .setAudience(AUDIENCE)
+      .setIssuedAt()
+      .setExpirationTime("1h")
+      .sign(privateKey);
+    const headers = { authorization: `Bearer ${token}` };
+    const portfolioId = (
+      await app.inject({
+        method: "POST",
+        url: "/portfolios",
+        headers,
+        payload: { name: "Yield cost basis", baseCurrency: "EUR" },
+      })
+    ).json().id;
+
+    const plain = await app.inject({
+      method: "GET",
+      url: `/portfolios/${portfolioId}/income`,
+      headers,
+    });
+    expect(plain.statusCode).toBe(200);
+    const withMode = await app.inject({
+      method: "GET",
+      url: `/portfolios/${portfolioId}/income?costBasis=total_paid`,
+      headers,
+    });
+    expect(withMode.statusCode).toBe(200);
+    expect(Object.keys(withMode.json()).sort()).toEqual(Object.keys(plain.json()).sort());
+  });
 });

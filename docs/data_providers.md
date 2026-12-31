@@ -90,6 +90,10 @@ Two independent axes, so they are stored separately on the instrument:
 | `instruments.couponSchedule`     | **Payment** frequency (`monthly` for SBR)                           |
 | `instruments.couponRateSchedule` | **Rate** schedule — `{ floorRate, periods: [{ from, to?, rate }] }` |
 
+An empty or unknown `instruments.couponSchedule` is projected as semiannual
+(`normalizeCouponSchedule()` defaults it to `semiannual` for historical/unset values, so
+existing bonds keep appearing in the coupon forecasts rather than silently dropping out).
+
 `from` is inclusive, `to` exclusive; an omitted `to` runs to maturity. The stored `rate` is
 the **announced effective** rate (it already bakes in `max(reference + spread, floor)`), and
 `floorRate` — the contractual minimum for the whole tenor — applies to any period whose rate

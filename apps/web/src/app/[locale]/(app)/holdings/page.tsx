@@ -124,7 +124,7 @@ export default async function HoldingsPage({
   const heroData = startHoldingsHeroData(rangeParam);
   void loadScopeAnomalies(effectiveScope);
   const prefs = await loadPreferences();
-  const costBasis = prefs?.costBasisMode ?? "purchase_price";
+  const costBasis = prefs?.costBasisMode;
 
   const [result, netWorthResult, trConnection] = await Promise.all([
     loadHoldings(costBasis),

@@ -828,7 +828,7 @@ classification apply to the per-row detail and the by-year rollup alike.
 **separate** global preference. Server-side it is resolved by `resolveCostBasisMode`
 (`services/api/src/routes/transactions/shared/helpers.ts`): an explicit valid
 `?costBasis=` query wins, otherwise the saved preference — used by the tax, contributions,
-history, sparplan, trades, holdings and net-worth routes.
+history, sparplan, trades, holdings, net-worth, gold and income routes.
 It is a **separate** global preference from `taxRegime` — it changes how cost basis is computed
 for FIFO/average-cost trade logs and P&L generally (`packages/core/src/valuation.ts`,
 `CostBasisMode`), not anything tax-specific. It's unrelated to either tax module above;

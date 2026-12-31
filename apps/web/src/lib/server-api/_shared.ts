@@ -168,12 +168,6 @@ const getServerApi = cache(async (): Promise<ApiClient | null> => {
   });
 });
 
-function normalizeCostBasis(
-  costBasis?: "purchase_price" | "total_paid",
-): "purchase_price" | "total_paid" {
-  return costBasis ?? "purchase_price";
-}
-
 /** The user's portfolios, fetched once per request. */
 const listPortfoliosCached = cache(async (): Promise<Portfolio[]> => {
   const api = await getServerApi();
@@ -196,7 +190,7 @@ const meCached = cache(async (): Promise<User | null> => {
 const getSummaryCached = cache(
   async (
     portfolioId: string,
-    costBasis: "purchase_price" | "total_paid",
+    costBasis: "purchase_price" | "total_paid" | undefined,
   ): Promise<PortfolioSummary> => {
     const api = await getServerApi();
     if (!api) throw new Error("api unavailable");
@@ -212,7 +206,7 @@ const getPerformanceCached = cache(async (portfolioId: string): Promise<Portfoli
 
 const getNetWorthCached = cache(
   async (
-    costBasis: "purchase_price" | "total_paid",
+    costBasis: "purchase_price" | "total_paid" | undefined,
     holderId: string | undefined,
     period: string,
   ): Promise<NetWorth> => {
@@ -614,14 +608,13 @@ export async function loadHoldings(
     const wanted = overrideId ?? (await getSelectedPortfolioId());
     const selected = portfolios.find((p) => p.id === wanted);
     const holderId = selected ? undefined : await resolveHolderScope(portfolios);
-    const resolvedCostBasis = normalizeCostBasis(costBasis);
     // Only `/networth` carries the per-depot split; one portfolio's summary has none.
     let byPortfolio: NetWorth["byPortfolio"];
     let data: PortfolioSummary | NetWorth;
     if (selected) {
-      data = await getSummaryCached(selected.id, resolvedCostBasis);
+      data = await getSummaryCached(selected.id, costBasis);
     } else {
-      const netWorth = await getNetWorthCached(resolvedCostBasis, holderId, "max");
+      const netWorth = await getNetWorthCached(costBasis, holderId, "max");
       byPortfolio = netWorth.byPortfolio;
       data = netWorth;
     }
@@ -654,7 +647,6 @@ export async function loadHoldings(
 
 export {
   getServerApi,
-  normalizeCostBasis,
   listPortfoliosCached,
   listAccountHoldersCached,
   meCached,

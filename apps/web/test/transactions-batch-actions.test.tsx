@@ -16,6 +16,7 @@ vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/lib/api", () => ({ useApiClient: () => apiMock }));
 vi.mock("sonner", () => ({ toast }));
 
+import { ApiError } from "@portfolio/api-client";
 import { useBatchActions } from "../src/components/transactions-table/batch-actions";
 
 const ENTRIES = [
@@ -24,16 +25,17 @@ const ENTRIES = [
   { id: "c", portfolioId: "p2", status: "draft" },
 ];
 
-function setup(clearSelection = vi.fn()) {
+function setup(clearSelection = vi.fn(), keepSelected = vi.fn()) {
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <NextIntlClientProvider locale="en" messages={messages}>
       {children}
     </NextIntlClientProvider>
   );
-  const hook = renderHook(() => useBatchActions({ selectedEntries: ENTRIES, clearSelection }), {
-    wrapper,
-  });
-  return { ...hook, clearSelection };
+  const hook = renderHook(
+    () => useBatchActions({ selectedEntries: ENTRIES, clearSelection, keepSelected }),
+    { wrapper },
+  );
+  return { ...hook, clearSelection, keepSelected };
 }
 
 beforeEach(() => {
@@ -64,7 +66,6 @@ describe("useBatchActions", () => {
   });
 
   it("toasts and swallows a transfer-cost-basis refusal on a single resolve", async () => {
-    const { ApiError } = await import("@portfolio/api-client");
     apiMock.resolveDraftTransactions.mockRejectedValueOnce(
       new ApiError(400, JSON.stringify({ error: "transfer_cost_basis_required" })),
     );
@@ -76,6 +77,71 @@ describe("useBatchActions", () => {
     expect(toast.error).toHaveBeenCalled();
     expect(closeDetail).not.toHaveBeenCalled();
     expect(result.current.resolvingId).toBeNull();
+  });
+
+  it("toasts and resolves when a single resolve rejects with a 503", async () => {
+    apiMock.resolveDraftTransactions.mockRejectedValueOnce(new ApiError(503, ""));
+    const { result } = setup();
+    const closeDetail = vi.fn();
+    await act(async () => {
+      await result.current.onResolveOne(
+        { id: "a", portfolioId: "p1" } as never,
+        "confirm",
+        closeDetail,
+      );
+    });
+    expect(toast.error).toHaveBeenCalledWith("Couldn't update this draft. Please try again.");
+    expect(closeDetail).not.toHaveBeenCalled();
+    expect(result.current.resolvingId).toBeNull();
+  });
+
+  it("reports a failed batch delete on one portfolio, refreshes and keeps only that portfolio selected", async () => {
+    apiMock.bulkDeleteTransactions.mockImplementation(async (portfolioId: string) => {
+      if (portfolioId === "p2") throw new ApiError(429, '{"error":"rate_limited"}', "7");
+      return { deleted: 2 };
+    });
+    const { result, clearSelection, keepSelected } = setup();
+    act(() => result.current.setConfirming(true));
+    await act(async () => {
+      await result.current.onBatchDelete();
+    });
+    expect(toast.error).toHaveBeenCalledWith("Too many requests. Try again in 7 seconds.");
+    expect(refresh).toHaveBeenCalled();
+    expect(clearSelection).not.toHaveBeenCalled();
+    expect(keepSelected).toHaveBeenCalledWith(["c"]);
+    expect(result.current.confirming).toBe(false);
+    expect(result.current.busy).toBe(false);
+  });
+
+  it("keeps the transfer-cost-basis toast on a failed batch resolve", async () => {
+    apiMock.resolveDraftTransactions.mockImplementation(async (portfolioId: string) => {
+      if (portfolioId === "p2") {
+        throw new ApiError(400, JSON.stringify({ error: "transfer_cost_basis_required" }));
+      }
+      return { updated: 1 };
+    });
+    const { result, keepSelected } = setup();
+    await act(async () => {
+      await result.current.onBatchResolve("confirm");
+    });
+    expect(toast.error).toHaveBeenCalledWith(messages.Transactions.draftTransferCostBasisRequired);
+    expect(keepSelected).toHaveBeenCalledWith(["c"]);
+  });
+
+  it("reports a failed batch resolve on one portfolio, refreshes and keeps only that portfolio selected", async () => {
+    apiMock.resolveDraftTransactions.mockImplementation(async (portfolioId: string) => {
+      if (portfolioId === "p2") throw new ApiError(429, '{"error":"rate_limited"}');
+      return { updated: 1 };
+    });
+    const { result, clearSelection, keepSelected } = setup();
+    await act(async () => {
+      await result.current.onBatchResolve("confirm");
+    });
+    expect(toast.error).toHaveBeenCalledWith("Too many requests. Wait a moment, then try again.");
+    expect(refresh).toHaveBeenCalled();
+    expect(clearSelection).not.toHaveBeenCalled();
+    expect(keepSelected).toHaveBeenCalledWith(["c"]);
+    expect(result.current.busy).toBe(false);
   });
 
   it("reassigns, summarises the result and clears the dialog", async () => {
@@ -93,5 +159,26 @@ describe("useBatchActions", () => {
     expect(toast.success).toHaveBeenCalled();
     expect(result.current.reassignRows).toBeNull();
     expect(clearSelection).toHaveBeenCalled();
+  });
+
+  it("reports a failed reassign on one portfolio, still summarises the other, refreshes and keeps the failed portfolio selected", async () => {
+    apiMock.reassignTransactions.mockImplementation(async (portfolioId: string) => {
+      if (portfolioId === "p2") throw new ApiError(429, '{"error":"rate_limited"}', "5");
+      return { moved: 2, skippedConflicts: 1, skippedLoans: 0 };
+    });
+    const { result, clearSelection, keepSelected } = setup();
+    act(() => result.current.setReassignRows(ENTRIES));
+    await act(async () => {
+      await result.current.doReassign("p3");
+    });
+    expect(apiMock.reassignTransactions).toHaveBeenCalledWith("p1", ["a", "b"], "p3");
+    expect(apiMock.reassignTransactions).toHaveBeenCalledWith("p2", ["c"], "p3");
+    expect(toast.success).toHaveBeenCalledWith("Moved 2; skipped 1 already in the target.");
+    expect(toast.error).toHaveBeenCalledWith("Too many requests. Try again in 5 seconds.");
+    expect(refresh).toHaveBeenCalled();
+    expect(result.current.reassignRows).toBeNull();
+    expect(result.current.busy).toBe(false);
+    expect(clearSelection).not.toHaveBeenCalled();
+    expect(keepSelected).toHaveBeenCalledWith(["c"]);
   });
 });
