@@ -8,6 +8,7 @@ import type {
   Portfolio,
 } from "@portfolio/api-client";
 import { documentsForPortfolios, inboxPortfolios } from "@/lib/inbox-documents";
+import { classifyFailure, type DataFailure } from "@/lib/data-status";
 import {
   getServerApi,
   getSelectedPortfolioId,
@@ -57,14 +58,16 @@ export async function loadDocuments(category?: DocumentCategory): Promise<InboxD
   }
 }
 
+export type ImportsResult = { status: "ok"; data: ImportRecord[] } | DataFailure;
+
 /** The imports one upload batch created (`GET /imports?batchId=`), or every import. */
-export async function loadImports(batchId?: string): Promise<ImportRecord[]> {
+export async function loadImports(batchId?: string): Promise<ImportsResult> {
   const api = await getServerApi();
-  if (!api) return [];
+  if (!api) return { status: "unauthorized" };
   try {
-    return await api.listImports(batchId);
-  } catch {
-    return [];
+    return { status: "ok", data: await api.listImports(batchId) };
+  } catch (err) {
+    return classifyFailure(err);
   }
 }
 
@@ -79,12 +82,21 @@ export const loadAdminUnmappedEventTypes = cache(async (): Promise<AdminUnmapped
   }
 });
 
-export async function loadImport(importId: string): Promise<ImportDetail | null> {
+export type ImportResult =
+  { status: "ok"; data: ImportDetail } | { status: "not_found" } | DataFailure;
+
+/**
+ * Loads one import, telling a 404 (`not_found`) apart from a transient failure (no session,
+ * rate limit, API down) — the review page must only redirect away for the former.
+ */
+export async function loadImport(importId: string): Promise<ImportResult> {
   const api = await getServerApi();
-  if (!api) return null;
+  if (!api) return { status: "unauthorized" };
   try {
-    return await api.getImport(importId);
-  } catch {
-    return null;
+    return { status: "ok", data: await api.getImport(importId) };
+  } catch (err) {
+    const status = (err as { status?: unknown } | null)?.status;
+    if (status === 404) return { status: "not_found" };
+    return classifyFailure(err);
   }
 }

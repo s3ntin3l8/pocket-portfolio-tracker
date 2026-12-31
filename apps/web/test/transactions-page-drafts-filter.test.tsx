@@ -29,7 +29,7 @@ vi.mock("@/lib/server-api/_shared", () => ({
   loadScopeAnomalies: async () => [],
 }));
 vi.mock("@/lib/server-api", () => ({
-  loadImports: async () => [],
+  loadImports: async () => ({ status: "ok", data: [] }),
   loadPortfoliosList: async () => ({
     status: "ok",
     portfolios: [{ id: "a", name: "A", baseCurrency: "EUR" }],

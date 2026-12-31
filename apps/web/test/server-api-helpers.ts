@@ -32,12 +32,36 @@ vi.mock("@/lib/session-token", () => ({
   accessTokenFromCookieHeader: async () => h.accessToken,
 }));
 
-vi.mock("@portfolio/api-client", () => ({
-  createApiClient: (config: { headers?: Record<string, string> }) => {
-    h.clientConfig = config;
-    return h.client;
-  },
-}));
+vi.mock("@portfolio/api-client", () => {
+  class ApiError extends Error {
+    public readonly retryAfter: number | null;
+    constructor(
+      public readonly status: number,
+      public readonly body: string,
+      retryAfterHeader?: string | null,
+    ) {
+      super(`API request failed (${status})`);
+      this.name = "ApiError";
+      const fromHeader = retryAfterHeader ? Number(retryAfterHeader) : NaN;
+      const m = /retry in (\d+)\s*seconds?/i.exec(body ?? "");
+      this.retryAfter =
+        status === 429
+          ? Number.isFinite(fromHeader) && fromHeader > 0
+            ? Math.ceil(fromHeader)
+            : m
+              ? Number(m[1])
+              : null
+          : null;
+    }
+  }
+  return {
+    ApiError,
+    createApiClient: (config: { headers?: Record<string, string> }) => {
+      h.clientConfig = config;
+      return h.client;
+    },
+  };
+});
 
 export const PF = [
   { id: "p1", name: "Main", baseCurrency: "IDR" },
