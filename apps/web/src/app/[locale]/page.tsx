@@ -5,11 +5,12 @@ import { Landing } from "@/components/landing";
 import { LandingMap } from "@/components/landing-map";
 import { isDevAuthBypass } from "@/lib/dev-auth";
 import { getSessionState } from "@/lib/session-token";
+import { PINNED_CURRENCIES } from "@/lib/currencies";
 
 // Locale-based default when no returning-user cookie is set yet — id visitors see the
 // domestic figure, everyone else a Euro one (the primary user's home currency).
 const DEFAULT_CURRENCY_BY_LOCALE: Record<string, string> = { id: "IDR", en: "EUR" };
-const SUPPORTED_DEMO_CURRENCIES = ["IDR", "USD", "EUR", "SGD"];
+const SUPPORTED_DEMO_CURRENCIES: readonly string[] = PINNED_CURRENCIES;
 
 const localAuthAvailable = Boolean(process.env.AUTH_LOCAL_SECRET);
 const authentikAvailable = Boolean(process.env.AUTHENTIK_ISSUER);

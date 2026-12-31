@@ -8,10 +8,10 @@ import { ErrorBanner } from "@/components/ui/error-banner";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { CurrencyOptions } from "@/components/ui/currency-options";
 import { ToggleRow } from "@/components/ui/toggle-row";
 import { HolderTypeChips } from "@/components/holder-type-chips";
 import { BrokerageIcon } from "@/components/brokerage-icon";
-import { CURRENCIES } from "@/components/portfolio-form-dialog/constants";
 import { useSaveToast } from "@/components/ui/save-toast";
 import { useApiClient } from "@/lib/api";
 import { KNOWN_BROKERAGES } from "@/lib/brokerages";
@@ -278,11 +278,7 @@ export function AddDepotDialog({
             value={currency}
             onChange={(e) => setCurrency(e.target.value)}
           >
-            {CURRENCIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
+            <CurrencyOptions current={currency} />
           </Select>
         </div>
       </div>

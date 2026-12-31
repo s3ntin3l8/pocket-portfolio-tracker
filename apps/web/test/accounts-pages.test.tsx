@@ -312,6 +312,21 @@ describe("Add and assign dialogs", () => {
     expect(push).toHaveBeenCalledWith("/accounts/holder/new?from=settings");
   });
 
+  it("Add depot offers CHF as a base currency", () => {
+    intl(
+      <AddDepotDialog
+        open
+        onOpenChange={() => {}}
+        holders={holders}
+        personId="k"
+        defaultCurrency="EUR"
+        origin={null}
+      />,
+    );
+    const select = screen.getByLabelText(messages.PortfolioForm.currency);
+    expect(within(select).getByRole("option", { name: "CHF" })).toBeInTheDocument();
+  });
+
   it("Add depot preselects the person and creates the depot", async () => {
     apiMock.createPortfolio.mockResolvedValue({ id: "d9" });
     intl(

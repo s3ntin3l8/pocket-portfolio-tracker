@@ -7,10 +7,11 @@ import { TriangleAlert } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import { CurrencyOptions } from "@/components/ui/currency-options";
 import { BrokerageIcon } from "@/components/brokerage-icon";
 import { HolderTypeChips } from "@/components/holder-type-chips";
 import { KNOWN_BROKERAGES } from "@/lib/brokerages";
-import { CURRENCIES, NEW_HOLDER } from "../constants";
+import { NEW_HOLDER } from "../constants";
 import { AccountingSection } from "./accounting-section";
 import { CountrySelect } from "./country-select";
 
@@ -220,11 +221,7 @@ export function PortfolioFormSections({
             value={currency}
             onChange={(e) => onCurrencyChange(e.target.value)}
           >
-            {CURRENCIES.map((c: string) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
+            <CurrencyOptions current={currency} />
           </Select>
         </div>
 

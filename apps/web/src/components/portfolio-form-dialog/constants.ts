@@ -1,7 +1,5 @@
 import type { Portfolio } from "@portfolio/api-client";
 
-export const CURRENCIES = ["IDR", "USD", "EUR", "SGD"];
-
 export type EditablePortfolio = Pick<
   Portfolio,
   | "id"
