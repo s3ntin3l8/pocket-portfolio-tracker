@@ -3,6 +3,7 @@ import {
   projectCoupons,
   couponRateForDate,
   normalizeCouponSchedule,
+  aggregateIncome,
   type BondPosition,
   type BondCouponRateSchedule,
 } from "../src/index.js";
@@ -261,6 +262,102 @@ describe("projectCoupons — floating-rate bonds (SBR/ST rate schedule)", () => 
     // 1,000,000 × 0.0685 / 12 = 5708.3333333333333333 (20 significant digits — the
     // float equivalent would be 5708.333333333333).
     expect(amountOn(rows, "2026-03-10")).toBe("5708.3333333333333333");
+  });
+});
+
+describe("projectCoupons — month-end maturities clamp to the target month's last day", () => {
+  const NOW_END = new Date("2026-12-04T12:00:00.000Z");
+
+  const dates = (rows: { date: string }[]) => rows.map((r) => r.date);
+
+  it("monthly from a 31st maturity lands on 31 / 28 / 31, never drifting into the next month", () => {
+    const rows = projectCoupons(
+      [bond({ couponSchedule: "monthly", maturityDate: "2029-03-31" })],
+      4,
+      NOW_END,
+    );
+    expect(dates(rows)).toEqual(["2026-12-31", "2027-01-31", "2027-02-28", "2027-03-31"]);
+  });
+
+  it("quarterly from a 31st maturity clamps 31 to the last day of short months", () => {
+    const rows = projectCoupons(
+      [bond({ couponSchedule: "quarterly", maturityDate: "2029-05-31" })],
+      12,
+      NOW_END,
+    );
+    expect(dates(rows)).toEqual(["2027-02-28", "2027-05-31", "2027-08-31", "2027-11-30"]);
+  });
+
+  it("semiannual from a 30th maturity clamps to 28 in February", () => {
+    const rows = projectCoupons(
+      [bond({ couponSchedule: "semiannual", maturityDate: "2029-08-30" })],
+      12,
+      NOW_END,
+    );
+    expect(dates(rows)).toEqual(["2027-02-28", "2027-08-30"]);
+  });
+
+  it("annual from a 31st maturity keeps the 31st on every anniversary", () => {
+    const rows = projectCoupons(
+      [bond({ couponSchedule: "annual", maturityDate: "2029-08-31" })],
+      36,
+      NOW_END,
+    );
+    expect(dates(rows)).toEqual(["2027-08-31", "2028-08-31", "2029-08-31"]);
+  });
+
+  it("annual on a 29 February maturity clamps to 28 February in non-leap years", () => {
+    const rows = projectCoupons(
+      [bond({ couponSchedule: "annual", maturityDate: "2028-02-29" })],
+      36,
+      new Date("2026-01-01T00:00:00.000Z"),
+    );
+    expect(dates(rows)).toEqual(["2026-02-28", "2027-02-28", "2028-02-29"]);
+  });
+
+  it("monthly 31st ladder crossing February 2028 uses the leap day", () => {
+    const rows = projectCoupons(
+      [bond({ couponSchedule: "monthly", maturityDate: "2028-03-31" })],
+      6,
+      new Date("2027-12-04T12:00:00.000Z"),
+    );
+    expect(dates(rows)).toEqual(["2027-12-31", "2028-01-31", "2028-02-29", "2028-03-31"]);
+  });
+});
+
+describe("projectCoupons — year-boundary forecast for month-end maturities", () => {
+  it("counts a 31 Dec coupon in the current year's rest-of-year forecast", () => {
+    const now = new Date("2026-12-04T12:00:00.000Z");
+    const monthEndBond = bond({
+      faceValue: "1000",
+      couponRate: "0.12",
+      couponSchedule: "monthly",
+      maturityDate: "2029-03-31",
+    });
+    // Old mutable-Date walk drifted 31 Dec back to 3 Jan 2027, moving this coupon out of
+    // the current year's remainder and into the next year's window.
+    const yearEnd = new Date(Date.UTC(2026, 11, 31, 23, 59, 59, 999));
+    const restOfYearCoupons = projectCoupons([monthEndBond], yearEnd, now).filter(
+      (c) => c.date > "2026-12-04",
+    );
+    expect(restOfYearCoupons.map((c) => c.date)).toEqual(["2026-12-31"]);
+    expect(restOfYearCoupons[0]?.amount).toBe("10");
+
+    const forecastCoupons = projectCoupons([monthEndBond], 12, now);
+    const forecastDates = forecastCoupons.map((c) => c.date);
+    expect(forecastDates).toContain("2026-12-31");
+    expect(forecastDates).not.toContain("2027-01-03");
+
+    const stats = aggregateIncome({
+      events: [],
+      displayCurrency: "EUR",
+      fx: (from, to) => (from === to ? "1" : null),
+      now,
+      forecastCoupons,
+      restOfYearCoupons,
+    });
+    expect(stats.forecastRestOfYear).toBe("10");
+    expect(stats.forecastNextYear).toBe("120");
   });
 });
 
