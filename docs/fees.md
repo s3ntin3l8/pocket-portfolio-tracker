@@ -93,4 +93,4 @@ the one-year breakdowns and each row's `feeKind`, and checks the per-year invari
 rule `FEES_TRADING_PARITY` (`docs/integrity.md`) checks that `order + savingsPlan` equals the fees
 the transaction summary folds into Invested and Proceeds, for the aggregate and every portfolio.
 
-Not exposed over MCP yet (#1419).
+Available over MCP as `get_fees`.

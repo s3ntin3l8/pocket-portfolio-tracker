@@ -3599,6 +3599,7 @@
       "get_income": "Pendapatan",
       "get_contributions": "Kontribusi",
       "get_tax_summary": "Ringkasan pajak",
+      "get_fees": "Biaya dan ongkos",
       "get_tax_year_summary": "Ringkasan tahun pajak",
       "get_rebalancing": "Target dan selisih",
       "get_insights": "Wawasan",

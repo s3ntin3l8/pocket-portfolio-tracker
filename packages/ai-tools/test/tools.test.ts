@@ -161,6 +161,43 @@ describe("ai-tools", () => {
     }
   });
 
+  it.each([
+    [{}, "getNetworthFees(undefined,undefined)", "7"],
+    [{ holderId: H1, year: 2025 }, `getNetworthFees("${H1}",2025)`, "7"],
+    [{ portfolioId: P1, year: 2025 }, `getPortfolioFees("${P1}",2025)`, "3"],
+    [{ portfolioId: P1, holderId: H1, year: 2025 }, `getPortfolioFees("${P1}",2025)`, "3"],
+  ] as const)("get_fees forwards %j to the matching client method", async (input, call, total) => {
+    calls.length = 0;
+    const t = byName("get_fees");
+    expect(await t.handler(t.inputSchema.parse(input))).toEqual({ total: { total } });
+    expect(calls).toEqual([call]);
+  });
+
+  it.each([
+    { portfolioId: "not-a-guid" },
+    { holderId: "not-a-guid" },
+    { year: 1999 },
+    { year: 2101 },
+    { year: 2025.5 },
+  ])("get_fees rejects invalid input %j", (input) => {
+    expect(byName("get_fees").inputSchema.safeParse(input).success).toBe(false);
+  });
+
+  it("get_fees describes the report's currencies, scope and disclosures", () => {
+    const d = byName("get_fees").description;
+    expect(d).toMatch(/`currency`.*display currency.*portfolio's base currency/);
+    expect(d).toMatch(/`byCurrency`.*transaction's own currency/);
+    expect(d).toMatch(/Tax is excluded/);
+    expect(d).toMatch(/`tradingCostShare` is a fraction, null when nothing was traded/);
+    expect(d).toMatch(/`year` filters `byPortfolio`, `byInstrument` and `byCurrency`/);
+    expect(d).toMatch(/`total`, `traded`, `byYear` and `fxMissingCurrencies` remain lifetime/);
+    expect(d).toMatch(/For one year's figures, read its `byYear` row/);
+    expect(d).toMatch(/`notIncluded` lists costs Pocket cannot see and never estimate them/);
+    expect(d).toMatch(
+      /Disclose `fxMissingCurrencies` and entries flagged `byCurrency\[\]\.fxMissing`/,
+    );
+  });
+
   it("get_tax_year_summary states what the model has to disclose", () => {
     const d = byName("get_tax_year_summary").description;
     expect(d).toMatch(/decimal strings in `currency`.*not necessarily EUR/);

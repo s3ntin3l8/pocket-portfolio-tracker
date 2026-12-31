@@ -675,6 +675,26 @@ export function createTools(client: ApiClient, opts: CreateToolsOptions = {}): A
   });
 
   add({
+    name: "get_fees",
+    title: "Fees and costs",
+    description:
+      "Investment fees and costs by kind (order, savings plan, account, financing, other). Tax is excluded. " +
+      "Amounts are in `currency` (display currency, or the portfolio's base currency for one portfolio), " +
+      "except `byCurrency`, which uses each transaction's own currency. `tradingCostShare` is a fraction, " +
+      "null when nothing was traded. The UTC calendar `year` filters `byPortfolio`, `byInstrument` and " +
+      "`byCurrency`. `total`, `traded`, `byYear` and `fxMissingCurrencies` remain lifetime. For one year's " +
+      "figures, read its `byYear` row. Explain that `notIncluded` lists costs Pocket cannot see and never " +
+      "estimate them. Disclose `fxMissingCurrencies` and entries flagged `byCurrency[].fxMissing`.",
+    inputSchema: z.object({
+      portfolioId: optionalPortfolioId,
+      holderId,
+      year: z.number().int().min(2000).max(2100).optional(),
+    }),
+    handler: ({ portfolioId: id, holderId: h, year }) =>
+      id ? client.getPortfolioFees(id, year) : client.getNetworthFees(h, year),
+  });
+
+  add({
     name: "get_tax_summary",
     title: "Tax summary",
     description:

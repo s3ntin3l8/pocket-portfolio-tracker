@@ -174,6 +174,7 @@ describe("POST /mcp", () => {
         "list_portfolios",
         "get_net_worth",
         "get_holdings",
+        "get_fees",
         "explain_tax_concept",
         "get_fsa_allocation",
         "resolve_instrument",
@@ -194,6 +195,49 @@ describe("POST /mcp", () => {
         openWorldHint: ["get_instrument", "resolve_instrument"].includes(tool.name),
       });
     }
+  });
+
+  it("serves portfolio fees to a read-scoped PAT without the portfolio name", async () => {
+    const owner = await jwt("mcp-fees");
+    const name = "Fees Fixture Depot";
+    const portfolio = await app.inject({
+      method: "POST",
+      url: "/portfolios",
+      headers: auth(owner),
+      payload: { name, baseCurrency: "EUR" },
+    });
+    expect(portfolio.statusCode).toBe(201);
+    const portfolioId = portfolio.json().id as string;
+    const fee = await app.inject({
+      method: "POST",
+      url: `/portfolios/${portfolioId}/transactions`,
+      headers: auth(owner),
+      payload: {
+        type: "fee",
+        quantity: "0",
+        price: "7",
+        currency: "EUR",
+        executedAt: "2025-06-01T00:00:00.000Z",
+      },
+    });
+    expect(fee.statusCode).toBe(201);
+    const pat = await mintPat(owner, "read");
+
+    const out = await callTool(pat, "get_fees", { portfolioId, year: 2025 });
+    expect(out.isError).toBe(false);
+    expect(out.data).toMatchObject({
+      currency: "EUR",
+      total: { account: "7", total: "7" },
+      byYear: [{ year: 2025, account: "7", total: "7" }],
+      byPortfolio: [{ portfolioId, account: "7" }],
+      notIncluded: [
+        "fund_ongoing_charges",
+        "bid_ask_spread",
+        "fx_conversion_markup",
+        "costs_inside_the_price",
+      ],
+    });
+    expect(JSON.stringify(out.data)).not.toContain(name);
   });
 
   it("serves instrument identity and stored daily closes through a read-scoped PAT", async () => {
