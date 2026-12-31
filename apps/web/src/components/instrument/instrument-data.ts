@@ -37,9 +37,7 @@ export { incomeStatsOnce };
  * previously silently defaulted to purchase_price regardless of the user's choice on
  * Holdings (a real correctness gap: instrument P&L could disagree with holdings P&L).
  */
-export const costBasisOnce = cache(
-  async () => (await prefsOnce())?.costBasisMode ?? "purchase_price",
-);
+export const costBasisOnce = cache(async () => (await prefsOnce())?.costBasisMode);
 
 /** This instrument's slice of the active scope (position, lots, display currency). */
 export const scopeOnce = cache(async (id: string) =>

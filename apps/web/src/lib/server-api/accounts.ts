@@ -32,8 +32,7 @@ export interface AccountsData {
 
 export type AccountsResult = AccountsData | DataFailure;
 
-const costBasisOf = (prefs: UserPreferences | null) =>
-  prefs?.costBasisMode === "total_paid" ? "total_paid" : "purchase_price";
+const costBasisOf = (prefs: UserPreferences | null) => prefs?.costBasisMode;
 
 /** The whole household's net worth, as `/networth` sums it. */
 export interface HouseholdTotal {

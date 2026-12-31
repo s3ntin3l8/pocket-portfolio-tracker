@@ -40,18 +40,18 @@ export default async function InsightsPage({ params }: { params: Promise<{ local
 
   const prefsPromise = loadPreferences();
   const historyPromise = loadNetWorthHistory("all");
-  const holdingsPromise = loadHoldings();
   const selectedIdPromise = getSelectedPortfolioId();
   const insightsPromise = loadInsights("all");
   const contributionsPromise = loadContributions();
 
   const prefs = await prefsPromise;
-  const costBasis = prefs?.costBasisMode ?? "purchase_price";
+  const costBasis = prefs?.costBasisMode;
 
   const [result, history, holdingsView, selectedId, insights, contributions] = await Promise.all([
     loadNetWorth(costBasis),
     historyPromise,
-    holdingsPromise,
+    // Same basis as loadNetWorth: the API applies the saved preference when costBasis is undefined.
+    loadHoldings(costBasis),
     selectedIdPromise,
     insightsPromise,
     contributionsPromise,

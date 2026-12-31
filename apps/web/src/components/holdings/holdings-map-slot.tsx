@@ -1,7 +1,7 @@
 import { HoldingsMap } from "@/components/holdings-map/holdings-map";
 import { buildMapData } from "@/components/holdings-map/model";
 import type { HoldingsScopeLayout } from "@/lib/holdings-scope-layout";
-import { loadAccountHolders, loadNetWorth, loadPreferences } from "@/lib/server-api";
+import { loadAccountHolders, loadNetWorth } from "@/lib/server-api";
 import { getSelectedPortfolioId, listPortfoliosCached } from "@/lib/server-api/_shared";
 
 /**
@@ -9,9 +9,9 @@ import { getSelectedPortfolioId, listPortfoliosCached } from "@/lib/server-api/_
  * already loads (`/networth` for the page's scope and cost basis, the account holders, the
  * portfolio list; all request-cached, so nothing is fetched twice) and renders the client map.
  *
- * `costBasis` is the page's cost-basis mode; without it the saved preference is read (the same
- * value the page resolves). Renders nothing when the net worth could not be loaded: the page
- * shows that state itself.
+ * `costBasis` is the page's cost-basis mode; without it the API applies the saved preference
+ * itself. Renders nothing when the net worth could not be loaded: the page shows that state
+ * itself.
  */
 export async function HoldingsMapSlot({
   costBasis,
@@ -21,9 +21,8 @@ export async function HoldingsMapSlot({
   /** The scope's map decisions (`holdingsScopeLayout`); without them, the household's. */
   layout?: Pick<HoldingsScopeLayout, "mapViews" | "slimMap" | "depotCodes">;
 } = {}) {
-  const basis = costBasis ?? (await loadPreferences())?.costBasisMode ?? "purchase_price";
   const [netWorth, holders, portfolios, selectedId] = await Promise.all([
-    loadNetWorth(basis),
+    loadNetWorth(costBasis),
     loadAccountHolders(),
     listPortfoliosCached().catch(() => []),
     getSelectedPortfolioId(),

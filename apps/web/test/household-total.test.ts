@@ -27,6 +27,6 @@ describe("loadHouseholdTotal", () => {
   it("is null when the valuation fails", async () => {
     getNetWorthCached.mockRejectedValue(new Error("boom"));
     await expect(loadHouseholdTotal(null)).resolves.toBeNull();
-    expect(getNetWorthCached).toHaveBeenCalledWith("purchase_price", undefined, "max");
+    expect(getNetWorthCached).toHaveBeenCalledWith(undefined, undefined, "max");
   });
 });

@@ -204,3 +204,71 @@ describe("loadImports", () => {
     expect(await api.loadImports("batch1")).toEqual({ status: "ok", data: rows });
   });
 });
+
+describe("cost basis forwarding", () => {
+  it("loadNetWorth() sends no cost basis for the aggregate scope", async () => {
+    h.client.listPortfolios = async () => PF;
+    const getNetWorth = vi.fn(async () => ({ portfolioCount: 2, netWorth: "100" }));
+    h.client.getNetWorth = getNetWorth;
+    h.client.getSummary = vi.fn();
+
+    await api.loadNetWorth();
+    expect(getNetWorth).toHaveBeenCalledWith(undefined, undefined, "max");
+    expect(h.client.getSummary).not.toHaveBeenCalled();
+  });
+
+  it("loadNetWorth() sends no cost basis for a selected portfolio", async () => {
+    h.client.listPortfolios = async () => PF;
+    h.cookies = { pf: "p2" };
+    const getSummary = vi.fn(async () => ({ holdings: [], displayCurrency: "EUR" }));
+    h.client.getSummary = getSummary;
+    h.client.getPerformance = vi.fn(async () => ({
+      xirr: 0.12,
+      netWorth: "500",
+      asOf: "2026-01-01",
+    }));
+
+    await api.loadNetWorth();
+    expect(getSummary).toHaveBeenCalledWith("p2", undefined);
+  });
+
+  it('loadNetWorth("total_paid") sends the explicit mode', async () => {
+    h.client.listPortfolios = async () => PF;
+    const getNetWorth = vi.fn(async () => ({ portfolioCount: 2, netWorth: "100" }));
+    h.client.getNetWorth = getNetWorth;
+
+    await api.loadNetWorth("total_paid");
+    expect(getNetWorth).toHaveBeenCalledWith("total_paid", undefined, "max");
+  });
+
+  it("loadHoldings() sends no cost basis for the aggregate scope", async () => {
+    h.client.listPortfolios = async () => PF;
+    const getNetWorth = vi.fn(async () => ({
+      holdings: [],
+      displayCurrency: "IDR",
+      cash: {},
+      cashTracked: false,
+    }));
+    h.client.getNetWorth = getNetWorth;
+    h.client.getSummary = vi.fn();
+
+    await api.loadHoldings();
+    expect(getNetWorth).toHaveBeenCalledWith(undefined, undefined, "max");
+    expect(h.client.getSummary).not.toHaveBeenCalled();
+  });
+
+  it("loadHoldings() sends no cost basis for a selected portfolio", async () => {
+    h.client.listPortfolios = async () => PF;
+    h.cookies = { pf: "p2" };
+    const getSummary = vi.fn(async () => ({
+      holdings: [],
+      displayCurrency: "EUR",
+      cash: {},
+      cashTracked: false,
+    }));
+    h.client.getSummary = getSummary;
+
+    await api.loadHoldings();
+    expect(getSummary).toHaveBeenCalledWith("p2", undefined);
+  });
+});
