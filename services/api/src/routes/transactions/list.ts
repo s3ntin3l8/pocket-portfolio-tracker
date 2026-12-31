@@ -153,7 +153,7 @@ async function selectKeys(app: FastifyInstance, conditions: SQL[]) {
     })
     .from(transactions)
     .where(and(...conditions))
-    .orderBy(desc(transactions.executedAt))
+    .orderBy(desc(transactions.executedAt), desc(transactions.id))
     .limit(ALL_ROWS_CAP + 1);
   const truncated = fetched.length > ALL_ROWS_CAP;
   return { rows: truncated ? fetched.slice(0, ALL_ROWS_CAP) : fetched, truncated };
@@ -369,7 +369,7 @@ export function registerListRoutes(app: FastifyInstance) {
               })
               .from(transactions)
               .where(and(...rowConditions))
-              .orderBy(desc(transactions.executedAt))
+              .orderBy(desc(transactions.executedAt), desc(transactions.id))
               .limit(pageSize)
               .offset((page - 1) * pageSize),
             // The summary always folds to the portfolio's own baseCurrency, independent of
@@ -443,7 +443,7 @@ export function registerListRoutes(app: FastifyInstance) {
         .select()
         .from(transactions)
         .where(and(...rowConditions))
-        .orderBy(desc(transactions.executedAt))
+        .orderBy(desc(transactions.executedAt), desc(transactions.id))
         .limit(ALL_ROWS_CAP + 1);
       const truncated = fetched.length > ALL_ROWS_CAP;
       const rows = truncated ? fetched.slice(0, ALL_ROWS_CAP) : fetched;
@@ -575,7 +575,7 @@ export function registerListRoutes(app: FastifyInstance) {
             })
             .from(transactions)
             .where(and(...rowConditions))
-            .orderBy(desc(transactions.executedAt))
+            .orderBy(desc(transactions.executedAt), desc(transactions.id))
             .limit(pageSize)
             .offset((page - 1) * pageSize),
           computeConvertedSummary(app, summaryConditions(conditions), displayCurrency, request.log),
@@ -635,7 +635,7 @@ export function registerListRoutes(app: FastifyInstance) {
       .select()
       .from(transactions)
       .where(and(...rowConditions))
-      .orderBy(desc(transactions.executedAt))
+      .orderBy(desc(transactions.executedAt), desc(transactions.id))
       .limit(ALL_ROWS_CAP + 1);
     const truncated = fetched.length > ALL_ROWS_CAP;
     const rows = truncated ? fetched.slice(0, ALL_ROWS_CAP) : fetched;
