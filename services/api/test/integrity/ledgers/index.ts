@@ -20,6 +20,7 @@ import { merger } from "./merger.js";
 import { mergerExit } from "./merger-exit.js";
 import { mixedBoundary } from "./mixed-boundary.js";
 import { history } from "./history.js";
+import { twrFundedBuy } from "./twr-funded-buy.js";
 import { twrVPair } from "./twr-v-pair.js";
 import { income } from "./income.js";
 import { ytd } from "./ytd.js";
@@ -55,6 +56,7 @@ export const allLedgers: Ledger[] = [
   mergerExit,
   mixedBoundary,
   history,
+  twrFundedBuy,
   twrVPair,
   income,
   ytd,
