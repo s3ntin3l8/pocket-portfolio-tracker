@@ -310,39 +310,37 @@ export function registerCrudRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const { portfolioId, txId } = request.params;
       const { status } = statusBodySchema.parse(request.body);
-      // Promoting a draft to a counting status is a confirm too — same cost-basis gate as
-      // resolve-drafts (audit B4), so a price-0 transfer_in can't slip around it here.
-      if (status !== "archived") {
-        const [blocked] = await app.db
-          .select({ id: transactions.id })
-          .from(transactions)
-          .where(
-            and(
-              eq(transactions.id, txId),
-              eq(transactions.portfolioId, portfolioId),
-              eq(transactions.status, "draft"),
-              eq(transactions.type, "transfer_in"),
-              lte(transactions.price, "0"),
-            ),
-          )
-          .limit(1);
-        if (blocked) {
-          return reply
-            .code(400)
-            .send({ error: "transfer_cost_basis_required", transactionIds: [blocked.id] });
+      // Promoting a draft or archived row to a counting status is a confirm too — same
+      // cost-basis gate as resolve-drafts (audit B4, API-7), so a price-0 transfer_in can't
+      // slip around it here (or in two steps, draft → archived → normal). Checked inside the
+      // transaction with FOR UPDATE so a concurrent edit cannot slip past it.
+      const result = await app.db.transaction(async (tx) => {
+        if (status !== "archived") {
+          const [blocked] = await tx
+            .select({ id: transactions.id })
+            .from(transactions)
+            .where(
+              and(
+                eq(transactions.id, txId),
+                eq(transactions.portfolioId, portfolioId),
+                inArray(transactions.status, ["draft", "archived"]),
+                eq(transactions.type, "transfer_in"),
+                lte(transactions.price, "0"),
+              ),
+            )
+            .for("update");
+          if (blocked) return { blocked: blocked.id } as const;
         }
-      }
-      // Promoting a draft to a counting status is a confirm — it must record the broker
-      // event in the resolved-events ledger, exactly like `resolve-drafts` does. Without it
-      // the event was only seeded at the next sync, so deleting the row before that sync
-      // re-surfaced the trade.
-      const updated = await app.db.transaction(async (tx) => {
+        // Promoting a draft to a counting status is a confirm — it must record the broker
+        // event in the resolved-events ledger, exactly like `resolve-drafts` does. Without it
+        // the event was only seeded at the next sync, so deleting the row before that sync
+        // re-surfaced the trade.
         const [row] = await tx
           .update(transactions)
           .set({ status })
           .where(and(eq(transactions.id, txId), eq(transactions.portfolioId, portfolioId)))
           .returning();
-        if (!row) return null;
+        if (!row) return { row: null } as const;
         if ((row.source === "pytr" || row.source === "ibkr") && row.externalId) {
           await tx
             .insert(trResolvedEvents)
@@ -354,13 +352,18 @@ export function registerCrudRoutes(app: FastifyInstance) {
             })
             .onConflictDoNothing();
         }
-        return row;
+        return { row } as const;
       });
-      if (!updated) {
+      if ("blocked" in result) {
+        return reply
+          .code(400)
+          .send({ error: "transfer_cost_basis_required", transactionIds: [result.blocked] });
+      }
+      if (!result.row) {
         return reply.code(404).send({ error: "transaction_not_found" });
       }
-      await enqueueRecompute(portfolioId, toDateKey(updated.executedAt));
-      return updated;
+      await enqueueRecompute(portfolioId, toDateKey(result.row.executedAt));
+      return result.row;
     },
   );
 

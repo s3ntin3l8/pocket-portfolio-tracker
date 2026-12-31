@@ -80,8 +80,9 @@ P&L.
 Import side: a feed without carried basis (TR always; IBKR without
 `costBasisPrice`/`costBasisMoney`) emits `transfer_in` at price 0 with
 `attention: ["needs_cost_basis"]`. IBKR's `positionAmount` is market value; never book it as
-cost. Both confirm paths (`/imports/:id/confirm` and `…/transactions/resolve-drafts`) must keep
-refusing a price-0 `transfer_in` with 400 `transfer_cost_basis_required` (#818).
+cost. Both confirm paths (`/imports/:id/confirm` and `…/transactions/resolve-drafts`) and
+restoring an archived row through `PATCH …/transactions/:id/status` must keep refusing a
+price-0 `transfer_in` with 400 `transfer_cost_basis_required` (#818).
 
 ## FX: a missing rate is a flagged exclusion
 

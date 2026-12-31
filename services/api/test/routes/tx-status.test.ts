@@ -409,6 +409,162 @@ describe("transaction status (archived / cash_neutral)", () => {
     expect(archived.statusCode).toBe(200);
   });
 
+  it("refuses restoring a discarded price-0 transfer_in through PATCH …/status", async () => {
+    const { t, portfolioId } = await setup();
+    const [xfer] = await app.db
+      .insert(transactions)
+      .values({
+        portfolioId,
+        instrumentId: acmeId,
+        type: "transfer_in",
+        quantity: "5",
+        price: "0",
+        currency: "EUR",
+        executedAt: new Date("2026-02-02T00:00:00.000Z"),
+        source: "pytr",
+        externalId: "ev-xfer-archived-discard",
+        status: "draft",
+      })
+      .returning({ id: transactions.id });
+    const discard = await app.inject({
+      method: "POST",
+      url: `/portfolios/${portfolioId}/transactions/resolve-drafts`,
+      headers: auth(t),
+      payload: { ids: [xfer.id], action: "discard" },
+    });
+    expect(discard.statusCode).toBe(200);
+    expect(discard.json().updated).toBe(1);
+
+    const restore = await app.inject({
+      method: "PATCH",
+      url: `/portfolios/${portfolioId}/transactions/${xfer.id}/status`,
+      headers: auth(t),
+      payload: { status: "normal" },
+    });
+    expect(restore.statusCode).toBe(400);
+    expect(restore.json()).toEqual({
+      error: "transfer_cost_basis_required",
+      transactionIds: [xfer.id],
+    });
+    const [still] = await app.db
+      .select({ status: transactions.status })
+      .from(transactions)
+      .where(eq(transactions.id, xfer.id));
+    expect(still.status).toBe("archived");
+    const ledger = await app.db
+      .select()
+      .from(trResolvedEvents)
+      .where(
+        and(
+          eq(trResolvedEvents.portfolioId, portfolioId),
+          eq(trResolvedEvents.eventId, "ev-xfer-archived-discard"),
+        ),
+      );
+    // The refused restore wrote no resolved-events row.
+    expect(ledger.map((r) => r.resolution)).toEqual(["discarded"]);
+
+    // Setting the carried cost unlocks the restore.
+    await app.db.update(transactions).set({ price: "42.5" }).where(eq(transactions.id, xfer.id));
+    const ok = await app.inject({
+      method: "PATCH",
+      url: `/portfolios/${portfolioId}/transactions/${xfer.id}/status`,
+      headers: auth(t),
+      payload: { status: "normal" },
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json().status).toBe("normal");
+
+    // An already counting row can still switch between normal and cash_neutral.
+    const neutral = await app.inject({
+      method: "PATCH",
+      url: `/portfolios/${portfolioId}/transactions/${xfer.id}/status`,
+      headers: auth(t),
+      payload: { status: "cash_neutral" },
+    });
+    expect(neutral.statusCode).toBe(200);
+    expect(neutral.json().status).toBe("cash_neutral");
+  });
+
+  it("refuses restoring a status-archived price-0 transfer_in to cash_neutral", async () => {
+    const { t, portfolioId } = await setup();
+    const [xfer] = await app.db
+      .insert(transactions)
+      .values({
+        portfolioId,
+        instrumentId: acmeId,
+        type: "transfer_in",
+        quantity: "5",
+        price: "0",
+        currency: "EUR",
+        executedAt: new Date("2026-02-02T00:00:00.000Z"),
+        source: "pytr",
+        externalId: "ev-xfer-archived-step",
+        status: "draft",
+      })
+      .returning({ id: transactions.id });
+    const archive = await app.inject({
+      method: "PATCH",
+      url: `/portfolios/${portfolioId}/transactions/${xfer.id}/status`,
+      headers: auth(t),
+      payload: { status: "archived" },
+    });
+    expect(archive.statusCode).toBe(200);
+
+    const restore = await app.inject({
+      method: "PATCH",
+      url: `/portfolios/${portfolioId}/transactions/${xfer.id}/status`,
+      headers: auth(t),
+      payload: { status: "cash_neutral" },
+    });
+    expect(restore.statusCode).toBe(400);
+    expect(restore.json()).toEqual({
+      error: "transfer_cost_basis_required",
+      transactionIds: [xfer.id],
+    });
+    const [still] = await app.db
+      .select({ status: transactions.status })
+      .from(transactions)
+      .where(eq(transactions.id, xfer.id));
+    expect(still.status).toBe("archived");
+    const ledger = await app.db
+      .select()
+      .from(trResolvedEvents)
+      .where(
+        and(
+          eq(trResolvedEvents.portfolioId, portfolioId),
+          eq(trResolvedEvents.eventId, "ev-xfer-archived-step"),
+        ),
+      );
+    expect(ledger.map((r) => r.resolution)).toEqual(["discarded"]);
+  });
+
+  it("restores an archived buy at any price through PATCH …/status", async () => {
+    const { t, portfolioId } = await setup();
+    const [buy] = await app.db
+      .insert(transactions)
+      .values({
+        portfolioId,
+        instrumentId: acmeId,
+        type: "buy",
+        quantity: "5",
+        price: "0",
+        currency: "EUR",
+        executedAt: new Date("2026-02-02T00:00:00.000Z"),
+        source: "pytr",
+        externalId: "ev-buy-archived",
+        status: "archived",
+      })
+      .returning({ id: transactions.id });
+    const restored = await app.inject({
+      method: "PATCH",
+      url: `/portfolios/${portfolioId}/transactions/${buy.id}/status`,
+      headers: auth(t),
+      payload: { status: "normal" },
+    });
+    expect(restored.statusCode).toBe(200);
+    expect(restored.json().status).toBe("normal");
+  });
+
   it("still lets the user discard a transfer_in draft with no cost basis", async () => {
     const { t, portfolioId } = await setup();
     const [xfer] = await app.db
