@@ -124,18 +124,34 @@ export function projectCoupons(
     // skipped entirely rather than projected as a zero-amount coupon.
     if (!p.couponRate && !p.couponRateSchedule) continue;
 
-    const d = new Date(maturity);
+    // Each coupon date is computed independently from the maturity's own year/month/day,
+    // clamping the maturity's day to the length of the target month. A mutable Date walk
+    // (`setUTCMonth(month - interval)`) drifts for month-end maturities: Mar 31 minus a
+    // month overflows into Mar 3, and every earlier step keeps the shifted day instead of
+    // landing on the last day of February.
+    const maturityYear = maturity.getUTCFullYear();
+    const maturityMonth = maturity.getUTCMonth();
+    const maturityDay = maturity.getUTCDate();
+    const couponDateFor = (k: number): Date => {
+      const targetIndex = maturityMonth - k * intervalMonths;
+      const year = maturityYear + Math.floor(targetIndex / 12);
+      const month = ((targetIndex % 12) + 12) % 12;
+      const daysInTargetMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+      return new Date(Date.UTC(year, month, Math.min(maturityDay, daysInTargetMonth)));
+    };
     // Walk back through the coupon ladder stopping at today's UTC start-of-day (not the
-    // current instant). Otherwise `d` (a midnight-anchored YYYY-MM-DD coupon) compared
-    // to `now` (a precise instant anywhere later in the same day) is strictly less, so
-    // any coupon landing today would be silently skipped — the schedule says "06/15",
-    // `now` is 06/15 18:00, `d` is 06/15 00:00, `d > now` is false, loop exits,
+    // current instant). Otherwise a midnight-anchored YYYY-MM-DD coupon compared to
+    // `now` (a precise instant anywhere later in the same day) is strictly less, so any
+    // coupon landing today would be silently skipped — the schedule says "06/15", `now`
+    // is 06/15 18:00, the coupon is 06/15 00:00, `coupon > now` is false, loop exits,
     // today's coupon is dropped. Coercing `now` to start-of-day makes the day-precision
     // coupon rows fall on the right side of the comparison.
     const nowStartOfDayUtc = new Date(
       Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
     );
-    while (d >= nowStartOfDayUtc) {
+    for (let k = 0; ; k++) {
+      const d = couponDateFor(k);
+      if (d < nowStartOfDayUtc) break;
       if (d <= horizonEnd) {
         // The rate is resolved PER COUPON DATE: a floating-rate bond (SBR/ST) resets its
         // rate every few months, so one flat rate for the whole tenor would mis-state
@@ -155,7 +171,6 @@ export function projectCoupons(
           });
         }
       }
-      d.setUTCMonth(d.getUTCMonth() - intervalMonths);
     }
   }
   return out.sort((a, b) => a.date.localeCompare(b.date));
