@@ -132,8 +132,8 @@ export async function loadNetworthTaxPlans(
     costBasisMode: Parameters<typeof loadValuation>[3];
     now: Date;
     /** The requested tax year: under DE the holder filter checks the depots' allocations for
-     *  this year (per-year rows, else today's). Omitted by the year ledger (year-less), which
-     *  keeps today's filter. */
+     *  this year (per-year rows, else today's). Omitted by the year ledger (year-less), whose
+     *  filter counts today's allocation or any non-zero per-year row. */
     year?: number;
   },
 ): Promise<HolderTaxPlan[]> {
@@ -219,21 +219,27 @@ export async function loadNetworthTaxPlans(
                 allocationYearsByPortfolio.get(p.id) ?? new Map<number, DepotAllocationYear>(),
             }));
       if (pfs.length === 0) return null;
-      const totalAllocated = pfs.reduce(
-        (sum, p) =>
-          sum.plus(
-            toDecimalSafe(
-              ctx.year === undefined
-                ? p.taxAllowanceAnnual
-                : depotAllocationFor(p, p.allocationYears.get(ctx.year), ctx.year),
-            ),
-          ),
-        new Decimal(0),
-      );
+      const totalAllocated = pfs.reduce((sum, p) => {
+        if (ctx.year !== undefined) {
+          return sum.plus(
+            toDecimalSafe(depotAllocationFor(p, p.allocationYears.get(ctx.year), ctx.year)),
+          );
+        }
+        // Year-less (`/networth/years`, which resolves every year from this plan): today's
+        // allocation, or any non-zero per-year row, so a depot whose only allocation is a
+        // past-year row still surfaces its holder for that year.
+        const today = toDecimalSafe(p.taxAllowanceAnnual);
+        if (!today.isZero()) return sum.plus(today);
+        const yearRow = [...p.allocationYears.values()].find(
+          (r) => !toDecimalSafe(r.taxAllowanceAnnual).isZero(),
+        );
+        return sum.plus(toDecimalSafe(yearRow?.taxAllowanceAnnual));
+      }, new Decimal(0));
       // Under DE, holders without any FSA allocation are filtered — the German summary
       // is meaningless without an allowance to allocate. A requested year checks that year's
-      // allocations; the year ledger (no `year`) keeps today's. Under ID, every holder
-      // surfaces so the ID payload is reachable regardless of FSA configuration.
+      // allocations; the year ledger (no `year`) counts today's or any non-zero per-year row.
+      // Under ID, every holder surfaces so the ID payload is reachable regardless of FSA
+      // configuration.
       if (regime === "DE" && totalAllocated.isZero()) return null;
       return { holder, pfs };
     })

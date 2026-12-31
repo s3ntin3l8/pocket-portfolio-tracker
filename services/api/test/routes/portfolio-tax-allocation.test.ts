@@ -206,6 +206,18 @@ describe("portfolio per-year tax allocation routes", () => {
     const holderId = await createHolder(t);
     const portfolioId = await createPortfolio(t, holderId, null);
     await putAllocation(t, portfolioId, { taxYear: 2023, taxAllowanceAnnual: "500" });
+    const seeded = await app.inject({
+      method: "POST",
+      url: `/portfolios/${portfolioId}/transactions`,
+      headers: auth(t),
+      payload: {
+        type: "interest",
+        price: "300",
+        currency: "EUR",
+        executedAt: "2023-06-15T10:00:00.000Z",
+      },
+    });
+    expect(seeded.statusCode).toBe(201);
 
     const tax2023 = await app.inject({
       method: "GET",
@@ -231,6 +243,18 @@ describe("portfolio per-year tax allocation routes", () => {
     });
     expect(nw2023.statusCode).toBe(200);
     expect(nw2023.json()[0].distribution.depots[0].allocated).toBe("500.00");
+
+    // The year ledger's year-less DE holder filter must count the 2023 row too, not drop
+    // the holder because today's allocation is unset.
+    const years = await app.inject({
+      method: "GET",
+      url: `/networth/years?holderId=${holderId}`,
+      headers: auth(t),
+    });
+    expect(years.statusCode).toBe(200);
+    const row2023 = years.json().years.find((y: { year: number }) => y.year === 2023);
+    expect(row2023.tax.unavailable).toBeNull();
+    expect(row2023.tax.allowanceUsed).toBe("300.00");
   });
 
   it("404s another user's depot without touching its rows", async () => {

@@ -163,11 +163,25 @@ over its allocation, one depot with a loss, and the holder figure.
 years can record what its allocation was in one tax year in `portfolio_tax_allocation_year`
 (one row per `(portfolio, tax year)`, `taxAllowanceAnnual` in EUR, not null; it cascades with
 its portfolio). Every read of a portfolio's allocation for a requested year resolves it
-through `depotAllocationFor` — the year's row, else `portfolios.taxAllowanceAnnual` — so
-`/portfolios/:id/tax`, `/networth/tax`, `/networth/tax/summary`, `/networth/tax/detail` and
-`/portfolios/:id/sparplan` (the current calendar year) use that year's allocation for the
-allowance usage, the 422 guard and the `distribution.depots` rows. A year without a row
-behaves as before, and a year-less request resolves the current year.
+through `depotAllocationFor` — the year's row, else `portfolios.taxAllowanceAnnual`. Each
+route reads it as follows:
+
+- `/portfolios/:id/tax`: the 422 guard (`tax_allowance_not_configured`),
+  `allowanceUsage.allowanceAnnual`, `holderDistribution.totalAllocated` and the
+  `holderDistribution.depots` rows.
+- `/networth/tax` and `/networth/tax/summary`: the `distribution.depots` rows and
+  `distribution.totalAllocated`, and the German holder filter; the holder-level
+  `allowanceUsage` still uses the holder cap (`holder_tax_settings_year`, else
+  `accountHolders.taxAllowanceAnnual`).
+- `/networth/tax/detail`: the German holder filter only.
+- `/portfolios/:id/sparplan` (no year parameter): the current calendar year's allocation for
+  its allowance cap.
+- `/networth/years`: each year's figures resolve that year's allocation from the plan; its
+  year-less German holder filter counts a depot with today's allocation or any non-zero
+  per-year row.
+
+A year without a row behaves as before, and a route without `?year=` resolves the current
+calendar year.
 `GET /portfolios/:portfolioId/tax-allocation?taxYear=` and `PUT` on the same path (body
 `{ taxYear, taxAllowanceAnnual }`) read and replace the year's row; a null
 `taxAllowanceAnnual` deletes the row (back to today's value). The holder's own per-person
