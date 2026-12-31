@@ -107,13 +107,14 @@ const asRunner = (f: FakePytr) => f as unknown as PytrRunner;
 
 const ISSUER = "https://auth.test/o/p/";
 const AUDIENCE = "portfolio-tracker";
+const ADMIN_GROUP = "portfolio-admins";
 
 type App = Awaited<ReturnType<typeof buildApp>>;
 let privateKey: CryptoKey;
 let publicKey: CryptoKey;
 
-async function token(sub: string) {
-  return new SignJWT({ email: `${sub}@example.com` })
+async function token(sub: string, groups?: string[]) {
+  return new SignJWT({ email: `${sub}@example.com`, ...(groups ? { groups } : {}) })
     .setProtectedHeader({ alg: "ES256" })
     .setSubject(sub)
     .setIssuer(ISSUER)
@@ -941,6 +942,7 @@ describe("TR document diagnose + backfill", () => {
     publicKey = kp.publicKey;
     process.env.AUTHENTIK_ISSUER = ISSUER;
     process.env.AUTHENTIK_AUDIENCE = AUDIENCE;
+    process.env.AUTHENTIK_ADMIN_GROUP = ADMIN_GROUP;
     process.env.DB_ENCRYPTION_KEY = crypto.randomBytes(32).toString("base64url");
     fake = new FakePytr();
     storage = makeMemStorage();
@@ -952,6 +954,7 @@ describe("TR document diagnose + backfill", () => {
     await closeDb();
     delete process.env.AUTHENTIK_ISSUER;
     delete process.env.AUTHENTIK_AUDIENCE;
+    delete process.env.AUTHENTIK_ADMIN_GROUP;
     delete process.env.DB_ENCRYPTION_KEY;
   });
 
@@ -959,8 +962,9 @@ describe("TR document diagnose + backfill", () => {
   async function connect(
     sub: string,
     retention = true,
+    groups?: string[],
   ): Promise<{ t: string; portfolioId: string }> {
-    const t = await token(sub);
+    const t = await token(sub, groups);
     const portfolioId = await portfolioFor(app, t);
     await app.inject({
       method: "POST",
@@ -1092,6 +1096,84 @@ describe("TR document diagnose + backfill", () => {
       headers: auth(t),
     });
     expect(again.json()).toMatchObject({ downloaded: 0, stored: 0, linked: 0 });
+  });
+
+  it("sanitises a pytr failure to a generic message for non-admins in backfill", async () => {
+    const { t, portfolioId } = await connect("doc-backfill-err");
+    await seedPytrTx(portfolioId, "evt-bf-err", "doc-bf-err");
+    fake.downloadResult = new PytrError(
+      'Traceback (most recent call last):\n  File "/opt/pytr-venv/lib/x.py"\nhttps://bucket.example/doc?X-Amz-Signature=abc',
+    );
+    const res = await app.inject({
+      method: "POST",
+      url: "/tr/connection/backfill-documents",
+      headers: auth(t),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().failures[0].error).toBe("pytr failed (see server logs)");
+    fake.downloadResult = null;
+  });
+
+  it("sanitises per-document failures in backfill for non-admins", async () => {
+    const { t, portfolioId } = await connect("doc-backfill-docerr");
+    await seedPytrTx(portfolioId, "evt-bf-doc", "doc-bf-doc");
+    fake.downloadResult = {
+      docs: new Map(),
+      failures: [
+        {
+          docId: "d1",
+          error:
+            "GET https://bucket.example/doc?sig=abc failed\nTraceback (most recent call last):",
+        },
+      ],
+    };
+    const res = await app.inject({
+      method: "POST",
+      url: "/tr/connection/backfill-documents",
+      headers: auth(t),
+    });
+    expect(res.statusCode).toBe(200);
+    const error = res.json().failures[0].error as string;
+    expect(error).not.toContain("https://");
+    expect(error).not.toContain("\n");
+    fake.downloadResult = null;
+  });
+
+  it("keeps the raw pytr failure for an admin caller in backfill", async () => {
+    const { t, portfolioId } = await connect("doc-backfill-admin", true, [ADMIN_GROUP]);
+    await seedPytrTx(portfolioId, "evt-bf-admin", "doc-bf-admin");
+    const raw =
+      'Traceback (most recent call last):\n  File "/opt/pytr-venv/lib/x.py"\nhttps://bucket.example/doc?X-Amz-Signature=abc';
+    fake.downloadResult = new PytrError(raw);
+    const res = await app.inject({
+      method: "POST",
+      url: "/tr/connection/backfill-documents",
+      headers: auth(t),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().failures[0].error).toBe(raw);
+    fake.downloadResult = null;
+  });
+
+  it("sanitises a storeReceipt failure to a fixed storage error for non-admins", async () => {
+    const { t, portfolioId } = await connect("doc-backfill-storageerr");
+    await seedPytrTx(portfolioId, "evt-bf-store", "doc-bf-store");
+    const origPut = storage.put;
+    storage.put = async () => {
+      throw new Error("put https://bucket.example/secret-key failed");
+    };
+    try {
+      const res = await app.inject({
+        method: "POST",
+        url: "/tr/connection/backfill-documents",
+        headers: auth(t),
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().failures[0].error).toBe("storage error");
+      expect(JSON.stringify(res.json())).not.toContain("bucket.example");
+    } finally {
+      storage.put = origPut;
+    }
   });
 
   it("409s backfill when documentRetention is disabled", async () => {
