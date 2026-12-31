@@ -34,8 +34,8 @@ function tradeAction(text: string): {
 
 function extractVenue(text: string): string | undefined {
   const m =
-    text.match(/an der ([A-Za-z &]+(?:Exchange|AG[^.]*)?)/)?.[1]?.trim() ??
-    text.match(/bei ([A-Za-z &]+(?:AG|GmbH)[^.]*)\./)?.[1]?.trim();
+    text.match(/an der ([A-Za-z &]{1,120}(?:Exchange|AG[^.]{0,160})?)/)?.[1]?.trim() ??
+    text.match(/bei ([A-Za-z &]{1,120}?(?:AG|GmbH)[^.]{0,160})\./)?.[1]?.trim();
   return m ? collapse(m) : undefined;
 }
 
@@ -52,8 +52,16 @@ export function parseTrTrade(text: string): TrPdfResult {
   const headerDateStr = text.match(/\bDATUM\s+(\d{2}\.\d{2}\.\d{4})/)?.[1];
   const headerDate = parseTrDate(headerDateStr);
 
-  const ubersichtM =
-    text.match(/ÜBERSICHT\s+([\s\S]*?)(?=POSITION|ABRECHNUNG|BUCHUNG|$)/)?.[1] ?? "";
+  // Bound the Übersicht section: it is only scanned for action keywords and venue, and a
+  // crafted PDF without a boundary marker would otherwise hand extractVenue the whole text.
+  const ubersichtHeader = /ÜBERSICHT\s+/.exec(text);
+  let ubersichtM = "";
+  if (ubersichtHeader) {
+    const start = ubersichtHeader.index + ubersichtHeader[0].length;
+    const rest = text.slice(start, start + 2000);
+    const boundary = rest.search(/POSITION|ABRECHNUNG|BUCHUNG/);
+    ubersichtM = boundary === -1 ? rest : rest.slice(0, boundary);
+  }
   const { action, kind } = tradeAction(text + " " + ubersichtM);
   const venue = extractVenue(ubersichtM);
 

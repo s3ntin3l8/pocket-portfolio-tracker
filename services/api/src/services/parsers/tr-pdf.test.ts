@@ -500,6 +500,18 @@ describe("parseTrPdf — adversarial text is bounded and linear", () => {
     expect(result.drafts).toEqual([]);
   });
 
+  it("parses a 150k-character trade text with ÜBERSICHT and a 'bei a' filler in under 1s", () => {
+    const adversarial = (
+      "Trade Republic Bank GmbH DATUM 25.02.2025 DEPOT 1234567890 WERTPAPIERABRECHNUNG " +
+      "AUSFÜHRUNG abc123 ISIN: DE0001234567 ÜBERSICHT " +
+      repeatToLength("bei a ", 150_000)
+    ).slice(0, 150_000);
+    const started = performance.now();
+    const result = parseTrPdf(adversarial);
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(result.drafts).toEqual([]);
+  });
+
   it("parses a 150k-character dividend text of BETRAG labels without a trailing ISIN in under 1s", () => {
     const adversarial = (
       "Trade Republic Bank GmbH DATUM 25.02.2025 DEPOT 1234567890 DIVIDENDE " +

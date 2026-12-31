@@ -265,6 +265,21 @@ describe("parseDkb — adversarial Verwendungszweck is bounded", () => {
     expect(performance.now() - started).toBeLessThan(1000);
     expect(result).toBeDefined();
   });
+
+  it("parses a dividend row whose purpose cell has 150k characters of WKN without ISIN in under 1s", () => {
+    const filler = "WKN x ".repeat(25_000); // 150 000 characters
+    const vz = `Depot 0506740786 Wertpapierertrag 12.06.2026 000066336002660 ${filler}`;
+    const csv = [
+      '"Girokonto u18";"DE78120300001066505387"',
+      '""',
+      '"Buchungsdatum";"Wertstellung";"Status";"Zahlungspflichtige*r";"Zahlungsempfänger*in";"Verwendungszweck";"Umsatztyp";"IBAN";"Betrag (€)";"Gläubiger-ID";"Mandatsreferenz";"Kundenreferenz"',
+      `"08.06.26";"09.06.26";"Gebucht";"DKB AG";"Max Mustermann";"${vz}";"Eingang";"0000000000";"0,67";"";"";""`,
+    ].join("\n");
+    const started = performance.now();
+    const result = parseDkb(csv);
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(result).toBeDefined();
+  });
 });
 
 describe("parseDkb — unrecognised format", () => {
