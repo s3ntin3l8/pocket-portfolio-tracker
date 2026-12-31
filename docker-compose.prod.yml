@@ -117,8 +117,9 @@ services:
       STORAGE_PROVIDER: ${STORAGE_PROVIDER:-s3}
       # Keep it on the volume mounted below: anywhere else is lost when the container is recreated.
       STORAGE_FOLDER_PATH: ${STORAGE_FOLDER_PATH:-/app/storage}
-      # Prefix of folder-storage download links; behind web's proxy this must be /api/backend.
-      STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL:-}
+      # Prefix of folder-storage download links; behind web's proxy this defaults to
+      # /api/backend (empty also falls back to it). Only the folder provider reads it.
+      STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL:-/api/backend}
       STORAGE_ENDPOINT: ${STORAGE_ENDPOINT}
       STORAGE_REGION: ${STORAGE_REGION}
       STORAGE_BUCKET: ${STORAGE_BUCKET}
