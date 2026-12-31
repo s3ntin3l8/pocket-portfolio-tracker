@@ -11,6 +11,7 @@ import {
 } from "@portfolio/core";
 import { mapPool } from "../../lib/promise-pool.js";
 import { getFxRates, makeFxRateFn } from "../../services/fx.js";
+import { valuationNow } from "../../lib/valuation-now.js";
 import {
   instrumentMeta,
   loadValuation,
@@ -64,7 +65,7 @@ async function buildGoldReport(
   display: string,
   costBasisMode: Parameters<typeof loadValuation>[3],
 ) {
-  const today = toDateKey(new Date());
+  const today = toDateKey(valuationNow());
   const perPortfolio = await mapPool(pfs, PORTFOLIO_VALUATION_CONCURRENCY, async (p) => {
     const { coreTxns, summary, priceAsOf } = await loadValuation(
       app,

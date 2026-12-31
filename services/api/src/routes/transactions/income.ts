@@ -10,6 +10,7 @@ import {
   INCOME_TYPES,
 } from "@portfolio/core";
 import { mapPool } from "../../lib/promise-pool.js";
+import { valuationNow } from "../../lib/valuation-now.js";
 
 import {
   instrumentMeta,
@@ -181,7 +182,7 @@ export function registerIncomeRoutes(app: FastifyInstance) {
     async (request, reply) => {
       const parsedYear = parseYear(request.query.year);
       if (parsedYear === "invalid") return reply.code(400).send({ error: "invalid_year" });
-      const year = parsedYear ?? new Date().getUTCFullYear();
+      const year = parsedYear ?? valuationNow().getUTCFullYear();
       const rows = await incomeYearRows(app, request.params.portfolioId, year);
 
       // The api-client's Transaction shape: the tax page labels each income row by

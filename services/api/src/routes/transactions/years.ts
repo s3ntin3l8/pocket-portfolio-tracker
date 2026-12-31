@@ -11,6 +11,7 @@ import {
 } from "@portfolio/core";
 import { createStore, withDerivationCache } from "../../lib/derivation-cache.js";
 import { currentFxMissing } from "../../lib/fx-missing.js";
+import { valuationNow } from "../../lib/valuation-now.js";
 import { mapPool } from "../../lib/promise-pool.js";
 import { isReadOnlyPat } from "../../plugins/auth.js";
 import { cacheKey } from "../helpers.js";
@@ -129,7 +130,7 @@ const feeTotalsOf = (f: FeeTotals | undefined): FeeTotals =>
   Object.fromEntries(FEE_KEYS.map((k) => [k, f?.[k] ?? "0"])) as FeeTotals;
 
 async function assemble(s: Sources): Promise<YearLedger> {
-  const now = new Date();
+  const now = valuationNow();
   const current = now.getUTCFullYear();
   const years: YearRow[] = [];
   if (s.firstYear !== null) {
@@ -303,7 +304,7 @@ export function registerYearsRoutes(app: FastifyInstance) {
         yearsCache,
         cacheKey("networth", id, holderId ?? "", display, costBasisMode ?? "", regime),
         async () => {
-          const now = new Date();
+          const now = valuationNow();
           const [contrib, incomeStats, tradeLog, series, fees, flows] = await Promise.all([
             networthContributionStats(app, pfs, display, costBasisMode),
             // The contributions step's valuations (same mode): one load per portfolio.

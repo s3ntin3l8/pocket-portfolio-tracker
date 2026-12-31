@@ -21,6 +21,7 @@ import {
   makeFxRateFn,
   type FxProvider,
 } from "../../../services/fx.js";
+import { valuationNow } from "../../../lib/valuation-now.js";
 
 /**
  * Dated, signed cash flows crossing a portfolio's investment boundary, in XIRR
@@ -110,7 +111,7 @@ export async function boundaryFlows(
         app.db,
         [...new Set(allTxns.map((t) => t.currency))],
         target,
-        new Date(),
+        valuationNow(),
         fxProvider,
       ),
       target,
@@ -139,7 +140,7 @@ export async function fxAtFlowDates(
     db,
     [...new Set(txns.map((t) => t.currency))],
     target,
-    [...new Set([...txns.map((t) => toDateKey(t.executedAt)), toDateKey(new Date())])],
+    [...new Set([...txns.map((t) => toDateKey(t.executedAt)), toDateKey(valuationNow())])],
     fxProvider,
   );
   return (date) => {

@@ -7,6 +7,7 @@ import type { AppConfig } from "../plugins/env.js";
 import { recordFxMissing } from "../lib/fx-missing.js";
 import { isFxCachedOnly } from "../lib/fx-cached-only.js";
 import { chunk } from "../lib/chunk.js";
+import { valuationNow } from "../lib/valuation-now.js";
 
 export { recordFxMissing } from "../lib/fx-missing.js";
 
@@ -209,12 +210,15 @@ function shiftDateKey(date: string, days: number): string {
  * back to its most recent cached rate on or before today, within
  * `FX_MAX_CARRY_FORWARD_DAYS` (audit B2). Currencies with no rate in that window are
  * omitted; {@link makeFxRateFn} then reports them as missing (null), never as 1:1.
+ *
+ * `now` follows {@link valuationNow}, so in the demo it stays at the pinned `DEMO_NOW`
+ * (whose seeded fx_rates end there) instead of ticking past the carry-forward window.
  */
 export async function getFxRates(
   db: DB,
   currencies: string[],
   base: string,
-  now: Date = new Date(),
+  now: Date = valuationNow(),
   fxProvider: FxProvider | null = defaultFxProvider(),
 ): Promise<Record<string, string>> {
   const out: Record<string, string> = {};
@@ -306,7 +310,7 @@ export async function getFxRatesForDates(
   // (Frankfurter) publishes no weekend/holiday rows, so "no row for this exact date" must
   // not count as missing (audit D3), or every call refetches and re-upserts the range.
   if (fxProvider?.getRateHistory) {
-    const today = toDateKey(new Date());
+    const today = toDateKey(valuationNow());
     const unsatisfied = (known: Map<string, string>): string[] => {
       const knownDates = [...known.keys()].sort();
       let i = 0;

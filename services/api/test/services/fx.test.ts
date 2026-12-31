@@ -1,7 +1,10 @@
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
+import { randomUUID } from "node:crypto";
 import { toDateKey } from "@portfolio/core";
 import { and, eq } from "drizzle-orm";
-import { fxRates } from "@portfolio/db";
+import { fxRates, instruments, portfolios, transactions, users } from "@portfolio/db";
+import type { MarketDataService } from "@portfolio/market-data";
+import { clearValuationCache, valuePortfolioCached } from "../../src/services/valuation.js";
 import { ensureDb, getDb, closeDb } from "../../src/db/client.js";
 import {
   getFxRates,
@@ -172,6 +175,120 @@ describe("getFxRates", () => {
   it("omits a currency with no cached rate at all and no provider", async () => {
     const out = await getFxRates(getDb(), ["CHF"], "IDR", new Date(), null);
     expect(out.CHF).toBeUndefined();
+  });
+
+  it("bounds carry-forward when the caller passes a now past the window", async () => {
+    const db = getDb();
+    await db
+      .insert(fxRates)
+      .values({ base: "GBP", quote: "IDR", rate: "19000", date: "2026-08-01" });
+    const out = await getFxRates(db, ["GBP"], "IDR", new Date("2026-08-20T08:00:00.000Z"), null);
+    expect(out.GBP).toBeUndefined();
+  });
+
+  it("follows the pinned demo clock when DEMO_MARKET_STUB=1, and the process clock without it", async () => {
+    const db = getDb();
+    await db
+      .insert(fxRates)
+      .values({ base: "GBP", quote: "IDR", rate: "19000", date: "2026-08-01" })
+      .onConflictDoNothing();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // The process clock is 19 days past the last seeded FX row.
+    vi.setSystemTime(new Date("2026-08-20T08:00:00.000Z"));
+    try {
+      vi.stubEnv("DEMO_MARKET_STUB", "1");
+      vi.stubEnv("DEMO_NOW", "2026-08-01T08:00:00.000Z");
+      const demo = await getFxRates(db, ["GBP"], "IDR", undefined, null);
+      expect(demo.GBP).toBe("19000");
+
+      // Without DEMO_MARKET_STUB the default stays the real process clock.
+      vi.stubEnv("DEMO_MARKET_STUB", "");
+      const outsideDemo = await getFxRates(db, ["GBP"], "IDR", undefined, null);
+      expect(outsideDemo.GBP).toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("valuation FX read path in the demo", () => {
+  beforeAll(async () => {
+    await ensureDb();
+  });
+  afterAll(async () => {
+    clearValuationCache();
+    await closeDb();
+  });
+
+  it("values with the pinned DEMO_NOW past the FX window (hero path), and uses the process clock outside the demo", async () => {
+    const db = getDb();
+    const [u] = await db
+      .insert(users)
+      .values({ authSub: `fx-demo-${randomUUID()}`, email: `${randomUUID()}@example.com` })
+      .returning();
+    const [p] = await db
+      .insert(portfolios)
+      .values({ userId: u.id, name: "CAD depot", baseCurrency: "IDR", cashCounted: false })
+      .returning();
+    const [inst] = await db
+      .insert(instruments)
+      .values({
+        symbol: `CAD-${randomUUID().slice(0, 8)}`,
+        market: "XETRA",
+        assetClass: "equity",
+        currency: "CAD",
+        name: "CAD fund",
+      })
+      .returning();
+    await db.insert(transactions).values({
+      portfolioId: p.id,
+      instrumentId: inst.id,
+      type: "buy",
+      quantity: "1",
+      price: "100",
+      currency: "CAD",
+      executedAt: new Date("2026-07-01T00:00:00.000Z"),
+    });
+    await db
+      .insert(fxRates)
+      .values({ base: "CAD", quote: "IDR", rate: "11500", date: "2026-08-01" });
+
+    const marketData = {
+      getQuotes: async (refs: Array<{ id: string }>) =>
+        Object.fromEntries(
+          refs.map((r) => [
+            r.id,
+            { price: "100", currency: "CAD", asOf: "2026-08-01T00:00:00.000Z" },
+          ]),
+        ),
+    } as unknown as MarketDataService;
+
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-08-20T08:00:00.000Z"));
+    try {
+      vi.stubEnv("DEMO_MARKET_STUB", "1");
+      vi.stubEnv("DEMO_NOW", "2026-08-01T08:00:00.000Z");
+      clearValuationCache();
+      const demo = await valuePortfolioCached(db, marketData, 0, p.id, "IDR", undefined, false);
+      expect(demo.fxRates.CAD).toBe("11500");
+
+      vi.stubEnv("DEMO_MARKET_STUB", "");
+      clearValuationCache();
+      const outsideDemo = await valuePortfolioCached(
+        db,
+        marketData,
+        0,
+        p.id,
+        "IDR",
+        undefined,
+        false,
+      );
+      expect(outsideDemo.fxRates.CAD).toBeUndefined();
+    } finally {
+      vi.unstubAllEnvs();
+      vi.useRealTimers();
+    }
   });
 });
 

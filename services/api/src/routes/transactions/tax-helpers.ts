@@ -62,6 +62,7 @@ import {
   type FxProvider,
 } from "../../services/fx.js";
 import type { InstrumentMeta } from "../../services/valuation.js";
+import { valuationNow } from "../../lib/valuation-now.js";
 import { parseCouponRateSchedule } from "../../services/instruments.js";
 import { buildIncomeStats } from "./income-helpers.js";
 
@@ -95,7 +96,7 @@ export type EurTaxAmountFn = (eur: string) => string;
 export async function eurTaxAmountsIn(
   app: FastifyInstance,
   currency: string,
-  now: Date = new Date(),
+  now: Date = valuationNow(),
 ): Promise<EurTaxAmountFn | null> {
   if (currency === DE_TAX_AMOUNT_CURRENCY) return (eur) => eur;
   const rates = await getFxRates(app.db, [DE_TAX_AMOUNT_CURRENCY], currency, now);
@@ -195,7 +196,7 @@ export async function restOfYearForecastGross(
   summary: PortfolioSummary,
   display: string,
   year: number,
-  now: Date = new Date(),
+  now: Date = valuationNow(),
   corporateActions: CorporateAction[] = [],
 ): Promise<string> {
   if (year !== now.getUTCFullYear()) return "0";
@@ -760,7 +761,7 @@ export async function loadIdReportFx(
   // tests that insert one row dated today) still converts earlier payments: getFxRatesForDates
   // carries the earliest known rate back, but only across dates it was asked for, and it
   // does not load a rate later than the latest of those dates.
-  if (dates.size > 0) dates.add(toDateKey(new Date()));
+  if (dates.size > 0) dates.add(toDateKey(valuationNow()));
   const ratesByDate =
     dates.size === 0 || currencies.size === 0
       ? new Map<string, Record<string, string>>()
@@ -795,7 +796,7 @@ export async function loadIdGoldFx(
       }
     }
   }
-  if (dates.size > 0) dates.add(toDateKey(new Date()));
+  if (dates.size > 0) dates.add(toDateKey(valuationNow()));
   const ratesByDate =
     dates.size === 0 || currencies.size === 0
       ? new Map<string, Record<string, string>>()
@@ -1300,7 +1301,7 @@ export async function idExpectedForSources(
   display: string,
   rates: Map<string, number>,
   year: number,
-  now: Date = new Date(),
+  now: Date = valuationNow(),
 ): Promise<IdExpectedPayment[]> {
   if (year !== now.getUTCFullYear()) return [];
   const today = toDateKey(now);
