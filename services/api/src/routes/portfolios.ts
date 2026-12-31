@@ -3,11 +3,16 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import {
   accountHolders,
   instruments,
+  portfolioTaxAllocationYear,
   portfolios,
   transactions,
   type txSourceEnum,
 } from "@portfolio/db";
-import { portfolioInputSchema, portfolioPatchSchema } from "@portfolio/schema";
+import {
+  portfolioInputSchema,
+  portfolioPatchSchema,
+  portfolioTaxAllocationSetSchema,
+} from "@portfolio/schema";
 import { flattenPortfolio } from "../lib/portfolio.js";
 import { mapPool } from "../lib/promise-pool.js";
 import { deleteReceiptsForPortfolio } from "../storage/receipts.js";
@@ -207,6 +212,52 @@ export async function portfoliosRoute(app: FastifyInstance) {
     },
   );
 
+  // Per-year depot FSA allocation (docs/tax.md "Per-depot FSA usage"): what this depot's
+  // Freistellungsauftrag was in one tax year, where it differs from today's. Owner-scoped
+  // through requirePortfolio (404 for another user's depot); a read-scoped PAT can read but
+  // the auth plugin refuses the PUT with 403 read_only_token.
+  app.get<{ Params: { portfolioId: string }; Querystring: { taxYear?: string } }>(
+    "/portfolios/:portfolioId/tax-allocation",
+    { preHandler: [app.authenticate, app.requirePortfolio] },
+    async (request, reply) => {
+      const taxYear = request.query.taxYear ? parseInt(request.query.taxYear, 10) : undefined;
+      if (!taxYear || !Number.isFinite(taxYear)) {
+        return reply.code(400).send({ error: "tax_year_required" });
+      }
+      return readTaxAllocation(request.params.portfolioId, taxYear);
+    },
+  );
+
+  app.put<{ Params: { portfolioId: string } }>(
+    "/portfolios/:portfolioId/tax-allocation",
+    { preHandler: [app.authenticate, app.requirePortfolio] },
+    async (request, reply) => {
+      const { portfolioId } = request.params;
+      const parsed = portfolioTaxAllocationSetSchema.safeParse(request.body);
+      if (!parsed.success) {
+        return reply.code(400).send({ error: "invalid_input", issues: parsed.error.issues });
+      }
+      const { taxYear } = parsed.data;
+      const value = parsed.data.taxAllowanceAnnual ?? null;
+      await app.db.transaction(async (tx) => {
+        await tx
+          .delete(portfolioTaxAllocationYear)
+          .where(
+            and(
+              eq(portfolioTaxAllocationYear.portfolioId, portfolioId),
+              eq(portfolioTaxAllocationYear.taxYear, taxYear),
+            ),
+          );
+        if (value !== null) {
+          await tx
+            .insert(portfolioTaxAllocationYear)
+            .values({ portfolioId, taxYear, taxAllowanceAnnual: value });
+        }
+      });
+      return readTaxAllocation(portfolioId, taxYear);
+    },
+  );
+
   // Delete a portfolio (owner only). Transactions and daily snapshots cascade;
   // screenshot imports keep their history with portfolio_id set null.
   app.delete<{ Params: { portfolioId: string } }>(
@@ -260,6 +311,20 @@ export async function portfoliosRoute(app: FastifyInstance) {
     request.timingMeta = { portfolioCount: pfs.length };
     return results;
   });
+
+  async function readTaxAllocation(portfolioId: string, taxYear: number) {
+    const [row] = await app.db
+      .select()
+      .from(portfolioTaxAllocationYear)
+      .where(
+        and(
+          eq(portfolioTaxAllocationYear.portfolioId, portfolioId),
+          eq(portfolioTaxAllocationYear.taxYear, taxYear),
+        ),
+      )
+      .limit(1);
+    return { taxYear, taxAllowanceAnnual: row?.taxAllowanceAnnual ?? null };
+  }
 
   // Fetch a single holder row (or null) to flatten a create/update response.
   async function holderFor(holderId: string | null) {

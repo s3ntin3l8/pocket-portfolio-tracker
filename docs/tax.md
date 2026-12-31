@@ -48,6 +48,11 @@ There are two different `taxAllowanceAnnual` columns, on two different tables:
 | `accountHolders.taxAllowanceAnnual` | The **legal cap**: how much Sparerpauschbetrag this real person actually has (default €1,000 single / €2,000 jointly assessed with a spouse; €801 / €1,602 until 2022, applied by year only when no cap is set) | Per holder    |
 | `portfolios.taxAllowanceAnnual`     | The **allocation**: how much of that cap this specific depot's FSA is set to                                                                                                                                    | Per portfolio |
 
+For a past tax year the allocation is `portfolio_tax_allocation_year.taxAllowanceAnnual` when
+that depot has a row for the year, else `portfolios.taxAllowanceAnnual` (the value today —
+see "Per-depot FSA usage" below). The cap likewise comes from `holder_tax_settings_year`
+when that year's row sets it (see "Per-year holder settings").
+
 A holder with two depots might set portfolio A's FSA to €600 and portfolio B's to €400,
 summing to their €1,000 cap. `GET /portfolios/:id/tax` computes this distribution
 (`totalAllocatedForHolder` vs. `holderAllowanceCap` in `services/api/src/routes/
@@ -84,7 +89,7 @@ the year summary and the years ledger all read through it.
 - `GET /account-holders/:holderId/tax-settings?taxYear=` and `PUT` on the same path (body
   `{ taxYear, taxAllowanceAnnual?, capitalGainsTaxRate?, churchTax? }`). A `PUT` replaces the
   year's row; an omitted value is null, and all three null deletes the row.
-- The depot allocation (`portfolios.taxAllowanceAnnual`) is still one value for every year.
+- The depot's own allocation is per year too: see "Per-depot FSA usage" below.
 
 ### Per-depot FSA usage (`distribution.depots`)
 
@@ -100,7 +105,10 @@ assessment (Anlage KAP, with a Verlustbescheinigung from the bank that holds the
 **Definition.** For each portfolio `p` of a holder (every one, including a depot with no
 allocation, shown as allocated `0.00`):
 
-- `allocated`: `portfolios.taxAllowanceAnnual` of `p`, in EUR (`0.00` when unset).
+- `allocated`: `p`'s FSA allocation for the requested tax year, in EUR (`0.00` when unset):
+  `portfolio_tax_allocation_year.taxAllowanceAnnual` when `p` has a row for that year, else
+  `portfolios.taxAllowanceAnnual` (`depotAllocationFor` in
+  `services/api/src/routes/transactions/tax-plans.ts`).
 - `used`: `allowanceUsageYTD`'s `usedYtd`, run on **`p`'s own trade log** with **`p`'s own
   allocation** as the allowance. This is the same walk and the same function as the holder
   figure and as `/portfolios/:id/tax`'s own `allowanceUsage.usedYtd` (exactly the same figure when
@@ -151,9 +159,38 @@ its own, so a sum can differ from the holder figure by a cent per depot. Because
 design, there is no sum invariant. The `de-tax-depots` golden ledger pins the gap: one depot
 over its allocation, one depot with a loss, and the holder figure.
 
-A portfolio with no FSA configured (`taxAllowanceAnnual` is `null`) can't compute German
-tax at all — the route returns `422 tax_allowance_not_configured`, and the `/sparplan`
-route returns `taxUnavailable: true` instead of erroring.
+**Per-year depot allocation.** A depot whose FSA was moved between banks mid-way through the
+years can record what its allocation was in one tax year in `portfolio_tax_allocation_year`
+(one row per `(portfolio, tax year)`, `taxAllowanceAnnual` in EUR, not null; it cascades with
+its portfolio). Every read of a portfolio's allocation for a requested year resolves it
+through `depotAllocationFor` — the year's row, else `portfolios.taxAllowanceAnnual`. Each
+route reads it as follows:
+
+- `/portfolios/:id/tax`: the 422 guard (`tax_allowance_not_configured`),
+  `allowanceUsage.allowanceAnnual`, `holderDistribution.totalAllocated` and the
+  `holderDistribution.depots` rows.
+- `/networth/tax` and `/networth/tax/summary`: the `distribution.depots` rows and
+  `distribution.totalAllocated`, and the German holder filter; the holder-level
+  `allowanceUsage` still uses the holder cap (`holder_tax_settings_year`, else
+  `accountHolders.taxAllowanceAnnual`).
+- `/networth/tax/detail`: the German holder filter only.
+- `/portfolios/:id/sparplan` (no year parameter): the current calendar year's allocation for
+  its allowance cap.
+- `/networth/years`: each year's figures resolve that year's allocation from the plan; its
+  year-less German holder filter counts a depot with today's allocation or any non-zero
+  per-year row.
+
+A year without a row behaves as before, and a route without `?year=` resolves the current
+calendar year.
+`GET /portfolios/:portfolioId/tax-allocation?taxYear=` and `PUT` on the same path (body
+`{ taxYear, taxAllowanceAnnual }`) read and replace the year's row; a null
+`taxAllowanceAnnual` deletes the row (back to today's value). The holder's own per-person
+cap is separate (`holder_tax_settings_year`, "Per-year holder settings" above).
+
+A portfolio with no FSA configured for the year (neither a `portfolio_tax_allocation_year`
+row nor `portfolios.taxAllowanceAnnual`) can't compute German tax at all — the route returns
+`422 tax_allowance_not_configured`, and the `/sparplan` route returns `taxUnavailable: true`
+instead of erroring.
 
 ### Tax rate (`capitalGainsTaxRate` / `churchTax`)
 

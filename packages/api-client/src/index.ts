@@ -61,6 +61,7 @@ export { DEFAULT_TIMEOUT_MS, LONG_TIMEOUT_MS } from "./request.js";
 export type { ApiClientConfig, RequestOptions } from "./request.js";
 import { ApiError } from "./errors.js";
 import { fxMissingFromHeaders } from "./headers.js";
+import { portfolioTaxAllocationMethods } from "./portfolio-tax-allocation.js";
 import {
   createRequester,
   type RequestOptions,
@@ -515,6 +516,7 @@ export function createApiClient(config: ApiClientConfig) {
     updatePortfolio: (portfolioId: string, input: Partial<PortfolioInput>) =>
       request<Portfolio>("PATCH", `/portfolios/${portfolioId}`, input),
     deletePortfolio: (portfolioId: string) => request<void>("DELETE", `/portfolios/${portfolioId}`),
+    ...portfolioTaxAllocationMethods(request),
 
     // Financed-gold (cicilan) loans: depart from the repayment schedule.
     listLoans: (portfolioId: string) =>

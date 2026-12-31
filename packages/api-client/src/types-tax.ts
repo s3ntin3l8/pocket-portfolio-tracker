@@ -135,7 +135,8 @@ export interface TaxDistribution {
  *  of {@link TaxDistribution}. */
 export interface TaxDistributionDepot {
   portfolioId: string;
-  /** The depot's allocation (`Portfolio.taxAllowanceAnnual`; "0.00" when unset). */
+  /** The depot's allocation for the tax year (its year row, else `Portfolio.taxAllowanceAnnual`;
+   *  "0.00" when unset). */
   allocated: string;
   /** How much of it the depot's own gains, income and Vorabpauschale have used: at most
    *  `allocated`. null when there is no EUR rate (EUR is then in `fxMissingCurrencies`). */
@@ -590,6 +591,13 @@ export interface HolderTaxSettingsYear {
   taxAllowanceAnnual: string | null;
   capitalGainsTaxRate: string | null;
   churchTax: boolean | null;
+}
+
+/** One depot's German FSA allocation for one tax year; null = no row for that year, so it
+ *  falls back to the depot's `Portfolio.taxAllowanceAnnual` (today's value). */
+export interface PortfolioTaxAllocationYear {
+  taxYear: number;
+  taxAllowanceAnnual: string | null;
 }
 
 // --- Year detail (docs/tax.md "Year detail") ------------------------------

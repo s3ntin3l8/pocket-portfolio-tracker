@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { Decimal } from "decimal.js";
 import type { accountHolders } from "@portfolio/db";
-import { holderTaxSettingsYear, portfolios } from "@portfolio/db";
+import { holderTaxSettingsYear, portfolioTaxAllocationYear, portfolios } from "@portfolio/db";
 import {
   allowanceUsageYTD,
   effectiveCapitalGainsTaxRate,
@@ -40,18 +40,45 @@ import {
 } from "./tax-helpers.js";
 
 type HolderRow = typeof accountHolders.$inferSelect;
+
+/** One depot's own FSA allocation for one tax year (`portfolio_tax_allocation_year`). */
+export type DepotAllocationYear = {
+  taxYear: number;
+  taxAllowanceAnnual: string | null;
+};
+
+/**
+ * The Freistellungsauftrag allocation of `portfolio` for `year` (docs/tax.md): the year's own
+ * row (`portfolio_tax_allocation_year`) when a row exists for that year, else today's
+ * `portfolios.taxAllowanceAnnual`. A year without a row keeps the pre-per-year behaviour.
+ * A row for another year is ignored, so a mis-keyed lookup never reads another year's value.
+ */
+export function depotAllocationFor(
+  portfolio: { taxAllowanceAnnual: string | null },
+  yearRow: DepotAllocationYear | undefined,
+  year: number,
+): string | null {
+  if (yearRow && yearRow.taxYear === year) return yearRow.taxAllowanceAnnual;
+  return portfolio.taxAllowanceAnnual;
+}
+
 type PlanPortfolio = {
   id: string;
   cashCounted: boolean;
   taxAllowanceAnnual: string | null;
   country: string | null;
   cryptoTaxVenue: string | null;
+  /** The depot's own allocation rows per tax year (`portfolio_tax_allocation_year`). */
+  allocationYears: Map<number, DepotAllocationYear>;
 };
 
 /** One portfolio's trade log and the inputs the per-year tax reads, in the request's currency. */
 export interface PortfolioTaxBook {
   portfolioId: string;
-  allocated: string | null;
+  /** Today's allocation (`portfolios.taxAllowanceAnnual`); fallback when a year has no row. */
+  taxAllowanceAnnual: string | null;
+  /** This depot's per-year allocation rows (`portfolio_tax_allocation_year`). */
+  allocationYears: Map<number, DepotAllocationYear>;
   log: TradeLog;
   metaById: Map<string, InstrumentMeta>;
   coreTxns: CoreTransaction[];
@@ -77,7 +104,6 @@ export interface HolderTaxPlan {
   /** The holder's own settings per tax year (`holder_tax_settings_year`). */
   yearSettings: Map<number, typeof holderTaxSettingsYear.$inferSelect>;
   pfs: PlanPortfolio[];
-  totalAllocated: Decimal;
   perPortfolio: PortfolioTaxBook[];
   mergedLog: TradeLog;
   meta: Map<string, InstrumentMeta>;
@@ -105,25 +131,54 @@ export async function loadNetworthTaxPlans(
     regime: "DE" | "ID";
     costBasisMode: Parameters<typeof loadValuation>[3];
     now: Date;
+    /** The requested tax year: under DE the holder filter checks the depots' allocations for
+     *  this year (per-year rows, else today's). Omitted by the year ledger (year-less), whose
+     *  filter counts today's allocation or any non-zero per-year row. */
+    year?: number;
   },
 ): Promise<HolderTaxPlan[]> {
   const { userId: id, holderId: filterHolderId, holderRows, display, regime, now } = ctx;
+  // Every per-year depot allocation of the user's portfolios, in one query (DE reads them).
+  // The join scopes the rows to the caller's own portfolios.
+  const allocationRows =
+    regime === "DE"
+      ? await app.db
+          .select({
+            portfolioId: portfolioTaxAllocationYear.portfolioId,
+            taxYear: portfolioTaxAllocationYear.taxYear,
+            taxAllowanceAnnual: portfolioTaxAllocationYear.taxAllowanceAnnual,
+          })
+          .from(portfolioTaxAllocationYear)
+          .innerJoin(portfolios, eq(portfolioTaxAllocationYear.portfolioId, portfolios.id))
+          .where(eq(portfolios.userId, id))
+      : [];
+  const allocationYearsByPortfolio = new Map<string, Map<number, DepotAllocationYear>>();
+  for (const r of allocationRows) {
+    let byYear = allocationYearsByPortfolio.get(r.portfolioId);
+    if (!byYear) {
+      byYear = new Map();
+      allocationYearsByPortfolio.set(r.portfolioId, byYear);
+    }
+    byYear.set(r.taxYear, { taxYear: r.taxYear, taxAllowanceAnnual: r.taxAllowanceAnnual });
+  }
   // For ID regime, surface portfolios not yet linked to any account holder under a
   // synthetic "Unallocated" entry — they have ID tax obligations regardless of holder
   // membership, and excluding them was the W2 silent-zero bug. (DE regime: portfolios
   // without a holder can't carry an FSA allocation, so this surface is empty by design.)
-  const unallocatedPortfolios =
+  const unallocatedPortfolios: PlanPortfolio[] =
     regime === "ID" && filterHolderId == null
-      ? await app.db
-          .select({
-            id: portfolios.id,
-            cashCounted: portfolios.cashCounted,
-            taxAllowanceAnnual: portfolios.taxAllowanceAnnual,
-            country: portfolios.country,
-            cryptoTaxVenue: portfolios.cryptoTaxVenue,
-          })
-          .from(portfolios)
-          .where(and(eq(portfolios.userId, id), isNull(portfolios.accountHolderId)))
+      ? (
+          await app.db
+            .select({
+              id: portfolios.id,
+              cashCounted: portfolios.cashCounted,
+              taxAllowanceAnnual: portfolios.taxAllowanceAnnual,
+              country: portfolios.country,
+              cryptoTaxVenue: portfolios.cryptoTaxVenue,
+            })
+            .from(portfolios)
+            .where(and(eq(portfolios.userId, id), isNull(portfolios.accountHolderId)))
+        ).map((p) => ({ ...p, allocationYears: new Map<number, DepotAllocationYear>() }))
       : [];
   const effectiveHolders: HolderTaxPlan["holder"][] =
     unallocatedPortfolios.length > 0
@@ -147,26 +202,46 @@ export async function loadNetworthTaxPlans(
       const pfs: PlanPortfolio[] =
         holder.id === "__unallocated__"
           ? unallocatedPortfolios
-          : await app.db
-              .select({
-                id: portfolios.id,
-                cashCounted: portfolios.cashCounted,
-                taxAllowanceAnnual: portfolios.taxAllowanceAnnual,
-                country: portfolios.country,
-                cryptoTaxVenue: portfolios.cryptoTaxVenue,
-              })
-              .from(portfolios)
-              .where(and(eq(portfolios.userId, id), eq(portfolios.accountHolderId, holder.id)));
+          : (
+              await app.db
+                .select({
+                  id: portfolios.id,
+                  cashCounted: portfolios.cashCounted,
+                  taxAllowanceAnnual: portfolios.taxAllowanceAnnual,
+                  country: portfolios.country,
+                  cryptoTaxVenue: portfolios.cryptoTaxVenue,
+                })
+                .from(portfolios)
+                .where(and(eq(portfolios.userId, id), eq(portfolios.accountHolderId, holder.id)))
+            ).map((p) => ({
+              ...p,
+              allocationYears:
+                allocationYearsByPortfolio.get(p.id) ?? new Map<number, DepotAllocationYear>(),
+            }));
       if (pfs.length === 0) return null;
-      const totalAllocated = pfs.reduce(
-        (sum, p) => sum.plus(toDecimalSafe(p.taxAllowanceAnnual)),
-        new Decimal(0),
-      );
+      const totalAllocated = pfs.reduce((sum, p) => {
+        if (ctx.year !== undefined) {
+          return sum.plus(
+            toDecimalSafe(depotAllocationFor(p, p.allocationYears.get(ctx.year), ctx.year)),
+          );
+        }
+        // Year-less (`/networth/years`, which resolves every year from this plan): today's
+        // allocation, or any non-zero per-year row, so a depot whose only allocation is a
+        // past-year row still surfaces its holder for that year.
+        const today = toDecimalSafe(p.taxAllowanceAnnual);
+        if (!today.isZero()) return sum.plus(today);
+        const yearRow = [...p.allocationYears.values()].find(
+          (r) => !toDecimalSafe(r.taxAllowanceAnnual).isZero(),
+        );
+        return sum.plus(toDecimalSafe(yearRow?.taxAllowanceAnnual));
+      }, new Decimal(0));
       // Under DE, holders without any FSA allocation are filtered — the German summary
-      // is meaningless without an allowance to allocate. Under ID, every holder surfaces
-      // so the ID payload is reachable regardless of FSA configuration.
+      // is meaningless without an allowance to allocate. A requested year checks that year's
+      // allocations; the year ledger (no `year`) counts today's or any non-zero per-year row.
+      // Under ID, every holder surfaces so the ID payload is reachable regardless of FSA
+      // configuration.
       if (regime === "DE" && totalAllocated.isZero()) return null;
-      return { holder, pfs, totalAllocated };
+      return { holder, pfs };
     })
   ).filter((r): r is NonNullable<typeof r> => r != null);
 
@@ -202,7 +277,7 @@ export async function loadNetworthTaxPlans(
       : [];
 
   // Phase 3: per-holder trade logs (with the shared estimates).
-  return mapPool(holderPlans, 2, async ({ holder, pfs, totalAllocated }) => {
+  return mapPool(holderPlans, 2, async ({ holder, pfs }) => {
     const perPortfolio = await mapPool(pfs, PORTFOLIO_VALUATION_CONCURRENCY, async (p) => {
       const {
         coreTxns,
@@ -238,7 +313,8 @@ export async function loadNetworthTaxPlans(
       ).convertible;
       return {
         portfolioId: p.id,
-        allocated: p.taxAllowanceAnnual,
+        taxAllowanceAnnual: p.taxAllowanceAnnual,
+        allocationYears: p.allocationYears,
         log,
         metaById,
         coreTxns,
@@ -265,7 +341,7 @@ export async function loadNetworthTaxPlans(
     const yearSettings = new Map(
       settingsRows.filter((r) => r.holderId === holder.id).map((r) => [r.taxYear, r]),
     );
-    return { holder, yearSettings, pfs, totalAllocated, perPortfolio, mergedLog, meta };
+    return { holder, yearSettings, pfs, perPortfolio, mergedLog, meta };
   });
 }
 

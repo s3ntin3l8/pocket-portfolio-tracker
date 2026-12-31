@@ -1,8 +1,9 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import {
   accountHolders,
   holderTaxSettingsYear,
+  portfolioTaxAllocationYear,
   portfolios,
   users,
   userPreferences,
@@ -75,7 +76,13 @@ import {
   yearTransactionIds,
 } from "./tax-helpers.js";
 import { isReadOnlyPat } from "../../plugins/auth.js";
-import { deTaxInputs, deUsageForYear, idTaxForYear, loadNetworthTaxPlans } from "./tax-plans.js";
+import {
+  deTaxInputs,
+  deUsageForYear,
+  depotAllocationFor,
+  idTaxForYear,
+  loadNetworthTaxPlans,
+} from "./tax-plans.js";
 
 export function registerTaxRoutes(app: FastifyInstance) {
   /**
@@ -109,7 +116,24 @@ export function registerTaxRoutes(app: FastifyInstance) {
         .limit(1);
       const regime: "DE" | "ID" = prefs?.taxRegime === "ID" ? "ID" : "DE";
 
-      if (regime === "DE" && !portfolio.taxAllowanceAnnual) {
+      // The depot's own allocation for the requested year (docs/tax.md "Per-depot FSA usage"):
+      // the year's row when there is one, else today's `portfolios.taxAllowanceAnnual`.
+      let allocationYearRow: typeof portfolioTaxAllocationYear.$inferSelect | undefined;
+      if (regime === "DE") {
+        [allocationYearRow] = await app.db
+          .select()
+          .from(portfolioTaxAllocationYear)
+          .where(
+            and(
+              eq(portfolioTaxAllocationYear.portfolioId, portfolioId),
+              eq(portfolioTaxAllocationYear.taxYear, year),
+            ),
+          )
+          .limit(1);
+      }
+      const allocationAnnual = depotAllocationFor(portfolio, allocationYearRow, year);
+
+      if (regime === "DE" && !allocationAnnual) {
         return reply.code(422).send({ error: "tax_allowance_not_configured" });
       }
 
@@ -119,7 +143,14 @@ export function registerTaxRoutes(app: FastifyInstance) {
         capitalGainsTaxRate: string | null;
         churchTax: boolean | null;
       } | null = null;
-      let totalAllocatedForHolder = toDecimalSafe(portfolio.taxAllowanceAnnual);
+      let totalAllocatedForHolder = toDecimalSafe(allocationAnnual);
+      // Each depot's allocation for the requested year, by portfolio id. Starts with this
+      // depot's own row; the holder's siblings add theirs below.
+      const allocationYearsByPortfolio = new Map<
+        string,
+        typeof portfolioTaxAllocationYear.$inferSelect
+      >();
+      if (allocationYearRow) allocationYearsByPortfolio.set(portfolioId, allocationYearRow);
       // Every depot of the holder (only this one without a holder), for the per-depot FSA usage.
       let siblings: { id: string; taxAllowanceAnnual: string | null; cashCounted: boolean }[] = [
         {
@@ -169,9 +200,28 @@ export function registerTaxRoutes(app: FastifyInstance) {
             .limit(1);
         }
 
+        const siblingIds = siblingRows.map((p) => p.id);
+        const siblingAllocationRows =
+          regime === "DE" && siblingIds.length > 0
+            ? await app.db
+                .select()
+                .from(portfolioTaxAllocationYear)
+                .where(
+                  and(
+                    inArray(portfolioTaxAllocationYear.portfolioId, siblingIds),
+                    eq(portfolioTaxAllocationYear.taxYear, year),
+                  ),
+                )
+            : [];
+        for (const row of siblingAllocationRows) {
+          allocationYearsByPortfolio.set(row.portfolioId, row);
+        }
         siblings = siblingRows;
         totalAllocatedForHolder = siblingRows.reduce(
-          (sum, p) => sum.plus(toDecimalSafe(p.taxAllowanceAnnual)),
+          (sum, p) =>
+            sum.plus(
+              toDecimalSafe(depotAllocationFor(p, allocationYearsByPortfolio.get(p.id), year)),
+            ),
           new Decimal(0),
         );
 
@@ -316,12 +366,13 @@ export function registerTaxRoutes(app: FastifyInstance) {
         };
       }
 
-      // DE path — all the FSA/Harvest/Tf computations need `portfolio.taxAllowanceAnnual`
-      // to be set (guarded by the regime==="DE" 422 above). The FSA slice and the
+      // DE path — all the FSA/Harvest/Tf computations need the depot's allocation for the
+      // year to be set (guarded by the regime==="DE" 422 above; its year row, else today's
+      // `portfolio.taxAllowanceAnnual`). The FSA slice and the
       // carry-forward are euro amounts; the trade log is in the portfolio's base currency, so
       // they are converted first (no rate → unavailable, reported as fxMissing, never 1:1).
       const toLog = await eurTaxAmountsIn(app, portfolio.baseCurrency, now);
-      const allowanceAnnual = toLog ? toLog(portfolio.taxAllowanceAnnual as string) : "0";
+      const allowanceAnnual = toLog ? toLog(allocationAnnual as string) : "0";
       const taxRate = effectiveCapitalGainsTaxRate(rateSettings);
 
       const usage = allowanceUsageYTD({
@@ -367,7 +418,12 @@ export function registerTaxRoutes(app: FastifyInstance) {
       // the two base currencies match (otherwise up to cross-rate differences).
       const depotLogs = await mapPool(siblings, PORTFOLIO_VALUATION_CONCURRENCY, async (s) => {
         if (s.id === portfolioId) {
-          return { portfolioId, allocated: s.taxAllowanceAnnual, tradeLog, metaById };
+          return {
+            portfolioId,
+            allocated: depotAllocationFor(s, allocationYearsByPortfolio.get(s.id), year),
+            tradeLog,
+            metaById,
+          };
         }
         const v = await loadValuation(
           app,
@@ -397,7 +453,7 @@ export function registerTaxRoutes(app: FastifyInstance) {
         );
         return {
           portfolioId: s.id,
-          allocated: s.taxAllowanceAnnual,
+          allocated: depotAllocationFor(s, allocationYearsByPortfolio.get(s.id), year),
           tradeLog: log,
           metaById: v.metaById,
         };
@@ -607,6 +663,23 @@ async function networthTaxDetail(
     .from(portfolios)
     .where(eq(portfolios.userId, id))
     .orderBy(asc(portfolios.sortOrder), asc(portfolios.createdAt), asc(portfolios.id));
+  // The requested year's depot allocations (a year without a row falls back to today's).
+  const ownedAllocationRows =
+    owned.length > 0
+      ? await app.db
+          .select()
+          .from(portfolioTaxAllocationYear)
+          .where(
+            and(
+              inArray(
+                portfolioTaxAllocationYear.portfolioId,
+                owned.map((p) => p.id),
+              ),
+              eq(portfolioTaxAllocationYear.taxYear, year),
+            ),
+          )
+      : [];
+  const allocationYearByPortfolio = new Map(ownedAllocationRows.map((r) => [r.portfolioId, r]));
 
   let entries: { holderId: string | null; pfs: typeof owned }[];
   if (holderId != null) {
@@ -620,7 +693,14 @@ async function networthTaxDetail(
       .where(eq(accountHolders.userId, id));
     entries = holders
       .map((h) => ({ holderId: h.id, pfs: owned.filter((p) => p.accountHolderId === h.id) }))
-      .filter((e) => e.pfs.some((p) => !toDecimalSafe(p.taxAllowanceAnnual).isZero()));
+      .filter((e) =>
+        e.pfs.some(
+          (p) =>
+            !toDecimalSafe(
+              depotAllocationFor(p, allocationYearByPortfolio.get(p.id), year),
+            ).isZero(),
+        ),
+      );
   }
 
   const details = await mapPool(
@@ -750,6 +830,7 @@ async function networthTax(
     regime,
     costBasisMode,
     now,
+    year,
   });
 
   // Euro tax amounts → `display`: one FX lookup for the whole request (DE only).
@@ -757,7 +838,13 @@ async function networthTax(
 
   // Per holder: this year's tax figures from the holder's year-independent plan.
   const perHolderResults = await mapPool(plans, 2, async (plan) => {
-    const { holder, pfs, totalAllocated, perPortfolio, mergedLog, meta } = plan;
+    const { holder, pfs, perPortfolio, mergedLog, meta } = plan;
+    // The holder's total allocated across depots for the requested year (docs/tax.md): each
+    // depot's year row, else today's `portfolios.taxAllowanceAnnual`.
+    const totalAllocated = pfs.reduce(
+      (sum, p) => sum.plus(toDecimalSafe(depotAllocationFor(p, p.allocationYears.get(year), year))),
+      new Decimal(0),
+    );
 
     // Indonesian final tax: 0.1% of the gross sale value (quantity × price, fees
     // excluded; a recorded sell withholding wins) + a final rate per income type on
@@ -867,7 +954,7 @@ async function networthTax(
     const depots = depotAllowanceUsage({
       depots: perPortfolio.map((p) => ({
         portfolioId: p.portfolioId,
-        allocated: p.allocated,
+        allocated: depotAllocationFor(p, p.allocationYears.get(year), year),
         tradeLog: p.log,
       })),
       tfRates,
