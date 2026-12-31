@@ -211,7 +211,11 @@ const AI_IMPORT_SCENES = new Set([
   "assistant-draft-card-long",
   "activity-assistant-draft-phone",
   "activity-waiting-review",
+  "activity-drafts-selected",
 ]);
+// visual-kit's declarative steps have no long-press, and Activity enters selection mode on a
+// phone by holding a row. This scene's hold and the two taps that follow it run in settle().
+const DRAFT_SELECTION_SCENE = "activity-drafts-selected";
 // Scenes whose steps pick from a list inside the add overlay: Playwright scrolls the pick into view
 // and the list then collapses, so the overlay's body lands a pixel or two apart between captures.
 // They settle with its scroll containers back at the top. So does the open search list: filling the
@@ -401,6 +405,43 @@ export async function beforeScene({ context, page, scene, cfg, host }) {
   if (scene.serial || AI_IMPORT_SCENES.has(scene.name)) {
     aiImportsRemoved.delete(`${cookie.value}${origin}`);
   }
+  if (scene.name === DRAFT_SELECTION_SCENE) {
+    const res = await page.request.fetch(`${origin}/api/backend/portfolios`);
+    if (!res.ok()) throw new Error(`GET /portfolios failed with HTTP ${res.status()}`);
+    const tr = (await res.json()).find((p) => p.name === "Trade Republic");
+    if (!tr) throw new Error(`${DRAFT_SELECTION_SCENE}: no Trade Republic depot in the demo`);
+    const prop = await page.request.fetch(`${origin}/api/backend/imports/propose`, {
+      method: "POST",
+      data: {
+        portfolioId: tr.id,
+        transactions: [
+          {
+            action: "deposit",
+            quantity: "1",
+            price: "100",
+            currency: "EUR",
+            executedAt: "2026-10-02",
+          },
+          {
+            action: "deposit",
+            quantity: "1",
+            price: "200",
+            currency: "EUR",
+            executedAt: "2026-10-03",
+          },
+          {
+            action: "deposit",
+            quantity: "1",
+            price: "300",
+            currency: "EUR",
+            executedAt: "2026-10-04",
+          },
+        ],
+      },
+    });
+    if (!prop.ok()) throw new Error(`POST /imports/propose failed with HTTP ${prop.status()}`);
+  }
+
   if (scene.name === "activity-waiting-review") {
     const prop = await page.request.fetch(`${origin}/api/backend/imports/propose`, {
       method: "POST",
@@ -661,6 +702,39 @@ export async function scrollPageToEnd() {
   end.scrollTop = end.scrollHeight;
 }
 
+// Enters Activity's phone selection mode with a 450ms hold on the first draft row, then taps
+// the next two rows. Pointer events are dispatched directly so the action never scrolls the
+// page under the fixed selection bar.
+async function selectThreeDraftRows(page) {
+  const rows = page.locator("[data-testid=activity-row]");
+  await rows.first().waitFor({ state: "visible" });
+  // settle can run twice on one scene; keep the selection the first pass made.
+  if (await page.getByText("3 selected").isVisible()) return;
+  const press = (type) =>
+    rows.first().evaluate((el, eventType) => {
+      const r = el.getBoundingClientRect();
+      el.dispatchEvent(
+        new PointerEvent(eventType, {
+          bubbles: true,
+          clientX: r.x + r.width / 2,
+          clientY: r.y + r.height / 2,
+          pointerId: 1,
+          pointerType: "touch",
+          isPrimary: true,
+        }),
+      );
+    }, type);
+  await press("pointerdown");
+  await page.waitForTimeout(700);
+  await press("pointerup");
+  // The synthetic hold emits no click, so the row would swallow the next click as the tail
+  // of its long press; consume that flag on the first row (already selected) before tapping.
+  for (const i of [0, 1, 2]) {
+    await rows.nth(i).evaluate((el) => el.click());
+  }
+  await page.getByText("3 selected").waitFor({ state: "visible" });
+}
+
 export async function settle({ page, scene }) {
   const min = MIN_CHARTS[scene.name] ?? 0;
   const args = [min, scene.path, END_PREFIX[scene.name] ?? null].map((a) => JSON.stringify(a));
@@ -679,6 +753,7 @@ export async function settle({ page, scene }) {
         .catch((err) => `state unreadable: ${err.message.split("\n")[0]}`);
       throw new Error(`${scene.name}: not ready after 60s (${left.join(", ")}; ${state})`);
     });
+  if (scene.name === DRAFT_SELECTION_SCENE) await selectThreeDraftRows(page);
   if (SCROLL_TOP_SCENES.has(scene.name))
     await page.evaluate(resetDialogScroll).catch((err) => {
       throw new Error(`${scene.name}: ${err.message.split("\n")[0]}`);

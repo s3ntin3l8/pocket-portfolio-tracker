@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
+import idMessages from "../messages/id.json";
 
 const { refresh, apiMock, openAssistant, toast } = vi.hoisted(() => ({
   refresh: vi.fn(),
@@ -29,20 +30,42 @@ import {
 } from "@/lib/assistant-return";
 import { useBatchActions } from "../src/components/transactions-table/batch-actions";
 
-const ENTRIES = [
+type Entry = { id: string; portfolioId: string; status?: string };
+
+const ENTRIES: Entry[] = [
   { id: "a", portfolioId: "p1", status: "draft" },
   { id: "b", portfolioId: "p1", status: "confirmed" },
   { id: "c", portfolioId: "p2", status: "draft" },
 ];
 
-function setup(clearSelection = vi.fn(), keepSelected = vi.fn(), selectedEntries = ENTRIES) {
+const THREE_DRAFTS: Entry[] = [
+  { id: "a", portfolioId: "p1", status: "draft" },
+  { id: "b", portfolioId: "p1", status: "draft" },
+  { id: "c", portfolioId: "p1", status: "draft" },
+];
+
+function setup({
+  clearSelection = vi.fn(),
+  keepSelected = vi.fn(),
+  entries = ENTRIES,
+  draftCount,
+  locale = "en",
+  msgs = messages,
+}: {
+  clearSelection?: () => void;
+  keepSelected?: (ids: Iterable<string>) => void;
+  entries?: Entry[];
+  draftCount?: number;
+  locale?: "en" | "id";
+  msgs?: typeof messages;
+} = {}) {
   const wrapper = ({ children }: { children: React.ReactNode }) => (
-    <NextIntlClientProvider locale="en" messages={messages}>
+    <NextIntlClientProvider locale={locale} messages={msgs}>
       {children}
     </NextIntlClientProvider>
   );
   const hook = renderHook(
-    () => useBatchActions({ selectedEntries, clearSelection, keepSelected }),
+    () => useBatchActions({ selectedEntries: entries, clearSelection, keepSelected, draftCount }),
     { wrapper },
   );
   return { ...hook, clearSelection, keepSelected };
@@ -54,7 +77,7 @@ beforeEach(() => {
   openAssistant.mockReset();
   apiMock.getImport.mockReset();
   apiMock.bulkDeleteTransactions.mockResolvedValue(undefined);
-  apiMock.resolveDraftTransactions.mockResolvedValue(undefined);
+  apiMock.resolveDraftTransactions.mockResolvedValue({ updated: 1 });
 });
 
 describe("useBatchActions", () => {
@@ -76,6 +99,49 @@ describe("useBatchActions", () => {
     expect(apiMock.resolveDraftTransactions).toHaveBeenCalledWith("p1", ["a"], "confirm");
     expect(apiMock.resolveDraftTransactions).toHaveBeenCalledWith("p2", ["c"], "confirm");
     expect(apiMock.resolveDraftTransactions).toHaveBeenCalledTimes(2);
+  });
+
+  it("toasts the confirmed count and the drafts left from the server draft count", async () => {
+    apiMock.resolveDraftTransactions.mockResolvedValueOnce({ updated: 3 });
+    const { result } = setup({ entries: THREE_DRAFTS, draftCount: 5 });
+    await act(() => result.current.onBatchResolve("confirm"));
+    expect(toast.success).toHaveBeenCalledWith("3 confirmed · 2 drafts left");
+  });
+
+  it("toasts the Indonesian result and discard wording", async () => {
+    apiMock.resolveDraftTransactions.mockResolvedValueOnce({ updated: 3 });
+    const idHook = setup({
+      entries: THREE_DRAFTS,
+      draftCount: 5,
+      locale: "id",
+      msgs: idMessages as unknown as typeof messages,
+    });
+    await act(() => idHook.result.current.onBatchResolve("confirm"));
+    expect(toast.success).toHaveBeenCalledWith("3 dikonfirmasi · 2 draf tersisa");
+
+    toast.success.mockClear();
+    apiMock.resolveDraftTransactions.mockResolvedValueOnce({ updated: 3 });
+    const discardHook = setup({ entries: THREE_DRAFTS, draftCount: 5 });
+    await act(() => discardHook.result.current.onBatchResolve("discard"));
+    expect(toast.success).toHaveBeenCalledWith("3 discarded · 2 drafts left");
+
+    toast.success.mockClear();
+    apiMock.resolveDraftTransactions.mockResolvedValueOnce({ updated: 3 });
+    const idDiscardHook = setup({
+      entries: THREE_DRAFTS,
+      draftCount: 5,
+      locale: "id",
+      msgs: idMessages as unknown as typeof messages,
+    });
+    await act(() => idDiscardHook.result.current.onBatchResolve("discard"));
+    expect(toast.success).toHaveBeenCalledWith("3 dibuang · 2 draf tersisa");
+  });
+
+  it("shows only the confirmed count when no drafts remain", async () => {
+    apiMock.resolveDraftTransactions.mockResolvedValueOnce({ updated: 3 });
+    const { result } = setup({ entries: THREE_DRAFTS, draftCount: 3 });
+    await act(() => result.current.onBatchResolve("confirm"));
+    expect(toast.success).toHaveBeenCalledWith("3 confirmed");
   });
 
   it("toasts and swallows a transfer-cost-basis refusal on a single resolve", async () => {
@@ -188,7 +254,7 @@ describe("useBatchActions", () => {
         return { deleted: ids.length };
       },
     );
-    const { result, keepSelected } = setup(vi.fn(), vi.fn(), entries);
+    const { result, keepSelected } = setup({ entries });
     act(() => result.current.setConfirming(true));
     await act(async () => {
       await result.current.onBatchDelete();

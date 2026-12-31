@@ -16,6 +16,7 @@ import {
   renderTable,
   detailButton,
   setMockPathname,
+  listMatchingTransactionKeys,
 } from "./transactions-table-helpers";
 import { openPicker, pickerTrigger } from "./picker-helpers";
 import { DRAFT_TAG, ROW_TAG } from "../src/components/transactions-table/row-parts";
@@ -1266,6 +1267,86 @@ describe("TransactionsTable", () => {
       await waitFor(() => {
         expect(screen.getAllByText("1 transaksi")).toHaveLength(2);
       });
+    });
+  });
+
+  describe("phone selection bar and draft rows", () => {
+    it("insets a selected phone row and a draft row's tint with px-3 rounded-tile", () => {
+      render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <TransactionsTable rows={[{ ...ROWS[0], status: "draft" }, ROWS[1]]} />
+        </NextIntlClientProvider>,
+      );
+      const [draftRow, normalRow] = screen.getAllByTestId("activity-row");
+      // The draft tint is a filled row too: it keeps the same inset and tile radius.
+      expect(draftRow).toHaveClass("rounded-tile", "px-3");
+      expect(normalRow.className).not.toContain("rounded-tile");
+      expect(normalRow.className).not.toContain("px-3");
+
+      fireEvent.click(screen.getByRole("button", { name: tb.selectRows }));
+      fireEvent.click(draftRow!);
+      expect(draftRow).toHaveAttribute("data-state", "selected");
+      expect(draftRow).toHaveClass("rounded-tile", "px-3");
+
+      fireEvent.click(normalRow!);
+      expect(normalRow).toHaveAttribute("data-state", "selected");
+      expect(normalRow).toHaveClass("rounded-tile", "px-3");
+    });
+
+    it("under status=draft, select-all fetches every matching draft once and shows its total", async () => {
+      listMatchingTransactionKeys.mockClear();
+      const keys = Array.from({ length: 32 }, (_, i) => ({
+        id: `draft-${i}`,
+        portfolioId: "p1",
+        status: "draft",
+      }));
+      let resolveKeys!: (v: Awaited<ReturnType<typeof listMatchingTransactionKeys>>) => void;
+      listMatchingTransactionKeys.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveKeys = resolve;
+          }),
+      );
+      render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <TransactionsTable
+            rows={[{ ...ROWS[0], status: "draft" }]}
+            total={32}
+            draftCount={32}
+            statusFilter="draft"
+            portfolioId="p1"
+          />
+        </NextIntlClientProvider>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: tb.selectRows }));
+      fireEvent.click(screen.getByRole("button", { name: tb.selectAllLoaded }));
+
+      const selectAllButton = screen.getByRole("button", { name: tb.selectAllLoaded });
+      expect(selectAllButton).toBeDisabled();
+      expect(within(selectAllButton).getByRole("status")).toBeInTheDocument();
+
+      resolveKeys({ rows: keys, truncatedAt: null });
+      await waitFor(() => expect(screen.getByText("32 selected")).toBeInTheDocument());
+      expect(listMatchingTransactionKeys).toHaveBeenCalledTimes(1);
+      expect(listMatchingTransactionKeys).toHaveBeenCalledWith(
+        expect.objectContaining({ status: "draft" }),
+      );
+      // No second "Select all N matching" offer under Drafts only.
+      expect(screen.queryByRole("button", { name: /matching/ })).toBeNull();
+    });
+
+    it("unfiltered select-all still offers 'Select all N matching' as a second step", () => {
+      render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <TransactionsTable rows={ROWS} total={5} />
+        </NextIntlClientProvider>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: tb.selectRows }));
+      fireEvent.click(screen.getByRole("button", { name: tb.selectAllLoaded }));
+      const matching = screen.getByRole("button", { name: "Select all 5 matching" });
+      expect(matching).toBeInTheDocument();
+      // It must stay reachable at phone width: not inside a sideways-scrolling action strip.
+      expect(matching.closest(".overflow-x-auto")).toBeNull();
     });
   });
 });

@@ -28,6 +28,20 @@ describe("SelectionBarShell", () => {
     expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
   });
 
+  it("wraps actions below md instead of scrolling them horizontally", () => {
+    const { container } = render(
+      <SelectionBarShell label="2 selected" onDismiss={() => {}} dismissLabel="Cancel">
+        <button type="button">One</button>
+        <button type="button">Two</button>
+      </SelectionBarShell>,
+    );
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.className).toContain("max-md:flex-col");
+    const tray = screen.getByRole("button", { name: "One" }).parentElement as HTMLElement;
+    expect(tray.className).toContain("flex-wrap");
+    expect(container.querySelector(".overflow-x-auto")).toBeNull();
+  });
+
   it("omits the actions tray entirely when there are no actions", () => {
     const { container } = render(
       <SelectionBarShell label="Select rows" onDismiss={() => {}} dismissLabel="Cancel" />,

@@ -394,15 +394,26 @@ export function TransactionsTable({
   }
 
   function toggleAll() {
+    // Under Drafts only there is no second step: one click asks the server for every matching
+    // draft (not just the loaded page), so the selection bar's count is the full matched total.
+    if (draftFilter === "drafts" && !allSelected) {
+      void selectAllMatching();
+      return;
+    }
     setMatchingKeys(null);
     setSelected(allSelected ? new Set() : new Set(visibleRows.map((r) => r.id)));
   }
 
   // Server rows beyond what's loaded — only offered once every loaded row is selected, and
-  // not in the flagged view (its rows come from a by-id fetch, not the paginated list).
+  // not in the flagged view (its rows come from a by-id fetch, not the paginated list) or
+  // under Drafts only (where select-all already asks the server in one step).
   const matchingActive = matchingKeys !== null;
   const matchingOffered =
-    allSelected && !showFlagged && !matchingActive && (total ?? 0) > visibleRows.length;
+    draftFilter === "all" &&
+    allSelected &&
+    !showFlagged &&
+    !matchingActive &&
+    (total ?? 0) > visibleRows.length;
 
   async function selectAllMatching() {
     setMatchingLoading(true);
@@ -469,7 +480,7 @@ export function TransactionsTable({
     onBatchResolve,
     onResolveOne,
     doReassign,
-  } = useBatchActions({ selectedEntries, clearSelection, keepSelected });
+  } = useBatchActions({ selectedEntries, clearSelection, keepSelected, draftCount });
 
   const canReassign = portfolios.length > 1;
   const selectedRows = useMemo(
@@ -585,6 +596,7 @@ export function TransactionsTable({
             onToggleAll={toggleAll}
             matchingTotal={matchingOffered ? (total ?? 0) : null}
             matchingLoading={matchingLoading}
+            selectAllLoading={draftFilter === "drafts" && matchingLoading}
             onSelectMatching={selectAllMatching}
             onBatchConfirmDrafts={() => onBatchResolve("confirm")}
             onBatchDiscardDrafts={() => onBatchResolve("discard")}

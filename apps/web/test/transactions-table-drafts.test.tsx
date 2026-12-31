@@ -256,7 +256,7 @@ describe("TransactionsTable", () => {
       expect(push).toHaveBeenCalledWith("/transactions?page=1");
     });
 
-    it("selects every server-side match (beyond the loaded rows) and bulk-acts on all of them", async () => {
+    it("selects every matching draft in one step and bulk-acts on all of them", async () => {
       bulkDeleteTransactions.mockClear();
       listMatchingTransactionKeys.mockClear();
       const keys = [
@@ -280,14 +280,15 @@ describe("TransactionsTable", () => {
         </NextIntlClientProvider>,
       );
       enterSelectionMode();
-      // Not offered until every loaded row is selected.
-      expect(screen.queryByRole("button", { name: /Select all 4 matching/ })).toBeNull();
+      // Under Drafts only there is no "Select all N matching" second offer at all.
+      expect(screen.queryByRole("button", { name: /matching/ })).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: tb.selectAllLoaded }));
-      fireEvent.click(screen.getByRole("button", { name: "Select all 4 matching" }));
       await waitFor(() => expect(screen.getByText("4 selected")).toBeInTheDocument());
+      expect(listMatchingTransactionKeys).toHaveBeenCalledTimes(1);
       expect(listMatchingTransactionKeys).toHaveBeenCalledWith(
         expect.objectContaining({ status: "draft" }),
       );
+      expect(screen.queryByRole("button", { name: /Select all 4 matching/ })).toBeNull();
 
       fireEvent.click(screen.getByRole("button", { name: tb.delete }));
       fireEvent.click(screen.getByRole("button", { name: tb.confirm }));

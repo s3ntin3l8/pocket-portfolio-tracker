@@ -39,12 +39,16 @@ export function useBatchActions({
   selectedEntries,
   clearSelection,
   keepSelected,
+  draftCount,
 }: {
   selectedEntries: SelectionEntry[];
   clearSelection: () => void;
   keepSelected: (ids: Iterable<string>) => void;
+  /** The server's draft count (drafts matching the active filters), for the result toast's remainder. */
+  draftCount?: number;
 }) {
   const tTx = useTranslations("Transactions");
+  const tb = useTranslations("Transactions.batch");
   const tr = useTranslations("Transactions.reassign");
   const api = useApiClient();
   const router = useRouter();
@@ -101,10 +105,25 @@ export function useBatchActions({
     setBusy(true);
     try {
       const drafts = selectedEntries.filter((e) => e.status === "draft");
-      const { failures } = await runBulkByPortfolio(
+      const { results, failures } = await runBulkByPortfolio(
         groupIdsByPortfolio(drafts),
         (portfolioId, ids) => api.resolveDraftTransactions(portfolioId, ids, action),
       );
+      const resolved = results.reduce((n, r) => n + (r?.updated ?? 0), 0);
+      // The remainder comes from the server's draft count for the active filters, never from
+      // what happened to be selected.
+      const remaining = draftCount === undefined ? 0 : Math.max(0, draftCount - resolved);
+      if (resolved > 0) {
+        const key =
+          action === "confirm"
+            ? remaining > 0
+              ? "confirmResult"
+              : "confirmResultAll"
+            : remaining > 0
+              ? "discardResult"
+              : "discardResultAll";
+        toast.success(tb(key, { count: resolved, remaining }));
+      }
       const { ids, unknown } = importIdsOf(drafts);
       applyOutcomeSelection(failures);
       if (failures.length > 0) {
