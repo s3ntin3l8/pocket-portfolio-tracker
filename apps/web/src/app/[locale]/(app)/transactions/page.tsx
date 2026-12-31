@@ -262,7 +262,8 @@ export default async function TransactionsPage({
   // Import history is embedded here (the standalone /import route was retired). Shown as
   // a collapsed section whenever any imports exist — including for a portfolio that has
   // only pending drafts and no confirmed transactions yet.
-  const imports = await importsPromise;
+  const importsResult = await importsPromise;
+  const imports = importsResult.status === "ok" ? importsResult.data : [];
 
   if (TIMING) {
     // eslint-disable-next-line react-hooks/purity

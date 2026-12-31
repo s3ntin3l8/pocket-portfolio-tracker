@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
+import { ApiError } from "@portfolio/api-client";
 import { h, PF } from "./server-api-helpers";
 import * as api from "../src/lib/server-api";
 
@@ -140,5 +141,66 @@ describe("loadAnomalyBadge", () => {
       throw new Error("x");
     };
     expect(await api.loadAnomalyBadge()).toEqual({ count: 0 });
+  });
+});
+
+describe("loadImport", () => {
+  it("classifies a 429 as rate_limited", async () => {
+    h.client.getImport = async () => {
+      throw new ApiError(429, JSON.stringify({ error: "rate_limited" }));
+    };
+    expect(await api.loadImport("imp1")).toEqual({ status: "rate_limited", retryAfter: null });
+  });
+
+  it("maps a 404 to not_found", async () => {
+    h.client.getImport = async () => {
+      throw new ApiError(404, '{"error":"not_found"}');
+    };
+    expect(await api.loadImport("imp1")).toEqual({ status: "not_found" });
+  });
+
+  it("classifies a 503 as unavailable", async () => {
+    h.client.getImport = async () => {
+      throw new ApiError(503, "boom");
+    };
+    expect(await api.loadImport("imp1")).toEqual({ status: "unavailable" });
+  });
+
+  it("reports unauthorized with no session", async () => {
+    h.accessToken = null;
+    expect(await api.loadImport("imp1")).toEqual({ status: "unauthorized" });
+  });
+
+  it("wraps a successful load", async () => {
+    h.client.getImport = async () => ({ id: "imp1", status: "draft", drafts: [] });
+    expect(await api.loadImport("imp1")).toEqual({
+      status: "ok",
+      data: { id: "imp1", status: "draft", drafts: [] },
+    });
+  });
+});
+
+describe("loadImports", () => {
+  it("returns a failure status when listImports rejects, not an empty list", async () => {
+    h.client.listImports = async () => {
+      throw new ApiError(503, "boom");
+    };
+    expect(await api.loadImports()).toEqual({ status: "unavailable" });
+  });
+
+  it("classifies a 429 as rate_limited", async () => {
+    h.client.listImports = async () => {
+      throw new ApiError(429, '{"error":"rate_limited"}', "12");
+    };
+    expect(await api.loadImports("batch1")).toEqual({
+      status: "rate_limited",
+      retryAfter: 12,
+    });
+  });
+
+  it("wraps a successful list", async () => {
+    const rows = [{ id: "imp1", status: "draft" }];
+    h.client.listImports = async () => rows;
+    expect(await api.loadImports("batch1")).toEqual({ status: "ok", data: rows });
   });
 });

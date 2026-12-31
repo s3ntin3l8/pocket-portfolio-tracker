@@ -3,7 +3,10 @@ import { render, screen } from "@testing-library/react";
 import type { ImportRecord } from "@portfolio/api-client";
 import messages from "../messages/en.json";
 
-const loadImportsMock = vi.fn<() => Promise<ImportRecord[]>>(async () => []);
+const loadImportsMock = vi.fn<() => Promise<{ status: "ok"; data: ImportRecord[] }>>(async () => ({
+  status: "ok",
+  data: [],
+}));
 
 vi.mock("next-intl/server", () => ({
   setRequestLocale: vi.fn(),
@@ -59,7 +62,7 @@ import TransactionsPage from "../src/app/[locale]/(app)/transactions/page";
 
 describe("/transactions with zero portfolios (audit E9)", () => {
   beforeEach(() => {
-    loadImportsMock.mockResolvedValue([]);
+    loadImportsMock.mockResolvedValue({ status: "ok", data: [] });
   });
 
   it("offers to create a portfolio instead of an Add form with no target", async () => {
@@ -72,20 +75,23 @@ describe("/transactions with zero portfolios (audit E9)", () => {
   });
 
   it("still renders WaitingImportsSection when a depot-less draft import exists", async () => {
-    loadImportsMock.mockResolvedValue([
-      {
-        id: "ai-draft",
-        portfolioId: null,
-        parser: "ai",
-        status: "draft",
-        confidence: null,
-        count: 2,
-        batchId: null,
-        createdAt: "2026-06-10T10:00:00.000Z",
-        document: null,
-        originalFilename: null,
-      },
-    ]);
+    loadImportsMock.mockResolvedValue({
+      status: "ok",
+      data: [
+        {
+          id: "ai-draft",
+          portfolioId: null,
+          parser: "ai",
+          status: "draft",
+          confidence: null,
+          count: 2,
+          batchId: null,
+          createdAt: "2026-06-10T10:00:00.000Z",
+          document: null,
+          originalFilename: null,
+        },
+      ],
+    });
 
     const ui = await TransactionsPage({ params: Promise.resolve({ locale: "en" }) });
     render(ui);
