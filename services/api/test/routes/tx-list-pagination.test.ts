@@ -135,6 +135,70 @@ describe("transaction list pagination contract (audit D5) + ids cache key (audit
     expect(isNewestFirst(rows)).toBe(true);
   });
 
+  it.each(["portfolio", "networth"] as const)(
+    "%s lists page through timestamp ties in descending id order",
+    async (scope) => {
+      const headers = auth(await token(`tx-list-ties-${scope}`));
+      const depotIds: string[] = [];
+      for (let depot = 0; depot < (scope === "portfolio" ? 1 : 2); depot++) {
+        const res = await app.inject({
+          method: "POST",
+          url: "/portfolios",
+          headers,
+          payload: { name: `Tied transactions ${depot}`, baseCurrency: "EUR", cashCounted: true },
+        });
+        expect(res.statusCode).toBe(201);
+        depotIds.push(res.json<{ id: string }>().id);
+      }
+
+      const executedAt = new Date("2026-02-01T00:00:00.000Z");
+      const inserted = await app.db
+        .insert(transactions)
+        .values(
+          Array.from({ length: 60 }, (_, index) => ({
+            // Insert ascending ids so insertion order differs from the requested order.
+            id: `00000000-0000-4000-8000-${scope === "portfolio" ? "1" : "2"}${String(index).padStart(11, "0")}`,
+            portfolioId: depotIds[index % depotIds.length]!,
+            type: "deposit" as const,
+            quantity: "0",
+            price: "100",
+            fees: "0",
+            currency: "EUR",
+            executedAt,
+          })),
+        )
+        .returning({ id: transactions.id });
+      const expected = inserted
+        .map((r) => r.id)
+        .sort()
+        .reverse();
+      const url =
+        scope === "portfolio"
+          ? `/portfolios/${depotIds[0]}/transactions`
+          : "/networth/transactions";
+
+      const pagedIds: string[] = [];
+      for (const [page, length] of [
+        [1, 25],
+        [2, 25],
+        [3, 10],
+      ]) {
+        const res = await app.inject({ url: `${url}?page=${page}&pageSize=25`, headers });
+        expect(res.statusCode).toBe(200);
+        const { rows, total } = res.json<{ rows: { id: string }[]; total: number }>();
+        expect(rows).toHaveLength(length);
+        expect(total).toBe(60);
+        pagedIds.push(...rows.map((r) => r.id));
+      }
+      expect(new Set(pagedIds).size).toBe(60);
+      expect(pagedIds).toEqual(expected);
+
+      const all = await app.inject({ url: `${url}?all=1`, headers });
+      expect(all.statusCode).toBe(200);
+      expect(all.json<{ id: string }[]>().map((r) => r.id)).toEqual(expected);
+    },
+  );
+
   it("?ids= without page stays an array lookup", async () => {
     const res = await app.inject({
       method: "GET",
