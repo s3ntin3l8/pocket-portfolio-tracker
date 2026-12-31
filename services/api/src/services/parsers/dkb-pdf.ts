@@ -5,7 +5,7 @@ import {
   type TaxComponents,
 } from "@portfolio/schema";
 import { parseEuroDecimal, parseDkbDate } from "./dkb.js";
-import { tryAddDraft, type ParserError } from "./shared.js";
+import { MAX_PDF_PARSER_TEXT_CHARS, tryAddDraft, type ParserError } from "./shared.js";
 
 /**
  * Deterministic parser for DKB (Deutsche Kreditbank) single-document securities PDFs —
@@ -53,7 +53,7 @@ const ISIN_RE = /\b([A-Z]{2}[A-Z0-9]{9}\d)\b/;
 // quantity, name, ISIN and WKN. The optional trailing "-" appears on the Ausbuchung quantity.
 const MERGER_LEG_RE = (label: string) =>
   new RegExp(
-    `${label}\\s+St(?:ü|ue)ck\\s+([\\d.,]+)-?\\s+(.*?)\\s+([A-Z]{2}[A-Z0-9]{9}\\d)\\s*\\(([0-9A-Z]{6})\\)`,
+    `${label}\\s+St(?:ü|ue)ck\\s+([\\d.,]+)-?\\s+(.{1,200}?)\\s+([A-Z]{2}[A-Z0-9]{9}\\d)\\s*\\(([0-9A-Z]{6})\\)`,
   );
 // A DKB-specific signature (their BLZ / BIC) so we never claim a non-DKB broker's PDF.
 const DKB_SIG_RE = /BYLADEM1001|BLZ\s*120\s*300\s*00|BLZ\s*12030000/;
@@ -126,7 +126,7 @@ function extractSecurity(text: string): {
   const quantity = parseEuroDecimal(text.match(/St(?:ü|ue)ck\s+([\d.,]+)/)?.[1]) ?? undefined;
   let name: string | undefined;
   if (isin) {
-    const m = text.match(new RegExp(`St(?:ü|ue)ck\\s+[\\d.,]+\\s+(.*?)\\s+${isin}`));
+    const m = text.match(new RegExp(`St(?:ü|ue)ck\\s+[\\d.,]+\\s+(.{1,200}?)\\s+${isin}`));
     name = m ? collapse(m[1]) : undefined;
   }
   return { name: name || undefined, isin, wkn, quantity };
@@ -145,6 +145,18 @@ function pushDraft(
 }
 
 export function parseDkbPdf(rawText: string): DkbPdfResult {
+  if (rawText.length > MAX_PDF_PARSER_TEXT_CHARS) {
+    return {
+      drafts: [],
+      errors: [
+        {
+          line: 1,
+          message: `PDF text exceeds parser limit (${MAX_PDF_PARSER_TEXT_CHARS} characters)`,
+        },
+      ],
+      accountNumber: null,
+    };
+  }
   const text = collapse(rawText);
   const drafts: ParsedTransaction[] = [];
   const errors: { line: number; message: string }[] = [];
@@ -321,15 +333,18 @@ export function parseDkbPdf(rawText: string): DkbPdfResult {
   // venue: prefer the named counterparty, else the execution venue.
   const venue =
     collapse(
-      text.match(/Handelspartner\s+(.+?)\s+(?:Schlusstag|Auftraggeber|Auftragserteilung)/)?.[1] ??
-        "",
-    ) ||
-    collapse(
-      text.match(/Gegenpartei bei diesem Geschäft war\s+(.+?)\s+(?:ABR|Ihr|Die|Sofern)/)?.[1] ?? "",
+      text.match(
+        /Handelspartner\s+(.{1,200}?)\s+(?:Schlusstag|Auftraggeber|Auftragserteilung)/,
+      )?.[1] ?? "",
     ) ||
     collapse(
       text.match(
-        /Handels-\/Ausführungsplatz\s+(.+?)\s+(?:Handelspartner|Handelszeit|Schlusstag|Auftraggeber|Gegenpartei|Kurswert)/,
+        /Gegenpartei bei diesem Geschäft war\s+(.{1,200}?)\s+(?:ABR|Ihr|Die|Sofern)/,
+      )?.[1] ?? "",
+    ) ||
+    collapse(
+      text.match(
+        /Handels-\/Ausführungsplatz\s+(.{1,200}?)\s+(?:Handelspartner|Handelszeit|Schlusstag|Auftraggeber|Gegenpartei|Kurswert)/,
       )?.[1] ?? "",
     );
   const auftrag = text.match(/Auftragsnummer\s+(\S+)/)?.[1];

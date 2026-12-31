@@ -34,8 +34,8 @@ function tradeAction(text: string): {
 
 function extractVenue(text: string): string | undefined {
   const m =
-    text.match(/an der ([A-Za-z &]+(?:Exchange|AG[^.]*)?)/)?.[1]?.trim() ??
-    text.match(/bei ([A-Za-z &]+(?:AG|GmbH)[^.]*)\./)?.[1]?.trim();
+    text.match(/an der ([A-Za-z &]{1,120}(?:Exchange|AG[^.]{0,160})?)/)?.[1]?.trim() ??
+    text.match(/bei ([A-Za-z &]{1,120}?(?:AG|GmbH)[^.]{0,160})\./)?.[1]?.trim();
   return m ? collapse(m) : undefined;
 }
 
@@ -52,16 +52,38 @@ export function parseTrTrade(text: string): TrPdfResult {
   const headerDateStr = text.match(/\bDATUM\s+(\d{2}\.\d{2}\.\d{4})/)?.[1];
   const headerDate = parseTrDate(headerDateStr);
 
-  const ubersichtM =
-    text.match(/ÜBERSICHT\s+([\s\S]*?)(?=POSITION|ABRECHNUNG|BUCHUNG|$)/)?.[1] ?? "";
+  // Bound the Übersicht section: it is only scanned for action keywords and venue, and a
+  // crafted PDF without a boundary marker would otherwise hand extractVenue the whole text.
+  const ubersichtHeader = /ÜBERSICHT\s+/.exec(text);
+  let ubersichtM = "";
+  if (ubersichtHeader) {
+    const start = ubersichtHeader.index + ubersichtHeader[0].length;
+    const rest = text.slice(start, start + 2000);
+    const boundary = rest.search(/POSITION|ABRECHNUNG|BUCHUNG/);
+    ubersichtM = boundary === -1 ? rest : rest.slice(0, boundary);
+  }
   const { action, kind } = tradeAction(text + " " + ubersichtM);
   const venue = extractVenue(ubersichtM);
 
   const isin = text.match(TR_ISIN_LABELED_RE)?.[1];
   let name: string | undefined;
   if (isin) {
-    const m = text.match(new RegExp(`.*BETRAG\\s+([^:]{1,120}?)\\s*ISIN:\\s+${isin}`));
-    name = m ? collapse(m[1]) : undefined;
+    // The old greedy `.*` picked the LAST `BETRAG` followed within 120 non-colon
+    // characters by `ISIN: <isin>`. Walk backwards from the last `BETRAG` with a sticky
+    // body regex instead, keeping the same choice in linear time.
+    const body = new RegExp(`\\s+([^:]{1,120}?)\\s*ISIN:\\s+${isin}`, "y");
+    for (
+      let at = text.lastIndexOf("BETRAG");
+      at !== -1;
+      at = at > 0 ? text.lastIndexOf("BETRAG", at - 1) : -1
+    ) {
+      body.lastIndex = at + "BETRAG".length;
+      const m = body.exec(text);
+      if (m) {
+        name = collapse(m[1]);
+        break;
+      }
+    }
   }
 
   const qtyM = text.match(/([0-9][0-9.,]*)\s+Stk\./);

@@ -6,6 +6,9 @@ import {
   type ParsedTransaction,
 } from "@portfolio/schema";
 
+/** Maximum PDF text length (characters) the deterministic PDF parsers will scan. */
+export const MAX_PDF_PARSER_TEXT_CHARS = 200_000;
+
 /** Collapse internal whitespace runs to single spaces and trim. */
 export function collapse(s: string): string {
   return s.replace(/\s+/g, " ").trim();
