@@ -683,6 +683,103 @@ describe("AddTransactionForm", () => {
     );
   });
 
+  it("keeps a stored time of day when only the tags are edited", async () => {
+    const client = makeClient();
+    const onSuccess = vi.fn();
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <AddTransactionForm
+          client={client}
+          portfolioId="p1"
+          transactionId="t-time"
+          initial={{ ...EDIT_INITIAL, executedAt: "2026-03-02T14:40:11.000Z" }}
+          onSuccess={onSuccess}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    fireEvent.change(screen.getByLabelText(m.tags), { target: { value: "tagged" } });
+    fireEvent.click(screen.getByRole("button", { name: m.save }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    expect(client.updateTransaction).toHaveBeenCalledWith(
+      "p1",
+      "t-time",
+      expect.objectContaining({
+        executedAt: new Date("2026-03-02T14:40:11.000Z"),
+        tags: ["tagged"],
+      }),
+    );
+  });
+
+  it("keeps the stored UTC time of day when an edit moves the date", async () => {
+    const client = makeClient();
+    const onSuccess = vi.fn();
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <AddTransactionForm
+          client={client}
+          portfolioId="p1"
+          transactionId="t-time-moved"
+          initial={{ ...EDIT_INITIAL, executedAt: "2026-03-02T14:40:11.000Z" }}
+          onSuccess={onSuccess}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    fireEvent.change(screen.getByLabelText(m.date, { selector: "input" }), {
+      target: { value: "2026-03-05" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: m.save }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    expect(client.updateTransaction).toHaveBeenCalledWith(
+      "p1",
+      "t-time-moved",
+      expect.objectContaining({ executedAt: new Date("2026-03-05T14:40:11.000Z") }),
+    );
+  });
+
+  it("records a new transaction at midnight UTC of the chosen date", async () => {
+    const client = makeClient();
+    renderForm(client);
+
+    selectType(messages.TxType.deposit);
+    fireEvent.change(screen.getByLabelText(m.amount), { target: { value: "1000000" } });
+    fireEvent.change(screen.getByLabelText(m.date, { selector: "input" }), {
+      target: { value: "2026-03-02" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: m.submit }));
+
+    await waitFor(() => expect(client.createTransaction).toHaveBeenCalled());
+    expect(client.createTransaction).toHaveBeenCalledWith(
+      "p1",
+      expect.objectContaining({ executedAt: new Date("2026-03-02T00:00:00.000Z") }),
+    );
+  });
+
+  it("does not treat a prefilled new transaction (no transactionId) as an edit", async () => {
+    const client = makeClient();
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <AddTransactionForm
+          client={client}
+          portfolioId="p1"
+          initial={{ ...EDIT_INITIAL, executedAt: "2026-03-02T14:40:11.000Z" }}
+          onSuccess={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: m.submit }));
+
+    await waitFor(() => expect(client.createTransaction).toHaveBeenCalled());
+    expect(client.createTransaction).toHaveBeenCalledWith(
+      "p1",
+      expect.objectContaining({ executedAt: new Date("2026-03-02T00:00:00.000Z") }),
+    );
+  });
+
   it.each(["-0.016", "0.026666666666666666667"])(
     "omits an unchanged out-of-bounds per-share estimate %s when editing",
     async (perShare) => {
