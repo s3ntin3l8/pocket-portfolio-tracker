@@ -147,8 +147,13 @@ function TaskRow({
   );
   // Compare against the last server response when the queued request runs.
   const savedFallback = React.useRef<AdminAiTask["fallback"]>(fallback);
+  // A fallback this row auto-cleared as ineligible. Undo of that save carries the old primary and
+  // the old fallback; resending the fallback would be rejected, so keep clearing it until the
+  // server holds a fallback again or the admin picks one explicitly.
+  const clearedFallback = React.useRef<TaskValue["fallback"]>(null);
   React.useLayoutEffect(() => {
     savedFallback.current = fallback;
+    if (fallback) clearedFallback.current = null;
   }, [fallback]);
   const auto = useAutoSave<TaskValue>({
     value,
@@ -168,11 +173,12 @@ function TaskRow({
         // An unchanged fallback that is already unusable, or leaves a local primary's network
         // (or equals the primary), would reject a model/effort edit, so clear it in this PATCH.
         const staleFallback =
-          unchangedFallback &&
           next.fallback !== null &&
-          (!savedFallback.current?.usable ||
-            (nextRequiresLocalFallback && fallbackConnection?.local !== true) ||
-            (next.fallback.provider === next.provider && next.fallback.model === next.model));
+          (unchangedFallback
+            ? !savedFallback.current?.usable ||
+              (nextRequiresLocalFallback && fallbackConnection?.local !== true) ||
+              (next.fallback.provider === next.provider && next.fallback.model === next.model)
+            : sameFallback(next.fallback, clearedFallback.current));
         const fallbackPatch =
           unchangedFallback && !staleFallback
             ? {}
@@ -190,6 +196,12 @@ function TaskRow({
           ...fallbackPatch,
         });
         savedFallback.current = response.tasks.find((row) => row.task === task)?.fallback ?? null;
+        if (staleFallback && next.fallback) {
+          clearedFallback.current = {
+            provider: next.fallback.provider,
+            model: next.fallback.model,
+          };
+        }
         onSaved(response);
       } catch (error) {
         const code = apiErrorCode(error);
@@ -375,7 +387,11 @@ function TaskRow({
             connections={connections}
             client={client}
             errorId={saveError ? errorId : undefined}
-            onChange={(fallback) => void auto.commit({ ...auto.current(), fallback })}
+            onChange={(fallback) => {
+              // An explicit pick is never the auto-cleared fallback; let the API validate it.
+              clearedFallback.current = null;
+              void auto.commit({ ...auto.current(), fallback });
+            }}
           />
         )}
         {saveError && (

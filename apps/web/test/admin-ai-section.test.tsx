@@ -345,6 +345,124 @@ describe("AI task fallbacks", () => {
     );
   });
 
+  it("clears a saved fallback that becomes the new primary model", async () => {
+    const client = renderSection(
+      makeClient(),
+      view({
+        tasks: [
+          vision({
+            provider: "claude",
+            model: "claude-sonnet-5-5",
+            fallback: {
+              provider: "claude",
+              model: "claude-opus-5-5",
+              usable: true,
+              local: false,
+            },
+          }),
+        ],
+      }),
+    );
+    const trigger = row("vision").getByRole("combobox", { name: "Model: Document reading" });
+    fireEvent.click(trigger);
+    const list = await screen.findByRole("listbox");
+    fireEvent.click(await within(list).findByText("Claude Opus 5.5"));
+    await waitFor(() =>
+      expect(client.updateAdminAiTask).toHaveBeenCalledWith("vision", {
+        provider: "claude",
+        model: "claude-opus-5-5",
+        effort: null,
+        fallback: null,
+      }),
+    );
+  });
+
+  it("clears a saved remote fallback on a local primary when the model changes", async () => {
+    const localModel = { id: "llava", label: "LLaVA", vision: true, tools: true };
+    const client = renderSection(
+      makeClient({ listAdminAiModels: vi.fn(async () => ({ models: [localModel] })) }),
+      view({
+        tasks: [
+          vision({
+            provider: "ollama",
+            model: "vision",
+            fallback: {
+              provider: "claude",
+              model: "claude-opus-5-5",
+              usable: true,
+              local: false,
+            },
+          }),
+        ],
+      }),
+    );
+    const trigger = row("vision").getByRole("combobox", { name: "Model: Document reading" });
+    fireEvent.click(trigger);
+    const list = await screen.findByRole("listbox");
+    fireEvent.click(await within(list).findByText("LLaVA"));
+    await waitFor(() =>
+      expect(client.updateAdminAiTask).toHaveBeenCalledWith("vision", {
+        provider: "ollama",
+        model: "llava",
+        effort: null,
+        fallback: null,
+      }),
+    );
+  });
+
+  it("Undo after an auto-cleared fallback restores the primary with the fallback still cleared", async () => {
+    const localModel = { id: "llava", label: "LLaVA", vision: true, tools: true };
+    const client = makeClient({
+      listAdminAiModels: vi.fn(async () => ({ models: [localModel] })),
+      updateAdminAiTask: vi.fn(async (_task, input) =>
+        view({
+          tasks: [
+            vision({
+              provider: input.provider ?? null,
+              model: input.model ?? null,
+              fallback: input.fallback ? { ...input.fallback, usable: true, local: false } : null,
+            }),
+          ],
+        }),
+      ),
+    });
+    renderSection(
+      client,
+      view({
+        tasks: [
+          vision({
+            provider: "ollama",
+            model: "vision",
+            fallback: { provider: "gemini", model: "gemini-3-flash", usable: false, local: false },
+          }),
+        ],
+      }),
+    );
+    const trigger = row("vision").getByRole("combobox", { name: "Model: Document reading" });
+    fireEvent.click(trigger);
+    const list = await screen.findByRole("listbox");
+    fireEvent.click(await within(list).findByText("LLaVA"));
+    await waitFor(() => expect(toast.current!.saved).toHaveBeenCalled());
+    expect(client.updateAdminAiTask).toHaveBeenNthCalledWith(1, "vision", {
+      provider: "ollama",
+      model: "llava",
+      effort: null,
+      fallback: null,
+    });
+    const undo = toast.current!.saved.mock.calls[0]![0] as () => void;
+    await act(async () => {
+      undo();
+    });
+    await waitFor(() =>
+      expect(client.updateAdminAiTask).toHaveBeenNthCalledWith(2, "vision", {
+        provider: "ollama",
+        model: "vision",
+        effort: null,
+        fallback: null,
+      }),
+    );
+  });
+
   it.each([
     ["the fallback provider", "claude", MODELS[1]!],
     [
