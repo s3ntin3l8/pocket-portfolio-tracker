@@ -145,11 +145,15 @@ function TaskRow({
     () => ({ provider: setting.provider, model: setting.model, effort: setting.effort, fallback }),
     [setting.provider, setting.model, setting.effort, fallback],
   );
-  // Compare against the last server response when the queued request runs. Omit an unchanged
-  // fallback so a disconnected fallback cannot block edits to the primary.
-  const savedFallback = React.useRef(value.fallback);
+  // Compare against the last server response when the queued request runs.
+  const savedFallback = React.useRef<AdminAiTask["fallback"]>(fallback);
+  // A fallback this row auto-cleared as ineligible. Undo of that save carries the old primary and
+  // the old fallback; resending the fallback would be rejected, so keep clearing it until the
+  // server holds a fallback again or the admin picks one explicitly.
+  const clearedFallback = React.useRef<TaskValue["fallback"]>(null);
   React.useLayoutEffect(() => {
     savedFallback.current = fallback;
+    if (fallback) clearedFallback.current = null;
   }, [fallback]);
   const auto = useAutoSave<TaskValue>({
     value,
@@ -157,18 +161,47 @@ function TaskRow({
     save: async (next) => {
       setSaveError(null);
       try {
+        const nextConnection = connections.find((c) => c.id === next.provider);
+        const nextRequiresLocalFallback =
+          nextConnection?.local === true ||
+          Boolean(nextConnection?.url && !/^https?:\/\//i.test(nextConnection.url));
+        const fallbackConnection = next.fallback
+          ? connections.find((c) => c.id === next.fallback!.provider)
+          : undefined;
+        const unchangedFallback = sameFallback(next.fallback, savedFallback.current);
+        // The API re-validates the stored fallback against the next primary on every PATCH.
+        // An unchanged fallback that is already unusable, or leaves a local primary's network
+        // (or equals the primary), would reject a model/effort edit, so clear it in this PATCH.
+        const staleFallback =
+          next.fallback !== null &&
+          (unchangedFallback
+            ? !savedFallback.current?.usable ||
+              (nextRequiresLocalFallback && fallbackConnection?.local !== true) ||
+              (next.fallback.provider === next.provider && next.fallback.model === next.model)
+            : sameFallback(next.fallback, clearedFallback.current));
+        const fallbackPatch =
+          unchangedFallback && !staleFallback
+            ? {}
+            : {
+                fallback:
+                  next.fallback && !staleFallback
+                    ? { provider: next.fallback.provider, model: next.fallback.model }
+                    : null,
+              };
         const response = await client.updateAdminAiTask(task, {
           provider: next.provider,
           model: next.provider ? next.model : null,
           effort:
             next.provider === "claude" && task === "chat" ? (next.effort as Effort | null) : null,
-          ...(!sameFallback(next.fallback, savedFallback.current) && {
-            fallback: next.fallback
-              ? { provider: next.fallback.provider, model: next.fallback.model }
-              : null,
-          }),
+          ...fallbackPatch,
         });
         savedFallback.current = response.tasks.find((row) => row.task === task)?.fallback ?? null;
+        if (staleFallback && next.fallback) {
+          clearedFallback.current = {
+            provider: next.fallback.provider,
+            model: next.fallback.model,
+          };
+        }
         onSaved(response);
       } catch (error) {
         const code = apiErrorCode(error);
@@ -354,7 +387,11 @@ function TaskRow({
             connections={connections}
             client={client}
             errorId={saveError ? errorId : undefined}
-            onChange={(fallback) => void auto.commit({ ...auto.current(), fallback })}
+            onChange={(fallback) => {
+              // An explicit pick is never the auto-cleared fallback; let the API validate it.
+              clearedFallback.current = null;
+              void auto.commit({ ...auto.current(), fallback });
+            }}
           />
         )}
         {saveError && (

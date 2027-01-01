@@ -1,6 +1,3 @@
-import { initDb, closeDb } from "./client.js";
-import { resetLocalPassword } from "../services/local-password-reset.js";
-
 /**
  * Reset a local account's password from the command line, for when no admin can sign in.
  * Prints the temporary password once to stdout (never through the logger). Run via the
@@ -28,6 +25,10 @@ async function main(args: string[]): Promise<void> {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");
 
+  // Load the DB modules only after the env guards, so a misconfigured invocation fails fast
+  // and the guard can be tested without built workspace packages.
+  const { initDb, closeDb } = await import("./client.js");
+  const { resetLocalPassword } = await import("../services/local-password-reset.js");
   const db = await initDb(url);
   try {
     const result = await resetLocalPassword(db, email, { allowLocalFallback });

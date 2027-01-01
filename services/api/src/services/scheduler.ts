@@ -55,6 +55,7 @@ import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { backfillJobs } from "@portfolio/db";
 import { getDb } from "../db/client.js";
+import { clearDerivationCache } from "../lib/derivation-cache.js";
 import { scheduleTracked } from "./scheduler/schedule-change.js";
 import { getMarketData, flushUsage } from "./market-data.js";
 import { refreshHeldPrices } from "./refresh.js";
@@ -433,6 +434,9 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
         // Compute snapshots from the prices written by sub-jobs (or from an earlier
         // inline/tailOnly run with no instruments needing a fan-out).
         const result = await computeBackfillSnapshots(getDb(), portfolioId, { fromDate });
+        // Snapshot rows are committed: clear before flushUsage, which can reject on a usage
+        // write, so reads do not keep serving pre-backfill derivations until the TTL expires.
+        clearDerivationCache();
         await flushUsage();
         return result;
       },

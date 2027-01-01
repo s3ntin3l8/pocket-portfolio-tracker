@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import {
   DropdownMenu,
@@ -58,45 +58,10 @@ export function Picker<T extends string>({
   const [open, setOpen] = useState(false);
   const openRef = useRef(false);
   const [portalContainer, setPortalContainer] = useState<HTMLElement | undefined>(undefined);
-  const cancelClickGuardRef = useRef<(() => void) | null>(null);
-
-  /**
-   * With `modal={false}` Radix no longer swallows the first pointer event outside the menu, so a
-   * tap meant to dismiss it would also click the row or button underneath. Swallow the click
-   * that follows the dismiss pointerdown; the next pointerdown, pointercancel or a short timeout
-   * clears the guard if that press never produces a click.
-   */
-  const swallowNextClick = useCallback(() => {
-    cancelClickGuardRef.current?.();
-    const onClick = (event: MouseEvent) => {
-      event.preventDefault();
-      event.stopPropagation();
-      cancel();
-    };
-    const onPointerDown = () => cancel();
-    const onPointerCancel = () => cancel();
-    const timer = window.setTimeout(cancel, 1000);
-    function cancel() {
-      window.clearTimeout(timer);
-      document.removeEventListener("click", onClick, true);
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("pointercancel", onPointerCancel, true);
-      cancelClickGuardRef.current = null;
-    }
-    cancelClickGuardRef.current = cancel;
-    document.addEventListener("click", onClick, true);
-    document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("pointercancel", onPointerCancel, true);
-  }, []);
-
-  useEffect(() => {
-    return () => cancelClickGuardRef.current?.();
-  }, []);
 
   function handleOpenChange(next: boolean) {
     openRef.current = next;
     if (next) {
-      cancelClickGuardRef.current?.();
       setPortalContainer(triggerRef.current?.closest<HTMLElement>(LANDMARK_SELECTOR) ?? undefined);
     }
     setOpen(next);
@@ -119,10 +84,6 @@ export function Picker<T extends string>({
         container={portalContainer}
         align="start"
         className="min-w-(--radix-dropdown-menu-trigger-width) max-w-[calc(100vw-16px)] max-h-[60vh] overflow-y-auto"
-        onPointerDownOutside={(event) => {
-          if (event.target instanceof Node && triggerRef.current?.contains(event.target)) return;
-          swallowNextClick();
-        }}
         onCloseAutoFocus={(event) => {
           // The closed menu restores focus to the trigger in a setTimeout. If the menu was
           // reopened before that fires, the focus jump would count as an outside focus and

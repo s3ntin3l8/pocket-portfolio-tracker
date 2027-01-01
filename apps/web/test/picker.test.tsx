@@ -108,6 +108,29 @@ describe("Picker", () => {
     expect(onRowClick).toHaveBeenCalledTimes(1);
   });
 
+  it("lets a keyboard click through after an aborted outside press", async () => {
+    const onRowClick = vi.fn();
+    render(
+      <main>
+        <Picker label="Year" value="2025" onChange={vi.fn()} options={OPTIONS} />
+        <button type="button" onClick={onRowClick}>
+          Row
+        </button>
+      </main>,
+    );
+    openPicker("Year");
+    // DismissableLayer attaches its outside pointerdown listener one tick after opening.
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+    const row = screen.getByRole("button", { name: "Row" });
+    // A press that never produces a click (drag/selection/right-click) leaves the guard armed.
+    fireEvent.pointerDown(row, { button: 0, pointerType: "mouse" });
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    fireEvent.keyDown(row, { key: "Shift" });
+    // Keyboard Enter produces a pointer-less click (detail 0); it must reach the row.
+    fireEvent.click(row, { detail: 0 });
+    expect(onRowClick).toHaveBeenCalledTimes(1);
+  });
+
   it("stays open when reopened before the previous menu's focus restore fires", async () => {
     setup();
     const trigger = openPicker("Year");
