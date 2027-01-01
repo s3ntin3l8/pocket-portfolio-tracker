@@ -1,15 +1,11 @@
 import { createHash } from "node:crypto";
 import { withTimeout, type InstrumentSearchResult } from "@portfolio/market-data";
+import { isAbortError } from "../lib/abort-error.js";
 
 export interface BorseFrankfurtOptions {
   fetch?: typeof fetch;
   /** Injected for testing. Skips homepage salt scrape. */
   salt?: string;
-}
-
-function isTimeoutError(err: unknown): boolean {
-  const name = (err as { name?: unknown } | null)?.name;
-  return name === "TimeoutError" || name === "AbortError";
 }
 
 /**
@@ -43,9 +39,15 @@ export class BorseFrankfurtProvider {
     const res = await this.signedPost(url, body, true);
     if (!res) return [];
 
-    const data = (await res.json()) as {
-      data?: { name?: string; isin?: string; wkn?: string; slug?: string }[];
-    };
+    type SearchBody = { data?: { name?: string; isin?: string; wkn?: string; slug?: string }[] };
+    let data: SearchBody;
+    try {
+      data = (await res.json()) as SearchBody;
+    } catch (err) {
+      // A body that stalls past the timeout aborts like a stalled header: empty result.
+      if (isAbortError(err)) return [];
+      throw err;
+    }
     return (data.data ?? []).flatMap((e) => {
       if (!e.isin && !e.wkn) return [];
       return [
@@ -132,7 +134,7 @@ export class BorseFrankfurtProvider {
       return null;
     } catch (err) {
       // A timed-out request is an empty result, not a failed enrichment.
-      if (isTimeoutError(err)) return null;
+      if (isAbortError(err)) return null;
       throw err;
     }
   }

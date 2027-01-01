@@ -20,6 +20,7 @@ import {
 describe("screenshot import → confirm flow", () => {
   let ssApp: App;
   let ssKey: CryptoKey;
+  const parsedMimeTypes: string[] = [];
 
   async function ssToken(sub: string) {
     return new SignJWT({})
@@ -37,9 +38,16 @@ describe("screenshot import → confirm flow", () => {
     ssKey = kp.privateKey;
     process.env.AUTHENTIK_ISSUER = ISSUER;
     process.env.AUTHENTIK_AUDIENCE = AUDIENCE;
+    const baseParser = mockParser([GOLD_DRAFT]);
     ssApp = await buildApp({
       authKey: kp.publicKey,
-      screenshotParser: mockParser([GOLD_DRAFT]),
+      screenshotParser: {
+        ...baseParser,
+        parse: async (image, log) => {
+          parsedMimeTypes.push(image.mimeType);
+          return baseParser.parse(image, log);
+        },
+      },
     });
   });
 
@@ -157,6 +165,7 @@ describe("screenshot import → confirm flow", () => {
 
   it("sniffs PNG bytes declared as image/jpeg and stores the sniffed type on the receipt", async () => {
     const t = await ssToken("ss-sniff-user");
+    parsedMimeTypes.length = 0;
     const form = screenshotPart(pngBytes("actually-a-png"), "image/jpeg", "mislabeled.jpg");
     const res = await ssApp.inject({
       method: "POST",
@@ -165,12 +174,37 @@ describe("screenshot import → confirm flow", () => {
       payload: form.payload,
     });
     expect(res.statusCode).toBe(201);
+    expect(parsedMimeTypes).toEqual(["image/png"]);
     const { importId } = res.json() as { importId: string };
     const [doc] = await ssApp.db
       .select({ mimeType: documents.mimeType })
       .from(documents)
       .where(eq(documents.importId, importId));
     expect(doc?.mimeType).toBe("image/png");
+  });
+
+  it("sniffs PDF bytes declared as image/png and parses them as application/pdf", async () => {
+    const t = await ssToken("ss-sniff-pdf-user");
+    parsedMimeTypes.length = 0;
+    const form = screenshotPart(
+      Buffer.from("%PDF-1.4 mislabeled-pdf"),
+      "image/png",
+      "mislabeled.png",
+    );
+    const res = await ssApp.inject({
+      method: "POST",
+      url: "/imports/screenshot",
+      headers: { ...auth(t), ...form.headers },
+      payload: form.payload,
+    });
+    expect(res.statusCode).toBe(201);
+    expect(parsedMimeTypes).toEqual(["application/pdf"]);
+    const { importId } = res.json() as { importId: string };
+    const [doc] = await ssApp.db
+      .select({ mimeType: documents.mimeType })
+      .from(documents)
+      .where(eq(documents.importId, importId));
+    expect(doc?.mimeType).toBe("application/pdf");
   });
 
   it("413s when the uploaded file exceeds the 25 MB limit", async () => {

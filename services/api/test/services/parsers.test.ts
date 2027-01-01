@@ -12,6 +12,7 @@ import {
   VISION_TIMEOUT_MS,
   validateDrafts,
 } from "../../src/services/parsers/shared.js";
+import { fakeAbortTimeouts } from "../fake-abort-timeouts.js";
 
 const IMAGE = { data: Buffer.from("img"), mimeType: "image/png" } as const;
 
@@ -277,22 +278,6 @@ describe("parseCoinbase", () => {
     });
   });
 });
-
-// Node's native AbortSignal.timeout is not driven by Vitest's fake timers; route it
-// through a faked setTimeout so the advance below triggers the abort deterministically.
-function fakeAbortTimeouts() {
-  return vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
-    const controller = new AbortController();
-    setTimeout(
-      () =>
-        controller.abort(
-          new DOMException("The operation was aborted due to timeout", "TimeoutError"),
-        ),
-      ms,
-    );
-    return controller.signal;
-  });
-}
 
 describe("ClaudeVisionParser", () => {
   it("is inert without an API key", async () => {

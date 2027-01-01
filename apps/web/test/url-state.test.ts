@@ -89,6 +89,32 @@ describe("url-state", () => {
     );
   });
 
+  it("clears the armed heal when a client navigation pushes a new entry", () => {
+    const router = { refresh: vi.fn() };
+    healOnLeave(router, () => true);
+    window.history.pushState({}, "", "/en/holdings");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
+  it("keeps the armed heal across a shallow same-pathname replace", () => {
+    const router = { refresh: vi.fn() };
+    let pending = true;
+    healOnLeave(router, () => pending);
+    pending = false;
+    replaceUrlParam("group", "instrument");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears the armed heal when a replace navigates to another pathname", () => {
+    const router = { refresh: vi.fn() };
+    healOnLeave(router, () => true);
+    window.history.replaceState(null, "", "/en/holdings");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(router.refresh).not.toHaveBeenCalled();
+  });
+
   it("syncUrlParams handles null history.state", () => {
     window.history.replaceState(null, "", "/en/accounts");
     const replaceSpy = vi.spyOn(window.history, "replaceState");

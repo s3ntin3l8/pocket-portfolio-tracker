@@ -22,7 +22,10 @@ describe("Web Share Target manifest and service worker", () => {
     const fileParams = manifest.share_target?.params?.files ?? [];
     expect(fileParams.length).toBeGreaterThan(0);
     const accept = fileParams.flatMap((entry) => entry.accept ?? []);
-    expect(accept).toContain("image/*");
+    expect(accept).toContain("image/png");
+    expect(accept).toContain("image/jpeg");
+    expect(accept).toContain("image/webp");
+    expect(accept).not.toContain("image/*");
     expect(accept).toContain("text/csv");
     expect(accept).toContain(".csv");
     expect(accept).toContain("application/pdf");

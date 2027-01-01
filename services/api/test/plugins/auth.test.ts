@@ -3,6 +3,7 @@ import type { JWTVerifyGetKey } from "jose";
 import { createIssuerJwks } from "../../src/plugins/auth.js";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
+import { fakeAbortTimeouts } from "../fake-abort-timeouts.js";
 
 const ISSUER = "https://auth.test/application/o/portfolio/";
 const WELL_KNOWN = `${ISSUER}.well-known/openid-configuration`;
@@ -29,22 +30,6 @@ const HEADER = { alg: "RS256", kid: "k1" } as const;
 const call = (r: JWTVerifyGetKey) =>
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   Promise.resolve(r(HEADER as any, {} as any));
-
-// Node's native AbortSignal.timeout is not driven by Vitest's fake timers; route it
-// through a faked setTimeout so the advance below triggers the abort deterministically.
-function fakeAbortTimeouts() {
-  return vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
-    const controller = new AbortController();
-    setTimeout(
-      () =>
-        controller.abort(
-          new DOMException("The operation was aborted due to timeout", "TimeoutError"),
-        ),
-      ms,
-    );
-    return controller.signal;
-  });
-}
 
 describe("createIssuerJwks", () => {
   it("discovers jwks_uri from the issuer's well-known endpoint", async () => {

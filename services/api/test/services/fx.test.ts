@@ -17,6 +17,7 @@ import {
   getFxProvider,
   type FxProvider,
 } from "../../src/services/fx.js";
+import { fakeAbortTimeouts } from "../fake-abort-timeouts.js";
 
 describe("makeFxRateFn", () => {
   it("returns 1 for same currency and known foreign rates to base", () => {
@@ -65,22 +66,6 @@ describe("HttpFxProvider", () => {
     expect(await p.getRate("USD", "IDR")).toBeNull();
   });
 });
-
-// Node's native AbortSignal.timeout is not driven by Vitest's fake timers; route it
-// through a faked setTimeout so the advance below triggers the abort deterministically.
-function fakeAbortTimeouts() {
-  return vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
-    const controller = new AbortController();
-    setTimeout(
-      () =>
-        controller.abort(
-          new DOMException("The operation was aborted due to timeout", "TimeoutError"),
-        ),
-      ms,
-    );
-    return controller.signal;
-  });
-}
 
 describe("FrankfurterFxProvider", () => {
   it("reads the rate from the flat-array latest response", async () => {

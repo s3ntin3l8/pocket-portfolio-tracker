@@ -4,7 +4,7 @@ import { SegmentedSwitch } from "@/components/ui/segmented-switch";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { DataState } from "@/components/data-state";
 import { retryAfterOf, type DataFailure } from "@/lib/data-status";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Check, Copy, KeyRound, Plus, Trash2 } from "lucide-react";
 import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
@@ -65,6 +65,12 @@ export function ApiTokensManager({
   const [revokeBusy, setRevokeBusy] = useState(false);
   const locale = useLocale();
   const [tokens, setTokens] = useState<ApiToken[]>(initialTokens);
+  // A successful Retry re-runs the server read and re-renders with fresh props: sync the list
+  // so the mount-time empty list never outlives the failure it came with.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sync with the server read after Retry
+    setTokens(initialTokens);
+  }, [initialTokens]);
   // A successful mutation re-reads the list, so the server-read failure stops applying.
   const [resolvedFailure, setResolvedFailure] = useState<DataFailure | null>(null);
   const activeFailure = failure && failure !== resolvedFailure ? failure : null;

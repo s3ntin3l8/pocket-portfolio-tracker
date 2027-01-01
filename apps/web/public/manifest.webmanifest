@@ -70,7 +70,9 @@
         {
           "name": "files",
           "accept": [
-            "image/*",
+            "image/png",
+            "image/jpeg",
+            "image/webp",
             "text/csv",
             ".csv",
             "text/comma-separated-values",

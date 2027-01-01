@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { BorseFrankfurtProvider } from "../../src/services/borse-frankfurt.js";
+import { fakeAbortTimeouts } from "../fake-abort-timeouts.js";
 
 function mockFetch(body: unknown, status = 200) {
   return (async () => ({
@@ -8,22 +9,6 @@ function mockFetch(body: unknown, status = 200) {
     json: async () => body,
     text: async () => JSON.stringify(body),
   })) as unknown as typeof fetch;
-}
-
-// Node's native AbortSignal.timeout is not driven by Vitest's fake timers; route it
-// through a faked setTimeout so the advance below triggers the abort deterministically.
-function fakeAbortTimeouts() {
-  return vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
-    const controller = new AbortController();
-    setTimeout(
-      () =>
-        controller.abort(
-          new DOMException("The operation was aborted due to timeout", "TimeoutError"),
-        ),
-      ms,
-    );
-    return controller.signal;
-  });
 }
 
 describe("BorseFrankfurtProvider", () => {
@@ -95,6 +80,32 @@ describe("BorseFrankfurtProvider", () => {
           init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
         })) as unknown as typeof fetch;
       const provider = new BorseFrankfurtProvider({ salt: "testsalt", fetch: hang });
+      const assertion = expect(provider.search("Deutsche Post")).resolves.toEqual([]);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await assertion;
+      expect(timeout).toHaveBeenCalledWith(10_000);
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
+  });
+
+  it("resolves to an empty result when the response body stalls past the timeout", async () => {
+    vi.useFakeTimers();
+    try {
+      const timeout = fakeAbortTimeouts();
+      const stallBody = ((_url: unknown, init?: RequestInit) =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () =>
+            new Promise((_resolve, reject) => {
+              const signal = init?.signal;
+              if (signal?.aborted) reject(signal.reason);
+              else signal?.addEventListener("abort", () => reject(signal.reason));
+            }),
+        })) as unknown as typeof fetch;
+      const provider = new BorseFrankfurtProvider({ salt: "testsalt", fetch: stallBody });
       const assertion = expect(provider.search("Deutsche Post")).resolves.toEqual([]);
       await vi.advanceTimersByTimeAsync(10_000);
       await assertion;
