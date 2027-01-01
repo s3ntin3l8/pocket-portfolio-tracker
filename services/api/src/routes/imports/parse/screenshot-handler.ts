@@ -10,8 +10,8 @@ import { assignContentExternalIds, sha256Hex, shortHash } from "../../../service
 import { accountMismatchVerdict } from "../helpers.js";
 import { storeReceipt } from "../../../storage/receipts.js";
 import { getImportStrategy } from "../../../services/import-settings.js";
+import { sniffMediaType } from "../../../lib/sniff-media-type.js";
 import {
-  isAcceptedMime,
   existingImport,
   resolveReuse,
   forceFromQuery,
@@ -45,12 +45,6 @@ export async function handleScreenshotUpload(
   }
   if (!part) return reply.code(400).send({ error: "no_file" });
 
-  const mimeType = part.mimetype || "image/png";
-  if (!isAcceptedMime(mimeType)) {
-    await part.toBuffer().catch(() => {});
-    return reply.code(415).send({ error: "unsupported_media_type" });
-  }
-
   let buf: Buffer;
   try {
     buf = await part.toBuffer();
@@ -59,6 +53,11 @@ export async function handleScreenshotUpload(
       return reply.code(413).send({ error: "file_too_large", limitMb: 25 });
     }
     throw err;
+  }
+
+  const mimeType = sniffMediaType(buf);
+  if (!mimeType) {
+    return reply.code(415).send({ error: "unsupported_media_type" });
   }
 
   // `portfolioId` as a query param, or a multipart field sent BEFORE the file part

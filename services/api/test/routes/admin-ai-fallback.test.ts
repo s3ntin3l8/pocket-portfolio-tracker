@@ -10,6 +10,7 @@ import { adminAuditLog, aiTaskSettings, providerCredentials } from "@portfolio/d
 import { buildApp } from "../../src/app.js";
 import { closeDb, getDb } from "../../src/db/client.js";
 import { FallbackScreenshotParser } from "../../src/services/ai/fallback-parser.js";
+import { pngBytes } from "./imports-fixture.js";
 
 const ISSUER = "https://auth.test/application/o/portfolio/";
 const AUDIENCE = "portfolio-tracker";
@@ -99,7 +100,7 @@ async function importImage() {
       `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="a.png"\r\nContent-Type: image/png\r\n\r\n`,
     ),
     // Distinct bytes per upload, so none is deduplicated.
-    Buffer.from(`image-${upload++}`),
+    pngBytes(`image-${upload++}`),
     Buffer.from(`\r\n--${boundary}--\r\n`),
   ]);
   return app.inject({

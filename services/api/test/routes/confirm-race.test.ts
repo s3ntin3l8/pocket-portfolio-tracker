@@ -9,6 +9,7 @@ import type * as HelpersModule from "../../src/routes/imports/helpers.js";
 import type { ParsedTransaction } from "@portfolio/schema";
 import type { ScreenshotParser } from "../../src/services/parsers/types.js";
 import { receiptlessStorage } from "../receiptless-storage.js";
+import { pngBytes } from "./imports-fixture.js";
 
 const lockOverride = vi.hoisted(() => ({
   fn: null as null | (() => Promise<LockDraftImportResult>),
@@ -140,7 +141,7 @@ describe("POST /imports/confirm — concurrent cross-source dedup (#B11)", () =>
 
     // Stage a screenshot import carrying the same BBCA trade. Different
     // parser/source → different externalId → unique index does not catch it.
-    const form = screenshotPart(Buffer.from("fake-png"), "image/png", "race.png");
+    const form = screenshotPart(pngBytes("fake-png"), "image/png", "race.png");
     const rB = await app.inject({
       method: "POST",
       url: "/imports/screenshot",
@@ -208,7 +209,7 @@ describe("POST /imports/confirm — concurrent cross-source dedup (#B11)", () =>
       headers: auth(t),
       payload: { content: CSV_A },
     });
-    const form = screenshotPart(Buffer.from("fake-png"), "image/png", "ack.png");
+    const form = screenshotPart(pngBytes("fake-png"), "image/png", "ack.png");
     const rB = await app.inject({
       method: "POST",
       url: "/imports/screenshot",

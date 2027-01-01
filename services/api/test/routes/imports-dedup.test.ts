@@ -6,7 +6,7 @@ import type { StorageProvider } from "../../src/storage/types.js";
 import { receiptlessStorage } from "../receiptless-storage.js";
 import { type ParsedTransaction } from "@portfolio/schema";
 import type { ScreenshotParser } from "../../src/services/parsers/types.js";
-import { screenshotPart, GOLD_DRAFT, ISSUER, AUDIENCE, auth } from "./imports-fixture.js";
+import { screenshotPart, pngBytes, GOLD_DRAFT, ISSUER, AUDIENCE, auth } from "./imports-fixture.js";
 
 // ── #196 cross-format dedup + #197 account-mismatch ──────────────────────────
 describe("import dedup + account mismatch (#196, #197)", () => {
@@ -81,7 +81,7 @@ describe("import dedup + account mismatch (#196, #197)", () => {
     ).json().id;
 
     // 1) Import the trade as a screenshot and confirm it (source="screenshot").
-    const up1 = screenshotPart(Buffer.from("amazon-screenshot"), "image/png");
+    const up1 = screenshotPart(pngBytes("amazon-screenshot"), "image/png");
     const r1 = await a.inject({
       method: "POST",
       url: "/imports/screenshot",
@@ -156,7 +156,7 @@ describe("import dedup + account mismatch (#196, #197)", () => {
     // Upload BEFORE the matching depot exists, so the file stays in the review flow (no
     // account auto-match → no direct-materialize) and we can exercise the confirm-time
     // account-mismatch guard by confirming into the wrong portfolio.
-    const up = screenshotPart(Buffer.from("acct-doc"), "image/png");
+    const up = screenshotPart(pngBytes("acct-doc"), "image/png");
     const r = await a.inject({
       method: "POST",
       url: "/imports/screenshot",
@@ -227,7 +227,7 @@ describe("import dedup + account mismatch (#196, #197)", () => {
       })
     ).json().id;
 
-    const up = screenshotPart(Buffer.from("lowconf-img"), "image/png");
+    const up = screenshotPart(pngBytes("lowconf-img"), "image/png");
     const r = await a.inject({
       method: "POST",
       url: "/imports/screenshot",
@@ -286,7 +286,7 @@ describe("import dedup + account mismatch (#196, #197)", () => {
       })
     ).json().id;
 
-    const up = screenshotPart(Buffer.from("mm-mat-img"), "image/png");
+    const up = screenshotPart(pngBytes("mm-mat-img"), "image/png");
     const r = await a.inject({
       method: "POST",
       url: "/imports/screenshot",
@@ -337,7 +337,7 @@ describe("import dedup + account mismatch (#196, #197)", () => {
         payload: { name: "Has Account", baseCurrency: "EUR", accountNumber: "999999" },
       })
     ).json().id;
-    const up = screenshotPart(Buffer.from("noacct-doc"), "image/png");
+    const up = screenshotPart(pngBytes("noacct-doc"), "image/png");
     const r = await a.inject({
       method: "POST",
       url: "/imports/screenshot",
@@ -394,7 +394,7 @@ describe("import dedup + account mismatch (#196, #197)", () => {
     expect(conf.json().confirmed).toBe(1);
     // Now import the screenshot draft.
     const up = screenshotPart(
-      Buffer.from(`shot-${draft.action}-${String(draft.executedAt)}`),
+      pngBytes(`shot-${draft.action}-${String(draft.executedAt)}`),
       "image/png",
     );
     const shot = await a.inject({

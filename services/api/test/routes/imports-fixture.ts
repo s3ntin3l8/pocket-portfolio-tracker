@@ -2,6 +2,12 @@ import type { buildApp } from "../../src/app.js";
 import type { ParsedGoldContract, ParsedTransaction } from "@portfolio/schema";
 import type { ScreenshotParser } from "../../src/services/parsers/types.js";
 
+/** PNG magic bytes, so a fixture with an arbitrary body still sniffs as a PNG. */
+export const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+export function pngBytes(body: string | Buffer): Buffer {
+  return Buffer.concat([PNG_MAGIC, typeof body === "string" ? Buffer.from(body) : body]);
+}
+
 /**
  * Build a raw multipart/form-data Buffer for a screenshot/PDF import.
  * Returns `{ headers, payload }` compatible with `app.inject()`.

@@ -3,6 +3,7 @@ import { generateKeyPair, SignJWT } from "jose";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
 import type { ScreenshotParser } from "../../src/services/parsers/types.js";
+import { pngBytes } from "./imports-fixture.js";
 
 const ISSUER = "https://auth.test/o/p/";
 const AUDIENCE = "portfolio-tracker";
@@ -138,7 +139,7 @@ describe("import parse responses: source, depot, PATCH, batch filter", () => {
     const shot = await app.inject({
       method: "POST",
       url: "/imports/screenshot",
-      ...multipart(t, Buffer.from("png-bytes-1")),
+      ...multipart(t, pngBytes("png-bytes-1")),
     });
     expect(shot.statusCode).toBe(201);
     expect(shot.json().parser).toBe("mock");
@@ -167,7 +168,7 @@ describe("import parse responses: source, depot, PATCH, batch filter", () => {
     expect(again.json().parser).toBe("dkb");
     expect(again.json().detectedBroker).toBe("DKB");
 
-    const buf = Buffer.from("png-bytes-dup");
+    const buf = pngBytes("png-bytes-dup");
     const s1 = await app.inject({
       method: "POST",
       url: "/imports/screenshot",
@@ -201,7 +202,7 @@ describe("import parse responses: source, depot, PATCH, batch filter", () => {
     const shot = await app.inject({
       method: "POST",
       url: "/imports/screenshot",
-      ...multipart(t, Buffer.from("png-depot"), { portfolioId: mine }),
+      ...multipart(t, pngBytes("png-depot"), { portfolioId: mine }),
     });
     expect(shot.json().portfolioId).toBe(mine);
 
@@ -220,7 +221,7 @@ describe("import parse responses: source, depot, PATCH, batch filter", () => {
     const stolenShot = await app.inject({
       method: "POST",
       url: `/imports/screenshot?portfolioId=${theirs}`,
-      ...multipart(t, Buffer.from("png-stolen")),
+      ...multipart(t, pngBytes("png-stolen")),
     });
     expect(stolenShot.statusCode).toBe(404);
     expect(((await listImports(t)).json() as unknown[]).length).toBe(listed.length);

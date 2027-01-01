@@ -114,10 +114,6 @@ export function portfolioIdFromQuery(query: unknown): unknown {
   return (query as { portfolioId?: unknown } | null)?.portfolioId;
 }
 
-export function isAcceptedMime(mimeType: string): boolean {
-  return mimeType.startsWith("image/") || mimeType === "application/pdf";
-}
-
 export async function existingImport(
   app: FastifyInstance,
   userId: string,

@@ -26,6 +26,10 @@ beforeAll(async () => {
     mimeType: "application/pdf",
     originalFilename: "receipt.pdf",
   });
+  // An object stored without a filename (e.g. multipart upload with no name).
+  await provider.put("receipts/nameless.svg", Buffer.from("<svg/>"), {
+    mimeType: "image/svg+xml",
+  });
 
   // Build app with the FolderProvider injected. The serving route uses
   // getStorageProvider() which returns the injected storage if set — we
@@ -52,6 +56,17 @@ describe("GET /storage/:key — folder provider serving", () => {
     expect(res.body).toBe("PDF-data");
     expect(res.headers["content-type"]).toContain("application/pdf");
     expect(res.headers["content-disposition"]).toContain("receipt.pdf");
+  });
+
+  it('always sends Content-Disposition: attachment, defaulting the name to "document"', async () => {
+    const signedUrl = await provider.getSignedUrl("receipts/nameless.svg", TTL);
+    const urlPath = signedUrl.startsWith("http")
+      ? new URL(signedUrl).pathname + "?" + new URL(signedUrl).search
+      : signedUrl;
+
+    const res = await app.inject({ method: "GET", url: urlPath });
+    expect(res.statusCode).toBe(200);
+    expect(res.headers["content-disposition"]).toBe('attachment; filename="document"');
   });
 
   it("returns 403 when the sig is tampered", async () => {
