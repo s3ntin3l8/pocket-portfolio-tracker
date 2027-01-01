@@ -86,8 +86,9 @@ Your browser downloads documents from signed URLs on `STORAGE_ENDPOINT`, so that
 be reachable from the browser, not only from the server.
 
 To keep documents on the server's disk instead, replace the `STORAGE_*` lines above with
-`STORAGE_PROVIDER=folder` and `STORAGE_PUBLIC_URL=/api/backend`. The files then live in the
-`apistorage` volume, see
+`STORAGE_PUBLIC_URL` unset or empty (the prod stack defaults it to `/api/backend`) and
+`STORAGE_PROVIDER=folder`; set an absolute API origin only if you expose `/storage` yourself.
+The files then live in the `apistorage` volume, see
 [Storing files on the server's disk](../README.md#storing-files-on-the-servers-disk). The
 add-on ships no object store.
 

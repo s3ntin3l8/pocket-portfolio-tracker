@@ -86,25 +86,25 @@ export function parseTrTrade(text: string): TrPdfResult {
     }
   }
 
-  const qtyM = text.match(/([0-9][0-9.,]*)\s+Stk\./);
+  const qtyM = text.match(/([0-9][0-9.,]{0,19})\s+Stk\./);
   const quantity = parseGerman(qtyM?.[1]);
 
   let price: string | null = null;
   let gross: string | null = null;
   if (qtyM) {
     const afterQty = text.slice(text.indexOf(qtyM[0]) + qtyM[0].length);
-    const euros = [...afterQty.matchAll(/([0-9][0-9.,]*)\s+EUR/g)].map((m) => m[1]);
+    const euros = [...afterQty.matchAll(/([0-9][0-9.,]{0,19})\s+EUR/g)].map((m) => m[1]);
     price = parseGerman(euros[0]);
     gross = parseGerman(euros[1]);
   }
 
-  const fremdkostenM = text.match(/Fremdkostenzuschlag\s+(-?[\d.,]+)\s+EUR/);
+  const fremdkostenM = text.match(/Fremdkostenzuschlag\s+(-?[\d.,]{1,20})\s+EUR/);
   const fees = fremdkostenM ? (parseGerman(fremdkostenM[1].replace("-", "")) ?? "0") : "0";
 
   const taxLine = (label: string): string | null =>
     parseGerman(
       text
-        .match(new RegExp(`${label}(?:\\s+Optimierung)?\\s+(-?[\\d.,]+)\\s+EUR`))?.[1]
+        .match(new RegExp(`${label}(?:\\s+Optimierung)?\\s+(-?[\\d.,]{1,20})\\s+EUR`))?.[1]
         ?.replace("-", ""),
     );
   const kapst = taxLine("Kapitalertrags?steuer");

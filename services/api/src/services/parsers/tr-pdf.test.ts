@@ -483,6 +483,39 @@ describe("parseTrPdf — trade name picks the last valid BETRAG", () => {
   });
 });
 
+describe("parseTrPdf — venue", () => {
+  it("captures the exchange from the Übersicht line on existing trade fixtures", () => {
+    expect(parseTrPdf(trTradeFixture({ action: "buy" })).drafts[0].venue).toBe(
+      "Tradegate Exchange",
+    );
+    expect(parseTrPdf(trTradeFixture({ action: "sell" })).drafts[0].venue).toBe(
+      "Tradegate Exchange",
+    );
+    expect(parseTrPdf(trTradeFixture({ action: "savings_plan" })).drafts[0].venue).toBe(
+      "Tradegate Exchange",
+    );
+    expect(parseTrPdf(trTradeFixture({ action: "saveback" })).drafts[0].venue).toBe(
+      "Lang und Schwarz Exchange",
+    );
+    expect(parseTrPdf(trTradeFixture({ action: "roundup" })).drafts[0].venue).toBe(
+      "Lang und Schwarz Exchange",
+    );
+  });
+
+  it("captures a bank venue from a 'bei ... AG.' line", () => {
+    const text = trTradeFixture().replace("an der Tradegate Exchange", "bei Baader Bank AG.");
+    expect(parseTrPdf(text).drafts[0].venue).toBe("Baader Bank AG");
+  });
+
+  it("ignores a venue beyond the 2000-character Übersicht slice", () => {
+    const text = trTradeFixture().replace(
+      "Kauf an der Tradegate Exchange",
+      "Kauf " + "x".repeat(2000) + " an der Tradegate Exchange",
+    );
+    expect(parseTrPdf(text).drafts[0].venue).toBeUndefined();
+  });
+});
+
 function repeatToLength(piece: string, length: number): string {
   return piece.repeat(Math.ceil(length / piece.length)).slice(0, length);
 }
@@ -518,6 +551,27 @@ describe("parseTrPdf — adversarial text is bounded and linear", () => {
       "ISIN: DE0001234567 " +
       repeatToLength("BETRAG x ", 150_000)
     ).slice(0, 150_000);
+    const started = performance.now();
+    parseTrPdf(adversarial);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it("parses a 150k-character trade text with a long digit run and no Stk. in under 1s", () => {
+    const adversarial =
+      "Trade Republic Bank GmbH DATUM 25.02.2025 DEPOT 1234567890 WERTPAPIERABRECHNUNG " +
+      "AUSFÜHRUNG abc123 ISIN: DE0001234567 " +
+      "1".repeat(150_000);
+    const started = performance.now();
+    const result = parseTrPdf(adversarial);
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(result.drafts).toEqual([]);
+  });
+
+  it("parses a 150k-character dividend text with a long digit run in under 1s", () => {
+    const adversarial =
+      "Trade Republic Bank GmbH DATUM 25.02.2025 DEPOT 1234567890 DIVIDENDE " +
+      "ISIN: DE0001234567 " +
+      "1".repeat(150_000);
     const started = performance.now();
     parseTrPdf(adversarial);
     expect(performance.now() - started).toBeLessThan(1000);
