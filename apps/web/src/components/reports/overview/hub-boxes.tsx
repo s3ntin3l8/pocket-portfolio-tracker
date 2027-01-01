@@ -52,7 +52,7 @@ import { SavingsMiniChart } from "./savings-mini-chart";
  * One async server component per report on the Reports overview (STRUCTURE-reports rounds 6/7,
  * "Hub"). Each awaits its own request-cached loader, so every box streams behind its own
  * <Suspense>. A box whose source failed or is empty renders nothing; failures are said once,
- * by <ReportsStatus>.
+ * by <ReportsStatus>, except the Documents box which owns its documents failure.
  *
  * Every figure is the API's; a box only picks this year's row, formats and tones it with the
  * colour rule (`lib/reports/report-colour.ts`).
@@ -541,7 +541,11 @@ export async function DocumentsBox({ currentYear }: BoxProps) {
         href="/reports/documents"
         openLabel={t("open", { report: tp("pills.documents") })}
         className={HUB_LAST_BOX_CLASS}
-        lead={<DataState status={documents.status} retryAfter={retryAfterOf(documents)} />}
+        lead={
+          <Raised className="font-normal">
+            <DataState compact status={documents.status} retryAfter={retryAfterOf(documents)} />
+          </Raised>
+        }
       />
     );
   }

@@ -390,7 +390,7 @@ export function YearSheet({
                 )}
               </div>
               {documents.status !== "ok" ? (
-                <DataState status={documents.status} retryAfter={retryAfterOf(documents)} />
+                <DataState compact status={documents.status} retryAfter={retryAfterOf(documents)} />
               ) : row.ytd ? (
                 <p className="text-body-sm text-muted-foreground">
                   {t("docsArrive", { year: row.year })}

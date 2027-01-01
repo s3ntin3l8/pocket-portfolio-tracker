@@ -447,7 +447,11 @@ describe("Reports overview boxes", () => {
         "href",
         "/reports/documents",
       );
-      expect(screen.getByText(title)).toBeInTheDocument();
+      const failureTitle = screen.getByText(title);
+      expect(failureTitle).toBeInTheDocument();
+      // Compact inline state, raised above the box's stretched phone link so its controls work.
+      expect(failureTitle.closest(".relative.z-10")).toHaveClass("font-normal");
+      expect(screen.queryByRole("heading", { name: title })).toBeNull();
       if (result.status === "rate_limited") {
         expect(
           screen.getByText("The server asked us to slow down. You can retry in 7 seconds."),
@@ -844,6 +848,7 @@ describe("Money by year", () => {
       const sheet = await screen.findByRole("dialog");
       expect(sheet.querySelector("[data-sheet-line=income]")).not.toBeNull();
       expect(within(sheet).getByText(title)).toBeInTheDocument();
+      expect(within(sheet).queryByRole("heading", { name: title })).toBeNull();
       if (result.status === "rate_limited") {
         expect(
           within(sheet).getByText("The server asked us to slow down. You can retry in 7 seconds."),
