@@ -39,7 +39,12 @@ const apiMock = {
   deleteTransaction: vi.fn(async () => undefined),
   setTransactionStatus: vi.fn(async () => ({})),
   resolveDraftTransactions: vi.fn(async () => ({ updated: 1 })),
-  reassignTransactions: vi.fn(async () => ({ moved: 1, skippedConflicts: 0, skippedLoans: 0 })),
+  reassignTransactions: vi.fn(async () => ({
+    moved: 1,
+    skippedConflicts: 0,
+    skippedLoans: 0,
+    skippedMergers: 0,
+  })),
   previewMergeTransactions: vi.fn(),
   mergeTransactions: vi.fn(),
   listTransactionsByIds: vi.fn(async () => []),

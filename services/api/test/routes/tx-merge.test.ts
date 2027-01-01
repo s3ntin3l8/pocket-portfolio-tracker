@@ -365,6 +365,38 @@ describe("merge transactions", () => {
     expect(res.json().error).toBe("cannot_merge_loan_linked");
   });
 
+  it("blocks merging a merger leg (the merger's corporate action would re-create it)", async () => {
+    const { t, portfolioId } = await setup("merge-user-8b");
+    const leg = await insertTx(portfolioId, {
+      type: "sell",
+      kind: "merger",
+      externalId: "merger:out:leg:2026-03-01",
+    });
+    const sell = await insertTx(portfolioId, { type: "sell" });
+
+    for (const [survivorId, absorbedId] of [
+      [sell.id, leg.id],
+      [leg.id, sell.id],
+    ] as const) {
+      const res = await app.inject({
+        method: "POST",
+        url: `/portfolios/${portfolioId}/transactions/merge`,
+        headers: auth(t),
+        payload: { survivorId, absorbedId },
+      });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toBe("cannot_merge_merger_leg");
+    }
+
+    const preview = await app.inject({
+      method: "GET",
+      url: `/portfolios/${portfolioId}/transactions/merge-preview?survivorId=${sell.id}&absorbedId=${leg.id}`,
+      headers: auth(t),
+    });
+    expect(preview.statusCode).toBe(200);
+    expect(preview.json()).toMatchObject({ ok: false, blockedReason: "merger_leg" });
+  });
+
   it("returns 404 for an unknown transaction id or unowned portfolio", async () => {
     const { t, portfolioId } = await setup("merge-user-9");
     const a = await insertTx(portfolioId);

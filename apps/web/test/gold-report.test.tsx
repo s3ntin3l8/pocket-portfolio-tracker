@@ -403,6 +403,7 @@ describe("plan overlays", () => {
     ["id", idMessages, "25.000", "25000"],
     ["en", messages, "25,000", "25000"],
     ["en", messages, "12.5", "12.5"],
+    ["en", messages, "12.", "12"],
     ["en", messages, "-25", "25"],
   ] as const)("%s: a payoff fee typed %j is sent as %j", async (locale, msgs, typed, sent) => {
     at("?payoff=l1");

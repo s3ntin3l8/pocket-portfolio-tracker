@@ -11,7 +11,7 @@ function apiEnvironment(file) {
   const entries = {};
   let service = null;
   let inEnvironment = false;
-  for (const line of read(file).split("\n")) {
+  for (const line of read(file).split(/\r?\n/)) {
     if (/^\s*(#|$)/.test(line)) continue;
     const indent = line.length - line.trimStart().length;
     if (indent <= 2) service = indent === 2 ? line.trim() : null;
@@ -42,16 +42,29 @@ const MARKET_DATA_KEYS = [
   "COINGECKO_API_KEY",
 ];
 
+const TUNING = {
+  LOG_LEVEL: "${LOG_LEVEL:-info}",
+  MARKET_DATA_TTL_MS: "${MARKET_DATA_TTL_MS:-900000}",
+  RATE_LIMIT_MAX: "${RATE_LIMIT_MAX:-600}",
+  RATE_LIMIT_WINDOW: "${RATE_LIMIT_WINDOW:-1 minute}",
+};
+
 const passThrough = (names) => Object.fromEntries(names.map((name) => [name, `\${${name}:-}`]));
 
 describe("compose API environment", () => {
-  it.each([...OVERRIDES, ...MARKET_DATA_KEYS])(".env.example documents %s", (name) => {
-    expect(read(".env.example")).toMatch(new RegExp(`^(# )?${name}=`, "m"));
-  });
+  it.each([...OVERRIDES, ...MARKET_DATA_KEYS, ...Object.keys(TUNING)])(
+    ".env.example documents %s",
+    (name) => {
+      expect(read(".env.example")).toMatch(new RegExp(`^(# )?${name}=`, "m"));
+    },
+  );
 
   it("forwards the documented variables to the production api service", () => {
     const names = [...OVERRIDES, ...MARKET_DATA_KEYS];
-    expect(apiEnvironment("docker-compose.prod.yml")).toMatchObject(passThrough(names));
+    expect(apiEnvironment("docker-compose.prod.yml")).toMatchObject({
+      ...passThrough(names),
+      ...TUNING,
+    });
   });
 
   it("forwards the storage settings to the production api service and mounts the volume", () => {
@@ -63,7 +76,10 @@ describe("compose API environment", () => {
     expect(read("docker-compose.prod.yml")).toMatch(/^ {6}- apistorage:\/app\/storage\r?$/m);
   });
 
-  it("forwards the overrides to the dev stack's api service", () => {
-    expect(apiEnvironment("docker-compose.yml")).toMatchObject(passThrough(OVERRIDES));
+  it("forwards the overrides and tuning to the dev stack's api service", () => {
+    expect(apiEnvironment("docker-compose.yml")).toMatchObject({
+      ...passThrough(OVERRIDES),
+      ...TUNING,
+    });
   });
 });

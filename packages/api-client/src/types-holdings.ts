@@ -88,12 +88,17 @@ export interface Transaction {
 export type IncomeYearRow = Omit<Transaction, "hasDocument" | "hasFullTaxDetail" | "sources">;
 
 /** Result of a read-only merge simulation (`previewMergeTransactions`). `ok: false` means the
- *  guardrails blocked it (different instrument, incompatible type, loan-linked leg, or the
- *  transaction wasn't found) — `blockedReason` is a `cannot_merge_<reason>`-style key for i18n. */
+ *  guardrails blocked it (different instrument, incompatible type, loan-linked or merger leg, or
+ *  the transaction wasn't found) — `blockedReason` is a `cannot_merge_<reason>`-style key for i18n. */
 export interface MergePreview {
   ok: boolean;
   blockedReason?:
-    "not_found" | "same_transaction" | "different_instrument" | "incompatible_type" | "loan_linked";
+    | "not_found"
+    | "same_transaction"
+    | "different_instrument"
+    | "incompatible_type"
+    | "loan_linked"
+    | "merger_leg";
   merged?: {
     quantity: string;
     price: string;

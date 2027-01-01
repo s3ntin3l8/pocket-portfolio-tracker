@@ -1,5 +1,10 @@
 export type MergeBlockReason =
-  "not_found" | "same_transaction" | "different_instrument" | "incompatible_type" | "loan_linked";
+  | "not_found"
+  | "same_transaction"
+  | "different_instrument"
+  | "incompatible_type"
+  | "loan_linked"
+  | "merger_leg";
 
 export class MergeBlockedError extends Error {
   constructor(public readonly reason: MergeBlockReason) {

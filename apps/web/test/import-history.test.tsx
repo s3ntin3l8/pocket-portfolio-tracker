@@ -27,7 +27,12 @@ const bulkDeleteImports = vi.fn(async (_ids: string[]) => ({
   removedTransactions: 0,
 }));
 const getImportDocumentUrl = vi.fn(async () => ({ url: "https://example.com/doc.pdf" }));
-const reassignImport = vi.fn(async () => ({ moved: 4, skippedConflicts: 0, skippedLoans: 0 }));
+const reassignImport = vi.fn(async () => ({
+  moved: 4,
+  skippedConflicts: 0,
+  skippedLoans: 0,
+  skippedMergers: 0,
+}));
 
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({ refresh, push: pushMock }),

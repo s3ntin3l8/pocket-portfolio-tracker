@@ -94,6 +94,11 @@ services:
       - backend
     environment:
       NODE_ENV: production
+      # Runtime and HTTP tuning (see .env.example); defaults match the API's env schema.
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      MARKET_DATA_TTL_MS: ${MARKET_DATA_TTL_MS:-900000}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-600}
+      RATE_LIMIT_WINDOW: ${RATE_LIMIT_WINDOW:-1 minute}
       DATABASE_URL: ${DATABASE_URL}
       DB_ENCRYPTION_KEY: ${DB_ENCRYPTION_KEY}
       # Web Push (optional; all three unset = notifications off). See docs/notifications.md.

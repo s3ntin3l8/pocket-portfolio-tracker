@@ -835,7 +835,7 @@ export function createApiClient(config: ApiClientConfig) {
         input,
       ),
     /** Read-only preview of merging two duplicate transactions — validates the guardrails
-     * (same instrument, compatible type, no loan legs) and returns what the merged result
+     * (same instrument, compatible type, no loan or merger legs) and returns what the merged result
      * would look like, without writing anything. */
     previewMergeTransactions: (portfolioId: string, survivorId: string, absorbedId: string) =>
       request<MergePreview>(

@@ -25,8 +25,8 @@ import type { TxRow } from "@/components/transactions-table";
  * (quantity/price/date/type) win, the other's sources/documents fold onto it, and the scalar
  * rollup (tax/fees/executedPrice/fxRate/venue) is recomputed by source rank. A live,
  * server-computed preview (services/merge.ts's `previewMerge`) shows the result before
- * confirming, and the same guardrails (same instrument, compatible type, no loan legs) block
- * the confirm button with an explanation when the two rows can't be merged.
+ * confirming, and the same guardrails (same instrument, compatible type, no loan or merger legs)
+ * block the confirm button with an explanation when the two rows can't be merged.
  */
 export function MergeDialog({
   open,
