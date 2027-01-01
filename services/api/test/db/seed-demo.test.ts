@@ -573,6 +573,10 @@ describe("seedDemo — FX rates (#989, #1006)", () => {
 });
 
 describe("seedDemo — GET /insights on the seeded history (#1020, #1029)", () => {
+  // A representative mid-history as-of date. Seeding on January 1 leaves the current year a
+  // single-day series: the opening and terminal NAV both fall on Jan 1, so XIRR is undefined
+  // (the intended zero-horizon contract, covered in packages/core's yearly-returns tests).
+  const AS_OF = new Date("2026-10-15T10:00:00Z");
   let dir: string;
   let app: Awaited<ReturnType<typeof buildApp>>;
   let insights: {
@@ -596,8 +600,10 @@ describe("seedDemo — GET /insights on the seeded history (#1020, #1029)", () =
       .spyOn(globalThis, "fetch")
       .mockRejectedValue(new Error("the seeded demo must not hit the network"));
     await ensureDb();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(AS_OF);
     dir = await mkdtemp(join(tmpdir(), "seed-demo-insights-"));
-    await seedDemo(join(dir, "pat"));
+    await seedDemo(join(dir, "pat"), AS_OF);
     app = await buildApp({ authKey: (await generateKeyPair("ES256")).publicKey });
     pat = (await readFile(join(dir, "pat"), "utf8")).trim();
     const res = await app.inject({
@@ -610,6 +616,7 @@ describe("seedDemo — GET /insights on the seeded history (#1020, #1029)", () =
   }, 120_000);
 
   afterAll(async () => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     // Before app.close(), which closes the shared DB handle.
     await getDb().delete(users).where(eq(users.email, "seed-demo-admin-test@example.com"));
