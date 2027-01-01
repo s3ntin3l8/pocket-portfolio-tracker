@@ -176,7 +176,7 @@ export function useBatchActions({
       );
       for (const r of results) {
         moved += r.moved;
-        skipped += r.skippedConflicts + r.skippedLoans;
+        skipped += r.skippedConflicts + r.skippedLoans + r.skippedMergers;
       }
       if (failures.length === 0) {
         if (moved === 0) toast.info(tr("none"));

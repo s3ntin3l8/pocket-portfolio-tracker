@@ -63,6 +63,12 @@ export function sanitizeNumericInput(raw: string, locale = "en"): string {
   return negative && result ? `-${result}` : result;
 }
 
+/** Drops a trailing decimal point (`"2."` → `"2"`) that `sanitizeNumericInput` keeps while the
+ *  user is mid-typing, so a submitted field is a plain decimal string. */
+export function stripTrailingDot(raw: string): string {
+  return raw.replace(/\.$/, "");
+}
+
 /** `"1234.5"` → `"1,234.5"` in `en`, `"1.234,5"` in `id`/`de` (display only — see module doc). */
 export function formatGrouped(raw: string | null | undefined, locale = "en"): string {
   if (!raw) return "";

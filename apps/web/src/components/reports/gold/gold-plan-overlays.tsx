@@ -18,6 +18,7 @@ import {
   useReportDetail,
   refreshFromDetail,
 } from "@/components/reports/frame/report-detail";
+import { stripTrailingDot } from "@/lib/number-format";
 import { isPlanFinished, openMargin, scheduleView, type FoldedRun } from "@/lib/reports/gold";
 import { marketLabel } from "@/lib/market-label";
 import { cn, formatMoney, formatQuantity } from "@/lib/utils";
@@ -357,7 +358,12 @@ export function GoldPayoffOverlay({ plans }: { plans: GoldPlan[] }) {
   async function payoff(plan: GoldPlan) {
     setBusy(true);
     try {
-      await api.payoffLoan(plan.portfolioId, plan.loanId, { date, ...(fees ? { fees } : {}) });
+      // NumberField keeps a trailing dot while typing ("12."); the API needs digits after it.
+      const sentFees = stripTrailingDot(fees);
+      await api.payoffLoan(plan.portfolioId, plan.loanId, {
+        date,
+        ...(sentFees ? { fees: sentFees } : {}),
+      });
       close();
       refreshFromDetail(router);
       showSaveToast({

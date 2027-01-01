@@ -129,7 +129,7 @@ The Insights movers keep their own start close, so the two figures can differ:
 - Insights takes the latest close on or before the period boundary, so a close dated 1 January
   (crypto, gold) is its start; `ytdChangePct` takes the last close strictly before 1 January.
   Either way the close is split-adjusted at its own date, not at the boundary, so a split dated
-  between that close and the boundary is applied to it (#1670).
+  after that close and on or before the boundary is applied to it (#1670).
 
 The `ytd` ledger covers it: a split during the year held in two depots, an instrument first priced
 in March, a stale feed, a gate failure, a missing FX rate, a split inside a silent-feed window, an

@@ -62,9 +62,10 @@ describe("Reports cards", () => {
     }
     expect(messages.Tax.lead.income).toMatch(/investment income/i);
     // "By year" holds the same kind of income (the year ledger's gross income), so it carries
-    // the same name. Every year has one basis now (today's settings), which the table says.
+    // the same name. Each year uses its own holder settings where set, else today's, which the
+    // table says.
     expect(messages.Tax.ledger.income).toMatch(/investment income/i);
-    expect(messages.Tax.ledger.basis).toMatch(/today's settings/);
+    expect(messages.Tax.ledger.basis).toMatch(/the year's settings/);
     // /trades shows the same all-income series.
     expect(messages.Trades.chart.income).toMatch(/investment income/i);
     expect(idMessages.Trades.chart.income).toMatch(/pendapatan investasi/i);

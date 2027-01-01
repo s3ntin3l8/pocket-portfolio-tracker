@@ -565,6 +565,12 @@ describe("ai-tools", () => {
     for (const t of tools) expect(toJsonSchema(t)).toMatchObject({ type: "object" });
   });
 
+  it("get_tax_year_summary's holderId description names no portfolioId input", () => {
+    const schema = toJsonSchema(byName("get_tax_year_summary"));
+    const holderId = (schema.properties as Record<string, { description?: string }>).holderId;
+    expect(holderId?.description).toBe("Account holder id; omit for everyone");
+  });
+
   it("glossary names the invariants", () => {
     expect(GLOSSARY).toMatch(/net contributed/);
     expect(GLOSSARY).toMatch(/valuedAtCost/);

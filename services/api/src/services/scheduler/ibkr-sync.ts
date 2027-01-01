@@ -19,7 +19,7 @@ export async function runIbkrSyncJobs(
   await runIbkrSyncSweep(deps, targetConnectionId(jobs));
 }
 
-/** The Interactive Brokers sync worker; `targetId` as in {@link runTrSyncSweep}. */
+/** The Interactive Brokers sync worker; `targetId` as in the TR sweep (`tr-sync.ts`). */
 export async function runIbkrSyncSweep(
   { db, log, sync, now = () => new Date() }: SweepDeps<IbkrConnectionRow>,
   targetId?: string,

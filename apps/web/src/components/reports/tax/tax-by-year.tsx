@@ -26,8 +26,9 @@ import { cn, formatMoney } from "@/lib/utils";
  * docs/years.md), newest first. Realized gains, income received (gross, cash interest
  * included), the allowance used and the estimated tax are each the ledger's own figure for that
  * year; a year without an estimate shows "—" and the reason under the table. Every year is
- * computed with today's settings (`basis.currentSettings`), which the footnote says. With
- * `returnFor`, each finished year opens that person's figures for the tax return.
+ * computed with the year's holder settings where set, else today's (`basis.currentSettings`),
+ * which the footnote says. With `returnFor`, each finished year opens that person's figures for
+ * the tax return.
  */
 export function TaxByYear({
   ledger,

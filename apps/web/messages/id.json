@@ -193,7 +193,7 @@
       "notMeasured": "tidak terukur",
       "noteIncome": "Pendapatan bersih setelah pajak dipotong, termasuk bunga kas.",
       "noteRealized": "Terealisasi adalah bruto dengan biaya rata-rata.",
-      "noteTaxDE": "Est. pajak adalah estimasi modul pajak Jerman untuk setiap tahun, dengan pengaturan hari ini (keringanan, tarif pajak, pajak gereja) untuk setiap tahun.",
+      "noteTaxDE": "Est. pajak adalah estimasi modul pajak Jerman untuk setiap tahun, dengan pengaturan tahun itu (keringanan, tarif pajak, pajak gereja) jika ada, atau pengaturan hari ini.",
       "noteTaxID": "Est. pajak adalah estimasi pajak final Indonesia untuk setiap tahun, dengan pengaturan hari ini untuk setiap tahun.",
       "notePartial": "* Sebagian depot tidak termasuk dalam estimasi tahun itu.",
       "noteHolderLevel": "Pajak dihitung per orang: pilih satu orang atau semua portofolio untuk melihatnya.",
@@ -227,7 +227,7 @@
       "taxReturn": "Angka untuk SPT",
       "taxReturnSub": "per orang, siap disalin atau dicetak",
       "taxReturnForm": "Anlage KAP",
-      "estTaxSub": "dengan pengaturan hari ini",
+      "estTaxSub": "dengan pengaturan tahun itu jika ada, atau pengaturan hari ini",
       "allowanceSub": "{amount} keringanan terpakai",
       "partialSub": "sebagian depot tidak termasuk",
       "noAllowanceSub": "belum ada Freistellungsauftrag",
@@ -2203,7 +2203,8 @@
         "same_transaction": "Pilih dua transaksi berbeda untuk digabungkan.",
         "different_instrument": "Tidak dapat digabungkan: instrumen berbeda.",
         "incompatible_type": "Tidak dapat digabungkan: jenis transaksi tidak cocok.",
-        "loan_linked": "Tidak dapat digabungkan: salah satunya terkait pinjaman pembiayaan."
+        "loan_linked": "Tidak dapat digabungkan: salah satunya terkait pinjaman pembiayaan.",
+        "merger_leg": "Tidak dapat digabungkan: salah satunya adalah bagian dari merger."
       },
       "blockedOther": "Kedua transaksi ini tidak dapat digabungkan."
     },
@@ -3094,7 +3095,7 @@
         "no_tax_allowance": "Tahun tanpa batas bebas pajak (tanpa Freistellungsauftrag) tidak punya perkiraan."
       },
       "partial": "Beberapa depot bukan milik orang yang punya batas bebas pajak dan tidak masuk perkiraan.",
-      "basis": "Setiap tahun dihitung oleh modul pajak yang sama, dengan pengaturan hari ini (batas, tarif pajak, pajak gereja) dan tarif Teilfreistellung hari ini. Keuntungan terealisasi memakai biaya rata-rata; pendapatan diterima termasuk bunga kas.",
+      "basis": "Setiap tahun dihitung oleh modul pajak yang sama, dengan pengaturan tahun itu (batas, tarif pajak, pajak gereja) jika ada, atau pengaturan hari ini, dan tarif Teilfreistellung hari ini. Keuntungan terealisasi memakai biaya rata-rata; pendapatan diterima termasuk bunga kas.",
       "openReturn": "Buka angka untuk SPT pajak {year}"
     }
   },

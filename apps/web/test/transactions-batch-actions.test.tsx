@@ -300,6 +300,7 @@ describe("useBatchActions", () => {
       moved: 1,
       skippedConflicts: 0,
       skippedLoans: 0,
+      skippedMergers: 0,
     });
     const { result, clearSelection } = setup();
     act(() => result.current.setReassignRows(ENTRIES));
@@ -312,10 +313,23 @@ describe("useBatchActions", () => {
     expect(clearSelection).toHaveBeenCalled();
   });
 
+  it("counts a skipped merger leg in the reassign summary", async () => {
+    apiMock.reassignTransactions.mockResolvedValue({
+      moved: 2,
+      skippedConflicts: 0,
+      skippedLoans: 0,
+      skippedMergers: 1,
+    });
+    const { result } = setup();
+    act(() => result.current.setReassignRows(ENTRIES));
+    await act(() => result.current.doReassign("p2"));
+    expect(toast.success).toHaveBeenCalledWith("Moved 2; skipped 1 already in the target.");
+  });
+
   it("reports a failed reassign on one portfolio, still summarises the other, refreshes and keeps the failed portfolio selected", async () => {
     apiMock.reassignTransactions.mockImplementation(async (portfolioId: string) => {
       if (portfolioId === "p2") throw new ApiError(429, '{"error":"rate_limited"}', "5");
-      return { moved: 2, skippedConflicts: 1, skippedLoans: 0 };
+      return { moved: 2, skippedConflicts: 1, skippedLoans: 0, skippedMergers: 0 };
     });
     const { result, clearSelection, keepSelected } = setup();
     act(() => result.current.setReassignRows(ENTRIES));

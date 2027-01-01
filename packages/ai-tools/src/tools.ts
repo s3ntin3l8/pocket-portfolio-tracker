@@ -767,7 +767,7 @@ export function createTools(client: ApiClient, opts: CreateToolsOptions = {}): A
       "`summary: null`; use get_tax_summary there. Disclose `fxMissingCurrencies` when non-empty. Not tax advice.",
     inputSchema: z.object({
       year: z.number().int().min(2000).max(2100).optional(),
-      holderId,
+      holderId: holderId.describe("Account holder id; omit for everyone"),
     }),
     handler: ({ year, holderId: h }) => client.getNetworthTaxSummary(year, h),
   });

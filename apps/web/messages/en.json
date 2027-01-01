@@ -193,7 +193,7 @@
       "notMeasured": "not measured",
       "noteIncome": "Income is net of tax withheld, cash interest included.",
       "noteRealized": "Realized is gross at average cost.",
-      "noteTaxDE": "Est. tax is the German tax module's estimate for each year, with today's settings (allowance, tax rate, church tax) for every year.",
+      "noteTaxDE": "Est. tax is the German tax module's estimate for each year, with the year's settings (allowance, tax rate, church tax) where set, otherwise today's.",
       "noteTaxID": "Est. tax is the Indonesian final-tax estimate for each year, with today's settings for every year.",
       "notePartial": "* Some depots are not in that year's estimate.",
       "noteHolderLevel": "Tax is per person: choose a person or all portfolios to see it.",
@@ -227,7 +227,7 @@
       "taxReturn": "Figures for the tax return",
       "taxReturnSub": "per person, ready to copy or print",
       "taxReturnForm": "Anlage KAP",
-      "estTaxSub": "with today's settings",
+      "estTaxSub": "with the year's settings where set, otherwise today's",
       "allowanceSub": "{amount} of the allowance used",
       "partialSub": "some depots not included",
       "noAllowanceSub": "no Freistellungsauftrag set",
@@ -2203,7 +2203,8 @@
         "same_transaction": "Select two different transactions to merge.",
         "different_instrument": "These can't be merged: different instruments.",
         "incompatible_type": "These can't be merged: incompatible transaction types.",
-        "loan_linked": "These can't be merged: one is linked to a financing loan."
+        "loan_linked": "These can't be merged: one is linked to a financing loan.",
+        "merger_leg": "These can't be merged: one is a merger's ledger leg."
       },
       "blockedOther": "These two transactions can't be merged."
     },
@@ -3094,7 +3095,7 @@
         "no_tax_allowance": "A year without an allowance (no Freistellungsauftrag set) has no estimate."
       },
       "partial": "Some depots belong to no person with an allowance and are not in the estimate.",
-      "basis": "Every year is computed by the same tax module, with today's settings (allowance, tax rate, church tax) and today's Teilfreistellung rates. Realized gains are at average cost; income received includes cash interest.",
+      "basis": "Every year is computed by the same tax module, with the year's settings (allowance, tax rate, church tax) where set, otherwise today's, and today's Teilfreistellung rates. Realized gains are at average cost; income received includes cash interest.",
       "openReturn": "Open the figures for the {year} tax return"
     }
   },

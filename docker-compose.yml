@@ -74,6 +74,11 @@ services:
       STORAGE_FOLDER_PATH: /app/storage
       STORAGE_PUBLIC_URL: http://localhost:3000
       DB_ENCRYPTION_KEY: ${DB_ENCRYPTION_KEY:-}
+      # Runtime and HTTP tuning (see .env.example).
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      MARKET_DATA_TTL_MS: ${MARKET_DATA_TTL_MS:-900000}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-600}
+      RATE_LIMIT_WINDOW: ${RATE_LIMIT_WINDOW:-1 minute}
       # Optional overrides, empty = built-in default (see .env.example).
       FX_BASE_URL: ${FX_BASE_URL:-}
       FX_PROVIDER: ${FX_PROVIDER:-}

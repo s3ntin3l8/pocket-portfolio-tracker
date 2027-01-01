@@ -300,6 +300,29 @@ describe("useCorporateActionForm", () => {
       expect(onSuccess).toHaveBeenCalledTimes(2);
     });
 
+    it("strips a trailing decimal point from merger quantities and market value", async () => {
+      const { result, client } = setup({ portfolioId: "p1" });
+      act(() => {
+        result.current.setFrom(A);
+        result.current.setTo(B);
+        result.current.setOutQty("1.");
+        result.current.setInQty("2.");
+        result.current.setExecutedAt("2026-05-06");
+        result.current.setTaxable(true);
+        result.current.setMarketValue("9.");
+      });
+      await act(() => result.current.submit(evt));
+      expect(client.createMerger).toHaveBeenLastCalledWith("p1", {
+        fromInstrumentId: "i-a",
+        toInstrumentId: "i-b",
+        outQty: "1",
+        inQty: "2",
+        executedAt: new Date("2026-05-06"),
+        taxable: true,
+        marketValue: "9",
+      });
+    });
+
     it("surfaces the merger error when the call fails", async () => {
       const { result } = setup({
         portfolioId: "p1",

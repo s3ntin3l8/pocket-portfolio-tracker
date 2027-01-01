@@ -59,8 +59,8 @@ export interface YearRow {
   tax: {
     estimated: string | null;
     /** DE: the Sparerpauschbetrag the year used, summed over the holders in scope
-     *  (`allowanceUsage.usedYtd`, on the holder's settings as of today, an unset cap following
-     *  the tax year; see `basis.currentSettings`); null
+     *  (`allowanceUsage.usedYtd`, on the year's holder settings where that year has its own row,
+     *  else today's; an unset cap follows the tax year; see `basis.currentSettings`); null
      *  under the ID regime and whenever `estimated` is unavailable. */
     allowanceUsed: string | null;
     /** Why `estimated` is null: no portfolio in scope has an FSA allocation (DE), or a
@@ -88,8 +88,10 @@ export interface YearLedger {
     /** Realized gains use the average-cost method (as `/trades` by default); the German tax
      *  module nets FIFO legs. */
     realizedMethod: "average";
-    /** Tax uses the holder's settings and the regime as they are today, for every year; only the
-     *  default for an unset allowance cap follows the tax year. */
+    /** Tax uses the tax regime as it is today, and each year's holder settings where that year
+     *  has its own row, else the holder's settings as they are today; only the default for an
+     *  unset allowance cap follows the tax year. The flag is constant: it does not say whether a
+     *  year had its own settings (docs/years.md). */
     currentSettings: true;
   };
 }

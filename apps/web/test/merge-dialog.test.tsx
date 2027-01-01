@@ -102,16 +102,16 @@ describe("MergeDialog", () => {
     await waitFor(() => expect(previewMergeTransactions).toHaveBeenCalledWith("p1", "b", "a"));
   });
 
-  it("disables confirm and shows the blocked reason when the preview refuses the merge", async () => {
-    previewMergeTransactions.mockResolvedValue({
-      ok: false,
-      blockedReason: "different_instrument",
-    });
-    renderDialog();
+  it.each(["different_instrument", "merger_leg"] as const)(
+    "disables confirm and shows the %s blocked reason when the preview refuses the merge",
+    async (reason) => {
+      previewMergeTransactions.mockResolvedValue({ ok: false, blockedReason: reason });
+      renderDialog();
 
-    expect(await screen.findByText(t.blocked.different_instrument)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: t.confirm })).toBeDisabled();
-  });
+      expect(await screen.findByText(t.blocked[reason])).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: t.confirm })).toBeDisabled();
+    },
+  );
 
   it("confirms the merge with the chosen survivor/absorbed ids and calls onMerged", async () => {
     previewMergeTransactions.mockResolvedValue({

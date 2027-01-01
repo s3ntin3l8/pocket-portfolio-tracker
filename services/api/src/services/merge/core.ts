@@ -3,6 +3,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import { transactions, transactionSources, documents, trResolvedEvents } from "@portfolio/db";
 import type { DB } from "../../db/client.js";
 import { actionClass, recomputeRollup, type SourceRow } from "../parsers/dedup.js";
+import { isMergerLeg } from "../merger-legs.js";
 import { MergeBlockedError, type MergeResult } from "./types.js";
 
 type TxRow = typeof transactions.$inferSelect;
@@ -25,6 +26,9 @@ function assertMergeable(survivor: TxRow, absorbed: TxRow): void {
   }
   if (survivor.loanId || absorbed.loanId) {
     throw new MergeBlockedError("loan_linked");
+  }
+  if (isMergerLeg(survivor) || isMergerLeg(absorbed)) {
+    throw new MergeBlockedError("merger_leg");
   }
 }
 

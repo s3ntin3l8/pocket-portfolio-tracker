@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import type { ApiClient, Instrument, InstrumentSearchResult } from "@portfolio/api-client";
 import { parseRatio } from "@/components/record-corporate-action/parse-ratio";
+import { stripTrailingDot } from "@/lib/number-format";
 
 /** The slice of the API client this form needs (injectable for tests). */
 export type RecordCorpActionClient = Pick<
@@ -188,11 +189,12 @@ export function useCorporateActionForm({
         await client.createMerger(portfolioId, {
           fromInstrumentId: from!.id,
           toInstrumentId: to!.id,
-          outQty,
-          inQty,
+          // NumberField keeps a trailing dot while typing ("1."); the API needs digits after it.
+          outQty: stripTrailingDot(outQty),
+          inQty: stripTrailingDot(inQty),
           executedAt: new Date(executedAt),
           taxable,
-          marketValue: taxable ? marketValue : undefined,
+          marketValue: taxable ? stripTrailingDot(marketValue) : undefined,
         });
       } else if (parsedRatio !== null) {
         await client.createCorporateAction({

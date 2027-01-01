@@ -634,7 +634,7 @@ export const yearLedgerResponseSchema = z.looseObject({
       fees: z.looseObject(feeTotalsShape),
       tax: z.looseObject({
         estimated: decimalOutNullable,
-        /** DE: the Sparerpauschbetrag used that year (today's settings; an unset cap follows the year); else null. */
+        /** DE: the Sparerpauschbetrag used that year (the year's holder settings where set, else today's; an unset cap follows the year); else null. */
         allowanceUsed: decimalOutNullable,
         unavailable: z.enum(["no_tax_allowance", "holder_level"]).nullable(),
         partial: z.boolean(),

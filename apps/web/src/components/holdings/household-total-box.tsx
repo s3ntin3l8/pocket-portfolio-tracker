@@ -145,7 +145,7 @@ export function HouseholdTotalBox({
               key={f.label}
               className="tab:grid tab:min-h-7 tab:grid-cols-[minmax(0,1fr)_auto] tab:items-baseline tab:gap-3"
             >
-              <dt className="truncate text-muted-foreground max-tab:text-micro">{f.label}</dt>
+              <dt className="truncate text-muted-foreground">{f.label}</dt>
               <dd className="tabular whitespace-nowrap font-medium tab:text-right">{f.value}</dd>
             </div>
           ))}

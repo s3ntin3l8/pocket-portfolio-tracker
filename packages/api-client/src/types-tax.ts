@@ -433,7 +433,8 @@ export interface ForeignTaxTotals {
 export interface TaxYearSummary {
   year: number;
   currency: string;
-  /** Honest limits: settings and Teilfreistellung rates as of today, FX at today's rate. */
+  /** Honest limits: holder settings as of the tax year when `holderSettings` is `year`, otherwise
+   *  as of today; Teilfreistellung rates and FX as of today. */
   basis: {
     holderSettings: "current" | "year";
     partialExemptionRates: "current";

@@ -29,6 +29,7 @@ export const reassignTransactions = vi.fn(async () => ({
   moved: 1,
   skippedConflicts: 0,
   skippedLoans: 0,
+  skippedMergers: 0,
 }));
 export const previewMergeTransactions = vi.fn(async () => ({
   ok: true,
