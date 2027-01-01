@@ -771,6 +771,8 @@
     "searchClear": "Clear search",
     "noMatches": "No payments match your filters.",
     "loadOlderYear": "Load {year}",
+    "yearLoadError": "Couldn't load {year} payments.",
+    "yearLoadRetry": "Try again",
     "groupByDate": "Date",
     "groupByInstrument": "Instrument",
     "groupByLabel": "Group by",

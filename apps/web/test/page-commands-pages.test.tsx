@@ -97,7 +97,13 @@ describe("Income page commands", () => {
   });
 
   it("offers the other years and navigates with ?year= (replace, so the palette's back marker can't undo it)", () => {
-    renderWith(<IncomeTimeline rows={[row("2026-01-01"), row("2025-01-01")]} locale="en" />);
+    renderWith(
+      <IncomeTimeline
+        rows={[row("2026-01-01"), row("2025-01-01")]}
+        locale="en"
+        scope={{ kind: "all" }}
+      />,
+    );
     const group = groups.find((g) => g.id === "income-year")!;
     // The active filter ("all" here) is not offered again.
     expect(group.items.map((i) => i.label)).toEqual(["Income year: 2026", "Income year: 2025"]);
@@ -108,7 +114,13 @@ describe("Income page commands", () => {
   it("offers 'all years' once a year is selected and clears the param", () => {
     window.history.replaceState(null, "", "/income?year=2025");
     mockSearch = new URLSearchParams("year=2025");
-    renderWith(<IncomeTimeline rows={[row("2026-01-01"), row("2025-01-01")]} locale="en" />);
+    renderWith(
+      <IncomeTimeline
+        rows={[row("2026-01-01"), row("2025-01-01")]}
+        locale="en"
+        scope={{ kind: "all" }}
+      />,
+    );
     const group = groups.find((g) => g.id === "income-year")!;
     expect(group.items.map((i) => i.label)).toEqual([s.incomeAllYears, "Income year: 2026"]);
     group.items[0]!.run(nav);

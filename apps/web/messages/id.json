@@ -771,6 +771,8 @@
     "searchClear": "Hapus pencarian",
     "noMatches": "Tidak ada pembayaran yang cocok dengan filter Anda.",
     "loadOlderYear": "Muat {year}",
+    "yearLoadError": "Gagal memuat pembayaran {year}.",
+    "yearLoadRetry": "Coba lagi",
     "groupByDate": "Tanggal",
     "groupByInstrument": "Instrumen",
     "groupByLabel": "Kelompokkan berdasarkan",

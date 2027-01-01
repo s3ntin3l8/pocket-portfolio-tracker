@@ -83,7 +83,13 @@ export default async function IncomePage({ params }: { params: Promise<{ locale:
       subtitle={t("subtitle")}
       actions={<IncomeExportAction stats={s} />}
     >
-      <IncomeReportView stats={s} depots={depots} olderYears={olderYears} today={todayKey()} />
+      <IncomeReportView
+        stats={s}
+        depots={depots}
+        olderYears={olderYears}
+        today={todayKey()}
+        scope={result.scope}
+      />
     </ReportFrame>
   );
 }

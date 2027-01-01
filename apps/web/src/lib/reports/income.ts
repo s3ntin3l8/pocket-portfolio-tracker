@@ -5,6 +5,13 @@ import type { UpcomingPayment } from "@portfolio/api-client";
  * from `/income`; these only pick, order and key the rows the API returned.
  */
 
+/** Which selection the Income figures were loaded for. The page figures and the timeline's
+ *  on-demand older years must read the same scope, or a filtered page shows household rows. */
+export type IncomeScope =
+  | { kind: "portfolio"; portfolioId: string }
+  | { kind: "holder"; holderId: string }
+  | { kind: "all" };
+
 /** The `?pay=` key of an upcoming payment. A received payment uses its transaction id; an
  *  upcoming one has none, so it is keyed by instrument and date (`c-` keeps the two apart). */
 export function upcomingKey(p: Pick<UpcomingPayment, "instrumentId" | "date">): string {

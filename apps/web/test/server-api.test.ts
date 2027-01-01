@@ -302,6 +302,47 @@ describe("loadDocuments", () => {
   });
 });
 
+describe("loadIncomeStats scope", () => {
+  it("returns the portfolio, holder and aggregate scope matching the selection", async () => {
+    h.client.listPortfolios = async () => PF;
+    h.client.getIncome = vi.fn(async () => ({ displayCurrency: "IDR", ttm: "12" }));
+    h.client.getPortfolioIncome = vi.fn(async () => ({ displayCurrency: "EUR", ttm: "3" }));
+
+    // Selected portfolio.
+    h.cookies = { pf: "p2" };
+    expect(await api.loadIncomeStats()).toMatchObject({
+      status: "ok",
+      scope: { kind: "portfolio", portfolioId: "p2" },
+    });
+
+    // Selected holder that owns two portfolios.
+    h.client.listPortfolios = async () => [
+      { id: "p1", name: "Main", baseCurrency: "IDR", accountHolderId: "h1" },
+      { id: "p2", name: "DKB", baseCurrency: "EUR", accountHolderId: "h1" },
+      { id: "p3", name: "Bank", baseCurrency: "IDR", accountHolderId: "h2" },
+    ];
+    h.cookies = { pf: "holder:h1" };
+    expect(await api.loadIncomeStats()).toMatchObject({
+      status: "ok",
+      scope: { kind: "holder", holderId: "h1" },
+    });
+
+    // A holder that does not qualify (<2 portfolios) falls back to the aggregate.
+    h.cookies = { pf: "holder:h2" };
+    expect(await api.loadIncomeStats()).toMatchObject({
+      status: "ok",
+      scope: { kind: "all" },
+    });
+
+    // No selection.
+    h.cookies = {};
+    expect(await api.loadIncomeStats()).toMatchObject({
+      status: "ok",
+      scope: { kind: "all" },
+    });
+  });
+});
+
 describe("cost basis forwarding", () => {
   it("loadNetWorth() sends no cost basis for the aggregate scope", async () => {
     h.client.listPortfolios = async () => PF;
