@@ -10,6 +10,7 @@ import {
   loadPreferences,
   loadDocuments,
   resolveInboxScope,
+  type DocumentsResult,
 } from "@/lib/server-api";
 import { loadFeesOverview, loadYearLedger } from "@/lib/server-api/years";
 
@@ -25,11 +26,11 @@ export const prefsReport = cache(() => loadPreferences());
 export const incomeReport = cache(() => loadIncomeStats());
 export const contributionsReport = cache(() => loadContributions());
 export const goldReport = cache(() => loadGoldReport());
-export const taxDocumentsReport = cache(async () => {
-  const result = await loadDocuments("tax_report");
-  // The Reports overview keeps its earlier behaviour: a failed read shows no documents.
-  return result.status === "ok" ? result.data : [];
-});
+/** The Documents report's inbox read, failure included, so the overview can say a read
+ *  failed instead of presenting the failure as no documents. */
+export const taxDocumentsReport = cache((): Promise<DocumentsResult> =>
+  loadDocuments("tax_report"),
+);
 /** The depots the documents coverage counts (the same scope as the Documents report). */
 export const documentsScopeReport = cache(() => resolveInboxScope());
 /** The year ledger (`/networth/years`): the overview's ledger, its year sheet, the Tax box's

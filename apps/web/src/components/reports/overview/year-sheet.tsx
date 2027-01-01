@@ -3,7 +3,8 @@
 import * as React from "react";
 import { ChevronRight, Download } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import type { InboxDocument, YearLedger, YearLedgerRow } from "@portfolio/api-client";
+import type { YearLedger, YearLedgerRow } from "@portfolio/api-client";
+import { DataState } from "@/components/data-state";
 import { ExportCsvButton } from "@/components/export-csv-button";
 import { ScopeLink } from "@/components/scope-link";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,9 @@ import {
   uploadParam,
   type CoverageDepot,
 } from "@/lib/reports/documents-coverage";
+import { retryAfterOf } from "@/lib/data-status";
 import { taxReturnHref } from "@/lib/reports/tax-return";
+import type { DocumentsResult } from "@/lib/server-api/documents";
 import { gainLossBarClass, gainLossTextClass, neutralStepStyle } from "@/lib/reports/report-colour";
 import { paidKinds, rowForParam, yearCsv, type SheetLine } from "@/lib/reports/overview";
 import { cn, formatMoney, formatPercent, formatSignedMoney } from "@/lib/utils";
@@ -65,7 +68,7 @@ export function YearSheet({
   currentYear,
 }: {
   ledger: YearLedger;
-  documents: InboxDocument[];
+  documents: DocumentsResult;
   depots: CoverageDepot[];
   currentYear: number;
 }) {
@@ -82,7 +85,7 @@ export function YearSheet({
       new Date(`${date}T00:00:00Z`),
     );
   const coverage = React.useMemo(
-    () => documentsCoverage(depots, documents, currentYear),
+    () => documentsCoverage(depots, documents.status === "ok" ? documents.data : [], currentYear),
     [depots, documents, currentYear],
   );
   const kindName: Record<string, string> = {
@@ -276,15 +279,18 @@ export function YearSheet({
         // One annual report per depot (its newest upload), as the coverage counts depots; other
         // documents and a document without a depot keep their own row.
         const seen = new Set<string>();
-        const docs = documents
-          .filter((d) => d.taxYear === row.year)
-          .sort(byStoredAtDesc)
-          .filter((d) => {
-            if (!d.portfolioId || d.kind !== "annual_tax_report") return true;
-            if (seen.has(d.portfolioId)) return false;
-            seen.add(d.portfolioId);
-            return true;
-          });
+        const docs =
+          documents.status === "ok"
+            ? documents.data
+                .filter((d) => d.taxYear === row.year)
+                .sort(byStoredAtDesc)
+                .filter((d) => {
+                  if (!d.portfolioId || d.kind !== "annual_tax_report") return true;
+                  if (seen.has(d.portfolioId)) return false;
+                  seen.add(d.portfolioId);
+                  return true;
+                })
+            : [];
         const yearIndex = coverage.years.indexOf(row.year);
         const expected =
           yearIndex < 0
@@ -374,7 +380,7 @@ export function YearSheet({
                 >
                   {t("docs", { year: row.year })}
                 </h3>
-                {!row.ytd && expected.length > 0 && (
+                {documents.status === "ok" && !row.ytd && expected.length > 0 && (
                   <span className="text-body-sm text-muted-foreground">
                     {t("docsCount", {
                       in: expected.length - missing.length,
@@ -383,7 +389,9 @@ export function YearSheet({
                   </span>
                 )}
               </div>
-              {row.ytd ? (
+              {documents.status !== "ok" ? (
+                <DataState compact status={documents.status} retryAfter={retryAfterOf(documents)} />
+              ) : row.ytd ? (
                 <p className="text-body-sm text-muted-foreground">
                   {t("docsArrive", { year: row.year })}
                 </p>

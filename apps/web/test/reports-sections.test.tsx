@@ -51,7 +51,7 @@ beforeEach(() => {
   for (const fn of Object.values(data)) fn.mockReset();
   data.taxRegimeOf.mockResolvedValue("DE");
   data.taxIdDetailReport.mockResolvedValue(null);
-  data.taxDocumentsReport.mockResolvedValue([]);
+  data.taxDocumentsReport.mockResolvedValue({ status: "ok", data: [] });
 });
 
 describe("Reports cards", () => {

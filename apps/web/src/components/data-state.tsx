@@ -14,6 +14,9 @@ export type DataStateProps = {
   retryAfter?: number | null;
   /** A client-side loader's own retry; without it Retry re-runs the server loaders. */
   onRetry?: () => void;
+  /** The inline form for a failure inside a card or dialog: no card frame, tight padding
+   *  and a paragraph title instead of a page-level heading. */
+  compact?: boolean;
 } & (
   | {
       status: "empty";
@@ -43,7 +46,7 @@ export type DataStateProps = {
  * server page can pass its `LucideIcon` straight through.
  */
 export function DataState(props: DataStateProps) {
-  const { status, retryAfter, onRetry } = props;
+  const { status, retryAfter, onRetry, compact = false } = props;
   const t = useTranslations("DataState");
 
   if (props.status === "empty") {
@@ -52,6 +55,7 @@ export function DataState(props: DataStateProps) {
       <EmptyState
         icon={icon}
         headingLevel={2}
+        compact={compact}
         title={empty.title}
         description={empty.description}
         action={empty.action}
@@ -64,6 +68,7 @@ export function DataState(props: DataStateProps) {
       <EmptyState
         icon={LockKeyhole}
         headingLevel={2}
+        compact={compact}
         title={t("unauthorizedTitle")}
         description={t("unauthorizedBody")}
         action={
@@ -83,6 +88,7 @@ export function DataState(props: DataStateProps) {
       <EmptyState
         icon={Clock}
         headingLevel={2}
+        compact={compact}
         title={t("rateLimitedTitle")}
         description={
           retryAfter ? t("rateLimitedBody", { seconds: retryAfter }) : t("rateLimitedBodyNoTime")
@@ -96,6 +102,7 @@ export function DataState(props: DataStateProps) {
     <EmptyState
       icon={ServerCrash}
       headingLevel={2}
+      compact={compact}
       title={t("unavailableTitle")}
       description={t("unavailableBody")}
       action={

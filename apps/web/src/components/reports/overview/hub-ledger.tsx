@@ -11,7 +11,9 @@ import { OverviewExport } from "./overview-export";
 import { YearLedgerSection } from "./year-ledger";
 
 /** The overview's "Money by year" ledger and its year sheet, streamed behind its own
- *  <Suspense>. A failed load is said once, by <ReportsStatus>; no years is the empty state. */
+ *  <Suspense>. A failed ledger load is said once, by <ReportsStatus>; no years is the empty
+ *  state. A failed documents read stays with the year sheet's tax-reports part, so the ledger
+ *  itself still shows. */
 export async function HubLedger({ currentYear }: { currentYear: number }) {
   const [t, years, documents, scope] = await Promise.all([
     getTranslations("Reports.ledger"),
