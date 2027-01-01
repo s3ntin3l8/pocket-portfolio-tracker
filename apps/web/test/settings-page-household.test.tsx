@@ -19,9 +19,9 @@ const depot = (id: string) => ({ id, name: id, accountHolderId: "h1" });
 vi.mock("@/lib/server-api", () => ({
   loadMe: async () => null,
   loadPreferences: async () => null,
-  loadApiTokens: async () => [],
-  loadTrConnection: async () => null,
-  loadIbkrConnection: async () => null,
+  loadApiTokens: async () => ({ status: "ok", data: [] }),
+  loadTrConnection: async () => ({ status: "ok", data: null }),
+  loadIbkrConnection: async () => ({ status: "ok", data: null }),
   loadPortfoliosList: async () => ({ portfolios: [depot("p1"), depot("p2")] }),
   loadAccountHolders: async () => [{ id: "h1", name: "Sample" }],
   loadAdminJobs: async () => null,

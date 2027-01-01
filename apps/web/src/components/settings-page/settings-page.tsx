@@ -1,6 +1,5 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import { Link2, TriangleAlert } from "lucide-react";
-import type { IbkrConnection, TrConnection } from "@portfolio/api-client";
 import {
   loadAccountHolders,
   loadAdminJobs,
@@ -14,6 +13,8 @@ import {
   loadPreferences,
   loadTrConnection,
   serverNow,
+  type IbkrConnectionResult,
+  type TrConnectionResult,
 } from "@/lib/server-api";
 import { authViaKey } from "@/lib/auth-label";
 import { isDevAuthBypass } from "@/lib/dev-auth";
@@ -100,8 +101,8 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
   const summary = accountsSummary({
     portfolios: portfoliosResult.portfolios,
     holders,
-    tr,
-    ibkr,
+    tr: tr.status === "ok" ? tr.data : null,
+    ibkr: ibkr.status === "ok" ? ibkr.data : null,
     taxRegime: prefs?.taxRegime ?? null,
   });
   const counts = [
@@ -233,7 +234,10 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
               </div>
               <AttachmentsWarning />
             </SettingsGroup>
-            <ApiTokens initialTokens={tokens}>
+            <ApiTokens
+              initialTokens={tokens.status === "ok" ? tokens.data : []}
+              failure={tokens.status === "ok" ? null : tokens}
+            >
               <McpConnectRow />
             </ApiTokens>
           </GroupGrid>
@@ -280,7 +284,9 @@ export async function SettingsPage({ active }: { active: SettingsSectionId | nul
           benchmarksLabel,
         ].join("\u00a0· "),
         assistant: [
-          tp("tokensCount", { count: tokens.length }),
+          tokens.status === "ok"
+            ? tp("tokensCount", { count: tokens.data.length })
+            : tp("tokensUnavailable"),
           prefs?.assistantSaveHistory ? tp("conversationsKept") : tp("conversationsNotKept"),
         ].join("\u00a0· "),
       }}
@@ -342,44 +348,78 @@ export async function ConnectedSources({
   tr,
   ibkr,
 }: {
-  tr: TrConnection | null;
-  ibkr: IbkrConnection | null;
+  tr: TrConnectionResult;
+  ibkr: IbkrConnectionResult;
 }) {
   const t = await getTranslations("Settings");
   const tp = await getTranslations("SettingsPage");
   const ttr = await getTranslations("TradeRepublic");
   const tibkr = await getTranslations("InteractiveBrokers");
 
-  const sources = [
-    ...(tr && tr.status !== "disconnected"
+  const trConnection = tr.status === "ok" ? tr.data : null;
+  const ibkrConnection = ibkr.status === "ok" ? ibkr.data : null;
+  type SourceRow = {
+    key: string;
+    label: string;
+    status: string;
+    on: boolean;
+    problem: boolean;
+    failed?: boolean;
+    portfolioId?: string | null;
+  };
+
+  const sources: SourceRow[] = [
+    ...(tr.status !== "ok"
       ? [
           {
             key: "tr",
             label: t("dataSourceTr"),
-            // A status the catalogue doesn't know yet must not render the key path.
-            status: ttr.has(`status.${tr.status}`)
-              ? ttr(`status.${tr.status}`)
-              : ttr("statusOther"),
-            on: tr.status === "connected",
-            problem: tr.status === "expired" || tr.status === "error",
-            portfolioId: tr.portfolioId,
+            status: tp("sourceLoadFailed"),
+            on: false,
+            problem: true,
+            failed: true,
           },
         ]
-      : []),
-    ...(ibkr && ibkr.status !== "disconnected"
+      : trConnection && trConnection.status !== "disconnected"
+        ? [
+            {
+              key: "tr",
+              label: t("dataSourceTr"),
+              // A status the catalogue doesn't know yet must not render the key path.
+              status: ttr.has(`status.${trConnection.status}`)
+                ? ttr(`status.${trConnection.status}`)
+                : ttr("statusOther"),
+              on: trConnection.status === "connected",
+              problem: trConnection.status === "expired" || trConnection.status === "error",
+              portfolioId: trConnection.portfolioId,
+            },
+          ]
+        : []),
+    ...(ibkr.status !== "ok"
       ? [
           {
             key: "ibkr",
             label: t("dataSourceIbkr"),
-            status: tibkr.has(`status.${ibkr.status}`)
-              ? tibkr(`status.${ibkr.status}`)
-              : tibkr("statusOther"),
-            on: ibkr.status === "connected",
-            problem: ibkr.status === "expired" || ibkr.status === "error",
-            portfolioId: ibkr.portfolioId,
+            status: tp("sourceLoadFailed"),
+            on: false,
+            problem: true,
+            failed: true,
           },
         ]
-      : []),
+      : ibkrConnection && ibkrConnection.status !== "disconnected"
+        ? [
+            {
+              key: "ibkr",
+              label: t("dataSourceIbkr"),
+              status: tibkr.has(`status.${ibkrConnection.status}`)
+                ? tibkr(`status.${ibkrConnection.status}`)
+                : tibkr("statusOther"),
+              on: ibkrConnection.status === "connected",
+              problem: ibkrConnection.status === "expired" || ibkrConnection.status === "error",
+              portfolioId: ibkrConnection.portfolioId,
+            },
+          ]
+        : []),
   ];
 
   return (
@@ -403,16 +443,18 @@ export async function ConnectedSources({
                   </span>
                 </span>
                 {/* Neutral status (colour means gain or loss only): "on" is an ink outline. */}
-                <span
-                  className={cn(
-                    "shrink-0 rounded-pill px-2.5 text-micro font-semibold uppercase tracking-label",
-                    s.on
-                      ? "text-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]"
-                      : "text-muted-foreground shadow-[inset_0_0_0_1px_var(--line)]",
-                  )}
-                >
-                  {s.on ? t("dataSourceOn") : t("dataSourceOff")}
-                </span>
+                {!s.failed && (
+                  <span
+                    className={cn(
+                      "shrink-0 rounded-pill px-2.5 text-micro font-semibold uppercase tracking-label",
+                      s.on
+                        ? "text-foreground shadow-[inset_0_0_0_1px_var(--line-strong)]"
+                        : "text-muted-foreground shadow-[inset_0_0_0_1px_var(--line)]",
+                    )}
+                  >
+                    {s.on ? t("dataSourceOn") : t("dataSourceOff")}
+                  </span>
+                )}
               </>
             );
             const row = "flex min-h-hit items-start gap-3 py-2.5";

@@ -1,22 +1,27 @@
 import type { TrConnection, IbkrConnection } from "@portfolio/api-client";
+import { classifyFailure, type DataFailure } from "@/lib/data-status";
 import { getServerApi } from "./_shared";
 
-export async function loadTrConnection(): Promise<TrConnection | null> {
+export type TrConnectionResult = { status: "ok"; data: TrConnection | null } | DataFailure;
+
+export async function loadTrConnection(): Promise<TrConnectionResult> {
   const api = await getServerApi();
-  if (!api) return null;
+  if (!api) return { status: "unauthorized" };
   try {
-    return await api.getTrConnection();
-  } catch {
-    return null;
+    return { status: "ok", data: await api.getTrConnection() };
+  } catch (err) {
+    return classifyFailure(err);
   }
 }
 
-export async function loadIbkrConnection(): Promise<IbkrConnection | null> {
+export type IbkrConnectionResult = { status: "ok"; data: IbkrConnection | null } | DataFailure;
+
+export async function loadIbkrConnection(): Promise<IbkrConnectionResult> {
   const api = await getServerApi();
-  if (!api) return null;
+  if (!api) return { status: "unauthorized" };
   try {
-    return await api.getIbkrConnection();
-  } catch {
-    return null;
+    return { status: "ok", data: await api.getIbkrConnection() };
+  } catch (err) {
+    return classifyFailure(err);
   }
 }

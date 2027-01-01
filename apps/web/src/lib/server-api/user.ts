@@ -52,13 +52,15 @@ export async function requireAdmin(): Promise<MeResult> {
   return result;
 }
 
-export async function loadApiTokens(): Promise<ApiToken[]> {
+export type ApiTokensResult = { status: "ok"; data: ApiToken[] } | DataFailure;
+
+export async function loadApiTokens(): Promise<ApiTokensResult> {
   const api = await getServerApi();
-  if (!api) return [];
+  if (!api) return { status: "unauthorized" };
   try {
-    return await api.listApiTokens();
-  } catch {
-    return [];
+    return { status: "ok", data: await api.listApiTokens() };
+  } catch (err) {
+    return classifyFailure(err);
   }
 }
 

@@ -25,7 +25,11 @@ export const prefsReport = cache(() => loadPreferences());
 export const incomeReport = cache(() => loadIncomeStats());
 export const contributionsReport = cache(() => loadContributions());
 export const goldReport = cache(() => loadGoldReport());
-export const taxDocumentsReport = cache(() => loadDocuments("tax_report"));
+export const taxDocumentsReport = cache(async () => {
+  const result = await loadDocuments("tax_report");
+  // The Reports overview keeps its earlier behaviour: a failed read shows no documents.
+  return result.status === "ok" ? result.data : [];
+});
 /** The depots the documents coverage counts (the same scope as the Documents report). */
 export const documentsScopeReport = cache(() => resolveInboxScope());
 /** The year ledger (`/networth/years`): the overview's ledger, its year sheet, the Tax box's

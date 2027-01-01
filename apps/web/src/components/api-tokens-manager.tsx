@@ -2,6 +2,8 @@
 
 import { SegmentedSwitch } from "@/components/ui/segmented-switch";
 import { ErrorBanner } from "@/components/ui/error-banner";
+import { DataState } from "@/components/data-state";
+import { retryAfterOf, type DataFailure } from "@/lib/data-status";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Check, Copy, KeyRound, Plus, Trash2 } from "lucide-react";
@@ -47,10 +49,13 @@ export type ApiTokensClient = Pick<
 export function ApiTokensManager({
   client,
   initialTokens,
+  failure,
   children,
 }: {
   client: ApiTokensClient;
   initialTokens: ApiToken[];
+  /** The server read failed: render the failure state, never an empty list. */
+  failure?: DataFailure | null;
   children?: React.ReactNode;
 }) {
   const t = useTranslations("Settings");
@@ -60,6 +65,9 @@ export function ApiTokensManager({
   const [revokeBusy, setRevokeBusy] = useState(false);
   const locale = useLocale();
   const [tokens, setTokens] = useState<ApiToken[]>(initialTokens);
+  // A successful mutation re-reads the list, so the server-read failure stops applying.
+  const [resolvedFailure, setResolvedFailure] = useState<DataFailure | null>(null);
+  const activeFailure = failure && failure !== resolvedFailure ? failure : null;
   const [modalOpen, setModalOpen] = useState(false);
   const [name, setName] = useState("");
   const [scope, setScope] = useState<"read" | "write">("read");
@@ -97,6 +105,7 @@ export function ApiTokensManager({
       setNewSecret(created.token);
       toast.done(tp("tokenCreated"));
       setTokens(await client.listApiTokens());
+      setResolvedFailure(failure ?? null);
     } catch {
       setError(true);
     } finally {
@@ -109,6 +118,7 @@ export function ApiTokensManager({
     try {
       await client.deleteApiToken(token.id);
       setTokens((prev) => prev.filter((tok) => tok.id !== token.id));
+      setResolvedFailure(failure ?? null);
       setRevoking(null);
       toast.done(tp("tokenRevoked"));
     } catch {
@@ -143,7 +153,9 @@ export function ApiTokensManager({
     >
       <p className="text-body-sm text-muted-foreground tab:hidden">{tp("tokensHintShort")}</p>
 
-      {tokens.length === 0 ? (
+      {activeFailure ? (
+        <DataState status={activeFailure.status} retryAfter={retryAfterOf(activeFailure)} />
+      ) : tokens.length === 0 ? (
         <p className="py-2.5 text-body-sm text-muted-foreground">{tp("tokensEmpty")}</p>
       ) : (
         <div className="grid">
