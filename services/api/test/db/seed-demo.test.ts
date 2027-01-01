@@ -187,18 +187,27 @@ it("gives the demo's transactions and instruments the same ids in fresh database
 
 describe("seedDemo — snapshot history anchored to the live valuation (#989)", () => {
   afterEach(async () => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     await getDb().delete(users).where(eq(users.email, "seed-demo-admin-test@example.com"));
     await closeDb();
   });
 
   it("ends each portfolio's history on exactly what the daily snapshot job writes", async () => {
+    // A representative mid-history clock: seeding on January 1 adds a same-day received
+    // coupon (`ensureIncomeThisYear`); the history walk books its boundary flow on today's
+    // row, while the daily job books no flow for a flat-proxy bond, so "today equals the
+    // job" is only asserted on a flow-free day.
+    const SEED_NOW = new Date("2026-10-15T10:00:00.000Z");
+    // `readThroughQuotes` measures price freshness against the wall clock.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(SEED_NOW);
     // Any network call (market-data or FX provider) fails the test.
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockRejectedValue(new Error("seed-demo must not hit the network"));
     await ensureDb();
-    await seedDemo();
+    await seedDemo(undefined, SEED_NOW);
     const db = getDb();
 
     const [user] = await db
@@ -208,7 +217,7 @@ describe("seedDemo — snapshot history anchored to the live valuation (#989)", 
     const pfs = await db.select().from(portfolios).where(eq(portfolios.userId, user.id));
     expect(pfs).toHaveLength(7);
 
-    // The seed's clock: every lastPrices row is stamped at its module-level NOW.
+    // The seed's clock: every lastPrices row is stamped at the seed's `now`.
     const [{ asOf }] = await db
       .select({ asOf: lastPrices.asOf })
       .from(lastPrices)
@@ -573,6 +582,10 @@ describe("seedDemo — FX rates (#989, #1006)", () => {
 });
 
 describe("seedDemo — GET /insights on the seeded history (#1020, #1029)", () => {
+  // A representative mid-history as-of date. Seeding on January 1 leaves the current year a
+  // single-day series: the opening and terminal NAV both fall on Jan 1, so XIRR is undefined
+  // (the intended zero-horizon contract, covered in packages/core's yearly-returns tests).
+  const AS_OF = new Date("2026-10-15T10:00:00Z");
   let dir: string;
   let app: Awaited<ReturnType<typeof buildApp>>;
   let insights: {
@@ -596,8 +609,10 @@ describe("seedDemo — GET /insights on the seeded history (#1020, #1029)", () =
       .spyOn(globalThis, "fetch")
       .mockRejectedValue(new Error("the seeded demo must not hit the network"));
     await ensureDb();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(AS_OF);
     dir = await mkdtemp(join(tmpdir(), "seed-demo-insights-"));
-    await seedDemo(join(dir, "pat"));
+    await seedDemo(join(dir, "pat"), AS_OF);
     app = await buildApp({ authKey: (await generateKeyPair("ES256")).publicKey });
     pat = (await readFile(join(dir, "pat"), "utf8")).trim();
     const res = await app.inject({
@@ -610,6 +625,7 @@ describe("seedDemo — GET /insights on the seeded history (#1020, #1029)", () =
   }, 120_000);
 
   afterAll(async () => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     // Before app.close(), which closes the shared DB handle.
     await getDb().delete(users).where(eq(users.email, "seed-demo-admin-test@example.com"));

@@ -1041,10 +1041,18 @@ describe("TransactionsTable", () => {
     });
 
     it("switches to the Income banner when the Income chip is selected", () => {
-      renderFilterTable({ typeFilter: "income" });
-      expect(screen.queryByText(b.invested)).toBeNull();
-      expect(screen.getAllByText(b.projected12mo).length).toBeGreaterThan(0);
-      expect(screen.getAllByText(b.bySource).length).toBeGreaterThan(0);
+      // The banner's YTD split uses the current calendar year; pin the clock to the
+      // fixture's year so the 2026 dividend lands in "By source" on any runner date.
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-06-15T12:00:00Z"));
+      try {
+        renderFilterTable({ typeFilter: "income" });
+        expect(screen.queryByText(b.invested)).toBeNull();
+        expect(screen.getAllByText(b.projected12mo).length).toBeGreaterThan(0);
+        expect(screen.getAllByText(b.bySource).length).toBeGreaterThan(0);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("switches to the Buys banner when the Buys chip is selected", () => {

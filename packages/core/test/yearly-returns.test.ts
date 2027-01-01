@@ -190,6 +190,29 @@ describe("computeYearlyReturns", () => {
     expect(rows[0].portfolioXirr).toBeNull();
   });
 
+  it("returns null XIRR for a single-day year whose opening and closing NAV share Jan 1", () => {
+    // On January 1 the opening NAV (dated Jan 1) and the terminal NAV (the year's only slice
+    // date, also Jan 1) fall on the same day, so no annualized rate is defined; xirr() rejects
+    // the zero-horizon vector and the row carries null instead of a bogus rate.
+    const pfIndex: IndexPoint[] = [
+      ...linearIndex("2024-01-02", "2024-12-31", 100, 110),
+      { date: "2025-01-01", index: "110.55", pct: "0.5" },
+    ];
+    const rows = computeYearlyReturns({
+      pfIndex,
+      pfFlowsByYear: new Map(),
+      pfEndNavByYear: new Map([
+        [2024, "1100"],
+        [2025, "1105.5"],
+      ]),
+      benchmarks: [],
+      asOf: d("2025-01-01"),
+    });
+    const jan1 = rows.find((r) => r.year === 2025)!;
+    expect(jan1.portfolioXirr).toBeNull();
+    expect(Number(jan1.portfolioTwr)).toBeCloseTo(0.005, 4);
+  });
+
   it("returns null XIRR when the year has no end NAV", () => {
     const pfIndex: IndexPoint[] = linearIndex("2024-01-02", "2024-12-31", 100, 110);
     const rows = computeYearlyReturns({
