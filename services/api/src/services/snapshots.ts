@@ -308,7 +308,8 @@ export async function recordIntradaySnapshots(
       failed++;
     }
   }
-  if (failed > 0) log?.warn({ failed, written: count }, "intraday snapshot run had failures");
+  if (failed > 0)
+    log?.warn({ failed, written: count, capturedAt: now }, "intraday snapshot run had failures");
 
   await db
     .delete(portfolioIntradaySnapshots)

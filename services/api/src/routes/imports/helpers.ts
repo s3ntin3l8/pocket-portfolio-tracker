@@ -99,6 +99,22 @@ export type LockDraftImportResult =
   | { kind: "not_draft"; error: "already_confirmed" | "not_draft" };
 
 /**
+ * The row-locked read behind `lockDraftImport`, exported so a test can assert the
+ * `FOR UPDATE` clause on PGlite (which serialises transactions on its single connection
+ * and therefore cannot exercise the lock through a concurrent race).
+ */
+export function lockDraftImportRow(tx: DbOrTx, importId: string, userId: string) {
+  return tx
+    .select({
+      status: screenshotImports.status,
+      parsedJson: screenshotImports.parsedJson,
+    })
+    .from(screenshotImports)
+    .where(and(eq(screenshotImports.id, importId), eq(screenshotImports.userId, userId)))
+    .for("update");
+}
+
+/**
  * Re-read and row-lock (`FOR UPDATE`) a `screenshot_imports` row inside a write
  * transaction so concurrent confirm / resolve-manual calls serialise and cannot
  * double-book the import's drafts.
@@ -108,14 +124,7 @@ export async function lockDraftImport(
   importId: string,
   userId: string,
 ): Promise<LockDraftImportResult> {
-  const [lockedImp] = await tx
-    .select({
-      status: screenshotImports.status,
-      parsedJson: screenshotImports.parsedJson,
-    })
-    .from(screenshotImports)
-    .where(and(eq(screenshotImports.id, importId), eq(screenshotImports.userId, userId)))
-    .for("update");
+  const [lockedImp] = await lockDraftImportRow(tx, importId, userId);
   if (!lockedImp) {
     return { kind: "not_found" };
   }

@@ -12,7 +12,7 @@ import {
   users,
 } from "@portfolio/db";
 import { toDateKey, aggregateValueFlows, chainIndex } from "@portfolio/core";
-import { MarketDataService, FixtureProvider } from "@portfolio/market-data";
+import { MarketDataService, FixtureProvider, CRYPTO_MARKET } from "@portfolio/market-data";
 import { ensureDb, getDb, closeDb } from "../../src/db/client.js";
 import {
   recordDailySnapshots,
@@ -726,7 +726,7 @@ describe("recordIntradaySnapshots", () => {
       "intraday snapshot failed for portfolio",
     );
     expect(log.warn).toHaveBeenCalledExactlyOnceWith(
-      { failed: 1, written: 1 },
+      { failed: 1, written: 1, capturedAt: now },
       "intraday snapshot run had failures",
     );
     const rows = await db
@@ -739,6 +739,73 @@ describe("recordIntradaySnapshots", () => {
         capturedAt: now,
       }),
     ]);
+  });
+
+  it("still prunes old rows and reports the summary when every portfolio fails", async () => {
+    const db = getDb();
+    const [u] = await db
+      .insert(users)
+      .values({ authSub: "intraday-all-fail", email: "intraday-all-fail@example.com" })
+      .returning();
+    const pfs = await db
+      .insert(portfolios)
+      .values([
+        { userId: u.id, name: "Crypto Fail A", baseCurrency: "USD" },
+        { userId: u.id, name: "Crypto Fail B", baseCurrency: "USD" },
+      ])
+      .returning();
+    const portfolioIds = pfs.map((p) => p.id);
+    const [crypto] = await db
+      .insert(instruments)
+      .values({
+        symbol: "BTCTEST",
+        market: CRYPTO_MARKET,
+        assetClass: "crypto",
+        currency: "USD",
+        name: "Crypto Fail",
+      })
+      .returning();
+    await db.insert(transactions).values(
+      portfolioIds.map((portfolioId) => ({
+        portfolioId,
+        instrumentId: crypto.id,
+        type: "buy" as const,
+        quantity: "1",
+        price: "2000",
+        currency: "USD",
+        executedAt: new Date("2026-01-02"),
+      })),
+    );
+    await db.insert(portfolioIntradaySnapshots).values({
+      portfolioId: portfolioIds[0],
+      capturedAt: new Date("2026-02-01T22:30:00Z"),
+      netWorth: "2000",
+      marketValue: "2000",
+      currency: "USD",
+    });
+
+    // Saturday: crypto is always open and the other tests' holdings are closed.
+    const now = new Date("2026-02-14T10:00:00Z");
+    const svc = new MarketDataService([new FixtureProvider({})]);
+    const err = new Error("valuation failed");
+    using valuePortfolio = vi.spyOn(valuation, "valuePortfolio").mockRejectedValue(err);
+    const log = { error: vi.fn(), warn: vi.fn() };
+
+    await expect(
+      recordIntradaySnapshots(db, svc, 10_000, now, log as unknown as FastifyBaseLogger),
+    ).resolves.toBe(0);
+
+    expect(valuePortfolio).toHaveBeenCalledTimes(2);
+    expect(log.error).toHaveBeenCalledTimes(2);
+    expect(log.warn).toHaveBeenCalledExactlyOnceWith(
+      { failed: 2, written: 0, capturedAt: now },
+      "intraday snapshot run had failures",
+    );
+    const rows = await db
+      .select()
+      .from(portfolioIntradaySnapshots)
+      .where(inArray(portfolioIntradaySnapshots.portfolioId, portfolioIds));
+    expect(rows).toEqual([]);
   });
 });
 

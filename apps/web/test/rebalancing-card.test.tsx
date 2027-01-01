@@ -173,6 +173,13 @@ describe("RebalancingCard", () => {
     expect(getRebalancingPlan).not.toHaveBeenCalled();
   });
 
+  it("does not call the client for an amount over 24 characters", () => {
+    renderCard(DRIFT);
+    enterAmount("9".repeat(25));
+    expect(screen.getByRole("button", { name: "Show split" })).toBeDisabled();
+    expect(getRebalancingPlan).not.toHaveBeenCalled();
+  });
+
   it("shows the field error on a 400", async () => {
     getRebalancingPlan.mockRejectedValue(new ApiError(400, "invalid_new_cash"));
     renderCard(DRIFT);

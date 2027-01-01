@@ -3,6 +3,7 @@ import { generateKeyPair, SignJWT } from "jose";
 import { eq } from "drizzle-orm";
 import { screenshotImports, transactions } from "@portfolio/db";
 import { shortHash } from "../../src/services/parsers/hash.js";
+import { lockDraftImportRow } from "../../src/routes/imports/helpers.js";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
 import { ISSUER, AUDIENCE, auth, CSV, DKB_GIRO_CSV, type App } from "./imports-fixture.js";
@@ -411,6 +412,17 @@ describe("CSV import → confirm flow", () => {
     expect(new Set(rows.map((r) => r.portfolioId))).toEqual(new Set([winner]));
   });
 
+  // PGlite runs one transaction at a time, so the race test above cannot see the row lock
+  // itself; assert the FOR UPDATE on the query instead, like the last-admin lock test.
+  it("materialize: locks the import row FOR UPDATE so overlapping calls serialise on Postgres", () => {
+    const { sql } = lockDraftImportRow(
+      app.db,
+      "00000000-0000-0000-0000-000000000000",
+      "00000000-0000-0000-0000-000000000000",
+    ).toSQL();
+    expect(sql).toMatch(/for update$/);
+  });
+
   it("materialize: a discarded import answers 409 not_draft and writes nothing", async () => {
     const t = await token("mat-discarded");
     const pid = await depot(t, "Discarded");
@@ -424,6 +436,20 @@ describe("CSV import → confirm flow", () => {
     expect(res.statusCode).toBe(409);
     expect(res.json().error).toBe("not_draft");
     expect(await rowsOfImport(importId)).toEqual([]);
+  });
+
+  it("materialize: a discarded empty import answers 409 not_draft, not 400", async () => {
+    const t = await token("mat-discarded-empty");
+    const pid = await depot(t, "DiscardedEmpty");
+    const importId = (await upload(t, "date,action,quantity,price\n")).json().importId as string;
+    await app.db
+      .update(screenshotImports)
+      .set({ status: "discarded" })
+      .where(eq(screenshotImports.id, importId));
+
+    const res = await materialize(t, importId, pid);
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toBe("not_draft");
   });
 
   it("account-check pre-flight: flags the selected-portfolio mismatch, clears on the matched one (#197)", async () => {

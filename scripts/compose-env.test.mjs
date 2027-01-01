@@ -13,7 +13,7 @@ function apiEnvironment(file) {
   const entries = {};
   let service = null;
   let inEnvironment = false;
-  for (const line of read(file).split("\n")) {
+  for (const line of read(file).split(/\r?\n/)) {
     if (/^\s*(#|$)/.test(line)) continue;
     const indent = line.length - line.trimStart().length;
     if (indent <= 2) service = indent === 2 ? line.trim() : null;
@@ -24,6 +24,46 @@ function apiEnvironment(file) {
     }
   }
   return entries;
+}
+
+/** The `volumes:` entries of the `api` service, as written. */
+function apiVolumes(file) {
+  const entries = [];
+  let service = null;
+  let inVolumes = false;
+  for (const line of read(file).split(/\r?\n/)) {
+    if (/^\s*(#|$)/.test(line)) continue;
+    const indent = line.length - line.trimStart().length;
+    if (indent <= 2) service = indent === 2 ? line.trim() : null;
+    if (indent <= 4) inVolumes = service === "api:" && line.trim() === "volumes:";
+    else if (inVolumes) {
+      const [, value] = /^ {6}- (.*)$/.exec(line) ?? [];
+      if (value) entries.push(value.trim());
+    }
+  }
+  return entries;
+}
+
+/** The entries of the top-level `volumes:` block, as { name: [child lines] }. */
+function topLevelVolumes(file) {
+  const volumes = {};
+  let current = null;
+  let inVolumes = false;
+  for (const line of read(file).split(/\r?\n/)) {
+    if (/^\s*(#|$)/.test(line)) continue;
+    const indent = line.length - line.trimStart().length;
+    if (indent === 0) {
+      inVolumes = line.trim() === "volumes:";
+      current = null;
+    } else if (inVolumes && indent === 2) {
+      const [, name] = /^ {2}([A-Za-z0-9_-]+):\s*$/.exec(line) ?? [];
+      current = name ?? null;
+      if (current) volumes[current] = [];
+    } else if (inVolumes && current) {
+      volumes[current].push(line.trim());
+    }
+  }
+  return volumes;
 }
 
 const OVERRIDES = [
@@ -62,7 +102,10 @@ describe("compose API environment", () => {
       STORAGE_FOLDER_PATH: "${STORAGE_FOLDER_PATH:-/app/storage}",
       STORAGE_PUBLIC_URL: "${STORAGE_PUBLIC_URL:-/api/backend}",
     });
-    expect(read("docker-compose.prod.yml")).toMatch(/^ {6}- apistorage:\/app\/storage\r?$/m);
+    expect(apiVolumes("docker-compose.prod.yml")).toContain("apistorage:/app/storage");
+    const volumes = topLevelVolumes("docker-compose.prod.yml");
+    expect(volumes).toHaveProperty("apistorage");
+    expect(volumes.apistorage?.some((line) => /^name\s*:/.test(line))).toBe(false);
   });
 
   it("forwards the overrides to the dev stack's api service", () => {

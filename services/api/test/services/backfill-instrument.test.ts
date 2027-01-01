@@ -28,6 +28,7 @@ import {
 import { MAX_PRICE_CARRY_FORWARD_DAYS } from "@portfolio/core";
 import { ensureDb, closeDb } from "../../src/db/client.js";
 import { fetchInstrumentPrices } from "../../src/services/backfill.js";
+import { latestSpotAnchor } from "../../src/services/backfill/shared.js";
 import { upsertScrapedQuote, UBS_BUYBACK_KEY } from "../../src/services/scrapers/store.js";
 
 /** Reports zero candles for `getHistoryFrom` always; `getHistory("max")` would return
@@ -569,5 +570,27 @@ describe("fetchInstrumentPrices (#761, #773)", () => {
       truncated: false,
       unpriced: true,
     });
+  });
+});
+
+describe("latestSpotAnchor", () => {
+  it("ignores a candle dated after today", () => {
+    expect(
+      latestSpotAnchor(
+        new Map([
+          ["2026-12-30", "100"],
+          ["2026-12-28", "90"],
+        ]),
+        "2026-12-29",
+      ),
+    ).toBe("90");
+  });
+
+  it("returns null when the newest in-window close is zero", () => {
+    const history = new Map([
+      ["2026-12-27", "100"],
+      ["2026-12-28", "0"],
+    ]);
+    expect(latestSpotAnchor(history, "2026-12-29")).toBeNull();
   });
 });
