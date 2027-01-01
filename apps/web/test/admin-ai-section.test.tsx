@@ -318,23 +318,35 @@ describe("AI task fallbacks", () => {
   });
 
   it.each([
-    ["the fallback provider", "claude"],
-    ["a local provider", "ollama"],
-  ])("clears the remote fallback when switching the primary to %s", async (_label, provider) => {
-    const client = renderSection(makeClient(), view({ tasks: [vision({ fallback })] }));
-    fireEvent.change(row("vision").getByLabelText("Provider"), { target: { value: provider } });
-    expect(client.updateAdminAiTask).not.toHaveBeenCalled();
-    const list = await screen.findByRole("listbox");
-    fireEvent.click(await within(list).findByText("Claude Sonnet 5.5"));
-    await waitFor(() =>
-      expect(client.updateAdminAiTask).toHaveBeenCalledExactlyOnceWith("vision", {
-        provider,
-        model: "claude-sonnet-5-5",
-        effort: null,
-        fallback: null,
-      }),
-    );
-  });
+    ["the fallback provider", "claude", MODELS[1]!],
+    [
+      "a local provider",
+      "ollama",
+      { id: "llama3.2-vision", label: "Llama 3.2 Vision", vision: true, tools: false },
+    ],
+  ])(
+    "clears the remote fallback when switching the primary to %s",
+    async (_label, provider, model) => {
+      const client = renderSection(
+        makeClient({
+          listAdminAiModels: vi.fn(async (id) => ({ models: id === provider ? [model] : MODELS })),
+        }),
+        view({ tasks: [vision({ fallback })] }),
+      );
+      fireEvent.change(row("vision").getByLabelText("Provider"), { target: { value: provider } });
+      expect(client.updateAdminAiTask).not.toHaveBeenCalled();
+      const list = await screen.findByRole("listbox");
+      fireEvent.click(await within(list).findByText(model.label));
+      await waitFor(() =>
+        expect(client.updateAdminAiTask).toHaveBeenCalledExactlyOnceWith("vision", {
+          provider,
+          model: model.id,
+          effort: null,
+          fallback: null,
+        }),
+      );
+    },
+  );
 
   it("shows the privacy rejection inline and restores the saved selection", async () => {
     const client = makeClient({
