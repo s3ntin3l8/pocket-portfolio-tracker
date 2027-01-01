@@ -3,7 +3,8 @@
 import * as React from "react";
 import { ChevronRight } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import type { InboxDocument, YearLedger, YearLedgerRow } from "@portfolio/api-client";
+import type { YearLedger, YearLedgerRow } from "@portfolio/api-client";
+import type { DocumentsResult } from "@/lib/server-api/documents";
 import { ReportDetailLink } from "@/components/reports/frame/report-detail";
 import { ReportLedger } from "@/components/reports/frame/report-slots";
 import { INCOME_PROJECTION_CLASS } from "./hub-bar";
@@ -51,7 +52,7 @@ export function YearLedgerSection({
   currentYear,
 }: {
   ledger: YearLedger;
-  documents: InboxDocument[];
+  documents: DocumentsResult;
   depots: CoverageDepot[];
   currentYear: number;
 }) {

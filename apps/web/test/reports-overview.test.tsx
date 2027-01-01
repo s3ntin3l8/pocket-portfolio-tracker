@@ -14,6 +14,7 @@ vi.mock("next/navigation", async (importOriginal) => {
   return {
     ...(await importOriginal<typeof import("next/navigation")>()),
     usePathname: () => window.location.pathname,
+    useRouter: () => ({ refresh: vi.fn() }),
     useSearchParams: () => {
       const search = React.useSyncExternalStore(
         (cb: () => void) => {
@@ -70,6 +71,8 @@ import { sampleReport, totals } from "./costs-fixtures";
 const realPush = window.history.pushState.bind(window.history);
 const realReplace = window.history.replaceState.bind(window.history);
 
+const docsOk = (data: InboxDocument[]) => ({ status: "ok" as const, data });
+
 beforeEach(() => {
   realReplace(null, "", "/en/reports");
   vi.spyOn(window.history, "pushState").mockImplementation((...args) => {
@@ -84,12 +87,13 @@ beforeEach(() => {
   for (const fn of Object.values(data)) fn.mockReset();
   data.taxRegimeOf.mockResolvedValue("DE");
   data.taxIdDetailReport.mockResolvedValue(null);
-  data.taxDocumentsReport.mockResolvedValue([]);
+  data.taxDocumentsReport.mockResolvedValue(docsOk([]));
   data.documentsScopeReport.mockResolvedValue({ portfolios: [], portfolioIds: null });
   data.yearsReport.mockResolvedValue({ status: "ok", data: sampleLedger() });
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   window.removeEventListener("popstate", notify);
 });
 
@@ -112,6 +116,24 @@ const doc = (id: string, portfolioId: string, taxYear: number, source = "upload"
     storedAt: `${taxYear + 1}-02-01T00:00:00.000Z`,
     originalFilename: `${id}.pdf`,
   }) as unknown as InboxDocument;
+
+const documentFailures = [
+  {
+    label: "rate_limited",
+    result: { status: "rate_limited", retryAfter: 7 } as const,
+    title: messages.DataState.rateLimitedTitle,
+  },
+  {
+    label: "unavailable",
+    result: { status: "unavailable" } as const,
+    title: messages.DataState.unavailableTitle,
+  },
+  {
+    label: "unauthorized",
+    result: { status: "unauthorized" } as const,
+    title: messages.DataState.unauthorizedTitle,
+  },
+];
 
 describe("Reports overview boxes", () => {
   it("renders nothing for a box whose source failed or is empty", async () => {
@@ -390,10 +412,9 @@ describe("Reports overview boxes", () => {
       ],
       portfolioIds: null,
     });
-    data.taxDocumentsReport.mockResolvedValue([
-      doc("d1", "p1", 2025, "pytr"),
-      doc("d2", "p2", 2024),
-    ]);
+    data.taxDocumentsReport.mockResolvedValue(
+      docsOk([doc("d1", "p1", 2025, "pytr"), doc("d2", "p2", 2024)]),
+    );
     wrap(await DocumentsBox(props));
     expect(screen.getByText("2025: 1 of 2 depots in")).toBeInTheDocument();
     expect(screen.getByText(/1 from TR, 1 uploaded/)).toBeInTheDocument();
@@ -405,6 +426,38 @@ describe("Reports overview boxes", () => {
       "/reports/documents",
     );
   });
+
+  it.each(documentFailures)(
+    "Tax reports: a $label read shows the failure state, not a zero count or empty coverage",
+    async ({ result, title }) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(() => new Promise(() => {})),
+      );
+      data.documentsScopeReport.mockResolvedValue({
+        portfolios: [{ id: "p1", name: "Broker One", firstTransactionDate: "2024-01-01" }],
+        portfolioIds: null,
+      });
+      data.taxDocumentsReport.mockResolvedValue(result);
+      wrap(await DocumentsBox(props));
+      expect(
+        screen.getByRole("heading", { name: messages.Reports.documents.title }),
+      ).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Open Documents" })).toHaveAttribute(
+        "href",
+        "/reports/documents",
+      );
+      expect(screen.getByText(title)).toBeInTheDocument();
+      if (result.status === "rate_limited") {
+        expect(
+          screen.getByText("The server asked us to slow down. You can retry in 7 seconds."),
+        ).toBeInTheDocument();
+      }
+      expect(screen.queryByText("0")).toBeNull();
+      expect(screen.queryByText(/0 from TR/)).toBeNull();
+      expect(screen.queryByText(/2025: 0 of 1 depots in/)).toBeNull();
+    },
+  );
 });
 
 describe("Reports overview header", () => {
@@ -441,7 +494,7 @@ function Ledger({ documents = [] as InboxDocument[] }) {
     <NextIntlClientProvider locale="en" messages={messages}>
       <YearLedgerSection
         ledger={sampleLedger()}
-        documents={documents}
+        documents={docsOk(documents)}
         depots={[
           {
             id: "p1",
@@ -491,7 +544,7 @@ describe("Money by year", () => {
               y.ytd ? { ...y, income: { ...y.income, expectedRestOfYear } } : y,
             ),
           }}
-          documents={[]}
+          documents={docsOk([])}
           depots={[]}
           currentYear={2026}
         />
@@ -532,7 +585,7 @@ describe("Money by year", () => {
     for (const y of ledger.years) y.realizedGains = "0";
     render(
       <NextIntlClientProvider locale="en" messages={messages}>
-        <YearLedgerSection ledger={ledger} documents={[]} depots={[]} currentYear={2026} />
+        <YearLedgerSection ledger={ledger} documents={docsOk([])} depots={[]} currentYear={2026} />
       </NextIntlClientProvider>,
     );
     const total = document.querySelector("[data-slot=year-ledger-total]") as HTMLElement;
@@ -594,7 +647,7 @@ describe("Money by year", () => {
     window.history.replaceState(null, "", "/en/reports?year=2025");
     const ledger = sampleLedger();
     ledger.years[1] = { ...ledger.years[1]!, ...o };
-    wrap(<YearSheet ledger={ledger} documents={[]} depots={[]} currentYear={2026} />);
+    wrap(<YearSheet ledger={ledger} documents={docsOk([])} depots={[]} currentYear={2026} />);
     return screen.findByRole("dialog");
   };
 
@@ -745,7 +798,7 @@ describe("Money by year", () => {
       <NextIntlClientProvider locale="en" messages={messages}>
         <YearLedgerSection
           ledger={edit(sampleLedger())}
-          documents={[]}
+          documents={docsOk([])}
           depots={[]}
           currentYear={2026}
         />
@@ -769,4 +822,37 @@ describe("Money by year", () => {
     fireEvent.click(within(sheet).getByRole("button", { name: "Done" }));
     expect(window.location.search).toBe("");
   });
+
+  it.each(documentFailures)(
+    "keeps the ledger visible and shows the failure state for a $label documents read",
+    async ({ result, title }) => {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(() => new Promise(() => {})),
+      );
+      data.taxDocumentsReport.mockResolvedValue(result);
+      data.documentsScopeReport.mockResolvedValue({
+        portfolios: [
+          { id: "p1", name: "Broker One", firstTransactionDate: "2024-01-01" },
+          { id: "p2", name: "Broker Two", firstTransactionDate: "2024-01-01" },
+        ],
+        portfolioIds: null,
+      });
+      wrap(await HubLedger({ currentYear: 2026 }));
+      expect(document.querySelector('[data-year-row="2025"]')).not.toBeNull();
+      fireEvent.click(document.querySelector('[data-year-row="2025"]')!);
+      const sheet = await screen.findByRole("dialog");
+      expect(sheet.querySelector("[data-sheet-line=income]")).not.toBeNull();
+      expect(within(sheet).getByText(title)).toBeInTheDocument();
+      if (result.status === "rate_limited") {
+        expect(
+          within(sheet).getByText("The server asked us to slow down. You can retry in 7 seconds."),
+        ).toBeInTheDocument();
+      }
+      expect(within(sheet).queryByText(/of 2 depots/)).toBeNull();
+      expect(within(sheet).queryByText(messages.Reports.sheet.docMissing)).toBeNull();
+      expect(within(sheet).queryByText(/No tax reports for 2025/)).toBeNull();
+      expect(sheet.querySelector('a[href*="upload="]')).toBeNull();
+    },
+  );
 });

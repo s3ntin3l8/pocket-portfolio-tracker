@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { Upload } from "lucide-react";
+import { DataState } from "@/components/data-state";
 import { ScopeLink } from "@/components/scope-link";
 import { Button } from "@/components/ui/button";
 import type { KvRow } from "@/components/insights/kv-rows";
@@ -19,6 +20,7 @@ import {
 } from "@/components/reports/reports-data";
 import { GainFigure } from "@/components/gain-figure";
 import { mergeContributionValue } from "@/lib/chart-series";
+import { retryAfterOf } from "@/lib/data-status";
 import { ID_ALL_PORTFOLIOS_ID } from "@/lib/server-api/_shared";
 import { toneOf } from "@/lib/tone";
 import { firstCostYear, largestKind, yearRow } from "@/lib/reports/costs";
@@ -532,8 +534,23 @@ export async function DocumentsBox({ currentYear }: BoxProps) {
     taxDocumentsReport(),
     documentsScopeReport(),
   ]);
-  const summary = documentsSummary(documents);
-  const coverage = documentsCoverage(scope.portfolios.map(toCoverageDepot), documents, currentYear);
+  if (documents.status !== "ok") {
+    return (
+      <HubEntry
+        title={t("documents.title")}
+        href="/reports/documents"
+        openLabel={t("open", { report: tp("pills.documents") })}
+        className={HUB_LAST_BOX_CLASS}
+        lead={<DataState status={documents.status} retryAfter={retryAfterOf(documents)} />}
+      />
+    );
+  }
+  const summary = documentsSummary(documents.data);
+  const coverage = documentsCoverage(
+    scope.portfolios.map(toCoverageDepot),
+    documents.data,
+    currentYear,
+  );
   const missing = coverage.latestMissing[0];
   const uploadHref = missing
     ? `/reports/documents?upload=${encodeURIComponent(uploadParam(missing.id, coverage.latestYear))}`
