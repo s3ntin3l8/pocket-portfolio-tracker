@@ -52,6 +52,8 @@ interface Depot {
   netWorth: string;
   totalMarketValue: string;
   cashDisplay: Record<string, string>;
+  idleCash: Record<string, string>;
+  idleCashDisplay: Record<string, string>;
   lastUpdatedAt: string | null;
   holdings: Row[];
 }
@@ -185,6 +187,18 @@ describe("GET /networth byPortfolio (#1316)", () => {
     netWorthResponseSchema.parse(body);
     return body as {
       netWorth: string;
+      totalMarketValue: string;
+      idleCash: Record<string, string>;
+      idleCashDisplay: Record<string, string>;
+      gain: {
+        boundary: string;
+        value: string;
+        costOfOpen: string;
+        netContributed: string;
+        unrealized: string;
+        realized: string;
+        income: string;
+      };
       holdings: Row[];
       byPortfolio: Depot[];
     };
@@ -397,6 +411,182 @@ describe("GET /networth byPortfolio (#1316)", () => {
       const after = await read();
       expect(after[pfB]).toBe("2025-03-05T00:00:00.000Z");
       expect(after[pfEmpty]).toBeNull();
+    });
+  });
+
+  describe("idle cash (#1673)", () => {
+    let t2: string;
+    let idlePf: string;
+    let buysOnlyPf: string;
+    let insidePf: string;
+    let fxPf: string;
+
+    beforeAll(async () => {
+      t2 = await token("idle-cash-user");
+      await app.inject({ method: "GET", url: "/me", headers: auth(t2) });
+      await app.db
+        .update(users)
+        .set({ displayCurrency: "EUR" })
+        .where(eq(users.authSub, "idle-cash-user"));
+
+      const mk = async (name: string, cashCounted: boolean) => {
+        const res = await app.inject({
+          method: "POST",
+          url: "/portfolios",
+          headers: auth(t2),
+          payload: { baseCurrency: "EUR", name, cashCounted },
+        });
+        expect(res.statusCode).toBe(201);
+        return res.json().id as string;
+      };
+      idlePf = await mk("Idle Out", false);
+      buysOnlyPf = await mk("Buys Only", false);
+      insidePf = await mk("Inside", true);
+      fxPf = await mk("Idle No FX", false);
+
+      const post = async (pf: string, payload: Record<string, unknown>) => {
+        const res = await app.inject({
+          method: "POST",
+          url: `/portfolios/${pf}/transactions`,
+          headers: auth(t2),
+          payload: { currency: "EUR", executedAt: "2025-02-01T00:00:00.000Z", ...payload },
+        });
+        expect(res.statusCode).toBe(201);
+      };
+      // Outside the boundary, with an explicit deposit: 500 − 100 invested = 400 idle.
+      await post(idlePf, { type: "deposit", quantity: "0", price: "500" });
+      await post(idlePf, { type: "buy", instrumentId: shared, quantity: "10", price: "10" });
+      // Outside, buys only: no cash-account movement → no idle cash (no phantom balance).
+      await post(buysOnlyPf, { type: "buy", instrumentId: shared, quantity: "2", price: "10" });
+      // Inside the boundary: its cash is counted, never idle.
+      await post(insidePf, { type: "deposit", quantity: "0", price: "500" });
+      await post(insidePf, { type: "buy", instrumentId: shared, quantity: "5", price: "10" });
+      // Outside with cash in a currency that has no FX rate into EUR.
+      await post(fxPf, { type: "deposit", quantity: "0", price: "100", currency: "USD" });
+    });
+
+    it("reports idle cash on /networth byPortfolio and on the summary, without changing any total", async () => {
+      const body = await getNetworth(auth(t2));
+      const depot = (id: string) => body.byPortfolio.find((d) => d.portfolioId === id)!;
+
+      expect(depot(idlePf)).toMatchObject({
+        cashCounted: false,
+        cashDisplay: {},
+        idleCash: { EUR: "400" },
+        idleCashDisplay: { EUR: "400" },
+        netWorth: "120",
+        totalMarketValue: "120",
+      });
+      // Buys-only (no deposit/withdrawal) and cash-inside depots report no idle cash.
+      expect(depot(buysOnlyPf)).toMatchObject({
+        cashCounted: false,
+        idleCash: {},
+        idleCashDisplay: {},
+        netWorth: "24",
+        totalMarketValue: "24",
+      });
+      expect(depot(insidePf)).toMatchObject({
+        cashCounted: true,
+        cashDisplay: { EUR: "450" },
+        idleCash: {},
+        idleCashDisplay: {},
+        netWorth: "510",
+        totalMarketValue: "60",
+      });
+
+      // Idle cash stays out of the aggregate and out of every gain/contribution figure:
+      // securities 120 + 24 + 60 = 204, inside cash 450, net worth 654.
+      expect(body.idleCash).toEqual({});
+      expect(body.idleCashDisplay).toEqual({});
+      expect(body.totalMarketValue).toBe("204");
+      expect(body.netWorth).toBe("654");
+      expect(body.gain).toMatchObject({
+        boundary: "mixed",
+        value: "654",
+        costOfOpen: "170",
+        netContributed: "620",
+        unrealized: "34",
+        realized: "0",
+        income: "0",
+      });
+
+      const summaryRes = await app.inject({
+        method: "GET",
+        url: `/portfolios/${idlePf}/summary`,
+        headers: auth(t2),
+      });
+      expect(summaryRes.statusCode).toBe(200);
+      const summary = portfolioSummaryResponseSchema.parse(summaryRes.json());
+      expect(summary).toMatchObject({
+        cashTracked: false,
+        cash: {},
+        cashDisplay: {},
+        idleCash: { EUR: "400" },
+        idleCashDisplay: { EUR: "400" },
+        netWorth: "120",
+        totalMarketValue: "120",
+        gain: {
+          boundary: "outside",
+          value: "120",
+          costOfOpen: "100",
+          netContributed: "100",
+          unrealized: "20",
+          realized: "0",
+          income: "0",
+        },
+      });
+
+      const contribRes = await app.inject({
+        method: "GET",
+        url: `/portfolios/${idlePf}/contributions`,
+        headers: auth(t2),
+      });
+      expect(contribRes.statusCode).toBe(200);
+      expect(contribRes.json().netContributed).toBe("100");
+
+      // A summary of a buys-only or cash-inside depot carries empty idle maps.
+      for (const id of [buysOnlyPf, insidePf]) {
+        const res = await app.inject({
+          method: "GET",
+          url: `/portfolios/${id}/summary`,
+          headers: auth(t2),
+        });
+        expect(res.statusCode).toBe(200);
+        expect(portfolioSummaryResponseSchema.parse(res.json())).toMatchObject({
+          idleCash: {},
+          idleCashDisplay: {},
+        });
+      }
+    });
+
+    it("leaves an unrated idle currency out of idleCashDisplay and reports it as missing FX", async () => {
+      const bodyRes = await app.inject({ method: "GET", url: "/networth", headers: auth(t2) });
+      expect(bodyRes.statusCode).toBe(200);
+      const body = bodyRes.json();
+      netWorthResponseSchema.parse(body);
+      expect(body.fxMissingCurrencies).toContain("USD");
+      expect(bodyRes.headers["x-fx-missing-currencies"]).toContain("USD");
+      const fx = body.byPortfolio.find(
+        (d: { portfolioId: string }) => d.portfolioId === fxPf,
+      ) as Depot;
+      expect(fx.idleCash).toEqual({ USD: "100" });
+      expect(fx.idleCashDisplay).toEqual({});
+      expect(fx.netWorth).toBe("0");
+
+      const summaryRes = await app.inject({
+        method: "GET",
+        url: `/portfolios/${fxPf}/summary`,
+        headers: auth(t2),
+      });
+      expect(summaryRes.statusCode).toBe(200);
+      const summary = portfolioSummaryResponseSchema.parse(summaryRes.json());
+      expect(summary).toMatchObject({
+        idleCash: { USD: "100" },
+        idleCashDisplay: {},
+        netWorth: "0",
+      });
+      expect(summary.fxMissingCurrencies).toContain("USD");
+      expect(summaryRes.headers["x-fx-missing-currencies"]).toContain("USD");
     });
   });
 });

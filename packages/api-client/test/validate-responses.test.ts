@@ -28,6 +28,8 @@ const valuation = {
   cash: {},
   cashTracked: false,
   cashDisplay: {},
+  idleCash: {},
+  idleCashDisplay: {},
   netWorth: "1100",
   totalCost: "1000",
   totalMarketValue: "1100",
@@ -65,6 +67,8 @@ const networth = {
       totalUnrealizedPnL: valuation.totalUnrealizedPnL,
       totalDayChange: valuation.totalDayChange,
       cashDisplay: {},
+      idleCash: {},
+      idleCashDisplay: {},
       // Depot rows carry no instrument meta or sparkline: joined on instrumentId.
       holdings: [(({ instrument: _i, ...h }) => h)(holding)],
     },

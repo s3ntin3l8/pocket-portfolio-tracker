@@ -13,7 +13,7 @@ import { formatMoney } from "@/lib/utils";
 const ASSUMED_IDLE_RATE = 0.04;
 
 /** One depot's cash in one currency, valued in the display currency (`/networth`
- *  `byPortfolio[].cashDisplay`). */
+ *  `byPortfolio[].cashDisplay` / `idleCashDisplay`). */
 export interface CashDepotRow {
   depotId: string;
   /** The shared depot code (same as on every other page), when known. */
@@ -35,8 +35,10 @@ export interface CashDepotRow {
  * savings depot (`cashCounted`) is part of that depot's value, so only cash outside the
  * boundary feeds the idle-money nudge. A rate is shown only for a depot with a stored one; it
  * is never estimated and enters no figure.
- * Producers: `/networth` `cashDisplay` is empty for a `cashCounted = false` depot, so today's
- * page feeds inside-boundary rows only (the nudge waits for that API field).
+ * Producers: `cashDisplay` carries inside-boundary cash and `idleCashDisplay` the cash of a
+ * `cashCounted = false` depot, on both `/networth`'s `byPortfolio[]` and
+ * `/portfolios/:id/summary`; `savingsCashOf` maps both into rows, the idle ones with
+ * `cashCounted: false`.
  */
 export function CashOnHandCard({
   rows,

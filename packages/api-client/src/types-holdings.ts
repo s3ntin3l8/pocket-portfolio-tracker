@@ -280,6 +280,11 @@ export interface PortfolioSummary {
   /** `cash` converted into `displayCurrency`, keyed by the balance's own currency — what
    * net worth sums. A currency with no FX rate is absent (listed in `fxMissingCurrencies`). */
   cashDisplay: Record<string, string>;
+  /** Native cash outside the boundary (shown as idle, never part of net worth); `{}` unless
+   * `cashCounted` is false and a cash-account movement is recorded. */
+  idleCash?: Record<string, string>;
+  /** `idleCash` converted into `displayCurrency`; a currency with no FX rate is absent. */
+  idleCashDisplay?: Record<string, string>;
   netWorth: string;
   totalCost: string;
   totalMarketValue: string;
@@ -350,6 +355,10 @@ export interface NetWorthPortfolio {
   totalDayChange: string;
   /** This depot's cash in the display currency; a currency with no FX rate is absent. */
   cashDisplay: Record<string, string>;
+  /** Native idle cash outside this depot's boundary; `{}` unless `cashCounted` is false and tracked. */
+  idleCash: Record<string, string>;
+  /** This depot's idle cash in the display currency; a currency with no FX rate is absent. */
+  idleCashDisplay: Record<string, string>;
   holdings: DepotHolding[];
 }
 
@@ -383,6 +392,11 @@ export interface NetWorth {
   /** `cash` converted into `displayCurrency`, keyed by the balance's own currency — what
    * net worth sums. A currency with no FX rate is absent (listed in `fxMissingCurrencies`). */
   cashDisplay: Record<string, string>;
+  /** Native cash outside the boundary (shown as idle, never part of net worth); `{}` unless
+   * `cashCounted` is false and a cash-account movement is recorded. */
+  idleCash?: Record<string, string>;
+  /** `idleCash` converted into `displayCurrency`; a currency with no FX rate is absent. */
+  idleCashDisplay?: Record<string, string>;
   netWorth: string;
   totalCost: string;
   totalMarketValue: string;
