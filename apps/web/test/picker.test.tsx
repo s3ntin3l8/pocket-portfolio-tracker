@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Picker } from "../src/components/ui/picker";
 import { openPicker, pickerTrigger } from "./picker-helpers";
 
@@ -68,6 +68,55 @@ describe("Picker", () => {
     expect(screen.getByRole("menu")).toBeInTheDocument();
     expect(container).not.toHaveAttribute("aria-hidden");
     expect(document.querySelector("[data-aria-hidden]")).toBeNull();
+  });
+
+  it("portals the open menu inside the main landmark", () => {
+    render(
+      <main>
+        <h1>Activity</h1>
+        <Picker label="Year" value="2025" onChange={vi.fn()} options={OPTIONS} />
+      </main>,
+    );
+    openPicker("Year");
+    const menu = screen.getByRole("menu");
+    const main = screen.getByRole("main");
+    expect(main).toContainElement(menu);
+    const wrapper = menu.closest("[data-radix-popper-content-wrapper]");
+    expect(wrapper).not.toBeNull();
+    expect(main).toContainElement(wrapper as HTMLElement);
+  });
+
+  it("does not activate the element underneath when tapping outside dismisses it", async () => {
+    const onRowClick = vi.fn();
+    render(
+      <main>
+        <Picker label="Year" value="2025" onChange={vi.fn()} options={OPTIONS} />
+        <button type="button" onClick={onRowClick}>
+          Row
+        </button>
+      </main>,
+    );
+    openPicker("Year");
+    // DismissableLayer attaches its outside pointerdown listener one tick after opening.
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+    const row = screen.getByRole("button", { name: "Row" });
+    fireEvent.pointerDown(row, { button: 0, pointerType: "mouse" });
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    fireEvent.click(row);
+    expect(onRowClick).not.toHaveBeenCalled();
+    fireEvent.click(row);
+    expect(onRowClick).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays open when reopened before the previous menu's focus restore fires", async () => {
+    setup();
+    const trigger = openPicker("Year");
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "2024" }));
+    expect(screen.queryByRole("menu")).toBeNull();
+    openPicker("Year");
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(trigger).not.toHaveFocus();
   });
 
   it("falls back to the raw value when it is not an option", () => {
