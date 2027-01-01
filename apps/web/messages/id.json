@@ -2185,7 +2185,7 @@
       "cancel": "Batal",
       "confirm": "Pindahkan",
       "success": "{count, plural, one {# transaksi dipindahkan} other {# transaksi dipindahkan}}.",
-      "successWithSkips": "{moved} dipindahkan; {skipped} dilewati karena sudah ada di tujuan.",
+      "successWithSkips": "{moved} dipindahkan; {skipped} dilewati.",
       "none": "Tidak ada yang dipindahkan — sudah ada di portofolio tujuan."
     },
     "merge": {

@@ -315,6 +315,14 @@ export function registerCrudRoutes(app: FastifyInstance) {
       // slip around it here (or in two steps, draft → archived → normal). Checked inside the
       // transaction with FOR UPDATE so a concurrent edit cannot slip past it.
       const result = await app.db.transaction(async (tx) => {
+        if (status === "archived") {
+          const [target] = await tx
+            .select({ kind: transactions.kind, externalId: transactions.externalId })
+            .from(transactions)
+            .where(and(eq(transactions.id, txId), eq(transactions.portfolioId, portfolioId)))
+            .for("update");
+          if (target && isMergerLeg(target)) return { mergerLegLocked: true } as const;
+        }
         if (status !== "archived") {
           const [blocked] = await tx
             .select({ id: transactions.id })
@@ -355,6 +363,9 @@ export function registerCrudRoutes(app: FastifyInstance) {
         }
         return { row } as const;
       });
+      if ("mergerLegLocked" in result) {
+        return reply.code(409).send({ error: "merger_leg_locked" });
+      }
       if ("blocked" in result) {
         return reply
           .code(400)

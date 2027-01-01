@@ -2185,7 +2185,7 @@
       "cancel": "Cancel",
       "confirm": "Move",
       "success": "{count, plural, one {Moved # transaction} other {Moved # transactions}}.",
-      "successWithSkips": "Moved {moved}; skipped {skipped} already in the target.",
+      "successWithSkips": "Moved {moved}; skipped {skipped}.",
       "none": "Nothing moved — already in the target portfolio."
     },
     "merge": {

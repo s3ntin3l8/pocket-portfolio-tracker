@@ -323,7 +323,7 @@ describe("useBatchActions", () => {
     const { result } = setup();
     act(() => result.current.setReassignRows(ENTRIES));
     await act(() => result.current.doReassign("p2"));
-    expect(toast.success).toHaveBeenCalledWith("Moved 2; skipped 1 already in the target.");
+    expect(toast.success).toHaveBeenCalledWith("Moved 2; skipped 1.");
   });
 
   it("reports a failed reassign on one portfolio, still summarises the other, refreshes and keeps the failed portfolio selected", async () => {
@@ -338,12 +338,43 @@ describe("useBatchActions", () => {
     });
     expect(apiMock.reassignTransactions).toHaveBeenCalledWith("p1", ["a", "b"], "p3");
     expect(apiMock.reassignTransactions).toHaveBeenCalledWith("p2", ["c"], "p3");
-    expect(toast.success).toHaveBeenCalledWith("Moved 2; skipped 1 already in the target.");
+    expect(toast.success).toHaveBeenCalledWith("Moved 2; skipped 1.");
     expect(toast.error).toHaveBeenCalledWith("Too many requests. Try again in 5 seconds.");
     expect(refresh).toHaveBeenCalled();
     expect(result.current.reassignRows).toBeNull();
     expect(result.current.busy).toBe(false);
     expect(clearSelection).not.toHaveBeenCalled();
     expect(keepSelected).toHaveBeenCalledWith(["c"]);
+  });
+
+  it("counts skipped merger legs in the reassign toast", async () => {
+    apiMock.reassignTransactions.mockResolvedValue({
+      moved: 1,
+      skippedConflicts: 0,
+      skippedLoans: 0,
+      skippedMergers: 1,
+    });
+    const { result } = setup();
+    act(() => result.current.setReassignRows(ENTRIES));
+    await act(async () => {
+      await result.current.doReassign("p2");
+    });
+    expect(toast.success).toHaveBeenCalledWith("Moved 1; skipped 1.");
+  });
+
+  it("reports a skipped merger leg instead of claiming nothing moved for the target", async () => {
+    apiMock.reassignTransactions.mockResolvedValue({
+      moved: 0,
+      skippedConflicts: 0,
+      skippedLoans: 0,
+      skippedMergers: 1,
+    });
+    const { result } = setup();
+    act(() => result.current.setReassignRows(ENTRIES));
+    await act(async () => {
+      await result.current.doReassign("p2");
+    });
+    expect(toast.success).toHaveBeenCalledWith("Moved 0; skipped 1.");
+    expect(toast.info).not.toHaveBeenCalled();
   });
 });
