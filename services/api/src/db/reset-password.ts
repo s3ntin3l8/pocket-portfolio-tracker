@@ -15,6 +15,15 @@ async function main(args: string[]): Promise<void> {
   if (rest.length !== 1 || rest[0].startsWith("-")) throw new Error(USAGE);
   const [email] = rest;
 
+  // With no AUTH_LOCAL_SECRET the API registers /auth/local/login as a 503 stub, so a
+  // password set here could never sign in (and would still revoke the account's tokens).
+  if (!process.env.AUTH_LOCAL_SECRET?.trim() && !process.env.AUTH_LOCAL_SECRET_FILE?.trim()) {
+    throw new Error(
+      "AUTH_LOCAL_SECRET is not set — local password sign-in is disabled, so the new " +
+        "password could never sign in. Set AUTH_LOCAL_SECRET (or AUTH_LOCAL_SECRET_FILE) first.",
+    );
+  }
+
   // initDb() would otherwise fall back to an empty in-memory database.
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not set");

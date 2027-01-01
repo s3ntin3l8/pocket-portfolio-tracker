@@ -1,4 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 // The compose files list the API's variables one by one (no `env_file:`), so a variable
@@ -65,5 +67,61 @@ describe("compose API environment", () => {
 
   it("forwards the overrides to the dev stack's api service", () => {
     expect(apiEnvironment("docker-compose.yml")).toMatchObject(passThrough(OVERRIDES));
+  });
+});
+
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const PROD_TARGETS = ["prod", "prod-build", "prod-down", "prod-logs", "prod-ps"];
+const stripComments = (text) => text.replace(/^\s*#.*\r?$/gm, "");
+
+/** The standalone `docker compose` commands `make -n <target>` would run. */
+function prodComposeCommands(target, selfhost) {
+  const out = execFileSync("make", ["-n", target], {
+    cwd: ROOT,
+    env: { ...process.env, SELFHOST: selfhost },
+    encoding: "utf8",
+  });
+  return out
+    .split("\n")
+    .map((line) => line.trim().replace(/\s+/g, " "))
+    .filter((line) => line.startsWith("docker compose "));
+}
+
+describe("self-hosted Postgres add-on", () => {
+  it("has no top-level name, publishes no ports, and keeps postgres on backend only", () => {
+    const yaml = stripComments(read("docker-compose.selfhost.yml"));
+    expect(yaml).not.toMatch(/^name:/m);
+    expect(yaml).not.toMatch(/^\s*ports:/m);
+    const postgres = /^ {2}postgres:\r?\n((?: {4}.*\r?\n|\r?\n)*)/m.exec(yaml)?.[1] ?? "";
+    expect(postgres).toMatch(/^ {4}networks:\r?\n/m);
+    const networks = /^ {4}networks:\r?\n((?: {6}- .*\r?\n)+)/m.exec(postgres)?.[1] ?? "";
+    expect(
+      networks
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean),
+    ).toEqual(["- backend"]);
+  });
+
+  it("is layered by SELFHOST=1 on every prod target and never without it", () => {
+    for (const target of PROD_TARGETS) {
+      const base = prodComposeCommands(target, "");
+      const layered = prodComposeCommands(target, "1");
+      expect(base.length, target).toBeGreaterThan(0);
+      expect(layered, target).toHaveLength(base.length);
+      base.forEach((command, i) => {
+        expect(command, target).not.toContain("docker-compose.selfhost.yml");
+        const tokens = layered[i].split(" ");
+        const at = tokens.findIndex(
+          (token, j) => token === "-f" && tokens[j + 1] === "docker-compose.selfhost.yml",
+        );
+        expect(at, target).toBeGreaterThan(0);
+        expect(tokens.indexOf("docker-compose.prod.yml"), target).toBeLessThan(at);
+        expect(tokens.indexOf("--env-file"), target).toBeGreaterThan(at);
+        const without = tokens.slice();
+        without.splice(at, 2);
+        expect(without.join(" "), target).toBe(command);
+      });
+    }
   });
 });

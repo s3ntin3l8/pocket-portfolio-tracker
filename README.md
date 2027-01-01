@@ -93,10 +93,13 @@ you point `DATABASE_URL`/`STORAGE_*` at them (see the comments in `.env.example`
 | `docker-compose.prod.yml`          | `pocket-portfolio-tracker` | The deployed stack (`api` + `web`), pull-only from GHCR, host-agnostic (no ingress). Use `make prod`/`prod-down`/`prod-logs`/`prod-ps` rather than typing `-f docker-compose.prod.yml -f docker-compose.prod.override.yml --env-file .env.prod` yourself.                                      |
 | `docker-compose.prod.build.yml`    | `pocket-portfolio-tracker` | Override of `docker-compose.prod.yml` that re-adds local `build:` blocks for both services. Used only by `make prod-build`; `make prod` ignores it.                                                                                                                                            |
 | `docker-compose.prod.override.yml` | `pocket-portfolio-tracker` | **Gitignored, per host.** Your ingress: Traefik labels + external `proxy` network for `web`, and optionally the `/mcp` router for `api`. Copy it from `docker-compose.prod.override.example.yml`; `make prod`/`prod-build` refuse to run without it unless `FORCE=1`. Never set `name:` in it. |
+| `docker-compose.selfhost.yml`      | `pocket-portfolio-tracker` | Optional Postgres add-on for a self-hosted deployment with no managed database. Layered between the base file and your ingress override only with `SELFHOST=1` (on every `prod*` target); deliberately has no `name:`, so it joins `docker-compose.prod.yml`'s project.                        |
 | `docker-compose.traefik.yml`       | —                          | Reference only. Documents how this should slot into an existing Traefik; never `docker compose up` it directly.                                                                                                                                                                                |
 
-Each file pins an explicit `name:`, so a bare `docker compose ps`/`down` in the repo
-root only ever sees the dev project — it can't see or touch a deployed prod stack.
+Every file pins an explicit `name:` except `docker-compose.selfhost.yml`, which is an
+add-on layered onto `docker-compose.prod.yml` and deliberately has none. A bare
+`docker compose ps`/`down` in the repo root therefore only ever sees the dev project — it
+can't see or touch a deployed prod stack.
 
 `npm run dev` also works directly once `.env` and the `apps/web/.env.local` symlink
 (`make web-env`) are in place — `make dev`/`make dev-web` just add that symlink step and
@@ -287,7 +290,10 @@ docker compose -f docker-compose.prod.yml -f docker-compose.prod.override.yml --
 
 With the embedded `pglite://` database, stop the API first: only one process may open it.
 An account that only signs in through Authentik is refused unless you add
-`--allow-local-fallback`.
+`--allow-local-fallback`. Both this command and an admin's reset in **Admin → Users** only
+set a password that can actually sign in when local password auth is enabled
+(`AUTH_LOCAL_SECRET` set); without it `POST /auth/local/login` answers `503 auth_not_configured`,
+and `auth:reset-password` refuses to run.
 
 **Moving from local accounts to Authentik.** If both are configured, a first OIDC login
 whose e-mail matches an existing local account re-binds that account to the OIDC identity

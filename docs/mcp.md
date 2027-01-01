@@ -167,8 +167,9 @@ Without `AUTHENTIK_MCP_AUDIENCE` none of this is active and `/mcp` stays PAT-onl
   text is scrubbed (`packages/ai-tools/src/redact.ts`).
 - **Failures are data, not exceptions:** a failing call returns `{ error, status }` (flagged `isError`), never the
   response body or a stack.
-- A tool call counts against the per-credential rate limit once for the outer `/mcp` POST and once for each
-  in-process API call (up to three for `get_instrument`). An inner 429 comes back to the model as a tool error.
+- A tool call counts against the per-verified-credential rate limit (or per client IP until the token
+  has verified) once for the outer `/mcp` POST and once for each in-process API call (up to three
+  for `get_instrument`). An inner 429 comes back to the model as a tool error.
   Authentication stamps the token's `lastUsedAt`.
 - Tool ids are validated as GUIDs, so a tool argument can never steer a call to another endpoint.
 - `mcp-remote` is a third-party bridge fetched by `npx`; the snippet pins a version — review it before bumping.
