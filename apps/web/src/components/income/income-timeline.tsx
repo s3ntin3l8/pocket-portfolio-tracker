@@ -228,12 +228,6 @@ export function IncomeTimeline({
   async function loadYear(year: string) {
     if (loadedYears.has(year) || loadingYear === year) return;
     setLoadingYear(year);
-    setFailedYears((prev) => {
-      if (!prev.has(year)) return prev;
-      const next = new Set(prev);
-      next.delete(year);
-      return next;
-    });
     try {
       const holderId = scope.kind === "holder" ? scope.holderId : undefined;
       const data = await api.getIncomeEventsByYear(Number(year), holderId);
@@ -244,6 +238,14 @@ export function IncomeTimeline({
         scope.kind === "portfolio" ? e.portfolioId === scope.portfolioId : true,
       );
       setLoadedYears((prev) => new Map(prev).set(year, events));
+      // Clear the failure only once the year arrived, so a retry keeps its group (and its
+      // in-place spinner) instead of dropping it from the timeline while in flight.
+      setFailedYears((prev) => {
+        if (!prev.has(year)) return prev;
+        const next = new Set(prev);
+        next.delete(year);
+        return next;
+      });
       setExpanded((prev) => new Set(prev).add(year));
     } catch {
       setFailedYears((prev) => new Set(prev).add(year));

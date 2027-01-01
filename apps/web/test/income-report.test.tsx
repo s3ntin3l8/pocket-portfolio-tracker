@@ -41,6 +41,10 @@ const { refresh, showSaveToast, api } = vi.hoisted(() => ({
   api: {
     listNetworthTransactionsByIds: vi.fn(async (_ids: string[]) => [] as unknown[]),
     deleteTransaction: vi.fn(async (..._a: unknown[]) => undefined),
+    getIncomeEventsByYear: vi.fn(async (..._a: unknown[]) => ({
+      displayCurrency: "EUR",
+      events: [] as unknown[],
+    })),
   },
 }));
 vi.mock("@/i18n/navigation", () => ({
@@ -67,6 +71,7 @@ import {
   timelineRows,
   useIncomeCsv,
 } from "../src/components/reports/income/income-report";
+import type { IncomeScope } from "../src/lib/reports/income";
 
 const NOW = new Date("2026-10-15T10:00:00Z");
 
@@ -208,6 +213,7 @@ beforeEach(() => {
   showSaveToast.mockClear();
   api.listNetworthTransactionsByIds.mockClear();
   api.deleteTransaction.mockClear();
+  api.getIncomeEventsByYear.mockClear();
 });
 afterEach(() => {
   window.removeEventListener("popstate", notify);
@@ -364,6 +370,40 @@ describe("IncomeReportView", () => {
     const side = document.querySelector("[data-slot=settings-side]") as HTMLElement;
     expect(within(side).getByRole("heading", { name: "Income by currency" })).toBeInTheDocument();
     expect(within(side).getByText("100.0%")).toBeInTheDocument();
+  });
+
+  it("remounts the timeline on a scope switch so loaded older years do not survive", async () => {
+    api.getIncomeEventsByYear.mockResolvedValueOnce({
+      displayCurrency: "EUR",
+      events: [
+        {
+          transactionId: "tx-old",
+          portfolioId: "p1",
+          instrumentId: "i-old",
+          symbol: "OLDSCOPE",
+          name: "Old scope depot",
+          displayName: null,
+          type: "dividend",
+          date: "2024-05-01",
+          amount: "100",
+          currency: "EUR",
+        },
+      ],
+    });
+    const view = (scope: IncomeScope) => (
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <IncomeReportView stats={stats()} depots={depots} olderYears={["2024"]} scope={scope} />
+      </NextIntlClientProvider>
+    );
+    const { rerender } = render(view({ kind: "portfolio", portfolioId: "p1" }));
+    fireEvent.click(screen.getByRole("button", { name: /Load 2024/ }));
+    expect((await screen.findAllByText("OLDSCOPE")).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: /^2024/ })).toHaveTextContent("€100.00");
+
+    rerender(view({ kind: "portfolio", portfolioId: "p2" }));
+    expect(screen.queryByText("OLDSCOPE")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^2024/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Load 2024/ })).toBeInTheDocument();
   });
 
   it("shows top contributors with unsigned shares", () => {
