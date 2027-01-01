@@ -102,6 +102,30 @@ function incomeFieldForWrite(value: string, original?: string | null): string | 
 }
 
 /**
+ * The `executedAt` to send for the chosen `date` (`YYYY-MM-DD` from the date field).
+ *
+ * Editing keeps the stored instant's UTC time of day: the date field only carries the day,
+ * so sending `new Date(date)` would flatten a broker-synced row's real time to midnight UTC,
+ * changing its order against same-day events in the holdings fold and the trade log. An
+ * unchanged day sends the original instant itself; a moved day keeps the original UTC clock
+ * time (not the local one, so no day shift for users east or west of UTC). A new transaction
+ * still sends midnight UTC of the chosen day.
+ */
+function submittedExecutedAt(date: string, isEdit: boolean, original?: string): Date {
+  if (!isEdit || !original) return new Date(date);
+  if (date === original.slice(0, 10)) return new Date(original);
+  const instant = new Date(date);
+  const previous = new Date(original);
+  instant.setUTCHours(
+    previous.getUTCHours(),
+    previous.getUTCMinutes(),
+    previous.getUTCSeconds(),
+    previous.getUTCMilliseconds(),
+  );
+  return instant;
+}
+
+/**
  * The form's fields: the API's input field name, the ids of the controls that carry the
  * value, and which of them is on screen right now.
  *
@@ -749,7 +773,7 @@ export function useTransactionForm({
         description: description.trim() || null,
         tags: parsedTags.length > 0 ? parsedTags : null,
         currency,
-        executedAt: new Date(date),
+        executedAt: submittedExecutedAt(date, isEdit, initial?.executedAt),
         source: isEdit ? (initial?.source ?? "manual") : "manual",
         externalId: isEdit ? (initial?.externalId ?? undefined) : undefined,
         // Only a loan repayment carries a link (the API rejects one on any other type).
