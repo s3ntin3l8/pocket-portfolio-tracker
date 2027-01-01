@@ -187,18 +187,27 @@ it("gives the demo's transactions and instruments the same ids in fresh database
 
 describe("seedDemo — snapshot history anchored to the live valuation (#989)", () => {
   afterEach(async () => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     await getDb().delete(users).where(eq(users.email, "seed-demo-admin-test@example.com"));
     await closeDb();
   });
 
   it("ends each portfolio's history on exactly what the daily snapshot job writes", async () => {
+    // A representative mid-history clock: seeding on January 1 adds a same-day received
+    // coupon (`ensureIncomeThisYear`); the history walk books its boundary flow on today's
+    // row, while the daily job books no flow for a flat-proxy bond, so "today equals the
+    // job" is only asserted on a flow-free day.
+    const SEED_NOW = new Date("2026-10-15T10:00:00.000Z");
+    // `readThroughQuotes` measures price freshness against the wall clock.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(SEED_NOW);
     // Any network call (market-data or FX provider) fails the test.
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockRejectedValue(new Error("seed-demo must not hit the network"));
     await ensureDb();
-    await seedDemo();
+    await seedDemo(undefined, SEED_NOW);
     const db = getDb();
 
     const [user] = await db
@@ -208,7 +217,7 @@ describe("seedDemo — snapshot history anchored to the live valuation (#989)", 
     const pfs = await db.select().from(portfolios).where(eq(portfolios.userId, user.id));
     expect(pfs).toHaveLength(7);
 
-    // The seed's clock: every lastPrices row is stamped at its module-level NOW.
+    // The seed's clock: every lastPrices row is stamped at the seed's `now`.
     const [{ asOf }] = await db
       .select({ asOf: lastPrices.asOf })
       .from(lastPrices)
