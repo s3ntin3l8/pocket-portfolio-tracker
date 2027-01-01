@@ -3,6 +3,7 @@ import { documentUploadFieldsSchema } from "@portfolio/schema";
 import { ownedPortfolio } from "../helpers.js";
 import { sha256Hex, shortHash } from "../../services/parsers/hash.js";
 import { getInboxDocument, storeInboxDocument } from "../../storage/inbox.js";
+import { sniffMediaType } from "../../lib/sniff-media-type.js";
 import { fieldValue } from "./helpers.js";
 
 export async function handleUploadDocument(
@@ -20,12 +21,6 @@ export async function handleUploadDocument(
   }
   if (!part) return reply.code(400).send({ error: "no_file" });
 
-  const mimeType = part.mimetype || "application/pdf";
-  if (mimeType !== "application/pdf") {
-    await part.toBuffer().catch(() => {});
-    return reply.code(415).send({ error: "unsupported_media_type" });
-  }
-
   let buf: Buffer;
   try {
     buf = await part.toBuffer();
@@ -35,6 +30,11 @@ export async function handleUploadDocument(
     }
     throw err;
   }
+
+  if (sniffMediaType(buf) !== "application/pdf") {
+    return reply.code(415).send({ error: "unsupported_media_type" });
+  }
+  const mimeType = "application/pdf";
 
   const parsedFields = documentUploadFieldsSchema.safeParse({
     category: fieldValue(part.fields.category),

@@ -324,6 +324,23 @@ describe("POST /documents", () => {
     expect(res.statusCode).toBe(415);
   });
 
+  it("rejects HTML bytes declared as application/pdf with 415", async () => {
+    const { t, portfolioId } = await setup("doc-upload-html");
+    const { headers, payload } = multipartUpload(
+      Buffer.from("<html><body>not a pdf</body></html>"),
+      "application/pdf",
+      { portfolioId },
+    );
+    const res = await app.inject({
+      method: "POST",
+      url: "/documents",
+      headers: { ...headers, ...auth(t) },
+      payload,
+    });
+    expect(res.statusCode).toBe(415);
+    expect(res.json().error).toBe("unsupported_media_type");
+  });
+
   it("rejects an upload with no portfolioId with 400", async () => {
     const { t } = await setup("doc-upload-no-portfolio");
     const { headers, payload } = multipartUpload(

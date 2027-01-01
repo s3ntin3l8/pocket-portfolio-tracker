@@ -1,13 +1,14 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
 import { eq } from "drizzle-orm";
-import { screenshotImports } from "@portfolio/db";
+import { documents, screenshotImports } from "@portfolio/db";
 import { buildApp } from "../../src/app.js";
 import { shortHash } from "../../src/services/parsers/hash.js";
 import { closeDb } from "../../src/db/client.js";
 import { parsedGoldContractSchema } from "@portfolio/schema";
 import {
   screenshotPart,
+  pngBytes,
   mockParser,
   GOLD_DRAFT,
   ISSUER,
@@ -60,7 +61,7 @@ describe("screenshot import → confirm flow", () => {
       })
     ).json().id;
 
-    const form = screenshotPart(Buffer.from("fake-png"), "image/png", "fake.png");
+    const form = screenshotPart(pngBytes("fake-png"), "image/png", "fake.png");
     const imp = await ssApp.inject({
       method: "POST",
       url: `/imports/screenshot`,
@@ -85,7 +86,7 @@ describe("screenshot import → confirm flow", () => {
 
   it("recognises a screenshot stored under the legacy 32-bit hash", async () => {
     const t = await ssToken("ss-legacy-hash");
-    const buf = Buffer.from("legacy-png");
+    const buf = pngBytes("legacy-png");
     const upload = () => {
       const form = screenshotPart(buf, "image/png", "legacy.png");
       return ssApp.inject({
@@ -137,10 +138,45 @@ describe("screenshot import → confirm flow", () => {
     expect(bad.statusCode).toBe(415);
   });
 
+  it("rejects SVG bytes declared as image/svg+xml with 415", async () => {
+    const t = await ssToken("ss-svg-user");
+    const form = screenshotPart(
+      Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'),
+      "image/svg+xml",
+      "x.svg",
+    );
+    const res = await ssApp.inject({
+      method: "POST",
+      url: "/imports/screenshot",
+      headers: { ...auth(t), ...form.headers },
+      payload: form.payload,
+    });
+    expect(res.statusCode).toBe(415);
+    expect(res.json().error).toBe("unsupported_media_type");
+  });
+
+  it("sniffs PNG bytes declared as image/jpeg and stores the sniffed type on the receipt", async () => {
+    const t = await ssToken("ss-sniff-user");
+    const form = screenshotPart(pngBytes("actually-a-png"), "image/jpeg", "mislabeled.jpg");
+    const res = await ssApp.inject({
+      method: "POST",
+      url: "/imports/screenshot",
+      headers: { ...auth(t), ...form.headers },
+      payload: form.payload,
+    });
+    expect(res.statusCode).toBe(201);
+    const { importId } = res.json() as { importId: string };
+    const [doc] = await ssApp.db
+      .select({ mimeType: documents.mimeType })
+      .from(documents)
+      .where(eq(documents.importId, importId));
+    expect(doc?.mimeType).toBe("image/png");
+  });
+
   it("413s when the uploaded file exceeds the 25 MB limit", async () => {
     const t = await ssToken("ss-size-user");
     // Build a buffer just over the 25 MB limit (after form encoding).
-    const bigBuf = Buffer.alloc(26 * 1024 * 1024, 0x41); // 26 MB of 'A'
+    const bigBuf = pngBytes(Buffer.alloc(26 * 1024 * 1024, 0x41)); // 26 MB of 'A' after PNG magic
     const form = screenshotPart(bigBuf, "image/png", "big.png");
     const res = await ssApp.inject({
       method: "POST",
@@ -162,7 +198,7 @@ describe("screenshot import → confirm flow", () => {
     // 2 MB of 'A' — well over Fastify's default 1 MB bodyLimit, well under
     // the multipart 25 MB fileSize cap. Pre-fix: 413 from bodyLimit. Post-fix:
     // 201 from the parser.
-    const buf = Buffer.alloc(2 * 1024 * 1024, 0x41);
+    const buf = pngBytes(Buffer.alloc(2 * 1024 * 1024, 0x41));
     const form = screenshotPart(buf, "image/png", "mid.png");
     const res = await ssApp.inject({
       method: "POST",
@@ -193,7 +229,7 @@ describe("screenshot import → confirm flow", () => {
       .setExpirationTime("1h")
       .sign(kp.privateKey);
 
-    const form503 = screenshotPart(Buffer.from("abc"), "image/png");
+    const form503 = screenshotPart(pngBytes("abc"), "image/png");
     const res = await inertApp.inject({
       method: "POST",
       url: `/imports/screenshot`,
@@ -225,7 +261,7 @@ describe("screenshot import → confirm flow", () => {
       .setExpirationTime("1h")
       .sign(kp.privateKey);
 
-    const form = screenshotPart(Buffer.from("fake"), "image/png");
+    const form = screenshotPart(pngBytes("fake"), "image/png");
     const res = await failApp.inject({
       method: "POST",
       url: `/imports/screenshot`,
@@ -280,7 +316,7 @@ describe("screenshot import → confirm flow", () => {
       payload: { name: "Other", baseCurrency: "IDR" },
     });
 
-    const detectForm = screenshotPart(Buffer.from("detect-img"), "image/png", "detect.png");
+    const detectForm = screenshotPart(pngBytes("detect-img"), "image/png", "detect.png");
     const res = await detectApp.inject({
       method: "POST",
       url: "/imports/screenshot",
@@ -361,7 +397,7 @@ describe("screenshot import → confirm flow", () => {
       payload: { name: "Other", baseCurrency: "EUR" },
     });
 
-    const form = screenshotPart(Buffer.from("iban-img"), "image/png", "iban.png");
+    const form = screenshotPart(pngBytes("iban-img"), "image/png", "iban.png");
     const res = await ibanApp.inject({
       method: "POST",
       url: "/imports/screenshot",
@@ -404,7 +440,7 @@ describe("screenshot import → confirm flow", () => {
       payload: { name: "Portfolio A", baseCurrency: "IDR", accountNumber: "SID11111111" },
     });
 
-    const noMatchForm = screenshotPart(Buffer.from("no-match-img"), "image/png", "stmt.png");
+    const noMatchForm = screenshotPart(pngBytes("no-match-img"), "image/png", "stmt.png");
     const res = await noMatchApp.inject({
       method: "POST",
       url: "/imports/screenshot",
@@ -491,7 +527,11 @@ describe("gold installment contract import → confirm → undo", () => {
       })
     ).json().id;
 
-    const contractForm = screenshotPart(Buffer.from("fake-pdf"), "application/pdf", "contract.pdf");
+    const contractForm = screenshotPart(
+      Buffer.from("%PDF-1.4 fake-pdf"),
+      "application/pdf",
+      "contract.pdf",
+    );
     const imp = await gApp.inject({
       method: "POST",
       url: `/imports/screenshot`,

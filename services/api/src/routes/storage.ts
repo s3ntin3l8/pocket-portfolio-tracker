@@ -101,11 +101,13 @@ export const storageRoute = fp(async (app: FastifyInstance) => {
         void reply.header("Content-Type", meta.mimeType);
         void reply.header("Content-Length", String(data.length));
         // `download` query param takes precedence (structured name from naming.ts);
-        // fall back to the stored originalFilename, then omit the header entirely.
-        const dispositionName = sanitizeDispositionName(download || meta.originalFilename || "");
-        if (dispositionName) {
-          void reply.header("Content-Disposition", `attachment; filename="${dispositionName}"`);
-        }
+        // fall back to the stored originalFilename, then a generic attachment name. Always
+        // attachment, so a stored object can never be rendered inline on the app origin.
+        const dispositionName =
+          sanitizeDispositionName(download ?? "") ||
+          sanitizeDispositionName(meta.originalFilename ?? "") ||
+          "document";
+        void reply.header("Content-Disposition", `attachment; filename="${dispositionName}"`);
         // Browsers may cache signed files for a short time but should revalidate.
         void reply.header("Cache-Control", "private, max-age=60");
         return reply.code(200).send(data);

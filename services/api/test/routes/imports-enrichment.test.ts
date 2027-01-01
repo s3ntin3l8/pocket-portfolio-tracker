@@ -5,7 +5,7 @@ import { closeDb } from "../../src/db/client.js";
 import { type ParsedTransaction } from "@portfolio/schema";
 import type { ScreenshotParser } from "../../src/services/parsers/types.js";
 import type { StorageProvider } from "../../src/storage/types.js";
-import { screenshotPart, ISSUER, AUDIENCE, auth, CSV } from "./imports-fixture.js";
+import { screenshotPart, pngBytes, ISSUER, AUDIENCE, auth, CSV } from "./imports-fixture.js";
 
 // ---------------------------------------------------------------------------
 // #259 — enrichment vs duplicate preview and auto-enrich
@@ -178,7 +178,7 @@ describe("enrichment vs duplicate preview and auto-enrich (#259)", () => {
     });
 
     // Upload a screenshot with the same trade.
-    const form = screenshotPart(Buffer.from("fake-bca-screenshot"), "image/png", "bca.png");
+    const form = screenshotPart(pngBytes("fake-bca-screenshot"), "image/png", "bca.png");
     const r2 = await a.inject({
       method: "POST",
       url: "/imports/screenshot",
@@ -244,7 +244,7 @@ describe("enrichment vs duplicate preview and auto-enrich (#259)", () => {
     expect(conf1.json().confirmed).toBe(1);
 
     // Upload screenshot (same trade).
-    const form = screenshotPart(Buffer.from("bca-screenshot-bytes"), "image/png", "bca2.png");
+    const form = screenshotPart(pngBytes("bca-screenshot-bytes"), "image/png", "bca2.png");
     const r2 = await a.inject({
       method: "POST",
       url: "/imports/screenshot",
