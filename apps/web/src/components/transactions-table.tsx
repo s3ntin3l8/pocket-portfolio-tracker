@@ -383,7 +383,18 @@ export function TransactionsTable({
     visibleRows.map((r) => r.id),
     selected,
   );
-  const allSelected = selectState === true;
+  const allLoadedSelected = selectState === true;
+  // Under Drafts only the select-all control can ask the server for every matching draft in
+  // one step, but only when the API actually holds more matching rows than were handed to the
+  // table and this is the paginated list (the flagged view is a by-id fetch that ignores the
+  // status filter). A holder scope passes `total={0}` because the matching-keys endpoint has
+  // no holder filter and would pull in other holders' drafts; the loaded set is already the
+  // whole scope there, so selecting it locally is exact.
+  const serverDraftMatch =
+    draftFilter === "drafts" && !showFlagged && (total ?? 0) > visibleRows.length;
+  // The bar flips to "Deselect all" only once the server's full matching set is selected:
+  // ticking every loaded row by hand under Drafts only leaves the server match one click away.
+  const allSelected = serverDraftMatch && matchingKeys === null ? false : allLoadedSelected;
 
   function toggle(id: string) {
     const next = new Set(selected);
@@ -396,7 +407,7 @@ export function TransactionsTable({
   function toggleAll() {
     // Under Drafts only there is no second step: one click asks the server for every matching
     // draft (not just the loaded page), so the selection bar's count is the full matched total.
-    if (draftFilter === "drafts" && !allSelected) {
+    if (serverDraftMatch && !allSelected) {
       void selectAllMatching();
       return;
     }
@@ -406,11 +417,11 @@ export function TransactionsTable({
 
   // Server rows beyond what's loaded — only offered once every loaded row is selected, and
   // not in the flagged view (its rows come from a by-id fetch, not the paginated list) or
-  // under Drafts only (where select-all already asks the server in one step).
+  // under Drafts only (where select-all asks the server in one step when the scope allows it).
   const matchingActive = matchingKeys !== null;
   const matchingOffered =
     draftFilter === "all" &&
-    allSelected &&
+    allLoadedSelected &&
     !showFlagged &&
     !matchingActive &&
     (total ?? 0) > visibleRows.length;
@@ -427,8 +438,10 @@ export function TransactionsTable({
         status: statusFilter,
       });
       setMatchingKeys(keys);
-      // Replaces (not extends) the selection: this is only offered once every loaded row is
-      // selected (`matchingOffered`), so the matching set is a superset of what was selected.
+      // Replaces (not extends) the selection. Under Drafts only it runs from a partial
+      // selection and replaces it with the full matched set; in the unfiltered list it is only
+      // offered once every loaded row is selected (`matchingOffered`), so the matching set is
+      // a superset of what was selected.
       setSelected(new Set(keys.map((k) => k.id)));
       if (truncatedAt) toast.info(tBatch("selectionCapped", { max: truncatedAt }));
     } catch {
