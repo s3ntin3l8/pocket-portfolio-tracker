@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, notExists } from "drizzle-orm";
 import { Decimal } from "decimal.js";
 import { loans, transactions } from "@portfolio/db";
 import { loanBalances, summarizeGoldPlan, toDateKey } from "@portfolio/core";
@@ -57,8 +57,8 @@ export async function loadLoan(
 /**
  * "Delete = skip". Called by the user-facing transaction delete routes only: removing an
  * installment's repayment flags that schedule row as skipped, so the booking job doesn't
- * re-book it; removing a payoff repayment reopens the loan. Internal removals (payoff/reopen
- * below) deliberately do NOT come through here — they must not flag rows as skipped.
+ * re-book it; removing a payoff repayment reopens the loan. Removing the last linked leg
+ * deletes the loan. Internal removals deliberately do NOT come through here.
  */
 export async function onLoanLegsDeleted(
   db: Exec,
@@ -69,10 +69,13 @@ export async function onLoanLegsDeleted(
     externalId: string | null;
   }[],
 ): Promise<void> {
+  const affected = new Set<string>();
   const skipByLoan = new Map<string, Set<number>>();
   const reopen = new Set<string>();
   for (const d of deleted) {
-    if (d.type !== "loan_repayment" || d.loanId === null) continue;
+    if (d.loanId === null) continue;
+    affected.add(d.loanId);
+    if (d.type !== "loan_repayment") continue;
     if (d.installmentN !== null) {
       const set = skipByLoan.get(d.loanId) ?? new Set<number>();
       set.add(d.installmentN);
@@ -81,13 +84,25 @@ export async function onLoanLegsDeleted(
       reopen.add(d.loanId);
     }
   }
-  for (const [loanId, ns] of skipByLoan) {
-    const [loan] = await db.select().from(loans).where(eq(loans.id, loanId)).for("update");
-    if (!loan) continue;
+  if (affected.size === 0) return;
+
+  // Hold the booking job's lock through the orphan check and delete. Lock in a
+  // consistent order when bulk deletion touches multiple contracts.
+  const locked = await db
+    .select({ id: loans.id, schedule: loans.schedule })
+    .from(loans)
+    .where(inArray(loans.id, [...affected]))
+    .orderBy(loans.id)
+    .for("update");
+  if (locked.length === 0) return;
+
+  for (const loan of locked) {
+    const ns = skipByLoan.get(loan.id);
+    if (!ns) continue;
     await db
       .update(loans)
       .set({ schedule: withSkipped(loan.schedule, ns, true) })
-      .where(eq(loans.id, loanId));
+      .where(eq(loans.id, loan.id));
   }
   if (reopen.size > 0) {
     await db
@@ -95,6 +110,20 @@ export async function onLoanLegsDeleted(
       .set({ closedAt: null })
       .where(inArray(loans.id, [...reopen]));
   }
+  await db.delete(loans).where(
+    and(
+      inArray(
+        loans.id,
+        locked.map((loan) => loan.id),
+      ),
+      notExists(
+        db
+          .select({ id: transactions.id })
+          .from(transactions)
+          .where(eq(transactions.loanId, loans.id)),
+      ),
+    ),
+  );
 }
 
 function scheduleRow(loan: LoanRow, n: number) {

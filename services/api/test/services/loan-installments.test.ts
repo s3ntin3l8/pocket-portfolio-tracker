@@ -176,6 +176,21 @@ describe("bookDueInstallments", () => {
     expect(await db.select().from(transactions).where(eq(transactions.loanId, loanId))).toEqual([]);
   });
 
+  const addDrawdown = async (loan: typeof loans.$inferSelect) => {
+    await db.insert(transactions).values({
+      portfolioId,
+      instrumentId: null,
+      type: "loan_drawdown",
+      quantity: "0",
+      price: loan.principal,
+      fees: "0",
+      currency: loan.currency,
+      executedAt: new Date(loan.startDate),
+      source: "manual",
+      loanId: loan.id,
+    });
+  };
+
   it("does not re-book an installment the user settled on a different day", async () => {
     const [l] = await db
       .insert(loans)
@@ -199,6 +214,7 @@ describe("bookDueInstallments", () => {
         currency: "IDR",
       })
       .returning();
+    await addDrawdown(l);
     // Installment 1 (due Jan 10) was paid by hand three days late and recorded on Jan 13.
     await db.insert(transactions).values({
       portfolioId,
@@ -248,6 +264,7 @@ describe("bookDueInstallments", () => {
         ...extra,
       })
       .returning();
+    await addDrawdown(l);
     return l;
   };
   const repaymentsOf = async (id: string) =>
@@ -316,6 +333,7 @@ describe("bookDueInstallments", () => {
           currency: "IDR",
         })
         .returning();
+      await addDrawdown(l);
       return l;
     };
     const rows = [1, 2].map((n) => ({
@@ -332,11 +350,11 @@ describe("bookDueInstallments", () => {
 
     const now = new Date("2026-06-01T00:00:00.000Z");
     expect((await bookDueInstallments(db, now, { loanId: a.id })).booked).toBe(2);
-    const bRows = await db.select().from(transactions).where(eq(transactions.loanId, b.id));
-    expect(bRows).toEqual([]); // B untouched by the filtered run
-    // No drawdown row exists for these loans, so the source falls back to "manual".
-    const aRows = await db.select().from(transactions).where(eq(transactions.loanId, a.id));
-    expect(aRows.every((t) => t.source === "manual" && t.importId === null)).toBe(true);
+    expect(await repaymentsOf(b.id)).toEqual([]); // B untouched by the filtered run
+    // Repayments inherit the drawdown's source even when there is no import.
+    expect(
+      (await repaymentsOf(a.id)).every((t) => t.source === "manual" && t.importId === null),
+    ).toBe(true);
 
     // Unfiltered run books B's two and nothing for the schedule-less loan.
     expect((await bookDueInstallments(db, now)).booked).toBe(2);
