@@ -381,6 +381,7 @@ function ConnectionRow({
 }) {
   const t = useTranslations("AdminView");
   const ta = useTranslations("Admin");
+  const panelId = React.useId();
   const [test, setTest] = React.useState<TestResult | null>(null);
   const isUrl = c.credential === "url";
   const stored = hasCredential(c);
@@ -469,6 +470,7 @@ function ConnectionRow({
                 variant="outline"
                 size="icon"
                 aria-expanded={editing}
+                aria-controls={panelId}
                 aria-label={
                   isUrl
                     ? t("connEditUrlFor", { provider: c.label })
@@ -484,6 +486,7 @@ function ConnectionRow({
                 variant="outline"
                 size="sm"
                 aria-expanded={editing}
+                aria-controls={panelId}
                 onClick={() => onEdit(true)}
               >
                 {isUrl ? t("connSetUrl") : ta("credentialSet")}
@@ -520,7 +523,7 @@ function ConnectionRow({
           />
         </div>
       )}
-      <Collapsible open={editing}>
+      <Collapsible open={editing} id={panelId}>
         <CredentialEditorPanel
           label={c.label}
           isUrl={isUrl}

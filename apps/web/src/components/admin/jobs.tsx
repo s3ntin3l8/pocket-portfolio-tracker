@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Collapsible } from "@/components/ui/collapsible";
 import { Spinner } from "@/components/ui/spinner";
 import { useSaveToast } from "@/components/ui/save-toast";
-import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/lib/use-media-query";
 import {
   buildTimeline,
   sortJobs,
@@ -203,7 +203,6 @@ function JobRow({
   runs,
   fmt,
   schedulerAvailable,
-  className,
   open,
   onToggle,
 }: {
@@ -211,7 +210,6 @@ function JobRow({
   runs: JobRuns;
   fmt: AdminFormat;
   schedulerAvailable: boolean;
-  className?: string;
   /** Whether the run history is shown. */
   open: boolean;
   onToggle: () => void;
@@ -227,7 +225,7 @@ function JobRow({
       : fmt.when(health.lastRun)
     : null;
   return (
-    <li data-job={job.name} className={cn("rounded-tile px-3 py-3 tab:bg-muted/40", className)}>
+    <li data-job={job.name} className="rounded-tile px-3 py-3 tab:bg-muted/40">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 tab:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1fr)_auto]">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
@@ -291,22 +289,9 @@ function JobRow({
   );
 }
 
-function GroupHeader({
-  title,
-  count,
-  className,
-}: {
-  title: string;
-  count: number;
-  className?: string;
-}) {
+function GroupHeader({ title, count }: { title: string; count: number }) {
   return (
-    <li
-      className={cn(
-        "flex min-h-10 items-center gap-2 rounded-tile bg-muted px-3 text-body font-semibold",
-        className,
-      )}
-    >
+    <li className="flex min-h-10 items-center gap-2 rounded-tile bg-muted px-3 text-body font-semibold">
       {title}
       <span className="tabular font-normal text-muted-foreground">{count}</span>
     </li>
@@ -334,6 +319,8 @@ export function JobsTable({
   const t = useTranslations("AdminView");
   const [expanded, setExpanded] = React.useState(initiallyExpanded);
   const listId = React.useId();
+  // Phones list every scheduled job; from 760px the on-time group sits behind Show all.
+  const wide = useMediaQuery("(min-width: 760px)");
   // Held here, not in the row: a row moves between groups when its job starts or finishes.
   const [openJobs, setOpenJobs] = React.useState<ReadonlySet<string>>(new Set());
   const toggle = (name: string) => {
@@ -349,21 +336,25 @@ export function JobsTable({
   const running = sorted.filter((h) => h.state === "running");
   const scheduled = sorted.filter((h) => !attention.includes(h) && !running.includes(h));
   const summary = summarizeJobs(health);
-  const row = (h: JobHealth, className?: string) => (
+  const row = (h: JobHealth) => (
     <JobRow
       key={h.job.name}
       health={h}
       runs={runs}
       fmt={fmt}
       schedulerAvailable={schedulerAvailable}
-      className={className}
       open={openJobs.has(h.job.name)}
       onToggle={() => toggle(h.job.name)}
     />
   );
   // An open history is never hidden: a job that finishes moves to Scheduled, which opens with it.
   const showAll = expanded || scheduled.some((h) => openJobs.has(h.job.name));
-  const collapsed = !showAll && "tab:hidden";
+  const scheduledGroup = (
+    <>
+      <GroupHeader title={t("jobsGroupScheduled")} count={scheduled.length} />
+      {scheduled.map((h) => row(h))}
+    </>
+  );
 
   return (
     <div className="grid gap-2">
@@ -377,86 +368,87 @@ export function JobsTable({
         <span>{t("jobsColNext")}</span>
         <span className="w-24" />
       </div>
-      <ul id={listId} className="grid gap-2">
-        {attention.length > 0 && (
-          <>
-            <GroupHeader title={t("jobsGroupAttention")} count={attention.length} />
-            {attention.map((h) => row(h))}
-          </>
-        )}
-        {running.length > 0 && (
-          <>
-            <GroupHeader title={t("jobsGroupRunning")} count={running.length} />
-            {running.map((h) => row(h))}
-          </>
-        )}
-        {scheduled.length > 0 && (
-          <>
-            {/* Phones, or from 760px once expanded: the group with every row. */}
-            <GroupHeader
-              title={t("jobsGroupScheduled")}
-              count={scheduled.length}
-              className={cn(collapsed)}
-            />
-            {scheduled.map((h) => row(h, cn(collapsed)))}
-            <li
-              className={cn(
-                "hidden min-h-11 items-center gap-2 rounded-tile bg-muted pl-3 text-body",
-                !showAll && "tab:flex",
-              )}
-            >
-              <span className="min-w-0 flex-1 truncate">
-                <span className="font-semibold">
-                  {schedulerAvailable
-                    ? t("jobsCollapsed", { count: scheduled.length })
-                    : t("jobsCollapsedOff", { count: scheduled.length })}
-                </span>
-                {summary.nextUp?.next && schedulerAvailable && (
-                  <span className="text-muted-foreground">
-                    {" · "}
-                    {t("jobsNextUp", {
-                      job: fmt.jobLabel(summary.nextUp.job),
-                      time: fmt.when(summary.nextUp.next),
-                    })}
-                  </span>
-                )}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-expanded={false}
-                aria-controls={listId}
-                onClick={() => setExpanded(true)}
-              >
-                <ChevronDown aria-hidden />
-                {t("jobsShowAll")}
-              </Button>
-            </li>
-          </>
-        )}
-      </ul>
-      {scheduled.length > 0 && (
-        <div className="hidden tab:contents">
-          <Collapsible open={showAll}>
-            <div className="flex justify-end">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                aria-expanded
-                aria-controls={listId}
-                onClick={() => {
-                  setExpanded(false);
-                  const hidden = new Set(scheduled.map((h) => h.job.name));
-                  setOpenJobs(new Set([...openJobs].filter((n) => !hidden.has(n))));
-                }}
-              >
-                <ChevronUp aria-hidden />
-                {t("jobsShowFewer")}
-              </Button>
+      {/* An empty list would add a grid gap above the scheduled group; keep it only when it
+          has rows or the table itself is empty, matching the single-list spacing. */}
+      {(attention.length > 0 || running.length > 0 || scheduled.length === 0) && (
+        <ul className="grid gap-2">
+          {attention.length > 0 && (
+            <>
+              <GroupHeader title={t("jobsGroupAttention")} count={attention.length} />
+              {attention.map((h) => row(h))}
+            </>
+          )}
+          {running.length > 0 && (
+            <>
+              <GroupHeader title={t("jobsGroupRunning")} count={running.length} />
+              {running.map((h) => row(h))}
+            </>
+          )}
+        </ul>
+      )}
+      {scheduled.length > 0 &&
+        (wide ? (
+          // From 760px the scheduled group unmounts while collapsed and animates open/closed;
+          // its Show all summary row stays outside the panel.
+          <Collapsible open={showAll} id={listId}>
+            <div className="grid gap-2">
+              <ul className="grid gap-2">{scheduledGroup}</ul>
+              <div className="flex justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-expanded
+                  aria-controls={listId}
+                  onClick={() => {
+                    setExpanded(false);
+                    const hidden = new Set(scheduled.map((h) => h.job.name));
+                    setOpenJobs(new Set([...openJobs].filter((n) => !hidden.has(n))));
+                  }}
+                >
+                  <ChevronUp aria-hidden />
+                  {t("jobsShowFewer")}
+                </Button>
+              </div>
             </div>
           </Collapsible>
+        ) : (
+          // Phones keep every scheduled job listed. From 760px both the server render (before
+          // hydration settles the breakpoint) and a resize to phone use this branch; CSS hides
+          // it at 760px where the Collapsible replaces it, so the resting desktop layout matches.
+          <ul id={listId} className="grid gap-2 tab:hidden">
+            {scheduledGroup}
+          </ul>
+        ))}
+      {scheduled.length > 0 && !showAll && (
+        <div className="hidden min-h-11 items-center gap-2 rounded-tile bg-muted pl-3 text-body tab:flex">
+          <span className="min-w-0 flex-1 truncate">
+            <span className="font-semibold">
+              {schedulerAvailable
+                ? t("jobsCollapsed", { count: scheduled.length })
+                : t("jobsCollapsedOff", { count: scheduled.length })}
+            </span>
+            {summary.nextUp?.next && schedulerAvailable && (
+              <span className="text-muted-foreground">
+                {" · "}
+                {t("jobsNextUp", {
+                  job: fmt.jobLabel(summary.nextUp.job),
+                  time: fmt.when(summary.nextUp.next),
+                })}
+              </span>
+            )}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-expanded={false}
+            aria-controls={listId}
+            onClick={() => setExpanded(true)}
+          >
+            <ChevronDown aria-hidden />
+            {t("jobsShowAll")}
+          </Button>
         </div>
       )}
       <p className="flex flex-wrap gap-x-6 gap-y-1 border-t border-line pt-3 text-body-sm text-muted-foreground">

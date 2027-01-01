@@ -249,6 +249,36 @@ describe("TrConnectFlow", () => {
     );
   });
 
+  it("animates the advanced WAF field through the shared collapsible, instant under reduced motion", () => {
+    renderFlow(makeClient());
+    const advanced = () => screen.getByRole("button", { name: "Advanced" });
+    expect(advanced()).toHaveAttribute("aria-expanded", "false");
+    const root = document.getElementById(advanced().getAttribute("aria-controls")!)!;
+    expect(root).toHaveClass("collapsible");
+    expect(root).toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "false");
+    expect(screen.queryByLabelText(/aws-waf-token/)).toBeNull();
+
+    fireEvent.click(advanced());
+    expect(advanced()).toHaveAttribute("aria-expanded", "true");
+    expect(root).not.toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "true");
+    expect(screen.getByLabelText(/aws-waf-token/)).toBeInTheDocument();
+
+    vi.stubGlobal("CSS", { supports: vi.fn(() => true) });
+    document.documentElement.style.setProperty("--transition-collapsible", "none");
+    try {
+      fireEvent.click(advanced());
+      expect(advanced()).toHaveAttribute("aria-expanded", "false");
+      expect(root).toHaveAttribute("hidden");
+      expect(root).toHaveAttribute("data-open", "false");
+      expect(screen.queryByLabelText(/aws-waf-token/)).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      document.documentElement.style.removeProperty("--transition-collapsible");
+    }
+  });
+
   it("syncs from the connected state and calls syncTr", async () => {
     const client = makeClient();
     const onChanged = renderFlow(client, CONNECTED);

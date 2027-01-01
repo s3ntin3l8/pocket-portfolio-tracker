@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { Collapsible } from "@/components/ui/collapsible";
 import { AlertCircle, Pencil } from "lucide-react";
 import type { StorageSecretInput } from "@portfolio/api-client";
 import { CredentialEditorPanel } from "@/components/admin/credential-editor-panel";
@@ -34,6 +35,7 @@ export function SecretCell({
 }) {
   const t = useTranslations("Admin");
   const [editing, setEditing] = useState(false);
+  const panelId = useId();
 
   if (!encryptionEnabled) {
     return (
@@ -66,6 +68,8 @@ export function SecretCell({
             type="button"
             variant="ghost"
             size="icon"
+            aria-expanded={editing}
+            aria-controls={panelId}
             onClick={() => setEditing((v) => !v)}
             aria-label={t("editCredential")}
             className="shrink-0 text-muted-foreground hover:text-foreground"
@@ -77,6 +81,8 @@ export function SecretCell({
             type="button"
             variant="outline"
             size="sm"
+            aria-expanded={editing}
+            aria-controls={panelId}
             onClick={() => setEditing(true)}
             className="shrink-0"
           >
@@ -84,7 +90,7 @@ export function SecretCell({
           </Button>
         )}
       </div>
-      {editing && (
+      <Collapsible open={editing} id={panelId}>
         <div className="mt-2">
           <CredentialEditorPanel
             label={t("storageSecretKey")}
@@ -95,7 +101,7 @@ export function SecretCell({
             onClose={() => setEditing(false)}
           />
         </div>
-      )}
+      </Collapsible>
     </div>
   );
 }

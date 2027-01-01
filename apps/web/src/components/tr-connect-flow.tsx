@@ -106,6 +106,7 @@ export function TrConnectFlow({
   const [otherCredentials, setOtherCredentials] = useState(false);
   const showForm = !renewable || otherCredentials;
   const formId = useId();
+  const advancedId = useId();
 
   // Map the API's machine-readable error code (e.g. `pytr_not_available`) to a specific
   // translated message, falling back to the generic one for unknown / non-API errors.
@@ -396,11 +397,13 @@ export function TrConnectFlow({
                   <button
                     type="button"
                     className={textButton}
+                    aria-expanded={showAdvanced}
+                    aria-controls={advancedId}
                     onClick={() => setShowAdvanced((v) => !v)}
                   >
                     {t("advanced")}
                   </button>
-                  {showAdvanced && (
+                  <Collapsible open={showAdvanced} id={advancedId}>
                     <div className="space-y-1.5">
                       <Label htmlFor="tr-waf">{t("wafToken")}</Label>
                       <Input
@@ -410,7 +413,7 @@ export function TrConnectFlow({
                       />
                       <p className="text-body-sm text-muted-foreground">{t("wafTokenHint")}</p>
                     </div>
-                  )}
+                  </Collapsible>
 
                   <div className="flex justify-end">
                     <Button type="submit" disabled={busy || !phone || !pin || !portfolioId}>

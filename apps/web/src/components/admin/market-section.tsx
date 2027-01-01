@@ -344,6 +344,7 @@ export function MarketSection({
                               size="sm"
                               onClick={() => setEditing(p.id)}
                               aria-expanded={editing === p.id}
+                              aria-controls={`market-credential-${p.id}`}
                             >
                               {ta("credentialSet")}
                             </Button>
@@ -362,6 +363,7 @@ export function MarketSection({
                             variant="outline"
                             size="icon"
                             aria-expanded={editing === p.id}
+                            aria-controls={`market-credential-${p.id}`}
                             aria-label={t("marketEditKeyFor", { provider: p.label })}
                             onClick={() => setEditing(editing === p.id ? null : p.id)}
                           >
@@ -370,7 +372,7 @@ export function MarketSection({
                         )}
                       </div>
                     </div>
-                    <Collapsible open={editing === p.id}>
+                    <Collapsible open={editing === p.id} id={`market-credential-${p.id}`}>
                       <CredentialEditorPanel
                         label={p.label}
                         hasCredential={p.hasKey}

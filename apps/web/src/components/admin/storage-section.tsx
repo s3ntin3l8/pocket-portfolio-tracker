@@ -75,6 +75,17 @@ function Usage({ stats, fmt }: { stats: AdminStats; fmt: AdminFormat }) {
   const largest = tables[0]?.sizeBytes ?? 0;
   const total = rowsTotal(db.tables);
   const pct = (n: number) => (split ? `${(n / split.total) * 100}%` : "0%");
+  // Both halves of the split table share one colgroup and a fixed layout, so the rows behind
+  // Show all keep the first table's column widths at every width; the bar column is 0 wide on
+  // phones, where its cells are hidden, and takes the remaining space from `tab` up.
+  const tableCols = (
+    <colgroup>
+      <col className="tab:w-[22rem]" />
+      <col className="tab:w-32" />
+      <col className="tab:w-24" />
+      <col className="w-0 tab:w-auto" />
+    </colgroup>
+  );
   const renderRow = (table: (typeof tables)[number]) => (
     <tr key={table.name} className="border-t border-line">
       <th scope="row" className="break-all py-2.5 pr-3 text-left text-body font-semibold">
@@ -205,14 +216,10 @@ function Usage({ stats, fmt }: { stats: AdminStats; fmt: AdminFormat }) {
             {ta("statsTableBreakdownUnavailable")}
           </p>
         ) : (
-          <>
-            <table className="w-full text-body-sm">
-              <colgroup>
-                <col className="tab:w-[22rem]" />
-                <col className="tab:w-32" />
-                <col className="tab:w-24" />
-                <col />
-              </colgroup>
+          // One block holds both halves, so the grid gap cannot split the table's rows in two.
+          <div>
+            <table className="w-full table-fixed text-body-sm">
+              {tableCols}
               <thead className="max-tab:sr-only">
                 <tr className="text-left text-body-sm font-semibold uppercase tracking-label text-muted-foreground">
                   <th scope="col" className="py-2 pr-3 font-semibold tab:w-[22rem]">
@@ -231,37 +238,34 @@ function Usage({ stats, fmt }: { stats: AdminStats; fmt: AdminFormat }) {
               </thead>
               <tbody>{firstTables.map(renderRow)}</tbody>
             </table>
-            <Collapsible open={allTables} id={tablesId}>
-              <table className="w-full text-body-sm">
-                <colgroup>
-                  <col className="tab:w-[22rem]" />
-                  <col className="tab:w-32" />
-                  <col className="tab:w-24" />
-                  <col />
-                </colgroup>
-                {/* The split table repeats the headers invisibly so its cells keep their column names. */}
-                <thead className="sr-only">
-                  <tr className="text-left text-body-sm font-semibold uppercase tracking-label text-muted-foreground">
-                    <th scope="col" className="py-2 pr-3 font-semibold tab:w-[22rem]">
-                      {ta("statsColumnTable")}
-                    </th>
-                    <th scope="col" className="py-2 pr-3 text-right font-semibold tab:w-32">
-                      {ta("statsRowsEstimate")}
-                    </th>
-                    <th scope="col" className="py-2 pr-3 text-right font-semibold tab:w-24">
-                      {ta("statsColumnSize")}
-                    </th>
-                    <th scope="col" className="hidden py-2 tab:table-cell">
-                      <span className="sr-only">{ta("statsColumnSize")}</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>{moreTables.map(renderRow)}</tbody>
-              </table>
-            </Collapsible>
-          </>
+            {moreTables.length > 0 && (
+              <Collapsible open={allTables} id={tablesId}>
+                <table className="w-full table-fixed text-body-sm">
+                  {tableCols}
+                  {/* The split table repeats the headers invisibly so its cells keep their column names. */}
+                  <thead className="sr-only">
+                    <tr className="text-left text-body-sm font-semibold uppercase tracking-label text-muted-foreground">
+                      <th scope="col" className="py-2 pr-3 font-semibold tab:w-[22rem]">
+                        {ta("statsColumnTable")}
+                      </th>
+                      <th scope="col" className="py-2 pr-3 text-right font-semibold tab:w-32">
+                        {ta("statsRowsEstimate")}
+                      </th>
+                      <th scope="col" className="py-2 pr-3 text-right font-semibold tab:w-24">
+                        {ta("statsColumnSize")}
+                      </th>
+                      <th scope="col" className="hidden py-2 tab:table-cell">
+                        <span className="sr-only">{ta("statsColumnSize")}</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>{moreTables.map(renderRow)}</tbody>
+                </table>
+              </Collapsible>
+            )}
+          </div>
         )}
-        {tables.length > TABLES_SHOWN && (
+        {moreTables.length > 0 && (
           <Button
             type="button"
             variant="ghost"

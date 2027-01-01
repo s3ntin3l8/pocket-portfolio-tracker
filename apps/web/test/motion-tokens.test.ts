@@ -139,9 +139,41 @@ describe("collapsible consumers", () => {
     "components/admin/ai-section.tsx",
     "components/admin/market-section.tsx",
     "components/admin/storage-section.tsx",
+    "components/admin-storage/secret-cell.tsx",
+    "components/income/instrument-group-row.tsx",
   ])("%s renders the state-driven Collapsible wrapper", (rel) => {
     const src = readFileSync(path.join(srcDir, rel), "utf8");
     expect(src).toContain('from "@/components/ui/collapsible"');
     expect(src).toMatch(/<Collapsible\b/);
+  });
+
+  it("leaves no aria-expanded disclosure unmigrated except the documented overlays", () => {
+    // Every file that toggles a panel with aria-expanded must either wrap it in Collapsible or
+    // be listed here with why it is not an in-flow height disclosure. A new unmigrated
+    // disclosure fails this sweep instead of silently snapping.
+    const excluded = [
+      // Radix popovers/dialog menus, already animated with --animate-pop-*.
+      "components/add-transaction-menu.tsx",
+      "components/admin-ai/model-combobox.tsx",
+      // Opens the assistant dock/dialog overlay.
+      "components/assistant/assistant-button.tsx",
+      // Positioned overlays (absolute/fixed), not in-flow height disclosures: the brokerage
+      // dropdown in onboarding and the floating About panel in settings.
+      "components/onboarding/steps/portfolio-step.tsx",
+      "components/settings-page/settings-view.tsx",
+      // Class-toggled responsive panel (@2xl:contents), not conditionally unmounted.
+      "components/import-review/filter-bar.tsx",
+    ];
+    const offenders: string[] = [];
+    for (const file of tsxFiles(srcDir)) {
+      const rel = path.relative(srcDir, file);
+      if (rel === "components/ui/collapsible.tsx" || excluded.includes(rel)) continue;
+      const src = readFileSync(file, "utf8")
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/^\s*\/\/.*$/gm, "");
+      if (!/\baria-expanded\b/.test(src)) continue;
+      if (!src.includes('from "@/components/ui/collapsible"')) offenders.push(rel);
+    }
+    expect(offenders).toEqual([]);
   });
 });
