@@ -33,7 +33,7 @@ export function ReconciliationBannerGroup({
   // One banner for every gap: cash and position gaps share a cause (a draft not yet
   // confirmed, a missing booking), so they are one thing to look at, not N cards.
   return (
-    <div className="flex flex-col">
+    <div data-testid="activity-reconciliation" className="flex flex-col">
       {first && (
         <ReconciliationBanner
           title={

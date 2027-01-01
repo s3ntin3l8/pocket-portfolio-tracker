@@ -188,7 +188,15 @@ export async function seedAccounts(
     // position gap resolves to its holding.
     lastReconciliation: {
       checkedAt: daysAgo(1).toISOString(),
-      cash: [{ currency: "EUR", reported: "412.80", derived: "357.80", diff: "55.00" }],
+      cash: [
+        {
+          currency: "EUR",
+          reported: "412.80",
+          derived: "357.80",
+          diff: "55.00",
+          driftSincePrev: "5.00",
+        },
+      ],
       positions: [{ isin: "US67066G1040", reported: "10.4", derived: "9.4", diff: "1" }],
     },
   });
