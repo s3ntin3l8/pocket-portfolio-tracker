@@ -40,7 +40,10 @@ export function SelectionBar({
   busy: boolean;
   confirming: boolean;
   onClearSelection: () => void;
-  /** Every loaded (visible) row is selected. */
+  /**
+   * The whole selectable set is selected — the server-side match under Drafts only, otherwise
+   * every loaded row — so the toggle flips to Deselect all.
+   */
   allSelected: boolean;
   onToggleAll: () => void;
   /** Server-side match count to offer "Select all N matching" for; null = don't offer. */

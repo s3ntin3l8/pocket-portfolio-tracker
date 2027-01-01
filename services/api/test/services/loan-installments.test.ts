@@ -186,7 +186,7 @@ describe("bookDueInstallments", () => {
       fees: "0",
       currency: loan.currency,
       executedAt: new Date(loan.startDate),
-      source: "manual",
+      source: "pdf",
       loanId: loan.id,
     });
   };
@@ -352,9 +352,9 @@ describe("bookDueInstallments", () => {
     expect((await bookDueInstallments(db, now, { loanId: a.id })).booked).toBe(2);
     expect(await repaymentsOf(b.id)).toEqual([]); // B untouched by the filtered run
     // Repayments inherit the drawdown's source even when there is no import.
-    expect(
-      (await repaymentsOf(a.id)).every((t) => t.source === "manual" && t.importId === null),
-    ).toBe(true);
+    expect((await repaymentsOf(a.id)).every((t) => t.source === "pdf" && t.importId === null)).toBe(
+      true,
+    );
 
     // Unfiltered run books B's two and nothing for the schedule-less loan.
     expect((await bookDueInstallments(db, now)).booked).toBe(2);

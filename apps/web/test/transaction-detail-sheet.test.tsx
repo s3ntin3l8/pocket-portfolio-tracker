@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 
@@ -495,6 +495,42 @@ describe("TransactionDetailSheet", () => {
     await waitFor(() => {
       expect(getSourceDocumentUrl).toHaveBeenCalledWith("p-1", "tx-1", "src-2");
     });
+  });
+
+  it("does not activate the element underneath when dismissing the actions menu", async () => {
+    renderSheet({
+      tx: {
+        ...TX,
+        sources: [
+          {
+            id: "src-2",
+            sourceType: "pdf",
+            externalId: "dkb:99999",
+            orderRef: null,
+            documentId: "doc-abc",
+            taxComponents: null,
+            createdAt: "2026-03-15T00:00:00.000Z",
+            filename: "settlement.pdf",
+            hasDocument: true,
+          },
+        ],
+      },
+    });
+    const download = screen.getByRole("button", {
+      name: messages.Transactions.sourcesSection.download,
+    });
+    openActions();
+    const archived = () =>
+      screen.queryByRole("menuitem", { name: messages.Manage.status.archived });
+    expect(archived()).toBeInTheDocument();
+    // DismissableLayer attaches its outside pointerdown listener one tick after opening.
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+    fireEvent.pointerDown(download, { button: 0, pointerType: "mouse" });
+    await waitFor(() => expect(archived()).toBeNull());
+    fireEvent.click(download);
+    expect(getSourceDocumentUrl).not.toHaveBeenCalled();
+    fireEvent.click(download);
+    await waitFor(() => expect(getSourceDocumentUrl).toHaveBeenCalledTimes(1));
   });
 
   it("shows the retention note when sources exist but no document was retained", () => {

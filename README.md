@@ -96,10 +96,11 @@ you point `DATABASE_URL`/`STORAGE_*` at them (see the comments in `.env.example`
 | `docker-compose.selfhost.yml`      | `pocket-portfolio-tracker` | Optional Postgres add-on for a self-hosted deployment with no managed database. Layered between the base file and your ingress override only with `SELFHOST=1` (on every `prod*` target); deliberately has no `name:`, so it joins `docker-compose.prod.yml`'s project.                        |
 | `docker-compose.traefik.yml`       | —                          | Reference only. Documents how this should slot into an existing Traefik; never `docker compose up` it directly.                                                                                                                                                                                |
 
-Every file pins an explicit `name:` except `docker-compose.selfhost.yml`, which is an
-add-on layered onto `docker-compose.prod.yml` and deliberately has none. A bare
-`docker compose ps`/`down` in the repo root therefore only ever sees the dev project — it
-can't see or touch a deployed prod stack.
+Every deployed stack file pins an explicit `name:` except `docker-compose.selfhost.yml`,
+which is an add-on layered onto `docker-compose.prod.yml` and deliberately has none; the
+reference-only `docker-compose.traefik.yml` and the example override template carry none
+either. A bare `docker compose ps`/`down` in the repo root therefore only ever sees the dev
+project — it can't see or touch a deployed prod stack.
 
 `npm run dev` also works directly once `.env` and the `apps/web/.env.local` symlink
 (`make web-env`) are in place — `make dev`/`make dev-web` just add that symlink step and

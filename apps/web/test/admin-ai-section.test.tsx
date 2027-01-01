@@ -317,6 +317,34 @@ describe("AI task fallbacks", () => {
     );
   });
 
+  it("clears a saved fallback that is already ineligible when the primary model changes", async () => {
+    const localModel = { id: "llava", label: "LLaVA", vision: true, tools: true };
+    const client = renderSection(
+      makeClient({ listAdminAiModels: vi.fn(async () => ({ models: [localModel] })) }),
+      view({
+        tasks: [
+          vision({
+            provider: "ollama",
+            model: "vision",
+            fallback: { provider: "gemini", model: "gemini-3-flash", usable: false, local: false },
+          }),
+        ],
+      }),
+    );
+    const trigger = row("vision").getByRole("combobox", { name: "Model: Document reading" });
+    fireEvent.click(trigger);
+    const list = await screen.findByRole("listbox");
+    fireEvent.click(await within(list).findByText("LLaVA"));
+    await waitFor(() =>
+      expect(client.updateAdminAiTask).toHaveBeenCalledWith("vision", {
+        provider: "ollama",
+        model: "llava",
+        effort: null,
+        fallback: null,
+      }),
+    );
+  });
+
   it.each([
     ["the fallback provider", "claude", MODELS[1]!],
     [

@@ -35,6 +35,49 @@ function openingTagAt(src: string, from: number): string {
   return src.slice(from);
 }
 
+/** Each JSX opening tag's full range and attribute text, so attribute order does not matter. */
+function openingTagRanges(src: string): { start: number; end: number; attrs: string }[] {
+  const tags: { start: number; end: number; attrs: string }[] = [];
+  for (const match of src.matchAll(/<[A-Za-z][\w.$]*(?=[\s/>])/g)) {
+    const attrs = openingTagAt(src, match.index! + match[0].length);
+    tags.push({
+      start: match.index!,
+      end: match.index! + match[0].length + attrs.length + 1,
+      attrs,
+    });
+  }
+  return tags;
+}
+
+/** Offenders in one source file: triggers whose aria-controls has no matching Collapsible. */
+function disclosureOffenders(src: string, rel: string): string[] {
+  const offenders: string[] = [];
+  if (!/\baria-expanded\b/.test(src)) return offenders;
+  const panelIds = new Set<string>();
+  let idlessPanels = 0;
+  for (const match of src.matchAll(/<Collapsible\b/g)) {
+    const id = attrValue(openingTagAt(src, match.index! + match[0].length), "id");
+    if (id === null) idlessPanels += 1;
+    else panelIds.add(id);
+  }
+  const tags = openingTagRanges(src);
+  let idlessTriggers = 0;
+  for (const match of src.matchAll(/\baria-expanded\b/g)) {
+    const tag = tags.find((t) => t.start <= match.index! && match.index! < t.end);
+    const controls = tag ? attrValue(tag.attrs, "aria-controls") : null;
+    if (controls === null) idlessTriggers += 1;
+    else if (!panelIds.has(controls)) {
+      offenders.push(`${rel}: aria-controls ${controls} has no Collapsible panel`);
+    }
+  }
+  if (idlessTriggers > idlessPanels) {
+    offenders.push(
+      `${rel}: ${idlessTriggers} aria-expanded trigger(s) with no id-less Collapsible`,
+    );
+  }
+  return offenders;
+}
+
 /** The raw value of a JSX attribute (string contents or brace-expression contents), normalized. */
 function attrValue(attrs: string, name: string): string | null {
   const at = attrs.search(new RegExp(`(?<![\\w-])${name}=`));
@@ -228,34 +271,26 @@ describe("collapsible consumers", () => {
     ];
     const offenders: string[] = [];
     for (const file of tsxFiles(srcDir)) {
-      const rel = path.relative(srcDir, file);
+      const rel = path.relative(srcDir, file).split(path.sep).join("/");
       if (rel === "components/ui/collapsible.tsx" || excluded.includes(rel)) continue;
       const src = readFileSync(file, "utf8")
         .replace(/\/\*[\s\S]*?\*\//g, "")
         .replace(/^\s*\/\/.*$/gm, "");
-      if (!/\baria-expanded\b/.test(src)) continue;
-      const panelIds = new Set<string>();
-      let idlessPanels = 0;
-      for (const match of src.matchAll(/<Collapsible\b/g)) {
-        const id = attrValue(openingTagAt(src, match.index! + match[0].length), "id");
-        if (id === null) idlessPanels += 1;
-        else panelIds.add(id);
-      }
-      let idlessTriggers = 0;
-      for (const match of src.matchAll(/\baria-expanded\b/g)) {
-        const tag = openingTagAt(src, match.index! + match[0].length);
-        const controls = attrValue(tag, "aria-controls");
-        if (controls === null) idlessTriggers += 1;
-        else if (!panelIds.has(controls)) {
-          offenders.push(`${rel}: aria-controls ${controls} has no Collapsible panel`);
-        }
-      }
-      if (idlessTriggers > idlessPanels) {
-        offenders.push(
-          `${rel}: ${idlessTriggers} aria-expanded trigger(s) with no id-less Collapsible`,
-        );
-      }
+      offenders.push(...disclosureOffenders(src, rel));
     }
     expect(offenders).toEqual([]);
+  });
+
+  it("resolves a trigger whichever order its aria-controls and aria-expanded come in", () => {
+    const src = [
+      "export function Panel({ open, id }: { open: boolean; id: string }) {",
+      "  return (",
+      "    <Collapsible id={id} open={open}>",
+      '      <button type="button" aria-controls={id} aria-expanded={open}>Toggle</button>',
+      "    </Collapsible>",
+      "  );",
+      "}",
+    ].join("\n");
+    expect(disclosureOffenders(src, "synthetic.tsx")).toEqual([]);
   });
 });

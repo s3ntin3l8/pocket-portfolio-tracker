@@ -1,3 +1,5 @@
+import { isAbortError } from "../../lib/abort-error.js";
+
 const failedRequests = new WeakSet<object>();
 
 /**
@@ -12,8 +14,7 @@ export async function visionFetch(
   try {
     return await doFetch(url, init);
   } catch (err) {
-    const name = (err as Error | undefined)?.name;
-    if (err instanceof TypeError || name === "AbortError" || name === "TimeoutError") {
+    if (err instanceof TypeError || isAbortError(err)) {
       failedRequests.add(err as object);
     }
     throw err;
