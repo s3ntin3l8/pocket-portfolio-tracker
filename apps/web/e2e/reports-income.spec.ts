@@ -41,8 +41,21 @@ test("a received payment opens from the timeline with its breakdown; × leaves a
   await page.goto("/en/income");
   const timeline = page.locator("#income-timeline");
   await expect(timeline).toBeVisible();
-  // A received row carries no "est." tag.
-  const received = timeline
+  // The timeline opens only the current and next year. Expand the previous year, which the
+  // demo always seeds with received payments, so the scenario does not depend on the runner's
+  // date falling in a year whose received row is already open.
+  const previousYear = await page.evaluate(() => new Date().getUTCFullYear() - 1);
+  const yearHeader = timeline.getByRole("button", { name: new RegExp(`^${previousYear}\\b`) });
+  await expect(yearHeader).toBeVisible();
+  await expect(async () => {
+    if ((await yearHeader.getAttribute("aria-expanded")) === "false") {
+      await yearHeader.click({ timeout: 2_000 });
+    }
+    await expect(yearHeader).toHaveAttribute("aria-expanded", "true", { timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  // A received row carries no "est." tag. Scope to the expanded year's group.
+  const received = yearHeader
+    .locator("xpath=..")
     .locator("[role=button]")
     .filter({ visible: true })
     .filter({ hasNotText: /est\./i });

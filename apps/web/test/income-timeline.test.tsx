@@ -34,14 +34,21 @@ function setUrl(search: string) {
   realReplace(null, "", `/en/income${search}`);
   notify();
 }
+// The fixtures are dated 2026 and the timeline expands the current + next year, so pin the
+// clock to a 2026 date the cases are written against (the next-year forecast case sets its own).
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-06-15T12:00:00Z"));
   setUrl("");
   vi.spyOn(window.history, "replaceState").mockImplementation((...args) => {
     realReplace(...args);
     notify();
   });
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 vi.mock("@/lib/api", () => ({
   useApiClient: () => ({ listTransactions: vi.fn(async () => []) }),
 }));
