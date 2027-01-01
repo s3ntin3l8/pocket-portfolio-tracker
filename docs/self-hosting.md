@@ -195,7 +195,7 @@ rather than copying the volume of a running server. `docker compose down -v` and
 
 ### Back up folder storage
 
-Only with `STORAGE_PROVIDER=folder`. With the stack running:
+Only while folder storage is active (`STORAGE_PROVIDER=folder` or Folder chosen in **Admin → Storage**). With the stack running:
 
 ```bash
 pocket exec -T api tar -C /app/storage -cf - . > storage.tar

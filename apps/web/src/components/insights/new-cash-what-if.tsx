@@ -14,7 +14,7 @@ import { formatMoney } from "@/lib/utils";
 
 /** The API's `newCash` rule (a plain positive decimal string), checked before calling it. */
 function isPositiveAmount(amount: string): boolean {
-  return /^(0|[1-9]\d*)(\.\d+)?$/.test(amount) && /[1-9]/.test(amount);
+  return amount.length <= 24 && /^(0|[1-9]\d*)(\.\d+)?$/.test(amount) && /[1-9]/.test(amount);
 }
 
 /**

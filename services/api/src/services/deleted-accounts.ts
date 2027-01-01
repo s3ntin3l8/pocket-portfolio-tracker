@@ -6,6 +6,12 @@ import { adminAuditLog } from "@portfolio/db";
  * Whether the account of this sign-in subject was deleted (by its owner or an admin) since
  * a token was issued. Such a token must not create the account again; a later one may.
  * `issuedAt` is the JWT `iat` in seconds; a token without one counts as older.
+ *
+ * The comparison is deliberately fail-closed: `at` has millisecond precision while `iat`
+ * is whole seconds, so a token whose `iat` falls in the same second as the deletion
+ * (including one minted immediately after it) counts as older and is refused until the
+ * clock ticks over to the next second. The opposite bound would let a token from that
+ * same second — possibly the one that performed the deletion — re-create the account.
  */
 export async function wasAccountDeletedSince(
   db: Pick<FastifyInstance["db"], "select">,
