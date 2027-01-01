@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { withTimeout } from "@portfolio/market-data";
 
 /**
  * Scraper for Indonesian reksa-dana (mutual fund) NAV — IDR per unit — from Bibit (#110).
@@ -45,9 +46,9 @@ export function decryptBibitEnvelope(envelope: string): unknown {
   return JSON.parse(plain.toString("utf8"));
 }
 
-async function fetchPage(doFetch: typeof fetch, page: number): Promise<BibitFund[]> {
+async function fetchPage(httpFetch: typeof fetch, page: number): Promise<BibitFund[]> {
   const url = `${BIBIT_LIST_URL}?page=${page}&limit=${PAGE_LIMIT}&sort=asc&sort_by=7`;
-  const res = await doFetch(url, { headers: BIBIT_HEADERS });
+  const res = await httpFetch(url, { headers: BIBIT_HEADERS });
   if (!res.ok) return [];
   const body = (await res.json()) as { data?: unknown };
   if (typeof body.data !== "string") return [];
@@ -63,10 +64,11 @@ async function fetchPage(doFetch: typeof fetch, page: number): Promise<BibitFund
 export async function refreshBibitNav(
   doFetch: typeof fetch = globalThis.fetch,
 ): Promise<Map<string, number>> {
+  const httpFetch = withTimeout(doFetch);
   const out = new Map<string, number>();
   try {
     for (let page = 1; page <= MAX_PAGES; page++) {
-      const funds = await fetchPage(doFetch, page);
+      const funds = await fetchPage(httpFetch, page);
       for (const f of funds) {
         const nav = f.nav?.value;
         if (f.symbol && typeof nav === "number" && Number.isFinite(nav) && nav > 0) {

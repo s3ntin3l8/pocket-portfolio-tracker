@@ -1,3 +1,4 @@
+import { withTimeout } from "@portfolio/market-data";
 import { BROWSER_HEADERS } from "./http.js";
 import { GALERI24_BUYBACK_SOURCE_URL, extractBuybackFromHtml } from "./galeri24-buyback.js";
 
@@ -22,8 +23,9 @@ export const UBS_BUYBACK_SOURCE = "galeri24-ubs";
 export async function scrapeUbsBuyback(
   doFetch: typeof fetch = globalThis.fetch,
 ): Promise<number | null> {
+  const httpFetch = withTimeout(doFetch);
   try {
-    const res = await doFetch(UBS_BUYBACK_SOURCE_URL, { headers: BROWSER_HEADERS });
+    const res = await httpFetch(UBS_BUYBACK_SOURCE_URL, { headers: BROWSER_HEADERS });
     if (!res.ok) return null;
     return extractBuybackFromHtml(await res.text(), "UBS");
   } catch {

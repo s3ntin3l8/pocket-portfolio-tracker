@@ -1,4 +1,5 @@
 import { trimTrailingSlashes } from "../lib/trim-trailing-slashes.js";
+import { withTimeout } from "@portfolio/market-data";
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import fp from "fastify-plugin";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
@@ -93,11 +94,12 @@ export function createIssuerJwks(
   // The JWKS builder is a seam so tests can avoid a real network fetch.
   buildJwks: (jwksUri: URL) => JWTVerifyGetKey = createRemoteJWKSet,
 ): JWTVerifyGetKey {
+  const doFetch = withTimeout(fetchImpl);
   let jwks: JWTVerifyGetKey | null = null;
   const base = issuer.endsWith("/") ? issuer : `${issuer}/`;
   return async (protectedHeader, token) => {
     if (!jwks) {
-      const res = await fetchImpl(new URL(".well-known/openid-configuration", base));
+      const res = await doFetch(new URL(".well-known/openid-configuration", base));
       if (!res.ok) throw new Error(`oidc_discovery_failed_${res.status}`);
       const doc = (await res.json()) as { jwks_uri?: string };
       if (!doc.jwks_uri) throw new Error("oidc_no_jwks_uri");

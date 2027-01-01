@@ -5,6 +5,7 @@ import {
   EXTRACTION_PROMPT,
   TOOL_NAME,
   TRANSACTIONS_TOOL_SCHEMA,
+  VISION_TIMEOUT_MS,
   validateContracts,
   validateDrafts,
 } from "./shared.js";
@@ -61,6 +62,7 @@ export class ClaudeVisionParser implements ScreenshotParser {
 
     const res = await visionFetch(this.doFetch, `${this.baseUrl}/v1/messages`, {
       method: "POST",
+      signal: AbortSignal.timeout(VISION_TIMEOUT_MS),
       headers: {
         "content-type": "application/json",
         "x-api-key": this.apiKey,

@@ -1,4 +1,5 @@
 export * from "./types.js";
+export { withTimeout, PROVIDER_FETCH_TIMEOUT_MS } from "./http.js";
 export { FixtureProvider } from "./fixture-provider.js";
 export { MarketDataService, findGaps } from "./service.js";
 export { TwelveDataProvider, type ProviderOptions } from "./twelve-data.js";

@@ -6,6 +6,7 @@ import {
   parseHtml,
   textContent,
 } from "./html.js";
+import { withTimeout } from "@portfolio/market-data";
 import { BROWSER_HEADERS } from "./http.js";
 
 /**
@@ -32,8 +33,9 @@ export const GALERI24_BUYBACK_SOURCE = "galeri24";
 export async function scrapeGaleri24Buyback(
   doFetch: typeof fetch = globalThis.fetch,
 ): Promise<number | null> {
+  const httpFetch = withTimeout(doFetch);
   try {
-    const res = await doFetch(GALERI24_BUYBACK_SOURCE_URL, { headers: BROWSER_HEADERS });
+    const res = await httpFetch(GALERI24_BUYBACK_SOURCE_URL, { headers: BROWSER_HEADERS });
     if (!res.ok) return null;
     return extractBuybackFromHtml(await res.text());
   } catch {

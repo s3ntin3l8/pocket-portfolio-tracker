@@ -8,6 +8,7 @@ import { recordFxMissing } from "../lib/fx-missing.js";
 import { isFxCachedOnly } from "../lib/fx-cached-only.js";
 import { chunk } from "../lib/chunk.js";
 import { valuationNow } from "../lib/valuation-now.js";
+import { withTimeout } from "@portfolio/market-data";
 
 export { recordFxMissing } from "../lib/fx-missing.js";
 
@@ -31,10 +32,13 @@ export interface FxProvider {
  * → { rates: { <to>: rate } }. Configured via env; absent in tests.
  */
 export class HttpFxProvider implements FxProvider {
+  private readonly doFetch: typeof fetch;
   constructor(
     private readonly baseUrl: string,
-    private readonly doFetch: typeof fetch = globalThis.fetch,
-  ) {}
+    doFetch: typeof fetch = globalThis.fetch,
+  ) {
+    this.doFetch = withTimeout(doFetch);
+  }
 
   async getRate(from: string, to: string): Promise<number | null> {
     try {
@@ -57,10 +61,13 @@ export class HttpFxProvider implements FxProvider {
  * `[{ date, base, quote, rate }, ...]`.
  */
 export class FrankfurterFxProvider implements FxProvider {
+  private readonly doFetch: typeof fetch;
   constructor(
     private readonly baseUrl = "https://api.frankfurter.dev/v2",
-    private readonly doFetch: typeof fetch = globalThis.fetch,
-  ) {}
+    doFetch: typeof fetch = globalThis.fetch,
+  ) {
+    this.doFetch = withTimeout(doFetch);
+  }
 
   async getRate(from: string, to: string): Promise<number | null> {
     try {

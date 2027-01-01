@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { BorseFrankfurtProvider } from "../../src/services/borse-frankfurt.js";
 
 function mockFetch(body: unknown, status = 200) {
@@ -8,6 +8,22 @@ function mockFetch(body: unknown, status = 200) {
     json: async () => body,
     text: async () => JSON.stringify(body),
   })) as unknown as typeof fetch;
+}
+
+// Node's native AbortSignal.timeout is not driven by Vitest's fake timers; route it
+// through a faked setTimeout so the advance below triggers the abort deterministically.
+function fakeAbortTimeouts() {
+  return vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+    const controller = new AbortController();
+    setTimeout(
+      () =>
+        controller.abort(
+          new DOMException("The operation was aborted due to timeout", "TimeoutError"),
+        ),
+      ms,
+    );
+    return controller.signal;
+  });
 }
 
 describe("BorseFrankfurtProvider", () => {
@@ -68,5 +84,24 @@ describe("BorseFrankfurtProvider", () => {
       })) as unknown as typeof fetch,
     });
     expect(await provider.search("anything")).toEqual([]);
+  });
+
+  it("resolves to an empty result after the search fetch times out", async () => {
+    vi.useFakeTimers();
+    try {
+      const timeout = fakeAbortTimeouts();
+      const hang = ((_url: unknown, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+        })) as unknown as typeof fetch;
+      const provider = new BorseFrankfurtProvider({ salt: "testsalt", fetch: hang });
+      const assertion = expect(provider.search("Deutsche Post")).resolves.toEqual([]);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await assertion;
+      expect(timeout).toHaveBeenCalledWith(10_000);
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
   });
 });
