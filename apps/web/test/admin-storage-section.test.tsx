@@ -123,15 +123,41 @@ describe("StorageSection", () => {
         name: /Storage disk: Pocket files 2.00 GB, other data 78.00 GB, free 40.00 GB/,
       }),
     ).toBeInTheDocument();
+    const showAll = screen.getByRole("button", { name: "Show all 10 tables" });
+    const root = document.getElementById(showAll.getAttribute("aria-controls")!)!;
+    expect(root).toHaveClass("collapsible");
+    expect(root).toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "false");
     const table = screen.getByRole("table");
     expect(within(table).getAllByRole("row")).toHaveLength(TABLES_SHOWN + 1);
     expect(within(table).getAllByRole("rowheader")[0]).toHaveTextContent("table_0");
-    fireEvent.click(screen.getByRole("button", { name: "Show all 10 tables" }));
-    expect(within(table).getAllByRole("row")).toHaveLength(11);
-    expect(screen.getByRole("button", { name: "Show fewer tables" })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
+    expect(screen.queryByText("table_9")).toBeNull();
+
+    fireEvent.click(showAll);
+    expect(root).not.toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "true");
+    const tables = screen.getAllByRole("table");
+    expect(tables).toHaveLength(2);
+    expect(within(tables[0]).getAllByRole("row")).toHaveLength(TABLES_SHOWN + 1);
+    expect(within(tables[1]).getAllByRole("row")).toHaveLength(3);
+    expect(within(tables[1]).getAllByRole("rowheader")[0]).toHaveTextContent("table_8");
+    expect(within(tables[1]).getAllByRole("rowheader")[1]).toHaveTextContent("table_9");
+    const showFewer = screen.getByRole("button", { name: "Show fewer tables" });
+    expect(showFewer).toHaveAttribute("aria-expanded", "true");
+
+    vi.stubGlobal("CSS", { supports: vi.fn(() => true) });
+    document.documentElement.style.setProperty("--transition-collapsible", "none");
+    try {
+      fireEvent.click(showFewer);
+      expect(showFewer).toHaveAttribute("aria-expanded", "false");
+      expect(root).toHaveAttribute("hidden");
+      expect(root).toHaveAttribute("data-open", "false");
+      expect(screen.getAllByRole("table")).toHaveLength(1);
+      expect(screen.queryByText("table_9")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      document.documentElement.style.removeProperty("--transition-collapsible");
+    }
   });
 
   it("says when object storage is not used, and when stats are unavailable", () => {

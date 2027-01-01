@@ -3,6 +3,7 @@
 import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Collapsible } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 import {
   CORE_TYPES,
@@ -139,7 +140,7 @@ export function TypeRow({
 
   return (
     // minmax(0, 1fr): the row may be narrower than its pills (it is measured, then fitted).
-    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)]">
       <div className="relative min-w-0">
         <div
           ref={rowRef}
@@ -196,42 +197,42 @@ export function TypeRow({
         </div>
       </div>
 
-      <div
-        id={trayId}
-        hidden={!open}
-        className="grid gap-3 rounded-strip bg-muted px-3 pb-2 pt-3 shadow-[inset_0_0_0_1px_var(--line)]"
-      >
-        {groups.map((g) => (
-          <div key={g.key} role="group" aria-label={groupLabel[g.key]}>
-            <span className="text-xs font-semibold uppercase tracking-label text-muted-foreground">
-              {groupLabel[g.key]}
-            </span>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {g.types.map((ty) => (
-                <button
-                  key={ty}
-                  type="button"
-                  aria-pressed={ty === type}
-                  onClick={() => choose(ty)}
-                  className={cn(PILL, ty === type ? PILL_ON : PILL_OFF)}
-                >
-                  {tt(ty)}
-                </button>
-              ))}
-            </div>
+      <Collapsible open={open} id={trayId}>
+        <div className="pt-2">
+          <div className="grid gap-3 rounded-strip bg-muted px-3 pb-2 pt-3 shadow-[inset_0_0_0_1px_var(--line)]">
+            {groups.map((g) => (
+              <div key={g.key} role="group" aria-label={groupLabel[g.key]}>
+                <span className="text-xs font-semibold uppercase tracking-label text-muted-foreground">
+                  {groupLabel[g.key]}
+                </span>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {g.types.map((ty) => (
+                    <button
+                      key={ty}
+                      type="button"
+                      aria-pressed={ty === type}
+                      onClick={() => choose(ty)}
+                      className={cn(PILL, ty === type ? PILL_ON : PILL_OFF)}
+                    >
+                      {tt(ty)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+            {onRecordEvent && (
+              <button
+                type="button"
+                onClick={onRecordEvent}
+                className="grid min-h-hit border-t border-line pb-1 pt-2 text-left text-body-sm"
+              >
+                <span>{t("eventLinkQuestion")}</span>
+                <span className="text-xs leading-5 text-muted-foreground">{t("eventLink")}</span>
+              </button>
+            )}
           </div>
-        ))}
-        {onRecordEvent && (
-          <button
-            type="button"
-            onClick={onRecordEvent}
-            className="grid min-h-hit border-t border-line pb-1 pt-2 text-left text-body-sm"
-          >
-            <span>{t("eventLinkQuestion")}</span>
-            <span className="text-xs leading-5 text-muted-foreground">{t("eventLink")}</span>
-          </button>
-        )}
-      </div>
+        </div>
+      </Collapsible>
     </div>
   );
 }

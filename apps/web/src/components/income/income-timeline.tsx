@@ -12,6 +12,7 @@ import { useTranslations } from "next-intl";
 import { Calendar, ChevronDown, ChevronRight, Check, SearchX } from "lucide-react";
 import { useRegisterPageCommands } from "@/components/page-commands";
 import { Spinner } from "@/components/ui/spinner";
+import { Collapsible } from "@/components/ui/collapsible";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -447,24 +448,22 @@ export function IncomeTimeline({
                   )}
                 </YearHeaderButton>
 
-                {isOpen && (
-                  <>
-                    {g.assumptions && (
-                      <p className="pt-2 text-body-sm text-muted-foreground">{g.assumptions}</p>
-                    )}
-                    {loadingYear === g.year && !lazyRows ? (
-                      <div className="flex justify-center py-6">
-                        <Spinner size="md" className="text-muted-foreground" />
-                      </div>
-                    ) : displayRows ? (
-                      <IncomeEventsTable
-                        rows={displayRows}
-                        groupByMonth
-                        groupByInstrument={groupByInstrument}
-                      />
-                    ) : null}
-                  </>
-                )}
+                <Collapsible open={isOpen}>
+                  {g.assumptions && (
+                    <p className="pt-2 text-body-sm text-muted-foreground">{g.assumptions}</p>
+                  )}
+                  {loadingYear === g.year && !lazyRows ? (
+                    <div className="flex justify-center py-6">
+                      <Spinner size="md" className="text-muted-foreground" />
+                    </div>
+                  ) : displayRows ? (
+                    <IncomeEventsTable
+                      rows={displayRows}
+                      groupByMonth
+                      groupByInstrument={groupByInstrument}
+                    />
+                  ) : null}
+                </Collapsible>
               </div>
             );
           })}

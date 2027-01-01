@@ -249,6 +249,32 @@ describe("JobsTable", () => {
     );
   });
 
+  it("keeps the Show fewer control in the shared collapsible, instant under reduced motion", () => {
+    renderIntl(
+      <WithFmt>
+        {(fmt) => <JobsTable health={health} runs={runs()} fmt={fmt} schedulerAvailable />}
+      </WithFmt>,
+    );
+    expect(screen.queryByRole("button", { name: "Show fewer" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show all" }));
+    const fewer = screen.getByRole("button", { name: "Show fewer" });
+    const root = fewer.closest(".collapsible")!;
+    expect(root).toHaveAttribute("data-open", "true");
+    expect(root).not.toHaveAttribute("hidden");
+
+    vi.stubGlobal("CSS", { supports: vi.fn(() => true) });
+    document.documentElement.style.setProperty("--transition-collapsible", "none");
+    try {
+      fireEvent.click(fewer);
+      expect(root).toHaveAttribute("hidden");
+      expect(root).toHaveAttribute("data-open", "false");
+      expect(screen.queryByRole("button", { name: "Show fewer" })).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      document.documentElement.style.removeProperty("--transition-collapsible");
+    }
+  });
+
   it("Run now queues the job, keeps the inline Queued and shows the toast", async () => {
     const run = vi.fn(async () => true);
     renderIntl(
@@ -316,6 +342,34 @@ describe("run history", () => {
     fireEvent.click(toggle());
     fireEvent.click(toggle());
     expect(api.client.getAdminJobRuns).toHaveBeenCalledTimes(1);
+  });
+
+  it("animates the run history through the shared collapsible, instant under reduced motion", () => {
+    renderView();
+    const button = toggle();
+    const root = document.getElementById(button.getAttribute("aria-controls")!)!;
+    expect(root).toHaveClass("collapsible");
+    expect(root).toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "false");
+    expect(screen.queryByText("Loading run history…")).toBeNull();
+
+    fireEvent.click(button);
+    expect(root).not.toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "true");
+    expect(screen.getByText("Loading run history…")).toBeInTheDocument();
+
+    vi.stubGlobal("CSS", { supports: vi.fn(() => true) });
+    document.documentElement.style.setProperty("--transition-collapsible", "none");
+    try {
+      fireEvent.click(button);
+      expect(button).toHaveAttribute("aria-expanded", "false");
+      expect(root).toHaveAttribute("hidden");
+      expect(root).toHaveAttribute("data-open", "false");
+      expect(screen.queryByText("Loading run history…")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      document.documentElement.style.removeProperty("--transition-collapsible");
+    }
   });
 
   it("shows the error state, and retry calls again", async () => {

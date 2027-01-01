@@ -270,4 +270,31 @@ describe("AiSection · connections", () => {
     );
     expect(toast.current!.done).toHaveBeenCalledWith("Connection saved");
   });
+
+  it("keeps the credential editor in a collapsible, instant under reduced motion", () => {
+    renderSection();
+    const edit = () => screen.getByRole("button", { name: "Edit URL: Ollama (local)" });
+    expect(edit()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByDisplayValue("http://192.168.1.20:11434")).toBeNull();
+
+    fireEvent.click(edit());
+    expect(edit()).toHaveAttribute("aria-expanded", "true");
+    const input = screen.getByDisplayValue("http://192.168.1.20:11434");
+    const root = input.closest(".collapsible")!;
+    expect(root).toHaveAttribute("data-open", "true");
+    expect(root).not.toHaveAttribute("hidden");
+
+    vi.stubGlobal("CSS", { supports: vi.fn(() => true) });
+    document.documentElement.style.setProperty("--transition-collapsible", "none");
+    try {
+      fireEvent.click(edit());
+      expect(edit()).toHaveAttribute("aria-expanded", "false");
+      expect(root).toHaveAttribute("hidden");
+      expect(root).toHaveAttribute("data-open", "false");
+      expect(screen.queryByDisplayValue("http://192.168.1.20:11434")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      document.documentElement.style.removeProperty("--transition-collapsible");
+    }
+  });
 });

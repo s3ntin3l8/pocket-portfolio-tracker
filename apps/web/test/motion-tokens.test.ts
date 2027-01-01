@@ -128,7 +128,17 @@ describe("collapsible consumers", () => {
   it.each([
     "components/add-transaction-form/advanced-fields.tsx",
     "components/add-transaction-form/instrument-field.tsx",
+    "components/add-transaction-form/receipt.tsx",
+    "components/add-transaction-form/type-row.tsx",
     "components/recent-imports-section.tsx",
+    "components/income/income-timeline.tsx",
+    "components/transactions-table/summary.tsx",
+    "components/admin/jobs.tsx",
+    "components/tr-connect-flow.tsx",
+    "components/waiting-imports-section.tsx",
+    "components/admin/ai-section.tsx",
+    "components/admin/market-section.tsx",
+    "components/admin/storage-section.tsx",
   ])("%s renders the state-driven Collapsible wrapper", (rel) => {
     const src = readFileSync(path.join(srcDir, rel), "utf8");
     expect(src).toContain('from "@/components/ui/collapsible"');

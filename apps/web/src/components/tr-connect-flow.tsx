@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { apiErrorCode } from "@portfolio/api-client";
 import type { ApiClient, TrConnection } from "@portfolio/api-client";
 import { Button } from "@/components/ui/button";
+import { Collapsible } from "@/components/ui/collapsible";
 import { ConfirmActionDialog } from "@/components/ui/confirm-action-dialog";
 import { ConnectedCompactRow } from "@/components/broker/connected-compact-row";
 import { BrokerDisconnectDialog } from "@/components/broker/disconnect-dialog";
@@ -341,7 +342,7 @@ export function TrConnectFlow({
               <p className="text-body-sm text-muted-foreground">{t("renewHint")}</p>
             </div>
           )}
-          <div className={cn("space-y-4", wide && renewable && "desk:max-w-md")}>
+          <div className={cn(wide && renewable && "desk:max-w-md")}>
             {renewable && (
               <div className="flex flex-col items-start gap-3">
                 <Button type="button" onClick={renew} disabled={busy}>
@@ -352,73 +353,74 @@ export function TrConnectFlow({
                   type="button"
                   className={textButton}
                   aria-expanded={otherCredentials}
-                  aria-controls={otherCredentials ? formId : undefined}
+                  aria-controls={formId}
                   onClick={() => setOtherCredentials((v) => !v)}
                 >
                   {t("useOtherCredentials")}
                 </button>
               </div>
             )}
-            {showForm && (
-              <form
-                id={formId}
-                onSubmit={connect}
-                className={cn("space-y-4", wide && !renewable && "desk:max-w-2xl")}
-              >
-                <div
-                  className={cn(
-                    "space-y-4",
-                    wide && !renewable && "desk:grid desk:grid-cols-2 desk:gap-4 desk:space-y-0",
+            <Collapsible open={showForm} id={formId}>
+              <div className={cn(renewable && "pt-4")}>
+                <form
+                  onSubmit={connect}
+                  className={cn("space-y-4", wide && !renewable && "desk:max-w-2xl")}
+                >
+                  <div
+                    className={cn(
+                      "space-y-4",
+                      wide && !renewable && "desk:grid desk:grid-cols-2 desk:gap-4 desk:space-y-0",
+                    )}
+                  >
+                    <div className="space-y-1.5">
+                      <Label htmlFor="tr-phone">{t("phone")}</Label>
+                      <Input
+                        id="tr-phone"
+                        type="tel"
+                        placeholder="+49…"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="tr-pin">{t("pin")}</Label>
+                      <Input
+                        id="tr-pin"
+                        type="password"
+                        inputMode="numeric"
+                        value={pin}
+                        onChange={(e) => setPin(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className={textButton}
+                    onClick={() => setShowAdvanced((v) => !v)}
+                  >
+                    {t("advanced")}
+                  </button>
+                  {showAdvanced && (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="tr-waf">{t("wafToken")}</Label>
+                      <Input
+                        id="tr-waf"
+                        value={wafToken}
+                        onChange={(e) => setWafToken(e.target.value)}
+                      />
+                      <p className="text-body-sm text-muted-foreground">{t("wafTokenHint")}</p>
+                    </div>
                   )}
-                >
-                  <div className="space-y-1.5">
-                    <Label htmlFor="tr-phone">{t("phone")}</Label>
-                    <Input
-                      id="tr-phone"
-                      type="tel"
-                      placeholder="+49…"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="tr-pin">{t("pin")}</Label>
-                    <Input
-                      id="tr-pin"
-                      type="password"
-                      inputMode="numeric"
-                      value={pin}
-                      onChange={(e) => setPin(e.target.value)}
-                    />
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className={textButton}
-                  onClick={() => setShowAdvanced((v) => !v)}
-                >
-                  {t("advanced")}
-                </button>
-                {showAdvanced && (
-                  <div className="space-y-1.5">
-                    <Label htmlFor="tr-waf">{t("wafToken")}</Label>
-                    <Input
-                      id="tr-waf"
-                      value={wafToken}
-                      onChange={(e) => setWafToken(e.target.value)}
-                    />
-                    <p className="text-body-sm text-muted-foreground">{t("wafTokenHint")}</p>
-                  </div>
-                )}
 
-                <div className="flex justify-end">
-                  <Button type="submit" disabled={busy || !phone || !pin || !portfolioId}>
-                    {busy ? <Spinner size="sm" /> : <Plug className="size-4" />}
-                    {t("connect")}
-                  </Button>
-                </div>
-              </form>
-            )}
+                  <div className="flex justify-end">
+                    <Button type="submit" disabled={busy || !phone || !pin || !portfolioId}>
+                      {busy ? <Spinner size="sm" /> : <Plug className="size-4" />}
+                      {t("connect")}
+                    </Button>
+                  </div>
+                </form>
+              </div>
+            </Collapsible>
           </div>
         </div>
       )}

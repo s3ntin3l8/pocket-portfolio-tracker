@@ -13,6 +13,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Collapsible } from "@/components/ui/collapsible";
 import { Spinner } from "@/components/ui/spinner";
 import { useSaveToast } from "@/components/ui/save-toast";
 import { cn } from "@/lib/utils";
@@ -226,68 +227,66 @@ function JobRow({
       : fmt.when(health.lastRun)
     : null;
   return (
-    <li
-      data-job={job.name}
-      className={cn(
-        "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-tile px-3 py-3 tab:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1fr)_auto] tab:bg-muted/40",
-        className,
-      )}
-    >
-      <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-body font-semibold">{fmt.jobLabel(job)}</span>
-          {DELETES_DATA.has(job.name) && <StatusChip>{t("jobDeletesData")}</StatusChip>}
+    <li data-job={job.name} className={cn("rounded-tile px-3 py-3 tab:bg-muted/40", className)}>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 tab:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1fr)_auto]">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-body font-semibold">{fmt.jobLabel(job)}</span>
+            {DELETES_DATA.has(job.name) && <StatusChip>{t("jobDeletesData")}</StatusChip>}
+          </div>
+          <p className="mt-0.5 hidden text-body-sm text-muted-foreground tab:block">
+            {fmt.jobDescription(job)}
+          </p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="-ml-3"
+            aria-expanded={open}
+            aria-controls={historyId}
+            aria-label={t("jobHistoryFor", { job: fmt.jobLabel(job) })}
+            onClick={onToggle}
+          >
+            {open ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
+            {t("jobHistory")}
+          </Button>
         </div>
-        <p className="mt-0.5 hidden text-body-sm text-muted-foreground tab:block">
-          {fmt.jobDescription(job)}
-        </p>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="-ml-3"
-          aria-expanded={open}
-          aria-controls={open ? historyId : undefined}
-          aria-label={t("jobHistoryFor", { job: fmt.jobLabel(job) })}
-          onClick={onToggle}
-        >
-          {open ? <ChevronUp aria-hidden /> : <ChevronDown aria-hidden />}
-          {t("jobHistory")}
-        </Button>
-      </div>
-      <div className="col-start-2 row-span-2 row-start-1 tab:col-start-5 tab:row-span-1">
-        <JobRunButtons
-          health={health}
-          runs={runs}
-          fmt={fmt}
-          schedulerAvailable={schedulerAvailable}
-        />
-      </div>
-      <div className="hidden min-w-0 tab:block">
-        {job.cron && (
-          <code className="tabular rounded-pill bg-muted px-2 py-0.5 font-sans text-body-sm">
-            {job.cron}
-          </code>
-        )}
-        <div className="mt-1 text-body-sm text-muted-foreground">
-          {schedule ?? (job.cron ? null : t("jobNotScheduled"))}
+        <div className="col-start-2 row-span-2 row-start-1 tab:col-start-5 tab:row-span-1">
+          <JobRunButtons
+            health={health}
+            runs={runs}
+            fmt={fmt}
+            schedulerAvailable={schedulerAvailable}
+          />
+        </div>
+        <div className="hidden min-w-0 tab:block">
+          {job.cron && (
+            <code className="tabular rounded-pill bg-muted px-2 py-0.5 font-sans text-body-sm">
+              {job.cron}
+            </code>
+          )}
+          <div className="mt-1 text-body-sm text-muted-foreground">
+            {schedule ?? (job.cron ? null : t("jobNotScheduled"))}
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-body-sm text-muted-foreground tab:block">
+          <JobStateChip health={health} runs={runs} />
+          <div className="tab:mt-1">{last ? t("jobLast", { time: last }) : t("jobNever")}</div>
+          {health.next && (
+            <div className="tab:hidden">{t("jobNext", { time: fmt.when(health.next) })}</div>
+          )}
+        </div>
+        <div className="hidden text-body-sm text-muted-foreground tab:block">
+          {health.next ? t("jobNext", { time: fmt.when(health.next) }) : "—"}
         </div>
       </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-body-sm text-muted-foreground tab:block">
-        <JobStateChip health={health} runs={runs} />
-        <div className="tab:mt-1">{last ? t("jobLast", { time: last }) : t("jobNever")}</div>
-        {health.next && (
-          <div className="tab:hidden">{t("jobNext", { time: fmt.when(health.next) })}</div>
-        )}
-      </div>
-      <div className="hidden text-body-sm text-muted-foreground tab:block">
-        {health.next ? t("jobNext", { time: fmt.when(health.next) }) : "—"}
-      </div>
-      {open && (
-        <div id={historyId} className="col-span-full min-w-0 border-t border-line pt-3">
-          <JobHistoryPanel name={job.name} history={runs.history} fmt={fmt} />
+      <Collapsible open={open} id={historyId}>
+        <div className="pt-1">
+          <div className="min-w-0 border-t border-line pt-3">
+            <JobHistoryPanel name={job.name} history={runs.history} fmt={fmt} />
+          </div>
         </div>
-      )}
+      </Collapsible>
     </li>
   );
 }
@@ -434,28 +433,32 @@ export function JobsTable({
                 {t("jobsShowAll")}
               </Button>
             </li>
-            {showAll && (
-              <li className="hidden justify-end tab:flex">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-expanded
-                  aria-controls={listId}
-                  onClick={() => {
-                    setExpanded(false);
-                    const hidden = new Set(scheduled.map((h) => h.job.name));
-                    setOpenJobs(new Set([...openJobs].filter((n) => !hidden.has(n))));
-                  }}
-                >
-                  <ChevronUp aria-hidden />
-                  {t("jobsShowFewer")}
-                </Button>
-              </li>
-            )}
           </>
         )}
       </ul>
+      {scheduled.length > 0 && (
+        <div className="hidden tab:contents">
+          <Collapsible open={showAll}>
+            <div className="flex justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-expanded
+                aria-controls={listId}
+                onClick={() => {
+                  setExpanded(false);
+                  const hidden = new Set(scheduled.map((h) => h.job.name));
+                  setOpenJobs(new Set([...openJobs].filter((n) => !hidden.has(n))));
+                }}
+              >
+                <ChevronUp aria-hidden />
+                {t("jobsShowFewer")}
+              </Button>
+            </div>
+          </Collapsible>
+        </div>
+      )}
       <p className="flex flex-wrap gap-x-6 gap-y-1 border-t border-line pt-3 text-body-sm text-muted-foreground">
         <span>{t("jobsFootRun")}</span>
         <span>{t("jobsFootForce")}</span>

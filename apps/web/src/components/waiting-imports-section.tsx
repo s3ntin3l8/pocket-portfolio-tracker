@@ -19,6 +19,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { ErrorBanner } from "@/components/ui/error-banner";
 import { Spinner } from "@/components/ui/spinner";
+import { Collapsible } from "@/components/ui/collapsible";
+import { cn } from "@/lib/utils";
 
 const COMPACT_LIMIT = 3;
 const SYNC_PARSERS = new Set(["pytr", "ibkr"]);
@@ -95,8 +97,8 @@ export function WaitingImportsSection({
 
   if (waiting.length === 0) return null;
 
-  const visible =
-    expanded || waiting.length <= COMPACT_LIMIT ? waiting : waiting.slice(0, COMPACT_LIMIT);
+  const compact = waiting.slice(0, COMPACT_LIMIT);
+  const overflow = waiting.slice(COMPACT_LIMIT);
 
   async function onDiscard(id: string) {
     setBusyId(id);
@@ -113,6 +115,92 @@ export function WaitingImportsSection({
     }
   }
 
+  const renderItem = (imp: ImportRecord, isFirst: boolean, isLast: boolean) => {
+    const isAi = imp.parser === "ai";
+    const { sourceLabel } = sourceMeta(imp, ts);
+    const title = isAi ? t("assistantTitle") : (imp.originalFilename ?? sourceLabel);
+    const depot = imp.portfolioId ? byId.get(imp.portfolioId) : undefined;
+    const busy = busyId === imp.id;
+    const confirming = confirmId === imp.id;
+
+    return (
+      <li
+        key={imp.id}
+        className={cn(
+          "flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between",
+          isFirst && "pt-0",
+          isLast && "pb-0",
+        )}
+      >
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-pill bg-muted px-2.5 py-0.5 text-micro font-medium text-foreground">
+              {isAi && <Sparkles className="size-3.5 shrink-0" aria-hidden />}
+              {sourceLabel}
+            </span>
+            <span className="min-w-0 truncate text-body font-medium" title={title}>
+              {title}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body-sm text-muted-foreground">
+            <span className="tabular">{t("drafts", { count: imp.count })}</span>
+            <span aria-hidden>·</span>
+            {imp.portfolioId === null ? (
+              <span>{t("depotInReview")}</span>
+            ) : depot ? (
+              <DepotName name={depot.name} code={codes.get(depot.id)} />
+            ) : null}
+            {(imp.portfolioId === null || depot) && <span aria-hidden>·</span>}
+            <span className="tabular whitespace-nowrap" suppressHydrationWarning>
+              {shortDf.format(new Date(imp.createdAt))}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+          {confirming ? (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                disabled={busy}
+                onClick={() => onDiscard(imp.id)}
+              >
+                {busy && <Spinner size="xs" />}
+                {t("discard")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setConfirmId(null)}
+              >
+                {t("cancel")}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button size="sm" variant="outline" asChild>
+                <Link href={`/transactions/import/${imp.id}`}>{t("review")}</Link>
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setConfirmId(imp.id)}
+              >
+                {t("discard")}
+              </Button>
+            </>
+          )}
+        </div>
+      </li>
+    );
+  };
+
   return (
     <BentoBox
       data-testid="waiting-review"
@@ -124,89 +212,24 @@ export function WaitingImportsSection({
       }
     >
       {actionError && <ErrorBanner>{actionError}</ErrorBanner>}
-      <ul className="divide-y divide-[var(--line)]">
-        {visible.map((imp) => {
-          const isAi = imp.parser === "ai";
-          const { sourceLabel } = sourceMeta(imp, ts);
-          const title = isAi ? t("assistantTitle") : (imp.originalFilename ?? sourceLabel);
-          const depot = imp.portfolioId ? byId.get(imp.portfolioId) : undefined;
-          const busy = busyId === imp.id;
-          const confirming = confirmId === imp.id;
-
-          return (
-            <li
-              key={imp.id}
-              className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-pill bg-muted px-2.5 py-0.5 text-micro font-medium text-foreground">
-                    {isAi && <Sparkles className="size-3.5 shrink-0" aria-hidden />}
-                    {sourceLabel}
-                  </span>
-                  <span className="min-w-0 truncate text-body font-medium" title={title}>
-                    {title}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body-sm text-muted-foreground">
-                  <span className="tabular">{t("drafts", { count: imp.count })}</span>
-                  <span aria-hidden>·</span>
-                  {imp.portfolioId === null ? (
-                    <span>{t("depotInReview")}</span>
-                  ) : depot ? (
-                    <DepotName name={depot.name} code={codes.get(depot.id)} />
-                  ) : null}
-                  {(imp.portfolioId === null || depot) && <span aria-hidden>·</span>}
-                  <span className="tabular whitespace-nowrap" suppressHydrationWarning>
-                    {shortDf.format(new Date(imp.createdAt))}
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-                {confirming ? (
-                  <>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="destructive"
-                      disabled={busy}
-                      onClick={() => onDiscard(imp.id)}
-                    >
-                      {busy && <Spinner size="xs" />}
-                      {t("discard")}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      disabled={busy}
-                      onClick={() => setConfirmId(null)}
-                    >
-                      {t("cancel")}
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <Button size="sm" variant="outline" asChild>
-                      <Link href={`/transactions/import/${imp.id}`}>{t("review")}</Link>
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      disabled={busy}
-                      onClick={() => setConfirmId(imp.id)}
-                    >
-                      {t("discard")}
-                    </Button>
-                  </>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
+      <div>
+        <ul className="divide-y divide-[var(--line)]">
+          {compact.map((imp, i) =>
+            renderItem(
+              imp,
+              i === 0,
+              i === compact.length - 1 && (overflow.length === 0 || !expanded),
+            ),
+          )}
+        </ul>
+        {overflow.length > 0 && (
+          <Collapsible open={expanded}>
+            <ul className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
+              {overflow.map((imp, i) => renderItem(imp, false, i === overflow.length - 1))}
+            </ul>
+          </Collapsible>
+        )}
+      </div>
 
       {waiting.length > COMPACT_LIMIT && (
         <Button

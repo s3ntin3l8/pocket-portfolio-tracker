@@ -23,6 +23,7 @@ import type {
 } from "@portfolio/api-client";
 import { BentoBox } from "@/components/holdings/bento-box";
 import { Button } from "@/components/ui/button";
+import { Collapsible } from "@/components/ui/collapsible";
 import { Select } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
@@ -519,7 +520,7 @@ function ConnectionRow({
           />
         </div>
       )}
-      {editing && (
+      <Collapsible open={editing}>
         <CredentialEditorPanel
           label={c.label}
           isUrl={isUrl}
@@ -545,7 +546,7 @@ function ConnectionRow({
           }}
           onClose={() => onEdit(false)}
         />
-      )}
+      </Collapsible>
     </li>
   );
 }

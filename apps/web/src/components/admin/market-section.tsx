@@ -31,6 +31,7 @@ import {
 import type { AdminProvider, AdminProvidersResponse, ApiClient } from "@portfolio/api-client";
 import { BentoBox } from "@/components/holdings/bento-box";
 import { Button } from "@/components/ui/button";
+import { Collapsible } from "@/components/ui/collapsible";
 import { Switch } from "@/components/ui/switch";
 import { SortableAdminRow } from "@/components/sortable-utils";
 import { CredentialEditorPanel } from "@/components/admin/credential-editor-panel";
@@ -369,7 +370,7 @@ export function MarketSection({
                         )}
                       </div>
                     </div>
-                    {editing === p.id && (
+                    <Collapsible open={editing === p.id}>
                       <CredentialEditorPanel
                         label={p.label}
                         hasCredential={p.hasKey}
@@ -382,7 +383,7 @@ export function MarketSection({
                         }
                         onClose={() => setEditing(null)}
                       />
-                    )}
+                    </Collapsible>
                   </>
                 )}
               </SortableAdminRow>

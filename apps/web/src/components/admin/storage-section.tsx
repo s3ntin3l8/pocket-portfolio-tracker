@@ -11,6 +11,7 @@ import type {
 } from "@portfolio/api-client";
 import { BentoBox } from "@/components/holdings/bento-box";
 import { Button } from "@/components/ui/button";
+import { Collapsible } from "@/components/ui/collapsible";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -69,10 +70,32 @@ function Usage({ stats, fmt }: { stats: AdminStats; fmt: AdminFormat }) {
   const { db, objectStorage: os } = stats;
   const split = diskSplit(os);
   const tables = [...db.tables].sort((a, b) => (b.sizeBytes ?? -1) - (a.sizeBytes ?? -1));
-  const shown = allTables ? tables : tables.slice(0, TABLES_SHOWN);
+  const firstTables = tables.slice(0, TABLES_SHOWN);
+  const moreTables = tables.slice(TABLES_SHOWN);
   const largest = tables[0]?.sizeBytes ?? 0;
   const total = rowsTotal(db.tables);
   const pct = (n: number) => (split ? `${(n / split.total) * 100}%` : "0%");
+  const renderRow = (table: (typeof tables)[number]) => (
+    <tr key={table.name} className="border-t border-line">
+      <th scope="row" className="break-all py-2.5 pr-3 text-left text-body font-semibold">
+        {table.name}
+      </th>
+      <td className="tabular py-2.5 pr-3 text-right text-muted-foreground">
+        {fmt.count(table.rows)}
+      </td>
+      <td className="tabular py-2.5 pr-3 text-right">{fmt.bytes(table.sizeBytes)}</td>
+      <td aria-hidden className="hidden py-2.5 tab:table-cell">
+        <span className="block h-1 w-full max-w-48 overflow-hidden rounded-pill bg-muted">
+          <span
+            className="block h-full min-w-0.5 rounded-pill bg-foreground/70"
+            style={{
+              width: largest ? `${((table.sizeBytes ?? 0) / largest) * 100}%` : 0,
+            }}
+          />
+        </span>
+      </td>
+    </tr>
+  );
 
   return (
     <BentoBox title={t("storageTitle")} wrapTitle>
@@ -182,50 +205,61 @@ function Usage({ stats, fmt }: { stats: AdminStats; fmt: AdminFormat }) {
             {ta("statsTableBreakdownUnavailable")}
           </p>
         ) : (
-          <table id={tablesId} className="w-full text-body-sm">
-            <thead className="max-tab:sr-only">
-              <tr className="text-left text-body-sm font-semibold uppercase tracking-label text-muted-foreground">
-                <th scope="col" className="py-2 pr-3 font-semibold tab:w-[22rem]">
-                  {ta("statsColumnTable")}
-                </th>
-                <th scope="col" className="py-2 pr-3 text-right font-semibold tab:w-32">
-                  {ta("statsRowsEstimate")}
-                </th>
-                <th scope="col" className="py-2 pr-3 text-right font-semibold tab:w-24">
-                  {ta("statsColumnSize")}
-                </th>
-                <th scope="col" className="hidden py-2 tab:table-cell">
-                  <span className="sr-only">{ta("statsColumnSize")}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((table) => (
-                <tr key={table.name} className="border-t border-line">
-                  <th
-                    scope="row"
-                    className="break-all py-2.5 pr-3 text-left text-body font-semibold"
-                  >
-                    {table.name}
+          <>
+            <table className="w-full text-body-sm">
+              <colgroup>
+                <col className="tab:w-[22rem]" />
+                <col className="tab:w-32" />
+                <col className="tab:w-24" />
+                <col />
+              </colgroup>
+              <thead className="max-tab:sr-only">
+                <tr className="text-left text-body-sm font-semibold uppercase tracking-label text-muted-foreground">
+                  <th scope="col" className="py-2 pr-3 font-semibold tab:w-[22rem]">
+                    {ta("statsColumnTable")}
                   </th>
-                  <td className="tabular py-2.5 pr-3 text-right text-muted-foreground">
-                    {fmt.count(table.rows)}
-                  </td>
-                  <td className="tabular py-2.5 pr-3 text-right">{fmt.bytes(table.sizeBytes)}</td>
-                  <td aria-hidden className="hidden py-2.5 tab:table-cell">
-                    <span className="block h-1 w-full max-w-48 overflow-hidden rounded-pill bg-muted">
-                      <span
-                        className="block h-full min-w-0.5 rounded-pill bg-foreground/70"
-                        style={{
-                          width: largest ? `${((table.sizeBytes ?? 0) / largest) * 100}%` : 0,
-                        }}
-                      />
-                    </span>
-                  </td>
+                  <th scope="col" className="py-2 pr-3 text-right font-semibold tab:w-32">
+                    {ta("statsRowsEstimate")}
+                  </th>
+                  <th scope="col" className="py-2 pr-3 text-right font-semibold tab:w-24">
+                    {ta("statsColumnSize")}
+                  </th>
+                  <th scope="col" className="hidden py-2 tab:table-cell">
+                    <span className="sr-only">{ta("statsColumnSize")}</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>{firstTables.map(renderRow)}</tbody>
+            </table>
+            <Collapsible open={allTables} id={tablesId}>
+              <table className="w-full text-body-sm">
+                <colgroup>
+                  <col className="tab:w-[22rem]" />
+                  <col className="tab:w-32" />
+                  <col className="tab:w-24" />
+                  <col />
+                </colgroup>
+                {/* The split table repeats the headers invisibly so its cells keep their column names. */}
+                <thead className="sr-only">
+                  <tr className="text-left text-body-sm font-semibold uppercase tracking-label text-muted-foreground">
+                    <th scope="col" className="py-2 pr-3 font-semibold tab:w-[22rem]">
+                      {ta("statsColumnTable")}
+                    </th>
+                    <th scope="col" className="py-2 pr-3 text-right font-semibold tab:w-32">
+                      {ta("statsRowsEstimate")}
+                    </th>
+                    <th scope="col" className="py-2 pr-3 text-right font-semibold tab:w-24">
+                      {ta("statsColumnSize")}
+                    </th>
+                    <th scope="col" className="hidden py-2 tab:table-cell">
+                      <span className="sr-only">{ta("statsColumnSize")}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>{moreTables.map(renderRow)}</tbody>
+              </table>
+            </Collapsible>
+          </>
         )}
         {tables.length > TABLES_SHOWN && (
           <Button
