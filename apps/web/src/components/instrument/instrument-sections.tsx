@@ -141,14 +141,20 @@ export async function InstrumentIncomeSection({ id, locale }: SectionProps) {
         }
       : null;
   // Payment rows from the same payload; what each pick may and may not claim is documented
-  // in lib/instrument-income.ts (no lifetime count, no tax, no projected or computed date).
+  // in lib/instrument-income.ts (no projected or computed date).
   const paymentRows: IncomeKvRow[] = [];
   const last = incomeStats ? lastPayment(incomeStats.events ?? [], id) : null;
   if (last) {
+    const dateNote = day(last.date);
     paymentRows.push({
       label: t("lastPaymentLabel"),
       value: formatMoney(Number(last.amount), last.currency, locale),
-      note: day(last.date),
+      note:
+        last.tax != null
+          ? `${dateNote} · ${t("withheldTaxNote", {
+              amount: formatMoney(Number(last.tax), last.currency, locale),
+            })}`
+          : dateNote,
     });
   }
   const exDiv = incomeStats ? nextExDividend(incomeStats.upcoming ?? [], id) : null;
@@ -164,6 +170,16 @@ export async function InstrumentIncomeSection({ id, locale }: SectionProps) {
           : null,
     });
   }
+  const lifetimeCaption = t("incomeReceivedCaption");
+  const paymentCount = instrumentIncome?.paymentCount;
+  const receivedCaption =
+    paymentCount != null
+      ? `${lifetimeCaption} · ${
+          instrument.assetClass === "bond"
+            ? t("incomeCountCoupons", { count: paymentCount })
+            : t("incomeCountDividends", { count: paymentCount })
+        }`
+      : lifetimeCaption;
   return (
     <InstrumentIncomeCard
       title={t("incomeCardTitle")}
@@ -172,7 +188,7 @@ export async function InstrumentIncomeSection({ id, locale }: SectionProps) {
           ? formatMoney(Number(instrumentIncome.total), incomeStats.displayCurrency, locale)
           : null
       }
-      receivedCaption={t("incomeReceivedCaption")}
+      receivedCaption={receivedCaption}
       emptyMessage={t("incomeEmpty")}
       yieldOnCost={
         instrumentYield?.yieldOnCost != null
