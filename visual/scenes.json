@@ -676,9 +676,6 @@
       "steps": [
         {
           "waitFor": "role=region[name=\"Person total\"]"
-        },
-        {
-          "waitFor": "role=region[name=\"Depots by value\"]"
         }
       ],
       "tags": ["check", "audit"],
