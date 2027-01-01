@@ -107,6 +107,9 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
   const [menuOnPlus, setMenuOnPlus] = useState(false);
   const [portfolios, setPortfolios] = useState<ImportTargetPortfolio[] | null>(null);
   const [defaultPortfolioId, setDefaultPortfolioId] = useState("");
+  // Whether that default came from the scope (the form shows its scope note); false for a
+  // harvest prefill, whose depot comes from the harvest row itself.
+  const [initialPortfolioFromScope, setInitialPortfolioFromScope] = useState(true);
   const [initialTransaction, setInitialTransaction] = useState<AddTransactionInitial>();
   // Arrived through the share target (`?shared=1`): Import picks the shared files up.
   const [fromShare, setFromShare] = useState(false);
@@ -150,6 +153,7 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
     const request = ++portfolioRequest.current;
     pendingMenuRefresh.current = null;
     setDefaultPortfolioId(currentDefaultPortfolioId());
+    setInitialPortfolioFromScope(true);
     try {
       const fetched = await api.listPortfolios();
       if (request !== portfolioRequest.current) return null;
@@ -158,6 +162,7 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
       fetchedRef.current = mapped;
       setPortfolios(mapped);
       setDefaultPortfolioId(currentDefaultPortfolioId());
+      setInitialPortfolioFromScope(true);
     } catch {
       // A failed refresh leaves the previous choices available.
     }
@@ -339,6 +344,7 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
       )
         return;
       setDefaultPortfolioId(depotId);
+      setInitialPortfolioFromScope(false);
       openFlow("manual", { returnFocus: returnTo, prefill: prefill ?? undefined, refresh: false });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -519,6 +525,7 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
         key={shown}
         portfolios={portfolios}
         initialPortfolioId={defaultPortfolioId}
+        initialPortfolioFromScope={initialPortfolioFromScope}
         value={shown === "manual" ? "transaction" : "corporate-action"}
         onValueChange={() => {}}
         initialTransaction={shown === "manual" ? initialTransaction : undefined}

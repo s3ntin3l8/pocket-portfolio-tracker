@@ -22,6 +22,7 @@ import {
 import { useFocusScroll } from "@/lib/use-focus-scroll";
 import { useMediaQuery } from "@/lib/use-media-query";
 import { cn, formatDate } from "@/lib/utils";
+import { localToday } from "@/lib/date";
 import { formatDepotLabel } from "@/components/assistant/use-depot-directory";
 import { TypeRow } from "./add-transaction-form/type-row";
 import { DepotField, type DepotOption } from "./add-transaction-form/depot-field";
@@ -38,7 +39,6 @@ import {
 import { receiptFigures, toDecimal } from "./add-transaction-form/totals";
 import { useFormContext } from "./add-transaction-form/use-form-context";
 import {
-  localToday,
   useTransactionForm,
   type SubmitOutcome,
 } from "./add-transaction-form/use-transaction-form";

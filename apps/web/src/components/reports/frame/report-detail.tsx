@@ -1,7 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/utils";
-import { replaceUrlParam } from "@/lib/url-state";
+import { healOnLeave, replaceUrlParam } from "@/lib/url-state";
 import * as React from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -45,23 +45,10 @@ const currentHref = () =>
  *  the URL still names that entry although `pushedHref` no longer does. */
 let leavingHref: string | null = null;
 
-let healArmed = false;
-
-/** Refresh once more after Back leaves the current entry, if that entry is one `open` pushed. */
-function healOnLeave(router: { refresh: () => void }): void {
+/** Whether Back is leaving (or about to leave) an entry `open` pushed. */
+function detailNeedsHeal(): boolean {
   const href = currentHref();
-  if (healArmed || (href !== leavingHref && ![...pushedHref.values()].includes(href))) return;
-  healArmed = true;
-  window.addEventListener(
-    "popstate",
-    () => {
-      healArmed = false;
-      router.refresh();
-      // A detail opened from another detail: the entry below is a pushed one too.
-      healOnLeave(router);
-    },
-    { once: true },
-  );
+  return href === leavingHref || [...pushedHref.values()].includes(href);
 }
 
 /**
@@ -74,7 +61,7 @@ function healOnLeave(router: { refresh: () => void }): void {
  */
 export function refreshFromDetail(router: { refresh: () => void }): void {
   router.refresh();
-  healOnLeave(router);
+  healOnLeave(router, detailNeedsHeal);
 }
 
 /** The current URL with `param` set to `value` (null removes it). */

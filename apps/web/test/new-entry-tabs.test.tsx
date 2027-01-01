@@ -102,6 +102,24 @@ describe("NewEntryTabs", () => {
     expect(screen.queryByText(messages.ByHand.fromScope)).not.toBeInTheDocument();
   });
 
+  it("hides the scope note when the initial depot is pinned by the caller", () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <NewEntryTabs
+          portfolios={[
+            { id: "p1", name: "Main", brokerage: null, accountHolder: null },
+            { id: "p2", name: "DKB", brokerage: "DKB", accountHolder: null },
+          ]}
+          initialPortfolioId="p2"
+          initialPortfolioFromScope={false}
+          value="transaction"
+          onValueChange={() => {}}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.queryByText(messages.ByHand.fromScope)).not.toBeInTheDocument();
+  });
+
   it("places the depot between the type row and the instrument field", () => {
     renderTabs("transaction", [
       { id: "p1", name: "Main", brokerage: null, accountHolder: null },

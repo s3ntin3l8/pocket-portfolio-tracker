@@ -12,6 +12,7 @@ import {
 } from "../src/components/add-transaction-form";
 import { fitCoreTypes } from "../src/components/add-transaction-form/type-row";
 import { loadDraftPrefill } from "../src/components/add-transaction-form/draft-prefill";
+import { resetShallowUrlHealForTests } from "../src/lib/url-state";
 
 const search = vi.hoisted(() => ({ value: new URLSearchParams() }));
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
@@ -108,6 +109,7 @@ beforeEach(() => {
   search.value = new URLSearchParams();
   router.push.mockClear();
   router.refresh.mockClear();
+  resetShallowUrlHealForTests();
   window.history.replaceState(null, "", "/en/transactions");
 });
 
@@ -891,12 +893,11 @@ describe("AddTransaction with ?draft=", () => {
 });
 
 describe("add and enter another on a shallow URL param (#1867)", () => {
-  it("refreshes again when Back leaves the overlay entry", async () => {
+  /** Render at ?add=manual with `renderedSearch` in Next's history state and submit "another". */
+  async function addAnother(renderedSearch: string) {
     search.value = new URLSearchParams("add=manual");
-    // Next's history state on the overlay entry still says the page was rendered with no
-    // search params: what a shallow ?add= write leaves behind.
     window.history.replaceState(
-      { __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: { tree: {}, renderedSearch: "" } },
+      { __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: { tree: {}, renderedSearch } },
       "",
       "/en/transactions?add=manual",
     );
@@ -928,17 +929,50 @@ describe("add and enter another on a shallow URL param (#1867)", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: tb.another }));
     await waitFor(() => expect(client.createTransaction).toHaveBeenCalled());
-    expect(router.refresh).toHaveBeenCalledTimes(1);
+    return client;
+  }
 
-    // Back lands on the page entry below (clean URL, matching rendered search).
+  function landOn(url: string, renderedSearch: string) {
     window.history.replaceState(
-      { __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: { tree: {}, renderedSearch: "" } },
+      { __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: { tree: {}, renderedSearch } },
       "",
-      "/en/transactions",
+      url,
     );
     act(() => {
       window.dispatchEvent(new PopStateEvent("popstate"));
     });
+  }
+
+  it("refreshes again when Back leaves the overlay entry", async () => {
+    // Next's history state on the overlay entry still says the page was rendered with no
+    // search params: what a shallow ?add= write leaves behind.
+    await addAnother("");
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+
+    // Back lands on the page entry below (clean URL, matching rendered search).
+    landOn("/en/transactions", "");
     expect(router.refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not refresh again when the rendered search matches the URL", async () => {
+    // The overlay entry was rendered for ?add=manual, so leaving it needs no heal.
+    await addAnother("?add=manual");
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+
+    landOn("/en/transactions", "");
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-arms when Back lands on an entry that is itself shallow-written", async () => {
+    await addAnother("");
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+
+    // Back lands on an entry whose URL was shallow-written without a matching rendered search.
+    landOn("/en/transactions?range=1y", "");
+    expect(router.refresh).toHaveBeenCalledTimes(2);
+
+    // Leaving that entry heals again.
+    landOn("/en/transactions", "");
+    expect(router.refresh).toHaveBeenCalledTimes(3);
   });
 });

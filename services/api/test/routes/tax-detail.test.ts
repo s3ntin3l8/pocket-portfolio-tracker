@@ -155,6 +155,19 @@ describe("tax year detail routes", () => {
     expect((await get(other, "/networth/tax/detail?year=2025")).json()).toEqual([]);
   });
 
+  it("rejects a non-four-digit ?year= with invalid_year on both detail routes", async () => {
+    const t = await token("tax-detail-invalid-year");
+    const holderId = await createHolder(t);
+    const portfolioId = await createPortfolio(t, { accountHolderId: holderId });
+    for (const url of [`/portfolios/${portfolioId}/tax/detail`, "/networth/tax/detail"]) {
+      for (const year of ["abc", "99999999999"]) {
+        const res = await get(t, `${url}?year=${year}`);
+        expect(res.statusCode, `${url}?year=${year}`).toBe(400);
+        expect(res.json()).toEqual({ error: "invalid_year" });
+      }
+    }
+  });
+
   it("is readable by a read-scoped token", async () => {
     const t = await token("tax-detail-5");
     const portfolioId = await createPortfolio(t);

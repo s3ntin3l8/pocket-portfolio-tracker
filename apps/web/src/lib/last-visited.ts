@@ -28,7 +28,7 @@ const RESTORABLE_SEGMENTS = new Set([
 ]);
 
 /** Query params that hold a one-shot action rather than a view — never restored. */
-const TRANSIENT_PARAMS = ["shared", "import", "entry", "harvestInstrument"];
+const TRANSIENT_PARAMS = ["shared", "import", "entry", "harvestInstrument", "harvestDepot"];
 
 /**
  * True when `target` is a root-relative `(app)` path (+ optional query/hash) that is safe

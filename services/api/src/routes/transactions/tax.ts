@@ -512,12 +512,12 @@ export function registerTaxRoutes(app: FastifyInstance) {
   app.get<{ Params: PortfolioParams; Querystring: { year?: string } }>(
     "/portfolios/:portfolioId/tax/detail",
     { preHandler: [app.authenticate, app.requirePortfolio] },
-    async (request) => {
+    async (request, reply) => {
       const id = request.userId;
       const portfolio = request.portfolio;
-      const year = request.query.year
-        ? parseInt(request.query.year, 10)
-        : valuationNow().getUTCFullYear();
+      const parsedYear = parseYear(request.query.year);
+      if (parsedYear === "invalid") return reply.code(400).send({ error: "invalid_year" });
+      const year = parsedYear ?? valuationNow().getUTCFullYear();
       const regime = await resolveTaxRegime(app, id);
       const log = await portfolioTradeLog(app, {
         portfolio,
@@ -638,9 +638,9 @@ async function networthTaxDetail(
 ) {
   const id = request.userId;
   const { holderId } = request.query;
-  const year = request.query.year
-    ? parseInt(request.query.year, 10)
-    : valuationNow().getUTCFullYear();
+  const parsedYear = parseYear(request.query.year);
+  if (parsedYear === "invalid") return reply.code(400).send({ error: "invalid_year" });
+  const year = parsedYear ?? valuationNow().getUTCFullYear();
 
   if (holderId != null) {
     const [holder] = await app.db

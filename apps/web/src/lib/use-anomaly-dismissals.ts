@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useSaveToast } from "@/components/ui/save-toast";
 import { useRouter } from "@/i18n/navigation";
 import { useApiClient } from "@/lib/api";
+import { refreshWithShallowUrlParams } from "@/lib/url-state";
 
 /** One anomaly behind a row, with the portfolio its dismissal is recorded on. */
 export type DismissRef = PortfolioAnomalyRef & { portfolioId: string };
@@ -76,7 +77,7 @@ export function useAnomalyDismissals<T extends DismissableRow>(rows: readonly T[
       else toast.failed(() => void save(targets, dismissed));
     }
     // Also after a failure: a refused dismissal usually means the figure has moved.
-    router.refresh();
+    refreshWithShallowUrlParams(router);
   }
 
   return {

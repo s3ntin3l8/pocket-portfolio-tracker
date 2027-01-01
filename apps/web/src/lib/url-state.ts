@@ -52,22 +52,57 @@ function shallowUrlStatePending(): boolean {
   return typeof tree?.renderedSearch === "string" && tree.renderedSearch !== window.location.search;
 }
 
-let healArmed = false;
+type Refreshable = { refresh: () => void };
 
-/** Refresh once more after Back leaves an entry whose URL state was ahead of Next's tree. */
-function healOnLeave(router: { refresh: () => void }): void {
-  if (healArmed || !shallowUrlStatePending()) return;
+/** One armed heal: the router to refresh and how to tell whether the current entry needs it. */
+interface HealArm {
+  router: Refreshable;
+  needsHeal: () => boolean;
+}
+
+let healArmed = false;
+let healArms: HealArm[] = [];
+let healListener: (() => void) | null = null;
+
+/**
+ * Arm one post-Back heal: when the current entry is left by Back, refresh once, then re-arm
+ * if the entry Back landed on also needs healing (`needsHeal` is evaluated now and again after
+ * each popstate). One shared listener serves every mechanism — a shallow URL write
+ * (`refreshWithShallowUrlParams`) and a report-detail save (`refreshFromDetail`) — so a page
+ * that arms both on the same entry refreshes once, not twice.
+ */
+export function healOnLeave(router: Refreshable, needsHeal: () => boolean): void {
+  if (typeof window === "undefined" || !needsHeal()) return;
+  if (healArmed) {
+    if (!healArms.some((a) => a.router === router && a.needsHeal === needsHeal)) {
+      healArms.push({ router, needsHeal });
+    }
+    return;
+  }
   healArmed = true;
-  window.addEventListener(
-    "popstate",
-    () => {
-      healArmed = false;
-      router.refresh();
-      // The entry Back landed on can itself be shallow-written; heal again when it is left.
-      healOnLeave(router);
-    },
-    { once: true },
-  );
+  healArms = [{ router, needsHeal }];
+  healListener = () => {
+    const arms = healArms;
+    healArmed = false;
+    healArms = [];
+    healListener = null;
+    // One page has one router; the two mechanisms get their wrapper from separate hook calls, so
+    // refresh once total rather than once per distinct wrapper object.
+    if (arms.length > 0) arms[0]!.router.refresh();
+    // The entry Back landed on can itself need healing; arm again for each mechanism.
+    for (const arm of arms) healOnLeave(arm.router, arm.needsHeal);
+  };
+  window.addEventListener("popstate", healListener, { once: true });
+}
+
+/** Test-only: reset the shared heal state and detach any listener left armed by a test. */
+export function resetShallowUrlHealForTests(): void {
+  healArmed = false;
+  healArms = [];
+  if (typeof window !== "undefined" && healListener) {
+    window.removeEventListener("popstate", healListener);
+  }
+  healListener = null;
 }
 
 /**
@@ -80,5 +115,5 @@ function healOnLeave(router: { refresh: () => void }): void {
  */
 export function refreshWithShallowUrlParams(router: { refresh: () => void }): void {
   router.refresh();
-  healOnLeave(router);
+  healOnLeave(router, shallowUrlStatePending);
 }

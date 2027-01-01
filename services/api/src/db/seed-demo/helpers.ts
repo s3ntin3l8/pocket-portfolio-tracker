@@ -8,13 +8,58 @@ import { toDateKey } from "@portfolio/core";
  * fresh demo coloured them differently, and the visual check saw that as a change. Shaped as a
  * version-4 UUID.
  *
- * Transactions and instruments need it too: transactions of the same instant are ordered by id
- * (`compareLedgerOrder`), so a random id changes their order, and with it the figures.
+ * Transactions and instruments need it too. Transactions of the same instant are ordered by id
+ * (`compareLedgerOrder`), so a random id changes their order, and with it the figures. Instrument
+ * ids change tie order elsewhere: the holdings map orders cells by id, which contains
+ * `instrumentId` (`apps/web/src/components/holdings-map/model.ts`), and the bento rows sort value
+ * ties by instrument id (`apps/web/src/lib/holdings-bento.ts`) — so a random instrument id
+ * shuffles those rows too.
  */
 export function demoId(...parts: string[]): string {
   const h = createHash("sha256").update(parts.join("\u0000")).digest("hex");
   const variant = ((parseInt(h[16]!, 16) & 3) | 8).toString(16);
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${variant}${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+/** A seed transaction row's fields the fixed id is derived from (see {@link assignDemoTransactionIds}). */
+export interface SeedTransactionIdRow {
+  id?: string | null;
+  portfolioId: string;
+  instrumentId?: string | null;
+  type: string;
+  executedAt?: Date | null;
+  quantity?: string | null;
+  price?: string | null;
+  fees?: string | null;
+  tax?: string | null;
+  currency: string;
+}
+
+/**
+ * Give every seed transaction row that has no id a fixed one (see {@link demoId}), built from the
+ * row's content so that adding a differently shaped row elsewhere does not move the others' ids;
+ * `seen` numbers rows that are otherwise equal.
+ */
+export function assignDemoTransactionIds(rows: SeedTransactionIdRow[], seedEmail: string): void {
+  const seen = new Map<string, number>();
+  for (const row of rows) {
+    if (row.id) continue;
+    const content = [
+      row.portfolioId,
+      row.instrumentId ?? "",
+      row.type,
+      row.executedAt!.toISOString(),
+      row.quantity ?? "",
+      row.price ?? "",
+      row.fees ?? "",
+      row.tax ?? "",
+      row.currency,
+    ];
+    const key = content.join("|");
+    const n = seen.get(key) ?? 0;
+    seen.set(key, n + 1);
+    row.id = demoId(seedEmail, "transaction", ...content, String(n));
+  }
 }
 
 /** A fund with no ticker: its whole name is its symbol (see `seedDemo`). */

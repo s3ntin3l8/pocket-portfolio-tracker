@@ -20,6 +20,16 @@ const TEST_KEY = new TextEncoder().encode("test-key");
 // since every other rate the API returns (and the web card's formatPercent, an Intl
 // percent formatter that itself multiplies by 100) is expressed as a fraction.
 describe("computeActiveReturn", () => {
+  const compound = (rets: number[]) => {
+    let index = 100;
+    const pts: number[] = [0];
+    for (const r of rets) {
+      index *= 1 + r;
+      pts.push((index / 100 - 1) * 100);
+    }
+    return pts;
+  };
+
   it("returns activeReturn and trackingError as fractions, not percentage points", () => {
     const portfolioIndex = [
       { date: "2026-01-01", pct: "0" },
@@ -132,15 +142,6 @@ describe("computeActiveReturn", () => {
   });
 
   it("returns null correlation when either series is flat (not measurable)", () => {
-    const compound = (rets: number[]) => {
-      let index = 100;
-      const pts: number[] = [0];
-      for (const r of rets) {
-        index *= 1 + r;
-        pts.push((index / 100 - 1) * 100);
-      }
-      return pts;
-    };
     const dates = ["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04"];
     const flatPortfolio = dates.map((date) => ({ date, pct: "0" }));
     const movingBenchmark = compound([0.01, -0.02, 0.015]).map((pct, i) => ({
@@ -158,15 +159,6 @@ describe("computeActiveReturn", () => {
   });
 
   it("returns a measured number (not null) for an uncorrelated pair", () => {
-    const compound = (rets: number[]) => {
-      let index = 100;
-      const pts: number[] = [0];
-      for (const r of rets) {
-        index *= 1 + r;
-        pts.push((index / 100 - 1) * 100);
-      }
-      return pts;
-    };
     // Both have non-zero variance; the period returns are uncorrelated (covariance 0).
     const pfRets = [0.01, -0.01, 0.01, -0.01];
     const bmRets = [0.01, 0.01, -0.01, -0.01];
@@ -188,15 +180,6 @@ describe("computeActiveReturn", () => {
     // compounding r1=2%, r2=3%, r3=-1% for the portfolio and 2×r for the benchmark,
     // so computeActiveReturn's true daily-return recovery is exact and correlation
     // comes out to (numerically) 1.
-    const compound = (rets: number[]) => {
-      let index = 100;
-      const pts: number[] = [0];
-      for (const r of rets) {
-        index *= 1 + r;
-        pts.push((index / 100 - 1) * 100);
-      }
-      return pts;
-    };
     const pfRets = [0.02, 0.03, -0.01];
     const bmRets = pfRets.map((r) => r * 2);
     const dates = ["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04"];

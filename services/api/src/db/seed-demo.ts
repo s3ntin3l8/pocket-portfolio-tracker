@@ -13,7 +13,7 @@ import { ensureIncomeThisYear } from "./seed-demo/current-year-income.js";
 import { SEED_EMAIL, type SeedContext } from "./seed-demo/context.js";
 import { seedDkbAndOthers } from "./seed-demo/dkb-and-others.js";
 import { seedDraftImport } from "./seed-demo/draft-import.js";
-import { createDateHelpers, demoId } from "./seed-demo/helpers.js";
+import { assignDemoTransactionIds, createDateHelpers, demoId } from "./seed-demo/helpers.js";
 import { seedHistory } from "./seed-demo/history.js";
 import { seedInstruments } from "./seed-demo/instruments.js";
 import { seedMarketData } from "./seed-demo/market-data.js";
@@ -154,27 +154,9 @@ export async function seedDemo(patOutPath?: string, now = new Date()): Promise<v
   );
   vwcePlan[0]!.source = "csv";
 
-  // Fixed ids (see demoId), built from the row's content so that a new seed row does not move
-  // the ids of the others; `seen` numbers rows that are otherwise equal.
-  const seen = new Map<string, number>();
-  for (const row of txRows) {
-    if (row.id) continue;
-    const content = [
-      row.portfolioId,
-      row.instrumentId ?? "",
-      row.type,
-      row.executedAt!.toISOString(),
-      row.quantity ?? "",
-      row.price ?? "",
-      row.fees ?? "",
-      row.tax ?? "",
-      row.currency,
-    ];
-    const key = content.join("|");
-    const n = seen.get(key) ?? 0;
-    seen.set(key, n + 1);
-    row.id = demoId(SEED_EMAIL, "transaction", ...content, String(n));
-  }
+  // Fixed ids (see demoId / assignDemoTransactionIds), built from each row's content so that a
+  // new differently shaped seed row does not move the ids of the others.
+  assignDemoTransactionIds(txRows, SEED_EMAIL);
 
   await db.insert(transactions).values(txRows);
 

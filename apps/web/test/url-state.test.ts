@@ -1,12 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { replaceUrlParam, syncUrlParams } from "../src/lib/url-state";
+import {
+  healOnLeave,
+  replaceUrlParam,
+  resetShallowUrlHealForTests,
+  syncUrlParams,
+} from "../src/lib/url-state";
 
 describe("url-state", () => {
   beforeEach(() => {
+    resetShallowUrlHealForTests();
     window.history.replaceState(null, "", "/en/income#section");
   });
 
   afterEach(() => {
+    resetShallowUrlHealForTests();
     vi.restoreAllMocks();
   });
 
@@ -67,6 +74,19 @@ describe("url-state", () => {
     const [state, , url] = replaceSpy.mock.calls[0]!;
     expect(state).toEqual({ backToCloseMarkerId: "marker-2" });
     expect(url).toBe("/en/savings?scope=all&projection=1");
+  });
+
+  it("healOnLeave shares one popstate listener and refreshes once when armed twice", () => {
+    // The two mechanisms (report detail and a shallow URL write) each pass their own router
+    // wrapper, so the shared heal must refresh once total, not once per router object.
+    const detailRouter = { refresh: vi.fn() };
+    const shallowRouter = { refresh: vi.fn() };
+    healOnLeave(detailRouter, () => true);
+    healOnLeave(shallowRouter, () => true);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(detailRouter.refresh.mock.calls.length + shallowRouter.refresh.mock.calls.length).toBe(
+      1,
+    );
   });
 
   it("syncUrlParams handles null history.state", () => {
