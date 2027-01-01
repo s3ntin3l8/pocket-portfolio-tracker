@@ -159,6 +159,36 @@ describe("IncomeTimeline", () => {
     }
   });
 
+  it("animates a year group through the shared collapsible, instant under reduced motion", () => {
+    wrap([bbca2026, sap2025]);
+    const header = screen.getByRole("button", { name: /^2025/ });
+    const root = header.parentElement!.querySelector(".collapsible")!;
+    expect(header).toHaveAttribute("aria-expanded", "false");
+    expect(root).toHaveClass("collapsible");
+    expect(root).toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "false");
+    expect(screen.queryByText("SAP")).toBeNull();
+
+    fireEvent.click(header);
+    expect(header).toHaveAttribute("aria-expanded", "true");
+    expect(root).not.toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "true");
+    expect(screen.getAllByText("SAP").length).toBeGreaterThan(0);
+
+    vi.stubGlobal("CSS", { supports: vi.fn(() => true) });
+    document.documentElement.style.setProperty("--transition-collapsible", "none");
+    try {
+      fireEvent.click(header);
+      expect(header).toHaveAttribute("aria-expanded", "false");
+      expect(root).toHaveAttribute("hidden");
+      expect(root).toHaveAttribute("data-open", "false");
+      expect(screen.queryByText("SAP")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      document.documentElement.style.removeProperty("--transition-collapsible");
+    }
+  });
+
   it("filters to received rows only", () => {
     wrap([bbca2026, tlkm2026Forecast]);
     fireEvent.click(screen.getByRole("radio", { name: "Received" }));

@@ -174,6 +174,36 @@ describe("IncomeEventsTable — groupByInstrument", () => {
     expect(allBbca.length).toBeGreaterThanOrEqual(3);
   });
 
+  it("animates the group rows through the shared collapsible, instant under reduced motion", () => {
+    wrap(<IncomeEventsTable rows={rows} groupByInstrument />);
+    const button = screen.getByRole("button", { name: /BBCA/ });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    const root = document.getElementById(button.getAttribute("aria-controls")!)!;
+    expect(root).toHaveClass("collapsible");
+    expect(root).toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "false");
+    expect(screen.queryByText("Jan 20")).toBeNull();
+
+    fireEvent.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(root).not.toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "true");
+    expect(screen.getByText("Jan 20")).toBeInTheDocument();
+
+    vi.stubGlobal("CSS", { supports: vi.fn(() => true) });
+    document.documentElement.style.setProperty("--transition-collapsible", "none");
+    try {
+      fireEvent.click(button);
+      expect(button).toHaveAttribute("aria-expanded", "false");
+      expect(root).toHaveAttribute("hidden");
+      expect(root).toHaveAttribute("data-open", "false");
+      expect(screen.queryByText("Jan 20")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      document.documentElement.style.removeProperty("--transition-collapsible");
+    }
+  });
+
   it("shows total amount in the group header", () => {
     wrap(<IncomeEventsTable rows={rows} groupByInstrument />);
     expect(screen.getAllByText(/750,000/).length).toBeGreaterThan(0);

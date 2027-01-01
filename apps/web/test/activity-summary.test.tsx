@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import {
   ActivitySummary,
@@ -168,11 +168,28 @@ describe("ActivitySummary", () => {
     );
     const toggle = screen.getByRole("button", { expanded: false });
     const details = document.getElementById(toggle.getAttribute("aria-controls")!)!;
+    expect(details).toHaveClass("collapsible");
+    expect(details).toHaveAttribute("data-open", "false");
     expect(details.hidden).toBe(true);
+    expect(within(details).queryByText("t:cashFlowMix")).toBeNull();
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(details.hidden).toBe(false);
+    expect(details).toHaveAttribute("data-open", "true");
     expect(within(details).getByText("t:cashFlowMix")).toBeInTheDocument();
+
+    vi.stubGlobal("CSS", { supports: vi.fn(() => true) });
+    document.documentElement.style.setProperty("--transition-collapsible", "none");
+    try {
+      fireEvent.click(toggle);
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(details.hidden).toBe(true);
+      expect(details).toHaveAttribute("data-open", "false");
+      expect(within(details).queryByText("t:cashFlowMix")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      document.documentElement.style.removeProperty("--transition-collapsible");
+    }
   });
 
   it("is one box on desktop: the figures in a row, the breakdown beside them", () => {

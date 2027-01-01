@@ -249,6 +249,36 @@ describe("TrConnectFlow", () => {
     );
   });
 
+  it("animates the advanced WAF field through the shared collapsible, instant under reduced motion", () => {
+    renderFlow(makeClient());
+    const advanced = () => screen.getByRole("button", { name: "Advanced" });
+    expect(advanced()).toHaveAttribute("aria-expanded", "false");
+    const root = document.getElementById(advanced().getAttribute("aria-controls")!)!;
+    expect(root).toHaveClass("collapsible");
+    expect(root).toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "false");
+    expect(screen.queryByLabelText(/aws-waf-token/)).toBeNull();
+
+    fireEvent.click(advanced());
+    expect(advanced()).toHaveAttribute("aria-expanded", "true");
+    expect(root).not.toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "true");
+    expect(screen.getByLabelText(/aws-waf-token/)).toBeInTheDocument();
+
+    vi.stubGlobal("CSS", { supports: vi.fn(() => true) });
+    document.documentElement.style.setProperty("--transition-collapsible", "none");
+    try {
+      fireEvent.click(advanced());
+      expect(advanced()).toHaveAttribute("aria-expanded", "false");
+      expect(root).toHaveAttribute("hidden");
+      expect(root).toHaveAttribute("data-open", "false");
+      expect(screen.queryByLabelText(/aws-waf-token/)).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      document.documentElement.style.removeProperty("--transition-collapsible");
+    }
+  });
+
   it("syncs from the connected state and calls syncTr", async () => {
     const client = makeClient();
     const onChanged = renderFlow(client, CONNECTED);
@@ -298,6 +328,35 @@ describe("TrConnectFlow", () => {
 
     fireEvent.click(disclosure());
     expect(screen.queryByLabelText("Phone number")).toBeNull();
+  });
+
+  it("animates the credentials form through the shared collapsible, instant under reduced motion", () => {
+    renderFlow(makeClient(), EXPIRED);
+    const toggle = disclosure();
+    const root = document.getElementById(toggle.getAttribute("aria-controls")!)!;
+    expect(root).toHaveClass("collapsible");
+    expect(root).toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "false");
+    expect(screen.queryByLabelText("Phone number")).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(root).not.toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "true");
+    expect(screen.getByLabelText("Phone number")).toBeInTheDocument();
+
+    vi.stubGlobal("CSS", { supports: vi.fn(() => true) });
+    document.documentElement.style.setProperty("--transition-collapsible", "none");
+    try {
+      fireEvent.click(toggle);
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(root).toHaveAttribute("hidden");
+      expect(root).toHaveAttribute("data-open", "false");
+      expect(screen.queryByLabelText("Phone number")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      document.documentElement.style.removeProperty("--transition-collapsible");
+    }
   });
 
   it("shows the form directly for a never-connected depot, with no renew or disclosure", () => {

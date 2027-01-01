@@ -196,6 +196,24 @@ function runsResponse(): AdminJobRunsResponse {
 
 const health = JOBS.map((j) => jobHealth(j, NOW));
 
+/** Pin `useMediaQuery("(min-width: 760px)")` to the desktop (true) or phone (false) layout. */
+function mockWide(wide: boolean) {
+  const original = window.matchMedia;
+  window.matchMedia = ((query: string) => ({
+    matches: wide && /min-width:\s*760px/.test(query),
+    media: query,
+    onchange: null,
+    addListener: () => {},
+    removeListener: () => {},
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+  return () => {
+    window.matchMedia = original;
+  };
+}
+
 function runs(over: Partial<JobRuns> = {}): JobRuns {
   const history = { data: null, error: null, open: vi.fn(), reload: vi.fn() };
   return {
@@ -223,30 +241,95 @@ afterEach(() => {
 
 describe("JobsTable", () => {
   it("groups attention, running and scheduled; on-time jobs collapse to one row from 760px", () => {
-    renderIntl(
-      <WithFmt>
-        {(fmt) => <JobsTable health={health} runs={runs()} fmt={fmt} schedulerAvailable />}
-      </WithFmt>,
-    );
-    const rows = screen.getAllByRole("listitem");
-    const text = rows.map((r) => r.textContent ?? "");
-    expect(text[0]).toMatch(/^Needs attention\s*2/);
-    expect(text[1]).toMatch(/^Receipt GC/);
-    expect(text[1]).toMatch(/Deletes data/);
-    expect(text[1]).toMatch(/Failed/);
-    expect(text[2]).toMatch(/^Gold buyback scrape/);
-    // 12:00 is missed; 16:00 is still inside the grace period at 16:02.
-    expect(text[2]).toMatch(/Late · 1 run missed/);
-    expect(text[3]).toMatch(/^Running\s*1/);
-    expect(text[4]).toMatch(/In progress · 3 portfolios remaining/);
-    expect(screen.getByText("3 scheduled, all on time")).toBeInTheDocument();
-    expect(screen.getByText(/next: Price refresh 16:05/)).toBeInTheDocument();
-    expect(screen.getByText("Mondays")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Show all" }));
-    expect(screen.getByRole("button", { name: "Show fewer" })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
+    const restore = mockWide(true);
+    try {
+      renderIntl(
+        <WithFmt>
+          {(fmt) => <JobsTable health={health} runs={runs()} fmt={fmt} schedulerAvailable />}
+        </WithFmt>,
+      );
+      const rows = screen.getAllByRole("listitem");
+      const text = rows.map((r) => r.textContent ?? "");
+      expect(text[0]).toMatch(/^Needs attention\s*2/);
+      expect(text[1]).toMatch(/^Receipt GC/);
+      expect(text[1]).toMatch(/Deletes data/);
+      expect(text[1]).toMatch(/Failed/);
+      expect(text[2]).toMatch(/^Gold buyback scrape/);
+      // 12:00 is missed; 16:00 is still inside the grace period at 16:02.
+      expect(text[2]).toMatch(/Late · 1 run missed/);
+      expect(text[3]).toMatch(/^Running\s*1/);
+      expect(text[4]).toMatch(/In progress · 3 portfolios remaining/);
+      expect(screen.getByText("3 scheduled, all on time")).toBeInTheDocument();
+      expect(screen.getByText(/next: Price refresh 16:05/)).toBeInTheDocument();
+      // Collapsed scheduled rows are unmounted, not merely hidden.
+      expect(screen.queryByText("Mondays")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Show all" }));
+      expect(screen.getByText("Mondays")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Show fewer" })).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  it("keeps the scheduled group in the shared collapsible, instant under reduced motion", () => {
+    const restore = mockWide(true);
+    try {
+      renderIntl(
+        <WithFmt>
+          {(fmt) => <JobsTable health={health} runs={runs()} fmt={fmt} schedulerAvailable />}
+        </WithFmt>,
+      );
+      expect(screen.queryByRole("button", { name: "Show fewer" })).toBeNull();
+      expect(screen.queryByText("Mondays")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Show all" }));
+      const fewer = screen.getByRole("button", { name: "Show fewer" });
+      const root = fewer.closest<HTMLElement>(".collapsible")!;
+      expect(root).toHaveAttribute("data-open", "true");
+      expect(root).not.toHaveAttribute("hidden");
+      expect(within(root).getByText("Scheduled")).toBeInTheDocument();
+      expect(within(root).getByText("Mondays")).toBeInTheDocument();
+
+      vi.stubGlobal("CSS", { supports: vi.fn(() => true) });
+      document.documentElement.style.setProperty("--transition-collapsible", "none");
+      try {
+        fireEvent.click(fewer);
+        expect(root).toHaveAttribute("hidden");
+        expect(root).toHaveAttribute("data-open", "false");
+        expect(screen.queryByRole("button", { name: "Show fewer" })).toBeNull();
+        expect(screen.queryByText("Mondays")).toBeNull();
+        expect(screen.getByRole("button", { name: "Show all" })).toBeInTheDocument();
+      } finally {
+        vi.unstubAllGlobals();
+        document.documentElement.style.removeProperty("--transition-collapsible");
+      }
+    } finally {
+      restore();
+    }
+  });
+
+  it("on a phone lists every scheduled job without a Show all disclosure", () => {
+    const restore = mockWide(false);
+    try {
+      renderIntl(
+        <WithFmt>
+          {(fmt) => <JobsTable health={health} runs={runs()} fmt={fmt} schedulerAvailable />}
+        </WithFmt>,
+      );
+      expect(screen.queryByRole("button", { name: "Show fewer" })).toBeNull();
+      expect(screen.getByText("Mondays")).toBeInTheDocument();
+      // The Show all summary is desktop-only (hidden below 760px) and its aria-controls
+      // resolves to the always-mounted phone list, not a Collapsible.
+      const controls = document.getElementById(
+        screen.getByRole("button", { name: "Show all" }).getAttribute("aria-controls")!,
+      );
+      expect(controls?.tagName).toBe("UL");
+      expect(controls).not.toHaveClass("collapsible");
+    } finally {
+      restore();
+    }
   });
 
   it("Run now queues the job, keeps the inline Queued and shows the toast", async () => {
@@ -282,9 +365,11 @@ describe("JobsTable", () => {
         )}
       </WithFmt>,
     );
+    expect(screen.getByText("3 scheduled · none can run")).toBeInTheDocument();
+    // The queued and failed scheduled jobs are inside the Collapsible panel: open it to see them.
+    fireEvent.click(screen.getByRole("button", { name: "Show all" }));
     expect(screen.getAllByText("Queued ✓").length).toBeGreaterThan(0);
     expect(screen.getByText("Could not queue job. Is the scheduler running?")).toBeInTheDocument();
-    expect(screen.getByText("3 scheduled · none can run")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Run now: Receipt GC" })).toBeDisabled();
   });
 });
@@ -318,6 +403,34 @@ describe("run history", () => {
     expect(api.client.getAdminJobRuns).toHaveBeenCalledTimes(1);
   });
 
+  it("animates the run history through the shared collapsible, instant under reduced motion", () => {
+    renderView();
+    const button = toggle();
+    const root = document.getElementById(button.getAttribute("aria-controls")!)!;
+    expect(root).toHaveClass("collapsible");
+    expect(root).toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "false");
+    expect(screen.queryByText("Loading run history…")).toBeNull();
+
+    fireEvent.click(button);
+    expect(root).not.toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "true");
+    expect(screen.getByText("Loading run history…")).toBeInTheDocument();
+
+    vi.stubGlobal("CSS", { supports: vi.fn(() => true) });
+    document.documentElement.style.setProperty("--transition-collapsible", "none");
+    try {
+      fireEvent.click(button);
+      expect(button).toHaveAttribute("aria-expanded", "false");
+      expect(root).toHaveAttribute("hidden");
+      expect(root).toHaveAttribute("data-open", "false");
+      expect(screen.queryByText("Loading run history…")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      document.documentElement.style.removeProperty("--transition-collapsible");
+    }
+  });
+
   it("shows the error state, and retry calls again", async () => {
     api.client.getAdminJobRuns = vi
       .fn()
@@ -332,26 +445,38 @@ describe("run history", () => {
 
   it("reloads after a run started here finishes, and stays open as the job moves groups", async () => {
     vi.useFakeTimers();
-    api.client.getAdminJobs = vi.fn(async () => ({
-      schedulerAvailable: true,
-      jobs: JOBS.map((j) =>
-        j.name === "gc-staged-receipts"
-          ? { ...j, lastRunAt: "2026-12-06T16:02:10Z", lastStatus: "completed" as const }
-          : j,
-      ),
-    }));
-    renderView();
-    await act(async () => void fireEvent.click(toggle()));
-    await act(async () => {
-      fireEvent.click(screen.getAllByRole("button", { name: "Run now: Receipt GC" }).at(-1)!);
-    });
-    expect(api.client.getAdminJobRuns).toHaveBeenCalledTimes(1);
-    await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
-    expect(api.client.getAdminJobRuns).toHaveBeenCalledTimes(2);
-    expect(toggle()).toHaveAttribute("aria-expanded", "true");
-    expect(toggle().closest("li")).not.toHaveClass("tab:hidden");
-    fireEvent.click(screen.getByRole("button", { name: "Show fewer" }));
-    expect(toggle()).toHaveAttribute("aria-expanded", "false");
+    const restore = mockWide(true);
+    try {
+      api.client.getAdminJobs = vi.fn(async () => ({
+        schedulerAvailable: true,
+        jobs: JOBS.map((j) =>
+          j.name === "gc-staged-receipts"
+            ? { ...j, lastRunAt: "2026-12-06T16:02:10Z", lastStatus: "completed" as const }
+            : j,
+        ),
+      }));
+      renderView();
+      await act(async () => void fireEvent.click(toggle()));
+      await act(async () => {
+        fireEvent.click(screen.getAllByRole("button", { name: "Run now: Receipt GC" }).at(-1)!);
+      });
+      expect(api.client.getAdminJobRuns).toHaveBeenCalledTimes(1);
+      await act(() => vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS));
+      expect(api.client.getAdminJobRuns).toHaveBeenCalledTimes(2);
+      expect(toggle()).toHaveAttribute("aria-expanded", "true");
+      // The job moved into the Scheduled group, whose Collapsible opened with its history.
+      expect(toggle().closest(".collapsible")).not.toBeNull();
+      expect(toggle().closest("li")).not.toBeNull();
+      // Collapsing the group closes its histories and unmounts the scheduled rows.
+      fireEvent.click(screen.getByRole("button", { name: "Show fewer" }));
+      expect(screen.queryByRole("button", { name: "Run history: Receipt GC" })).toBeNull();
+      expect(screen.queryByText("Mondays")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Show all" }));
+      expect(toggle()).toHaveAttribute("aria-expanded", "false");
+      expect(api.client.getAdminJobRuns).toHaveBeenCalledTimes(2);
+    } finally {
+      restore();
+    }
   });
 });
 
@@ -592,15 +717,20 @@ describe("AdminView", () => {
       .fn()
       .mockResolvedValueOnce({ schedulerAvailable: true, jobs: running })
       .mockResolvedValue({ schedulerAvailable: true, jobs: done });
-    renderIntl(<AdminView data={data()} section="jobs" meId="me" meIsAdmin localAuth />);
-    fireEvent.click(screen.getByRole("button", { name: "Run now: Daily snapshot" }));
-    await waitFor(() => expect(api.client.triggerAdminJob).toHaveBeenCalled());
-    expect(await screen.findAllByText("Queued ✓")).not.toHaveLength(0);
-    await waitFor(() => expect(screen.getAllByText("In progress").length).toBeGreaterThan(0), {
-      timeout: 6_000,
-    });
-    await waitFor(() => expect(screen.queryByText("Queued ✓")).toBeNull(), { timeout: 6_000 });
-    expect(screen.getByRole("button", { name: "Run now: Daily snapshot" })).toBeEnabled();
+    const restore = mockWide(false);
+    try {
+      renderIntl(<AdminView data={data()} section="jobs" meId="me" meIsAdmin localAuth />);
+      fireEvent.click(screen.getByRole("button", { name: "Run now: Daily snapshot" }));
+      await waitFor(() => expect(api.client.triggerAdminJob).toHaveBeenCalled());
+      expect(await screen.findAllByText("Queued ✓")).not.toHaveLength(0);
+      await waitFor(() => expect(screen.getAllByText("In progress").length).toBeGreaterThan(0), {
+        timeout: 6_000,
+      });
+      await waitFor(() => expect(screen.queryByText("Queued ✓")).toBeNull(), { timeout: 6_000 });
+      expect(screen.getByRole("button", { name: "Run now: Daily snapshot" })).toBeEnabled();
+    } finally {
+      restore();
+    }
   });
 
   it("skips the client minute tick when nowPinned is true", async () => {

@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { BasisLabel } from "@/components/basis-label";
+import { Collapsible } from "@/components/ui/collapsible";
 import { cn, formatPercentUnsigned } from "@/lib/utils";
 import type {
   AllBannerData,
@@ -216,32 +217,34 @@ export function ActivitySummary({
           {breakdown?.kind === "mix" ? <MixBar rows={breakdown.rows} /> : null}
           <span className="sr-only">{toggleLabel}</span>
         </button>
-        <div id={regionId} hidden={!open} className="border-t border-line px-3.5 py-3">
-          <dl className="flex flex-col gap-2">
-            {figures.map((f, i) => (
-              <div key={i} className="min-w-0">
-                <dt className={LABEL}>{f.label}</dt>
-                <dd className="tabular text-body font-medium">{f.value}</dd>
-                {f.sub ? (
-                  <dd className={cn("tabular text-body-sm", TONE_CLASS[f.tone ?? "neutral"])}>
-                    {f.sub}
-                  </dd>
-                ) : null}
-                {f.basis ? (
-                  <dd>
-                    <BasisLabel>{f.basis}</BasisLabel>
-                  </dd>
-                ) : null}
+        <Collapsible open={open} id={regionId}>
+          <div className="border-t border-line px-3.5 py-3">
+            <dl className="flex flex-col gap-2">
+              {figures.map((f, i) => (
+                <div key={i} className="min-w-0">
+                  <dt className={LABEL}>{f.label}</dt>
+                  <dd className="tabular text-body font-medium">{f.value}</dd>
+                  {f.sub ? (
+                    <dd className={cn("tabular text-body-sm", TONE_CLASS[f.tone ?? "neutral"])}>
+                      {f.sub}
+                    </dd>
+                  ) : null}
+                  {f.basis ? (
+                    <dd>
+                      <BasisLabel>{f.basis}</BasisLabel>
+                    </dd>
+                  ) : null}
+                </div>
+              ))}
+            </dl>
+            {showBreakdown ? (
+              <div className="mt-3 border-t border-line pt-3">
+                <h2 className={cn(LABEL, "mb-2")}>{breakdown.label}</h2>
+                <BreakdownRows breakdown={breakdown} locale={locale} />
               </div>
-            ))}
-          </dl>
-          {showBreakdown ? (
-            <div className="mt-3 border-t border-line pt-3">
-              <h2 className={cn(LABEL, "mb-2")}>{breakdown.label}</h2>
-              <BreakdownRows breakdown={breakdown} locale={locale} />
-            </div>
-          ) : null}
-        </div>
+            ) : null}
+          </div>
+        </Collapsible>
       </div>
     </section>
   );

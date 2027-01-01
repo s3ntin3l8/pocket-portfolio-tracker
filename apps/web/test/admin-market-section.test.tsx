@@ -246,4 +246,31 @@ describe("MarketSection", () => {
     expect(screen.queryByRole("button", { name: "Set API key" })).toBeNull();
     expect(screen.getAllByText("Key management off").length).toBeGreaterThan(0);
   });
+
+  it("keeps the key editor in a collapsible, instant under reduced motion", () => {
+    renderSection();
+    const edit = () => screen.getByRole("button", { name: "Edit API key: Twelve Data" });
+    expect(edit()).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByPlaceholderText("Paste API key…")).toBeNull();
+
+    fireEvent.click(edit());
+    expect(edit()).toHaveAttribute("aria-expanded", "true");
+    const input = screen.getByPlaceholderText("Paste API key…");
+    const root = input.closest(".collapsible")!;
+    expect(root).toHaveAttribute("data-open", "true");
+    expect(root).not.toHaveAttribute("hidden");
+
+    vi.stubGlobal("CSS", { supports: vi.fn(() => true) });
+    document.documentElement.style.setProperty("--transition-collapsible", "none");
+    try {
+      fireEvent.click(edit());
+      expect(edit()).toHaveAttribute("aria-expanded", "false");
+      expect(root).toHaveAttribute("hidden");
+      expect(root).toHaveAttribute("data-open", "false");
+      expect(screen.queryByPlaceholderText("Paste API key…")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      document.documentElement.style.removeProperty("--transition-collapsible");
+    }
+  });
 });
