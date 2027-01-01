@@ -483,4 +483,86 @@ describe("POST /portfolios/:id/mergers", () => {
       externalId: before.externalId,
     });
   });
+
+  it.each(["out", "in"] as const)(
+    "refuses archiving the %s merger leg and leaves the row and corporate action unchanged",
+    async (side) => {
+      const m = await setupMerger(`ArchiveLeg-${side}`);
+      const read = async () =>
+        (await app.db.select().from(transactions).where(eq(transactions.id, m[side].id)))[0]!;
+      const before = await read();
+      const caBefore = await mergerRows(m.pf);
+      const res = await app.inject({
+        method: "PATCH",
+        url: `/portfolios/${m.pf}/transactions/${m[side].id}/status`,
+        headers: auth(t),
+        payload: { status: "archived" },
+      });
+      expect(res.statusCode).toBe(409);
+      expect(res.json()).toEqual({ error: "merger_leg_locked" });
+      expect(await read()).toEqual(before);
+      expect(await mergerRows(m.pf)).toEqual(caBefore);
+    },
+  );
+
+  it.each(["out", "in"] as const)(
+    "refuses merging the %s merger leg in either position, for preview and merge, leaving rows unchanged",
+    async (side) => {
+      const m = await setupMerger(`MergeLeg-${side}`);
+      const leg = (
+        await app.db.select().from(transactions).where(eq(transactions.id, m[side].id))
+      )[0]!;
+      const counterRes = await app.inject({
+        method: "POST",
+        url: `/portfolios/${m.pf}/transactions`,
+        headers: auth(t),
+        payload: {
+          type: leg.type,
+          instrumentId: leg.instrumentId,
+          quantity: leg.quantity,
+          price: leg.price,
+          currency: "EUR",
+          executedAt: "2024-02-02T00:00:00.000Z",
+        },
+      });
+      expect(counterRes.statusCode).toBe(201);
+      const counter = counterRes.json() as { id: string };
+      const rowsBefore = await app.db
+        .select()
+        .from(transactions)
+        .where(eq(transactions.portfolioId, m.pf))
+        .orderBy(transactions.id);
+      const caBefore = await mergerRows(m.pf);
+
+      for (const ids of [
+        { survivorId: leg.id, absorbedId: counter.id },
+        { survivorId: counter.id, absorbedId: leg.id },
+      ]) {
+        const preview = await app.inject({
+          method: "GET",
+          url: `/portfolios/${m.pf}/transactions/merge-preview?survivorId=${ids.survivorId}&absorbedId=${ids.absorbedId}`,
+          headers: auth(t),
+        });
+        expect(preview.statusCode).toBe(200);
+        expect(preview.json()).toMatchObject({ ok: false, blockedReason: "merger_leg" });
+
+        const merge = await app.inject({
+          method: "POST",
+          url: `/portfolios/${m.pf}/transactions/merge`,
+          headers: auth(t),
+          payload: ids,
+        });
+        expect(merge.statusCode).toBe(400);
+        expect(merge.json()).toEqual({ error: "cannot_merge_merger_leg" });
+      }
+
+      const rowsAfter = await app.db
+        .select()
+        .from(transactions)
+        .where(eq(transactions.portfolioId, m.pf))
+        .orderBy(transactions.id);
+      expect(rowsAfter).toEqual(rowsBefore);
+      expect(await mergerRows(m.pf)).toEqual(caBefore);
+    },
+  );
 });

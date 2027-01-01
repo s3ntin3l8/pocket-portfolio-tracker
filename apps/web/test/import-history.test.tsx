@@ -34,6 +34,10 @@ const reassignImport = vi.fn(async () => ({
   skippedMergers: 0,
 }));
 
+const { toast } = vi.hoisted(() => ({
+  toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() },
+}));
+
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({ refresh, push: pushMock }),
   Link: ({
@@ -57,7 +61,7 @@ vi.mock("@/lib/api", () => ({
     reassignImport,
   }),
 }));
-vi.mock("sonner", () => ({ toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast }));
 
 const PORTFOLIOS = [
   { id: "p1", name: "Main", brokerage: null, accountHolder: null },
@@ -202,6 +206,9 @@ describe("ImportHistory", () => {
     bulkClearImports.mockClear();
     bulkDeleteImports.mockClear();
     getImportDocumentUrl.mockClear();
+    toast.success.mockClear();
+    toast.info.mockClear();
+    toast.error.mockClear();
   });
 
   it("discards a draft import", async () => {
@@ -243,6 +250,25 @@ describe("ImportHistory", () => {
     fireEvent.click(screen.getByRole("button", { name: messages.Transactions.reassign.confirm }));
     await waitFor(() => expect(reassignImport).toHaveBeenCalledWith("conf1", "p1"));
     expect(refresh).toHaveBeenCalled();
+  });
+
+  it("counts skipped merger legs in the reassign toast", async () => {
+    reassignImport.mockResolvedValueOnce({
+      moved: 0,
+      skippedConflicts: 0,
+      skippedLoans: 0,
+      skippedMergers: 1,
+    });
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ImportHistory items={items} portfolios={PORTFOLIOS} />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Show completed/ }));
+    fireEvent.click(desktop().getByRole("button", { name: m.reassign }));
+    fireEvent.click(screen.getByRole("button", { name: messages.Transactions.reassign.confirm }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Moved 0; skipped 1."));
+    expect(toast.info).not.toHaveBeenCalled();
   });
 
   it("hides the import reassign action when only one portfolio exists", () => {

@@ -63,7 +63,7 @@ export function useImportActions(api: ApiClient, router: { refresh: () => void }
     try {
       const r = await api.reassignImport(reassignId, targetPortfolioId);
       const skipped = r.skippedConflicts + r.skippedLoans + r.skippedMergers;
-      if (r.moved === 0) toast.info(trx("none"));
+      if (r.moved === 0 && skipped === 0) toast.info(trx("none"));
       else if (skipped > 0) toast.success(trx("successWithSkips", { moved: r.moved, skipped }));
       else toast.success(trx("success", { count: r.moved }));
       setReassignId(null);

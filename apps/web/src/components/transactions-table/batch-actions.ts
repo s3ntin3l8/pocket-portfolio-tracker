@@ -179,7 +179,7 @@ export function useBatchActions({
         skipped += r.skippedConflicts + r.skippedLoans + r.skippedMergers;
       }
       if (failures.length === 0) {
-        if (moved === 0) toast.info(tr("none"));
+        if (moved === 0 && skipped === 0) toast.info(tr("none"));
         else if (skipped > 0) toast.success(tr("successWithSkips", { moved, skipped }));
         else toast.success(tr("success", { count: moved }));
       } else {
