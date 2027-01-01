@@ -63,13 +63,56 @@ interface HealArm {
 let healArmed = false;
 let healArms: HealArm[] = [];
 let healListener: (() => void) | null = null;
+/** Restores the history methods the armed heal wrapped; null while disarmed. */
+let restoreHistory: (() => void) | null = null;
+
+/** Drop the armed heal and detach its listener and history watchers. */
+function clearHeal(): void {
+  healArmed = false;
+  healArms = [];
+  if (typeof window !== "undefined" && healListener) {
+    window.removeEventListener("popstate", healListener);
+  }
+  healListener = null;
+  restoreHistory?.();
+  restoreHistory = null;
+}
+
+/**
+ * Detach the arm once its entry stops being current: a push puts a new entry above it, and a
+ * replace that changes the pathname navigates it away. A shallow same-pathname replace
+ * (`syncUrlParams` / `replaceUrlParam`) keeps the entry, so the armed heal survives it.
+ */
+function watchHistoryEntry(): void {
+  if (restoreHistory || typeof window === "undefined") return;
+  const history = window.history;
+  const pushState = history.pushState;
+  const replaceState = history.replaceState;
+  history.pushState = (data: unknown, unused: string, url?: string | URL | null) => {
+    clearHeal();
+    return pushState.call(history, data, unused, url);
+  };
+  history.replaceState = (data: unknown, unused: string, url?: string | URL | null) => {
+    const nextPathname =
+      url === undefined || url === null
+        ? window.location.pathname
+        : new URL(String(url), window.location.href).pathname;
+    if (nextPathname !== window.location.pathname) clearHeal();
+    return replaceState.call(history, data, unused, url);
+  };
+  restoreHistory = () => {
+    history.pushState = pushState;
+    history.replaceState = replaceState;
+  };
+}
 
 /**
  * Arm one post-Back heal: when the current entry is left by Back, refresh once, then re-arm
  * if the entry Back landed on also needs healing (`needsHeal` is evaluated now and again after
  * each popstate). One shared listener serves every mechanism — a shallow URL write
  * (`refreshWithShallowUrlParams`) and a report-detail save (`refreshFromDetail`) — so a page
- * that arms both on the same entry refreshes once, not twice.
+ * that arms both on the same entry refreshes once, not twice. Navigating to another entry by a
+ * client link clears the arm instead of leaving its listener behind for a later Back.
  */
 export function healOnLeave(router: Refreshable, needsHeal: () => boolean): void {
   if (typeof window === "undefined" || !needsHeal()) return;
@@ -83,9 +126,7 @@ export function healOnLeave(router: Refreshable, needsHeal: () => boolean): void
   healArms = [{ router, needsHeal }];
   healListener = () => {
     const arms = healArms;
-    healArmed = false;
-    healArms = [];
-    healListener = null;
+    clearHeal();
     // One page has one router; the two mechanisms get their wrapper from separate hook calls, so
     // refresh once total rather than once per distinct wrapper object.
     if (arms.length > 0) arms[0]!.router.refresh();
@@ -93,16 +134,12 @@ export function healOnLeave(router: Refreshable, needsHeal: () => boolean): void
     for (const arm of arms) healOnLeave(arm.router, arm.needsHeal);
   };
   window.addEventListener("popstate", healListener, { once: true });
+  watchHistoryEntry();
 }
 
 /** Test-only: reset the shared heal state and detach any listener left armed by a test. */
 export function resetShallowUrlHealForTests(): void {
-  healArmed = false;
-  healArms = [];
-  if (typeof window !== "undefined" && healListener) {
-    window.removeEventListener("popstate", healListener);
-  }
-  healListener = null;
+  clearHeal();
 }
 
 /**

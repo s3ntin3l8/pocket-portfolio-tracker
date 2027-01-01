@@ -79,7 +79,7 @@ export function UploadStep({
       <input
         ref={fileRef}
         type="file"
-        accept=".csv,text/csv,image/*,application/pdf"
+        accept=".csv,text/csv,image/png,image/jpeg,image/webp,application/pdf"
         multiple
         className="sr-only"
         aria-label={t("dropzone.cta")}

@@ -9,7 +9,8 @@ import { expect, test } from "@playwright/test";
 
 const TRANSACTIONS = "/en/transactions";
 const API = "/api/backend";
-const FILE_INPUT = 'input[type="file"][accept=".csv,text/csv,image/*,application/pdf"]';
+const FILE_INPUT =
+  'input[type="file"][accept=".csv,text/csv,image/png,image/jpeg,image/webp,application/pdf"]';
 
 /** A generic CSV the parser reads into one draft. */
 function csvRow(row: string) {
@@ -33,7 +34,7 @@ test("a file becomes a row and Review hands it to the review page", async ({ pag
   await expect(overlay.getByText("Drop files anywhere here")).toBeVisible();
 
   await page
-    .locator('input[type="file"][accept=".csv,text/csv,image/*,application/pdf"]')
+    .locator(FILE_INPUT)
     .setInputFiles({ name: "e2e-orders.csv", mimeType: "text/csv", buffer: csv() });
   const files = overlay.getByRole("list", { name: "Files" });
   await expect(files.getByText("e2e-orders.csv")).toBeVisible();

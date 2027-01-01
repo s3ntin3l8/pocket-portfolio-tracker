@@ -1753,7 +1753,7 @@
       "schemes": ["dark"],
       "steps": [
         {
-          "click": "role=link[name=\"MSFT\"] >> nth=0"
+          "click": "role=link[name=\"VFV\"] >> nth=0"
         },
         {
           "waitFor": "role=region[name=\"Income from this position\"]"

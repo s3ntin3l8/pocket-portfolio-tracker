@@ -103,8 +103,9 @@ export interface IncomeEvent {
   quantity?: string;
   /**
    * Tax withheld on this payment, in the event's own `currency`; omitted when the stored tax
-   * was null or zero. Producer: `buildIncomeStats`; consumer: `InstrumentIncomeSection`
-   * (`lastPayment` sums the day's rows).
+   * was null or zero. Producers: `buildIncomeStats` and the `?eventsYear=` branch of
+   * `GET /networth/income` (`services/api/src/routes/transactions/income.ts`); consumer:
+   * `InstrumentIncomeSection` (`lastPayment` sums the day's rows).
    */
   tax?: string | null;
 }

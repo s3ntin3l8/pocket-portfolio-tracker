@@ -48,6 +48,9 @@ type TimelineGroup = {
   assumptions?: ReactNode;
 };
 
+/** The panel a year header controls; the header and its Collapsible share the id. */
+const yearPanelId = (year: string) => `income-year-panel-${year}`;
+
 /** A year group's sticky header: a tappable `backdrop-filter` layer, so it repaints on resume
  *  (#451). Its own component so each header owns a ref. */
 function YearHeaderButton(props: Omit<ComponentProps<"button">, "type" | "className" | "ref">) {
@@ -423,6 +426,7 @@ export function IncomeTimeline({
               <div key={g.year}>
                 <YearHeaderButton
                   aria-expanded={isOpen}
+                  aria-controls={yearPanelId(g.year)}
                   onClick={() => {
                     toggle(g.year);
                     if (!hasRows && !lazyRows && loadingYear !== g.year) loadYear(g.year);
@@ -448,7 +452,7 @@ export function IncomeTimeline({
                   )}
                 </YearHeaderButton>
 
-                <Collapsible open={isOpen}>
+                <Collapsible open={isOpen} id={yearPanelId(g.year)}>
                   {g.assumptions && (
                     <p className="pt-2 text-body-sm text-muted-foreground">{g.assumptions}</p>
                   )}

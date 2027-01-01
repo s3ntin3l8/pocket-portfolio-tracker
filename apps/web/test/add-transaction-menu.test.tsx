@@ -650,7 +650,10 @@ describe("URL entry points (shell instance only)", () => {
       renderShell();
       await screen.findByTestId("entry-tabs");
       expect(getSummary).toHaveBeenCalledWith("p2");
-      expect(lastEntryTabsProps.current).toMatchObject({ initialPortfolioId: "p2" });
+      expect(lastEntryTabsProps.current).toMatchObject({
+        initialPortfolioId: "p2",
+        initialPortfolioFromScope: true,
+      });
       expect(search().has("harvestDepot")).toBe(false);
     });
 

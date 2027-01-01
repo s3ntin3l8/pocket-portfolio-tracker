@@ -30,6 +30,7 @@ import {
   ScrapedNavProvider,
 } from "../../src/services/market-data/providers.js";
 import { dropStaleQuotes } from "../../src/services/price-cache.js";
+import { fakeAbortTimeouts } from "../fake-abort-timeouts.js";
 
 // A trimmed real-structure snapshot of galeri24.co.id/harga-emas (Nuxt CSS-grid, no tables).
 const GALERI24_HTML = readFileSync(
@@ -80,22 +81,6 @@ describe("extractBuybackFromHtml", () => {
     expect(extractBuybackFromHtml("<html><body>no price here</body></html>")).toBeNull();
   });
 });
-
-// Node's native AbortSignal.timeout is not driven by Vitest's fake timers; route it
-// through a faked setTimeout so the advance below triggers the abort deterministically.
-function fakeAbortTimeouts() {
-  return vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
-    const controller = new AbortController();
-    setTimeout(
-      () =>
-        controller.abort(
-          new DOMException("The operation was aborted due to timeout", "TimeoutError"),
-        ),
-      ms,
-    );
-    return controller.signal;
-  });
-}
 
 describe("scraper fetch timeout", () => {
   it("scrapeAntamBuyback resolves null after 10s", async () => {

@@ -12,6 +12,8 @@
  *   1019 — statement still generating → retry (up to MAX_RETRIES)
  */
 
+import { isAbortError } from "../../lib/abort-error.js";
+
 const DEFAULT_BASE_URL = "https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService";
 const MAX_RETRIES = 10;
 const RETRY_DELAY_MS = 5_000;
@@ -39,11 +41,6 @@ export interface IbkrFlexClient {
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function isAbortError(err: unknown): boolean {
-  const name = (err as { name?: unknown } | null)?.name;
-  return name === "TimeoutError" || name === "AbortError";
 }
 
 function parseErrorCode(xml: string): string | null {

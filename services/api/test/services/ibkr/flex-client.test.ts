@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { createFlexClient, IbkrFlexError } from "../../../src/services/ibkr/flex-client.js";
+import { fakeAbortTimeouts } from "../../fake-abort-timeouts.js";
 
 // Helpers for building XML responses mimicking the Flex Web Service.
 
@@ -46,22 +47,6 @@ function makeFetch(
       text: async () => entry.body,
     } as Response;
   };
-}
-
-// Node's native AbortSignal.timeout is not driven by Vitest's fake timers; route it
-// through a faked setTimeout so the advance below triggers the abort deterministically.
-function fakeAbortTimeouts() {
-  return vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
-    const controller = new AbortController();
-    setTimeout(
-      () =>
-        controller.abort(
-          new DOMException("The operation was aborted due to timeout", "TimeoutError"),
-        ),
-      ms,
-    );
-    return controller.signal;
-  });
 }
 
 describe("createFlexClient — fetchFlexStatement", () => {

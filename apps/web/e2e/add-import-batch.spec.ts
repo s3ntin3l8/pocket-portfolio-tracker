@@ -28,7 +28,9 @@ test("two files get their own depots and open one batch review page", async ({ p
   await expect(overlay).toBeVisible({ timeout: 20_000 });
 
   await page
-    .locator('input[type="file"][accept=".csv,text/csv,image/*,application/pdf"]')
+    .locator(
+      'input[type="file"][accept=".csv,text/csv,image/png,image/jpeg,image/webp,application/pdf"]',
+    )
     .setInputFiles([
       { name: "e2e-batch-a.csv", mimeType: "text/csv", buffer: csv("BBCA") },
       { name: "e2e-batch-b.csv", mimeType: "text/csv", buffer: csv("TLKM") },

@@ -131,7 +131,7 @@ const png = (name: string) => new File(["x"], name, { type: "image/png" });
 
 function pick(files: File[]) {
   const input = document.querySelector<HTMLInputElement>(
-    'input[type="file"][accept=".csv,text/csv,image/*,application/pdf"]',
+    'input[type="file"][accept=".csv,text/csv,image/png,image/jpeg,image/webp,application/pdf"]',
   )!;
   fireEvent.change(input, { target: { files } });
 }
@@ -164,7 +164,10 @@ describe("ImportWorkspace, empty", () => {
     expect(screen.getByText(T.parsers)).toBeInTheDocument();
     // Three native pickers, each its own input (camera, photos, files).
     expect(screen.getByLabelText(T.takePhotoLabel)).toHaveAttribute("capture", "environment");
-    expect(screen.getByLabelText(T.photosLabel)).toHaveAttribute("accept", "image/*");
+    expect(screen.getByLabelText(T.photosLabel)).toHaveAttribute(
+      "accept",
+      "image/png,image/jpeg,image/webp",
+    );
     expect(screen.getByLabelText(T.filesLabel)).toHaveAttribute(
       "accept",
       ".csv,text/csv,application/pdf",
