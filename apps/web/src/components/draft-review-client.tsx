@@ -27,7 +27,26 @@ import { consumeAssistantReturn, scheduleAssistantReopen } from "@/lib/assistant
 import { useImportConfirm } from "@/lib/use-import-confirm";
 import { useTimeout } from "@/lib/use-timeout";
 import { classifyImportError } from "@/lib/import-errors";
+import {
+  buildImportReviewSnapshot,
+  clearImportReviewSnapshot,
+  readImportReviewSnapshot,
+  reindexAfterPartialConfirm,
+  snapshotMatchesServer,
+  writeImportReviewSnapshot,
+} from "@/lib/import-review-storage";
 import { useRouter } from "@/i18n/navigation";
+
+function sameLikelyDuplicate(a: LikelyDuplicate | null | undefined, b: LikelyDuplicate | null) {
+  if (!a || !b) return !a && !b;
+  return (
+    a.kind === b.kind &&
+    Boolean(a.sameRecord) === Boolean(b.sameRecord) &&
+    a.source === b.source &&
+    a.executedAt === b.executedAt &&
+    (a.matchedTransactionId ?? null) === (b.matchedTransactionId ?? null)
+  );
+}
 
 /**
  * Review and confirm an already-staged draft import (e.g. a Trade Republic sync, or a
@@ -61,6 +80,21 @@ export function DraftReviewClient({
     initial.map((d, i) => withUid(d, importId, i)),
   );
   const [issues, setIssues] = useState<ImportIssue[]>(initialIssues);
+  /** The review's current "Add anyway" marks, also kept for the snapshot. */
+  const [importAnyway, setImportAnywayMarks] = useState<string[]>([]);
+  /**
+   * The server's draft list as the review currently knows it (one entry per server
+   * position, in order). A second partial confirm can land before the refreshed props
+   * arrive, so re-indexing must use this list rather than the stale `initial` prop.
+   */
+  const [serverDrafts, setServerDrafts] = useState<Array<{ externalId?: string | null }>>(() =>
+    initial.map((d) => ({ externalId: d.externalId ?? null })),
+  );
+  // Remount the table after a restored snapshot so its local marks seed from the snapshot.
+  const [reviewKey, setReviewKey] = useState(0);
+  const [hydrated, setHydrated] = useState(false);
+  const lastSavedRef = useRef<string | null>(null);
+  const suppressSaveRef = useRef(false);
 
   // Transient "N transactions imported" banner after a partial confirm.
   const [importedCount, setImportedCount] = useState<number | null>(null);
@@ -77,7 +111,84 @@ export function DraftReviewClient({
   const [matchTx, setMatchTx] = useState<TxRow | null>(null);
   const depotCodes = useMemo(() => depotCodesById(portfolios), [portfolios]);
 
+  // Restore the review's unsaved edits from sessionStorage once on mount (browser reload or
+  // remount after a failed refresh). Only a snapshot for this import that still matches the
+  // server's draft list is used; anything else is dropped and the server's drafts stay.
+  /* eslint-disable react-hooks/set-state-in-effect -- restore the saved review after hydration: the server render and first client render must match */
+  useEffect(() => {
+    const currentServerDrafts = initial.map((d) => ({ externalId: d.externalId ?? null }));
+    const currentServerIndices = currentServerDrafts.map((_, i) => i);
+    const snapshot = readImportReviewSnapshot(importId);
+    if (snapshot && snapshotMatchesServer(snapshot, initial)) {
+      const restoredDraftUids = new Set(snapshot.drafts.map((draft) => draft.uid));
+      const restoredMarks = snapshot.importAnyway.filter((uid) => restoredDraftUids.has(uid));
+      // Only adopt the saved depot while it still exists (it may have been deleted before
+      // the reload), otherwise fall back to the import's own portfolio or the first one.
+      const restoredPortfolioId =
+        snapshot.portfolioId === "" ||
+        snapshot.portfolioId === initialPortfolioId ||
+        portfolios.some((p) => p.id === snapshot.portfolioId)
+          ? snapshot.portfolioId
+          : (initialPortfolioId ?? portfolios[0]?.id ?? "");
+      setDrafts(snapshot.drafts);
+      setIssues(snapshot.issues);
+      setPortfolioId(restoredPortfolioId);
+      setImportAnywayMarks(restoredMarks);
+      setReviewKey((key) => key + 1);
+      setServerDrafts(currentServerDrafts);
+      const restoredSnapshot = buildImportReviewSnapshot({
+        importId,
+        drafts: snapshot.drafts,
+        issues: snapshot.issues,
+        portfolioId: restoredPortfolioId,
+        importAnyway: restoredMarks,
+        knownServerIdx: currentServerIndices,
+      });
+      lastSavedRef.current = JSON.stringify(restoredSnapshot);
+      // Keep the stored baseline in step with the server list we just validated against.
+      writeImportReviewSnapshot(restoredSnapshot);
+    } else {
+      if (snapshot) clearImportReviewSnapshot(importId);
+      lastSavedRef.current = JSON.stringify(
+        buildImportReviewSnapshot({
+          importId,
+          drafts,
+          issues,
+          portfolioId,
+          importAnyway: [],
+          knownServerIdx: currentServerIndices,
+        }),
+      );
+    }
+    setHydrated(true);
+    // Only on mount for this import: later edits are this session's state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [importId]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  // Save the review's unsaved state whenever it changes. `hydrated` starts the effect after the
+  // restore read; the serialization guard skips the first run so a dropped snapshot is not
+  // immediately written again.
+  useEffect(() => {
+    if (!hydrated || suppressSaveRef.current) return;
+    const snapshot = buildImportReviewSnapshot({
+      importId,
+      drafts,
+      issues,
+      portfolioId,
+      importAnyway,
+      knownServerIdx: serverDrafts.map((_, index) => index),
+    });
+    const serialized = JSON.stringify(snapshot);
+    if (serialized === lastSavedRef.current) return;
+    lastSavedRef.current = serialized;
+    writeImportReviewSnapshot(snapshot);
+  }, [hydrated, importId, drafts, issues, portfolioId, importAnyway, serverDrafts]);
+
   function backToImport() {
+    suppressSaveRef.current = true;
+    lastSavedRef.current = null;
+    clearImportReviewSnapshot(importId);
     const returnTo = consumeAssistantReturn(importId);
     if (returnTo !== null) scheduleAssistantReopen(returnTo);
     router.push(returnTo ?? scoped("/transactions"));
@@ -118,9 +229,30 @@ export function DraftReviewClient({
     getPortfolioId: () => portfolioId || undefined,
     client: api,
     onFullSuccess: () => backToImport(),
-    onPartialSuccess: (count) => {
+    onPartialSuccess: (count, confirmedDrafts) => {
       setImportedCount(count);
       hideImported.schedule(() => setImportedCount(null), 5000);
+      // The server pruned the confirmed rows and re-indexed what is left. Drop the old
+      // snapshot and save the remaining review against the new server positions. Re-index
+      // against the server list this review currently knows, not the `initial` prop: a
+      // second partial confirm can land before refreshed props arrive.
+      const reindexed = reindexAfterPartialConfirm(drafts, serverDrafts, confirmedDrafts);
+      const remainingUids = new Set(reindexed.drafts.map((draft) => draft.uid));
+      const nextMarks = importAnyway.filter((uid) => remainingUids.has(uid));
+      const snapshot = buildImportReviewSnapshot({
+        importId,
+        drafts: reindexed.drafts,
+        issues,
+        portfolioId,
+        importAnyway: nextMarks,
+        knownServerIdx: reindexed.knownServerIdx,
+      });
+      clearImportReviewSnapshot(importId);
+      writeImportReviewSnapshot(snapshot);
+      lastSavedRef.current = JSON.stringify(snapshot);
+      setDrafts(reindexed.drafts);
+      setImportAnywayMarks(nextMarks);
+      setServerDrafts(reindexed.serverDrafts);
       router.refresh();
     },
     getErrorMessage: (err) =>
@@ -129,11 +261,25 @@ export function DraftReviewClient({
         : t("reviewError"),
   });
 
+  function handleAddAnywayChange(uids: string[]) {
+    // Before the restore read settles, an empty report is the initial table mount — not the
+    // user clearing the marks — so it must not overwrite the marks a snapshot is restoring.
+    if (!hydrated) {
+      setImportAnyway(uids);
+      return;
+    }
+    setImportAnywayMarks((prev) =>
+      prev.length === uids.length && prev.every((uid, index) => uid === uids[index]) ? prev : uids,
+    );
+    setImportAnyway(uids);
+  }
+
   function applyAnnotations(annotations: DuplicateAnnotation[], pid: string) {
     setAnnotatedFor(pid);
     const byServerIdx = new Map(annotations.map((a) => [a.draftIndex, a]));
-    setDrafts((ds) =>
-      ds.map((d) => {
+    setDrafts((ds) => {
+      let changed = false;
+      const next = ds.map((d) => {
         const ann = byServerIdx.get(d._serverIdx);
         const likelyDuplicate: LikelyDuplicate | null = ann
           ? {
@@ -144,9 +290,14 @@ export function DraftReviewClient({
               matchedTransactionId: ann.matchedTransactionId,
             }
           : null;
+        if (sameLikelyDuplicate(d.likelyDuplicate, likelyDuplicate)) return d;
+        changed = true;
         return { ...d, likelyDuplicate };
-      }),
-    );
+      });
+      // Keep the same array when nothing changed, so an unchanged advisory check does not
+      // look like a review edit and write a snapshot on a clean first visit.
+      return changed ? next : ds;
+    });
   }
 
   function recheckDuplicates(pid: string) {
@@ -271,6 +422,7 @@ export function DraftReviewClient({
         />
       )}
       <ImportReview
+        key={`${importId}:${reviewKey}`}
         drafts={drafts}
         issues={issues}
         onMapIssue={mapIssue}
@@ -278,7 +430,8 @@ export function DraftReviewClient({
         onRemove={removeDraft}
         onRemoveMany={removeMany}
         onConfirm={(uids, importAnyway) => confirm(uids, false, false, importAnyway)}
-        onAddAnywayChange={setImportAnyway}
+        onAddAnywayChange={handleAddAnywayChange}
+        initialAddAnyway={importAnyway}
         onViewMatch={
           portfolioId && annotatedFor === portfolioId ? (id) => void viewMatch(id) : undefined
         }

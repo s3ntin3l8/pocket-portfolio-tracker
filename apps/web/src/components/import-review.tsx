@@ -52,6 +52,7 @@ export function ImportReview({
   onMapIssue,
   onViewMatch,
   onAddAnywayChange,
+  initialAddAnyway = [],
   target,
   isSubmitting = false,
 }: ImportReviewProps) {
@@ -106,7 +107,16 @@ export function ImportReview({
   // re-flagged against another transaction (a portfolio switch) is not added on that old say-so.
   // Only drafts that are still here and still flagged that way count. Confirm does not clear the
   // marks: sent drafts leave the list on success, and a failed Confirm must keep them.
-  const [addAnywayMarks, setAddAnywayMarks] = useState<Map<string, string | undefined>>(new Map());
+  const [addAnywayMarks, setAddAnywayMarks] = useState<Map<string, string | undefined>>(() => {
+    const marks = new Map<string, string | undefined>();
+    for (const uid of initialAddAnyway) {
+      const draft = drafts.find((d) => d.uid === uid);
+      if (draft?.likelyDuplicate?.kind === "duplicate" && !draft.likelyDuplicate.sameRecord) {
+        marks.set(uid, draft.likelyDuplicate.matchedTransactionId);
+      }
+    }
+    return marks;
+  });
   const addAnyway = useMemo(
     () =>
       new Set(

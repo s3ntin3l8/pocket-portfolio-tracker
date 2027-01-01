@@ -77,6 +77,26 @@ function renderClient() {
   );
 }
 
+function renderDrafts(drafts: ImportDraft[], importId = "imp1") {
+  return render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <DraftReviewClient importId={importId} initialPortfolioId={null} drafts={drafts} />
+    </NextIntlClientProvider>,
+  );
+}
+
+function editDraftPrice(name: string, price: string) {
+  fireEvent.click(
+    within(screen.getByRole("table")).getByRole("button", {
+      name: `${messages.Import.review.edit.open}: ${name}`,
+    }),
+  );
+  fireEvent.change(screen.getByLabelText(messages.Import.fields.price), {
+    target: { value: price },
+  });
+  fireEvent.click(screen.getByRole("button", { name: messages.Import.review.edit.done }));
+}
+
 describe("DraftReviewClient", () => {
   beforeEach(() => {
     search.params = new URLSearchParams();
@@ -87,6 +107,8 @@ describe("DraftReviewClient", () => {
     confirmImport.mockClear();
     discardImport.mockClear();
     enrichImport.mockClear();
+    checkImportDuplicates.mockClear();
+    sessionStorage.clear();
   });
 
   afterEach(async () => {
@@ -711,5 +733,276 @@ describe("DraftReviewClient", () => {
     unmount();
     await waitFor(() => expect(openAssistant).toHaveBeenCalledWith());
     expect(consumeAssistantReturn("imp1")).toBeNull();
+  });
+
+  it("keeps a draft's edit and a removed row across unmount and remount", () => {
+    const secondDraft: ImportDraft = { ...DRAFT, name: "Microsoft Corp" };
+    const first = renderDrafts([DRAFT, secondDraft]);
+    editDraftPrice("Apple Inc", "200");
+    fireEvent.click(
+      within(screen.getByRole("table")).getByRole("button", {
+        name: `${messages.Import.remove}: Microsoft Corp`,
+      }),
+    );
+    expect(screen.queryByText("Microsoft Corp")).toBeNull();
+    expect(sessionStorage.getItem("pocket:import-review:imp1")).not.toBeNull();
+    first.unmount();
+
+    renderDrafts([DRAFT, secondDraft]);
+    expect(screen.queryByText("Microsoft Corp")).toBeNull();
+    expect(within(screen.getByRole("table")).getByText("200.00")).toBeInTheDocument();
+    expect(screen.queryByText("180.00")).toBeNull();
+  });
+
+  it("discards a snapshot whose drafts do not match the server's list", () => {
+    const secondDraft: ImportDraft = { ...DRAFT, name: "Microsoft Corp" };
+    const thirdDraft: ImportDraft = { ...DRAFT, name: "Alphabet Inc" };
+    const first = renderDrafts([DRAFT, secondDraft]);
+    editDraftPrice("Apple Inc", "200");
+    expect(sessionStorage.getItem("pocket:import-review:imp1")).not.toBeNull();
+    first.unmount();
+
+    // The server now also has a draft the snapshot never knew: the import changed.
+    renderDrafts([DRAFT, secondDraft, thirdDraft]);
+    expect(screen.getAllByText("Alphabet Inc").length).toBeGreaterThan(0);
+    expect(within(screen.getByRole("table")).getAllByText("180.00").length).toBeGreaterThan(0);
+    expect(screen.queryByText("200.00")).toBeNull();
+    expect(sessionStorage.getItem("pocket:import-review:imp1")).toBeNull();
+  });
+
+  it("never restores a draft the server no longer has", () => {
+    const secondDraft: ImportDraft = { ...DRAFT, name: "Microsoft Corp" };
+    const first = renderDrafts([DRAFT, secondDraft]);
+    editDraftPrice("Microsoft Corp", "250");
+    first.unmount();
+
+    renderDrafts([DRAFT]);
+    expect(screen.getAllByText("Apple Inc").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Microsoft Corp")).toBeNull();
+    expect(sessionStorage.getItem("pocket:import-review:imp1")).toBeNull();
+  });
+
+  it("removes the snapshot after a full confirm", async () => {
+    renderClient();
+    editDraftPrice("Apple Inc", "200");
+    expect(sessionStorage.getItem("pocket:import-review:imp1")).not.toBeNull();
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/transactions"));
+    expect(sessionStorage.getItem("pocket:import-review:imp1")).toBeNull();
+  });
+
+  it("removes the snapshot after a discard", async () => {
+    renderClient();
+    editDraftPrice("Apple Inc", "200");
+    expect(sessionStorage.getItem("pocket:import-review:imp1")).not.toBeNull();
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.discard,
+      }),
+    );
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/transactions"));
+    expect(sessionStorage.getItem("pocket:import-review:imp1")).toBeNull();
+  });
+
+  it("saves the remaining drafts at the new server positions after a partial confirm", async () => {
+    const secondDraft: ImportDraft = { ...DRAFT, name: "Microsoft Corp" };
+    const first = renderDrafts([DRAFT, secondDraft]);
+    editDraftPrice("Microsoft Corp", "250");
+    const checkboxes = within(screen.getByRole("table")).getAllByRole("checkbox");
+    fireEvent.click(checkboxes[1]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Confirm selected" })[0]);
+    await waitFor(() => expect(confirmImport).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByText("Apple Inc")).toBeNull());
+    expect(push).not.toHaveBeenCalled();
+    const saved = JSON.parse(sessionStorage.getItem("pocket:import-review:imp1") ?? "{}");
+    expect(saved.knownServerIdx).toEqual([0]);
+    expect(saved.drafts).toEqual([
+      expect.objectContaining({ name: "Microsoft Corp", price: "250", _serverIdx: 0 }),
+    ]);
+    first.unmount();
+
+    // The server now serves only Microsoft Corp, at index 0.
+    renderDrafts([secondDraft]);
+    expect(within(screen.getByRole("table")).getByText("250.00")).toBeInTheDocument();
+    expect(screen.queryByText("Apple Inc")).toBeNull();
+  });
+
+  it("restores Add anyway marks across a remount", () => {
+    const flagged: ImportDraft = {
+      ...DRAFT,
+      name: "Flagged Stock",
+      likelyDuplicate: { kind: "duplicate", source: "csv", executedAt: "2026-03-01" },
+    };
+    const first = renderDrafts([DRAFT, flagged]);
+    fireEvent.click(
+      within(screen.getByRole("table")).getByRole("button", {
+        name: new RegExp(`^${messages.Import.review.addAnyway}:`),
+      }),
+    );
+    expect(sessionStorage.getItem("pocket:import-review:imp1")).not.toBeNull();
+    first.unmount();
+
+    renderDrafts([DRAFT, flagged]);
+    expect(
+      within(screen.getByRole("table")).getByRole("button", {
+        name: new RegExp(`^${messages.Import.review.undoAddAnyway}:`),
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("does not read another import's snapshot", () => {
+    const otherDraft: ImportDraft = { ...DRAFT, name: "Microsoft Corp" };
+    const first = renderDrafts([otherDraft], "imp2");
+    editDraftPrice("Microsoft Corp", "250");
+    first.unmount();
+
+    renderClient();
+    expect(screen.queryByText("Microsoft Corp")).toBeNull();
+    expect(within(screen.getByRole("table")).getByText("180.00")).toBeInTheDocument();
+  });
+
+  it("ignores a malformed snapshot and keeps the server drafts", () => {
+    sessionStorage.setItem("pocket:import-review:imp1", "{not json");
+    renderClient();
+    expect(screen.getAllByText("Apple Inc").length).toBeGreaterThan(0);
+    expect(sessionStorage.getItem("pocket:import-review:imp1")).toBeNull();
+  });
+
+  it("re-indexes against the live server list across two partial confirms", async () => {
+    const ara: ImportDraft = { ...DRAFT, name: "Ara Corp", externalId: "ext-ara" };
+    const bravo: ImportDraft = { ...DRAFT, name: "Bravo Corp", externalId: "ext-bravo" };
+    const charlie: ImportDraft = { ...DRAFT, name: "Charlie Corp", externalId: "ext-charlie" };
+    const delta: ImportDraft = { ...DRAFT, name: "Delta Corp", externalId: "ext-delta" };
+    const first = renderDrafts([ara, bravo, charlie, delta]);
+    editDraftPrice("Delta Corp", "400");
+    fireEvent.click(
+      within(screen.getByRole("table")).getByRole("button", {
+        name: `${messages.Import.remove}: Ara Corp`,
+      }),
+    );
+
+    // Confirm Bravo; props still hold the original four server drafts (refresh hasn't landed).
+    fireEvent.click(within(screen.getByRole("table")).getAllByRole("checkbox")[1]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Confirm selected" })[0]);
+    await waitFor(() => expect(screen.queryByText("Bravo Corp")).toBeNull());
+    expect(screen.getAllByText("Charlie Corp").length).toBeGreaterThan(0);
+
+    // Confirm Charlie before the refreshed server props arrive.
+    fireEvent.click(within(screen.getByRole("table")).getAllByRole("checkbox")[1]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Confirm selected" })[0]);
+    await waitFor(() => expect(screen.queryByText("Charlie Corp")).toBeNull());
+
+    const saved = JSON.parse(sessionStorage.getItem("pocket:import-review:imp1") ?? "{}");
+    expect(saved.knownServerIdx).toEqual([0, 1]);
+    expect(saved.drafts).toEqual([
+      expect.objectContaining({ name: "Delta Corp", price: "400", _serverIdx: 1 }),
+    ]);
+    first.unmount();
+
+    // The server now serves [Ara, Delta]; the snapshot still matches and keeps the edits.
+    renderDrafts([ara, delta]);
+    expect(within(screen.getByRole("table")).getByText("400.00")).toBeInTheDocument();
+    expect(screen.queryByText("Ara Corp")).toBeNull();
+  });
+
+  it("ignores a restored portfolio that no longer exists", async () => {
+    const pf1 = { id: "pf1", name: "One", brokerage: null, accountHolder: null };
+    const pf2 = { id: "pf2", name: "Two", brokerage: null, accountHolder: null };
+    const renderWithPortfolios = (portfolioId: string | null) =>
+      render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <DraftReviewClient
+            importId="imp1"
+            initialPortfolioId={portfolioId}
+            drafts={[DRAFT]}
+            portfolios={[pf1, pf2]}
+          />
+        </NextIntlClientProvider>,
+      );
+
+    const first = renderWithPortfolios(null);
+    editDraftPrice("Apple Inc", "200");
+    const saved = JSON.parse(sessionStorage.getItem("pocket:import-review:imp1") ?? "{}");
+    first.unmount();
+
+    // The depot stored in the snapshot was deleted before the reload; fall back to the first.
+    sessionStorage.setItem(
+      "pocket:import-review:imp1",
+      JSON.stringify({ ...saved, portfolioId: "deleted-pf" }),
+    );
+    renderWithPortfolios(null);
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
+    await waitFor(() =>
+      expect(confirmImport).toHaveBeenCalledWith(
+        "imp1",
+        [expect.objectContaining({ price: "200" })],
+        [],
+        "pf1",
+        false,
+        false,
+        [],
+      ),
+    );
+    cleanup();
+
+    // A depot that still exists is adopted from the snapshot.
+    sessionStorage.setItem(
+      "pocket:import-review:imp1",
+      JSON.stringify({ ...saved, portfolioId: "pf2" }),
+    );
+    renderWithPortfolios(null);
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
+    await waitFor(() =>
+      expect(confirmImport).toHaveBeenLastCalledWith(
+        "imp1",
+        [expect.objectContaining({ price: "200" })],
+        [],
+        "pf2",
+        false,
+        false,
+        [],
+      ),
+    );
+  });
+
+  it("writes no snapshot on a clean first visit once the duplicate check settles", async () => {
+    let settle: (value: unknown) => void = () => {};
+    checkImportDuplicates.mockImplementationOnce(
+      () => new Promise((resolve) => (settle = resolve)) as never,
+    );
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <DraftReviewClient importId="imp1" initialPortfolioId="pf-1" drafts={[DRAFT]} />
+      </NextIntlClientProvider>,
+    );
+    await waitFor(() => expect(checkImportDuplicates).toHaveBeenCalled());
+    settle({ annotations: [] });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(sessionStorage.getItem("pocket:import-review:imp1")).toBeNull();
+  });
+
+  it("keeps reviewing when writing the snapshot fails", () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("quota");
+    });
+    try {
+      renderClient();
+      expect(() => editDraftPrice("Apple Inc", "200")).not.toThrow();
+      expect(within(screen.getByRole("table")).getByText("200.00")).toBeInTheDocument();
+    } finally {
+      setItem.mockRestore();
+    }
   });
 });
