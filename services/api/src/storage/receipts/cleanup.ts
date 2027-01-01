@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { and, eq, inArray, isNotNull, isNull, ne } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import { documents, portfolios, transactionSources, transactions } from "@portfolio/db";
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import type { schema } from "@portfolio/db";
@@ -98,35 +98,22 @@ async function rehomeDocumentsUsedByOtherDepots(app: AppLike, portfolioId: strin
         .innerJoin(transactions, eq(transactions.id, transactionSources.transactionId))
         .innerJoin(portfolios, eq(portfolios.id, transactions.portfolioId))
         .where(and(inDeletedDepot, targetPortfolio)),
-      // Import-level document (no transactionId) for an import with another depot's rows.
+      // A receipt retained against a transaction of the deleted depot can still be reached
+      // by another depot's row through the shared importId (even with transactionId set).
       database
         .select(selection)
         .from(documents)
         .innerJoin(transactions, eq(transactions.importId, documents.importId))
         .innerJoin(portfolios, eq(portfolios.id, transactions.portfolioId))
-        .where(
-          and(
-            inDeletedDepot,
-            isNull(documents.transactionId),
-            isNotNull(documents.importId),
-            targetPortfolio,
-          ),
-        ),
-      // Import-level document reached through a source row's importId.
+        .where(and(inDeletedDepot, isNotNull(documents.importId), targetPortfolio)),
+      // Same import-level reach through a source row's importId.
       database
         .select(selection)
         .from(documents)
         .innerJoin(transactionSources, eq(transactionSources.importId, documents.importId))
         .innerJoin(transactions, eq(transactions.id, transactionSources.transactionId))
         .innerJoin(portfolios, eq(portfolios.id, transactions.portfolioId))
-        .where(
-          and(
-            inDeletedDepot,
-            isNull(documents.transactionId),
-            isNotNull(documents.importId),
-            targetPortfolio,
-          ),
-        ),
+        .where(and(inDeletedDepot, isNotNull(documents.importId), targetPortfolio)),
     ]);
 
   const best = new Map<string, DepotedDocumentUsage>();
