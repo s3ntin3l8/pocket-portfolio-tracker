@@ -378,6 +378,23 @@ describe("ApiTokensManager", () => {
     expect(screen.queryByText(mp.tokensEmpty)).not.toBeInTheDocument();
   });
 
+  it("clears the failure state once creating a token re-reads the list", async () => {
+    const client: ApiTokensClient = {
+      listApiTokens: vi.fn(async () => [{ ...existing, name: "new-cli" }]),
+      createApiToken: vi.fn(async () => ({ ...existing, name: "new-cli", token: "pt_recovered" })),
+      deleteApiToken: vi.fn(),
+    };
+    renderManager(client, [], { status: "rate_limited", retryAfter: null });
+    expect(screen.getByText(messages.DataState.rateLimitedTitle)).toBeInTheDocument();
+
+    const dialog = openCreateModal();
+    fireEvent.change(dialog.getByLabelText(m.tokensName), { target: { value: "new-cli" } });
+    fireEvent.click(dialog.getByRole("button", { name: m.tokensCreate }));
+
+    await waitFor(() => expect(screen.getByText("new-cli")).toBeInTheDocument());
+    expect(screen.queryByText(messages.DataState.rateLimitedTitle)).not.toBeInTheDocument();
+  });
+
   it("confirms a created token with the toast", async () => {
     const client: ApiTokensClient = {
       listApiTokens: vi.fn(async () => []),
