@@ -54,7 +54,7 @@ describe("runBulkByPortfolio", () => {
       fn,
     );
     expect(outcome.results).toEqual([2]);
-    expect(outcome.failures).toEqual([{ portfolioId: "p2", error: err }]);
+    expect(outcome.failures).toEqual([{ portfolioId: "p2", error: err, completedIds: [] }]);
     expect(fn).toHaveBeenCalledTimes(2);
   });
 
@@ -76,7 +76,9 @@ describe("runBulkByPortfolio", () => {
     );
     expect(seen.filter((p) => p === "p1")).toHaveLength(2);
     expect(seen.filter((p) => p === "p2")).toHaveLength(1);
-    expect(outcome.failures).toEqual([{ portfolioId: "p1", error: err }]);
+    expect(outcome.failures).toEqual([
+      { portfolioId: "p1", error: err, completedIds: ids.slice(0, BULK_CHUNK) },
+    ]);
     expect([...outcome.results].sort((a, b) => a - b)).toEqual([1, BULK_CHUNK]);
   });
 });

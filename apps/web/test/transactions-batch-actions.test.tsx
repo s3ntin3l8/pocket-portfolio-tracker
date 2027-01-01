@@ -35,14 +35,14 @@ const ENTRIES = [
   { id: "c", portfolioId: "p2", status: "draft" },
 ];
 
-function setup(clearSelection = vi.fn(), keepSelected = vi.fn()) {
+function setup(clearSelection = vi.fn(), keepSelected = vi.fn(), selectedEntries = ENTRIES) {
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <NextIntlClientProvider locale="en" messages={messages}>
       {children}
     </NextIntlClientProvider>
   );
   const hook = renderHook(
-    () => useBatchActions({ selectedEntries: ENTRIES, clearSelection, keepSelected }),
+    () => useBatchActions({ selectedEntries, clearSelection, keepSelected }),
     { wrapper },
   );
   return { ...hook, clearSelection, keepSelected };
@@ -174,6 +174,28 @@ describe("useBatchActions", () => {
     expect(keepSelected).toHaveBeenCalledWith(["c"]);
     expect(result.current.confirming).toBe(false);
     expect(result.current.busy).toBe(false);
+  });
+
+  it("keeps only the uncompleted ids of a portfolio whose later chunk failed", async () => {
+    const entries = Array.from({ length: 1200 }, (_, i) => ({
+      id: `id${i}`,
+      portfolioId: "p1",
+      status: "confirmed",
+    }));
+    apiMock.bulkDeleteTransactions.mockImplementation(
+      async (_portfolioId: string, ids: string[]) => {
+        if (ids.includes("id500")) throw new ApiError(429, '{"error":"rate_limited"}');
+        return { deleted: ids.length };
+      },
+    );
+    const { result, keepSelected } = setup(vi.fn(), vi.fn(), entries);
+    act(() => result.current.setConfirming(true));
+    await act(async () => {
+      await result.current.onBatchDelete();
+    });
+    expect(keepSelected).toHaveBeenCalledWith(
+      Array.from({ length: 700 }, (_, i) => `id${500 + i}`),
+    );
   });
 
   it("keeps the transfer-cost-basis toast on a failed batch resolve", async () => {

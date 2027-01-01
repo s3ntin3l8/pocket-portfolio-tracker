@@ -64,14 +64,19 @@ export function useBatchActions({
 
   // A partial failure leaves the server with some rows changed and some not: clear the
   // selection only when every request went through, otherwise keep the entries of the
-  // portfolios that failed so the user can retry them.
+  // failed portfolios that the server still holds (not those of an earlier chunk that
+  // already succeeded) so the user can retry them.
   function applyOutcomeSelection(failures: BulkFailure[]) {
     if (failures.length === 0) {
       clearSelection();
       return;
     }
-    const failed = new Set(failures.map((f) => f.portfolioId));
-    keepSelected(selectedEntries.filter((e) => failed.has(e.portfolioId)).map((e) => e.id));
+    const completed = new Map(failures.map((f) => [f.portfolioId, new Set(f.completedIds)]));
+    keepSelected(
+      selectedEntries
+        .filter((e) => completed.get(e.portfolioId)?.has(e.id) === false)
+        .map((e) => e.id),
+    );
   }
 
   async function onBatchDelete() {

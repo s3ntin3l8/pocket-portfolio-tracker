@@ -12,6 +12,8 @@ export interface SelectionEntry {
 export interface BulkFailure {
   portfolioId: string;
   error: unknown;
+  /** Ids of this portfolio whose chunks already succeeded before the failed one. */
+  completedIds: string[];
 }
 
 export interface BulkOutcome<R> {
@@ -42,17 +44,24 @@ export async function runBulkByPortfolio<R>(
 ): Promise<BulkOutcome<R>> {
   const entries = [...byPortfolio.entries()];
   const results: R[] = [];
+  const completed: string[][] = entries.map(() => []);
   const settled = await Promise.allSettled(
-    entries.map(async ([portfolioId, ids]) => {
+    entries.map(async ([portfolioId, ids], index) => {
       for (let i = 0; i < ids.length; i += BULK_CHUNK) {
-        results.push(await fn(portfolioId, ids.slice(i, i + BULK_CHUNK)));
+        const chunk = ids.slice(i, i + BULK_CHUNK);
+        results.push(await fn(portfolioId, chunk));
+        completed[index]!.push(...chunk);
       }
     }),
   );
   const failures: BulkFailure[] = [];
   settled.forEach((outcome, i) => {
     if (outcome.status === "rejected") {
-      failures.push({ portfolioId: entries[i][0], error: outcome.reason });
+      failures.push({
+        portfolioId: entries[i][0],
+        error: outcome.reason,
+        completedIds: completed[i]!,
+      });
     }
   });
   return { results, failures };

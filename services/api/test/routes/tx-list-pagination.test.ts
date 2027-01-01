@@ -196,6 +196,10 @@ describe("transaction list pagination contract (audit D5) + ids cache key (audit
       const all = await app.inject({ url: `${url}?all=1`, headers });
       expect(all.statusCode).toBe(200);
       expect(all.json<{ id: string }[]>().map((r) => r.id)).toEqual(expected);
+
+      const keys = await app.inject({ url: `${url}?all=1&fields=ids`, headers });
+      expect(keys.statusCode).toBe(200);
+      expect(keys.json<{ id: string }[]>().map((r) => r.id)).toEqual(expected);
     },
   );
 

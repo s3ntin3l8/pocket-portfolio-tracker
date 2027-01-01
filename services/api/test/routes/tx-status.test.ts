@@ -409,7 +409,7 @@ describe("transaction status (archived / cash_neutral)", () => {
     expect(archived.statusCode).toBe(200);
   });
 
-  it("refuses restoring a discarded price-0 transfer_in through PATCH …/status", async () => {
+  it("refuses restoring an archived price-0 transfer_in through PATCH …/status without writing a ledger row", async () => {
     const { t, portfolioId } = await setup();
     const [xfer] = await app.db
       .insert(transactions)
@@ -423,17 +423,9 @@ describe("transaction status (archived / cash_neutral)", () => {
         executedAt: new Date("2026-02-02T00:00:00.000Z"),
         source: "pytr",
         externalId: "ev-xfer-archived-discard",
-        status: "draft",
+        status: "archived",
       })
       .returning({ id: transactions.id });
-    const discard = await app.inject({
-      method: "POST",
-      url: `/portfolios/${portfolioId}/transactions/resolve-drafts`,
-      headers: auth(t),
-      payload: { ids: [xfer.id], action: "discard" },
-    });
-    expect(discard.statusCode).toBe(200);
-    expect(discard.json().updated).toBe(1);
 
     const restore = await app.inject({
       method: "PATCH",
@@ -460,10 +452,10 @@ describe("transaction status (archived / cash_neutral)", () => {
           eq(trResolvedEvents.eventId, "ev-xfer-archived-discard"),
         ),
       );
-    // The refused restore wrote no resolved-events row.
-    expect(ledger.map((r) => r.resolution)).toEqual(["discarded"]);
+    // No prior row for this event, so the refused restore writing nothing is provable here.
+    expect(ledger).toEqual([]);
 
-    // Setting the carried cost unlocks the restore.
+    // Setting the carried cost unlocks the restore, which records the confirm.
     await app.db.update(transactions).set({ price: "42.5" }).where(eq(transactions.id, xfer.id));
     const ok = await app.inject({
       method: "PATCH",
@@ -473,6 +465,16 @@ describe("transaction status (archived / cash_neutral)", () => {
     });
     expect(ok.statusCode).toBe(200);
     expect(ok.json().status).toBe("normal");
+    const confirmed = await app.db
+      .select()
+      .from(trResolvedEvents)
+      .where(
+        and(
+          eq(trResolvedEvents.portfolioId, portfolioId),
+          eq(trResolvedEvents.eventId, "ev-xfer-archived-discard"),
+        ),
+      );
+    expect(confirmed.map((r) => r.resolution)).toEqual(["confirmed"]);
 
     // An already counting row can still switch between normal and cash_neutral.
     const neutral = await app.inject({
