@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { ContractReview } from "../src/components/contract-review";
 import type { ImportContract } from "../src/components/import-flow/types";
 import messages from "../messages/en.json";
+import idMessages from "../messages/id.json";
 
 const CONTRACT: ImportContract = {
   provider: "GALERI24",
@@ -32,10 +33,13 @@ const CONTRACT: ImportContract = {
   confidence: 0.95,
 };
 
-function renderReview(props: Partial<React.ComponentProps<typeof ContractReview>> = {}) {
+function renderReview(
+  props: Partial<React.ComponentProps<typeof ContractReview>> = {},
+  locale = "en",
+) {
   const onUpdate = vi.fn();
   render(
-    <NextIntlClientProvider locale="en" messages={messages}>
+    <NextIntlClientProvider locale={locale} messages={locale === "id" ? idMessages : messages}>
       <ContractReview contracts={[CONTRACT]} onUpdate={onUpdate} {...props} />
     </NextIntlClientProvider>,
   );
@@ -43,6 +47,14 @@ function renderReview(props: Partial<React.ComponentProps<typeof ContractReview>
 }
 
 describe("ContractReview", () => {
+  it("edits grams with an Indonesian decimal comma", () => {
+    const { onUpdate } = renderReview({}, "id");
+    fireEvent.change(screen.getByLabelText(idMessages.Import.contract.grams), {
+      target: { value: "12,50" },
+    });
+    expect(onUpdate).toHaveBeenCalledWith(0, { grams: "12.50" });
+  });
+
   it("renders the contract economics and the editable gram weight", () => {
     renderReview();
     expect(screen.getByText(messages.Import.contract.title)).toBeInTheDocument();

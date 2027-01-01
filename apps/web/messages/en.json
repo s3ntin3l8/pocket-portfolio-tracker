@@ -2319,7 +2319,7 @@
       "idReinvested": "Reinvested in Indonesia for at least 3 tax years",
       "idReinvestedHint": "Due by the end of March of the following year. Pocket does not track that deadline.",
       "fxRate": "FX Rate override",
-      "fxRatePlaceholder": "e.g. 15500",
+      "fxRatePlaceholder": "e.g. 15,500",
       "shares": "Shares",
       "sharesPlaceholder": "e.g. 39.22",
       "perShare": "Per share",

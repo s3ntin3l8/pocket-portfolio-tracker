@@ -2,9 +2,11 @@
 
 import * as React from "react";
 import { ChevronDown, Search, TriangleAlert, X } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { GoldSource, Instrument, InstrumentSearchResult } from "@portfolio/api-client";
+import { formatGrouped } from "@/lib/number-format";
 import { Input } from "@/components/ui/input";
+import { NumberField } from "@/components/ui/number-field";
 import { InstrumentLogo } from "@/components/instrument-logo";
 import { Select } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -127,6 +129,7 @@ export function InstrumentField({
   tc,
   tb,
 }: InstrumentFieldProps) {
+  const locale = useLocale();
   const tx = useTranslations("ByHand");
   const message = useFieldError("tx-instrument");
   const invalid = Boolean(message);
@@ -334,11 +337,10 @@ export function InstrumentField({
                         {assetClass === "bond" && (
                           <>
                             <FormField label={t("bondFaceValueLabel")} id="tx-bond-face-value">
-                              <Input
+                              <NumberField
                                 id="tx-bond-face-value"
-                                inputMode="decimal"
                                 value={faceValue}
-                                onChange={(e) => setFaceValue(e.target.value)}
+                                onValueChange={setFaceValue}
                                 placeholder={t("bondFaceValuePlaceholder")}
                               />
                             </FormField>
@@ -361,12 +363,11 @@ export function InstrumentField({
                             </div>
                             {!floatingRate && (
                               <FormField label={t("bondCouponRateLabel")} id="tx-bond-coupon-rate">
-                                <Input
+                                <NumberField
                                   id="tx-bond-coupon-rate"
-                                  inputMode="decimal"
                                   value={couponRatePercent}
-                                  onChange={(e) => setCouponRatePercent(e.target.value)}
-                                  placeholder="6.35"
+                                  onValueChange={setCouponRatePercent}
+                                  placeholder={formatGrouped("6.35", locale)}
                                 />
                               </FormField>
                             )}

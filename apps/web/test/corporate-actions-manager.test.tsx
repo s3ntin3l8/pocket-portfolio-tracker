@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
+import idMessages from "../messages/id.json";
 import type { CorporateAction } from "@portfolio/api-client";
 
 const refresh = vi.fn();
@@ -58,9 +59,9 @@ const multiItems: CorporateAction[] = [
   },
 ];
 
-function renderManager(initial = items, isAdmin?: boolean) {
+function renderManager(initial = items, isAdmin?: boolean, locale = "en") {
   return render(
-    <NextIntlClientProvider locale="en" messages={messages}>
+    <NextIntlClientProvider locale={locale} messages={locale === "id" ? idMessages : messages}>
       <CorporateActionsManager items={initial} isAdmin={isAdmin} />
     </NextIntlClientProvider>,
   );
@@ -71,6 +72,20 @@ describe("CorporateActionsManager", () => {
     refresh.mockClear();
     updateCorporateAction.mockClear();
     deleteCorporateAction.mockClear();
+  });
+
+  it("submits an edited Indonesian ratio as a canonical decimal", async () => {
+    const labels = idMessages.CorpAction;
+    renderManager(undefined, true, "id");
+    fireEvent.click(screen.getByRole("button", { name: labels.edit }));
+    fireEvent.change(screen.getByLabelText(labels.ratio), { target: { value: "2,5" } });
+    fireEvent.click(screen.getByRole("button", { name: labels.save }));
+    await waitFor(() =>
+      expect(updateCorporateAction).toHaveBeenCalledWith(
+        "ca1",
+        expect.objectContaining({ ratio: "2.5" }),
+      ),
+    );
   });
 
   it("shows the empty message when there are no actions", () => {

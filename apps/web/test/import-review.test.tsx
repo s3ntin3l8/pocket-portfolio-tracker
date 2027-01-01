@@ -92,6 +92,22 @@ const table = () => within(screen.getByRole("table"));
 const cards = () => within(screen.getByRole("list", { name: messages.Import.draftsTable }));
 
 describe("ImportReview", () => {
+  it("edits a localized quantity and clears fees in the Indonesian dialog", () => {
+    const h = handlers();
+    const { Import: m } = idMessages;
+    render(
+      <NextIntlClientProvider locale="id" messages={idMessages}>
+        <ImportReview drafts={DRAFTS} {...h} />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(table().getByRole("button", { name: `${m.review.edit.open}: Apple Inc` }));
+    const dialog = within(screen.getByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText(m.fields.quantity), { target: { value: "1,5" } });
+    expect(h.onUpdate).toHaveBeenCalledWith("b", { quantity: "1.5" });
+    fireEvent.change(dialog.getByLabelText(m.fields.fees), { target: { value: "" } });
+    expect(h.onUpdate).toHaveBeenCalledWith("b", { fees: null });
+  });
+
   it("renders one table row and one card per draft", () => {
     renderReview();
     expect(table().getByText("Antam Gold")).toBeInTheDocument();

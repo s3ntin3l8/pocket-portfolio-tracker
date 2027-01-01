@@ -6,7 +6,7 @@ import { Coins } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { NumberField } from "@/components/ui/number-field";
 import { Label } from "@/components/ui/label";
 import { formatMoney } from "@/lib/utils";
 import type { ImportContract } from "@/components/import-flow/types";
@@ -74,11 +74,10 @@ export function ContractReview({ contracts, onUpdate, onConfirm, onDiscard }: Co
               {/* Editable gram weight — the figure that comes from the receipt page. */}
               <div className="space-y-1.5">
                 <Label htmlFor={`grams-${i}`}>{t("grams")}</Label>
-                <Input
+                <NumberField
                   id={`grams-${i}`}
-                  inputMode="decimal"
                   value={c.grams}
-                  onChange={(e) => onUpdate(i, { grams: e.target.value })}
+                  onValueChange={(raw) => onUpdate(i, { grams: raw })}
                   className="max-w-40"
                 />
                 <p className="text-xs text-muted-foreground">{t("gramsHint")}</p>

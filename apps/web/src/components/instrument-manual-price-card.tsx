@@ -2,9 +2,11 @@
 
 import { useId, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import Decimal from "decimal.js";
+import { formatGrouped } from "@/lib/number-format";
 import type { Instrument } from "@portfolio/api-client";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { NumberField } from "@/components/ui/number-field";
 import { Label } from "@/components/ui/label";
 import { BentoBox } from "@/components/holdings/bento-box";
 import { Spinner } from "@/components/ui/spinner";
@@ -12,6 +14,13 @@ import { useApiClient } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
 import { formatMoney } from "@/lib/utils";
 import { toast } from "sonner";
+
+function absolutePrice(faceValue: Decimal, percent: Decimal): string {
+  // Multiplication can need the significant digits of both operands. Division by 100
+  // only shifts the decimal point.
+  const ExactDecimal = Decimal.clone({ precision: faceValue.sd() + percent.sd() });
+  return new ExactDecimal(faceValue).times(percent).div(100).toFixed();
+}
 
 /**
  * Manual-price maintenance for asset classes no live market-data provider serves —
@@ -34,28 +43,32 @@ export function InstrumentManualPriceCard({ instrument }: { instrument: Instrume
   const uid = useId();
   const [busy, setBusy] = useState(false);
 
-  const faceValue = instrument.faceValue != null ? Number(instrument.faceValue) : null;
+  const faceValue = new Decimal(instrument.faceValue ?? "0");
+  const storedPrice = instrument.manualPrice;
+  const hasFaceValue = faceValue.gt(0);
   const currentPct =
-    faceValue && instrument.manualPrice != null
-      ? ((Number(instrument.manualPrice) / faceValue) * 100).toFixed(4).replace(/\.?0+$/, "")
+    hasFaceValue && storedPrice != null
+      ? new Decimal(storedPrice).times(100).div(faceValue).toFixed()
       : "";
-  const [pct, setPct] = useState(currentPct);
-
-  const parsedPct = Number(pct);
+  const [editedPct, setEditedPct] = useState<string | null>(null);
+  const pct = editedPct ?? currentPct;
+  const parsedPct = pct === "" ? null : new Decimal(pct);
   const previewAbsolute =
-    faceValue && pct.trim() !== "" && Number.isFinite(parsedPct)
-      ? (faceValue * parsedPct) / 100
-      : null;
+    editedPct == null && storedPrice != null
+      ? storedPrice
+      : hasFaceValue && parsedPct != null
+        ? absolutePrice(faceValue, parsedPct)
+        : null;
 
   async function save() {
-    if (busy || !faceValue) return;
-    if (pct.trim() === "" || !Number.isFinite(parsedPct) || parsedPct <= 0) {
+    if (busy || !hasFaceValue) return;
+    if (previewAbsolute == null || parsedPct == null || !parsedPct.gt(0)) {
       toast.error(t("manualPriceInvalid"));
       return;
     }
     setBusy(true);
     try {
-      await api.setManualPrice(instrument.id, previewAbsolute!.toString());
+      await api.setManualPrice(instrument.id, previewAbsolute);
       router.refresh();
       toast.success(t("manualPriceSaved"));
     } catch {
@@ -70,7 +83,7 @@ export function InstrumentManualPriceCard({ instrument }: { instrument: Instrume
     setBusy(true);
     try {
       await api.setManualPrice(instrument.id, null);
-      setPct("");
+      setEditedPct("");
       router.refresh();
       toast.success(t("manualPriceCleared"));
     } catch {
@@ -80,7 +93,7 @@ export function InstrumentManualPriceCard({ instrument }: { instrument: Instrume
     }
   }
 
-  if (!faceValue) return null;
+  if (!hasFaceValue) return null;
 
   return (
     <BentoBox title={t("manualPriceTitle")}>
@@ -88,12 +101,11 @@ export function InstrumentManualPriceCard({ instrument }: { instrument: Instrume
       <div className="flex flex-wrap items-end gap-2">
         <div className="min-w-40 flex-1 space-y-1.5">
           <Label htmlFor={`${uid}-manual-pct`}>{t("manualPricePercentLabel")}</Label>
-          <Input
+          <NumberField
             id={`${uid}-manual-pct`}
-            inputMode="decimal"
             value={pct}
-            onChange={(e) => setPct(e.target.value)}
-            placeholder="101.35"
+            onValueChange={setEditedPct}
+            placeholder={formatGrouped("101.35", locale)}
           />
         </div>
         <Button type="button" onClick={save} disabled={busy}>

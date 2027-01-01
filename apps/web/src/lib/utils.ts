@@ -23,17 +23,20 @@ export function cn(...inputs: ClassValue[]) {
 
 /** Locale-aware money formatting (tabular figures: Jost with tabular numerals). */
 export function formatMoney(
-  amount: number,
+  amount: number | string,
   currency = "IDR",
   locale = "en",
   opts: Intl.NumberFormatOptions = {},
 ) {
-  return new Intl.NumberFormat(locale, {
+  const formatter = new Intl.NumberFormat(locale, {
     style: "currency",
     currency,
     maximumFractionDigits: currency === "IDR" ? 0 : 2,
     ...opts,
-  }).format(amount);
+  });
+  // Intl accepts decimal strings directly, preserving precision before currency rounding.
+  const format = formatter.format as (value: number | string) => string;
+  return format(amount);
 }
 
 /**

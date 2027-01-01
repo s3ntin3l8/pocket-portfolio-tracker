@@ -1,14 +1,16 @@
 "use client";
 
 import { useId, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Spinner } from "@/components/ui/spinner";
 import type { BondCouponRateSchedule, Instrument } from "@portfolio/api-client";
 import { apiErrorCode } from "@portfolio/api-client";
 import { defaultPartialExemptionRate } from "@portfolio/core";
 import { fractionToPercent, percentToFraction } from "@/lib/tax-rate";
+import { formatGrouped } from "@/lib/number-format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberField } from "@/components/ui/number-field";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -42,6 +44,7 @@ export function InstrumentEditDialog({
   instrument: Instrument;
   children: React.ReactNode;
 }) {
+  const locale = useLocale();
   const t = useTranslations("Instrument");
   const tc = useTranslations("AssetClass");
   const tb = useTranslations("BondTerms");
@@ -58,7 +61,8 @@ export function InstrumentEditDialog({
   const [name, setName] = useState(instrument.name);
   const [assetClass, setAssetClass] = useState(instrument.assetClass);
   const [market, setMarket] = useState(instrument.market);
-  const [tfPercent, setTfPercent] = useState(fractionToPercent(instrument.partialExemptionRate));
+  const storedTfPercent = fractionToPercent(instrument.partialExemptionRate);
+  const [tfPercent, setTfPercent] = useState(storedTfPercent);
   // Floating-rate bond (SBR/ST): the coupon rate resets, the payments don't. The
   // schedule is edited here because `instruments` is shared reference data — only an
   // admin may change the terms every holder's projection depends on.
@@ -84,7 +88,10 @@ export function InstrumentEditDialog({
     if (busy) return;
     const isFund = FUND_CLASSES.has(assetClass);
     // Blank clears the override (the asset-class default applies again).
-    const tfFraction = tfPercent.trim() === "" ? null : percentToFraction(tfPercent);
+    const tfFraction =
+      tfPercent === storedTfPercent
+        ? (instrument.partialExemptionRate ?? null)
+        : percentToFraction(tfPercent);
     if (isFund && tfPercent.trim() !== "" && tfFraction === null) {
       toast.error(t("tfInvalid"));
       return;
@@ -108,7 +115,13 @@ export function InstrumentEditDialog({
         );
         return;
       }
-      couponRateSchedule = check.schedule;
+      const storedSchedule = instrument.couponRateSchedule;
+      // Preserve the stored rate strings when the draft was never edited.
+      couponRateSchedule =
+        storedSchedule != null &&
+        JSON.stringify(rateSchedule) === JSON.stringify(rateScheduleToDraft(storedSchedule))
+          ? storedSchedule
+          : check.schedule;
     } else if (assetClass === "bond" && instrument.couponRateSchedule != null) {
       couponRateSchedule = null;
     }
@@ -255,12 +268,16 @@ export function InstrumentEditDialog({
             {FUND_CLASSES.has(assetClass) && (
               <div className="space-y-1.5">
                 <Label htmlFor={`${uid}-tf`}>{t("tfRate")}</Label>
-                <Input
+                <NumberField
                   id={`${uid}-tf`}
-                  inputMode="decimal"
                   value={tfPercent}
-                  placeholder={fractionToPercent(defaultPartialExemptionRate(assetClass)) + "%"}
-                  onChange={(e) => setTfPercent(e.target.value)}
+                  placeholder={
+                    formatGrouped(
+                      fractionToPercent(defaultPartialExemptionRate(assetClass)),
+                      locale,
+                    ) + "%"
+                  }
+                  onValueChange={setTfPercent}
                 />
                 <p className="text-xs text-muted-foreground">{t("tfRateHint")}</p>
               </div>

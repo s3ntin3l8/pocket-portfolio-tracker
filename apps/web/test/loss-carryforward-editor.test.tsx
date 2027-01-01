@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
+import idMessages from "../messages/id.json";
 
 const refresh = vi.fn();
 const getLossCarryforward = vi.fn();
@@ -23,9 +24,9 @@ import { LossCarryforwardEditor } from "../src/components/tax/loss-carryforward-
 const m = messages.Tax.lossCarryforward;
 const retryLabel = messages.DataState.retry;
 
-function renderEditor(currentYear = 2026) {
+function renderEditor(currentYear = 2026, locale = "en") {
   return render(
-    <NextIntlClientProvider locale="en" messages={messages}>
+    <NextIntlClientProvider locale={locale} messages={locale === "id" ? idMessages : messages}>
       <LossCarryforwardEditor holderId="holder-1" currentYear={currentYear} />
     </NextIntlClientProvider>,
   );
@@ -46,6 +47,30 @@ beforeEach(() => {
 });
 
 describe("LossCarryforwardEditor", () => {
+  it("ignores a standalone minus and saves an Indonesian amount canonically", async () => {
+    const labels = idMessages.Tax.lossCarryforward;
+    renderEditor(2026, "id");
+    const save = screen.getByRole("button", { name: labels.save });
+    await waitFor(() => expect(save).not.toBeDisabled());
+    const [stockInput] = screen.getAllByRole("textbox");
+    fireEvent.change(stockInput, { target: { value: "-" } });
+    expect(screen.getByText(labels.negativeIgnored)).toBeInTheDocument();
+    expect(stockInput).toHaveValue("");
+
+    fireEvent.change(stockInput, { target: { value: "1.500,25" } });
+    expect(stockInput).toHaveValue("1.500,25");
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(setLossCarryforward).toHaveBeenCalledWith("holder-1", {
+        taxYear: 2026,
+        entries: [
+          { pot: "stock", amount: "1500.25" },
+          { pot: "general", amount: "0" },
+        ],
+      }),
+    );
+  });
+
   it("defaults the year selector to the year currently on screen, not the prior year", async () => {
     renderEditor(2026);
     await waitFor(() => expect(getLossCarryforward).toHaveBeenCalledWith("holder-1", 2026));
@@ -111,7 +136,7 @@ describe("LossCarryforwardEditor", () => {
 
     // What the user sees is what gets saved — no zero fallback in between.
     const [stockInput, generalInput] = screen.getAllByRole("textbox") as HTMLInputElement[];
-    expect(stockInput).toHaveValue("1234.56");
+    expect(stockInput).toHaveValue("1,234.56");
     expect(generalInput).toHaveValue("78.90");
 
     fireEvent.click(screen.getByRole("button", { name: m.save }));

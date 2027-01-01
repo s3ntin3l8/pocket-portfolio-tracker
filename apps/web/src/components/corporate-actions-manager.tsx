@@ -6,7 +6,7 @@ import type { CorporateAction } from "@portfolio/api-client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Input } from "@/components/ui/input";
+import { NumberField } from "@/components/ui/number-field";
 import { Select } from "@/components/ui/select";
 import { Dialog } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
@@ -90,12 +90,11 @@ export function CorporateActionsManager({
                       </div>
                       <div className="space-y-1">
                         <span className="text-body-sm text-muted-foreground">{ca.tc("ratio")}</span>
-                        <Input
+                        <NumberField
                           aria-label={ca.tc("ratio")}
-                          inputMode="decimal"
                           className="w-24"
                           value={ca.ratio}
-                          onChange={(e) => ca.setRatio(e.target.value)}
+                          onValueChange={ca.setRatio}
                         />
                       </div>
                       <div className="space-y-1">

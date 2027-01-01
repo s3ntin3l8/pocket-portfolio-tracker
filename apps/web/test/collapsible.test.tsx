@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
 import { Collapsible, collapsibleMotionAllowed } from "../src/components/ui/collapsible";
 import { AdvancedFields } from "../src/components/add-transaction-form/advanced-fields";
 
@@ -147,7 +148,13 @@ describe("AdvancedFields collapsible", () => {
   };
 
   it("keeps the fields unmounted when closed and shows them with the panel open", () => {
-    const { container, rerender } = render(<AdvancedFields {...props} open={false} />);
+    const { container, rerender } = render(<AdvancedFields {...props} open={false} />, {
+      wrapper: ({ children }) => (
+        <NextIntlClientProvider locale="en" timeZone="UTC">
+          {children}
+        </NextIntlClientProvider>
+      ),
+    });
     const toggle = screen.getByRole("button", { name: "advanced" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(container.querySelector(".collapsible")).toHaveAttribute("hidden");

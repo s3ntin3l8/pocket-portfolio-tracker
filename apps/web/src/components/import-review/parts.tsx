@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { AlertTriangle, ArrowLeftRight, Plus } from "lucide-react";
 import { LOW_CONFIDENCE_THRESHOLD, transferNeedsCostBasis } from "@portfolio/api-client";
 import { TypeIconChip } from "@/components/transactions-table/utils";
+import { NumberField } from "@/components/ui/number-field";
 import { cn } from "@/lib/utils";
 import type { ImportDraft, ReviewDraft } from "./types";
 
@@ -278,13 +279,12 @@ export function CostBasisInput({
         className,
       )}
     >
-      <input
-        inputMode="decimal"
+      <NumberField
         aria-label={t("costBasisLabel")}
         placeholder={t("costBasisPlaceholder")}
         value={draft.price === "0" ? "" : draft.price}
-        onChange={(e) => onUpdate(draft.uid, { price: e.target.value.trim() || "0" })}
-        className="tabular w-full min-w-0 bg-transparent text-right text-base text-foreground outline-none placeholder:text-muted-foreground sm:text-body-sm"
+        onValueChange={(raw) => onUpdate(draft.uid, { price: raw || "0" })}
+        className="tabular h-full min-h-0 min-w-0 border-0 bg-transparent px-0 text-right font-normal shadow-none focus-visible:outline-none sm:text-body-sm"
       />
       {showCurrency && <span className="text-body-sm text-muted-foreground">{draft.currency}</span>}
     </label>

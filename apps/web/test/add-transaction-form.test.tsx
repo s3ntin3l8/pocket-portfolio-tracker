@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { AddTransactionForm } from "../src/components/add-transaction-form";
 import { ApiError, type Instrument } from "@portfolio/api-client";
 import messages from "../messages/en.json";
+import idMessages from "../messages/id.json";
 import {
   getSourceDocumentUrl,
   m,
@@ -25,6 +26,34 @@ vi.mock("@/lib/api", () => ({
 }));
 
 describe("AddTransactionForm", () => {
+  it("submits an Indonesian FX rate as a canonical decimal string", async () => {
+    const client = makeClient();
+    const onSuccess = vi.fn();
+    const labels = idMessages.Manage.tx;
+    render(
+      <NextIntlClientProvider locale="id" messages={idMessages}>
+        <AddTransactionForm
+          client={client}
+          portfolioId="p1"
+          transactionId="t1"
+          initial={{ ...EDIT_INITIAL, fxRate: "1234.500" }}
+          onSuccess={onSuccess}
+        />
+      </NextIntlClientProvider>,
+    );
+    const rate = screen.getByLabelText(labels.fxRate);
+    expect(rate).toHaveValue("1.234,500");
+    fireEvent.change(rate, { target: { value: "1,5" } });
+    fireEvent.click(screen.getByRole("button", { name: labels.save }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    expect(client.updateTransaction).toHaveBeenCalledWith(
+      "p1",
+      "t1",
+      expect.objectContaining({ fxRate: "1.5" }),
+    );
+  });
+
   it("creates a new instrument and records a buy", async () => {
     const client = makeClient();
     const onSuccess = renderForm(client);
@@ -548,7 +577,7 @@ describe("AddTransactionForm", () => {
       target: { value: "Sukuk Negara Ritel seri SR021T3" },
     });
     fireEvent.change(screen.getByLabelText(m.bondFaceValueLabel), {
-      target: { value: "1000000" },
+      target: { value: "1,000,000" },
     });
     fireEvent.change(screen.getByLabelText(m.bondCouponRateLabel), {
       target: { value: "6.35" },
