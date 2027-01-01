@@ -26,6 +26,8 @@ export interface ImportReviewProps {
   /** Told the current "Add anyway" marks (draft uids) whenever they change, so a confirm the
    *  review does not start itself (a banner retry) sends the same set. */
   onAddAnywayChange?: (uids: string[]) => void;
+  /** Marks restored from a saved review snapshot; the draft must still be flagged. */
+  initialAddAnyway?: string[];
   /** Open the committed transaction an enrichment draft will enrich ("View"). */
   onViewMatch?: (transactionId: string) => void;
   /** The "Import into" picker, shown in the summary box. */

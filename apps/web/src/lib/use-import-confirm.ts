@@ -54,10 +54,10 @@ export interface UseImportConfirmParams {
   /**
    * Called after a PARTIAL confirm success (subset.length < drafts.length AND
    * caller opted in to partial mode). When provided the hook drops the confirmed
-   * rows from `drafts` and calls this with the count; when absent every success
-   * is treated as full.
+   * rows from `drafts` and calls this with the count and the drafts that were sent;
+   * when absent every success is treated as full.
    */
-  onPartialSuccess?: (confirmedCount: number) => void;
+  onPartialSuccess?: (confirmedCount: number, confirmedDrafts: ReviewDraft[]) => void;
   /**
    * Called after an error is set (e.g. to roll back a loading step).
    * Optional — import-flow calls setStep("review").
@@ -258,7 +258,7 @@ export function useImportConfirm({
       if (isPartial) {
         const confirmedUids = new Set(subset.map((d) => d.uid));
         setDrafts((ds) => ds.filter((d) => !confirmedUids.has(d.uid)));
-        onPartialSuccess(confirmed);
+        onPartialSuccess(confirmed, subset);
       } else {
         onFullSuccess(confirmed);
       }
