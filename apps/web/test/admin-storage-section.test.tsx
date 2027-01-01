@@ -129,7 +129,10 @@ describe("StorageSection", () => {
     expect(root).toHaveAttribute("hidden");
     expect(root).toHaveAttribute("data-open", "false");
     const table = screen.getByRole("table");
-    expect(table).toHaveClass("table-fixed");
+    // At rest the phone layout stays auto (content-sized columns, as before the split); the
+    // fixed colgroup applies from `tab` up, and at every width once Show all is open.
+    expect(table).toHaveClass("tab:table-fixed");
+    expect(table).not.toHaveClass("table-fixed");
     expect(within(table).getAllByRole("row")).toHaveLength(TABLES_SHOWN + 1);
     expect(within(table).getAllByRole("rowheader")[0]).toHaveTextContent("table_0");
     expect(screen.queryByText("table_9")).toBeNull();
@@ -143,8 +146,9 @@ describe("StorageSection", () => {
     expect(within(tables[1]).getAllByRole("row")).toHaveLength(3);
     expect(within(tables[1]).getAllByRole("rowheader")[0]).toHaveTextContent("table_8");
     expect(within(tables[1]).getAllByRole("rowheader")[1]).toHaveTextContent("table_9");
-    // Both halves share one fixed colgroup so their columns line up at every width, and sit
-    // in one plain block (a single grid cell) so no grid gap separates them.
+    // Both halves share one fixed layout and colgroup while open so their columns line up at
+    // every width, and sit in one plain block (a single grid cell) so no grid gap separates them.
+    expect(tables[0]).toHaveClass("table-fixed");
     expect(tables[1]).toHaveClass("table-fixed");
     expect(tables[1].querySelector("colgroup")!.outerHTML).toBe(
       tables[0].querySelector("colgroup")!.outerHTML,
@@ -161,7 +165,10 @@ describe("StorageSection", () => {
       expect(showFewer).toHaveAttribute("aria-expanded", "false");
       expect(root).toHaveAttribute("hidden");
       expect(root).toHaveAttribute("data-open", "false");
-      expect(screen.getAllByRole("table")).toHaveLength(1);
+      const closedTables = screen.getAllByRole("table");
+      expect(closedTables).toHaveLength(1);
+      expect(closedTables[0]).toHaveClass("tab:table-fixed");
+      expect(closedTables[0]).not.toHaveClass("table-fixed");
       expect(screen.queryByText("table_9")).toBeNull();
     } finally {
       vi.unstubAllGlobals();

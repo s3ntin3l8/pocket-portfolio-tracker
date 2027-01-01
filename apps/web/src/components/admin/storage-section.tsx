@@ -75,9 +75,14 @@ function Usage({ stats, fmt }: { stats: AdminStats; fmt: AdminFormat }) {
   const largest = tables[0]?.sizeBytes ?? 0;
   const total = rowsTotal(db.tables);
   const pct = (n: number) => (split ? `${(n / split.total) * 100}%` : "0%");
-  // Both halves of the split table share one colgroup and a fixed layout, so the rows behind
-  // Show all keep the first table's column widths at every width; the bar column is 0 wide on
-  // phones, where its cells are hidden, and takes the remaining space from `tab` up.
+  // Both halves of the split table share one colgroup and a fixed layout from `tab` up, so the
+  // rows behind Show all keep the first table's column widths; the bar column is 0 wide on
+  // phones, where its cells are hidden, and takes the remaining space from `tab` up. On phones
+  // the closed table stays auto so its resting column split is unchanged from before the split;
+  // opening Show all switches both halves to fixed so they still line up at phone widths.
+  const tableClass = allTables
+    ? "w-full table-fixed text-body-sm"
+    : "w-full tab:table-fixed text-body-sm";
   const tableCols = (
     <colgroup>
       <col className="tab:w-[22rem]" />
@@ -218,7 +223,7 @@ function Usage({ stats, fmt }: { stats: AdminStats; fmt: AdminFormat }) {
         ) : (
           // One block holds both halves, so the grid gap cannot split the table's rows in two.
           <div>
-            <table className="w-full table-fixed text-body-sm">
+            <table className={tableClass}>
               {tableCols}
               <thead className="max-tab:sr-only">
                 <tr className="text-left text-body-sm font-semibold uppercase tracking-label text-muted-foreground">
@@ -240,7 +245,7 @@ function Usage({ stats, fmt }: { stats: AdminStats; fmt: AdminFormat }) {
             </table>
             {moreTables.length > 0 && (
               <Collapsible open={allTables} id={tablesId}>
-                <table className="w-full table-fixed text-body-sm">
+                <table className={tableClass}>
                   {tableCols}
                   {/* The split table repeats the headers invisibly so its cells keep their column names. */}
                   <thead className="sr-only">

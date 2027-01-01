@@ -16,6 +16,67 @@ function tsxFiles(dir: string): string[] {
   return out;
 }
 
+/** The attribute text between `from` and the closing `>` of the JSX tag that contains it. */
+function openingTagAt(src: string, from: number): string {
+  let depth = 0;
+  let quote: string | null = null;
+  for (let i = from; i < src.length; i += 1) {
+    const ch = src[i]!;
+    if (quote) {
+      if (ch === "\\") i += 1;
+      else if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+    else if (ch === "{") depth += 1;
+    else if (ch === "}") depth -= 1;
+    else if (ch === ">" && depth === 0) return src.slice(from, i);
+  }
+  return src.slice(from);
+}
+
+/** The raw value of a JSX attribute (string contents or brace-expression contents), normalized. */
+function attrValue(attrs: string, name: string): string | null {
+  const at = attrs.search(new RegExp(`(?<![\\w-])${name}=`));
+  if (at < 0) return null;
+  const start = at + name.length + 1;
+  const opener = attrs[start];
+  if (opener === '"' || opener === "'") {
+    const end = attrs.indexOf(opener, start + 1);
+    return end < 0 ? null : attrs.slice(start + 1, end);
+  }
+  if (opener !== "{") return null;
+  let depth = 1;
+  let quote: string | null = null;
+  let value = "";
+  for (let i = start + 1; i < attrs.length && depth > 0; i += 1) {
+    const ch = attrs[i]!;
+    if (quote) {
+      value += ch;
+      if (ch === "\\") {
+        i += 1;
+        if (i < attrs.length) value += attrs[i];
+      } else if (ch === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      value += ch;
+    } else if (ch === "{") {
+      depth += 1;
+      value += ch;
+    } else if (ch === "}") {
+      depth -= 1;
+      if (depth > 0) value += ch;
+    } else {
+      value += ch;
+    }
+  }
+  return value.replace(/\s+/g, "");
+}
+
 // Tailwind ships these; anything else must be a `--animate-*` token in globals.css. The
 // tooltip once used `animate-in fade-in-0 zoom-in-95` (tw-animate-css classes, not installed),
 // which silently produced no animation at all.
@@ -147,10 +208,11 @@ describe("collapsible consumers", () => {
     expect(src).toMatch(/<Collapsible\b/);
   });
 
-  it("leaves no aria-expanded disclosure unmigrated except the documented overlays", () => {
-    // Every file that toggles a panel with aria-expanded must either wrap it in Collapsible or
-    // be listed here with why it is not an in-flow height disclosure. A new unmigrated
-    // disclosure fails this sweep instead of silently snapping.
+  it("resolves every aria-expanded trigger to a Collapsible panel", () => {
+    // Every aria-expanded trigger in a non-excluded file must point at a Collapsible in the same
+    // file: a trigger with aria-controls needs a <Collapsible id={...}> with that same target,
+    // and a trigger without one needs its own id-less <Collapsible>. Overlays that are not
+    // in-flow height disclosures are listed here with why.
     const excluded = [
       // Radix popovers/dialog menus, already animated with --animate-pop-*.
       "components/add-transaction-menu.tsx",
@@ -172,7 +234,27 @@ describe("collapsible consumers", () => {
         .replace(/\/\*[\s\S]*?\*\//g, "")
         .replace(/^\s*\/\/.*$/gm, "");
       if (!/\baria-expanded\b/.test(src)) continue;
-      if (!src.includes('from "@/components/ui/collapsible"')) offenders.push(rel);
+      const panelIds = new Set<string>();
+      let idlessPanels = 0;
+      for (const match of src.matchAll(/<Collapsible\b/g)) {
+        const id = attrValue(openingTagAt(src, match.index! + match[0].length), "id");
+        if (id === null) idlessPanels += 1;
+        else panelIds.add(id);
+      }
+      let idlessTriggers = 0;
+      for (const match of src.matchAll(/\baria-expanded\b/g)) {
+        const tag = openingTagAt(src, match.index! + match[0].length);
+        const controls = attrValue(tag, "aria-controls");
+        if (controls === null) idlessTriggers += 1;
+        else if (!panelIds.has(controls)) {
+          offenders.push(`${rel}: aria-controls ${controls} has no Collapsible panel`);
+        }
+      }
+      if (idlessTriggers > idlessPanels) {
+        offenders.push(
+          `${rel}: ${idlessTriggers} aria-expanded trigger(s) with no id-less Collapsible`,
+        );
+      }
     }
     expect(offenders).toEqual([]);
   });
