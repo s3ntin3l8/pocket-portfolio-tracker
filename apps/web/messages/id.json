@@ -3920,6 +3920,7 @@
     "tokensEmpty": "Belum ada token akses.",
     "tokensNeverUsed": "Belum pernah dipakai",
     "tokensCount": "{count} token akses",
+    "tokensUnavailable": "Token akses tidak tersedia",
     "tokenCreated": "Token dibuat",
     "tokenRevoked": "Token dicabut",
     "tokenRevokeName": "Cabut {name}",
@@ -3929,6 +3930,7 @@
     "mcpSetUp": "Atur",
     "integrityMeta": "Diperiksa {when} · {rules} aturan, {portfolios} portofolio",
     "sourcesNote": "Koneksi dikelola di halaman setiap depot di Akun.",
+    "sourceLoadFailed": "Tidak dapat dimuat",
     "sourcesNone": "Belum ada broker yang terhubung. Hubungkan di halaman depot di Akun."
   },
   "SettingsFrame": {

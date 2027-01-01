@@ -2,6 +2,8 @@
 
 import { SegmentedSwitch } from "@/components/ui/segmented-switch";
 import { ErrorBanner } from "@/components/ui/error-banner";
+import { DataState } from "@/components/data-state";
+import { retryAfterOf, type DataFailure } from "@/lib/data-status";
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Check, Copy, KeyRound, Plus, Trash2 } from "lucide-react";
@@ -47,10 +49,13 @@ export type ApiTokensClient = Pick<
 export function ApiTokensManager({
   client,
   initialTokens,
+  failure,
   children,
 }: {
   client: ApiTokensClient;
   initialTokens: ApiToken[];
+  /** The server read failed: render the failure state, never an empty list. */
+  failure?: DataFailure | null;
   children?: React.ReactNode;
 }) {
   const t = useTranslations("Settings");
@@ -143,7 +148,9 @@ export function ApiTokensManager({
     >
       <p className="text-body-sm text-muted-foreground tab:hidden">{tp("tokensHintShort")}</p>
 
-      {tokens.length === 0 ? (
+      {failure ? (
+        <DataState status={failure.status} retryAfter={retryAfterOf(failure)} />
+      ) : tokens.length === 0 ? (
         <p className="py-2.5 text-body-sm text-muted-foreground">{tp("tokensEmpty")}</p>
       ) : (
         <div className="grid">

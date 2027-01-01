@@ -2,9 +2,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import type { ApiToken } from "@portfolio/api-client";
+import type { DataFailure } from "../src/lib/data-status";
 import { ApiTokensManager, type ApiTokensClient } from "../src/components/api-tokens-manager";
 import messages from "../messages/en.json";
 import { choose } from "./picker-helpers";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
 
 const toastDone = vi.fn();
 const toastFailed = vi.fn();
@@ -25,10 +30,14 @@ const existing: ApiToken = {
   createdAt: "2026-05-01T10:00:00.000Z",
 };
 
-function renderManager(client: ApiTokensClient, initialTokens: ApiToken[] = []) {
+function renderManager(
+  client: ApiTokensClient,
+  initialTokens: ApiToken[] = [],
+  failure?: DataFailure | null,
+) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <ApiTokensManager client={client} initialTokens={initialTokens} />
+      <ApiTokensManager client={client} initialTokens={initialTokens} failure={failure} />
     </NextIntlClientProvider>,
   );
 }
@@ -355,6 +364,18 @@ describe("ApiTokensManager", () => {
   it("says so when there are no tokens yet", () => {
     renderManager({ listApiTokens: vi.fn(), createApiToken: vi.fn(), deleteApiToken: vi.fn() });
     expect(screen.getByText(mp.tokensEmpty)).toBeInTheDocument();
+  });
+
+  it("renders a failure state with retry instead of the empty list when the read failed", () => {
+    renderManager(
+      { listApiTokens: vi.fn(), createApiToken: vi.fn(), deleteApiToken: vi.fn() },
+      [],
+      { status: "rate_limited", retryAfter: null },
+    );
+    expect(screen.getByText(messages.DataState.rateLimitedTitle)).toBeInTheDocument();
+    expect(screen.getByText(messages.DataState.rateLimitedBodyNoTime)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: messages.DataState.retry })).toBeInTheDocument();
+    expect(screen.queryByText(mp.tokensEmpty)).not.toBeInTheDocument();
   });
 
   it("confirms a created token with the toast", async () => {

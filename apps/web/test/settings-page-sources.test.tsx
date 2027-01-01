@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import type * as React from "react";
 import { createTranslator } from "next-intl";
@@ -35,12 +35,15 @@ vi.mock("next-intl/server", () => ({
 
 // Only the whole-page test reads the loaders: each answers "nothing there".
 const stored = { checkedAt: "2026-06-30T12:00:00.000Z" };
+const tokensResult = vi.hoisted(() => ({
+  current: { status: "ok", data: [] } as unknown,
+}));
 vi.mock("@/lib/server-api", () => ({
   loadMe: async () => null,
   loadPreferences: async () => null,
-  loadApiTokens: async () => [],
-  loadTrConnection: async () => null,
-  loadIbkrConnection: async () => null,
+  loadApiTokens: async () => tokensResult.current,
+  loadTrConnection: async () => ({ status: "ok", data: null }),
+  loadIbkrConnection: async () => ({ status: "ok", data: null }),
   loadPortfoliosList: async () => ({ portfolios: [] }),
   loadAccountHolders: async () => [],
   loadLastIntegrityReport: async () => stored,
@@ -70,18 +73,25 @@ const ibkr = (status: IbkrConnection["status"]): IbkrConnection => ({
   autoBookSynced: false,
 });
 
-async function renderSources(t: TrConnection | null, i: IbkrConnection | null) {
-  render((await ConnectedSources({ tr: t, ibkr: i })) as React.ReactElement);
+function ok<T>(data: T) {
+  return { status: "ok" as const, data };
+}
+
+async function renderSources(
+  trResult: Parameters<typeof ConnectedSources>[0]["tr"],
+  ibkrResult: Parameters<typeof ConnectedSources>[0]["ibkr"],
+) {
+  render((await ConnectedSources({ tr: trResult, ibkr: ibkrResult })) as React.ReactElement);
 }
 
 describe("ConnectedSources", () => {
   it("says no broker is connected when there is none", async () => {
-    await renderSources(null, tr("disconnected") as never);
+    await renderSources(ok(null), ok(ibkr("disconnected")));
     expect(screen.getByText("SettingsPage.sourcesNone")).toBeInTheDocument();
   });
 
   it("lists each connected broker with its status, linking to its depot's connection", async () => {
-    await renderSources(tr("expired"), ibkr("connected"));
+    await renderSources(ok(tr("expired")), ok(ibkr("connected")));
     const trLink = screen.getByRole("link", { name: /Settings.dataSourceTr/ });
     expect(trLink).toHaveAttribute("href", "/accounts/depot/p1#connection");
     expect(trLink).toHaveTextContent("TradeRepublic.status.expired");
@@ -92,9 +102,20 @@ describe("ConnectedSources", () => {
   });
 
   it("shows a connection bound to no depot without a link", async () => {
-    await renderSources(tr("connected", null), null);
+    await renderSources(ok(tr("connected", null)), ok(null));
     expect(screen.queryByRole("link")).toBeNull();
     expect(screen.getByText("Settings.dataSourceTr")).toBeInTheDocument();
+  });
+
+  it("shows a failed read as could not be loaded, without a Connect action", async () => {
+    await renderSources({ status: "unavailable" }, { status: "rate_limited", retryAfter: 10 });
+    expect(screen.getAllByText("SettingsPage.sourceLoadFailed")).toHaveLength(2);
+    expect(screen.getByText("Settings.dataSourceTr")).toBeInTheDocument();
+    expect(screen.getByText("Settings.dataSourceIbkr")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByText("Settings.dataSourceOn")).toBeNull();
+    expect(screen.queryByText("Settings.dataSourceOff")).toBeNull();
+    expect(screen.queryByText("SettingsPage.sourcesNone")).toBeNull();
   });
 });
 
@@ -126,8 +147,20 @@ describe("serverStatusLine", () => {
 });
 
 describe("SettingsPage", () => {
+  beforeEach(() => {
+    tokensResult.current = { status: "ok", data: [] };
+  });
+
   it("seeds the data-check store with the stored result", async () => {
     const page = await SettingsPage({ active: null });
     expect(page.props.report).toBe(stored);
+  });
+
+  it("does not show a zero token count when the tokens read failed", async () => {
+    tokensResult.current = { status: "rate_limited", retryAfter: 5 };
+    const page = await SettingsPage({ active: null });
+    const menu = page.props.children.props.menu;
+    expect(menu.props.values.assistant).toContain("SettingsPage.tokensUnavailable");
+    expect(menu.props.values.assistant).not.toContain("SettingsPage.tokensCount");
   });
 });

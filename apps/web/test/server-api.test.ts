@@ -205,6 +205,103 @@ describe("loadImports", () => {
   });
 });
 
+describe("loadApiTokens", () => {
+  it("returns rate_limited for ApiError(429)", async () => {
+    h.client.listApiTokens = async () => {
+      throw new ApiError(429, '{"error":"rate_limited"}');
+    };
+    expect(await api.loadApiTokens()).toEqual({ status: "rate_limited", retryAfter: null });
+  });
+
+  it("returns unavailable for ApiError(503)", async () => {
+    h.client.listApiTokens = async () => {
+      throw new ApiError(503, "boom");
+    };
+    expect(await api.loadApiTokens()).toEqual({ status: "unavailable" });
+  });
+
+  it("wraps a successful list", async () => {
+    const rows = [{ id: "tok1", name: "cli" }];
+    h.client.listApiTokens = async () => rows;
+    expect(await api.loadApiTokens()).toEqual({ status: "ok", data: rows });
+  });
+
+  it("reports unauthorized with no session", async () => {
+    h.accessToken = null;
+    expect(await api.loadApiTokens()).toEqual({ status: "unauthorized" });
+  });
+});
+
+describe("loadTrConnection and loadIbkrConnection", () => {
+  it("return rate_limited for ApiError(429)", async () => {
+    h.client.getTrConnection = async () => {
+      throw new ApiError(429, '{"error":"rate_limited"}');
+    };
+    h.client.getIbkrConnection = async () => {
+      throw new ApiError(429, '{"error":"rate_limited"}');
+    };
+    expect(await api.loadTrConnection()).toEqual({ status: "rate_limited", retryAfter: null });
+    expect(await api.loadIbkrConnection()).toEqual({ status: "rate_limited", retryAfter: null });
+  });
+
+  it("return unavailable for ApiError(503)", async () => {
+    h.client.getTrConnection = async () => {
+      throw new ApiError(503, "boom");
+    };
+    h.client.getIbkrConnection = async () => {
+      throw new ApiError(503, "boom");
+    };
+    expect(await api.loadTrConnection()).toEqual({ status: "unavailable" });
+    expect(await api.loadIbkrConnection()).toEqual({ status: "unavailable" });
+  });
+
+  it("wrap a not-connected answer (null) as ok", async () => {
+    h.client.getTrConnection = async () => null;
+    h.client.getIbkrConnection = async () => null;
+    expect(await api.loadTrConnection()).toEqual({ status: "ok", data: null });
+    expect(await api.loadIbkrConnection()).toEqual({ status: "ok", data: null });
+  });
+
+  it("report unauthorized with no session", async () => {
+    h.accessToken = null;
+    expect(await api.loadTrConnection()).toEqual({ status: "unauthorized" });
+    expect(await api.loadIbkrConnection()).toEqual({ status: "unauthorized" });
+  });
+});
+
+describe("loadDocuments", () => {
+  it("returns rate_limited for ApiError(429)", async () => {
+    h.cookies = { pf: "p1" };
+    h.client.listDocuments = async () => {
+      throw new ApiError(429, '{"error":"rate_limited"}');
+    };
+    expect(await api.loadDocuments("tax_report")).toEqual({
+      status: "rate_limited",
+      retryAfter: null,
+    });
+  });
+
+  it("returns unavailable for ApiError(503)", async () => {
+    h.cookies = { pf: "p1" };
+    h.client.listDocuments = async () => {
+      throw new ApiError(503, "boom");
+    };
+    expect(await api.loadDocuments("tax_report")).toEqual({ status: "unavailable" });
+  });
+
+  it("wraps a successful list", async () => {
+    h.cookies = { pf: "p1" };
+    const docs = [{ id: "d1" }];
+    h.client.listDocuments = async () => docs;
+    expect(await api.loadDocuments("tax_report")).toEqual({ status: "ok", data: docs });
+  });
+
+  it("reports unauthorized with no session", async () => {
+    h.accessToken = null;
+    expect(await api.loadDocuments()).toEqual({ status: "unauthorized" });
+  });
+});
+
 describe("cost basis forwarding", () => {
   it("loadNetWorth() sends no cost basis for the aggregate scope", async () => {
     h.client.listPortfolios = async () => PF;

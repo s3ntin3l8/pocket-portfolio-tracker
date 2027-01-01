@@ -34,13 +34,17 @@ export async function resolveInboxScope(): Promise<{
   }
 }
 
-export async function loadDocuments(category?: DocumentCategory): Promise<InboxDocument[]> {
+export type DocumentsResult = { status: "ok"; data: InboxDocument[] } | DataFailure;
+
+export async function loadDocuments(category?: DocumentCategory): Promise<DocumentsResult> {
   const api = await getServerApi();
-  if (!api) return [];
+  if (!api) return { status: "unauthorized" };
   try {
     const portfolioId = await getSelectedPortfolioId();
     // Portfolio scope: the inbox endpoint filters itself.
-    if (portfolioId) return await api.listDocuments(category, portfolioId);
+    if (portfolioId) {
+      return { status: "ok", data: await api.listDocuments(category, portfolioId) };
+    }
 
     // Holder scope: GET /documents takes one portfolioId, not a holder. The portfolio
     // list and the inbox read don't depend on each other — fetch them together, then
@@ -51,10 +55,12 @@ export async function loadDocuments(category?: DocumentCategory): Promise<InboxD
       api.listDocuments(category),
     ]);
     const { portfolioIds } = inboxPortfolios(portfolios, await resolveEffectiveScope(portfolios));
-    if (portfolioIds == null) return docs;
-    return documentsForPortfolios(docs, new Set(portfolioIds));
-  } catch {
-    return [];
+    return {
+      status: "ok",
+      data: portfolioIds == null ? docs : documentsForPortfolios(docs, new Set(portfolioIds)),
+    };
+  } catch (err) {
+    return classifyFailure(err);
   }
 }
 

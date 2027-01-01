@@ -3920,6 +3920,7 @@
     "tokensEmpty": "No access tokens yet.",
     "tokensNeverUsed": "Never used",
     "tokensCount": "{count, plural, one {# access token} other {# access tokens}}",
+    "tokensUnavailable": "Access tokens unavailable",
     "tokenCreated": "Token created",
     "tokenRevoked": "Token revoked",
     "tokenRevokeName": "Revoke {name}",
@@ -3929,6 +3930,7 @@
     "mcpSetUp": "Set up",
     "integrityMeta": "Checked {when} · {rules} rules, {portfolios, plural, one {# portfolio} other {# portfolios}}",
     "sourcesNote": "Connections are managed on each depot's page in Accounts.",
+    "sourceLoadFailed": "Could not be loaded",
     "sourcesNone": "No broker is connected. Connect one on a depot's page in Accounts."
   },
   "SettingsFrame": {

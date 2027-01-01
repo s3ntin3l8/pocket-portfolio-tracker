@@ -41,7 +41,7 @@ vi.mock("@/lib/server-api", () => ({
   loadPreferences: async () => null,
   loadMe: async () => null,
   loadScopeAnomalies: async () => [],
-  loadTrConnection: async () => null,
+  loadTrConnection: async () => ({ status: "ok", data: null }),
 }));
 vi.mock("@/lib/server-api/_shared", () => ({
   getScopeSelection: async () => ({ kind: "portfolio", portfolioId: state.portfolioIds[0] }),

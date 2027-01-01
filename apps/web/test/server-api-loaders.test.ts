@@ -526,44 +526,39 @@ describe("aggregate + misc loaders", () => {
       { id: "p3", name: "C", baseCurrency: "EUR", accountHolderId: "h2" },
     ];
 
+    const ids = async (category?: "tax_report") => {
+      const result = await api.loadDocuments(category);
+      return result.status === "ok" ? result.data.map((d) => d.id) : null;
+    };
+
     // All portfolios: the whole inbox, including a row with no portfolio.
     h.cookies = {};
-    expect((await api.loadDocuments("tax_report")).map((d) => d.id)).toEqual([
-      "d1",
-      "d2",
-      "d3",
-      "d4",
-    ]);
+    expect(await ids("tax_report")).toEqual(["d1", "d2", "d3", "d4"]);
     expect(listDocuments).toHaveBeenCalledWith("tax_report");
 
     // Holder scope: only that holder's portfolios. The other holder's document,
     // and a document attached to no portfolio, stay out.
     h.cookies = { pf: "holder:h1" };
     listDocuments.mockClear();
-    expect((await api.loadDocuments("tax_report")).map((d) => d.id)).toEqual(["d1", "d2"]);
+    expect(await ids("tax_report")).toEqual(["d1", "d2"]);
     expect(listDocuments).toHaveBeenCalledWith("tax_report");
 
     // A holder who owns one portfolio doesn't qualify — same as the other loaders,
     // the page falls back to the all-portfolios list.
     h.cookies = { pf: "holder:h2" };
-    expect((await api.loadDocuments("tax_report")).map((d) => d.id)).toEqual([
-      "d1",
-      "d2",
-      "d3",
-      "d4",
-    ]);
+    expect(await ids("tax_report")).toEqual(["d1", "d2", "d3", "d4"]);
 
     // Portfolio scope: the API filters, the loader doesn't second-guess it.
     h.cookies = { pf: "p3" };
     listDocuments.mockClear();
-    expect((await api.loadDocuments("tax_report")).map((d) => d.id)).toEqual(["d3"]);
+    expect(await ids("tax_report")).toEqual(["d3"]);
     expect(listDocuments).toHaveBeenCalledWith("tax_report", "p3");
 
     h.cookies = {};
     h.client.listDocuments = async () => {
       throw new Error("down");
     };
-    expect(await api.loadDocuments()).toEqual([]);
+    expect(await api.loadDocuments()).toEqual({ status: "unavailable" });
   });
 
   it("resolveInboxScope offers only the portfolios the list will show", async () => {

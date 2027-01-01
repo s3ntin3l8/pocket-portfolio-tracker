@@ -126,11 +126,13 @@ export default async function HoldingsPage({
   const prefs = await loadPreferences();
   const costBasis = prefs?.costBasisMode;
 
-  const [result, netWorthResult, trConnection] = await Promise.all([
+  const [result, netWorthResult, trConnectionResult] = await Promise.all([
     loadHoldings(costBasis),
     loadNetWorth(costBasis),
     loadTrConnection(),
   ]);
+  // A failed connection read shows no expired-session notice (as before).
+  const trConnection = trConnectionResult.status === "ok" ? trConnectionResult.data : null;
 
   if (TIMING) {
     // eslint-disable-next-line react-hooks/purity
