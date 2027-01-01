@@ -191,7 +191,8 @@ React component` from `ThemeProvider`. This is an upstream bug in `next-themes`
   value side's cash/liabilities half is `netWorthInputs` (`packages/core/src/valuation.ts`) —
   the live valuation and the backfill both write `portfolio_snapshots` through it; never
   re-derive cash or loans inline (#820). Period P&L (`periodReturn`) nets out each portfolio's
-  own boundary flows after its own opening snapshot (#824).
+  own boundary flows after its own opening snapshot (#824). Changing `cashCounted` enqueues a
+  snapshot rebuild from the depot's first transaction.
 - **`transfer_in` / `transfer_out` are first-class transaction types** (since PR #309,
   migration 0044). Depot-to-depot share transfers (Depotübertrag): cash-neutral, shares move
   at carried cost basis — no P&L on `transfer_out` (not a disposal). This replaces the legacy

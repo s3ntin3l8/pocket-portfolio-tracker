@@ -1,10 +1,14 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
-import { instruments, transactions } from "@portfolio/db";
+import { eq } from "drizzle-orm";
+import { instruments, portfolioIntradaySnapshots, transactions } from "@portfolio/db";
 import { app, publicJwk, token, auth, setupApiApp, teardownApiApp } from "./api-fixture.js";
+import { RECOMPUTE_QUEUE } from "../../src/services/scheduler/config.js";
+import { setActiveBoss } from "../../src/services/scheduler/enqueue.js";
 
 describe("auth + portfolios + transactions", () => {
   afterEach(() => {
     vi.useRealTimers();
+    setActiveBoss(null);
   });
 
   beforeAll(async () => {
@@ -500,6 +504,141 @@ describe("auth + portfolios + transactions", () => {
     // The stored country is untouched by a rejected update.
     const list = await app.inject({ method: "GET", url: "/portfolios", headers: auth(t) });
     expect(list.json()[0].country).toBe("ID");
+  });
+
+  it("enqueues a recompute from the first transaction only when cashCounted changes", async () => {
+    const t = await token("boundary-flip-user");
+    const otherToken = await token("boundary-flip-other");
+    await app.inject({ method: "GET", url: "/me", headers: auth(otherToken) });
+    const create = async (name: string, cashCounted: boolean) =>
+      (
+        await app.inject({
+          method: "POST",
+          url: "/portfolios",
+          headers: auth(t),
+          payload: { name, baseCurrency: "IDR", cashCounted },
+        })
+      ).json().id as string;
+    const portfolioId = await create("Boundary flip", true);
+    const emptyId = await create("No transactions", true);
+
+    const [inst] = await app.db
+      .insert(instruments)
+      .values({
+        symbol: "FLIP1",
+        market: "IDX",
+        assetClass: "equity",
+        currency: "IDR",
+        name: "Flip Test",
+      })
+      .returning();
+    await app.db.insert(transactions).values([
+      {
+        portfolioId,
+        instrumentId: inst.id,
+        type: "buy",
+        quantity: "1",
+        price: "100",
+        currency: "IDR",
+        executedAt: new Date("2026-03-02T03:00:00.000Z"),
+      },
+      {
+        portfolioId,
+        instrumentId: inst.id,
+        type: "buy",
+        quantity: "1",
+        price: "100",
+        currency: "IDR",
+        executedAt: new Date("2026-03-10T03:00:00.000Z"),
+      },
+    ]);
+
+    const sent: { name: string; data: unknown }[] = [];
+    setActiveBoss({
+      send: async (name: string, data: unknown) => {
+        sent.push({ name, data });
+        return "job-id";
+      },
+    } as unknown as Parameters<typeof setActiveBoss>[0]);
+    const patch = (payload: Record<string, unknown>, headers = auth(t), id = portfolioId) =>
+      app.inject({ method: "PATCH", url: `/portfolios/${id}`, headers, payload });
+
+    // A rename leaves the boundary untouched: nothing is enqueued.
+    const renamed = await patch({ name: "Renamed" });
+    expect(renamed.statusCode).toBe(200);
+    expect(sent).toHaveLength(0);
+
+    // Sending the value it already has is not a change either.
+    const unchanged = await patch({ cashCounted: true });
+    expect(unchanged.statusCode).toBe(200);
+    expect(sent).toHaveLength(0);
+
+    // Another user cannot flip it, and the 404 path enqueues nothing.
+    const cross = await patch({ cashCounted: false }, auth(otherToken));
+    expect(cross.statusCode).toBe(404);
+    expect(sent).toHaveLength(0);
+
+    // A real flip enqueues one recompute from the earliest transaction day.
+    const flipped = await patch({ cashCounted: false });
+    expect(flipped.statusCode).toBe(200);
+    expect(sent).toEqual([
+      { name: RECOMPUTE_QUEUE, data: { portfolioId, fromDate: "2026-03-02" } },
+    ]);
+
+    // A depot without transactions has no day to rebuild from: enqueues nothing.
+    const emptyFlip = await patch({ cashCounted: false }, auth(t), emptyId);
+    expect(emptyFlip.statusCode).toBe(200);
+    expect(sent).toHaveLength(1);
+  });
+
+  it("deletes the depot's intraday snapshots on a cash-boundary flip and leaves them on a rename", async () => {
+    const t = await token("boundary-intraday-user");
+    const create = async (name: string) =>
+      (
+        await app.inject({
+          method: "POST",
+          url: "/portfolios",
+          headers: auth(t),
+          payload: { name, baseCurrency: "IDR", cashCounted: true },
+        })
+      ).json().id as string;
+    const flippedId = await create("Flipped");
+    const renamedId = await create("Renamed");
+    const capturedAt = new Date("2026-03-02T10:00:00.000Z");
+    await app.db.insert(portfolioIntradaySnapshots).values([
+      { portfolioId: flippedId, capturedAt, netWorth: "1000", marketValue: "0", currency: "IDR" },
+      { portfolioId: renamedId, capturedAt, netWorth: "1000", marketValue: "0", currency: "IDR" },
+    ]);
+    const intradayCount = async (portfolioId: string) =>
+      (
+        await app.db
+          .select()
+          .from(portfolioIntradaySnapshots)
+          .where(eq(portfolioIntradaySnapshots.portfolioId, portfolioId))
+      ).length;
+    setActiveBoss({
+      send: async () => "job-id",
+    } as unknown as Parameters<typeof setActiveBoss>[0]);
+
+    const renamed = await app.inject({
+      method: "PATCH",
+      url: `/portfolios/${renamedId}`,
+      headers: auth(t),
+      payload: { name: "Still there" },
+    });
+    expect(renamed.statusCode).toBe(200);
+    expect(await intradayCount(renamedId)).toBe(1);
+
+    const flipped = await app.inject({
+      method: "PATCH",
+      url: `/portfolios/${flippedId}`,
+      headers: auth(t),
+      payload: { cashCounted: false },
+    });
+    expect(flipped.statusCode).toBe(200);
+    expect(await intradayCount(flippedId)).toBe(0);
+    // Another depot's rows are untouched.
+    expect(await intradayCount(renamedId)).toBe(1);
   });
 
   it("validates portfolio input", async () => {

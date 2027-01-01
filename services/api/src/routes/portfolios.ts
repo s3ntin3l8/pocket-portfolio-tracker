@@ -1,13 +1,15 @@
 import type { FastifyInstance } from "fastify";
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, min, sql } from "drizzle-orm";
 import {
   accountHolders,
   instruments,
+  portfolioIntradaySnapshots,
   portfolioTaxAllocationYear,
   portfolios,
   transactions,
   type txSourceEnum,
 } from "@portfolio/db";
+import { toDateKey } from "@portfolio/core";
 import {
   portfolioInputSchema,
   portfolioPatchSchema,
@@ -18,6 +20,7 @@ import { mapPool } from "../lib/promise-pool.js";
 import { deleteReceiptsForPortfolio } from "../storage/receipts.js";
 import { valuePortfolioCached } from "../services/valuation.js";
 import { getMarketData } from "../services/market-data.js";
+import { enqueueRecompute } from "../services/scheduler.js";
 
 export async function portfoliosRoute(app: FastifyInstance) {
   // Confirm an account holder (if one is given) exists and belongs to the user, so a
@@ -188,18 +191,24 @@ export async function portfoliosRoute(app: FastifyInstance) {
       if (!(await holderOwnedOrNull(id, input.accountHolderId))) {
         return reply.code(404).send({ error: "account_holder_not_found" });
       }
+      const [current] = await app.db
+        .select({ holderId: portfolios.accountHolderId, cashCounted: portfolios.cashCounted })
+        .from(portfolios)
+        .where(and(eq(portfolios.id, portfolioId), eq(portfolios.userId, id)))
+        .limit(1);
       let sortOrder: number | undefined;
-      if (input.accountHolderId !== undefined) {
-        const [current] = await app.db
-          .select({ holderId: portfolios.accountHolderId })
-          .from(portfolios)
-          .where(and(eq(portfolios.id, portfolioId), eq(portfolios.userId, id)))
-          .limit(1);
+      if (
+        input.accountHolderId !== undefined &&
+        current &&
+        current.holderId !== input.accountHolderId
+      ) {
         // Changing holder appends to the new holder's list; the same holder keeps its place.
-        if (current && current.holderId !== input.accountHolderId) {
-          sortOrder = await nextSortOrder(id, input.accountHolderId);
-        }
+        sortOrder = await nextSortOrder(id, input.accountHolderId);
       }
+      const cashCountedChanged =
+        current !== undefined &&
+        input.cashCounted !== undefined &&
+        input.cashCounted !== current.cashCounted;
       const [updated] = await app.db
         .update(portfolios)
         .set(sortOrder === undefined ? input : { ...input, sortOrder })
@@ -207,6 +216,21 @@ export async function portfoliosRoute(app: FastifyInstance) {
         .returning();
       if (!updated) {
         return reply.code(404).send({ error: "portfolio_not_found" });
+      }
+      if (cashCountedChanged) {
+        // Every stored snapshot was valued under the old boundary: rebuild the depot's
+        // whole history from its first transaction and drop the intraday rows captured
+        // under the old flag (the intraday job re-captures them).
+        const [first] = await app.db
+          .select({ earliest: min(transactions.executedAt) })
+          .from(transactions)
+          .where(eq(transactions.portfolioId, portfolioId));
+        if (first?.earliest) {
+          await enqueueRecompute(portfolioId, toDateKey(first.earliest));
+        }
+        await app.db
+          .delete(portfolioIntradaySnapshots)
+          .where(eq(portfolioIntradaySnapshots.portfolioId, portfolioId));
       }
       return flattenPortfolio(updated, await holderFor(updated.accountHolderId));
     },

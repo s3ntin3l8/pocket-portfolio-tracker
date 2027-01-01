@@ -57,6 +57,7 @@ in AGENTS.md › Conventions and `docs/` (`tax.md`, `integrity.md`, `mcp.md`, `a
   Dropping that argument is a bug.
 - `periodReturn` nets out each portfolio's own boundary flows after that portfolio's own
   opening snapshot (#824). Don't net them at the aggregate level.
+- Changing `cashCounted` enqueues a snapshot rebuild from the depot's first transaction.
 
 ## Transfers: three valuations, never interchangeable
 
