@@ -181,6 +181,8 @@ export function registerNetworthRoutes(app: FastifyInstance) {
           totalUnrealizedPnL: s.totalUnrealizedPnL,
           totalDayChange: s.totalDayChange,
           cashDisplay: { ...s.cashDisplay },
+          idleCash: { ...s.idleCash },
+          idleCashDisplay: { ...s.idleCashDisplay },
           holdings: s.holdings.map(
             ({ valuedAtCostPartial: _partial, sparkline: _spark, ...h }) => ({
               ...h,

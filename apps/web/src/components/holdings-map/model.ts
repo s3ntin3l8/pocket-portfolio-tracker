@@ -122,6 +122,8 @@ function depotsOf(netWorth: NetWorth, selected: Portfolio | null): NetWorthPortf
       totalUnrealizedPnL: "0",
       totalDayChange: "0",
       cashDisplay: netWorth.cashTracked ? netWorth.cashDisplay : {},
+      idleCash: netWorth.idleCash ?? {},
+      idleCashDisplay: netWorth.idleCashDisplay ?? {},
       holdings: netWorth.holdings.map(
         ({ instrument: _i, sparkline: _s, valuedAtCostPartial: _p, ...h }) => h,
       ),

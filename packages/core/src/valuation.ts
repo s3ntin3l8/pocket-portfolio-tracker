@@ -116,6 +116,18 @@ export interface PortfolioSummary {
    * here (it stays in `cash`, natively, and is listed in `fxMissingCurrencies`); never 1:1.
    */
   cashDisplay: Record<string, string>;
+  /**
+   * Native cash balances outside the investment boundary (`cashCounted = false`) when at
+   * least one explicit cash-account movement exists. Shown as idle cash; never added to net
+   * worth, `cashDisplay`, exposure or any gain figure. `{}` otherwise.
+   */
+  idleCash: Record<string, string>;
+  /**
+   * The subset of `idleCash` whose currency converts into `displayCurrency` — for the
+   * "Cash on hand" card only. A currency with no FX rate is absent (it stays in `idleCash`
+   * and is listed in `fxMissingCurrencies`); never 1:1. Never summed into any total.
+   */
+  idleCashDisplay: Record<string, string>;
   netWorth: string;
   totalCost: string;
   totalMarketValue: string;
@@ -179,6 +191,12 @@ export interface NetWorthInputs {
   cashTracked: boolean;
   /** The subset of `cash` whose currency converts to `displayCurrency` — what net worth sums. */
   convertibleCash: Record<string, string>;
+  /**
+   * Native cash balances outside the boundary when an explicit cash-account movement exists
+   * (`!cashCounted && hasCashMovement`); `{}` otherwise. Never part of net worth — the API
+   * exposes it as `idleCash` for the Savings "Cash on hand" card.
+   */
+  idleCash: Record<string, string>;
   /** Outstanding loan principal, in `displayCurrency` (unconvertible currencies left out). */
   liabilities: string;
 }
@@ -206,6 +224,8 @@ export function netWorthInputs(args: NetWorthInputsArgs): NetWorthInputs {
   // deposit/withdrawal would: it is itself an explicit cash-account movement.
   const hasCashMovement = args.transactions.some(isCashAccountMovement);
   const cashTracked = args.cashCounted && hasCashMovement;
+  const idleCash: Record<string, string> =
+    !args.cashCounted && hasCashMovement ? cashBalances(args.transactions) : {};
   const cash = cashTracked ? cashBalances(args.transactions) : {};
   const convertibleCash: Record<string, string> = {};
   for (const [ccy, amount] of Object.entries(cash)) {
@@ -216,7 +236,7 @@ export function netWorthInputs(args: NetWorthInputsArgs): NetWorthInputs {
     if (!canConvert(ccy)) continue;
     liabilities = liabilities.add(convert(amount, ccy, args.displayCurrency, args.fx));
   }
-  return { cash, cashTracked, convertibleCash, liabilities: liabilities.toString() };
+  return { cash, cashTracked, convertibleCash, idleCash, liabilities: liabilities.toString() };
 }
 
 /**
@@ -430,7 +450,7 @@ export function summarizePortfolio(input: SummarizeInput): PortfolioSummary {
     };
   });
 
-  const { cash, cashTracked, convertibleCash, liabilities } = netWorthInputs({
+  const { cash, cashTracked, convertibleCash, idleCash, liabilities } = netWorthInputs({
     transactions: input.transactions,
     cashCounted: input.cashCounted ?? true,
     displayCurrency: input.displayCurrency,
@@ -444,6 +464,14 @@ export function summarizePortfolio(input: SummarizeInput): PortfolioSummary {
     const converted = convert(amount, ccy, input.displayCurrency, fx);
     cashDisplay[ccy] = converted;
     addExposure(ccy, converted);
+  }
+  // Idle cash (outside the boundary) is display-only for the Savings card: converted so a
+  // missing FX rate is recorded in `fxMissingCurrencies`, but never added to exposure, net
+  // worth or any total.
+  const idleCashDisplay: Record<string, string> = {};
+  for (const [ccy, amount] of Object.entries(idleCash)) {
+    if (!canConvert(ccy)) continue;
+    idleCashDisplay[ccy] = convert(amount, ccy, input.displayCurrency, fx);
   }
   const fxMissingIds = new Set(valuations.filter((v) => v.fxMissing).map((v) => v.instrumentId));
   const nw = netWorth({
@@ -473,6 +501,8 @@ export function summarizePortfolio(input: SummarizeInput): PortfolioSummary {
     cash,
     cashTracked,
     cashDisplay,
+    idleCash,
+    idleCashDisplay,
     netWorth: nw,
     totalCost: totalCost.toString(),
     totalMarketValue: totalMarketValue.toString(),
@@ -640,6 +670,9 @@ export function aggregatePortfolios(
     // cash; untracked portfolios contribute an empty cash map, so they don't distort it.
     cashTracked: summaries.some((s) => s.cashTracked),
     cashDisplay,
+    // Idle cash is per depot (carried on each `byPortfolio` entry), never summed into a total.
+    idleCash: {},
+    idleCashDisplay: {},
     netWorth: netWorth.toString(),
     totalCost: totalCost.toString(),
     totalMarketValue: totalMarketValue.toString(),
