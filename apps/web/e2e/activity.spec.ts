@@ -97,20 +97,23 @@ async function layoutProblems(page: Page, rootSelector: string): Promise<string[
 
 /**
  * Transactions fully on the first screen: above the phone bottom bar's top edge.
- * When "Waiting for review" sits above the summary (because the demo seed has an
- * unconfirmed CSV draft import), its height + gap is added so the assertion still
- * guards the summary + filters + first two rows fitting one phone screen.
+ * The demo's "Waiting for review" and broker reconciliation strips each add
+ * their height and margin to the limit. The assertion guards the summary,
+ * filters and first two rows fitting one phone screen.
  */
 function countRowsOnFirstScreen(page: Page): Promise<number> {
   return page.evaluate(() => {
     const bar = document.querySelector("nav.fixed");
-    const waiting = document.querySelector<HTMLElement>("main [data-testid=waiting-review]");
-    const waitingStyle = waiting ? getComputedStyle(waiting) : null;
-    const waitingGap = waitingStyle
-      ? parseFloat(waitingStyle.marginBottom) || parseFloat(waitingStyle.marginTop) || 0
-      : 0;
-    const waitingOffset = waiting ? waiting.offsetHeight + waitingGap : 0;
-    const limit = (bar ? bar.getBoundingClientRect().top : window.innerHeight) + waitingOffset;
+    const strips = document.querySelectorAll<HTMLElement>(
+      "main [data-testid=waiting-review], main [data-testid=activity-reconciliation]",
+    );
+    const stripOffset = [...strips].reduce((offset, strip) => {
+      if (strip.offsetHeight === 0) return offset;
+      const style = getComputedStyle(strip);
+      const margin = parseFloat(style.marginBottom) || parseFloat(style.marginTop) || 0;
+      return offset + strip.offsetHeight + margin;
+    }, 0);
+    const limit = (bar ? bar.getBoundingClientRect().top : window.innerHeight) + stripOffset;
     return [...document.querySelectorAll("main [data-testid=activity-row]")].filter((el) => {
       const r = el.getBoundingClientRect();
       return r.height > 0 && r.top >= 0 && r.bottom <= limit;
