@@ -114,6 +114,7 @@ describe("GlobalSearch", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllEnvs();
   });
 
   it("opens when the trigger button is clicked", () => {
@@ -209,6 +210,32 @@ describe("GlobalSearch", () => {
 
     fireEvent.click(screen.getByText("BBCA purchase"));
     expect(push).toHaveBeenCalledWith("/transactions/tx-1/edit");
+  });
+
+  it("keeps the URL scope when opening a searched transaction", async () => {
+    search.params = new URLSearchParams("scope=h%3AX");
+    globalSearch.mockResolvedValue({ instruments: [], transactions: [TX_RESULT] });
+
+    renderSearch();
+    await openAndSearch("purchase");
+    fireEvent.click(screen.getByText("BBCA purchase"));
+
+    expect(push).toHaveBeenCalledWith("/transactions/tx-1/edit?scope=h%3AX");
+  });
+
+  it("renders transaction dates on the UTC calendar regardless of local timezone", async () => {
+    vi.stubEnv("TZ", "Pacific/Kiritimati"); // UTC+14: local day is already the 16th.
+    const executedAt = "2026-01-15T23:30:00.000Z";
+    globalSearch.mockResolvedValue({
+      instruments: [],
+      transactions: [{ ...TX_RESULT, executedAt }],
+    });
+
+    renderSearch();
+    await openAndSearch("purchase");
+
+    const expected = new Date(executedAt).toLocaleDateString("en", { timeZone: "UTC" });
+    expect(screen.getByText(expected)).toBeInTheDocument();
   });
 
   it("shows a catalog badge for un-owned instruments", async () => {

@@ -50,8 +50,20 @@ vi.mock("@/components/assistant/assistant-provider", () => ({
 
 // The detail sheet has its own tests; here it only has to receive the fetched row.
 vi.mock("@/components/transaction-detail-sheet", () => ({
-  TransactionDetailSheet: ({ tx, open }: { tx: { id: string } | null; open: boolean }) =>
-    open && tx ? <div role="dialog" aria-label={`tx ${tx.id}`} /> : null,
+  TransactionDetailSheet: ({
+    tx,
+    open,
+    onEdit,
+  }: {
+    tx: { id: string } | null;
+    open: boolean;
+    onEdit?: (tx: { id: string }) => void;
+  }) =>
+    open && tx ? (
+      <div role="dialog" aria-label={`tx ${tx.id}`}>
+        {onEdit && <button onClick={() => onEdit(tx)}>Edit transaction</button>}
+      </div>
+    ) : null,
 }));
 
 import { DraftReviewClient } from "../src/components/draft-review-client";
@@ -344,6 +356,52 @@ describe("DraftReviewClient", () => {
     );
     await waitFor(() => expect(listTransactionsByIds).toHaveBeenCalledWith("pf-1", ["tx-9"]));
     expect(await screen.findByRole("dialog", { name: "tx tx-9" })).toBeInTheDocument();
+  });
+
+  it("Edit from the matched transaction keeps the URL scope", async () => {
+    search.params = new URLSearchParams("scope=h%3AX");
+    const enrich: ImportDraft = {
+      ...DRAFT,
+      likelyDuplicate: {
+        kind: "enrichment",
+        source: "pdf",
+        executedAt: "2026-03-01",
+        matchedTransactionId: "tx-9",
+      },
+    };
+    checkImportDuplicates.mockResolvedValueOnce({
+      annotations: [
+        {
+          draftIndex: 0,
+          kind: "enrichment",
+          matchedTransactionId: "tx-9",
+          matchedSource: "pdf",
+          matchedExecutedAt: "2026-03-01",
+        },
+      ],
+    } as never);
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    try {
+      render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <DraftReviewClient importId="imp1" initialPortfolioId="pf-1" drafts={[enrich]} />
+        </NextIntlClientProvider>,
+      );
+      await waitFor(() => expect(checkImportDuplicates).toHaveBeenCalled());
+      fireEvent.click(
+        await within(screen.getByRole("table")).findByRole("button", {
+          name: new RegExp(`^${messages.Import.review.viewMatch}:`),
+        }),
+      );
+      fireEvent.click(await screen.findByRole("button", { name: "Edit transaction" }));
+      expect(open).toHaveBeenCalledWith(
+        "/en/transactions/tx-9/edit?scope=h%3AX",
+        "_blank",
+        "noopener",
+      );
+    } finally {
+      open.mockRestore();
+    }
   });
 
   it("carries sameRecord from the annotations onto the draft (#1388)", async () => {

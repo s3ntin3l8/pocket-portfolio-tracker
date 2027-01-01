@@ -573,7 +573,7 @@ export function GlobalSearch({
                   <CommandItem
                     key={tx.id}
                     value={`transaction-${tx.id}`}
-                    onSelect={() => navigate(`/transactions/${tx.id}/edit`)}
+                    onSelect={() => navigate(scoped(`/transactions/${tx.id}/edit`))}
                   >
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <div className="flex items-center gap-2">
@@ -593,7 +593,7 @@ export function GlobalSearch({
                       )}
                     </div>
                     <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                      {new Date(tx.executedAt).toLocaleDateString(locale)}
+                      {new Date(tx.executedAt).toLocaleDateString(locale, { timeZone: "UTC" })}
                     </span>
                   </CommandItem>
                 ))}
