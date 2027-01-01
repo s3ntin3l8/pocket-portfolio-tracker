@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { instruments, prices } from "@portfolio/db";
 import { toDateKey } from "@portfolio/core";
 import { loadLedger } from "../integrity/ledger.js";
@@ -398,7 +398,10 @@ describe("auth + portfolios + transactions", () => {
         payload: { name: "Margin book", baseCurrency: "IDR", cashCounted: true },
       })
     ).json().id;
-    const [bbca] = await app.db.select().from(instruments).where(eq(instruments.market, "IDX"));
+    const [bbca] = await app.db
+      .select()
+      .from(instruments)
+      .where(and(eq(instruments.market, "IDX"), eq(instruments.symbol, "BBCA")));
 
     for (const payload of [
       { type: "deposit", quantity: "1", price: "760000" },

@@ -461,7 +461,9 @@ export function DraftReviewClient({
         // Shown in its own currency: the review has no display-currency context.
         scopeCurrency={matchTx?.currency}
         // Edit opens in a new tab, so the review's unsaved edits and marks stay.
-        onEdit={(tx) => window.open(`/${locale}/transactions/${tx.id}/edit`, "_blank", "noopener")}
+        onEdit={(tx) =>
+          window.open(scoped(`/${locale}/transactions/${tx.id}/edit`), "_blank", "noopener")
+        }
         onDeleted={() => {
           setMatchTx(null);
           // The enrichment target is gone: re-flag the drafts against what is left.

@@ -6,8 +6,10 @@
  * shape of win as `React.cache()` on the web side, but time-bounded rather than
  * request-scoped since this process serves many requests.
  *
- * All caches share a single TTL and are cleared together via {@link clearDerivationCache},
- * called from the global `onResponse` hook after any non-GET request.
+ * All caches share a single TTL and are cleared together via {@link clearDerivationCache}.
+ * Writes clear them from the global `onResponse` hook after any non-GET request, and the
+ * background workers that write snapshot rows (recompute, daily/intraday snapshots,
+ * backfill-portfolio) clear them when the job completes.
  *
  * ⚠ Per-instance: in a multi-replica deployment a write on one replica only clears
  * that replica's caches. Other replicas serve stale data until TTL expiry or their own
@@ -95,7 +97,10 @@ export async function withDerivationCache<T>(
   return promise;
 }
 
-/** Drop every cached derivation. Called from the global `onResponse` hook after writes. */
+/**
+ * Drop every cached derivation. Called from the global `onResponse` hook after writes, and
+ * by the snapshot-writing background workers.
+ */
 export function clearDerivationCache(): void {
   for (const store of stores) store.clear();
 }

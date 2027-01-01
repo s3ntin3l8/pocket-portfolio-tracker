@@ -57,10 +57,10 @@ import { backfillJobs } from "@portfolio/db";
 import { getDb } from "../db/client.js";
 import { scheduleTracked } from "./scheduler/schedule-change.js";
 import { getMarketData, flushUsage } from "./market-data.js";
-import { clearDerivationCache } from "../lib/derivation-cache.js";
 import { refreshHeldPrices } from "./refresh.js";
-import { withPortfolioLock } from "./scheduler/portfolio-lock.js";
 import { runRecomputeJobs } from "./scheduler/recompute.js";
+import { runSnapshotJob } from "./scheduler/snapshot-job.js";
+import { runBackfillPortfolioJobs } from "./scheduler/backfill-portfolio.js";
 import { refreshDividends } from "./dividends.js";
 import { refreshInstrumentMetadata } from "./instrument-metadata.js";
 import { recordDailySnapshots, recordIntradaySnapshots } from "./snapshots.js";
@@ -208,21 +208,18 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
   // Daily net-worth snapshots feed the dashboard's value-over-time chart.
   await boss.createQueue(SNAPSHOT_QUEUE);
   await boss.work(SNAPSHOT_QUEUE, async () => {
-    try {
-      const count = await recordDailySnapshots(
-        getDb(),
-        await getMarketData(),
-        app.config.MARKET_DATA_TTL_MS,
-        new Date(),
-        app.log,
-      );
-      app.log.info({ count }, "daily snapshot complete");
-    } catch (err) {
-      app.log.error({ err }, "daily snapshot failed");
-    } finally {
-      // Also after a failure: some portfolios' rows may already be written.
-      clearDerivationCache();
-    }
+    await runSnapshotJob(
+      "daily snapshot",
+      async () =>
+        recordDailySnapshots(
+          getDb(),
+          await getMarketData(),
+          app.config.MARKET_DATA_TTL_MS,
+          new Date(),
+          app.log,
+        ),
+      app.log,
+    );
   });
   await scheduleTracked(boss, SNAPSHOT_QUEUE, SNAPSHOT_CRON);
 
@@ -230,20 +227,18 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
   // and prospective-only (see recordIntradaySnapshots for the retention/pruning story).
   await boss.createQueue(INTRADAY_SNAPSHOT_QUEUE);
   await boss.work(INTRADAY_SNAPSHOT_QUEUE, async () => {
-    try {
-      const count = await recordIntradaySnapshots(
-        getDb(),
-        await getMarketData(),
-        app.config.MARKET_DATA_TTL_MS,
-        new Date(),
-        app.log,
-      );
-      app.log.info({ count }, "intraday snapshot complete");
-    } catch (err) {
-      app.log.error({ err }, "intraday snapshot failed");
-    } finally {
-      clearDerivationCache();
-    }
+    await runSnapshotJob(
+      "intraday snapshot",
+      async () =>
+        recordIntradaySnapshots(
+          getDb(),
+          await getMarketData(),
+          app.config.MARKET_DATA_TTL_MS,
+          new Date(),
+          app.log,
+        ),
+      app.log,
+    );
   });
   await scheduleTracked(boss, INTRADAY_SNAPSHOT_QUEUE, INTRADAY_SNAPSHOT_CRON);
 
@@ -392,70 +387,59 @@ export async function startScheduler(app: FastifyInstance): Promise<void> {
   // without re-throwing, or pg-boss's `perJobResults` API) would let one bad portfolio
   // re-fail its unrelated batch-mates on every retry.
   await boss.work(BACKFILL_PORTFOLIO_QUEUE, { batchSize: 1 }, async (jobs) => {
-    for (const job of jobs) {
-      const { portfolioId, fromDate, tailOnly, retryDeadFeeds } = job.data as {
-        portfolioId: string;
-        fromDate?: string;
-        tailOnly?: boolean;
-        retryDeadFeeds?: boolean;
-      };
-      // Heartbeat supervision is pg-boss's own (#763): BACKFILL_PORTFOLIO_QUEUE_OPTIONS
-      // sets heartbeatSeconds, so `#processJobs` auto-touches this job every
-      // heartbeatSeconds/2 while the handler promise is pending — no manual
-      // setInterval/boss.touch() needed here. See BACKFILL_PORTFOLIO_QUEUE_OPTIONS'
-      // doc comment in scheduler/config.ts for what heartbeat does and doesn't cover.
-      try {
-        await withPortfolioLock(portfolioId, async () => {
-          // Planner path (#761/#773): compute per-instrument chunk boundaries and claim
-          // backfill_jobs coordination rows. planFanOut/runFanOut own the fan-out/poll/
-          // cleanup lifecycle end to end — see backfill/fan-out.ts for the testable core
-          // this used to be inlined here.
-          const plan = await planFanOut(getDb(), portfolioId, {
-            fromDate,
-            tailOnly,
-            retryDeadFeeds,
+    // Heartbeat supervision is pg-boss's own (#763): BACKFILL_PORTFOLIO_QUEUE_OPTIONS
+    // sets heartbeatSeconds, so `#processJobs` auto-touches this job every
+    // heartbeatSeconds/2 while the handler promise is pending — no manual
+    // setInterval/boss.touch() needed here. See BACKFILL_PORTFOLIO_QUEUE_OPTIONS'
+    // doc comment in scheduler/config.ts for what heartbeat does and doesn't cover.
+    await runBackfillPortfolioJobs(jobs, {
+      log: app.log,
+      backfill: async ({ portfolioId, fromDate, tailOnly, retryDeadFeeds }, signal) => {
+        // Planner path (#761/#773): compute per-instrument chunk boundaries and claim
+        // backfill_jobs coordination rows. planFanOut/runFanOut own the fan-out/poll/
+        // cleanup lifecycle end to end — see backfill/fan-out.ts for the testable core
+        // this used to be inlined here.
+        const plan = await planFanOut(getDb(), portfolioId, {
+          fromDate,
+          tailOnly,
+          retryDeadFeeds,
+        });
+
+        if (plan.pending > 0) {
+          app.log.info(
+            { portfolioId, subJobs: plan.pending },
+            "backfill-portfolio: fanning out to per-instrument sub-jobs",
+          );
+
+          // The signal is pg-boss's own AbortSignal for this job — it's aborted once
+          // pg-boss's resolveWithinSeconds race against expireInSeconds settles.
+          // Threading it into runFanOut lets pollFanOutCompletion notice a
+          // force-resolve immediately instead of continuing to poll as a zombie after
+          // pg-boss has already failed/retried this job (see fan-out.ts's doc
+          // comments for the pg-boss-source-verified mechanism).
+          const outcome = await runFanOut(getDb(), plan, {
+            enqueue: (sub) => enqueueBackfillInstrument({ ...sub, portfolioId }),
+            pollIntervalMs: BACKFILL_FAN_OUT_POLL_INTERVAL_MS,
+            maxWaitMs: BACKFILL_FAN_OUT_MAX_WAIT_MS,
+            signal,
           });
 
-          if (plan.pending > 0) {
-            app.log.info(
-              { portfolioId, subJobs: plan.pending },
-              "backfill-portfolio: fanning out to per-instrument sub-jobs",
-            );
-
-            // job.signal is pg-boss's own AbortSignal for this job — it's aborted once
-            // pg-boss's resolveWithinSeconds race against expireInSeconds settles.
-            // Threading it into runFanOut lets pollFanOutCompletion notice a
-            // force-resolve immediately instead of continuing to poll as a zombie after
-            // pg-boss has already failed/retried this job (see fan-out.ts's doc
-            // comments for the pg-boss-source-verified mechanism).
-            const outcome = await runFanOut(getDb(), plan, {
-              enqueue: (sub) => enqueueBackfillInstrument({ ...sub, portfolioId }),
-              pollIntervalMs: BACKFILL_FAN_OUT_POLL_INTERVAL_MS,
-              maxWaitMs: BACKFILL_FAN_OUT_MAX_WAIT_MS,
-              signal: job.signal,
-            });
-
-            app.log.info(
-              { portfolioId, ...outcome },
-              "backfill-portfolio: sub-jobs complete, computing snapshots",
-            );
-          }
-
-          // Compute snapshots from the prices written by sub-jobs (or from an earlier
-          // inline/tailOnly run with no instruments needing a fan-out).
-          const result = await computeBackfillSnapshots(getDb(), portfolioId, { fromDate });
-          clearDerivationCache();
-          await flushUsage();
           app.log.info(
-            { portfolioId, fromDate, tailOnly, ...result },
-            "backfill-portfolio complete",
+            { portfolioId, ...outcome },
+            "backfill-portfolio: sub-jobs complete, computing snapshots",
           );
-        });
-      } catch (err) {
-        app.log.error({ err, portfolioId, fromDate, tailOnly }, "backfill-portfolio failed");
-        throw err; // let pg-boss record a genuine failure instead of a false "completed"
-      }
-    }
+        }
+
+        // Compute snapshots from the prices written by sub-jobs (or from an earlier
+        // inline/tailOnly run with no instruments needing a fan-out).
+        const result = await computeBackfillSnapshots(getDb(), portfolioId, { fromDate });
+        await flushUsage();
+        return result;
+      },
+      onDone: ({ portfolioId, fromDate, tailOnly }, result) => {
+        app.log.info({ portfolioId, fromDate, tailOnly, ...result }, "backfill-portfolio complete");
+      },
+    });
   });
 
   // Self-healing sweep: find portfolios whose snapshot history doesn't reach back to

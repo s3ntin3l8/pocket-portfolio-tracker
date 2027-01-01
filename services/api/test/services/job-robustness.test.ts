@@ -15,6 +15,8 @@ import { ensureDb, getDb, closeDb } from "../../src/db/client.js";
 import { createStore, withDerivationCache } from "../../src/lib/derivation-cache.js";
 import { recordDailySnapshots } from "../../src/services/snapshots.js";
 import { runRecomputeJobs } from "../../src/services/scheduler/recompute.js";
+import { runSnapshotJob } from "../../src/services/scheduler/snapshot-job.js";
+import { runBackfillPortfolioJobs } from "../../src/services/scheduler/backfill-portfolio.js";
 import { runIbkrSyncSweep } from "../../src/services/scheduler/ibkr-sync.js";
 import { runTrSyncSweep } from "../../src/services/scheduler/tr-sync.js";
 import { SYNC_CLAIM_LEASE_MS } from "../../src/services/scheduler/config.js";
@@ -133,6 +135,85 @@ describe("runRecomputeJobs (audit D8)", () => {
         recompute: async () => "ok",
       }),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe("runSnapshotJob", () => {
+  const log = () => ({ info: vi.fn(), error: vi.fn() });
+
+  it("clears the derivation cache after a successful snapshot run", async () => {
+    const store = createStore<number>();
+    let computed = 0;
+    const read = () => withDerivationCache(store, "k", async () => ++computed);
+    const l = log();
+
+    expect(await read()).toBe(1);
+    await runSnapshotJob("daily snapshot", async () => 3, l as never);
+    expect(await read()).toBe(2);
+    expect(l.info).toHaveBeenCalledWith({ count: 3 }, "daily snapshot complete");
+  });
+
+  it("clears the derivation cache after a failed snapshot run", async () => {
+    const store = createStore<number>();
+    let computed = 0;
+    const read = () => withDerivationCache(store, "k", async () => ++computed);
+    const l = log();
+
+    expect(await read()).toBe(1);
+    await runSnapshotJob(
+      "intraday snapshot",
+      async () => {
+        throw new Error("db down");
+      },
+      l as never,
+    );
+    expect(await read()).toBe(2);
+    expect(l.error).toHaveBeenCalledWith(
+      expect.objectContaining({ err: expect.any(Error) }),
+      "intraday snapshot failed",
+    );
+  });
+});
+
+describe("runBackfillPortfolioJobs", () => {
+  const log = () => ({ error: vi.fn() });
+
+  it("clears the derivation cache after computing snapshots", async () => {
+    const store = createStore<number>();
+    let computed = 0;
+    const read = () => withDerivationCache(store, "k", async () => ++computed);
+    const onDone = vi.fn();
+
+    expect(await read()).toBe(1);
+    await runBackfillPortfolioJobs([{ data: { portfolioId: "p1", fromDate: "2026-01-01" } }], {
+      backfill: async () => ({ days: 5 }),
+      onDone,
+      log: log() as never,
+    });
+    expect(await read()).toBe(2);
+    expect(onDone).toHaveBeenCalledWith({ portfolioId: "p1", fromDate: "2026-01-01" }, { days: 5 });
+  });
+
+  it("logs and rethrows a failed backfill without clearing the cache", async () => {
+    const store = createStore<number>();
+    let computed = 0;
+    const read = () => withDerivationCache(store, "k", async () => ++computed);
+    const l = log();
+
+    expect(await read()).toBe(1);
+    await expect(
+      runBackfillPortfolioJobs([{ data: { portfolioId: "p1" } }], {
+        backfill: async () => {
+          throw new Error("boom");
+        },
+        log: l as never,
+      }),
+    ).rejects.toThrow("boom");
+    expect(await read()).toBe(1);
+    expect(l.error).toHaveBeenCalledWith(
+      expect.objectContaining({ err: expect.any(Error), portfolioId: "p1" }),
+      "backfill-portfolio failed",
+    );
   });
 });
 

@@ -294,11 +294,13 @@ describe("TransactionsTable", () => {
     });
 
     it.each([
-      ["Europe/Berlin", "2026-12-31T23:30:00.000Z", "2026"],
-      ["America/New_York", "2026-03-15T00:00:00.000Z", "2026"],
+      // Both instants have a local calendar year that differs from their UTC year, so the
+      // pre-fix local-time derivation would offer the wrong year in each timezone direction.
+      ["Europe/Berlin", "2026-12-31T23:30:00.000Z", "2026", "2027"],
+      ["America/New_York", "2027-01-01T00:00:00.000Z", "2027", "2026"],
     ])(
       "derives the fallback year options from the UTC calendar in %s",
-      (timeZone, executedAt, year) => {
+      (timeZone, executedAt, year, localYear) => {
         vi.stubEnv("TZ", timeZone);
         // A second year, so the chip renders.
         const rows = [
@@ -312,7 +314,7 @@ describe("TransactionsTable", () => {
         );
         openPicker(messages.Transactions.filterYear);
         expect(screen.getByRole("menuitemradio", { name: year })).toBeInTheDocument();
-        expect(screen.queryByRole("menuitemradio", { name: "2027" })).toBeNull();
+        expect(screen.queryByRole("menuitemradio", { name: localYear })).toBeNull();
       },
     );
 

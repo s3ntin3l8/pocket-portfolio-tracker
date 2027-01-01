@@ -3,20 +3,30 @@ import { renderHook, act } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 
-const { refresh, apiMock, toast } = vi.hoisted(() => ({
+const { refresh, apiMock, openAssistant, toast } = vi.hoisted(() => ({
   refresh: vi.fn(),
   apiMock: {
     bulkDeleteTransactions: vi.fn(),
     resolveDraftTransactions: vi.fn(),
     reassignTransactions: vi.fn(),
+    getImport: vi.fn(),
   },
+  openAssistant: vi.fn(),
   toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() },
 }));
 vi.mock("@/i18n/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/lib/api", () => ({ useApiClient: () => apiMock }));
+vi.mock("@/components/assistant/assistant-provider", () => ({
+  useAssistant: () => ({ open: openAssistant }),
+}));
 vi.mock("sonner", () => ({ toast }));
 
 import { ApiError } from "@portfolio/api-client";
+import {
+  clearAssistantReturn,
+  peekAssistantReturnImportId,
+  setAssistantReturn,
+} from "@/lib/assistant-return";
 import { useBatchActions } from "../src/components/transactions-table/batch-actions";
 
 const ENTRIES = [
@@ -40,6 +50,9 @@ function setup(clearSelection = vi.fn(), keepSelected = vi.fn()) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  clearAssistantReturn();
+  openAssistant.mockReset();
+  apiMock.getImport.mockReset();
   apiMock.bulkDeleteTransactions.mockResolvedValue(undefined);
   apiMock.resolveDraftTransactions.mockResolvedValue(undefined);
 });
@@ -93,6 +106,56 @@ describe("useBatchActions", () => {
     expect(toast.error).toHaveBeenCalledWith("Couldn't update this draft. Please try again.");
     expect(closeDetail).not.toHaveBeenCalled();
     expect(result.current.resolvingId).toBeNull();
+  });
+
+  it("closes the detail before reopening the assistant when the marked import has no drafts left", async () => {
+    const order: string[] = [];
+    apiMock.getImport.mockImplementation(async () => {
+      order.push("getImport");
+      return { hasDraft: false };
+    });
+    openAssistant.mockImplementation(() => {
+      order.push("open");
+    });
+    setAssistantReturn("impX", "/en/transactions");
+    const closeDetail = vi.fn(() => {
+      order.push("closeDetail");
+    });
+    const { result } = setup();
+
+    await act(async () => {
+      await result.current.onResolveOne(
+        { id: "a", portfolioId: "p1", importId: "impX" } as never,
+        "confirm",
+        closeDetail,
+      );
+    });
+
+    expect(apiMock.getImport).toHaveBeenCalledWith("impX");
+    expect(closeDetail).toHaveBeenCalledTimes(1);
+    expect(openAssistant).toHaveBeenCalledTimes(1);
+    expect(order).toEqual(["getImport", "closeDetail", "open"]);
+    expect(peekAssistantReturnImportId()).toBeNull();
+  });
+
+  it("keeps the detail open when the marked import still has a draft", async () => {
+    apiMock.getImport.mockResolvedValue({ hasDraft: true });
+    setAssistantReturn("impX", "/en/transactions");
+    const closeDetail = vi.fn();
+    const { result } = setup();
+
+    await act(async () => {
+      await result.current.onResolveOne(
+        { id: "a", portfolioId: "p1", importId: "impX" } as never,
+        "confirm",
+        closeDetail,
+      );
+    });
+
+    expect(apiMock.getImport).toHaveBeenCalledWith("impX");
+    expect(closeDetail).not.toHaveBeenCalled();
+    expect(openAssistant).not.toHaveBeenCalled();
+    expect(peekAssistantReturnImportId()).toBe("impX");
   });
 
   it("reports a failed batch delete on one portfolio, refreshes and keeps only that portfolio selected", async () => {
