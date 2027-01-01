@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import {
@@ -61,12 +62,23 @@ function enterAmount(amount: string) {
   fireEvent.submit(screen.getByLabelText("New cash").closest("form")!);
 }
 
-function renderCard(drift?: DriftRow[], portfolioId?: string) {
+function renderCard(drift?: DriftRow[], portfolioId?: string, slices: RebalancingSlice[] = SLICES) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <RebalancingCard portfolioId={portfolioId} slices={SLICES} drift={drift} />
+      <RebalancingCard portfolioId={portfolioId} slices={slices} drift={drift} />
     </NextIntlClientProvider>,
   );
+}
+
+const UNHELD_SLICES: RebalancingSlice[] = [
+  { key: "equity", label: "Stocks", actualPct: 60 },
+  { key: "bond", label: "Bonds", actualPct: 40 },
+];
+
+async function openEditor() {
+  fireEvent.click(screen.getByRole("button", { name: /Edit/ }));
+  await screen.findByRole("button", { name: "Save targets" });
+  await screen.findByLabelText(/Stocks/);
 }
 
 describe("RebalancingCard", () => {
@@ -107,7 +119,7 @@ describe("RebalancingCard", () => {
     // Existing targets pre-fill; 55+20+25 = 100 so Save should already be enabled.
     expect(saveButton).not.toBeDisabled();
 
-    const inputs = screen.getAllByRole("spinbutton");
+    const inputs = screen.getAllByRole("textbox");
     fireEvent.change(inputs[0], { target: { value: "90" } });
     expect(screen.getByRole("button", { name: "Save targets" })).toBeDisabled();
     expect(screen.getByText(/must equal 100%/)).toBeInTheDocument();
@@ -132,6 +144,118 @@ describe("RebalancingCard", () => {
       ]),
     );
     await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it("keeps a saved target for a bucket that is not held and saves it unchanged", async () => {
+    getNetworthTargets.mockResolvedValueOnce([
+      { key: "equity", targetPct: 60 },
+      { key: "bond", targetPct: 20 },
+      { key: "gold", targetPct: 20 },
+    ]);
+    renderCard(undefined, undefined, UNHELD_SLICES);
+    await openEditor();
+
+    expect(screen.getByLabelText(/Gold/)).toHaveValue("20");
+    fireEvent.click(screen.getByRole("button", { name: "Save targets" }));
+
+    await waitFor(() =>
+      expect(putNetworthTargets).toHaveBeenCalledWith("asset_class", [
+        { key: "equity", targetPct: 60 },
+        { key: "bond", targetPct: 20 },
+        { key: "gold", targetPct: 20 },
+      ]),
+    );
+  });
+
+  it("adds an asset class at 0% and saves its entered target", async () => {
+    renderCard(undefined, undefined, UNHELD_SLICES);
+    await openEditor();
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Add asset class" }), {
+      target: { value: "gold" },
+    });
+    expect(screen.getByLabelText(/Gold/)).toHaveValue("0");
+
+    fireEvent.change(screen.getByLabelText(/Gold/), { target: { value: "10" } });
+    fireEvent.change(screen.getByLabelText(/Bonds/), { target: { value: "30" } });
+    expect(screen.getByRole("button", { name: "Save targets" })).not.toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save targets" }));
+    await waitFor(() =>
+      expect(putNetworthTargets).toHaveBeenCalledWith("asset_class", [
+        { key: "equity", targetPct: 60 },
+        { key: "bond", targetPct: 30 },
+        { key: "gold", targetPct: 10 },
+      ]),
+    );
+  });
+
+  it("keeps a typed decimal draft and sends the parsed value", async () => {
+    const user = userEvent.setup();
+    renderCard(undefined, undefined, UNHELD_SLICES);
+    await openEditor();
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Add asset class" }), {
+      target: { value: "gold" },
+    });
+    const goldInput = screen.getByLabelText(/Gold/);
+    await user.clear(goldInput);
+    await user.type(goldInput, "0");
+    expect(goldInput).toHaveValue("0");
+    await user.type(goldInput, ".");
+    expect(goldInput).toHaveValue("0.");
+    await user.clear(goldInput);
+    await user.type(goldInput, "0.5");
+    expect(goldInput).toHaveValue("0.5");
+
+    fireEvent.change(screen.getByLabelText(/Bonds/), { target: { value: "39.5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save targets" }));
+    await waitFor(() =>
+      expect(putNetworthTargets).toHaveBeenCalledWith("asset_class", [
+        { key: "equity", targetPct: 60 },
+        { key: "bond", targetPct: 39.5 },
+        { key: "gold", targetPct: 0.5 },
+      ]),
+    );
+  });
+
+  it("leaves a row set to 0 out of the save body", async () => {
+    getNetworthTargets.mockResolvedValueOnce([
+      { key: "equity", targetPct: 60 },
+      { key: "bond", targetPct: 20 },
+      { key: "gold", targetPct: 20 },
+    ]);
+    renderCard(undefined, undefined, UNHELD_SLICES);
+    await openEditor();
+
+    fireEvent.change(screen.getByLabelText(/Gold/), { target: { value: "0" } });
+    fireEvent.change(screen.getByLabelText(/Bonds/), { target: { value: "40" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save targets" }));
+
+    await waitFor(() =>
+      expect(putNetworthTargets).toHaveBeenCalledWith("asset_class", [
+        { key: "equity", targetPct: 60 },
+        { key: "bond", targetPct: 40 },
+      ]),
+    );
+  });
+
+  it("resets held rows to their rounded actual share and unheld rows to 0", async () => {
+    getNetworthTargets.mockResolvedValueOnce([
+      { key: "equity", targetPct: 60 },
+      { key: "bond", targetPct: 20 },
+      { key: "gold", targetPct: 20 },
+    ]);
+    renderCard(undefined, undefined, [
+      { key: "equity", label: "Stocks", actualPct: 62.4 },
+      { key: "bond", label: "Bonds", actualPct: 18.6 },
+    ]);
+    await openEditor();
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset to default" }));
+    expect(screen.getByLabelText(/Stocks/)).toHaveValue("62");
+    expect(screen.getByLabelText(/Bonds/)).toHaveValue("19");
+    expect(screen.getByLabelText(/Gold/)).toHaveValue("0");
   });
 
   it("asks for the split of the entered amount and renders it with a total", async () => {

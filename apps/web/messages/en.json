@@ -2721,6 +2721,7 @@
     "description": "Enter your desired allocation percentage for each slice. The total must equal 100%.",
     "total": "Total",
     "mustEqual100": "(must equal 100%)",
+    "addAssetClass": "Add asset class",
     "save": "Save targets",
     "cancel": "Cancel",
     "loadError": "Failed to load existing targets.",

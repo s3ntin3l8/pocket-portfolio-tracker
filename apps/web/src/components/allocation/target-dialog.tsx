@@ -7,6 +7,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -19,6 +20,7 @@ import {
 import { useApiClient } from "@/lib/api";
 import { formatPercentPoints } from "@/lib/utils";
 import { useRouter } from "@/i18n/navigation";
+import { assetClassSchema } from "@portfolio/schema";
 import type { TargetWeight } from "@portfolio/api-client";
 
 // ---------------------------------------------------------------------------
@@ -54,8 +56,12 @@ interface Props {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function sum(rows: { targetPct: number }[]): number {
-  return rows.reduce((acc, r) => acc + r.targetPct, 0);
+const ASSET_CLASS_OPTIONS: readonly string[] = [...assetClassSchema.options, "cash"];
+
+/** A target row's input is kept as a string draft; empty or unparsable text counts as 0. */
+function parseTargetDraft(draft: string): number {
+  const pct = Number.parseFloat(draft);
+  return Number.isFinite(pct) ? pct : 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -71,15 +77,21 @@ function sum(rows: { targetPct: number }[]): number {
  */
 export function TargetDialog({ portfolioId, dimension, dimensionLabel, slices, trigger }: Props) {
   const t = useTranslations("TargetDialog");
+  const tc = useTranslations("AssetClass");
   const locale = useLocale();
   const api = useApiClient();
   const router = useRouter();
 
   const [open, setOpen] = useState(false);
-  const [rows, setRows] = useState<{ key: string; label: string; targetPct: number }[]>([]);
+  const [rows, setRows] = useState<{ key: string; label: string; draft: string }[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const assetClassLabel = useCallback(
+    (key: string) => (ASSET_CLASS_OPTIONS.includes(key) ? (tc as (k: string) => string)(key) : key),
+    [tc],
+  );
 
   // Fetch existing targets and pre-fill the form.
   const fetchTargets = useCallback(async () => {
@@ -91,20 +103,30 @@ export function TargetDialog({ portfolioId, dimension, dimensionLabel, slices, t
         : await api.getNetworthTargets(dimension);
 
       const targetByKey = new Map(existing.map((tw) => [tw.key, tw.targetPct]));
-      setRows(
-        slices.map((s) => ({
-          key: s.key,
-          label: s.label,
-          // Pre-fill with existing target; fall back to actual pct; fall back to 0.
-          targetPct: targetByKey.get(s.key) ?? Math.round(s.actualPct),
-        })),
-      );
+      const heldKeys = new Set(slices.map((s) => s.key));
+      const nextRows = slices.map((s) => ({
+        key: s.key,
+        label: s.label,
+        // Pre-fill with existing target; fall back to actual pct; fall back to 0.
+        draft: String(targetByKey.get(s.key) ?? Math.round(s.actualPct)),
+      }));
+      // A saved target for a bucket the user no longer holds still belongs in the form, so an
+      // untouched save keeps it instead of dropping it.
+      for (const tw of existing) {
+        if (heldKeys.has(tw.key)) continue;
+        nextRows.push({
+          key: tw.key,
+          label: dimension === "asset_class" ? assetClassLabel(tw.key) : tw.key,
+          draft: String(tw.targetPct),
+        });
+      }
+      setRows(nextRows);
     } catch {
       setError(t("loadError"));
     } finally {
       setLoading(false);
     }
-  }, [api, portfolioId, dimension, slices, t]);
+  }, [api, portfolioId, dimension, slices, t, assetClassLabel]);
 
   // Handle dialog open/close — fetch targets on open.
   function handleOpenChange(value: boolean) {
@@ -115,24 +137,29 @@ export function TargetDialog({ portfolioId, dimension, dimensionLabel, slices, t
   }
 
   function updateRow(key: string, value: string) {
-    const pct = parseFloat(value);
+    setRows((prev) => prev.map((r) => (r.key === key ? { ...r, draft: value } : r)));
+  }
+
+  function addRow(key: string) {
+    if (!key) return;
     setRows((prev) =>
-      prev.map((r) => (r.key === key ? { ...r, targetPct: Number.isNaN(pct) ? 0 : pct } : r)),
+      prev.some((r) => r.key === key)
+        ? prev
+        : [...prev, { key, label: assetClassLabel(key), draft: "0" }],
     );
   }
 
-  const total = sum(rows);
+  const parsedTargets = rows.map((r) => ({ key: r.key, targetPct: parseTargetDraft(r.draft) }));
+  const total = parsedTargets.reduce((acc, r) => acc + r.targetPct, 0);
   const sumOk = Math.abs(total - 100) <= 0.5;
+  const availableClasses = ASSET_CLASS_OPTIONS.filter((key) => !rows.some((r) => r.key === key));
 
   async function handleSave() {
     if (!sumOk) return;
     setSaving(true);
     setError(null);
     try {
-      const targets: TargetWeight[] = rows.map((r) => ({
-        key: r.key,
-        targetPct: r.targetPct,
-      }));
+      const targets: TargetWeight[] = parsedTargets.filter((r) => r.targetPct !== 0);
       if (portfolioId) {
         await api.putPortfolioTargets(portfolioId, dimension, targets);
       } else {
@@ -177,12 +204,11 @@ export function TargetDialog({ portfolioId, dimension, dimensionLabel, slices, t
                   <Label className="flex-1 text-sm font-normal">{row.label}</Label>
                   <div className="flex items-center gap-1 w-24">
                     <Input
-                      type="number"
-                      min={0}
-                      max={100}
-                      step={0.1}
-                      value={row.targetPct === 0 ? "" : String(row.targetPct)}
+                      type="text"
+                      inputMode="decimal"
+                      value={row.draft}
                       placeholder="0"
+                      aria-label={row.label}
                       className="h-7 text-right tabular text-sm"
                       onChange={(e) => updateRow(row.key, e.target.value)}
                     />
@@ -190,6 +216,20 @@ export function TargetDialog({ portfolioId, dimension, dimensionLabel, slices, t
                   </div>
                 </div>
               ))}
+              {dimension === "asset_class" && availableClasses.length > 0 && (
+                <Select
+                  aria-label={t("addAssetClass")}
+                  value=""
+                  onChange={(e) => addRow(e.target.value)}
+                >
+                  <option value="">{t("addAssetClass")}</option>
+                  {availableClasses.map((key) => (
+                    <option key={key} value={key}>
+                      {assetClassLabel(key)}
+                    </option>
+                  ))}
+                </Select>
+              )}
             </div>
           )}
 
