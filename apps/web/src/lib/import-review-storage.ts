@@ -189,16 +189,26 @@ export function clearImportReviewSnapshot(importId: string): void {
   }
 }
 
+/** The part of a server draft the partial-confirm re-indexing needs: its stable id. */
+export interface ImportReviewServerDraft {
+  externalId?: string | null;
+}
+
 /**
  * After a partial confirm the server pruned the confirmed drafts and re-indexed the
- * rest. Point the remaining local drafts at their new server positions and return the
- * new server index list for the next snapshot.
+ * rest. Point the remaining local drafts at their new server positions, and return the
+ * server list as it stands after the prune (the next partial confirm can happen before
+ * refreshed props arrive, so its positions must not be derived from the stale prop).
  */
 export function reindexAfterPartialConfirm(
   drafts: ReviewDraft[],
-  serverDrafts: ImportDraft[],
+  serverDrafts: ImportReviewServerDraft[],
   confirmed: ReviewDraft[],
-): { drafts: ReviewDraft[]; knownServerIdx: number[] } {
+): {
+  drafts: ReviewDraft[];
+  knownServerIdx: number[];
+  serverDrafts: ImportReviewServerDraft[];
+} {
   const confirmedUids = new Set(confirmed.map((draft) => draft.uid));
   const confirmedServerIdx = new Set<number>();
   const confirmedExternalIds = new Set<string>();
@@ -210,9 +220,10 @@ export function reindexAfterPartialConfirm(
     .map((_, idx) => idx)
     .filter((idx) => {
       if (confirmedServerIdx.has(idx)) return false;
-      const externalId = (serverDrafts[idx] as { externalId?: string | null }).externalId;
+      const externalId = serverDrafts[idx].externalId;
       return !(externalId && confirmedExternalIds.has(externalId));
     });
+  const remainingServerDrafts = remainingServerOldIdx.map((idx) => serverDrafts[idx]);
   const oldToNew = new Map<number, number>();
   remainingServerOldIdx.forEach((oldIdx, newIdx) => oldToNew.set(oldIdx, newIdx));
   const reindexed = drafts
@@ -224,6 +235,7 @@ export function reindexAfterPartialConfirm(
     });
   return {
     drafts: reindexed,
-    knownServerIdx: remainingServerOldIdx.map((_, idx) => idx),
+    knownServerIdx: remainingServerDrafts.map((_, idx) => idx),
+    serverDrafts: remainingServerDrafts,
   };
 }

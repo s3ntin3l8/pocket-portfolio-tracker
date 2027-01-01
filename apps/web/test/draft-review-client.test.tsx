@@ -107,6 +107,7 @@ describe("DraftReviewClient", () => {
     confirmImport.mockClear();
     discardImport.mockClear();
     enrichImport.mockClear();
+    checkImportDuplicates.mockClear();
     sessionStorage.clear();
   });
 
@@ -868,6 +869,127 @@ describe("DraftReviewClient", () => {
     sessionStorage.setItem("pocket:import-review:imp1", "{not json");
     renderClient();
     expect(screen.getAllByText("Apple Inc").length).toBeGreaterThan(0);
+    expect(sessionStorage.getItem("pocket:import-review:imp1")).toBeNull();
+  });
+
+  it("re-indexes against the live server list across two partial confirms", async () => {
+    const ara: ImportDraft = { ...DRAFT, name: "Ara Corp", externalId: "ext-ara" };
+    const bravo: ImportDraft = { ...DRAFT, name: "Bravo Corp", externalId: "ext-bravo" };
+    const charlie: ImportDraft = { ...DRAFT, name: "Charlie Corp", externalId: "ext-charlie" };
+    const delta: ImportDraft = { ...DRAFT, name: "Delta Corp", externalId: "ext-delta" };
+    const first = renderDrafts([ara, bravo, charlie, delta]);
+    editDraftPrice("Delta Corp", "400");
+    fireEvent.click(
+      within(screen.getByRole("table")).getByRole("button", {
+        name: `${messages.Import.remove}: Ara Corp`,
+      }),
+    );
+
+    // Confirm Bravo; props still hold the original four server drafts (refresh hasn't landed).
+    fireEvent.click(within(screen.getByRole("table")).getAllByRole("checkbox")[1]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Confirm selected" })[0]);
+    await waitFor(() => expect(screen.queryByText("Bravo Corp")).toBeNull());
+    expect(screen.getAllByText("Charlie Corp").length).toBeGreaterThan(0);
+
+    // Confirm Charlie before the refreshed server props arrive.
+    fireEvent.click(within(screen.getByRole("table")).getAllByRole("checkbox")[1]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Confirm selected" })[0]);
+    await waitFor(() => expect(screen.queryByText("Charlie Corp")).toBeNull());
+
+    const saved = JSON.parse(sessionStorage.getItem("pocket:import-review:imp1") ?? "{}");
+    expect(saved.knownServerIdx).toEqual([0, 1]);
+    expect(saved.drafts).toEqual([
+      expect.objectContaining({ name: "Delta Corp", price: "400", _serverIdx: 1 }),
+    ]);
+    first.unmount();
+
+    // The server now serves [Ara, Delta]; the snapshot still matches and keeps the edits.
+    renderDrafts([ara, delta]);
+    expect(within(screen.getByRole("table")).getByText("400.00")).toBeInTheDocument();
+    expect(screen.queryByText("Ara Corp")).toBeNull();
+  });
+
+  it("ignores a restored portfolio that no longer exists", async () => {
+    const pf1 = { id: "pf1", name: "One", brokerage: null, accountHolder: null };
+    const pf2 = { id: "pf2", name: "Two", brokerage: null, accountHolder: null };
+    const renderWithPortfolios = (portfolioId: string | null) =>
+      render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <DraftReviewClient
+            importId="imp1"
+            initialPortfolioId={portfolioId}
+            drafts={[DRAFT]}
+            portfolios={[pf1, pf2]}
+          />
+        </NextIntlClientProvider>,
+      );
+
+    const first = renderWithPortfolios(null);
+    editDraftPrice("Apple Inc", "200");
+    const saved = JSON.parse(sessionStorage.getItem("pocket:import-review:imp1") ?? "{}");
+    first.unmount();
+
+    // The depot stored in the snapshot was deleted before the reload; fall back to the first.
+    sessionStorage.setItem(
+      "pocket:import-review:imp1",
+      JSON.stringify({ ...saved, portfolioId: "deleted-pf" }),
+    );
+    renderWithPortfolios(null);
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
+    await waitFor(() =>
+      expect(confirmImport).toHaveBeenCalledWith(
+        "imp1",
+        [expect.objectContaining({ price: "200" })],
+        [],
+        "pf1",
+        false,
+        false,
+        [],
+      ),
+    );
+    cleanup();
+
+    // A depot that still exists is adopted from the snapshot.
+    sessionStorage.setItem(
+      "pocket:import-review:imp1",
+      JSON.stringify({ ...saved, portfolioId: "pf2" }),
+    );
+    renderWithPortfolios(null);
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
+    await waitFor(() =>
+      expect(confirmImport).toHaveBeenLastCalledWith(
+        "imp1",
+        [expect.objectContaining({ price: "200" })],
+        [],
+        "pf2",
+        false,
+        false,
+        [],
+      ),
+    );
+  });
+
+  it("writes no snapshot on a clean first visit once the duplicate check settles", async () => {
+    let settle: (value: unknown) => void = () => {};
+    checkImportDuplicates.mockImplementationOnce(
+      () => new Promise((resolve) => (settle = resolve)) as never,
+    );
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <DraftReviewClient importId="imp1" initialPortfolioId="pf-1" drafts={[DRAFT]} />
+      </NextIntlClientProvider>,
+    );
+    await waitFor(() => expect(checkImportDuplicates).toHaveBeenCalled());
+    settle({ annotations: [] });
+    await new Promise((r) => setTimeout(r, 20));
     expect(sessionStorage.getItem("pocket:import-review:imp1")).toBeNull();
   });
 
