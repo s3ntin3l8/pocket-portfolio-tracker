@@ -13,21 +13,23 @@ import { NewCashWhatIf } from "@/components/insights/new-cash-what-if";
 import { useApiClient } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
 import { cn, formatFixed, formatPercentPoints } from "@/lib/utils";
-import { assetClassSchema } from "@portfolio/schema";
-import type { DriftRow, TargetWeight } from "@portfolio/api-client";
+import {
+  appendTargetRow,
+  assetClassLabel,
+  availableAssetClasses,
+  buildTargetRows,
+  parseTargetRows,
+  resetTargetRows,
+  savableTargets,
+  type TargetMessageLookup,
+  type TargetRow,
+} from "@/components/allocation/target-rows";
+import type { DriftRow } from "@portfolio/api-client";
 
 export interface RebalancingSlice {
   key: string;
   label: string;
   actualPct: number;
-}
-
-const ASSET_CLASS_OPTIONS: readonly string[] = [...assetClassSchema.options, "cash"];
-
-/** A target row's input is kept as a string draft; empty or unparsable text counts as 0. */
-function parseTargetDraft(draft: string): number {
-  const pct = Number.parseFloat(draft);
-  return Number.isFinite(pct) ? pct : 0;
 }
 
 /**
@@ -54,13 +56,13 @@ export function RebalancingCard({
 }) {
   const t = useTranslations("Insights.rebalancingCard");
   const td = useTranslations("TargetDialog");
-  const tc = useTranslations("AssetClass");
+  const tc = useTranslations("AssetClass") as unknown as TargetMessageLookup;
   const locale = useLocale();
   const api = useApiClient();
   const router = useRouter();
 
   const [editing, setEditing] = useState(false);
-  const [rows, setRows] = useState<{ key: string; label: string; draft: string }[]>([]);
+  const [rows, setRows] = useState<TargetRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,10 +72,7 @@ export function RebalancingCard({
   const maxAbsDrift = (drift ?? []).reduce((m, d) => Math.max(m, Math.abs(d.driftPct)), 0);
   const onTarget = hasTargets && (drift ?? []).every((d) => d.status === "on_target");
 
-  const assetClassLabel = useCallback(
-    (key: string) => (ASSET_CLASS_OPTIONS.includes(key) ? (tc as (k: string) => string)(key) : key),
-    [tc],
-  );
+  const labelForAssetClass = useCallback((key: string) => assetClassLabel(key, tc), [tc]);
 
   const fetchTargets = useCallback(async () => {
     setLoading(true);
@@ -82,30 +81,13 @@ export function RebalancingCard({
       const existing = portfolioId
         ? await api.getPortfolioTargets(portfolioId, "asset_class")
         : await api.getNetworthTargets("asset_class");
-      const targetByKey = new Map(existing.map((tw) => [tw.key, tw.targetPct]));
-      const heldKeys = new Set(slices.map((s) => s.key));
-      const nextRows = slices.map((s) => ({
-        key: s.key,
-        label: s.label,
-        draft: String(targetByKey.get(s.key) ?? Math.round(s.actualPct)),
-      }));
-      // A saved target for a bucket the user no longer holds still belongs in the form, so an
-      // untouched save keeps it instead of dropping it.
-      for (const tw of existing) {
-        if (heldKeys.has(tw.key)) continue;
-        nextRows.push({
-          key: tw.key,
-          label: assetClassLabel(tw.key),
-          draft: String(tw.targetPct),
-        });
-      }
-      setRows(nextRows);
+      setRows(buildTargetRows(slices, existing, labelForAssetClass));
     } catch {
       setError(td("loadError"));
     } finally {
       setLoading(false);
     }
-  }, [api, portfolioId, slices, td, assetClassLabel]);
+  }, [api, portfolioId, slices, td, labelForAssetClass]);
 
   function startEdit() {
     setEditing(true);
@@ -113,8 +95,7 @@ export function RebalancingCard({
   }
 
   function resetToDefault() {
-    const actualByKey = new Map(slices.map((s) => [s.key, Math.round(s.actualPct)]));
-    setRows((prev) => prev.map((r) => ({ ...r, draft: String(actualByKey.get(r.key) ?? 0) })));
+    setRows((prev) => resetTargetRows(prev, slices));
   }
 
   function updateRow(key: string, value: string) {
@@ -122,25 +103,20 @@ export function RebalancingCard({
   }
 
   function addRow(key: string) {
-    if (!key) return;
-    setRows((prev) =>
-      prev.some((r) => r.key === key)
-        ? prev
-        : [...prev, { key, label: assetClassLabel(key), draft: "0" }],
-    );
+    setRows((prev) => appendTargetRow(prev, key, labelForAssetClass(key)));
   }
 
-  const parsedTargets = rows.map((r) => ({ key: r.key, targetPct: parseTargetDraft(r.draft) }));
+  const parsedTargets = parseTargetRows(rows, locale);
   const total = parsedTargets.reduce((acc, r) => acc + r.targetPct, 0);
   const sumOk = Math.abs(total - 100) <= 0.5;
-  const availableClasses = ASSET_CLASS_OPTIONS.filter((key) => !rows.some((r) => r.key === key));
+  const availableClasses = availableAssetClasses(rows);
 
   async function handleSave() {
     if (!sumOk) return;
     setSaving(true);
     setError(null);
     try {
-      const targets: TargetWeight[] = parsedTargets.filter((r) => r.targetPct !== 0);
+      const targets = savableTargets(parsedTargets);
       if (portfolioId) {
         await api.putPortfolioTargets(portfolioId, "asset_class", targets);
       } else {
@@ -225,7 +201,7 @@ export function RebalancingCard({
                 <option value="">{td("addAssetClass")}</option>
                 {availableClasses.map((key) => (
                   <option key={key} value={key}>
-                    {assetClassLabel(key)}
+                    {labelForAssetClass(key)}
                   </option>
                 ))}
               </Select>

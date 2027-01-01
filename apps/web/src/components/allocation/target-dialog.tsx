@@ -20,21 +20,25 @@ import {
 import { useApiClient } from "@/lib/api";
 import { formatPercentPoints } from "@/lib/utils";
 import { useRouter } from "@/i18n/navigation";
-import { assetClassSchema } from "@portfolio/schema";
-import type { TargetWeight } from "@portfolio/api-client";
+import {
+  appendTargetRow,
+  assetClassLabel,
+  availableAssetClasses,
+  buildTargetRows,
+  catalogueLabel,
+  parseTargetRows,
+  savableTargets,
+  type TargetMessageLookup,
+  type TargetRow,
+  type TargetRowSlice,
+} from "@/components/allocation/target-rows";
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
 /** A slice to display in the target form. */
-export interface TargetSlice {
-  key: string;
-  /** Human-readable label shown in the form. */
-  label: string;
-  /** Current actual percentage, 0–100. Used to pre-fill if no target is set. */
-  actualPct: number;
-}
+export type TargetSlice = TargetRowSlice;
 
 interface Props {
   /**
@@ -56,14 +60,6 @@ interface Props {
 // Helpers
 // ---------------------------------------------------------------------------
 
-const ASSET_CLASS_OPTIONS: readonly string[] = [...assetClassSchema.options, "cash"];
-
-/** A target row's input is kept as a string draft; empty or unparsable text counts as 0. */
-function parseTargetDraft(draft: string): number {
-  const pct = Number.parseFloat(draft);
-  return Number.isFinite(pct) ? pct : 0;
-}
-
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
@@ -77,20 +73,27 @@ function parseTargetDraft(draft: string): number {
  */
 export function TargetDialog({ portfolioId, dimension, dimensionLabel, slices, trigger }: Props) {
   const t = useTranslations("TargetDialog");
-  const tc = useTranslations("AssetClass");
+  const tc = useTranslations("AssetClass") as unknown as TargetMessageLookup;
+  const tr = useTranslations("Region") as unknown as TargetMessageLookup;
   const locale = useLocale();
   const api = useApiClient();
   const router = useRouter();
 
   const [open, setOpen] = useState(false);
-  const [rows, setRows] = useState<{ key: string; label: string; draft: string }[]>([]);
+  const [rows, setRows] = useState<TargetRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const assetClassLabel = useCallback(
-    (key: string) => (ASSET_CLASS_OPTIONS.includes(key) ? (tc as (k: string) => string)(key) : key),
-    [tc],
+  // Saved rows for buckets not in `slices` still need a readable label for their dimension.
+  const labelForKey = useCallback(
+    (key: string) =>
+      dimension === "asset_class"
+        ? assetClassLabel(key, tc)
+        : dimension === "region"
+          ? catalogueLabel(key, tr)
+          : key,
+    [dimension, tc, tr],
   );
 
   // Fetch existing targets and pre-fill the form.
@@ -102,31 +105,13 @@ export function TargetDialog({ portfolioId, dimension, dimensionLabel, slices, t
         ? await api.getPortfolioTargets(portfolioId, dimension)
         : await api.getNetworthTargets(dimension);
 
-      const targetByKey = new Map(existing.map((tw) => [tw.key, tw.targetPct]));
-      const heldKeys = new Set(slices.map((s) => s.key));
-      const nextRows = slices.map((s) => ({
-        key: s.key,
-        label: s.label,
-        // Pre-fill with existing target; fall back to actual pct; fall back to 0.
-        draft: String(targetByKey.get(s.key) ?? Math.round(s.actualPct)),
-      }));
-      // A saved target for a bucket the user no longer holds still belongs in the form, so an
-      // untouched save keeps it instead of dropping it.
-      for (const tw of existing) {
-        if (heldKeys.has(tw.key)) continue;
-        nextRows.push({
-          key: tw.key,
-          label: dimension === "asset_class" ? assetClassLabel(tw.key) : tw.key,
-          draft: String(tw.targetPct),
-        });
-      }
-      setRows(nextRows);
+      setRows(buildTargetRows(slices, existing, labelForKey));
     } catch {
       setError(t("loadError"));
     } finally {
       setLoading(false);
     }
-  }, [api, portfolioId, dimension, slices, t, assetClassLabel]);
+  }, [api, portfolioId, dimension, slices, t, labelForKey]);
 
   // Handle dialog open/close — fetch targets on open.
   function handleOpenChange(value: boolean) {
@@ -141,25 +126,20 @@ export function TargetDialog({ portfolioId, dimension, dimensionLabel, slices, t
   }
 
   function addRow(key: string) {
-    if (!key) return;
-    setRows((prev) =>
-      prev.some((r) => r.key === key)
-        ? prev
-        : [...prev, { key, label: assetClassLabel(key), draft: "0" }],
-    );
+    setRows((prev) => appendTargetRow(prev, key, labelForKey(key)));
   }
 
-  const parsedTargets = rows.map((r) => ({ key: r.key, targetPct: parseTargetDraft(r.draft) }));
+  const parsedTargets = parseTargetRows(rows, locale);
   const total = parsedTargets.reduce((acc, r) => acc + r.targetPct, 0);
   const sumOk = Math.abs(total - 100) <= 0.5;
-  const availableClasses = ASSET_CLASS_OPTIONS.filter((key) => !rows.some((r) => r.key === key));
+  const availableClasses = availableAssetClasses(rows);
 
   async function handleSave() {
     if (!sumOk) return;
     setSaving(true);
     setError(null);
     try {
-      const targets: TargetWeight[] = parsedTargets.filter((r) => r.targetPct !== 0);
+      const targets = savableTargets(parsedTargets);
       if (portfolioId) {
         await api.putPortfolioTargets(portfolioId, dimension, targets);
       } else {
@@ -225,7 +205,7 @@ export function TargetDialog({ portfolioId, dimension, dimensionLabel, slices, t
                   <option value="">{t("addAssetClass")}</option>
                   {availableClasses.map((key) => (
                     <option key={key} value={key}>
-                      {assetClassLabel(key)}
+                      {labelForKey(key)}
                     </option>
                   ))}
                 </Select>

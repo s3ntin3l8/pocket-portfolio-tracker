@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
+import idMessages from "../messages/id.json";
 import type { TargetWeight } from "@portfolio/api-client";
 
 const refresh = vi.fn();
@@ -34,12 +35,16 @@ const SLICES: TargetSlice[] = [
 function renderDialog({
   dimension = "asset_class",
   slices = SLICES,
+  locale = "en",
+  catalog = messages,
 }: {
   dimension?: string;
   slices?: TargetSlice[];
+  locale?: string;
+  catalog?: typeof messages;
 } = {}) {
   return render(
-    <NextIntlClientProvider locale="en" messages={messages}>
+    <NextIntlClientProvider locale={locale} messages={catalog}>
       <TargetDialog
         dimension={dimension}
         dimensionLabel="By Class"
@@ -167,5 +172,39 @@ describe("TargetDialog", () => {
 
     expect(await screen.findByLabelText("EUR")).toHaveValue("100");
     expect(screen.queryByRole("combobox", { name: "Add asset class" })).not.toBeInTheDocument();
+  });
+  it("parses the locale decimal comma and a dot decimal in one save", async () => {
+    getNetworthTargets.mockResolvedValueOnce([
+      { key: "equity", targetPct: 60 },
+      { key: "bond", targetPct: 20 },
+      { key: "gold", targetPct: 20 },
+    ]);
+    renderDialog({ locale: "id", catalog: idMessages });
+    fireEvent.click(screen.getByRole("button", { name: "Open targets" }));
+    const save = await screen.findByRole("button", { name: "Simpan target" });
+    const gold = await screen.findByLabelText("Emas");
+    fireEvent.change(gold, { target: { value: "0,5" } });
+    fireEvent.change(screen.getByLabelText("Bonds"), { target: { value: "39.5" } });
+
+    expect(gold).toHaveValue("0,5");
+    expect(save).not.toBeDisabled();
+    fireEvent.click(save);
+    await waitFor(() =>
+      expect(putNetworthTargets).toHaveBeenCalledWith("asset_class", [
+        { key: "equity", targetPct: 60 },
+        { key: "bond", targetPct: 39.5 },
+        { key: "gold", targetPct: 0.5 },
+      ]),
+    );
+  });
+
+  it("labels an unheld region target through the Region catalogue", async () => {
+    getNetworthTargets.mockResolvedValueOnce([{ key: "Europe", targetPct: 100 }]);
+    renderDialog({ dimension: "region", slices: [], locale: "id", catalog: idMessages });
+    fireEvent.click(screen.getByRole("button", { name: "Open targets" }));
+    await screen.findByRole("button", { name: "Simpan target" });
+
+    expect(await screen.findByLabelText("Eropa")).toHaveValue("100");
+    expect(screen.queryByRole("combobox", { name: "Tambah kelas aset" })).not.toBeInTheDocument();
   });
 });

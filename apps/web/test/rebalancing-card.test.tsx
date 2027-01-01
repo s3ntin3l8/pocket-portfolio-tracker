@@ -62,9 +62,15 @@ function enterAmount(amount: string) {
   fireEvent.submit(screen.getByLabelText("New cash").closest("form")!);
 }
 
-function renderCard(drift?: DriftRow[], portfolioId?: string, slices: RebalancingSlice[] = SLICES) {
+function renderCard(
+  drift?: DriftRow[],
+  portfolioId?: string,
+  slices: RebalancingSlice[] = SLICES,
+  locale = "en",
+  catalog = messages,
+) {
   return render(
-    <NextIntlClientProvider locale="en" messages={messages}>
+    <NextIntlClientProvider locale={locale} messages={catalog}>
       <RebalancingCard portfolioId={portfolioId} slices={slices} drift={drift} />
     </NextIntlClientProvider>,
   );
@@ -256,6 +262,29 @@ describe("RebalancingCard", () => {
     expect(screen.getByLabelText(/Stocks/)).toHaveValue("62");
     expect(screen.getByLabelText(/Bonds/)).toHaveValue("19");
     expect(screen.getByLabelText(/Gold/)).toHaveValue("0");
+  });
+
+  it("parses the locale decimal comma and a dot decimal in one save", async () => {
+    getNetworthTargets.mockResolvedValueOnce([
+      { key: "equity", targetPct: 60 },
+      { key: "bond", targetPct: 20 },
+      { key: "gold", targetPct: 20 },
+    ]);
+    renderCard(undefined, undefined, UNHELD_SLICES, "id");
+    await openEditor();
+
+    fireEvent.change(screen.getByLabelText(/Gold/), { target: { value: "0,5" } });
+    fireEvent.change(screen.getByLabelText(/Bonds/), { target: { value: "39.5" } });
+    expect(screen.getByRole("button", { name: "Save targets" })).not.toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Save targets" }));
+
+    await waitFor(() =>
+      expect(putNetworthTargets).toHaveBeenCalledWith("asset_class", [
+        { key: "equity", targetPct: 60 },
+        { key: "bond", targetPct: 39.5 },
+        { key: "gold", targetPct: 0.5 },
+      ]),
+    );
   });
 
   it("asks for the split of the entered amount and renders it with a total", async () => {
