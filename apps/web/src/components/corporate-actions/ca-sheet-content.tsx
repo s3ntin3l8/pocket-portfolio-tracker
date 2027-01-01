@@ -5,7 +5,7 @@ import { Check, Trash2, X } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Input } from "@/components/ui/input";
+import { NumberField } from "@/components/ui/number-field";
 import { Select } from "@/components/ui/select";
 import { DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { CorporateAction } from "@portfolio/api-client";
@@ -99,12 +99,11 @@ export function CaSheetContent({
             </div>
             <div className="space-y-1">
               <span className="text-body-sm text-muted-foreground">{tc("ratio")}</span>
-              <Input
+              <NumberField
                 id={`${uid}-ratio`}
                 aria-label={tc("ratio")}
-                inputMode="decimal"
                 value={ratio}
-                onChange={(e) => onRatioChange(e.target.value)}
+                onValueChange={onRatioChange}
               />
             </div>
             <div className="space-y-1">

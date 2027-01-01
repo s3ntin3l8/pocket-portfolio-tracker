@@ -7,6 +7,7 @@ import {
   caretForDigits,
   digitsBefore,
   formatGrouped,
+  localeSeparators,
   sanitizeNumericInput,
 } from "@/lib/number-format";
 
@@ -16,7 +17,8 @@ interface NumberFieldProps extends Omit<
 > {
   /** Raw, comma-free value (what's stored in form state / submitted). */
   value: string;
-  onValueChange: (raw: string) => void;
+  /** The second argument reports a minus even when sanitization drops it. */
+  onValueChange: (raw: string, hadMinus: boolean) => void;
 }
 
 /** `Input` with live thousands-grouping (quantity/price/fees/tax) — see `number-format.ts`.
@@ -46,10 +48,19 @@ export function NumberField({ value, onValueChange, ...props }: NumberFieldProps
       onChange={(e) => {
         const el = e.target;
         const caret = el.selectionStart ?? el.value.length;
-        const digits = digitsBefore(el.value, caret);
+        const beforeCaret = el.value.slice(0, caret);
         const raw = sanitizeNumericInput(el.value, locale);
-        pendingCaret.current = caretForDigits(formatGrouped(raw, locale), digits);
-        onValueChange(raw);
+        const formatted = formatGrouped(raw, locale);
+        const { decimal } = localeSeparators(locale);
+        const afterFirstDecimal =
+          beforeCaret.endsWith(decimal) && beforeCaret.indexOf(decimal) === caret - decimal.length;
+        // The digit anchor alone puts the caret before a newly typed decimal separator.
+        const formattedDecimal = formatted.indexOf(decimal);
+        pendingCaret.current =
+          formattedDecimal !== -1 && afterFirstDecimal
+            ? formattedDecimal + decimal.length
+            : caretForDigits(formatted, digitsBefore(el.value, caret));
+        onValueChange(raw, el.value.includes("-"));
       }}
     />
   );

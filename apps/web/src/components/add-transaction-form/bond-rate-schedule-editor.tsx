@@ -1,8 +1,11 @@
 "use client";
 
 import { Plus, X } from "lucide-react";
+import { useLocale } from "next-intl";
+import { formatGrouped } from "@/lib/number-format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NumberField } from "@/components/ui/number-field";
 import { Label } from "@/components/ui/label";
 import {
   validateRateScheduleDraft,
@@ -31,6 +34,7 @@ export function BondRateScheduleEditor({
   /** Prefix for the input ids — the create form and the edit dialog both render this. */
   idPrefix?: string;
 }) {
+  const locale = useLocale();
   const issue = validateRateScheduleDraft(value);
   const setPeriod = (i: number, patch: Partial<RatePeriodDraft>) => {
     const periods = value.periods.map((p, idx) => (idx === i ? { ...p, ...patch } : p));
@@ -54,12 +58,11 @@ export function BondRateScheduleEditor({
     <div className="col-span-2 flex flex-col gap-2">
       <div className="space-y-1.5">
         <Label htmlFor={`${idPrefix}-floor`}>{t("floorRateLabel")}</Label>
-        <Input
+        <NumberField
           id={`${idPrefix}-floor`}
-          inputMode="decimal"
           value={value.floorRatePercent}
-          onChange={(e) => onChange({ ...value, floorRatePercent: e.target.value })}
-          placeholder="6.75"
+          onValueChange={(raw) => onChange({ ...value, floorRatePercent: raw })}
+          placeholder={formatGrouped("6.75", locale)}
         />
         <p className="text-xs text-text-2">{t("floorRateHint")}</p>
       </div>
@@ -104,12 +107,11 @@ export function BondRateScheduleEditor({
                   <Label htmlFor={`${idPrefix}-rate-${i}`} className="text-xs">
                     {t("ratePeriodRate")}
                   </Label>
-                  <Input
+                  <NumberField
                     id={`${idPrefix}-rate-${i}`}
-                    inputMode="decimal"
                     value={p.ratePercent}
-                    onChange={(e) => setPeriod(i, { ratePercent: e.target.value })}
-                    placeholder="6.75"
+                    onValueChange={(raw) => setPeriod(i, { ratePercent: raw })}
+                    placeholder={formatGrouped("6.75", locale)}
                   />
                 </div>
                 <Button

@@ -1,3 +1,5 @@
+import Decimal from "decimal.js";
+
 /**
  * Thousands-grouping for numeric text inputs (quantity/price/fees/tax), matching the Add
  * Transaction v2 design's `_num` input helper. The canonical value stored in form state is
@@ -73,12 +75,13 @@ export function stripTrailingDot(raw: string): string {
 export function formatGrouped(raw: string | null | undefined, locale = "en"): string {
   if (!raw) return "";
   const { decimal } = localeSeparators(locale);
-  const negative = raw.startsWith("-");
-  const body = negative ? raw.slice(1) : raw;
+  const plain = /^-?\d+(?:\.\d+)?e[+-]?\d+$/i.test(raw) ? new Decimal(raw).toFixed() : raw;
+  const negative = plain.startsWith("-");
+  const body = negative ? plain.slice(1) : plain;
   const dotIndex = body.indexOf(".");
   const intPart = dotIndex === -1 ? body : body.slice(0, dotIndex);
   const decPart = dotIndex === -1 ? "" : `${decimal}${body.slice(dotIndex + 1)}`;
-  const groupedInt = intPart === "" ? "" : Number(intPart).toLocaleString(locale);
+  const groupedInt = /^\d+$/.test(intPart) ? BigInt(intPart).toLocaleString(locale) : intPart;
   return `${negative ? "-" : ""}${groupedInt}${decPart}`;
 }
 

@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { dismissSaveToast, showSaveToast } from "@/components/ui/save-toast";
 import { useApiClient } from "@/lib/api";
-import { Input } from "@/components/ui/input";
+import { NumberField } from "@/components/ui/number-field";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -133,7 +133,7 @@ export function LossCarryforwardEditor({
     const before = savedRef.current?.year === year ? savedRef.current : null;
     const attempted = { year, stock, general };
     try {
-      // The amounts go out exactly as they are on screen — no `|| "0"` fallback, which would
+      // The canonical amounts go out as entered — no `|| "0"` fallback, which would
       // silently write a zero over a real carry-forward.
       await api.setLossCarryforward(holderId, { taxYear: year, entries: entriesOf(attempted) });
       savedRef.current = attempted;
@@ -190,15 +190,13 @@ export function LossCarryforwardEditor({
   // Entered as a positive figure (a loss amount, per the labels/hints below) — strip
   // any minus sign rather than silently netting to zero downstream (compute.ts clamps
   // negative carry-forward to 0 with no feedback to the user).
-  const sanitizeAmount = (v: string) => v.replace(/-/g, "");
-
-  const handleAmountChange = (pot: "stock" | "general", raw: string) => {
-    const sanitized = sanitizeAmount(raw);
+  const handleAmountChange = (pot: "stock" | "general", raw: string, hadMinus: boolean) => {
+    const sanitized = raw.replace(/^-/, "");
     // A dropped minus sign silently changes the number, so flag it: keep the hint
     // up while the user keeps typing the amount, drop it once the field is emptied.
     setNegativeIgnored((prev) => ({
       ...prev,
-      [pot]: raw.includes("-") ? true : raw === "" ? false : prev[pot],
+      [pot]: hadMinus || (raw !== "" && prev[pot]),
     }));
     if (pot === "stock") setStock(sanitized);
     else setGeneral(sanitized);
@@ -210,14 +208,12 @@ export function LossCarryforwardEditor({
         {label}
       </Label>
       <span className="relative flex">
-        <Input
+        <NumberField
           id={`lcf-${uid}-${pot}`}
-          type="text"
-          inputMode="decimal"
           value={value}
           readOnly={status !== "loaded"}
           aria-busy={status === "loading"}
-          onChange={(e) => handleAmountChange(pot, e.target.value)}
+          onValueChange={(raw, hadMinus) => handleAmountChange(pot, raw, hadMinus)}
           className="pr-14"
         />
         <span

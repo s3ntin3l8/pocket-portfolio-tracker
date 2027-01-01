@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
+import { NumberField } from "@/components/ui/number-field";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import {
@@ -105,27 +106,27 @@ export function EditDialog({ open, onClose, draft, onUpdate, onRemove }: EditDia
                 />
               </Field>
               <Field label={t("fields.quantity")}>
-                <Input
+                <NumberField
                   value={draft.quantity}
-                  onChange={(e) => onUpdate(draft.uid, { quantity: e.target.value })}
+                  onValueChange={(raw) => onUpdate(draft.uid, { quantity: raw })}
                 />
               </Field>
               <Field label={t("fields.price")}>
-                <Input
+                <NumberField
                   value={draft.price}
-                  onChange={(e) => onUpdate(draft.uid, { price: e.target.value })}
+                  onValueChange={(raw) => onUpdate(draft.uid, { price: raw })}
                 />
               </Field>
               <Field label={t("fields.fees")}>
-                <Input
+                <NumberField
                   value={draft.fees ?? ""}
-                  onChange={(e) => onUpdate(draft.uid, { fees: e.target.value || null })}
+                  onValueChange={(raw) => onUpdate(draft.uid, { fees: raw || null })}
                 />
               </Field>
               <Field label={t("fields.tax")}>
-                <Input
+                <NumberField
                   value={draft.tax ?? ""}
-                  onChange={(e) => onUpdate(draft.uid, { tax: e.target.value || null })}
+                  onValueChange={(raw) => onUpdate(draft.uid, { tax: raw || null })}
                 />
               </Field>
             </div>

@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import {
+  CostBasisInput,
   confirmOutcome,
   formatAmount,
   formatDay,
@@ -16,6 +18,7 @@ import {
 import { depotCode } from "../src/lib/holdings-map/depot-code";
 import type { ImportDraft } from "../src/components/import-flow/types";
 import messages from "../messages/en.json";
+import idMessages from "../messages/id.json";
 
 const base: ImportDraft = {
   assetClass: "etf",
@@ -204,5 +207,45 @@ describe("PortfolioPicker", () => {
     );
     const trigger = screen.getByRole("button", { name: "Into: Trade Republic" });
     expect(trigger).toHaveTextContent("Trade Republic");
+  });
+});
+
+describe("CostBasisInput", () => {
+  it("types an Indonesian cost basis as a canonical string and clears it to zero", () => {
+    const onUpdate = vi.fn();
+    function EditableCostBasis() {
+      const [price, setPrice] = useState("0");
+      return (
+        <CostBasisInput
+          draft={{
+            ...base,
+            uid: "transfer",
+            importId: "imp1",
+            _serverIdx: 0,
+            action: "transfer_in",
+            price,
+          }}
+          onUpdate={(uid, patch) => {
+            onUpdate(uid, patch);
+            setPrice(patch.price!);
+          }}
+        />
+      );
+    }
+    render(
+      <NextIntlClientProvider locale="id" messages={idMessages}>
+        <EditableCostBasis />
+      </NextIntlClientProvider>,
+    );
+    const input = screen.getByRole("textbox", { name: idMessages.Import.review.costBasisLabel });
+    expect(input).toHaveValue("");
+    fireEvent.change(input, { target: { value: "45," } });
+    expect(input).toHaveProperty("selectionStart", 3);
+    fireEvent.change(input, { target: { value: "45,30" } });
+    expect(input).toHaveValue("45,30");
+    expect(onUpdate).toHaveBeenLastCalledWith("transfer", { price: "45.30" });
+    fireEvent.change(input, { target: { value: "" } });
+    expect(onUpdate).toHaveBeenLastCalledWith("transfer", { price: "0" });
+    expect(input).toHaveValue("");
   });
 });

@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { toast } from "sonner";
 import { ApiError, type Instrument } from "@portfolio/api-client";
 import messages from "../messages/en.json";
+import idMessages from "../messages/id.json";
 import { Button } from "@/components/ui/button";
 import { InstrumentEditDialog } from "@/components/instrument-edit-dialog";
 
@@ -27,9 +28,9 @@ const INSTRUMENT: Instrument = {
   market: "NASDAQ",
 } as Instrument;
 
-function renderDialog(instrument: Instrument = INSTRUMENT) {
+function renderDialog(instrument: Instrument = INSTRUMENT, locale = "en") {
   return render(
-    <NextIntlClientProvider locale="en" messages={messages}>
+    <NextIntlClientProvider locale={locale} messages={locale === "id" ? idMessages : messages}>
       <InstrumentEditDialog instrument={instrument}>
         <Button>Edit</Button>
       </InstrumentEditDialog>
@@ -61,6 +62,22 @@ describe("InstrumentEditDialog", () => {
     updateInstrument.mockClear();
     vi.mocked(toast.success).mockClear();
     vi.mocked(toast.error).mockClear();
+  });
+
+  it("submits an Indonesian partial-exemption percent as a canonical fraction", async () => {
+    const labels = idMessages.Instrument;
+    renderDialog({ ...INSTRUMENT, assetClass: "etf", partialExemptionRate: "0.125" }, "id");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const rate = screen.getByLabelText(labels.tfRate);
+    expect(rate).toHaveValue("12,5");
+    fireEvent.change(rate, { target: { value: "15,5" } });
+    fireEvent.click(screen.getByRole("button", { name: labels.save }));
+    await waitFor(() =>
+      expect(updateInstrument).toHaveBeenCalledWith(
+        "i1",
+        expect.objectContaining({ partialExemptionRate: "0.155" }),
+      ),
+    );
   });
 
   it("pre-fills every field from the instrument", () => {
@@ -164,6 +181,22 @@ describe("InstrumentEditDialog", () => {
       );
     });
 
+    it("saves a small percent as a plain decimal fraction", async () => {
+      renderDialog(ETF, "id");
+      const labels = idMessages.Instrument;
+      fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+      fireEvent.change(screen.getByLabelText(labels.tfRate), {
+        target: { value: "0,00001" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: labels.save }));
+      await waitFor(() =>
+        expect(updateInstrument).toHaveBeenCalledWith(
+          ETF.id,
+          expect.objectContaining({ partialExemptionRate: "0.0000001" }),
+        ),
+      );
+    });
+
     it("blank clears the override (null) and an invalid value blocks the save", async () => {
       renderDialog(ETF);
       fireEvent.click(screen.getByRole("button", { name: "Edit" }));
@@ -186,6 +219,22 @@ describe("InstrumentEditDialog", () => {
   // -- Floating-rate bond schedule (Indonesian retail SBR/ST) ----------------
 
   describe("floating-rate schedule", () => {
+    it("submits an untouched rate schedule with its stored precision", async () => {
+      const schedule = { ...BOND.couponRateSchedule!, floorRate: "0.00000000000100" };
+      renderDialog({ ...BOND, couponRateSchedule: schedule }, "id");
+      fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+      expect(screen.getByLabelText(idMessages.BondTerms.floorRateLabel)).toHaveValue(
+        "0,0000000001",
+      );
+      fireEvent.click(screen.getByRole("button", { name: idMessages.Instrument.save }));
+      await waitFor(() =>
+        expect(updateInstrument).toHaveBeenCalledWith(
+          BOND.id,
+          expect.objectContaining({ couponRateSchedule: schedule }),
+        ),
+      );
+    });
+
     it("pre-fills the floating-rate schedule of a bond", () => {
       renderDialog(BOND);
       fireEvent.click(screen.getByRole("button", { name: "Edit" }));

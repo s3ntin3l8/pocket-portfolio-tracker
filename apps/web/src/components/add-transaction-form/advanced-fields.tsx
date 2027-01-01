@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { NumberField } from "@/components/ui/number-field";
 import { Select } from "@/components/ui/select";
 import { CurrencyOptions } from "@/components/ui/currency-options";
 import { Collapsible } from "@/components/ui/collapsible";
@@ -75,11 +75,10 @@ export function AdvancedFields({
       <Collapsible open={open}>
         <div className="grid gap-3 grid-cols-2 pt-[13px]">
           <FormField label={t("fxRate")} id="tx-fx-rate">
-            <Input
+            <NumberField
               id="tx-fx-rate"
-              inputMode="decimal"
               value={fxRate}
-              onChange={(e) => setFxRate(e.target.value)}
+              onValueChange={setFxRate}
               placeholder={t("fxRatePlaceholder")}
             />
           </FormField>
@@ -93,22 +92,20 @@ export function AdvancedFields({
           </FormField>
           {isIncome && (
             <FormField label={t("shares")} id="tx-shares">
-              <Input
+              <NumberField
                 id="tx-shares"
-                inputMode="decimal"
                 value={shares}
-                onChange={(e) => setShares(e.target.value)}
+                onValueChange={setShares}
                 placeholder={t("sharesPlaceholder")}
               />
             </FormField>
           )}
           {isIncome && (
             <FormField label={t("perShare")} id="tx-per-share">
-              <Input
+              <NumberField
                 id="tx-per-share"
-                inputMode="decimal"
                 value={perShare}
-                onChange={(e) => setPerShare(e.target.value)}
+                onValueChange={setPerShare}
                 placeholder={t("perSharePlaceholder")}
               />
             </FormField>
@@ -127,11 +124,10 @@ export function AdvancedFields({
           )}
           {isIncome && (
             <FormField label={t("grossNative")} id="tx-gross-native">
-              <Input
+              <NumberField
                 id="tx-gross-native"
-                inputMode="decimal"
                 value={grossNative}
-                onChange={(e) => setGrossNative(e.target.value)}
+                onValueChange={setGrossNative}
                 placeholder={t("grossNativePlaceholder")}
               />
             </FormField>
