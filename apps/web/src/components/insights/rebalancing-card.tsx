@@ -6,22 +6,30 @@ import { Pencil } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { BentoBox } from "@/components/holdings/bento-box";
 import { BoxNote } from "@/components/insights/kv-rows";
 import { NewCashWhatIf } from "@/components/insights/new-cash-what-if";
 import { useApiClient } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
 import { cn, formatFixed, formatPercentPoints } from "@/lib/utils";
-import type { DriftRow, TargetWeight } from "@portfolio/api-client";
+import {
+  appendTargetRow,
+  assetClassLabel,
+  availableAssetClasses,
+  buildTargetRows,
+  parseTargetRows,
+  resetTargetRows,
+  savableTargets,
+  type TargetMessageLookup,
+  type TargetRow,
+} from "@/components/allocation/target-rows";
+import type { DriftRow } from "@portfolio/api-client";
 
 export interface RebalancingSlice {
   key: string;
   label: string;
   actualPct: number;
-}
-
-function sum(rows: { targetPct: number }[]): number {
-  return rows.reduce((acc, r) => acc + r.targetPct, 0);
 }
 
 /**
@@ -48,12 +56,13 @@ export function RebalancingCard({
 }) {
   const t = useTranslations("Insights.rebalancingCard");
   const td = useTranslations("TargetDialog");
+  const tc = useTranslations("AssetClass") as unknown as TargetMessageLookup;
   const locale = useLocale();
   const api = useApiClient();
   const router = useRouter();
 
   const [editing, setEditing] = useState(false);
-  const [rows, setRows] = useState<{ key: string; label: string; targetPct: number }[]>([]);
+  const [rows, setRows] = useState<TargetRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,6 +72,8 @@ export function RebalancingCard({
   const maxAbsDrift = (drift ?? []).reduce((m, d) => Math.max(m, Math.abs(d.driftPct)), 0);
   const onTarget = hasTargets && (drift ?? []).every((d) => d.status === "on_target");
 
+  const labelForAssetClass = useCallback((key: string) => assetClassLabel(key, tc), [tc]);
+
   const fetchTargets = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -70,20 +81,13 @@ export function RebalancingCard({
       const existing = portfolioId
         ? await api.getPortfolioTargets(portfolioId, "asset_class")
         : await api.getNetworthTargets("asset_class");
-      const targetByKey = new Map(existing.map((tw) => [tw.key, tw.targetPct]));
-      setRows(
-        slices.map((s) => ({
-          key: s.key,
-          label: s.label,
-          targetPct: targetByKey.get(s.key) ?? Math.round(s.actualPct),
-        })),
-      );
+      setRows(buildTargetRows(slices, existing, labelForAssetClass));
     } catch {
       setError(td("loadError"));
     } finally {
       setLoading(false);
     }
-  }, [api, portfolioId, slices, td]);
+  }, [api, portfolioId, slices, td, labelForAssetClass]);
 
   function startEdit() {
     setEditing(true);
@@ -91,27 +95,28 @@ export function RebalancingCard({
   }
 
   function resetToDefault() {
-    setRows(
-      slices.map((s) => ({ key: s.key, label: s.label, targetPct: Math.round(s.actualPct) })),
-    );
+    setRows((prev) => resetTargetRows(prev, slices));
   }
 
   function updateRow(key: string, value: string) {
-    const pct = parseFloat(value);
-    setRows((prev) =>
-      prev.map((r) => (r.key === key ? { ...r, targetPct: Number.isNaN(pct) ? 0 : pct } : r)),
-    );
+    setRows((prev) => prev.map((r) => (r.key === key ? { ...r, draft: value } : r)));
   }
 
-  const total = sum(rows);
+  function addRow(key: string) {
+    setRows((prev) => appendTargetRow(prev, key, labelForAssetClass(key)));
+  }
+
+  const parsedTargets = parseTargetRows(rows, locale);
+  const total = parsedTargets.reduce((acc, r) => acc + r.targetPct, 0);
   const sumOk = Math.abs(total - 100) <= 0.5;
+  const availableClasses = availableAssetClasses(rows);
 
   async function handleSave() {
     if (!sumOk) return;
     setSaving(true);
     setError(null);
     try {
-      const targets: TargetWeight[] = rows.map((r) => ({ key: r.key, targetPct: r.targetPct }));
+      const targets = savableTargets(parsedTargets);
       if (portfolioId) {
         await api.putPortfolioTargets(portfolioId, "asset_class", targets);
       } else {
@@ -175,11 +180,9 @@ export function RebalancingCard({
                 <span className="min-w-0 flex-1 truncate">{row.label}</span>
                 <span className="flex w-28 items-center gap-1.5">
                   <Input
-                    type="number"
-                    min={0}
-                    max={100}
-                    step={0.1}
-                    value={row.targetPct === 0 ? "" : String(row.targetPct)}
+                    type="text"
+                    inputMode="decimal"
+                    value={row.draft}
                     placeholder="0"
                     className="px-3 text-right tabular"
                     onChange={(e) => updateRow(row.key, e.target.value)}
@@ -188,6 +191,21 @@ export function RebalancingCard({
                 </span>
               </label>
             ))}
+
+            {availableClasses.length > 0 && (
+              <Select
+                aria-label={td("addAssetClass")}
+                value=""
+                onChange={(e) => addRow(e.target.value)}
+              >
+                <option value="">{td("addAssetClass")}</option>
+                {availableClasses.map((key) => (
+                  <option key={key} value={key}>
+                    {labelForAssetClass(key)}
+                  </option>
+                ))}
+              </Select>
+            )}
 
             <div className="grid gap-2 border-t border-line pt-3">
               <div className="flex flex-wrap items-center justify-between gap-2 text-body-sm">

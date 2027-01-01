@@ -7,6 +7,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -19,20 +20,25 @@ import {
 import { useApiClient } from "@/lib/api";
 import { formatPercentPoints } from "@/lib/utils";
 import { useRouter } from "@/i18n/navigation";
-import type { TargetWeight } from "@portfolio/api-client";
+import {
+  appendTargetRow,
+  assetClassLabel,
+  availableAssetClasses,
+  buildTargetRows,
+  catalogueLabel,
+  parseTargetRows,
+  savableTargets,
+  type TargetMessageLookup,
+  type TargetRow,
+  type TargetRowSlice,
+} from "@/components/allocation/target-rows";
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
 /** A slice to display in the target form. */
-export interface TargetSlice {
-  key: string;
-  /** Human-readable label shown in the form. */
-  label: string;
-  /** Current actual percentage, 0–100. Used to pre-fill if no target is set. */
-  actualPct: number;
-}
+export type TargetSlice = TargetRowSlice;
 
 interface Props {
   /**
@@ -54,10 +60,6 @@ interface Props {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function sum(rows: { targetPct: number }[]): number {
-  return rows.reduce((acc, r) => acc + r.targetPct, 0);
-}
-
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
@@ -71,15 +73,28 @@ function sum(rows: { targetPct: number }[]): number {
  */
 export function TargetDialog({ portfolioId, dimension, dimensionLabel, slices, trigger }: Props) {
   const t = useTranslations("TargetDialog");
+  const tc = useTranslations("AssetClass") as unknown as TargetMessageLookup;
+  const tr = useTranslations("Region") as unknown as TargetMessageLookup;
   const locale = useLocale();
   const api = useApiClient();
   const router = useRouter();
 
   const [open, setOpen] = useState(false);
-  const [rows, setRows] = useState<{ key: string; label: string; targetPct: number }[]>([]);
+  const [rows, setRows] = useState<TargetRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Saved rows for buckets not in `slices` still need a readable label for their dimension.
+  const labelForKey = useCallback(
+    (key: string) =>
+      dimension === "asset_class"
+        ? assetClassLabel(key, tc)
+        : dimension === "region"
+          ? catalogueLabel(key, tr)
+          : key,
+    [dimension, tc, tr],
+  );
 
   // Fetch existing targets and pre-fill the form.
   const fetchTargets = useCallback(async () => {
@@ -90,21 +105,13 @@ export function TargetDialog({ portfolioId, dimension, dimensionLabel, slices, t
         ? await api.getPortfolioTargets(portfolioId, dimension)
         : await api.getNetworthTargets(dimension);
 
-      const targetByKey = new Map(existing.map((tw) => [tw.key, tw.targetPct]));
-      setRows(
-        slices.map((s) => ({
-          key: s.key,
-          label: s.label,
-          // Pre-fill with existing target; fall back to actual pct; fall back to 0.
-          targetPct: targetByKey.get(s.key) ?? Math.round(s.actualPct),
-        })),
-      );
+      setRows(buildTargetRows(slices, existing, labelForKey));
     } catch {
       setError(t("loadError"));
     } finally {
       setLoading(false);
     }
-  }, [api, portfolioId, dimension, slices, t]);
+  }, [api, portfolioId, dimension, slices, t, labelForKey]);
 
   // Handle dialog open/close — fetch targets on open.
   function handleOpenChange(value: boolean) {
@@ -115,24 +122,24 @@ export function TargetDialog({ portfolioId, dimension, dimensionLabel, slices, t
   }
 
   function updateRow(key: string, value: string) {
-    const pct = parseFloat(value);
-    setRows((prev) =>
-      prev.map((r) => (r.key === key ? { ...r, targetPct: Number.isNaN(pct) ? 0 : pct } : r)),
-    );
+    setRows((prev) => prev.map((r) => (r.key === key ? { ...r, draft: value } : r)));
   }
 
-  const total = sum(rows);
+  function addRow(key: string) {
+    setRows((prev) => appendTargetRow(prev, key, labelForKey(key)));
+  }
+
+  const parsedTargets = parseTargetRows(rows, locale);
+  const total = parsedTargets.reduce((acc, r) => acc + r.targetPct, 0);
   const sumOk = Math.abs(total - 100) <= 0.5;
+  const availableClasses = availableAssetClasses(rows);
 
   async function handleSave() {
     if (!sumOk) return;
     setSaving(true);
     setError(null);
     try {
-      const targets: TargetWeight[] = rows.map((r) => ({
-        key: r.key,
-        targetPct: r.targetPct,
-      }));
+      const targets = savableTargets(parsedTargets);
       if (portfolioId) {
         await api.putPortfolioTargets(portfolioId, dimension, targets);
       } else {
@@ -177,12 +184,11 @@ export function TargetDialog({ portfolioId, dimension, dimensionLabel, slices, t
                   <Label className="flex-1 text-sm font-normal">{row.label}</Label>
                   <div className="flex items-center gap-1 w-24">
                     <Input
-                      type="number"
-                      min={0}
-                      max={100}
-                      step={0.1}
-                      value={row.targetPct === 0 ? "" : String(row.targetPct)}
+                      type="text"
+                      inputMode="decimal"
+                      value={row.draft}
                       placeholder="0"
+                      aria-label={row.label}
                       className="h-7 text-right tabular text-sm"
                       onChange={(e) => updateRow(row.key, e.target.value)}
                     />
@@ -190,6 +196,20 @@ export function TargetDialog({ portfolioId, dimension, dimensionLabel, slices, t
                   </div>
                 </div>
               ))}
+              {dimension === "asset_class" && availableClasses.length > 0 && (
+                <Select
+                  aria-label={t("addAssetClass")}
+                  value=""
+                  onChange={(e) => addRow(e.target.value)}
+                >
+                  <option value="">{t("addAssetClass")}</option>
+                  {availableClasses.map((key) => (
+                    <option key={key} value={key}>
+                      {labelForKey(key)}
+                    </option>
+                  ))}
+                </Select>
+              )}
             </div>
           )}
 
