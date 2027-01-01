@@ -90,6 +90,14 @@ export interface AdminAiConnection {
   allowDataCollection: boolean | null;
 }
 
+/** The stored fallback and its current availability. */
+export interface AdminAiFallback {
+  provider: string;
+  model: string;
+  usable: boolean;
+  local: boolean;
+}
+
 /** The provider + model one AI task uses. */
 export interface AdminAiTask {
   task: "vision" | "chat";
@@ -99,6 +107,7 @@ export interface AdminAiTask {
   effort: string | null;
   /** The task can run now: provider set, configured, model present. */
   usable: boolean;
+  fallback: AdminAiFallback | null;
 }
 
 /** GET/PATCH /admin/ai and the credential routes. */

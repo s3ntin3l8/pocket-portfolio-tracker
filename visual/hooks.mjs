@@ -17,7 +17,11 @@ const SETTINGS = {
   assistantSaveHistory: false,
   assistantAttachments: false,
 };
+// These two scenes run last so their persisted task setting cannot affect another scene.
+const DEMO_AI_PRIMARY = { provider: "openai-compatible", model: "demo-vision" };
 const SCENE_SETTINGS = {
+  "admin-ai": { visionTask: DEMO_AI_PRIMARY },
+  "admin-ai-id": { visionTask: DEMO_AI_PRIMARY },
   tax: { displayCurrency: "EUR" },
   "tax-id": { displayCurrency: "EUR" },
   "tax-disposals": { displayCurrency: "EUR" },
@@ -340,7 +344,7 @@ export async function beforeScene({ context, page, scene, cfg, host }) {
   const cookie = JSON.parse(await host("session"));
   await context.addCookies([{ ...cookie, url: origin, httpOnly: true, sameSite: "Lax" }]);
 
-  const settings = { ...SETTINGS, ...SCENE_SETTINGS[scene.name] };
+  const { visionTask, ...settings } = { ...SETTINGS, ...SCENE_SETTINGS[scene.name] };
   for (const [key, value] of Object.entries(settings)) {
     const { method, path } = ENDPOINTS[key];
     const res = await page.request.fetch(`${origin}${path}`, { method, data: { [key]: value } });
@@ -354,6 +358,13 @@ export async function beforeScene({ context, page, scene, cfg, host }) {
     const echoed = body[key];
     if (String(echoed) !== String(value))
       throw new Error(`setting ${key} to ${value} did not stick (API answered ${echoed})`);
+  }
+
+  if (visionTask) {
+    const res = await page.request.patch(`${origin}/api/backend/admin/ai/tasks/vision`, {
+      data: visionTask,
+    });
+    if (!res.ok()) throw new Error(`Setting the demo vision task failed with HTTP ${res.status()}`);
   }
 
   if (EMPTY_DEPOT_SCENES.has(scene.name)) {

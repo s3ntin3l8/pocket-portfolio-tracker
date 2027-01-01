@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { ApiError } from "@portfolio/api-client";
 import type {
   AdminAiConnection,
   AdminAiModel,
@@ -68,6 +69,7 @@ const task = (t: "vision" | "chat", over: Partial<AdminAiTask> = {}): AdminAiTas
   model: null,
   effort: null,
   usable: false,
+  fallback: null,
   ...over,
 });
 
@@ -213,6 +215,153 @@ describe("AiSection · who does what", () => {
       "#ai-connections",
     );
     expect(screen.queryByRole("radiogroup")).toBeNull();
+  });
+});
+
+describe("AI task fallbacks", () => {
+  const vision = (over: Partial<AdminAiTask> = {}) =>
+    task("vision", { provider: "gemini", model: "gemini-3-flash", usable: true, ...over });
+  const fallback = { provider: "claude", model: "claude-opus-5-5", usable: true, local: false };
+  const select = () => row("vision").getByRole("combobox", { name: "Fallback" });
+
+  it("shows a labeled fallback only on a task with a primary", async () => {
+    renderSection(makeClient(), view({ tasks: [vision(), task("chat")] }));
+    expect(select()).toHaveValue("");
+    expect(row("chat").queryByRole("combobox", { name: "Fallback" })).toBeNull();
+    await waitFor(() =>
+      expect(
+        row("vision").getByRole("combobox", { name: "Model: Document reading" }),
+      ).toBeEnabled(),
+    );
+  });
+
+  it("offers only other local providers for a local primary", async () => {
+    renderSection(
+      makeClient(),
+      view({
+        tasks: [vision({ provider: "ollama", model: "vision" })],
+        connections: CONNECTIONS.map((c) =>
+          c.id === "openai-compatible" ? { ...c, configured: true } : c,
+        ),
+      }),
+    );
+    expect(
+      within(select())
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["None", "OpenAI-compatible"]);
+    expect(row("vision").getByText(/Only local providers are available/)).toBeInTheDocument();
+    fireEvent.change(select(), { target: { value: "openai-compatible" } });
+    expect(await screen.findByRole("listbox")).toBeInTheDocument();
+    expect(row("vision").getAllByText(/stay on your own network/)).toHaveLength(2);
+  });
+
+  it("waits for a model, saves the pair and clears it with null", async () => {
+    const client = makeClient({
+      updateAdminAiTask: vi.fn(async (_task, input) =>
+        view({ tasks: [vision({ fallback: input.fallback ? fallback : null })] }),
+      ),
+    });
+    renderSection(client, view({ tasks: [vision()] }));
+    expect(within(select()).queryByRole("option", { name: "Gemini (Google)" })).toBeNull();
+    fireEvent.change(select(), { target: { value: "claude" } });
+    expect(client.updateAdminAiTask).not.toHaveBeenCalled();
+    const modelTrigger = row("vision").getByRole("combobox", { name: /Fallback model/ });
+    const list = await screen.findByRole("listbox");
+    fireEvent.click(await within(list).findByText("Claude Opus 5.5"));
+    await waitFor(() =>
+      expect(client.updateAdminAiTask).toHaveBeenNthCalledWith(1, "vision", {
+        provider: "gemini",
+        model: "gemini-3-flash",
+        effort: null,
+        fallback: { provider: "claude", model: "claude-opus-5-5" },
+      }),
+    );
+    expect(row("vision").getByRole("combobox", { name: /Fallback model/ })).toBe(modelTrigger);
+    expect(row("vision").getByText(/If the primary fails.+Claude/)).toBeInTheDocument();
+    fireEvent.change(select(), { target: { value: "" } });
+    await waitFor(() =>
+      expect(client.updateAdminAiTask).toHaveBeenNthCalledWith(2, "vision", {
+        provider: "gemini",
+        model: "gemini-3-flash",
+        effort: null,
+        fallback: null,
+      }),
+    );
+  });
+
+  it("keeps a disconnected fallback visible and clearable", async () => {
+    const client = renderSection(
+      makeClient(),
+      view({
+        tasks: [vision({ fallback: { ...fallback, usable: false } })],
+        connections: CONNECTIONS.map((c) => (c.id === "claude" ? { ...c, configured: false } : c)),
+      }),
+    );
+    expect(select()).toHaveValue("claude");
+    expect(row("vision").getByText(/This fallback is unavailable/)).toBeInTheDocument();
+    expect(row("vision").getByRole("combobox", { name: /Fallback model/ })).toBeDisabled();
+    await waitFor(() =>
+      expect(row("vision").getByRole("combobox", { name: /Fallback model/ })).toHaveTextContent(
+        "Claude Opus 5.5",
+      ),
+    );
+    fireEvent.change(select(), { target: { value: "" } });
+    await waitFor(() =>
+      expect(client.updateAdminAiTask).toHaveBeenCalledWith("vision", {
+        provider: "gemini",
+        model: "gemini-3-flash",
+        effort: null,
+        fallback: null,
+      }),
+    );
+  });
+
+  it.each([
+    ["the fallback provider", "claude", MODELS[1]!],
+    [
+      "a local provider",
+      "ollama",
+      { id: "llama3.2-vision", label: "Llama 3.2 Vision", vision: true, tools: false },
+    ],
+  ])(
+    "clears the remote fallback when switching the primary to %s",
+    async (_label, provider, model) => {
+      const client = renderSection(
+        makeClient({
+          listAdminAiModels: vi.fn(async (id) => ({ models: id === provider ? [model] : MODELS })),
+        }),
+        view({ tasks: [vision({ fallback })] }),
+      );
+      fireEvent.change(row("vision").getByLabelText("Provider"), { target: { value: provider } });
+      expect(client.updateAdminAiTask).not.toHaveBeenCalled();
+      const list = await screen.findByRole("listbox");
+      fireEvent.click(await within(list).findByText(model.label));
+      await waitFor(() =>
+        expect(client.updateAdminAiTask).toHaveBeenCalledExactlyOnceWith("vision", {
+          provider,
+          model: model.id,
+          effort: null,
+          fallback: null,
+        }),
+      );
+    },
+  );
+
+  it("shows the privacy rejection inline and restores the saved selection", async () => {
+    const client = makeClient({
+      updateAdminAiTask: vi.fn(async () => {
+        throw new ApiError(400, JSON.stringify({ error: "fallback_not_local" }));
+      }),
+    });
+    renderSection(client, view({ tasks: [vision()] }));
+    fireEvent.change(select(), { target: { value: "claude" } });
+    const list = await screen.findByRole("listbox");
+    fireEvent.click(await within(list).findByText("Claude Opus 5.5"));
+    expect(await row("vision").findByRole("alert")).toHaveTextContent(
+      "Choose a local fallback when the primary is local.",
+    );
+    expect(select()).toHaveValue("");
   });
 });
 
