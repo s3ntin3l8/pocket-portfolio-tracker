@@ -83,6 +83,21 @@ describe("RecentImportsSection", () => {
     ).toBeInTheDocument();
   });
 
+  it("animates through the shared height collapsible and closes again", () => {
+    const { container } = renderSection([record({ status: "confirmed" })]);
+    const collapsible = container.querySelector(".collapsible")!;
+    expect(collapsible).toHaveAttribute("hidden");
+    expect(collapsible).toHaveAttribute("data-open", "false");
+
+    fireEvent.click(screen.getByRole("button", { expanded: false }));
+    expect(collapsible).not.toHaveAttribute("hidden");
+    expect(collapsible).toHaveAttribute("data-open", "true");
+
+    fireEvent.click(screen.getByRole("button", { expanded: true }));
+    expect(collapsible).toHaveAttribute("hidden");
+    expect(collapsible).toHaveAttribute("data-open", "false");
+  });
+
   it("stays collapsed by default even when a pending draft exists", () => {
     renderSection([record({ id: "draft1", status: "draft" })]);
 

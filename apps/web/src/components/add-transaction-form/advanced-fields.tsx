@@ -4,6 +4,7 @@ import { ChevronDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { CurrencyOptions } from "@/components/ui/currency-options";
+import { Collapsible } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 import { FormField } from "@/components/ui/form-field";
 
@@ -71,8 +72,8 @@ export function AdvancedFields({
         />
         {label ?? t("advanced")}
       </button>
-      {open && (
-        <div className="mt-[13px] grid gap-3 grid-cols-2">
+      <Collapsible open={open}>
+        <div className="grid gap-3 grid-cols-2 pt-[13px]">
           <FormField label={t("fxRate")} id="tx-fx-rate">
             <Input
               id="tx-fx-rate"
@@ -136,7 +137,7 @@ export function AdvancedFields({
             </FormField>
           )}
         </div>
-      )}
+      </Collapsible>
     </div>
   );
 }

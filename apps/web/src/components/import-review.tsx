@@ -378,7 +378,7 @@ export function ImportReview({
         />
 
         {ignorable.length > 0 && (
-          <details className="group text-body-sm">
+          <details className="collapsible group text-body-sm">
             <summary className="flex min-h-hit cursor-pointer list-none flex-wrap items-center gap-x-2 rounded-pill px-1 focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
               <ChevronDown
                 aria-hidden

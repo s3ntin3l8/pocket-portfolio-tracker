@@ -85,7 +85,7 @@ export function ConnectedCompactRow({
         </div>
       </div>
       {details && (
-        <details className="group text-body-sm">
+        <details className="collapsible group text-body-sm">
           <summary
             className={cn(TEXT_HIT_AREA, "cursor-pointer text-body-sm text-muted-foreground")}
           >

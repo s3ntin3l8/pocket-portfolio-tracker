@@ -66,3 +66,25 @@ describe("segmented switch slide", () => {
     expect(reduced).toMatch(/--transition-segment-slide:\s*none/);
   });
 });
+
+describe("collapsible height transition", () => {
+  it("declares the token in a plain @theme block and zeroes it for reduced motion", () => {
+    const plain = [...css.matchAll(/@theme \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join("\n");
+    const reduced = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g)]
+      .map((m) => m[1])
+      .join("\n");
+    expect(plain).toMatch(/--transition-collapsible:\s*height /);
+    expect(plain).toMatch(/--transition-collapsible:[^;]*content-visibility /);
+    expect(plain).toMatch(/--transition-collapsible:[^;]*allow-discrete/);
+    expect(reduced).toMatch(/--transition-collapsible:\s*none/);
+  });
+
+  it("shares the height recipe between <details> and the Collapsible wrapper", () => {
+    expect(css).toMatch(/interpolate-size:\s*allow-keywords/);
+    expect(css).toMatch(/details\.collapsible::details-content/);
+    expect(css).toMatch(/\[data-collapsible-panel\]/);
+    expect(css).toMatch(
+      /@supports selector\(::details-content\) and \(interpolate-size: allow-keywords\)/,
+    );
+  });
+});
