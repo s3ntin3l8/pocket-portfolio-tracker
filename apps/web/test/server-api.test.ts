@@ -368,4 +368,35 @@ describe("cost basis forwarding", () => {
     await api.loadHoldings();
     expect(getSummary).toHaveBeenCalledWith("p2", undefined);
   });
+
+  it('loadHoldings("total_paid") sends the explicit mode for the aggregate scope', async () => {
+    h.client.listPortfolios = async () => PF;
+    const getNetWorth = vi.fn(async () => ({
+      holdings: [],
+      displayCurrency: "IDR",
+      cash: {},
+      cashTracked: false,
+    }));
+    h.client.getNetWorth = getNetWorth;
+    h.client.getSummary = vi.fn();
+
+    await api.loadHoldings("total_paid");
+    expect(getNetWorth).toHaveBeenCalledWith("total_paid", undefined, "max");
+    expect(h.client.getSummary).not.toHaveBeenCalled();
+  });
+
+  it('loadHoldings("total_paid") sends the explicit mode for a selected portfolio', async () => {
+    h.client.listPortfolios = async () => PF;
+    h.cookies = { pf: "p2" };
+    const getSummary = vi.fn(async () => ({
+      holdings: [],
+      displayCurrency: "EUR",
+      cash: {},
+      cashTracked: false,
+    }));
+    h.client.getSummary = getSummary;
+
+    await api.loadHoldings("total_paid");
+    expect(getSummary).toHaveBeenCalledWith("p2", "total_paid");
+  });
 });

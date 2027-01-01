@@ -53,9 +53,19 @@ export interface DocumentFiling {
   kind?: DocumentKind;
 }
 
+/** The label key of every document kind: a new DocumentKind fails typecheck here and in
+ *  the edit and upload pickers, which iterate this map. */
+const KIND_LABELS = {
+  annual_tax_report: "kindAnnual",
+  other: "kindOther",
+} satisfies Record<DocumentKind, "kindAnnual" | "kindOther">;
+
+type KindLabelKey = (typeof KIND_LABELS)[DocumentKind];
+const KIND_OPTIONS = Object.entries(KIND_LABELS) as [DocumentKind, KindLabelKey][];
+
 /** "Annual tax report" / "Other document", the label for a document kind. */
-function kindLabel(kind: DocumentKind, t: (key: "kindAnnual" | "kindOther") => string) {
-  return kind === "annual_tax_report" ? t("kindAnnual") : t("kindOther");
+function kindLabel(kind: DocumentKind, t: (key: KindLabelKey) => string) {
+  return t(KIND_LABELS[kind]);
 }
 
 /**
@@ -223,8 +233,11 @@ export function DocumentDetailOverlay({
                     value={edit.kind ?? doc.kind}
                     onChange={(ev) => setEdit({ ...edit, kind: ev.target.value as DocumentKind })}
                   >
-                    <option value="annual_tax_report">{t("kindAnnual")}</option>
-                    <option value="other">{t("kindOther")}</option>
+                    {KIND_OPTIONS.map(([kind, labelKey]) => (
+                      <option key={kind} value={kind}>
+                        {t(labelKey)}
+                      </option>
+                    ))}
                   </Select>
                 </label>
               )}
@@ -490,8 +503,11 @@ export function UploadDocumentOverlay({
                 value={form.kind}
                 onChange={(e) => setForm((f) => ({ ...f, kind: e.target.value as DocumentKind }))}
               >
-                <option value="annual_tax_report">{t("kindAnnual")}</option>
-                <option value="other">{t("kindOther")}</option>
+                {KIND_OPTIONS.map(([kind, labelKey]) => (
+                  <option key={kind} value={kind}>
+                    {t(labelKey)}
+                  </option>
+                ))}
               </Select>
             </label>
             <label

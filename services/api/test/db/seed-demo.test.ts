@@ -185,6 +185,30 @@ it("gives the demo's transactions and instruments the same ids in fresh database
   expect(second).toEqual(first);
 }, 60_000);
 
+it("gives the demo's transactions and instruments the same ids when re-seeded into one database", async () => {
+  const now = new Date();
+  try {
+    const db = await ensureDb("pglite://");
+    const seedIds = async () => {
+      const txns = await db.select({ id: transactions.id }).from(transactions);
+      const insts = await db.select({ id: instruments.id }).from(instruments);
+      return {
+        transactions: txns.map((r) => r.id).sort(),
+        instruments: insts.map((r) => r.id).sort(),
+      };
+    };
+    await seedDemo(undefined, now);
+    const first = await seedIds();
+    await seedDemo(undefined, now);
+    const second = await seedIds();
+    expect(first.transactions.length).toBeGreaterThan(100);
+    expect(first.instruments.length).toBeGreaterThan(30);
+    expect(second).toEqual(first);
+  } finally {
+    await closeDb();
+  }
+}, 60_000);
+
 describe("seedDemo — snapshot history anchored to the live valuation (#989)", () => {
   afterEach(async () => {
     vi.useRealTimers();
@@ -1212,7 +1236,7 @@ describe("seedDemo — the child's three positions (#1374)", () => {
     expect(depots).toHaveLength(2);
 
     const stub = { getQuotes: async () => ({}) } as unknown as MarketDataService;
-    const symbols: string[] = [];
+    const symbolsByDepot: Record<string, string[]> = {};
     for (const depot of depots) {
       const { summary, metaById } = await valuePortfolio(
         db,
@@ -1223,11 +1247,16 @@ describe("seedDemo — the child's three positions (#1374)", () => {
         undefined,
         depot.cashCounted,
       );
+      const symbols: string[] = [];
       for (const holding of summary.holdings) {
         if (new Decimal(holding.quantity).isZero()) continue;
         symbols.push(metaById.get(holding.instrumentId)?.symbol ?? holding.instrumentId);
       }
+      symbolsByDepot[depot.name] = symbols.sort();
     }
-    expect(symbols.sort()).toEqual(["IWDA", "RDSAHAM", "VWCE"]);
+    expect(symbolsByDepot).toEqual({
+      "Bibit Reksa Dana": ["RDSAHAM"],
+      "Trade Republic Kinderdepot": ["IWDA", "VWCE"],
+    });
   }, 30_000);
 });
