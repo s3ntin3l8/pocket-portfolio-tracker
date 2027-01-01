@@ -7,6 +7,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useApiClient } from "@/lib/api";
 import { useRouter } from "@/i18n/navigation";
 import { cn, formatPercentPoints } from "@/lib/utils";
+import { refreshWithShallowUrlParams } from "@/lib/url-state";
 import type { TargetWeight } from "@portfolio/api-client";
 
 export interface TargetSleeve {
@@ -83,7 +84,7 @@ export function SparplanTargetEditor({
         targetPct: parseFloat(values[s.key]) || 0,
       }));
       await api.putPortfolioTargets(portfolioId, "instrument", targets);
-      router.refresh();
+      refreshWithShallowUrlParams(router);
       onClose();
     } catch {
       setError(t("targetSaveError"));

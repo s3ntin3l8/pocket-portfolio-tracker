@@ -16,6 +16,7 @@ import { apiErrorCode, apiErrorIssues } from "@portfolio/api-client";
 import { isTradeType, isShareReceiptType, isTransferType } from "@portfolio/core";
 import { nonNegativeDecimal } from "@portfolio/schema";
 import { clearFieldError, clearFieldErrors, publishFieldErrors } from "@/components/ui/form-field";
+import { localToday } from "@/lib/date";
 import {
   INCOME_TYPES,
   CASH_TYPES,
@@ -51,12 +52,6 @@ export type AddTransactionClient = Pick<
   // display currency, what every depot holds for the search). Optional: without them the form
   // still works, the context just stays quiet.
   Partial<Pick<ApiClient, "getSummary" | "getQuote" | "getFxRate" | "getHoldingsIndex">>;
-
-/** Today in the browser's own calendar, `YYYY-MM-DD` (what the date field holds). */
-export function localToday(now = new Date()): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
 
 /** What a successful submit asked for: close, or keep the form open for the next one. */
 /** `transactionId`: the transaction just written (or, when editing, the one updated). */

@@ -628,6 +628,7 @@ describe("URL entry points (shell instance only)", () => {
       expect(getSummary).toHaveBeenCalledWith("p2");
       expect(lastEntryTabsProps.current).toMatchObject({
         initialPortfolioId: "p2",
+        initialPortfolioFromScope: false,
         initialTransaction: {
           type: "sell",
           instrumentId: "i1",
@@ -716,7 +717,10 @@ describe("URL entry points (shell instance only)", () => {
     fireEvent.click(plus());
     fireEvent.keyDown(screen.getByRole("menu"), { key: "a" });
     await screen.findByTestId("entry-tabs");
-    expect(lastEntryTabsProps.current).toMatchObject({ initialTransaction: undefined });
+    expect(lastEntryTabsProps.current).toMatchObject({
+      initialTransaction: undefined,
+      initialPortfolioFromScope: true,
+    });
   });
 });
 

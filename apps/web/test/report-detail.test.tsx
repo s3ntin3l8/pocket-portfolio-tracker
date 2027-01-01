@@ -31,11 +31,13 @@ import {
   hrefWithParam,
   refreshFromDetail,
 } from "../src/components/reports/frame/report-detail";
+import { resetShallowUrlHealForTests } from "../src/lib/url-state";
 
 const realPush = window.history.pushState.bind(window.history);
 const realReplace = window.history.replaceState.bind(window.history);
 
 beforeEach(() => {
+  resetShallowUrlHealForTests();
   realReplace(null, "", "/en/trades?scope=all");
   vi.spyOn(window.history, "pushState").mockImplementation((...args) => {
     realPush(...args);
@@ -49,6 +51,7 @@ beforeEach(() => {
   window.addEventListener("popstate", notify);
 });
 afterEach(() => {
+  resetShallowUrlHealForTests();
   vi.restoreAllMocks();
   window.removeEventListener("popstate", notify);
 });

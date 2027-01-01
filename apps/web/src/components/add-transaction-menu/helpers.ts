@@ -1,6 +1,6 @@
 import type { ApiClient } from "@portfolio/api-client";
 import type { AddTransactionInitial } from "@/components/add-transaction-form";
-import { localToday } from "@/components/add-transaction-form/use-transaction-form";
+import { localToday } from "@/lib/date";
 
 export async function loadHarvestPrefill(
   api: ApiClient,

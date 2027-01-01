@@ -25,6 +25,7 @@ const ALL_TABS: NewEntryTab[] = ["transaction", "corporate-action"];
 export function NewEntryTabs({
   portfolios,
   initialPortfolioId,
+  initialPortfolioFromScope = true,
   initialTransaction,
   stickyFooter = false,
   isAdmin = false,
@@ -37,6 +38,9 @@ export function NewEntryTabs({
   /** The depots (the add dialog attaches each one's depot code). */
   portfolios: (PickablePortfolio & Pick<DepotOption, "depotCode">)[];
   initialPortfolioId: string;
+  /** Whether `initialPortfolioId` is the scope's depot; false when a caller pins another
+   *  depot (a harvest prefill names its own), so the form does not claim it came from the scope. */
+  initialPortfolioFromScope?: boolean;
   /** Prefill for the Transaction tab (e.g. a harvest-suggestion sell draft from
    *  `/tax`, threaded in via `?harvestInstrument=<id>`). */
   initialTransaction?: AddTransactionInitial;
@@ -66,7 +70,8 @@ export function NewEntryTabs({
   const [selectedDepot, setPortfolioId] = useState<string | null>(null);
   const portfolioId = portfolios.find((p) => p.id === selectedDepot)?.id ?? initialPortfolioId;
   // The depot the form opened on came from the scope in view; once changed it is the user's.
-  const fromScope = portfolioId === initialPortfolioId && portfolios.length > 1;
+  const fromScope =
+    initialPortfolioFromScope && portfolioId === initialPortfolioId && portfolios.length > 1;
 
   return (
     <Tabs value={value} onValueChange={(v: string) => onValueChange(v as NewEntryTab)}>

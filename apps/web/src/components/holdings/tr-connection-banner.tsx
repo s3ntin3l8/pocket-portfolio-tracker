@@ -17,6 +17,7 @@ import { TrConnectFlow } from "@/components/tr-connect-flow";
 import { useApiClient } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { trRenewState } from "@/lib/tr-renew";
+import { refreshWithShallowUrlParams } from "@/lib/url-state";
 
 /**
  * Holdings-page notice that the Trade Republic sync stopped because the login expired (or
@@ -60,7 +61,7 @@ export function TrConnectionBanner({
         }
       })
       .catch(() => undefined)
-      .finally(() => router.refresh());
+      .finally(() => refreshWithShallowUrlParams(router));
   };
 
   return (

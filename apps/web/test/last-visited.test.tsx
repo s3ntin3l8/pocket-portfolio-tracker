@@ -55,6 +55,7 @@ describe("isRestorablePath", () => {
       "/transactions?shared=1",
       "/transactions?entry=corporate-action",
       "/tax?harvestInstrument=i1",
+      "/tax?harvestDepot=p1",
     ]) {
       expect(isRestorablePath(bad)).toBe(false);
     }

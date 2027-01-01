@@ -253,7 +253,9 @@ export function projectNextYearDividends(
     if (!currentQtyStr || new Decimal(currentQtyStr).lte(0)) continue;
     const currentQty = new Decimal(currentQtyStr);
 
-    // Sort ascending.
+    // Sort ascending. `bucketMonthly` emits at most one entry per instrument per calendar
+    // month, so two entries here can never share an instant; `compareLedgerOrder` would only
+    // add its id tie-breaker for ties that cannot occur.
     const sorted = [...entries].sort((a, b) => a.executedAt.getTime() - b.executedAt.getTime());
 
     // Skip instruments with no recent activity.
