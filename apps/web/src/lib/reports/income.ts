@@ -1,9 +1,14 @@
 import type { UpcomingPayment } from "@portfolio/api-client";
+import type { ScopeSelection } from "@/lib/portfolio-selection";
 
 /**
  * Pure helpers of the Income report (`/income`, STRUCTURE-reports round 8). Every figure comes
  * from `/income`; these only pick, order and key the rows the API returned.
  */
+
+/** Which selection the Income figures were loaded for. The page figures and the timeline's
+ *  on-demand older years must read the same scope, or a filtered page shows household rows. */
+export type IncomeScope = ScopeSelection;
 
 /** The `?pay=` key of an upcoming payment. A received payment uses its transaction id; an
  *  upcoming one has none, so it is keyed by instrument and date (`c-` keeps the two apart). */

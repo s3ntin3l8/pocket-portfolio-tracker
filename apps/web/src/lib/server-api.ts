@@ -47,6 +47,7 @@ export {
 
 // Remaining functions not extracted into domain modules
 import { classifyFailure, type DataFailure } from "@/lib/data-status";
+import type { IncomeScope } from "@/lib/reports/income";
 import type {
   PerformancePoint,
   ContributionStats,
@@ -146,8 +147,10 @@ export async function loadTrades(
   }
 }
 
+export type { IncomeScope } from "@/lib/reports/income";
+
 export type IncomeStatsView =
-  { status: "ok"; data: IncomeStats } | { status: "empty" } | DataFailure;
+  { status: "ok"; data: IncomeStats; scope: IncomeScope } | { status: "empty" } | DataFailure;
 
 export async function loadIncomeStats(): Promise<IncomeStatsView> {
   const api = await getServerApi();
@@ -161,7 +164,12 @@ export async function loadIncomeStats(): Promise<IncomeStatsView> {
     const data = selected
       ? await api.getPortfolioIncome(selected.id)
       : await api.getIncome(holderId);
-    return { status: "ok", data };
+    const scope: IncomeScope = selected
+      ? { kind: "portfolio", portfolioId: selected.id }
+      : holderId
+        ? { kind: "holder", holderId }
+        : { kind: "all" };
+    return { status: "ok", data, scope };
   } catch (err) {
     return classifyFailure(err);
   }
