@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useState, type ReactNode, type TransitionEvent } from "react";
-import { cn } from "@/lib/utils";
 
 /** Longer than the token's duration: ends a close whose `transitionend` never came. */
 const SETTLE_AFTER_MS = 500;
@@ -30,12 +29,10 @@ export function collapsibleMotionAllowed(): boolean {
 export function Collapsible({
   open,
   id,
-  className,
   children,
 }: {
   open: boolean;
   id?: string;
-  className?: string;
   children: ReactNode;
 }) {
   const [state, setState] = useState({ open, closing: false });
@@ -69,7 +66,7 @@ export function Collapsible({
   return (
     <div
       id={panelId}
-      className={cn("collapsible", className)}
+      className="collapsible"
       data-open={open ? "true" : "false"}
       hidden={!rendered}
     >
