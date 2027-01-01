@@ -41,6 +41,7 @@ interface DepotedDocumentUsage {
   portfolioId: string;
   sortOrder: number;
   createdAt: Date;
+  transactionId: string | null;
 }
 
 /**
@@ -77,6 +78,7 @@ async function rehomeDocumentsUsedByOtherDepots(app: AppLike, portfolioId: strin
     portfolioId: portfolios.id,
     sortOrder: portfolios.sortOrder,
     createdAt: portfolios.createdAt,
+    transactionId: documents.transactionId,
   };
 
   const [byTransactionId, bySourceDocumentId, byImportTransaction, byImportSource] =
@@ -147,17 +149,56 @@ async function rehomeDocumentsUsedByOtherDepots(app: AppLike, portfolioId: strin
     }
   }
 
-  const byTarget = new Map<string, string[]>();
+  // A document's transactionId can point at a transaction of the deleted depot (e.g. a
+  // shared import retained with the first row's transactionId). Leaving that FK in place
+  // would let the portfolio delete cascade through the transaction and still remove the
+  // re-homed row, so clear it in the same update.
+  const candidateTxIds = [
+    ...new Set(
+      [...best.values()].map((row) => row.transactionId).filter((id): id is string => id !== null),
+    ),
+  ];
+  const doomedTxIds = new Set(
+    candidateTxIds.length === 0
+      ? []
+      : (
+          await database
+            .select({ id: transactions.id })
+            .from(transactions)
+            .where(
+              and(
+                inArray(transactions.id, candidateTxIds),
+                eq(transactions.portfolioId, portfolioId),
+              ),
+            )
+        ).map((row) => row.id),
+  );
+
+  const byTarget = new Map<
+    string,
+    { portfolioId: string; detachTransaction: boolean; ids: string[] }
+  >();
   for (const [documentId, target] of best) {
-    const ids = byTarget.get(target.portfolioId) ?? [];
-    ids.push(documentId);
-    byTarget.set(target.portfolioId, ids);
+    const detachTransaction =
+      target.transactionId !== null && doomedTxIds.has(target.transactionId);
+    const key = `${target.portfolioId}:${detachTransaction}`;
+    const group = byTarget.get(key) ?? {
+      portfolioId: target.portfolioId,
+      detachTransaction,
+      ids: [],
+    };
+    group.ids.push(documentId);
+    byTarget.set(key, group);
   }
-  for (const [targetPortfolioId, documentIds] of byTarget) {
+  for (const group of byTarget.values()) {
     await database
       .update(documents)
-      .set({ portfolioId: targetPortfolioId })
-      .where(and(inArray(documents.id, documentIds), eq(documents.portfolioId, portfolioId)));
+      .set(
+        group.detachTransaction
+          ? { portfolioId: group.portfolioId, transactionId: null }
+          : { portfolioId: group.portfolioId },
+      )
+      .where(and(inArray(documents.id, group.ids), eq(documents.portfolioId, portfolioId)));
   }
 }
 
