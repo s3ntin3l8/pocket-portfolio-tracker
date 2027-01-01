@@ -641,6 +641,18 @@ One toast for every save (`useSaveToast`), on the shared toaster, bottom centre.
   and is announced assertively; the timer pauses on hover and on focus.
 - No per-section "Saved" lines, unsaved-changes bars or dots.
 
+### Selection bar
+
+The shared contextual bar (`SelectionBarShell`) is used by Activity and Import history. On
+desktop it is an inline, sticky card under the top bar with the actions right-aligned on one
+line. On phones it replaces the bottom nav as a fixed bottom bar: the close **X** stays an
+icon-only 44px button carrying its accessible name (the bar's dismiss label), and the actions
+wrap onto as many lines as they need rather than scrolling sideways, so no action or label is
+ever clipped off screen. Every action is at least 44px tall. Below `sm`, Activity shortens
+“Confirm selected” and “Discard selected” to **Confirm** and **Discard** while keeping the
+full label as each button's accessible name. A loading select-all keeps its spinner in the
+button while the server matching set is fetched.
+
 ### Navigation
 
 - **Desktop and tablet (760px and up):** one top bar, 62px, with wordmark, destinations
@@ -752,6 +764,16 @@ draft filter is active, the 44px **Drafts (N)** toggle shares the first row with
 It sets or clears `?status=draft` and uses the filled neutral pill when pressed. Search and its
 actions occupy the second row in either state. From a 672px content width, Type uses a
 segmented switch whose neutral option is **All**, with Year and the draft toggle inline.
+
+Selection on phones starts with a long press on a row. A selected row and a draft row's tint
+carry `rounded-tile` corners and `px-3` side padding inside the fill, so the checkbox and
+amount never touch its edge; the fill's left and right edges line up with the month header.
+Under **Drafts only**, **Select all** asks the server for every matching draft in one action
+(the bar's count is that matched total, with no second "Select all N matching" step); in the
+unfiltered list it selects the loaded rows first and then offers the matching total, which
+stays on screen at phone width. Confirming or discarding drafts batch-resolves them and shows
+one result toast: how many were confirmed or discarded, and when drafts remain, how many are
+left from the server's draft count ("32 confirmed · 12 drafts left").
 
 ### Motion
 

@@ -140,6 +140,13 @@
       "viewports": ["desktop", "phone"]
     },
     {
+      "name": "activity-drafts-selected",
+      "serial": true,
+      "path": "/en/transactions?status=draft",
+      "tags": ["check", "audit"],
+      "viewports": ["phone"]
+    },
+    {
       "name": "insights",
       "path": "/en/insights",
       "tags": ["presentation", "check", "audit"]

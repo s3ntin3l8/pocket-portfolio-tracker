@@ -20,6 +20,7 @@ export function SelectionBar({
   onToggleAll,
   matchingTotal,
   matchingLoading,
+  selectAllLoading = false,
   onSelectMatching,
   onBatchConfirmDrafts,
   onBatchDiscardDrafts,
@@ -45,6 +46,8 @@ export function SelectionBar({
   /** Server-side match count to offer "Select all N matching" for; null = don't offer. */
   matchingTotal: number | null;
   matchingLoading: boolean;
+  /** The select-all control is loading the server-side matching set (Drafts only). */
+  selectAllLoading?: boolean;
   onSelectMatching: () => void;
   onBatchConfirmDrafts: () => void;
   onBatchDiscardDrafts: () => void;
@@ -61,7 +64,7 @@ export function SelectionBar({
   const batchActions =
     selectedCount > 0 ? (
       confirming ? (
-        <span className="flex items-center gap-2">
+        <span className="contents">
           <span className="hidden text-muted-foreground sm:inline">{tb("confirmPrompt")}</span>
           <Button size="sm" variant="destructive" onClick={onConfirmDelete} disabled={busy}>
             {busy && <Spinner size="xs" />}
@@ -72,16 +75,30 @@ export function SelectionBar({
           </Button>
         </span>
       ) : (
-        <span className="flex items-center gap-2">
+        <span className="contents">
           {selectedDraftCount > 0 && (
             <>
-              <Button size="sm" variant="secondary" onClick={onBatchConfirmDrafts} disabled={busy}>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={onBatchConfirmDrafts}
+                disabled={busy}
+                aria-label={tb("confirmDrafts")}
+              >
                 {busy && <Spinner size="xs" />}
                 <Check className="size-3.5" />
-                {tb("confirmDrafts")}
+                <span className="sm:hidden">{tb("confirmDraftsShort")}</span>
+                <span className="hidden sm:inline">{tb("confirmDrafts")}</span>
               </Button>
-              <Button size="sm" variant="outline" onClick={onBatchDiscardDrafts} disabled={busy}>
-                {tb("discardDrafts")}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={onBatchDiscardDrafts}
+                disabled={busy}
+                aria-label={tb("discardDrafts")}
+              >
+                <span className="sm:hidden">{tb("discardDraftsShort")}</span>
+                <span className="hidden sm:inline">{tb("discardDrafts")}</span>
               </Button>
             </>
           )}
@@ -109,9 +126,15 @@ export function SelectionBar({
   const actions = (
     <>
       {!confirming && (
-        <span className="flex shrink-0 items-center gap-2">
-          <Button size="sm" variant="ghost" onClick={onToggleAll} disabled={busy}>
-            <ListChecks className="size-3.5" />
+        <span className="contents">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={onToggleAll}
+            disabled={busy || selectAllLoading}
+            aria-label={allSelected ? tb("clearAll") : tb("selectAllLoaded")}
+          >
+            {selectAllLoading ? <Spinner size="xs" /> : <ListChecks className="size-3.5" />}
             {allSelected ? tb("clearAll") : tb("selectAllLoaded")}
           </Button>
           {matchingTotal !== null && (

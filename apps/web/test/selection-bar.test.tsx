@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import messages from "../messages/en.json";
 import { SelectionBar } from "../src/components/transactions-table/selection-bar";
@@ -75,5 +75,50 @@ describe("SelectionBar select-all", () => {
   it("hides select-all while confirming a delete", () => {
     renderBar({ confirming: true, selectedCount: 3 });
     expect(screen.queryByRole("button", { name: tb.selectAllLoaded })).toBeNull();
+  });
+});
+
+describe("SelectionBar phone layout", () => {
+  it("renders every action without any horizontal scroller and keeps the dismiss named", () => {
+    renderBar({
+      selectedCount: 3,
+      selectedDraftCount: 3,
+      canReassign: true,
+      canMerge: true,
+      allSelected: true,
+      matchingTotal: 30,
+    });
+    for (const name of [
+      tb.clearAll,
+      "Select all 30 matching",
+      tb.confirmDrafts,
+      tb.discardDrafts,
+      tb.reassign,
+      tb.merge,
+      tb.delete,
+    ]) {
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    }
+    expect(document.querySelector(".overflow-x-auto")).toBeNull();
+    const dismiss = screen.getByRole("button", { name: tb.cancel });
+    expect(dismiss).toHaveAttribute("aria-label", tb.cancel);
+    expect(dismiss.textContent).toBe("");
+  });
+
+  it("uses short labels below sm and keeps the full accessible names", () => {
+    renderBar({ selectedCount: 3, selectedDraftCount: 3 });
+    const confirm = screen.getByRole("button", { name: tb.confirmDrafts });
+    expect(within(confirm).getByText(tb.confirmDraftsShort)).toHaveClass("sm:hidden");
+    expect(within(confirm).getByText(tb.confirmDrafts)).toHaveClass("hidden", "sm:inline");
+    const discard = screen.getByRole("button", { name: tb.discardDrafts });
+    expect(within(discard).getByText(tb.discardDraftsShort)).toHaveClass("sm:hidden");
+    expect(within(discard).getByText(tb.discardDrafts)).toHaveClass("hidden", "sm:inline");
+  });
+
+  it("shows a spinner in the select-all control while matching drafts load", () => {
+    renderBar({ selectAllLoading: true });
+    const button = screen.getByRole("button", { name: tb.selectAllLoaded });
+    expect(button).toBeDisabled();
+    expect(within(button).getByRole("status")).toBeInTheDocument();
   });
 });
