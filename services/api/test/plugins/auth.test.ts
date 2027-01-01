@@ -30,6 +30,22 @@ const call = (r: JWTVerifyGetKey) =>
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   Promise.resolve(r(HEADER as any, {} as any));
 
+// Node's native AbortSignal.timeout is not driven by Vitest's fake timers; route it
+// through a faked setTimeout so the advance below triggers the abort deterministically.
+function fakeAbortTimeouts() {
+  return vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+    const controller = new AbortController();
+    setTimeout(
+      () =>
+        controller.abort(
+          new DOMException("The operation was aborted due to timeout", "TimeoutError"),
+        ),
+      ms,
+    );
+    return controller.signal;
+  });
+}
+
 describe("createIssuerJwks", () => {
   it("discovers jwks_uri from the issuer's well-known endpoint", async () => {
     const fetchMock = mockFetch((url) => {
@@ -65,6 +81,44 @@ describe("createIssuerJwks", () => {
       fakeJwksBuilder().build,
     );
     await expect(call(resolver)).rejects.toThrow("oidc_no_jwks_uri");
+  });
+
+  it("times out discovery after 10s and retries on the next call", async () => {
+    vi.useFakeTimers();
+    try {
+      const timeout = fakeAbortTimeouts();
+      let calls = 0;
+      const fetchImpl = ((_url: URL | string, init?: RequestInit) => {
+        calls++;
+        if (calls === 1) {
+          return new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ jwks_uri: "https://auth.test/jwks/" }),
+        } as Response);
+      }) as unknown as typeof fetch;
+      const { build, urls } = fakeJwksBuilder();
+      const resolver = createIssuerJwks(ISSUER, fetchImpl, build);
+
+      const first = call(resolver);
+      const assertion = expect(first).rejects.toThrow();
+      await vi.advanceTimersByTimeAsync(10_000);
+      await assertion;
+      expect(timeout).toHaveBeenCalledWith(10_000);
+      expect(calls).toBe(1);
+
+      // Discovery was not cached on failure: the next call retries and succeeds.
+      await expect(call(resolver)).resolves.toEqual({ type: "public" });
+      expect(calls).toBe(2);
+      expect(urls).toEqual(["https://auth.test/jwks/"]);
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
   });
 
   it("caches discovery — resolves the well-known and builds the JWKS only once", async () => {

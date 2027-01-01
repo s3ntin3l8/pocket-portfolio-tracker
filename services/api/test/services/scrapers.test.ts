@@ -1,10 +1,13 @@
 import crypto from "node:crypto";
 import { readFileSync } from "node:fs";
-import { describe, it, expect, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { scrapedQuotes } from "@portfolio/db";
 import { ensureDb, getDb, closeDb } from "../../src/db/client.js";
-import { extractBuybackFromHtml } from "../../src/services/scrapers/antam-buyback.js";
+import {
+  extractBuybackFromHtml,
+  scrapeAntamBuyback,
+} from "../../src/services/scrapers/antam-buyback.js";
 import { extractBuybackFromHtml as extractGaleri24Buyback } from "../../src/services/scrapers/galeri24-buyback.js";
 import { scrapeUbsBuyback } from "../../src/services/scrapers/ubs-buyback.js";
 import { decryptBibitEnvelope, refreshBibitNav } from "../../src/services/scrapers/bibit-nav.js";
@@ -75,6 +78,42 @@ describe("extractBuybackFromHtml", () => {
 
   it("returns null when the label/number is absent", () => {
     expect(extractBuybackFromHtml("<html><body>no price here</body></html>")).toBeNull();
+  });
+});
+
+// Node's native AbortSignal.timeout is not driven by Vitest's fake timers; route it
+// through a faked setTimeout so the advance below triggers the abort deterministically.
+function fakeAbortTimeouts() {
+  return vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+    const controller = new AbortController();
+    setTimeout(
+      () =>
+        controller.abort(
+          new DOMException("The operation was aborted due to timeout", "TimeoutError"),
+        ),
+      ms,
+    );
+    return controller.signal;
+  });
+}
+
+describe("scraper fetch timeout", () => {
+  it("scrapeAntamBuyback resolves null after 10s", async () => {
+    vi.useFakeTimers();
+    try {
+      const timeout = fakeAbortTimeouts();
+      const hang = ((_url: unknown, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+        })) as unknown as typeof fetch;
+      const assertion = expect(scrapeAntamBuyback(hang)).resolves.toBeNull();
+      await vi.advanceTimersByTimeAsync(10_000);
+      await assertion;
+      expect(timeout).toHaveBeenCalledWith(10_000);
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
   });
 });
 

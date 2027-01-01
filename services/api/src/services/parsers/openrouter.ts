@@ -5,6 +5,7 @@ import {
   EXTRACTION_PROMPT,
   TOOL_NAME,
   TRANSACTIONS_TOOL_SCHEMA,
+  VISION_TIMEOUT_MS,
   parseJsonObject,
   validateContracts,
   validateDrafts,
@@ -60,6 +61,7 @@ export class OpenRouterVisionParser implements ScreenshotParser {
     const imagePart = openAiImagePart(image.mimeType, image.data.toString("base64"));
     const res = await visionFetch(this.doFetch, `${this.baseUrl}/chat/completions`, {
       method: "POST",
+      signal: AbortSignal.timeout(VISION_TIMEOUT_MS),
       headers: {
         "content-type": "application/json",
         authorization: `Bearer ${this.apiKey}`,

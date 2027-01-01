@@ -1,3 +1,4 @@
+import { withTimeout } from "@portfolio/market-data";
 import { descendantElements, parseHtml, textContent } from "./html.js";
 import { BROWSER_HEADERS } from "./http.js";
 
@@ -22,8 +23,9 @@ export const ANTAM_BUYBACK_SOURCE = "harga-emas";
 export async function scrapeAntamBuyback(
   doFetch: typeof fetch = globalThis.fetch,
 ): Promise<number | null> {
+  const httpFetch = withTimeout(doFetch);
   try {
-    const res = await doFetch(ANTAM_BUYBACK_SOURCE_URL, { headers: BROWSER_HEADERS });
+    const res = await httpFetch(ANTAM_BUYBACK_SOURCE_URL, { headers: BROWSER_HEADERS });
     if (!res.ok) return null;
     return extractBuybackFromHtml(await res.text());
   } catch {

@@ -1,10 +1,15 @@
 import { createHash } from "node:crypto";
-import type { InstrumentSearchResult } from "@portfolio/market-data";
+import { withTimeout, type InstrumentSearchResult } from "@portfolio/market-data";
 
 export interface BorseFrankfurtOptions {
   fetch?: typeof fetch;
   /** Injected for testing. Skips homepage salt scrape. */
   salt?: string;
+}
+
+function isTimeoutError(err: unknown): boolean {
+  const name = (err as { name?: unknown } | null)?.name;
+  return name === "TimeoutError" || name === "AbortError";
 }
 
 /**
@@ -28,7 +33,7 @@ export class BorseFrankfurtProvider {
   private static readonly HOMEPAGE = "https://www.boerse-frankfurt.de/";
 
   constructor(opts: BorseFrankfurtOptions = {}) {
-    this.doFetch = opts.fetch ?? globalThis.fetch;
+    this.doFetch = withTimeout(opts.fetch ?? globalThis.fetch);
     this.injectedSalt = opts.salt;
   }
 
@@ -115,14 +120,20 @@ export class BorseFrankfurtProvider {
     retryOnFail = false,
   ): Promise<Response | null> {
     const headers = await this.signHeaders(url);
-    const res = await this.doFetch(url, { method: "POST", headers, body });
-    if (res.ok) return res;
-    if (retryOnFail && res.status === 401) {
-      this.cachedSalt = null;
-      const headers2 = await this.signHeaders(url);
-      const res2 = await this.doFetch(url, { method: "POST", headers: headers2, body });
-      return res2.ok ? res2 : null;
+    try {
+      const res = await this.doFetch(url, { method: "POST", headers, body });
+      if (res.ok) return res;
+      if (retryOnFail && res.status === 401) {
+        this.cachedSalt = null;
+        const headers2 = await this.signHeaders(url);
+        const res2 = await this.doFetch(url, { method: "POST", headers: headers2, body });
+        return res2.ok ? res2 : null;
+      }
+      return null;
+    } catch (err) {
+      // A timed-out request is an empty result, not a failed enrichment.
+      if (isTimeoutError(err)) return null;
+      throw err;
     }
-    return null;
   }
 }

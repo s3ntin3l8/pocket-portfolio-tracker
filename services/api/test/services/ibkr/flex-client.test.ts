@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { createFlexClient, IbkrFlexError } from "../../../src/services/ibkr/flex-client.js";
 
 // Helpers for building XML responses mimicking the Flex Web Service.
@@ -46,6 +46,22 @@ function makeFetch(
       text: async () => entry.body,
     } as Response;
   };
+}
+
+// Node's native AbortSignal.timeout is not driven by Vitest's fake timers; route it
+// through a faked setTimeout so the advance below triggers the abort deterministically.
+function fakeAbortTimeouts() {
+  return vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+    const controller = new AbortController();
+    setTimeout(
+      () =>
+        controller.abort(
+          new DOMException("The operation was aborted due to timeout", "TimeoutError"),
+        ),
+      ms,
+    );
+    return controller.signal;
+  });
 }
 
 describe("createFlexClient — fetchFlexStatement", () => {
@@ -140,5 +156,28 @@ describe("createFlexClient — fetchFlexStatement", () => {
       ({ ok: false, status: 503, text: async () => "Service unavailable" }) as Response;
     const client = createFlexClient({ baseUrl: "https://x.com", fetch: fetchFn });
     await expect(client.fetchFlexStatement("T", "Q")).rejects.toBeInstanceOf(IbkrFlexError);
+  });
+
+  it("times out a hanging Flex request as IbkrFlexError after 30s", async () => {
+    vi.useFakeTimers();
+    try {
+      const timeout = fakeAbortTimeouts();
+      const hang = ((_input: unknown, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+        })) as unknown as typeof globalThis.fetch;
+      const client = createFlexClient({ baseUrl: "https://x.com", fetch: hang });
+      const assertion = expect(client.fetchFlexStatement("T", "Q")).rejects.toMatchObject({
+        name: "IbkrFlexError",
+        code: "error",
+        message: expect.stringMatching(/timed out/i),
+      });
+      await vi.advanceTimersByTimeAsync(30_000);
+      await assertion;
+      expect(timeout).toHaveBeenCalledWith(30_000);
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
   });
 });
