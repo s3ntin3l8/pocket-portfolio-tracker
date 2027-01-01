@@ -3,6 +3,7 @@ import { visionFetch } from "./request.js";
 import { geminiInlineData } from "../ai/media-blocks.js";
 import {
   JSON_EXTRACTION_PROMPT,
+  VISION_TIMEOUT_MS,
   parseJsonObject,
   validateContracts,
   validateDrafts,
@@ -57,6 +58,7 @@ export class GeminiVisionParser implements ScreenshotParser {
     const url = `${this.baseUrl}/v1beta/models/${this.model}:generateContent`;
     const res = await visionFetch(this.doFetch, url, {
       method: "POST",
+      signal: AbortSignal.timeout(VISION_TIMEOUT_MS),
       headers: {
         "content-type": "application/json",
         "x-goog-api-key": this.apiKey,

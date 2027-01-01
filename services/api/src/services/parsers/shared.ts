@@ -6,6 +6,9 @@ import {
   type ParsedTransaction,
 } from "@portfolio/schema";
 
+/** Per-request ceiling for every vision provider call. */
+export const VISION_TIMEOUT_MS = 120_000;
+
 /** Maximum PDF text length (characters) the deterministic PDF parsers will scan. */
 export const MAX_PDF_PARSER_TEXT_CHARS = 200_000;
 

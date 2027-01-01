@@ -185,6 +185,69 @@ describe("Instrument sections", () => {
     expect(incomeProps.last?.bondInfo).toMatchObject({ label: "bondTermsLabel" });
   });
 
+  it("income card shows the lifetime payment count beside the caption, by income type", async () => {
+    data.incomeStatsOnce.mockResolvedValue({
+      status: "ok",
+      data: {
+        displayCurrency: "EUR",
+        byInstrument: [{ instrumentId: "i1", total: "38.62", paymentCount: 10 }],
+        yields: [],
+      },
+    });
+    render(await InstrumentIncomeSection({ id: "i1", locale: "en" }));
+    expect(incomeProps.last?.receivedCaption).toBe(
+      "incomeReceivedCaption · incomeCountDividends 10",
+    );
+    cleanup();
+    data.instrumentOnce.mockResolvedValueOnce({
+      status: "ok",
+      data: {
+        instrument: {
+          ...instrument,
+          assetClass: "bond",
+          couponRate: "0.05",
+          maturityDate: "2030-01-15",
+        },
+        history: [],
+        corporateActions: [],
+      },
+    });
+    render(await InstrumentIncomeSection({ id: "i1", locale: "en" }));
+    expect(incomeProps.last?.receivedCaption).toBe("incomeReceivedCaption · incomeCountCoupons 10");
+  });
+
+  it("income card notes the withheld tax on the last payment only when non-zero", async () => {
+    data.incomeStatsOnce.mockResolvedValue({
+      status: "ok",
+      data: {
+        displayCurrency: "EUR",
+        byInstrument: [{ instrumentId: "i1", total: "38.62", paymentCount: 2 }],
+        yields: [],
+        events: [
+          { instrumentId: "i1", date: "2026-11-25", amount: "3.91", currency: "USD", tax: "0.69" },
+        ],
+      },
+    });
+    render(await InstrumentIncomeSection({ id: "i1", locale: "en" }));
+    let rows = incomeProps.last?.paymentRows as { note: string }[];
+    expect(rows[0]?.note).toBe("Nov 25, 2026 · withheldTaxNote $0.69");
+    cleanup();
+    data.incomeStatsOnce.mockResolvedValue({
+      status: "ok",
+      data: {
+        displayCurrency: "EUR",
+        byInstrument: [{ instrumentId: "i1", total: "38.62", paymentCount: 1 }],
+        yields: [],
+        events: [
+          { instrumentId: "i1", date: "2026-11-25", amount: "3.91", currency: "USD", tax: "0" },
+        ],
+      },
+    });
+    render(await InstrumentIncomeSection({ id: "i1", locale: "en" }));
+    rows = incomeProps.last?.paymentRows as { note: string }[];
+    expect(rows[0]?.note).toBe("Nov 25, 2026");
+  });
+
   it("income card gets the last payment and the next announced ex-date, never a projection", async () => {
     data.incomeStatsOnce.mockResolvedValue({
       status: "ok",

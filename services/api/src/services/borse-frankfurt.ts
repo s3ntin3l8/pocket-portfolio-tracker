@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import type { InstrumentSearchResult } from "@portfolio/market-data";
+import { withTimeout, type InstrumentSearchResult } from "@portfolio/market-data";
+import { isAbortError } from "../lib/abort-error.js";
 
 export interface BorseFrankfurtOptions {
   fetch?: typeof fetch;
@@ -28,7 +29,7 @@ export class BorseFrankfurtProvider {
   private static readonly HOMEPAGE = "https://www.boerse-frankfurt.de/";
 
   constructor(opts: BorseFrankfurtOptions = {}) {
-    this.doFetch = opts.fetch ?? globalThis.fetch;
+    this.doFetch = withTimeout(opts.fetch ?? globalThis.fetch);
     this.injectedSalt = opts.salt;
   }
 
@@ -38,9 +39,15 @@ export class BorseFrankfurtProvider {
     const res = await this.signedPost(url, body, true);
     if (!res) return [];
 
-    const data = (await res.json()) as {
-      data?: { name?: string; isin?: string; wkn?: string; slug?: string }[];
-    };
+    type SearchBody = { data?: { name?: string; isin?: string; wkn?: string; slug?: string }[] };
+    let data: SearchBody;
+    try {
+      data = (await res.json()) as SearchBody;
+    } catch (err) {
+      // A body that stalls past the timeout aborts like a stalled header: empty result.
+      if (isAbortError(err)) return [];
+      throw err;
+    }
     return (data.data ?? []).flatMap((e) => {
       if (!e.isin && !e.wkn) return [];
       return [
@@ -115,14 +122,20 @@ export class BorseFrankfurtProvider {
     retryOnFail = false,
   ): Promise<Response | null> {
     const headers = await this.signHeaders(url);
-    const res = await this.doFetch(url, { method: "POST", headers, body });
-    if (res.ok) return res;
-    if (retryOnFail && res.status === 401) {
-      this.cachedSalt = null;
-      const headers2 = await this.signHeaders(url);
-      const res2 = await this.doFetch(url, { method: "POST", headers: headers2, body });
-      return res2.ok ? res2 : null;
+    try {
+      const res = await this.doFetch(url, { method: "POST", headers, body });
+      if (res.ok) return res;
+      if (retryOnFail && res.status === 401) {
+        this.cachedSalt = null;
+        const headers2 = await this.signHeaders(url);
+        const res2 = await this.doFetch(url, { method: "POST", headers: headers2, body });
+        return res2.ok ? res2 : null;
+      }
+      return null;
+    } catch (err) {
+      // A timed-out request is an empty result, not a failed enrichment.
+      if (isAbortError(err)) return null;
+      throw err;
     }
-    return null;
   }
 }

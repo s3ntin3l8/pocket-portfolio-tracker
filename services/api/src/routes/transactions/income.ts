@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { Decimal } from "decimal.js";
 import { and, desc, eq, gte, inArray, lt } from "drizzle-orm";
 import { accountHolders, portfolios, transactions, users } from "@portfolio/db";
 import {
@@ -124,6 +125,8 @@ export function registerIncomeRoutes(app: FastifyInstance) {
               date: toDateKey(t.executedAt),
               // Net cash amount, the same as the default response's events (`incomeFlow`).
               amount: incomeFlow(t).toString(),
+              // Native currency; omitted when the row stored no tax (or zero).
+              tax: t.tax != null && !new Decimal(t.tax).isZero() ? t.tax : undefined,
               currency: t.currency,
               perShare: null as string | null,
               quantity: null as string | null,

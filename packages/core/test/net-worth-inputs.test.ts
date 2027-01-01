@@ -48,6 +48,73 @@ describe("netWorthInputs", () => {
     expect(outside.cash).toEqual({});
   });
 
+  it("idleCash is non-empty only for cash outside the boundary with a cash-account movement", () => {
+    const deposit = tx({ type: "deposit", price: "500" });
+    const buy = tx({ type: "buy", instrumentId: "i1", quantity: "2", price: "100" });
+    const outside = netWorthInputs({
+      transactions: [deposit, buy],
+      cashCounted: false,
+      displayCurrency: "EUR",
+      fx,
+    });
+    expect(outside.cash).toEqual({});
+    expect(outside.idleCash).toEqual({ EUR: "300" });
+
+    // Buys alone put no phantom negative balance into idleCash.
+    const buysOnly = netWorthInputs({
+      transactions: [buy],
+      cashCounted: false,
+      displayCurrency: "EUR",
+      fx,
+    });
+    expect(buysOnly.idleCash).toEqual({});
+
+    // Cash inside the boundary is counted, never idle.
+    const inside = netWorthInputs({
+      transactions: [deposit, buy],
+      cashCounted: true,
+      displayCurrency: "EUR",
+      fx,
+    });
+    expect(inside.idleCash).toEqual({});
+  });
+
+  it("summarizePortfolio exposes idle cash without counting it in net worth", () => {
+    const txns = [
+      tx({ type: "deposit", price: "500" }),
+      tx({ type: "buy", instrumentId: "i1", quantity: "2", price: "100" }),
+    ];
+    const s = summarizePortfolio({
+      transactions: txns,
+      prices: { i1: { price: "110", currency: "EUR" } },
+      displayCurrency: "EUR",
+      fx,
+      cashCounted: false,
+    });
+    expect(s.cash).toEqual({});
+    expect(s.cashDisplay).toEqual({});
+    expect(s.idleCash).toEqual({ EUR: "300" });
+    expect(s.idleCashDisplay).toEqual({ EUR: "300" });
+    // Securities only: 220, never 220 + 300 idle.
+    expect(s.totalMarketValue).toBe("220");
+    expect(s.netWorth).toBe("220");
+    expect(s.fxMissingCurrencies).toEqual([]);
+  });
+
+  it("keeps an unconvertible idle currency out of idleCashDisplay and records it", () => {
+    const s = summarizePortfolio({
+      transactions: [tx({ type: "deposit", price: "100", currency: "XYZ" })],
+      prices: {},
+      displayCurrency: "EUR",
+      fx,
+      cashCounted: false,
+    });
+    expect(s.idleCash).toEqual({ XYZ: "100" });
+    expect(s.idleCashDisplay).toEqual({});
+    expect(s.fxMissingCurrencies).toEqual(["XYZ"]);
+    expect(s.netWorth).toBe("0");
+  });
+
   it("a loan's outstanding principal is a liability, converted to the display currency", () => {
     const txns = [
       tx({ type: "loan_drawdown", price: "1000", loanId: "l1", currency: "USD" }),

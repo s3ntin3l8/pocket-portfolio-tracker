@@ -127,6 +127,9 @@ export function MobileView({
                     status === "archived" && "opacity-50",
                     status === "draft" && "bg-muted/40",
                     isSelected && "bg-muted",
+                    // A filled row inset its content from the highlight edge and rounds it to the
+                    // month header's tile radius, so the checkbox and amount never touch the edge.
+                    (isSelected || status === "draft") && "rounded-tile px-3",
                   )}
                 >
                   {selectionMode && (

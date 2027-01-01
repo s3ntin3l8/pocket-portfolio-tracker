@@ -171,18 +171,37 @@ describe("WaitingImportsSection", () => {
       }),
     );
 
-    renderSection(items);
+    const { container } = renderSection(items);
 
     // Newest first: 4, 3, 2 shown; 1 hidden behind toggle.
     expect(screen.getByText("file-4.csv")).toBeInTheDocument();
     expect(screen.getByText("file-2.csv")).toBeInTheDocument();
     expect(screen.queryByText("file-1.csv")).not.toBeInTheDocument();
+    const collapsible = container.querySelector(".collapsible")!;
+    expect(collapsible).toHaveAttribute("hidden");
+    expect(collapsible).toHaveAttribute("data-open", "false");
 
     const toggle = screen.getByRole("button", { name: "Show all 4" });
     fireEvent.click(toggle);
 
+    expect(collapsible).not.toHaveAttribute("hidden");
+    expect(collapsible).toHaveAttribute("data-open", "true");
     expect(screen.getByText("file-1.csv")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Show fewer" })).toBeInTheDocument();
+    const fewer = screen.getByRole("button", { name: "Show fewer" });
+    expect(fewer).toHaveAttribute("aria-expanded", "true");
+
+    vi.stubGlobal("CSS", { supports: vi.fn(() => true) });
+    document.documentElement.style.setProperty("--transition-collapsible", "none");
+    try {
+      fireEvent.click(fewer);
+      expect(fewer).toHaveAttribute("aria-expanded", "false");
+      expect(collapsible).toHaveAttribute("hidden");
+      expect(collapsible).toHaveAttribute("data-open", "false");
+      expect(screen.queryByText("file-1.csv")).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+      document.documentElement.style.removeProperty("--transition-collapsible");
+    }
   });
 
   it("uses two-step confirm before discarding an import", async () => {

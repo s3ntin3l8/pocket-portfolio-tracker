@@ -16,6 +16,7 @@ import {
   renderTable,
   detailButton,
   setMockPathname,
+  listMatchingTransactionKeys,
 } from "./transactions-table-helpers";
 import { openPicker, pickerTrigger } from "./picker-helpers";
 import { DRAFT_TAG, ROW_TAG } from "../src/components/transactions-table/row-parts";
@@ -294,11 +295,13 @@ describe("TransactionsTable", () => {
     });
 
     it.each([
-      ["Europe/Berlin", "2026-12-31T23:30:00.000Z", "2026"],
-      ["America/New_York", "2026-03-15T00:00:00.000Z", "2026"],
+      // Both instants have a local calendar year that differs from their UTC year, so the
+      // pre-fix local-time derivation would offer the wrong year in each timezone direction.
+      ["Europe/Berlin", "2026-12-31T23:30:00.000Z", "2026", "2027"],
+      ["America/New_York", "2027-01-01T00:00:00.000Z", "2027", "2026"],
     ])(
       "derives the fallback year options from the UTC calendar in %s",
-      (timeZone, executedAt, year) => {
+      (timeZone, executedAt, year, localYear) => {
         vi.stubEnv("TZ", timeZone);
         // A second year, so the chip renders.
         const rows = [
@@ -312,7 +315,7 @@ describe("TransactionsTable", () => {
         );
         openPicker(messages.Transactions.filterYear);
         expect(screen.getByRole("menuitemradio", { name: year })).toBeInTheDocument();
-        expect(screen.queryByRole("menuitemradio", { name: "2027" })).toBeNull();
+        expect(screen.queryByRole("menuitemradio", { name: localYear })).toBeNull();
       },
     );
 
@@ -1264,6 +1267,86 @@ describe("TransactionsTable", () => {
       await waitFor(() => {
         expect(screen.getAllByText("1 transaksi")).toHaveLength(2);
       });
+    });
+  });
+
+  describe("phone selection bar and draft rows", () => {
+    it("insets a selected phone row and a draft row's tint with px-3 rounded-tile", () => {
+      render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <TransactionsTable rows={[{ ...ROWS[0], status: "draft" }, ROWS[1]]} />
+        </NextIntlClientProvider>,
+      );
+      const [draftRow, normalRow] = screen.getAllByTestId("activity-row");
+      // The draft tint is a filled row too: it keeps the same inset and tile radius.
+      expect(draftRow).toHaveClass("rounded-tile", "px-3");
+      expect(normalRow.className).not.toContain("rounded-tile");
+      expect(normalRow.className).not.toContain("px-3");
+
+      fireEvent.click(screen.getByRole("button", { name: tb.selectRows }));
+      fireEvent.click(draftRow!);
+      expect(draftRow).toHaveAttribute("data-state", "selected");
+      expect(draftRow).toHaveClass("rounded-tile", "px-3");
+
+      fireEvent.click(normalRow!);
+      expect(normalRow).toHaveAttribute("data-state", "selected");
+      expect(normalRow).toHaveClass("rounded-tile", "px-3");
+    });
+
+    it("under status=draft, select-all fetches every matching draft once and shows its total", async () => {
+      listMatchingTransactionKeys.mockClear();
+      const keys = Array.from({ length: 32 }, (_, i) => ({
+        id: `draft-${i}`,
+        portfolioId: "p1",
+        status: "draft",
+      }));
+      let resolveKeys!: (v: Awaited<ReturnType<typeof listMatchingTransactionKeys>>) => void;
+      listMatchingTransactionKeys.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            resolveKeys = resolve;
+          }),
+      );
+      render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <TransactionsTable
+            rows={[{ ...ROWS[0], status: "draft" }]}
+            total={32}
+            draftCount={32}
+            statusFilter="draft"
+            portfolioId="p1"
+          />
+        </NextIntlClientProvider>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: tb.selectRows }));
+      fireEvent.click(screen.getByRole("button", { name: tb.selectAllLoaded }));
+
+      const selectAllButton = screen.getByRole("button", { name: tb.selectAllLoaded });
+      expect(selectAllButton).toBeDisabled();
+      expect(within(selectAllButton).getByRole("status")).toBeInTheDocument();
+
+      resolveKeys({ rows: keys, truncatedAt: null });
+      await waitFor(() => expect(screen.getByText("32 selected")).toBeInTheDocument());
+      expect(listMatchingTransactionKeys).toHaveBeenCalledTimes(1);
+      expect(listMatchingTransactionKeys).toHaveBeenCalledWith(
+        expect.objectContaining({ status: "draft" }),
+      );
+      // No second "Select all N matching" offer under Drafts only.
+      expect(screen.queryByRole("button", { name: /matching/ })).toBeNull();
+    });
+
+    it("unfiltered select-all still offers 'Select all N matching' as a second step", () => {
+      render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <TransactionsTable rows={ROWS} total={5} />
+        </NextIntlClientProvider>,
+      );
+      fireEvent.click(screen.getByRole("button", { name: tb.selectRows }));
+      fireEvent.click(screen.getByRole("button", { name: tb.selectAllLoaded }));
+      const matching = screen.getByRole("button", { name: "Select all 5 matching" });
+      expect(matching).toBeInTheDocument();
+      // It must stay reachable at phone width: not inside a sideways-scrolling action strip.
+      expect(matching.closest(".overflow-x-auto")).toBeNull();
     });
   });
 });

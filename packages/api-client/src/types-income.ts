@@ -101,6 +101,13 @@ export interface IncomeEvent {
   perShare?: string;
   /** Share count at the time of payment (split-adjusted, same basis as `perShare`). */
   quantity?: string;
+  /**
+   * Tax withheld on this payment, in the event's own `currency`; omitted when the stored tax
+   * was null or zero. Producers: `buildIncomeStats` and the `?eventsYear=` branch of
+   * `GET /networth/income` (`services/api/src/routes/transactions/income.ts`); consumer:
+   * `InstrumentIncomeSection` (`lastPayment` sums the day's rows).
+   */
+  tax?: string | null;
 }
 
 export interface YearIncome {
@@ -129,6 +136,13 @@ export interface InstrumentIncome {
   displayName: string | null;
   total: string;
   pct: number;
+  /**
+   * Number of income transactions for this instrument over its lifetime: the same rows `total`
+   * sums (one per row, the unit the scope-wide `paymentCount` and `byYear[].paymentCount` use).
+   * A payment held in two depots on the same day therefore counts twice. Producer:
+   * `aggregateIncome`; consumer: `InstrumentIncomeSection`.
+   */
+  paymentCount: number;
 }
 
 export interface AssetClassIncome {

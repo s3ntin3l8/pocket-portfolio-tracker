@@ -70,6 +70,12 @@ export interface InstrumentIncome {
   displayName: string | null;
   total: string;
   pct: number;
+  /**
+   * Number of income transactions for this instrument over its lifetime: the same rows `total`
+   * sums (one per row, the unit the scope-wide `paymentCount` and `byYear[].paymentCount` use).
+   * A payment held in two depots on the same day therefore counts twice.
+   */
+  paymentCount: number;
 }
 export interface AssetClassIncome {
   assetClass: string;
@@ -159,7 +165,13 @@ export function aggregateIncome(input: AggregateIncomeInput): IncomeStats {
   const byMonth = new Map<string, Decimal>();
   const byInstrument = new Map<
     string,
-    { symbol: string | null; name: string | null; displayName: string | null; total: Decimal }
+    {
+      symbol: string | null;
+      name: string | null;
+      displayName: string | null;
+      total: Decimal;
+      paymentCount: number;
+    }
   >();
   const byClass = new Map<string, Decimal>();
   const byClassTtm = new Map<string, Decimal>();
@@ -218,8 +230,13 @@ export function aggregateIncome(input: AggregateIncomeInput): IncomeStats {
       name: e.name ?? null,
       displayName: e.displayName ?? null,
       total: ZERO(),
+      paymentCount: 0,
     };
-    byInstrument.set(instKey, { ...inst, total: inst.total.add(amount) });
+    byInstrument.set(instKey, {
+      ...inst,
+      total: inst.total.add(amount),
+      paymentCount: inst.paymentCount + 1,
+    });
 
     const inTtm = e.executedAt >= ttmStart;
     addToBreakdowns(e.assetClass ?? "equity", e.currency, e.price, amount, inTtm);
@@ -382,6 +399,7 @@ export function aggregateIncome(input: AggregateIncomeInput): IncomeStats {
         displayName: v.displayName,
         total: v.total.toString(),
         pct: pctOfSecurities(v.total),
+        paymentCount: v.paymentCount,
       }))
       .sort((a, b) => Number(b.total) - Number(a.total)),
     byAssetClass: formatByClass(byClass, pct),

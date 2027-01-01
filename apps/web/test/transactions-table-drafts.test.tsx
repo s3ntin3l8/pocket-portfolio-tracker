@@ -14,6 +14,7 @@ import {
   renderSingleRow,
   tb,
   enterSelectionMode,
+  selectRowCheckbox,
   detailButton,
   setMockPathname,
 } from "./transactions-table-helpers";
@@ -256,7 +257,7 @@ describe("TransactionsTable", () => {
       expect(push).toHaveBeenCalledWith("/transactions?page=1");
     });
 
-    it("selects every server-side match (beyond the loaded rows) and bulk-acts on all of them", async () => {
+    it("selects every matching draft in one step and bulk-acts on all of them", async () => {
       bulkDeleteTransactions.mockClear();
       listMatchingTransactionKeys.mockClear();
       const keys = [
@@ -280,20 +281,81 @@ describe("TransactionsTable", () => {
         </NextIntlClientProvider>,
       );
       enterSelectionMode();
-      // Not offered until every loaded row is selected.
-      expect(screen.queryByRole("button", { name: /Select all 4 matching/ })).toBeNull();
+      // Under Drafts only there is no "Select all N matching" second offer at all.
+      expect(screen.queryByRole("button", { name: /matching/ })).toBeNull();
       fireEvent.click(screen.getByRole("button", { name: tb.selectAllLoaded }));
-      fireEvent.click(screen.getByRole("button", { name: "Select all 4 matching" }));
       await waitFor(() => expect(screen.getByText("4 selected")).toBeInTheDocument());
+      expect(listMatchingTransactionKeys).toHaveBeenCalledTimes(1);
       expect(listMatchingTransactionKeys).toHaveBeenCalledWith(
         expect.objectContaining({ status: "draft" }),
       );
+      expect(screen.queryByRole("button", { name: /Select all 4 matching/ })).toBeNull();
 
       fireEvent.click(screen.getByRole("button", { name: tb.delete }));
       fireEvent.click(screen.getByRole("button", { name: tb.confirm }));
       await waitFor(() => expect(bulkDeleteTransactions).toHaveBeenCalled());
       const sent = bulkDeleteTransactions.mock.calls.flatMap((c: unknown[]) => c[1] as string[]);
       expect(new Set(sent)).toEqual(new Set(keys.map((k) => k.id)));
+    });
+
+    it("selects the holder scope's loaded drafts locally instead of calling the cross-scope matching endpoint", async () => {
+      bulkDeleteTransactions.mockClear();
+      listMatchingTransactionKeys.mockClear();
+      render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <TransactionsTable
+            rows={[ROWS[0], ROWS[1]].map((r) => ({ ...r, status: "draft" as const }))}
+            // A holder scope passes total={0}: the matching-keys endpoint has no holder
+            // filter, so the loaded rows are the whole scope.
+            total={0}
+            statusFilter="draft"
+            draftCount={2}
+          />
+        </NextIntlClientProvider>,
+      );
+      enterSelectionMode();
+      fireEvent.click(screen.getByRole("button", { name: tb.selectAllLoaded }));
+      expect(screen.getByText("2 selected")).toBeInTheDocument();
+      expect(listMatchingTransactionKeys).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: tb.delete }));
+      fireEvent.click(screen.getByRole("button", { name: tb.confirm }));
+      await waitFor(() => expect(bulkDeleteTransactions).toHaveBeenCalled());
+      const sent = bulkDeleteTransactions.mock.calls.flatMap((c: unknown[]) => c[1] as string[]);
+      expect(new Set(sent)).toEqual(new Set([ROWS[0].id, ROWS[1].id]));
+    });
+
+    it("still reaches the server match after manually selecting every loaded draft", async () => {
+      listMatchingTransactionKeys.mockClear();
+      const keys = [
+        ...[ROWS[0], ROWS[1]].map((r) => ({
+          id: r.id,
+          portfolioId: r.portfolioId,
+          status: "draft",
+        })),
+        { id: "far-1", portfolioId: ROWS[0].portfolioId, status: "draft" },
+        { id: "far-2", portfolioId: ROWS[0].portfolioId, status: "draft" },
+      ];
+      listMatchingTransactionKeys.mockResolvedValueOnce({ rows: keys, truncatedAt: null });
+      render(
+        <NextIntlClientProvider locale="en" messages={messages}>
+          <TransactionsTable
+            rows={[ROWS[0], ROWS[1]].map((r) => ({ ...r, status: "draft" as const }))}
+            total={4}
+            statusFilter="draft"
+            draftCount={4}
+          />
+        </NextIntlClientProvider>,
+      );
+      // Long press selects the first row; tick the second by hand so every loaded row is
+      // selected — the bar must still offer Select all (not Deselect all) because the
+      // server's matching set is not selected yet.
+      enterSelectionMode();
+      fireEvent.click(selectRowCheckbox("Apple"));
+      expect(screen.queryByRole("button", { name: tb.clearAll })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: tb.selectAllLoaded }));
+      await waitFor(() => expect(screen.getByText("4 selected")).toBeInTheDocument());
+      expect(listMatchingTransactionKeys).toHaveBeenCalledTimes(1);
     });
 
     it("batch-confirms only the selected draft rows", async () => {

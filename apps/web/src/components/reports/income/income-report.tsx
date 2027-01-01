@@ -21,7 +21,7 @@ import {
 } from "@/components/reports/frame/report-slots";
 import { SettingsColumns } from "@/components/settings-frame/settings-frame";
 import { depotCodesById } from "@/components/transactions-table/row-parts";
-import { calendarWindow, comingUp, todayKey } from "@/lib/reports/income";
+import { calendarWindow, comingUp, todayKey, type IncomeScope } from "@/lib/reports/income";
 import { INCOME_BAR_CLASS } from "@/lib/reports/report-colour";
 import { formatMoney, formatPercent } from "@/lib/utils";
 import { CALENDAR_ID, ComingUpBox } from "./coming-up";
@@ -39,6 +39,16 @@ export interface IncomeDepot {
   name: string;
   accountHolderId: string | null;
   country: string | null;
+}
+
+/** A React key for a scope: a scope switch remounts the timeline, dropping lazily loaded
+ *  rows of the previous scope. */
+function scopeKeyOf(scope: IncomeScope): string {
+  return scope.kind === "portfolio"
+    ? `portfolio:${scope.portfolioId}`
+    : scope.kind === "holder"
+      ? `holder:${scope.holderId}`
+      : "all";
 }
 
 /** Received and upcoming payments as one list of timeline rows. */
@@ -132,6 +142,7 @@ export function IncomeReportView({
   depots,
   olderYears,
   today = todayKey(),
+  scope,
 }: {
   stats: IncomeStats;
   /** Today as `YYYY-MM-DD` (UTC), read once on the server. */
@@ -139,6 +150,8 @@ export function IncomeReportView({
   depots: IncomeDepot[];
   /** Years with income outside the timeline's first window, loaded on demand. */
   olderYears: string[];
+  /** The selection the page figures were loaded for; the timeline's older years follow it. */
+  scope: IncomeScope;
 }) {
   const t = useTranslations("Income");
   const locale = useLocale();
@@ -347,7 +360,15 @@ export function IncomeReportView({
         }
       />
 
-      {rows.length > 0 && <IncomeTimeline rows={rows} locale={locale} olderYears={olderYears} />}
+      {rows.length > 0 && (
+        <IncomeTimeline
+          key={scopeKeyOf(scope)}
+          rows={rows}
+          locale={locale}
+          olderYears={olderYears}
+          scope={scope}
+        />
+      )}
 
       <IncomePaymentOverlay upcoming={stats.upcoming} events={stats.events} depots={depotMap} />
     </>

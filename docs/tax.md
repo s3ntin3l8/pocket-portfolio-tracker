@@ -176,9 +176,9 @@ route reads it as follows:
 - `/networth/tax/detail`: the German holder filter only.
 - `/portfolios/:id/sparplan` (no year parameter): the current calendar year's allocation for
   its allowance cap.
-- `/networth/years`: each year's figures resolve that year's allocation from the plan; its
-  year-less German holder filter counts a depot with today's allocation or any non-zero
-  per-year row.
+- `/networth/years`: its per-year tax figures use the holder-level allowance cap for each
+  year; its year-less German holder filter counts a depot with today's allocation or any
+  non-zero per-year row.
 
 A year without a row behaves as before, and a route without `?year=` resolves the current
 calendar year.

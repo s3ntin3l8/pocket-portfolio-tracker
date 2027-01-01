@@ -687,6 +687,202 @@ describe("reassign moves retained documents to the target depot", () => {
     const [stays] = await app.db.select().from(documents).where(_eq(documents.id, importLevel.id));
     expect(stays.portfolioId).toBe(a);
   });
+
+  it("deleting a depot keeps a receipt still used by a transaction in another depot", async () => {
+    const { t, portfolioId: a } = await setup("portdel-shared-doc", true);
+    const b = await addDepot(t);
+    const { importId, drafts } = await uploadCsv(
+      t,
+      `${CSV}\n2026-03-05,buy,equity,BBCA,Bank Central Asia,10,shares,9500,0,IDR`,
+    );
+    const { transactions: txns } = await confirmImport(t, a, importId, drafts);
+
+    const doc = await docOfImport(importId);
+    expect(doc.portfolioId).toBe(a);
+    expect(doc.transactionId).toBeNull();
+
+    await reassignRow(t, a, b, txns[0].id);
+    // The import is split: the import-level receipt stays on A until A is deleted.
+    expect((await docOfImport(importId)).portfolioId).toBe(a);
+
+    const deletesBefore = store.deletes.length;
+    const del = await app.inject({
+      method: "DELETE",
+      url: `/portfolios/${a}`,
+      headers: auth(t),
+    });
+    expect(del.statusCode).toBe(204);
+
+    // A's deletion must not remove the storage object still used by B's transaction.
+    expect(store.deletes.slice(deletesBefore)).not.toContain(doc.storageKey);
+    expect(store.data.has(doc.storageKey)).toBe(true);
+
+    const url = await app.inject({
+      method: "GET",
+      url: `/portfolios/${b}/transactions/${txns[0].id}/document-url`,
+      headers: auth(t),
+    });
+    expect(url.statusCode).toBe(200);
+    expect((url.json() as { url: string }).url).toContain(doc.storageKey);
+
+    const movedDoc = await docOfImport(importId);
+    expect(movedDoc.portfolioId).toBe(b);
+  });
+
+  it("deleting a depot keeps a source-linked receipt whose transactionId points at the deleted depot", async () => {
+    const { t, portfolioId: a } = await setup("portdel-source-doc", true);
+    const b = await addDepot(t);
+    const { importId, drafts } = await uploadCsv(
+      t,
+      `${CSV}\n2026-03-05,buy,equity,BBCA,Bank Central Asia,10,shares,9500,0,IDR`,
+    );
+    const { transactions: txns } = await confirmImport(t, a, importId, drafts);
+    const [held, moved] = txns.map((r) => r.id);
+
+    // Like a multi-row PDF/TR import: one retained document, attached to the first
+    // row via transactionId and linked from every source row via documentId.
+    const doc = await docOfImport(importId);
+    await app.db.update(documents).set({ transactionId: held }).where(_eq(documents.id, doc.id));
+    await app.db
+      .update(transactionSources)
+      .set({ documentId: doc.id })
+      .where(_eq(transactionSources.importId, importId));
+
+    await reassignRow(t, a, b, moved);
+    const [beforeDelete] = await app.db.select().from(documents).where(_eq(documents.id, doc.id));
+    expect(beforeDelete.portfolioId).toBe(a);
+    expect(beforeDelete.transactionId).toBe(held);
+
+    const deletesBefore = store.deletes.length;
+    const del = await app.inject({
+      method: "DELETE",
+      url: `/portfolios/${a}`,
+      headers: auth(t),
+    });
+    expect(del.statusCode).toBe(204);
+
+    // The re-homed row survives the cascade through A's transaction and keeps its bytes.
+    expect(store.deletes.slice(deletesBefore)).not.toContain(doc.storageKey);
+    expect(store.data.has(doc.storageKey)).toBe(true);
+    const [afterDelete] = await app.db.select().from(documents).where(_eq(documents.id, doc.id));
+    expect(afterDelete).toBeDefined();
+    expect(afterDelete.portfolioId).toBe(b);
+    expect(afterDelete.transactionId).toBeNull();
+
+    const url = await app.inject({
+      method: "GET",
+      url: `/portfolios/${b}/transactions/${moved}/document-url`,
+      headers: auth(t),
+    });
+    expect(url.statusCode).toBe(200);
+    expect((url.json() as { url: string }).url).toContain(doc.storageKey);
+  });
+
+  it("deleting a depot keeps an import-linked receipt whose transactionId points at the deleted depot", async () => {
+    const { t, portfolioId: a } = await setup("portdel-import-linked-doc", true);
+    const b = await addDepot(t);
+    const { importId, drafts } = await uploadCsv(
+      t,
+      `${CSV}\n2026-03-05,buy,equity,BBCA,Bank Central Asia,10,shares,9500,0,IDR`,
+    );
+    const { transactions: txns } = await confirmImport(t, a, importId, drafts);
+    const [held, moved] = txns.map((r) => r.id);
+
+    // Like a CSV import that enriches an existing row: the retained receipt carries the
+    // first row's transactionId (which stays in A), while transaction_sources.documentId
+    // stays NULL because only PDF parsers link source rows directly to the document.
+    const doc = await docOfImport(importId);
+    await app.db.update(documents).set({ transactionId: held }).where(_eq(documents.id, doc.id));
+    const sources = await app.db
+      .select({ documentId: transactionSources.documentId })
+      .from(transactionSources)
+      .where(_eq(transactionSources.importId, importId));
+    expect(sources).toHaveLength(2);
+    expect(sources.every((s) => s.documentId === null)).toBe(true);
+
+    await reassignRow(t, a, b, moved);
+    const [beforeDelete] = await app.db.select().from(documents).where(_eq(documents.id, doc.id));
+    expect(beforeDelete.portfolioId).toBe(a);
+    expect(beforeDelete.transactionId).toBe(held);
+
+    const deletesBefore = store.deletes.length;
+    const del = await app.inject({
+      method: "DELETE",
+      url: `/portfolios/${a}`,
+      headers: auth(t),
+    });
+    expect(del.statusCode).toBe(204);
+
+    // The receipt is still reachable from B's transaction through the shared importId, so
+    // A's deletion must re-home it rather than delete its bytes.
+    expect(store.deletes.slice(deletesBefore)).not.toContain(doc.storageKey);
+    expect(store.data.has(doc.storageKey)).toBe(true);
+    const [afterDelete] = await app.db.select().from(documents).where(_eq(documents.id, doc.id));
+    expect(afterDelete).toBeDefined();
+    expect(afterDelete.portfolioId).toBe(b);
+    expect(afterDelete.transactionId).toBeNull();
+
+    const url = await app.inject({
+      method: "GET",
+      url: `/portfolios/${b}/transactions/${moved}/document-url`,
+      headers: auth(t),
+    });
+    expect(url.statusCode).toBe(200);
+    expect((url.json() as { url: string }).url).toContain(doc.storageKey);
+  });
+
+  it("deleting a depot still deletes a receipt used only by its own transactions", async () => {
+    const { t, portfolioId: a } = await setup("portdel-only-doc", true);
+    await addDepot(t); // survives but does not use the receipt
+    const { importId, drafts } = await uploadCsv(
+      t,
+      `${CSV}\n2026-03-05,buy,equity,BBCA,Bank Central Asia,10,shares,9500,0,IDR`,
+    );
+    const { transactions: txns } = await confirmImport(t, a, importId, drafts);
+    expect(txns).toHaveLength(2);
+
+    const doc = await docOfImport(importId);
+    const deletesBefore = store.deletes.length;
+    const del = await app.inject({
+      method: "DELETE",
+      url: `/portfolios/${a}`,
+      headers: auth(t),
+    });
+    expect(del.statusCode).toBe(204);
+
+    expect(store.deletes.slice(deletesBefore)).toContain(doc.storageKey);
+    expect(store.data.has(doc.storageKey)).toBe(false);
+    const remaining = await app.db.select().from(documents).where(_eq(documents.id, doc.id));
+    expect(remaining).toHaveLength(0);
+  });
+
+  it("re-homes a shared receipt to one deterministic surviving depot", async () => {
+    const { t, portfolioId: a } = await setup("portdel-multi-doc", true);
+    const b = await addDepot(t);
+    const c = await addDepot(t);
+    const { importId, drafts } = await uploadCsv(
+      t,
+      `${CSV}\n2026-03-05,buy,equity,BBCA,Bank Central Asia,10,shares,9500,0,IDR`,
+    );
+    const { transactions: txns } = await confirmImport(t, a, importId, drafts);
+
+    await reassignRow(t, a, b, txns[0].id);
+    await reassignRow(t, a, c, txns[1].id);
+    // Still split across B and C, so the receipt stayed on A.
+    const doc = await docOfImport(importId);
+    expect(doc.portfolioId).toBe(a);
+
+    const del = await app.inject({
+      method: "DELETE",
+      url: `/portfolios/${a}`,
+      headers: auth(t),
+    });
+    expect(del.statusCode).toBe(204);
+
+    // B comes before C in the user's depot order.
+    expect((await docOfImport(importId)).portfolioId).toBe(b);
+    expect(store.deletes).not.toContain(doc.storageKey);
+  });
 });
 
 // =============================================================================

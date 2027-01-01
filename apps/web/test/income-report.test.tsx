@@ -41,6 +41,10 @@ const { refresh, showSaveToast, api } = vi.hoisted(() => ({
   api: {
     listNetworthTransactionsByIds: vi.fn(async (_ids: string[]) => [] as unknown[]),
     deleteTransaction: vi.fn(async (..._a: unknown[]) => undefined),
+    getIncomeEventsByYear: vi.fn(async (..._a: unknown[]) => ({
+      displayCurrency: "EUR",
+      events: [] as unknown[],
+    })),
   },
 }));
 vi.mock("@/i18n/navigation", () => ({
@@ -67,6 +71,7 @@ import {
   timelineRows,
   useIncomeCsv,
 } from "../src/components/reports/income/income-report";
+import type { IncomeScope } from "../src/lib/reports/income";
 
 const NOW = new Date("2026-10-15T10:00:00Z");
 
@@ -99,6 +104,7 @@ const stats = (over: Partial<IncomeStats> = {}): IncomeStats => ({
       displayName: null,
       total: "300",
       pct: 0.6,
+      paymentCount: 3,
     },
     {
       instrumentId: "i-vwce",
@@ -107,6 +113,7 @@ const stats = (over: Partial<IncomeStats> = {}): IncomeStats => ({
       displayName: null,
       total: "200",
       pct: 0.4,
+      paymentCount: 2,
     },
   ],
   byAssetClass: [
@@ -206,6 +213,7 @@ beforeEach(() => {
   showSaveToast.mockClear();
   api.listNetworthTransactionsByIds.mockClear();
   api.deleteTransaction.mockClear();
+  api.getIncomeEventsByYear.mockClear();
 });
 afterEach(() => {
   window.removeEventListener("popstate", notify);
@@ -223,7 +231,9 @@ function deepLink(search: string) {
 
 describe("IncomeReportView", () => {
   it("leads the strip with this year's outlook and carries the API's figures", () => {
-    wrap(<IncomeReportView stats={stats()} depots={depots} olderYears={[]} />);
+    wrap(
+      <IncomeReportView stats={stats()} depots={depots} olderYears={[]} scope={{ kind: "all" }} />,
+    );
     const strip = screen.getByRole("region", { name: "Income at a glance" });
     expect(within(strip).getByText("€200.00")).toBeInTheDocument();
     expect(within(strip).getByText(/€150.00 received · €50.00 projected/)).toBeInTheDocument();
@@ -242,6 +252,7 @@ describe("IncomeReportView", () => {
         stats={stats({ byYear: [{ year: "2026", total: "150", paymentCount: 8 }] })}
         depots={depots}
         olderYears={[]}
+        scope={{ kind: "all" }}
       />,
     );
     const strip = screen.getByRole("region", { name: "Income at a glance" });
@@ -254,6 +265,7 @@ describe("IncomeReportView", () => {
         stats={stats({ forecastNextYearCashInterest: "40" })}
         depots={depots}
         olderYears={[]}
+        scope={{ kind: "all" }}
       />,
     );
     const strip = screen.getByRole("region", { name: "Income at a glance" });
@@ -261,7 +273,9 @@ describe("IncomeReportView", () => {
       within(strip).getByText(/cash interest, at the last 12 months' level/),
     ).toBeInTheDocument();
     unmount();
-    wrap(<IncomeReportView stats={stats()} depots={depots} olderYears={[]} />);
+    wrap(
+      <IncomeReportView stats={stats()} depots={depots} olderYears={[]} scope={{ kind: "all" }} />,
+    );
     expect(screen.queryByText(/cash interest, at the last 12 months' level/)).toBeNull();
   });
 
@@ -271,13 +285,17 @@ describe("IncomeReportView", () => {
       forecastRestOfYearCashInterest: _b,
       ...older
     } = stats();
-    wrap(<IncomeReportView stats={older} depots={depots} olderYears={[]} />);
+    wrap(
+      <IncomeReportView stats={older} depots={depots} olderYears={[]} scope={{ kind: "all" }} />,
+    );
     expect(document.body.textContent).not.toMatch(/NaN/);
     expect(screen.queryByText(/cash interest, at the last 12 months' level/)).toBeNull();
   });
 
   it("draws the per-year chart with next year's forecast and the calendar in the lead box", () => {
-    wrap(<IncomeReportView stats={stats()} depots={depots} olderYears={[]} />);
+    wrap(
+      <IncomeReportView stats={stats()} depots={depots} olderYears={[]} scope={{ kind: "all" }} />,
+    );
     // Two years plus next year's forecast.
     expect(screen.getByTestId("income-bar-chart")).toHaveAttribute("data-count", "3");
     expect(document.getElementById("income-calendar")).not.toBeNull();
@@ -287,7 +305,9 @@ describe("IncomeReportView", () => {
   });
 
   it("draws Coming up once per breakpoint, one shown below 1200px and one in the side column", () => {
-    wrap(<IncomeReportView stats={stats()} depots={depots} olderYears={[]} />);
+    wrap(
+      <IncomeReportView stats={stats()} depots={depots} olderYears={[]} scope={{ kind: "all" }} />,
+    );
     const boxes = screen.getAllByRole("heading", { name: "Coming up" });
     expect(boxes).toHaveLength(2);
     const main = document.querySelector("[data-slot=settings-main]")!;
@@ -297,7 +317,9 @@ describe("IncomeReportView", () => {
   });
 
   it("puts by class, by currency, cash interest and what counts here in the side column", () => {
-    wrap(<IncomeReportView stats={stats()} depots={depots} olderYears={[]} />);
+    wrap(
+      <IncomeReportView stats={stats()} depots={depots} olderYears={[]} scope={{ kind: "all" }} />,
+    );
     const side = document.querySelector("[data-slot=settings-side]") as HTMLElement;
     for (const name of [
       "Income by asset class",
@@ -327,6 +349,7 @@ describe("IncomeReportView", () => {
         })}
         depots={depots}
         olderYears={[]}
+        scope={{ kind: "all" }}
       />,
     );
     expect(screen.queryByRole("heading", { name: "Cash interest" })).toBeNull();
@@ -341,6 +364,7 @@ describe("IncomeReportView", () => {
         })}
         depots={depots}
         olderYears={[]}
+        scope={{ kind: "all" }}
       />,
     );
     const side = document.querySelector("[data-slot=settings-side]") as HTMLElement;
@@ -348,8 +372,44 @@ describe("IncomeReportView", () => {
     expect(within(side).getByText("100.0%")).toBeInTheDocument();
   });
 
+  it("remounts the timeline on a scope switch so loaded older years do not survive", async () => {
+    api.getIncomeEventsByYear.mockResolvedValueOnce({
+      displayCurrency: "EUR",
+      events: [
+        {
+          transactionId: "tx-old",
+          portfolioId: "p1",
+          instrumentId: "i-old",
+          symbol: "OLDSCOPE",
+          name: "Old scope depot",
+          displayName: null,
+          type: "dividend",
+          date: "2024-05-01",
+          amount: "100",
+          currency: "EUR",
+        },
+      ],
+    });
+    const view = (scope: IncomeScope) => (
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <IncomeReportView stats={stats()} depots={depots} olderYears={["2024"]} scope={scope} />
+      </NextIntlClientProvider>
+    );
+    const { rerender } = render(view({ kind: "portfolio", portfolioId: "p1" }));
+    fireEvent.click(screen.getByRole("button", { name: /Load 2024/ }));
+    expect((await screen.findAllByText("OLDSCOPE")).length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: /^2024/ })).toHaveTextContent("€100.00");
+
+    rerender(view({ kind: "portfolio", portfolioId: "p2" }));
+    expect(screen.queryByText("OLDSCOPE")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^2024/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Load 2024/ })).toBeInTheDocument();
+  });
+
   it("shows top contributors with unsigned shares", () => {
-    wrap(<IncomeReportView stats={stats()} depots={depots} olderYears={[]} />);
+    wrap(
+      <IncomeReportView stats={stats()} depots={depots} olderYears={[]} scope={{ kind: "all" }} />,
+    );
     const main = document.querySelector("[data-slot=settings-main]") as HTMLElement;
     expect(within(main).getByRole("heading", { name: "Top contributors" })).toBeInTheDocument();
     expect(within(main).getByText(/^60(\.0+)?%$/)).toBeInTheDocument();
@@ -359,7 +419,9 @@ describe("IncomeReportView", () => {
 
 describe("Coming up and the payment overlay", () => {
   it("opens an upcoming payment from Coming up, and Back closes it", async () => {
-    wrap(<IncomeReportView stats={stats()} depots={depots} olderYears={[]} />);
+    wrap(
+      <IncomeReportView stats={stats()} depots={depots} olderYears={[]} scope={{ kind: "all" }} />,
+    );
     const link = screen.getAllByRole("link", { name: /Nov 18.*MSFT.*\$5\.46/ })[0]!;
     expect(link).toHaveAttribute("href", "/en/income?pay=c-i-msft-2026-11-18");
     fireEvent.click(link);
@@ -377,7 +439,9 @@ describe("Coming up and the payment overlay", () => {
 
   it("says an announced payment was announced by the issuer", async () => {
     deepLink("?pay=c-i-vwce-2026-12-23");
-    wrap(<IncomeReportView stats={stats()} depots={depots} olderYears={[]} />);
+    wrap(
+      <IncomeReportView stats={stats()} depots={depots} olderYears={[]} scope={{ kind: "all" }} />,
+    );
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Announced by the issuer")).toBeInTheDocument();
   });
@@ -394,7 +458,14 @@ describe("Coming up and the payment overlay", () => {
       ),
     });
     deepLink("?pay=c-i-msft-2026-11-18");
-    wrap(<IncomeReportView stats={multiStats} depots={twoDepots} olderYears={[]} />);
+    wrap(
+      <IncomeReportView
+        stats={multiStats}
+        depots={twoDepots}
+        olderYears={[]}
+        scope={{ kind: "all" }}
+      />,
+    );
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText("Paid into")).toBeInTheDocument();
     expect(within(dialog).getByText("Broker depot")).toBeInTheDocument();
@@ -403,7 +474,9 @@ describe("Coming up and the payment overlay", () => {
 
   it("leaves the overlay closed for an upcoming key the page does not know", () => {
     deepLink("?pay=c-i-nope-2026-01-01");
-    wrap(<IncomeReportView stats={stats()} depots={depots} olderYears={[]} />);
+    wrap(
+      <IncomeReportView stats={stats()} depots={depots} olderYears={[]} scope={{ kind: "all" }} />,
+    );
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
@@ -424,7 +497,9 @@ describe("Coming up and the payment overlay", () => {
       },
     ]);
     deepLink("?pay=tx-1");
-    wrap(<IncomeReportView stats={stats()} depots={depots} olderYears={[]} />);
+    wrap(
+      <IncomeReportView stats={stats()} depots={depots} olderYears={[]} scope={{ kind: "all" }} />,
+    );
     const dialog = await screen.findByRole("dialog");
     expect(api.listNetworthTransactionsByIds).toHaveBeenCalledWith(["tx-1"]);
     expect(within(dialog).getByText("Net received")).toBeInTheDocument();
@@ -457,7 +532,9 @@ describe("Coming up and the payment overlay", () => {
       },
     ]);
     deepLink("?pay=tx-1");
-    wrap(<IncomeReportView stats={stats()} depots={depots} olderYears={[]} />);
+    wrap(
+      <IncomeReportView stats={stats()} depots={depots} olderYears={[]} scope={{ kind: "all" }} />,
+    );
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(await within(dialog).findByRole("button", { name: "Delete" }));
     expect(api.deleteTransaction).not.toHaveBeenCalled();
@@ -485,7 +562,9 @@ describe("Coming up and the payment overlay", () => {
       },
     ]);
     deepLink("?pay=tx-buy");
-    wrap(<IncomeReportView stats={stats()} depots={depots} olderYears={[]} />);
+    wrap(
+      <IncomeReportView stats={stats()} depots={depots} olderYears={[]} scope={{ kind: "all" }} />,
+    );
     await waitFor(() => expect(api.listNetworthTransactionsByIds).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
@@ -496,7 +575,9 @@ describe("Coming up and the payment overlay", () => {
       () => new Promise<unknown[]>((r) => (resolve = r)),
     );
     deepLink("?pay=tx-older");
-    wrap(<IncomeReportView stats={stats()} depots={depots} olderYears={[]} />);
+    wrap(
+      <IncomeReportView stats={stats()} depots={depots} olderYears={[]} scope={{ kind: "all" }} />,
+    );
     const dialog = await screen.findByRole("dialog", { name: "Payment" });
     expect(within(dialog).getByTestId("received-payment-loading")).toBeInTheDocument();
     await act(async () =>
@@ -523,7 +604,9 @@ describe("Coming up and the payment overlay", () => {
   it("stays closed when a deep-linked transaction cannot be found", async () => {
     api.listNetworthTransactionsByIds.mockResolvedValueOnce([]);
     deepLink("?pay=tx-unknown");
-    wrap(<IncomeReportView stats={stats()} depots={depots} olderYears={[]} />);
+    wrap(
+      <IncomeReportView stats={stats()} depots={depots} olderYears={[]} scope={{ kind: "all" }} />,
+    );
     await waitFor(() => expect(api.listNetworthTransactionsByIds).toHaveBeenCalled());
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });

@@ -331,9 +331,10 @@ export function registerCrudRoutes(app: FastifyInstance) {
             .for("update");
           if (blocked) return { blocked: blocked.id } as const;
         }
-        // Promoting a draft to a counting status is a confirm — it must record the broker
-        // event in the resolved-events ledger, exactly like `resolve-drafts` does. Without it
-        // the event was only seeded at the next sync, so deleting the row before that sync
+        // Promoting a draft or restoring an archived row to a counting status is a confirm —
+        // it must record the broker event in the resolved-events ledger, exactly like
+        // `resolve-drafts` does; setting a row to archived records a discard. Without it the
+        // event was only seeded at the next sync, so deleting the row before that sync
         // re-surfaced the trade.
         const [row] = await tx
           .update(transactions)

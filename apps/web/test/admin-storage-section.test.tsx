@@ -123,15 +123,67 @@ describe("StorageSection", () => {
         name: /Storage disk: Pocket files 2.00 GB, other data 78.00 GB, free 40.00 GB/,
       }),
     ).toBeInTheDocument();
+    const showAll = screen.getByRole("button", { name: "Show all 10 tables" });
+    const root = document.getElementById(showAll.getAttribute("aria-controls")!)!;
+    expect(root).toHaveClass("collapsible");
+    expect(root).toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "false");
     const table = screen.getByRole("table");
+    // At rest the phone layout stays auto (content-sized columns, as before the split); the
+    // fixed colgroup applies from `tab` up, and at every width once Show all is open.
+    expect(table).toHaveClass("tab:table-fixed");
+    expect(table).not.toHaveClass("table-fixed");
     expect(within(table).getAllByRole("row")).toHaveLength(TABLES_SHOWN + 1);
     expect(within(table).getAllByRole("rowheader")[0]).toHaveTextContent("table_0");
-    fireEvent.click(screen.getByRole("button", { name: "Show all 10 tables" }));
-    expect(within(table).getAllByRole("row")).toHaveLength(11);
-    expect(screen.getByRole("button", { name: "Show fewer tables" })).toHaveAttribute(
-      "aria-expanded",
-      "true",
+    expect(screen.queryByText("table_9")).toBeNull();
+
+    fireEvent.click(showAll);
+    expect(root).not.toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "true");
+    const tables = screen.getAllByRole("table");
+    expect(tables).toHaveLength(2);
+    expect(within(tables[0]).getAllByRole("row")).toHaveLength(TABLES_SHOWN + 1);
+    expect(within(tables[1]).getAllByRole("row")).toHaveLength(3);
+    expect(within(tables[1]).getAllByRole("rowheader")[0]).toHaveTextContent("table_8");
+    expect(within(tables[1]).getAllByRole("rowheader")[1]).toHaveTextContent("table_9");
+    // Both halves share one fixed layout and colgroup while open so their columns line up at
+    // every width, and sit in one plain block (a single grid cell) so no grid gap separates them.
+    expect(tables[0]).toHaveClass("table-fixed");
+    expect(tables[1]).toHaveClass("table-fixed");
+    expect(tables[1].querySelector("colgroup")!.outerHTML).toBe(
+      tables[0].querySelector("colgroup")!.outerHTML,
     );
+    expect(tables[0].parentElement).toBe(root.parentElement);
+    expect(tables[0].parentElement).not.toHaveClass("grid");
+    const showFewer = screen.getByRole("button", { name: "Show fewer tables" });
+    expect(showFewer).toHaveAttribute("aria-expanded", "true");
+
+    vi.stubGlobal("CSS", { supports: vi.fn(() => true) });
+    document.documentElement.style.setProperty("--transition-collapsible", "none");
+    try {
+      fireEvent.click(showFewer);
+      expect(showFewer).toHaveAttribute("aria-expanded", "false");
+      expect(root).toHaveAttribute("hidden");
+      expect(root).toHaveAttribute("data-open", "false");
+      const closedTables = screen.getAllByRole("table");
+      expect(closedTables).toHaveLength(1);
+      expect(closedTables[0]).toHaveClass("tab:table-fixed");
+      expect(closedTables[0]).not.toHaveClass("table-fixed");
+      expect(screen.queryByText("table_9")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      document.documentElement.style.removeProperty("--transition-collapsible");
+    }
+  });
+
+  it("renders only one table, with no split or Show all, when every table fits on the first page", () => {
+    renderSection(makeClient(), {
+      ...STATS,
+      db: { ...STATS.db, tables: STATS.db.tables.slice(0, 3) },
+    });
+    expect(screen.queryByRole("button", { name: /Show all/ })).toBeNull();
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+    expect(screen.queryByText("table_4")).toBeNull();
   });
 
   it("says when object storage is not used, and when stats are unavailable", () => {
@@ -177,6 +229,37 @@ describe("StorageSection", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Save settings" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't save changes");
+  });
+
+  it("keeps the secret editor in a collapsible, instant under reduced motion", () => {
+    renderSection();
+    fireEvent.click(screen.getByRole("radio", { name: "S3-compatible" }));
+    const edit = () => screen.getByRole("button", { name: "Edit API key" });
+    expect(edit()).toHaveAttribute("aria-expanded", "false");
+    const root = document.getElementById(edit().getAttribute("aria-controls")!)!;
+    expect(root).toHaveClass("collapsible");
+    expect(root).toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "false");
+    expect(screen.queryByPlaceholderText("Paste API key…")).toBeNull();
+
+    fireEvent.click(edit());
+    expect(edit()).toHaveAttribute("aria-expanded", "true");
+    expect(root).not.toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "true");
+    expect(screen.getByPlaceholderText("Paste API key…")).toBeInTheDocument();
+
+    vi.stubGlobal("CSS", { supports: vi.fn(() => true) });
+    document.documentElement.style.setProperty("--transition-collapsible", "none");
+    try {
+      fireEvent.click(edit());
+      expect(edit()).toHaveAttribute("aria-expanded", "false");
+      expect(root).toHaveAttribute("hidden");
+      expect(root).toHaveAttribute("data-open", "false");
+      expect(screen.queryByPlaceholderText("Paste API key…")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      document.documentElement.style.removeProperty("--transition-collapsible");
+    }
   });
 
   it("tests the saved connection", async () => {

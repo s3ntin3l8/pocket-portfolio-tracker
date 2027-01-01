@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { generateKeyPair, SignJWT } from "jose";
-import { eq } from "drizzle-orm";
-import { instruments, loans, transactions } from "@portfolio/db";
+import { and, eq } from "drizzle-orm";
+import { instruments, loans, portfolios, screenshotImports, transactions } from "@portfolio/db";
 import { toDateKey } from "@portfolio/core";
 import { buildApp } from "../../src/app.js";
 import { closeDb } from "../../src/db/client.js";
@@ -347,6 +347,103 @@ describe("loan routes (skip / payoff)", () => {
       (await bookDueInstallments(app.db, new Date("2026-06-01T00:00:00Z"), { loanId: id })).booked,
     ).toBe(0);
     expect((await repayments(id)).map((t) => t.installmentN)).toEqual([1, 3]);
+  });
+
+  it("bulk-deleting all legs of a confirmed contract removes the loan and stops booking", async () => {
+    const portfolio = await app.inject({
+      method: "POST",
+      url: "/portfolios",
+      headers: auth(owner),
+      payload: { name: "Contract deletion", baseCurrency: "IDR" },
+    });
+    expect(portfolio.statusCode).toBe(201);
+    const portfolioId = portfolio.json().id as string;
+    const [depot] = await app.db.select().from(portfolios).where(eq(portfolios.id, portfolioId));
+    const [draft] = await app.db
+      .insert(screenshotImports)
+      .values({ userId: depot!.userId, portfolioId, status: "draft" })
+      .returning();
+    const confirm = await app.inject({
+      method: "POST",
+      url: `/imports/${draft!.id}/confirm`,
+      headers: auth(owner),
+      payload: {
+        contracts: [
+          {
+            grams: "3",
+            purchasePrice: "4000",
+            downPayment: "1000",
+            principal: "3000",
+            adminFee: "100",
+            tenorMonths: 3,
+            startDate: "2099-01-01",
+            schedule: SCHEDULE.map((row) => ({
+              ...row,
+              dueDate: row.dueDate.replace("2026", "2099"),
+            })),
+          },
+        ],
+      },
+    });
+    expect(confirm.statusCode).toBe(201);
+    const [loan] = await app.db.select().from(loans).where(eq(loans.portfolioId, portfolioId));
+    const id = loan!.id;
+    expect(await bookDueInstallments(app.db, new Date("2099-01-11"), { loanId: id })).toEqual({
+      booked: 1,
+    });
+    const depotRows = () =>
+      app.db.select().from(transactions).where(eq(transactions.portfolioId, portfolioId));
+    const rows = await depotRows();
+    expect(rows.map((row) => row.type).sort()).toEqual([
+      "buy",
+      "fee",
+      "loan_drawdown",
+      "loan_repayment",
+    ]);
+
+    const deleted = await app.inject({
+      method: "POST",
+      url: `/portfolios/${portfolioId}/transactions/bulk-delete`,
+      headers: auth(owner),
+      payload: { ids: rows.map((row) => row.id) },
+    });
+    expect(deleted.statusCode).toBe(200);
+    expect(deleted.json()).toEqual({ deleted: rows.length });
+    expect(await bookDueInstallments(app.db, new Date("2099-02-11"), { loanId: id })).toEqual({
+      booked: 0,
+    });
+    expect(await depotRows()).toEqual([]);
+    expect(await loanRow(id)).toBeUndefined();
+    const list = await app.inject({
+      method: "GET",
+      url: `/portfolios/${portfolioId}/loans`,
+      headers: auth(owner),
+    });
+    expect(list.statusCode).toBe(200);
+    expect(list.json()).toEqual([]);
+  });
+
+  it("pauses booking when only the drawdown is deleted and resumes when it is replaced", async () => {
+    const id = await mkLoan();
+    const [drawdown] = await app.db
+      .select()
+      .from(transactions)
+      .where(and(eq(transactions.loanId, id), eq(transactions.type, "loan_drawdown")));
+    const { id: drawdownId, ...replacement } = drawdown!;
+    const deleted = await app.inject({
+      method: "DELETE",
+      url: `/portfolios/${pf}/transactions/${drawdownId}`,
+      headers: auth(owner),
+    });
+    expect(deleted.statusCode).toBe(204);
+    expect((await loanRow(id)).id).toBe(id);
+    const now = new Date("2026-02-11");
+    expect(await bookDueInstallments(app.db, now, { loanId: id })).toEqual({ booked: 0 });
+    expect((await repayments(id)).map((row) => row.installmentN)).toEqual([1]);
+
+    await app.db.insert(transactions).values(replacement);
+    expect(await bookDueInstallments(app.db, now, { loanId: id })).toEqual({ booked: 1 });
+    expect((await repayments(id)).map((row) => row.installmentN)).toEqual([1, 2]);
   });
 
   it("bulk-delete also skips, and deleting the payoff repayment reopens the loan", async () => {

@@ -77,17 +77,29 @@ function isReinvestment(eventType: string): boolean {
 
 /**
  * The skip for an event that fails `trEventSchema`. It keeps the id and type where the raw value
- * has usable ones: the sync identifies a stored error by its `eventId`.
+ * has usable ones: the sync identifies a stored error by its `eventId`. The simple fields the
+ * manual-map form prefills from are copied too, so mapping the issue does not start blank.
  */
 function skipUnparseable(raw: unknown, issue: string | undefined): MapResult {
   const o = (typeof raw === "object" && raw !== null ? raw : {}) as Record<string, unknown>;
+  const text = (v: unknown) => (typeof v === "string" && v ? v : null);
+  const count = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const currency = text(o.currency);
   return {
     skip: true,
     reason: `unparseable event: ${issue}`,
     severity: "attention",
     code: "unparseable_event",
-    eventId: typeof o.id === "string" && o.id ? o.id : undefined,
-    eventType: typeof o.eventType === "string" ? o.eventType : undefined,
+    eventId: text(o.id) ?? undefined,
+    eventType: text(o.eventType) ?? undefined,
+    raw: {
+      isin: text(o.isin),
+      name: text(o.title),
+      currency: currency?.toUpperCase() ?? null,
+      executedAt: text(o.timestamp),
+      amount: count(o.amount),
+      shares: count(o.shares),
+    },
   };
 }
 

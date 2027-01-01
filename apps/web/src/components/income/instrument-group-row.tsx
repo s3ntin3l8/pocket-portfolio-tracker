@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, Fragment } from "react";
+import { useMemo, Fragment, useId } from "react";
 import { useTranslations, useLocale } from "next-intl";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { formatMoney, cn } from "@/lib/utils";
+import { Collapsible } from "@/components/ui/collapsible";
 import {
   TIMELINE_GRID,
   TimelineBadge,
@@ -29,6 +30,7 @@ export function InstrumentGroupRow({
   const tt = useTranslations("TxType");
   const locale = useLocale();
   const df = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short" });
+  const panelId = useId();
   const label = group.symbol;
   const allForecast = group.hasForecast && !group.hasReceived;
 
@@ -66,6 +68,8 @@ export function InstrumentGroupRow({
       <button
         type="button"
         onClick={onToggle}
+        aria-expanded={expanded}
+        aria-controls={panelId}
         className="flex min-h-hit w-full items-center gap-3.5 border-b border-line px-0.5 py-[11px] text-left hover:bg-muted/40"
       >
         {expanded ? (
@@ -89,8 +93,8 @@ export function InstrumentGroupRow({
           {group.totalLabel}
         </span>
       </button>
-      {expanded &&
-        group.rows.map((e, i) => {
+      <Collapsible open={expanded} id={panelId}>
+        {group.rows.map((e, i) => {
           const mc = e.date.slice(0, 7);
           const showBand = groupByMonth && (i === 0 || group.rows[i - 1].date.slice(0, 7) !== mc);
           const forecast = Boolean(e.status);
@@ -193,6 +197,7 @@ export function InstrumentGroupRow({
             </Fragment>
           );
         })}
+      </Collapsible>
     </div>
   );
 }

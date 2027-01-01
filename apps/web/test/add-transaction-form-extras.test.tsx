@@ -1,7 +1,10 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup, act } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { AddTransactionForm } from "../src/components/add-transaction-form";
+import { ReceiptPhone, type ReceiptModel } from "../src/components/add-transaction-form/receipt";
+import { receiptFigures } from "../src/components/add-transaction-form/totals";
+import { TypeRow } from "../src/components/add-transaction-form/type-row";
 import { type Instrument, type SourceSummary } from "@portfolio/api-client";
 import { useTransactionForm } from "../src/components/add-transaction-form/use-transaction-form";
 import messages from "../messages/en.json";
@@ -19,6 +22,12 @@ import {
 vi.mock("@/lib/api", () => ({
   useApiClient: () => ({ getSourceDocumentUrl }),
 }));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  document.documentElement.style.removeProperty("--transition-collapsible");
+});
 
 // ---------------------------------------------------------------------------
 // TransactionSourcesSection + enrich hint (edit mode, #230)
@@ -422,5 +431,95 @@ describe("the form's field setters", () => {
     // Three setters, two renders — one identity each.
     expect(new Set(byRender.flat()).size).toBe(3);
     expect(last).toEqual(first);
+  });
+});
+
+describe("ReceiptPhone collapsible", () => {
+  const model: ReceiptModel = {
+    type: "buy",
+    figures: receiptFigures("buy", "10", "100", "0", "0"),
+    currency: "EUR",
+    symbol: "VWCE",
+    depot: null,
+    date: "2026-06-01",
+    after: null,
+    converted: null,
+  };
+
+  function renderPhone() {
+    return render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ReceiptPhone model={model} />
+      </NextIntlClientProvider>,
+    );
+  }
+
+  it("keeps the full receipt unmounted closed, opens it and unmounts at once under reduced motion", () => {
+    const { container } = renderPhone();
+    const toggle = screen.getByRole("button");
+    const root = container.querySelector(".collapsible")!;
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(root).toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "false");
+    expect(screen.queryByRole("region", { name: tb.receipt.title })).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(root).not.toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "true");
+    expect(screen.getByRole("region", { name: tb.receipt.title })).toBeInTheDocument();
+
+    vi.stubGlobal("CSS", { supports: vi.fn(() => true) });
+    document.documentElement.style.setProperty("--transition-collapsible", "none");
+    try {
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+      expect(root).toHaveAttribute("hidden");
+      expect(root).toHaveAttribute("data-open", "false");
+      expect(screen.queryByRole("region", { name: tb.receipt.title })).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      document.documentElement.style.removeProperty("--transition-collapsible");
+    }
+  });
+});
+
+describe("TypeRow collapsible", () => {
+  function renderRow() {
+    return render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <TypeRow type="buy" onSelect={vi.fn()} loanRepaymentAvailable={false} />
+      </NextIntlClientProvider>,
+    );
+  }
+
+  it("keeps the extra-types tray unmounted closed, opens it and unmounts at once under reduced motion", () => {
+    renderRow();
+    const toggle = screen.getByRole("button", { name: tb.more });
+    const root = document.getElementById(toggle.getAttribute("aria-controls")!)!;
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(root).toHaveClass("collapsible");
+    expect(root).toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "false");
+    expect(screen.queryByRole("group", { name: tb.group.cash })).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(root).not.toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "true");
+    expect(screen.getByRole("group", { name: tb.group.cash })).toBeInTheDocument();
+
+    vi.stubGlobal("CSS", { supports: vi.fn(() => true) });
+    document.documentElement.style.setProperty("--transition-collapsible", "none");
+    try {
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+      expect(root).toHaveAttribute("hidden");
+      expect(root).toHaveAttribute("data-open", "false");
+      expect(screen.queryByRole("group", { name: tb.group.cash })).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      document.documentElement.style.removeProperty("--transition-collapsible");
+    }
   });
 });

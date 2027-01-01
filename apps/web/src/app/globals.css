@@ -430,14 +430,16 @@
   --animate-sheet-out: sheet-out 160ms ease-in forwards;
   /* The sliding pill of the segmented switches (`ui/sliding-pill.ts`, which reads it). */
   --transition-segment-slide: transform 220ms var(--ease-out-quint);
-  /* Collapsible section height (`details.collapsible` and `ui/collapsible.tsx`). */
+  /* Collapsible section height (`details.collapsible` and `ui/collapsible.tsx`); one duration
+     token feeds both the transition and the unclip delay so they cannot drift apart. */
+  --collapsible-duration: 220ms;
   --transition-collapsible:
-    height 220ms var(--ease-out-quint),
-    content-visibility 220ms var(--ease-out-quint) allow-discrete;
+    height var(--collapsible-duration) var(--ease-out-quint),
+    content-visibility var(--collapsible-duration) var(--ease-out-quint) allow-discrete;
   /* The panel's clip flipped back to `visible` by a zero-length discrete transition that only
      runs when the opening height transition ends; closing keeps only --transition-collapsible,
      so a collapsing section clips from the first frame. */
-  --transition-collapsible-unclip: overflow 0s linear 220ms allow-discrete;
+  --transition-collapsible-unclip: overflow 0s linear var(--collapsible-duration) allow-discrete;
   /* Skeleton shimmer sweep (`animate-shimmer`: `ui/skeleton.tsx`, pull-to-refresh) and a
      content fade-in (`animate-fade-in`, no user today). Here, not in the type-scale
      `@theme inline` block, for the same reason as above: the reduced-motion override has to

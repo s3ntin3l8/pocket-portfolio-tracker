@@ -92,6 +92,9 @@ All of this is on the Gold report's plan card.
 - **Deleting an auto-booked installment is the same as skipping it.** Deleting the repayment
   from the transactions list flags its schedule row, so the next daily run doesn't re-book it.
   Restore it from the plan card.
+- **Deleting every transaction linked to a contract removes the contract.** If other linked
+  rows remain after you delete the drawdown, the contract stays visible and the job pauses
+  installment booking until a drawdown is linked again.
 - **Pay off early.** One repayment settles the remaining principal on the chosen date (plus
   an optional fee, e.g. a penalty or the remaining margin), and `loans.closed_at` is set.
   A closed loan books nothing more; installments not paid on their own show as _Paid off_.

@@ -12,9 +12,12 @@
  *   1019 — statement still generating → retry (up to MAX_RETRIES)
  */
 
+import { isAbortError } from "../../lib/abort-error.js";
+
 const DEFAULT_BASE_URL = "https://ndcdyn.interactivebrokers.com/AccountManagement/FlexWebService";
 const MAX_RETRIES = 10;
 const RETRY_DELAY_MS = 5_000;
+const FLEX_REQUEST_TIMEOUT_MS = 30_000;
 
 export class IbkrFlexError extends Error {
   constructor(
@@ -62,9 +65,21 @@ export function createFlexClient(opts: FlexClientOptions = {}): IbkrFlexClient {
   const fetchFn = opts.fetch ?? globalThis.fetch;
 
   async function get(url: string): Promise<string> {
-    const res = await fetchFn(url);
-    if (!res.ok) throw new IbkrFlexError("error", `HTTP ${res.status} from Flex`);
-    return res.text();
+    const signal = AbortSignal.timeout(FLEX_REQUEST_TIMEOUT_MS);
+    try {
+      const res = await fetchFn(url, { signal });
+      if (!res.ok) throw new IbkrFlexError("error", `HTTP ${res.status} from Flex`);
+      return await res.text();
+    } catch (err) {
+      if (err instanceof IbkrFlexError) throw err;
+      if (signal.aborted || isAbortError(err)) {
+        throw new IbkrFlexError(
+          "error",
+          `Flex request timed out after ${FLEX_REQUEST_TIMEOUT_MS / 1000}s`,
+        );
+      }
+      throw err;
+    }
   }
 
   return {

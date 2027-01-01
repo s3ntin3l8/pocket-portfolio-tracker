@@ -444,7 +444,9 @@ export function mapFlexToDrafts(
       });
       continue;
     }
-    if (delta.isNegative()) {
+    // An `RS` row is a reverse split whatever the sign of its quantity; the docs promise
+    // every one is reported, not staged.
+    if (caType === "RS" || delta.isNegative()) {
       errors.push({
         message:
           `Reverse split not imported: ${symbol} on ${day}, quantity ${ca.quantity} ` +
@@ -453,9 +455,22 @@ export function mapFlexToDrafts(
       });
       continue;
     }
-
-    if (!date) continue;
-    if (!ca.symbol && !ca.isin) continue;
+    if (!date) {
+      errors.push({
+        message:
+          `Split not imported: unparseable date (${rawDate || "missing"}) for ${symbol} ` +
+          `(${description}). Record it by hand`,
+        raw: ca,
+      });
+      continue;
+    }
+    if (!ca.symbol && !ca.isin) {
+      errors.push({
+        message: `Split not imported: no symbol or ISIN for ${day} (${description}). Record it by hand`,
+        raw: ca,
+      });
+      continue;
+    }
 
     // ParsedTransaction has no "split" action, so a forward split is staged as a
     // zero-cost share addition for the user to review.

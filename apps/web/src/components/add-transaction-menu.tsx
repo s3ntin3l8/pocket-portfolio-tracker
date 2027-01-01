@@ -107,8 +107,8 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
   const [menuOnPlus, setMenuOnPlus] = useState(false);
   const [portfolios, setPortfolios] = useState<ImportTargetPortfolio[] | null>(null);
   const [defaultPortfolioId, setDefaultPortfolioId] = useState("");
-  // Whether that default came from the scope (the form shows its scope note); false for a
-  // harvest prefill, whose depot comes from the harvest row itself.
+  // Whether that default came from the scope (the form shows its scope note); false only when
+  // the harvest link pinned its own depot.
   const [initialPortfolioFromScope, setInitialPortfolioFromScope] = useState(true);
   const [initialTransaction, setInitialTransaction] = useState<AddTransactionInitial>();
   // Arrived through the share target (`?shared=1`): Import picks the shared files up.
@@ -329,11 +329,12 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
       const list = await loading;
       if (list === null || request !== deepLinkRequest.current) return;
       // The harvest row names its own depot; accept it only when it is one of the user's
-      // portfolios, otherwise fall back to the scope's default depot.
-      const resolveDepotId = () =>
+      // portfolios, otherwise fall back to the scope's default depot (so its scope note stays).
+      const pinnedDepotId =
         harvestDepotParam && list.some((p) => p.id === harvestDepotParam)
           ? harvestDepotParam
-          : currentDefaultPortfolioId();
+          : null;
+      const resolveDepotId = () => pinnedDepotId ?? currentDefaultPortfolioId();
       const depotId = resolveDepotId();
       const prefill = await loadHarvestPrefill(api, harvestInstrumentParam, depotId);
       // The lot quantity belongs to this depot and this opening.
@@ -344,7 +345,7 @@ function AddFlowHost({ isAdmin, hasPortfolios }: { isAdmin: boolean; hasPortfoli
       )
         return;
       setDefaultPortfolioId(depotId);
-      setInitialPortfolioFromScope(false);
+      setInitialPortfolioFromScope(pinnedDepotId === null);
       openFlow("manual", { returnFocus: returnTo, prefill: prefill ?? undefined, refresh: false });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps

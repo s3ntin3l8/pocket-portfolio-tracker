@@ -1,5 +1,10 @@
+import { createElement, type ComponentProps } from "react";
 import { describe, expect, it } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
 import type { NetWorth, Portfolio } from "@portfolio/api-client";
+import messages from "../messages/en.json";
+import { CashOnHandCard } from "@/components/savings/cash-on-hand-card";
 import { savingsCashOf } from "@/lib/savings-cash";
 
 const depot = (over: Partial<Portfolio> = {}) =>
@@ -94,5 +99,131 @@ describe("savingsCashOf", () => {
       depot(),
     ]);
     expect(out?.fxMissingCurrencies).toEqual([]);
+  });
+
+  it("adds idle rows for an outside-boundary depot from byPortfolio", () => {
+    const out = savingsCashOf(
+      {
+        ...base,
+        idleCash: {},
+        idleCashDisplay: {},
+        byPortfolio: [
+          {
+            portfolioId: "a",
+            name: "A",
+            cashCounted: true,
+            cashDisplay: { EUR: "10" },
+            idleCash: {},
+            idleCashDisplay: {},
+          },
+          {
+            portfolioId: "b",
+            name: "B",
+            cashCounted: false,
+            cashDisplay: {},
+            idleCash: { EUR: "40" },
+            idleCashDisplay: { EUR: "40" },
+          },
+        ],
+      } as unknown as NetWorth,
+      [depot(), depot({ id: "b", name: "B", cashCounted: false })],
+    );
+    expect(out?.rows).toEqual([
+      { depotId: "a", name: "A", currency: "EUR", amount: "10", cashCounted: true, ratePct: null },
+      { depotId: "b", name: "B", currency: "EUR", amount: "40", cashCounted: false, ratePct: null },
+    ]);
+  });
+
+  it("adds an idle row for a one-depot summary of an outside-boundary depot", () => {
+    const out = savingsCashOf(
+      {
+        ...base,
+        cash: {},
+        cashDisplay: {},
+        cashTracked: false,
+        idleCash: { EUR: "40" },
+        idleCashDisplay: { EUR: "40" },
+      } as unknown as NetWorth,
+      [depot({ cashCounted: false })],
+    );
+    expect(out).toEqual({
+      displayCurrency: "EUR",
+      fxMissingCurrencies: [],
+      rows: [
+        {
+          depotId: "d1",
+          name: "Tagesgeld",
+          currency: "EUR",
+          amount: "40",
+          cashCounted: false,
+          ratePct: null,
+        },
+      ],
+    });
+  });
+
+  it("names an idle currency left out for a missing rate, per depot and on a one-depot summary", () => {
+    const one = savingsCashOf(
+      {
+        ...base,
+        cash: {},
+        cashDisplay: {},
+        cashTracked: false,
+        idleCash: { EUR: "40", USD: "5", JPY: "0" },
+        idleCashDisplay: { EUR: "40" },
+      } as unknown as NetWorth,
+      [depot({ cashCounted: false })],
+    );
+    expect(one?.fxMissingCurrencies).toEqual(["USD"]);
+
+    const multi = savingsCashOf(
+      {
+        ...base,
+        idleCash: {},
+        idleCashDisplay: {},
+        byPortfolio: [
+          {
+            portfolioId: "b",
+            name: "B",
+            cashCounted: false,
+            cashDisplay: {},
+            idleCash: { USD: "5" },
+            idleCashDisplay: {},
+          },
+        ],
+      } as unknown as NetWorth,
+      [depot({ id: "b", name: "B", cashCounted: false })],
+    );
+    expect(multi?.fxMissingCurrencies).toEqual(["USD"]);
+  });
+
+  it("renders the idle-money nudge for a mapped outside-boundary row", () => {
+    const out = savingsCashOf(
+      {
+        ...base,
+        cash: {},
+        cashDisplay: {},
+        cashTracked: false,
+        idleCash: { EUR: "40" },
+        idleCashDisplay: { EUR: "40" },
+      } as unknown as NetWorth,
+      [depot({ cashCounted: false })],
+    );
+    render(
+      createElement(
+        NextIntlClientProvider,
+        { locale: "en", messages } as unknown as ComponentProps<typeof NextIntlClientProvider>,
+        createElement(CashOnHandCard, {
+          rows: out!.rows,
+          displayCurrency: out!.displayCurrency,
+          fxMissingCurrencies: out!.fxMissingCurrencies,
+          locale: "en",
+        }),
+      ),
+    );
+    expect(
+      screen.getByText(/€40\.00 outside your savings depots is sitting idle/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Outside the depot's value")).toBeInTheDocument();
   });
 });

@@ -39,6 +39,7 @@ function setUrl(search: string) {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-06-15T12:00:00Z"));
+  getIncomeEventsByYear.mockReset();
   setUrl("");
   vi.spyOn(window.history, "replaceState").mockImplementation((...args) => {
     realReplace(...args);
@@ -49,13 +50,15 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
+const { getIncomeEventsByYear } = vi.hoisted(() => ({ getIncomeEventsByYear: vi.fn() }));
 vi.mock("@/lib/api", () => ({
-  useApiClient: () => ({ listTransactions: vi.fn(async () => []) }),
+  useApiClient: () => ({ getIncomeEventsByYear }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 
 import { IncomeTimeline } from "../src/components/income/income-timeline";
 import type { IncomeEventRow } from "../src/components/income/income-events-table";
+import type { IncomeScope } from "../src/lib/reports/income";
 
 const bbca2026: IncomeEventRow = {
   instrumentId: "i-bbca",
@@ -91,15 +94,23 @@ const sap2025: IncomeEventRow = {
   currency: "EUR",
 };
 
-function tree(rows: IncomeEventRow[]) {
+function tree(
+  rows: IncomeEventRow[],
+  scope: IncomeScope = { kind: "all" },
+  olderYears: string[] = [],
+) {
   return (
     <NextIntlClientProvider locale="en" messages={messages}>
-      <IncomeTimeline rows={rows} locale="en" />
+      <IncomeTimeline rows={rows} locale="en" olderYears={olderYears} scope={scope} />
     </NextIntlClientProvider>
   );
 }
-function wrap(rows: IncomeEventRow[]) {
-  return render(tree(rows));
+function wrap(
+  rows: IncomeEventRow[],
+  scope: IncomeScope = { kind: "all" },
+  olderYears: string[] = [],
+) {
+  return render(tree(rows, scope, olderYears));
 }
 
 describe("IncomeTimeline year as URL state", () => {
@@ -156,6 +167,36 @@ describe("IncomeTimeline", () => {
       expect(screen.queryByText("SAP")).toBeNull();
     } finally {
       vi.useRealTimers();
+    }
+  });
+
+  it("animates a year group through the shared collapsible, instant under reduced motion", () => {
+    wrap([bbca2026, sap2025]);
+    const header = screen.getByRole("button", { name: /^2025/ });
+    const root = header.parentElement!.querySelector(".collapsible")!;
+    expect(header).toHaveAttribute("aria-expanded", "false");
+    expect(root).toHaveClass("collapsible");
+    expect(root).toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "false");
+    expect(screen.queryByText("SAP")).toBeNull();
+
+    fireEvent.click(header);
+    expect(header).toHaveAttribute("aria-expanded", "true");
+    expect(root).not.toHaveAttribute("hidden");
+    expect(root).toHaveAttribute("data-open", "true");
+    expect(screen.getAllByText("SAP").length).toBeGreaterThan(0);
+
+    vi.stubGlobal("CSS", { supports: vi.fn(() => true) });
+    document.documentElement.style.setProperty("--transition-collapsible", "none");
+    try {
+      fireEvent.click(header);
+      expect(header).toHaveAttribute("aria-expanded", "false");
+      expect(root).toHaveAttribute("hidden");
+      expect(root).toHaveAttribute("data-open", "false");
+      expect(screen.queryByText("SAP")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      document.documentElement.style.removeProperty("--transition-collapsible");
     }
   });
 
@@ -287,5 +328,80 @@ describe("IncomeTimeline sticky year headers on resume (#451)", () => {
 
     act(() => frames.forEach((cb) => cb(0)));
     for (const header of headers) expect(header.style.backdropFilter).toBe("");
+  });
+});
+
+describe("IncomeTimeline older years follow the scope", () => {
+  const yearEvent = (
+    portfolioId: string | null,
+    symbol: string,
+    amount: string,
+  ): IncomeEventRow => ({
+    transactionId: `tx-${symbol}`,
+    portfolioId,
+    instrumentId: `i-${symbol}`,
+    symbol,
+    name: symbol,
+    displayName: null,
+    type: "dividend",
+    date: "2024-05-01",
+    amount,
+    currency: "EUR",
+  });
+
+  it("loads a portfolio scope without a holder and drops every other depot's row", async () => {
+    getIncomeEventsByYear.mockResolvedValue({
+      displayCurrency: "EUR",
+      events: [
+        yearEvent("p1", "OWN", "100"),
+        yearEvent("p2", "OTHER", "900"),
+        yearEvent(null, "UNLINKED", "50"),
+      ],
+    });
+    wrap([bbca2026], { kind: "portfolio", portfolioId: "p1" }, ["2024"]);
+
+    fireEvent.click(screen.getByRole("button", { name: /Load 2024/ }));
+
+    expect((await screen.findAllByText("OWN")).length).toBeGreaterThan(0);
+    expect(getIncomeEventsByYear).toHaveBeenCalledWith(2024, undefined);
+    expect(screen.queryByText("OTHER")).toBeNull();
+    expect(screen.queryByText("UNLINKED")).toBeNull();
+    // The subtotal sums only the scoped depot's rows.
+    const header = screen.getByRole("button", { name: /^2024/ });
+    expect(header).toHaveTextContent("€100.00");
+    expect(header).not.toHaveTextContent("€1,050.00");
+  });
+
+  it("passes the holderId for a holder scope", async () => {
+    getIncomeEventsByYear.mockResolvedValue({
+      displayCurrency: "EUR",
+      events: [yearEvent("p2", "HELD", "40")],
+    });
+    wrap([bbca2026], { kind: "holder", holderId: "h1" }, ["2024"]);
+
+    fireEvent.click(screen.getByRole("button", { name: /Load 2024/ }));
+
+    expect((await screen.findAllByText("HELD")).length).toBeGreaterThan(0);
+    expect(getIncomeEventsByYear).toHaveBeenCalledWith(2024, "h1");
+  });
+
+  it("shows an error line after a rejected load and retry loads the year", async () => {
+    getIncomeEventsByYear.mockRejectedValueOnce(new Error("boom")).mockResolvedValueOnce({
+      displayCurrency: "EUR",
+      events: [yearEvent("p1", "RETRIED", "25")],
+    });
+    wrap([bbca2026], { kind: "all" }, ["2024"]);
+
+    fireEvent.click(screen.getByRole("button", { name: /Load 2024/ }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load 2024 payments.");
+    expect(screen.queryByText("RETRIED")).toBeNull();
+    // The bottom "Load {year}" button is not stuck after the failure.
+    expect(screen.getByRole("button", { name: /Load 2024/ })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect((await screen.findAllByText("RETRIED")).length).toBeGreaterThan(0);
+    expect(getIncomeEventsByYear).toHaveBeenCalledTimes(2);
   });
 });

@@ -4,7 +4,12 @@ import { instruments, lastPrices, portfolios, transactions, users } from "@portf
 import { MAX_PRICE_CARRY_FORWARD_DAYS } from "@portfolio/core";
 import type { MarketDataService } from "@portfolio/market-data";
 import { ensureDb, getDb, closeDb } from "../../src/db/client.js";
-import { readThroughQuotes, isStaleQuote, type PricedRef } from "../../src/services/price-cache.js";
+import {
+  readThroughQuotes,
+  isStaleQuote,
+  dropStaleQuotes,
+  type PricedRef,
+} from "../../src/services/price-cache.js";
 import { valuePortfolio } from "../../src/services/valuation.js";
 import { runInFxCachedOnlyScope } from "../../src/lib/fx-cached-only.js";
 
@@ -221,6 +226,12 @@ describe("readThroughQuotes", () => {
       expect(isStaleQuote(undefined, now)).toBe(false);
       expect(isStaleQuote("not-a-date", now)).toBe(false);
       expect(isStaleQuote("2020-01-01T00:00:00.000Z", now)).toBe(true);
+    });
+
+    it("isStaleQuote keeps a quote whose asOf is in the future", () => {
+      const future = new Date(now.getTime() + 3_600_000).toISOString();
+      expect(isStaleQuote(future, now)).toBe(false);
+      expect(dropStaleQuotes({ a: { asOf: future } }, now).a).toEqual({ asOf: future });
     });
 
     // Wall-clock dependent: valuation.ts calls readThroughQuotes without its `now`, so the

@@ -378,6 +378,31 @@ describe("ApiTokensManager", () => {
     expect(screen.queryByText(mp.tokensEmpty)).not.toBeInTheDocument();
   });
 
+  it("shows the tokens a successful Retry re-reads instead of the mount-time empty list", () => {
+    const client: ApiTokensClient = {
+      listApiTokens: vi.fn(),
+      createApiToken: vi.fn(),
+      deleteApiToken: vi.fn(),
+    };
+    const view = render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ApiTokensManager
+          client={client}
+          initialTokens={[]}
+          failure={{ status: "rate_limited", retryAfter: null }}
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText(messages.DataState.rateLimitedTitle)).toBeInTheDocument();
+    view.rerender(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ApiTokensManager client={client} initialTokens={[existing]} failure={null} />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText("old-cli")).toBeInTheDocument();
+    expect(screen.queryByText(mp.tokensEmpty)).not.toBeInTheDocument();
+  });
+
   it("clears the failure state once creating a token re-reads the list", async () => {
     const client: ApiTokensClient = {
       listApiTokens: vi.fn(async () => [{ ...existing, name: "new-cli" }]),

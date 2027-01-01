@@ -12,6 +12,7 @@ import {
   TriangleAlert,
   XCircle,
 } from "lucide-react";
+import { apiErrorCode } from "@portfolio/api-client";
 import type {
   AdminAiConnection,
   AdminAiModel,
@@ -23,12 +24,13 @@ import type {
 } from "@portfolio/api-client";
 import { BentoBox } from "@/components/holdings/bento-box";
 import { Button } from "@/components/ui/button";
+import { Collapsible } from "@/components/ui/collapsible";
 import { Select } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { CredentialEditorPanel } from "@/components/admin/credential-editor-panel";
 import { ModelCombobox } from "@/components/admin-ai/model-combobox";
-import { EFFORTS } from "@/components/admin-ai/types";
+import { EFFORTS, TASK_SAVE_ERRORS, type TaskFallback } from "@/components/admin-ai/types";
 import { SettingsColumns } from "@/components/settings-frame/settings-frame";
 import { useAutoSave } from "@/lib/use-auto-save";
 import { cn } from "@/lib/utils";
@@ -94,9 +96,23 @@ interface TaskValue {
   provider: string | null;
   model: string | null;
   effort: string | null;
+  fallback: TaskFallback | null;
 }
+const sameFallback = (a: TaskValue["fallback"], b: TaskValue["fallback"]) =>
+  a?.provider === b?.provider && a?.model === b?.model;
 const sameTask = (a: TaskValue, b: TaskValue) =>
-  a.provider === b.provider && a.model === b.model && a.effort === b.effort;
+  a.provider === b.provider &&
+  a.model === b.model &&
+  a.effort === b.effort &&
+  sameFallback(a.fallback, b.fallback);
+
+type TaskSaveError = (typeof TASK_SAVE_ERRORS)[keyof typeof TASK_SAVE_ERRORS];
+
+function modelCredential(connection: AdminAiConnection | undefined) {
+  return connection
+    ? `${connection.hasKey}${connection.hasUrl}${connection.keySource}${connection.url ?? ""}${connection.keyHint ?? ""}`
+    : "";
+}
 
 /**
  * One task row (document reading, the assistant): provider, model and (Claude, assistant)
@@ -122,22 +138,46 @@ function TaskRow({
   const { task } = setting;
   const providerId = React.useId();
   const effortId = React.useId();
+  const errorId = React.useId();
+  const [saveError, setSaveError] = React.useState<TaskSaveError | null>(null);
+  const fallback = setting.fallback ?? null;
   const value = React.useMemo<TaskValue>(
-    () => ({ provider: setting.provider, model: setting.model, effort: setting.effort }),
-    [setting.provider, setting.model, setting.effort],
+    () => ({ provider: setting.provider, model: setting.model, effort: setting.effort, fallback }),
+    [setting.provider, setting.model, setting.effort, fallback],
   );
+  // Compare against the last server response when the queued request runs. Omit an unchanged
+  // fallback so a disconnected fallback cannot block edits to the primary.
+  const savedFallback = React.useRef(value.fallback);
+  React.useLayoutEffect(() => {
+    savedFallback.current = fallback;
+  }, [fallback]);
   const auto = useAutoSave<TaskValue>({
     value,
     isEqual: sameTask,
-    save: async (next) =>
-      onSaved(
-        await client.updateAdminAiTask(task, {
+    save: async (next) => {
+      setSaveError(null);
+      try {
+        const response = await client.updateAdminAiTask(task, {
           provider: next.provider,
           model: next.provider ? next.model : null,
           effort:
             next.provider === "claude" && task === "chat" ? (next.effort as Effort | null) : null,
-        }),
-      ),
+          ...(!sameFallback(next.fallback, savedFallback.current) && {
+            fallback: next.fallback
+              ? { provider: next.fallback.provider, model: next.fallback.model }
+              : null,
+          }),
+        });
+        savedFallback.current = response.tasks.find((row) => row.task === task)?.fallback ?? null;
+        onSaved(response);
+      } catch (error) {
+        const code = apiErrorCode(error);
+        if (code && Object.hasOwn(TASK_SAVE_ERRORS, code)) {
+          setSaveError(TASK_SAVE_ERRORS[code as keyof typeof TASK_SAVE_ERRORS]);
+        }
+        throw error;
+      }
+    },
   });
   // A provider picked but not saved yet: it needs a model first.
   const [pendingProvider, setPendingProvider] = React.useState<string | null>(null);
@@ -148,13 +188,14 @@ function TaskRow({
     client,
     provider,
     task,
-    connection
-      ? `${connection.hasKey}${connection.hasUrl}${connection.keySource}${connection.url ?? ""}${connection.keyHint ?? ""}`
-      : "",
+    modelCredential(connection),
   );
   const options = connections.filter((c) => c.configured || c.id === setting.provider);
   const showEffort = task === "chat" && provider === "claude";
   const local = connection?.local === true;
+  // Match the API's fail-closed restriction for a URL whose locality cannot be judged.
+  const requiresLocalFallback =
+    local || Boolean(connection?.url && !/^https?:\/\//i.test(connection.url));
   const privacy =
     task === "chat"
       ? local
@@ -168,7 +209,7 @@ function TaskRow({
   const pickProvider = (next: string) => {
     if (next === "") {
       setPendingProvider(null);
-      void auto.commit({ provider: null, model: null, effort: null });
+      void auto.commit({ provider: null, model: null, effort: null, fallback: null });
     } else if (next === auto.value.provider) {
       setPendingProvider(null);
     } else {
@@ -179,7 +220,19 @@ function TaskRow({
     if (pendingProvider) {
       const p = pendingProvider;
       setPendingProvider(null);
-      void auto.commit({ provider: p, model: m, effort: null });
+      const current = auto.current();
+      // A new primary can make the old fallback ineligible. Save the change atomically so Undo
+      // can restore both providers.
+      const fallbackConnection = connections.find((c) => c.id === current.fallback?.provider);
+      const keepFallback =
+        current.fallback?.provider !== p &&
+        (!requiresLocalFallback || fallbackConnection?.local === true);
+      void auto.commit({
+        provider: p,
+        model: m,
+        effort: null,
+        fallback: keepFallback ? current.fallback : null,
+      });
     } else {
       void auto.commit({ ...auto.current(), model: m });
     }
@@ -290,8 +343,162 @@ function TaskRow({
             {ta("aiTaskUnusable")}
           </p>
         )}
+        {provider && auto.value.provider && !pendingProvider && (
+          <FallbackControls
+            task={task}
+            title={title}
+            primary={provider}
+            primaryLocal={requiresLocalFallback}
+            saved={setting.fallback}
+            value={auto.value.fallback}
+            connections={connections}
+            client={client}
+            errorId={saveError ? errorId : undefined}
+            onChange={(fallback) => void auto.commit({ ...auto.current(), fallback })}
+          />
+        )}
+        {saveError && (
+          <p id={errorId} role="alert" className="text-body-sm text-destructive">
+            {ta(saveError)}
+          </p>
+        )}
       </div>
       {children}
+    </div>
+  );
+}
+
+function FallbackControls({
+  task,
+  title,
+  primary,
+  primaryLocal,
+  saved,
+  value,
+  connections,
+  client,
+  errorId,
+  onChange,
+}: {
+  task: Task;
+  title: string;
+  primary: string;
+  primaryLocal: boolean;
+  saved: AdminAiTask["fallback"];
+  value: TaskFallback | null;
+  connections: AdminAiConnection[];
+  client: AdminAiSectionClient;
+  errorId?: string;
+  onChange: (value: TaskFallback | null) => void;
+}) {
+  const t = useTranslations("Admin");
+  const tv = useTranslations("AdminView");
+  const id = React.useId();
+  const hintId = React.useId();
+  const [pending, setPending] = React.useState("");
+  const options = connections.filter(
+    (c) => c.configured && c.id !== primary && (!primaryLocal || c.local === true),
+  );
+  const pendingProvider = options.some((c) => c.id === pending) ? pending : "";
+  const provider = pendingProvider || (value?.provider ?? "");
+  const connection = connections.find((c) => c.id === provider);
+  const { models, loading, failed } = useModels(
+    client,
+    provider,
+    task,
+    modelCredential(connection),
+  );
+  const local = connection?.local ?? (sameFallback(value, saved) && saved?.local === true);
+  const label = connection?.label ?? provider;
+  const unavailable = !pendingProvider && value && sameFallback(value, saved) && !saved?.usable;
+  const currentIsOption = options.some((c) => c.id === provider);
+  const privacy = local
+    ? t(task === "chat" ? "aiPrivacyLocalChat" : "aiPrivacyLocalVision")
+    : t(task === "chat" ? "aiFallbackPrivacyChat" : "aiFallbackPrivacyVision", { provider: label });
+
+  return (
+    <div className="grid min-w-0 gap-3">
+      <div className="grid gap-3 tab:grid-cols-2">
+        <div className="grid min-w-0 content-start gap-1.5">
+          <label htmlFor={id} className="text-body-sm text-muted-foreground">
+            {t("aiFallback")}
+          </label>
+          <Select
+            id={id}
+            className="min-w-0"
+            value={provider}
+            aria-describedby={
+              [primaryLocal && hintId, errorId].filter(Boolean).join(" ") || undefined
+            }
+            onChange={(e) => {
+              const next = e.target.value;
+              setPending(next === value?.provider ? "" : next);
+              if (!next) onChange(null);
+            }}
+          >
+            <option value="">{t("aiFallbackNone")}</option>
+            {provider && !currentIsOption && (
+              <option value={provider} disabled>
+                {connection?.configured ? label : t("aiProviderNotConnected", { label })}
+              </option>
+            )}
+            {options.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </Select>
+          {primaryLocal && (
+            <p id={hintId} className="text-body-sm text-muted-foreground">
+              {t("aiFallbackLocalHint")}
+            </p>
+          )}
+        </div>
+        {provider && (
+          <div className="grid min-w-0 content-start gap-1.5">
+            <span className="text-body-sm text-muted-foreground">{t("aiFallbackModel")}</span>
+            <ModelCombobox
+              key={provider}
+              label={`${t("aiFallbackModel")}: ${title}`}
+              value={pendingProvider ? "" : (value?.model ?? "")}
+              onChange={(model) => {
+                setPending("");
+                onChange({ provider, model });
+              }}
+              models={models}
+              loading={loading}
+              failed={failed}
+              disabled={!currentIsOption}
+              capability={task === "vision" ? "vision" : "tools"}
+              defaultOpen={Boolean(pendingProvider)}
+            />
+            {pendingProvider && (
+              <span className="text-body-sm text-muted-foreground">{tv("aiPickModel")}</span>
+            )}
+          </div>
+        )}
+      </div>
+      {provider && !unavailable && (
+        <p
+          className={cn(
+            "flex items-start gap-2 rounded-tile bg-muted px-3 py-2 text-body-sm",
+            local ? "text-foreground" : "text-muted-foreground",
+          )}
+        >
+          {local ? (
+            <ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden />
+          ) : (
+            <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+          )}
+          {privacy}
+        </p>
+      )}
+      {unavailable && (
+        <p role="status" className="inline-flex items-center gap-1.5 text-body-sm font-medium">
+          <TriangleAlert className="size-3.5 shrink-0" aria-hidden />
+          {t("aiFallbackUnusable")}
+        </p>
+      )}
     </div>
   );
 }
@@ -380,6 +587,7 @@ function ConnectionRow({
 }) {
   const t = useTranslations("AdminView");
   const ta = useTranslations("Admin");
+  const panelId = React.useId();
   const [test, setTest] = React.useState<TestResult | null>(null);
   const isUrl = c.credential === "url";
   const stored = hasCredential(c);
@@ -468,6 +676,7 @@ function ConnectionRow({
                 variant="outline"
                 size="icon"
                 aria-expanded={editing}
+                aria-controls={panelId}
                 aria-label={
                   isUrl
                     ? t("connEditUrlFor", { provider: c.label })
@@ -483,6 +692,7 @@ function ConnectionRow({
                 variant="outline"
                 size="sm"
                 aria-expanded={editing}
+                aria-controls={panelId}
                 onClick={() => onEdit(true)}
               >
                 {isUrl ? t("connSetUrl") : ta("credentialSet")}
@@ -519,7 +729,7 @@ function ConnectionRow({
           />
         </div>
       )}
-      {editing && (
+      <Collapsible open={editing} id={panelId}>
         <CredentialEditorPanel
           label={c.label}
           isUrl={isUrl}
@@ -545,7 +755,7 @@ function ConnectionRow({
           }}
           onClose={() => onEdit(false)}
         />
-      )}
+      </Collapsible>
     </li>
   );
 }

@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { parseCsv } from "../../src/services/parsers/csv.js";
 import { parseIbkr } from "../../src/services/parsers/ibkr.js";
 import { parseCoinbase } from "../../src/services/parsers/coinbase.js";
@@ -7,7 +7,12 @@ import { ClaudeVisionParser } from "../../src/services/parsers/claude.js";
 import { GeminiVisionParser } from "../../src/services/parsers/gemini.js";
 import { OpenRouterVisionParser } from "../../src/services/parsers/openrouter.js";
 import { OllamaVisionParser } from "../../src/services/parsers/ollama.js";
-import { TRANSACTIONS_TOOL_SCHEMA, validateDrafts } from "../../src/services/parsers/shared.js";
+import {
+  TRANSACTIONS_TOOL_SCHEMA,
+  VISION_TIMEOUT_MS,
+  validateDrafts,
+} from "../../src/services/parsers/shared.js";
+import { fakeAbortTimeouts } from "../fake-abort-timeouts.js";
 
 const IMAGE = { data: Buffer.from("img"), mimeType: "image/png" } as const;
 
@@ -302,6 +307,25 @@ describe("ClaudeVisionParser", () => {
       fetch: mockFetch({}, false, 429),
     });
     await expect(parser.parse(IMAGE)).rejects.toThrow("claude_vision_error_429");
+  });
+
+  it("rejects after VISION_TIMEOUT_MS when the vision request hangs", async () => {
+    vi.useFakeTimers();
+    try {
+      const timeout = fakeAbortTimeouts();
+      const hang = ((_url: unknown, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+        })) as unknown as typeof fetch;
+      const parser = new ClaudeVisionParser("sk-test", { fetch: hang });
+      const assertion = expect(parser.parse(IMAGE)).rejects.toThrow();
+      await vi.advanceTimersByTimeAsync(VISION_TIMEOUT_MS);
+      await assertion;
+      expect(timeout).toHaveBeenCalledWith(VISION_TIMEOUT_MS);
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
   });
 
   it("sends a PDF as a document block and an image as an image block", async () => {

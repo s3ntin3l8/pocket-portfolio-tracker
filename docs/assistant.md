@@ -212,7 +212,9 @@ be loaded. A credential is an encrypted DB value, else the provider's env var; s
 
 The vision and chat tasks may each store one **fallback** provider and model (`PATCH /admin/ai/tasks/:task` with
 `fallback: { provider, model }`; `null` clears it, leaving it out keeps it, and switching the task off clears it).
-The admin page has no picker for it yet.
+On `/admin/ai`, each task with a primary has a **Fallback** select. Choose a provider and then a model
+to save the pair, or choose **None** to clear it. The select excludes the primary provider and offers
+only local providers when the primary is local.
 
 - **Local or nothing:** a local primary (`local`, derived from its URL) never falls back to a provider that is not
   local. Saving such a pair is refused (`fallback_not_local`), and because a URL can be repointed afterwards, a stored

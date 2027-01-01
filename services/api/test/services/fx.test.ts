@@ -17,6 +17,7 @@ import {
   getFxProvider,
   type FxProvider,
 } from "../../src/services/fx.js";
+import { fakeAbortTimeouts } from "../fake-abort-timeouts.js";
 
 describe("makeFxRateFn", () => {
   it("returns 1 for same currency and known foreign rates to base", () => {
@@ -97,6 +98,46 @@ describe("FrankfurterFxProvider", () => {
     const fetchMock = (async () => ({ ok: false }) as Response) as typeof fetch;
     const p = new FrankfurterFxProvider("https://fx.example/v2", fetchMock);
     expect(await p.getRateHistory("USD", "IDR", "2026-05-01", "2026-05-02")).toEqual({});
+  });
+
+  it("times out a hanging getRate to null after 10s", async () => {
+    vi.useFakeTimers();
+    try {
+      const timeout = fakeAbortTimeouts();
+      const hang = ((_url: unknown, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+        })) as unknown as typeof fetch;
+      const p = new FrankfurterFxProvider("https://fx.example/v2", hang);
+      const assertion = expect(p.getRate("USD", "IDR")).resolves.toBeNull();
+      await vi.advanceTimersByTimeAsync(10_000);
+      await assertion;
+      expect(timeout).toHaveBeenCalledWith(10_000);
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
+  });
+
+  it("times out a hanging getRateHistory to {} after 10s", async () => {
+    vi.useFakeTimers();
+    try {
+      const timeout = fakeAbortTimeouts();
+      const hang = ((_url: unknown, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+        })) as unknown as typeof fetch;
+      const p = new FrankfurterFxProvider("https://fx.example/v2", hang);
+      const assertion = expect(
+        p.getRateHistory("USD", "IDR", "2026-05-01", "2026-05-02"),
+      ).resolves.toEqual({});
+      await vi.advanceTimersByTimeAsync(10_000);
+      await assertion;
+      expect(timeout).toHaveBeenCalledWith(10_000);
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
   });
 });
 

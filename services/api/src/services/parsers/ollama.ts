@@ -4,6 +4,7 @@ import { visionFetch } from "./request.js";
 import { openAiImagePart } from "../ai/media-blocks.js";
 import {
   JSON_EXTRACTION_PROMPT,
+  VISION_TIMEOUT_MS,
   parseJsonObject,
   validateContracts,
   validateDrafts,
@@ -85,6 +86,7 @@ export class OllamaVisionParser implements ScreenshotParser {
     const imagePart = openAiImagePart(image.mimeType, image.data.toString("base64"));
     const res = await visionFetch(this.doFetch, `${this.baseUrl}/v1/chat/completions`, {
       method: "POST",
+      signal: AbortSignal.timeout(VISION_TIMEOUT_MS),
       headers: {
         "content-type": "application/json",
         ...(this.apiKey ? { authorization: `Bearer ${this.apiKey}` } : {}),

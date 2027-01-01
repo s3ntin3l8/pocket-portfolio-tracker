@@ -7,6 +7,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { cn, formatDate } from "@/lib/utils";
 import { formatMoney, type ReceiptFigures, type ReceiptLine } from "./totals";
 import { DepotMark, type DepotOption } from "./depot-field";
+import { Collapsible } from "@/components/ui/collapsible";
 
 /** Everything a receipt shows, worked out once by the form. */
 export interface ReceiptModel {
@@ -242,12 +243,14 @@ export function ReceiptPhone({ model }: { model: ReceiptModel }) {
   const r = useReceiptText(model);
   const [open, setOpen] = useState(false);
   return (
-    <div className="grid gap-2">
-      {open && (
-        <div className="max-h-[55vh] overflow-y-auto overscroll-contain border-b border-border pb-3">
-          <Receipt model={model} />
+    <div>
+      <Collapsible open={open}>
+        <div className="pb-2">
+          <div className="max-h-[55vh] overflow-y-auto overscroll-contain border-b border-border pb-3">
+            <Receipt model={model} />
+          </div>
         </div>
-      )}
+      </Collapsible>
       <button
         type="button"
         aria-expanded={open}

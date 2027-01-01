@@ -53,9 +53,11 @@ test("a received payment opens from the timeline with its breakdown; × leaves a
     }
     await expect(yearHeader).toHaveAttribute("aria-expanded", "true", { timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
-  // A received row carries no "est." tag. Scope to the expanded year's group.
-  const received = yearHeader
-    .locator("xpath=..")
+  // A received row carries no "est." tag. Scope to the panel the header controls.
+  const panelId = await yearHeader.getAttribute("aria-controls");
+  expect(panelId).toBeTruthy();
+  const received = timeline
+    .locator(`[id="${panelId}"]`)
     .locator("[role=button]")
     .filter({ visible: true })
     .filter({ hasNotText: /est\./i });

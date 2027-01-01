@@ -140,6 +140,13 @@
       "viewports": ["desktop", "phone"]
     },
     {
+      "name": "activity-drafts-selected",
+      "serial": true,
+      "path": "/en/transactions?status=draft",
+      "tags": ["check", "audit"],
+      "viewports": ["phone"]
+    },
+    {
       "name": "insights",
       "path": "/en/insights",
       "tags": ["presentation", "check", "audit"]
@@ -676,6 +683,9 @@
       "steps": [
         {
           "waitFor": "role=region[name=\"Person total\"]"
+        },
+        {
+          "waitFor": "role=region[name=\"Depots by value\"]"
         }
       ],
       "tags": ["check", "audit"],
@@ -1090,19 +1100,6 @@
           "click": "role=button[name='Reorder']"
         }
       ],
-      "viewports": ["phone"]
-    },
-    {
-      "name": "admin-ai",
-      "path": "/en/admin/ai",
-      "tags": ["check", "audit"],
-      "viewports": ["phone"]
-    },
-    {
-      "name": "admin-ai-id",
-      "path": "/id/admin/ai",
-      "tags": ["check", "audit"],
-      "schemes": ["dark"],
       "viewports": ["phone"]
     },
     {
@@ -1763,7 +1760,7 @@
       "schemes": ["dark"],
       "steps": [
         {
-          "click": "role=link[name=\"MSFT\"] >> nth=0"
+          "click": "role=link[name=\"VFV\"] >> nth=0"
         },
         {
           "waitFor": "role=region[name=\"Income from this position\"]"
@@ -2109,6 +2106,21 @@
           "waitFor": "role=dialog"
         }
       ]
+    },
+    {
+      "name": "admin-ai",
+      "path": "/en/admin/ai",
+      "serial": true,
+      "tags": ["check", "audit"],
+      "viewports": ["phone"]
+    },
+    {
+      "name": "admin-ai-id",
+      "path": "/id/admin/ai",
+      "serial": true,
+      "tags": ["check", "audit"],
+      "schemes": ["dark"],
+      "viewports": ["phone"]
     }
   ],
   "viewports": {

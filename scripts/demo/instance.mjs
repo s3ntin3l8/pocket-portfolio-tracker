@@ -563,6 +563,9 @@ export async function startDemo({
       // A scripted chat provider (no network, no key) so the assistant panel can be rendered.
       // The API refuses it against anything but this embedded database (demo-stub.ts).
       DEMO_CHAT_STUB: "1",
+      // Configurable but never auto-selected. The Admin AI scenes pin the fixture vision model;
+      // the loopback fixture URL cannot send demo data off-host.
+      OPENAI_COMPAT_BASE_URL: "http://127.0.0.1:1",
       // Local folder storage: the default S3 backend would try to reach (and,
       // outside production, create a bucket on) an object store.
       STORAGE_PROVIDER: "folder",

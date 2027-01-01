@@ -38,7 +38,8 @@ import {
 } from "./use-import-queue";
 import type { ImportClient, ImportResult, ImportTask } from "./types";
 
-const ACCEPT_ALL = ".csv,text/csv,image/*,application/pdf";
+const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp";
+const ACCEPT_ALL = `.csv,text/csv,${IMAGE_ACCEPT},application/pdf`;
 const ACCEPT_FILES = ".csv,text/csv,application/pdf";
 
 const KIND_ICON = { image: ImageIcon, pdf: FileText, csv: Sheet } as const;
@@ -428,7 +429,7 @@ function PhonePickers({ onFiles }: { onFiles: (files: File[]) => void }) {
           t("takePhoto"),
           <input
             type="file"
-            accept="image/*"
+            accept={IMAGE_ACCEPT}
             capture="environment"
             aria-label={t("takePhotoLabel")}
             className={input}
@@ -440,7 +441,7 @@ function PhonePickers({ onFiles }: { onFiles: (files: File[]) => void }) {
           t("photos"),
           <input
             type="file"
-            accept="image/*"
+            accept={IMAGE_ACCEPT}
             multiple
             aria-label={t("photosLabel")}
             className={input}

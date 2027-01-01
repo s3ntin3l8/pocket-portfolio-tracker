@@ -140,6 +140,13 @@ const valuationShape = {
   cashTracked: z.boolean(),
   /** `cash` converted into `displayCurrency`; a currency with no FX rate is absent. */
   cashDisplay: z.record(z.string(), decimalOut),
+  /**
+   * Native cash outside the investment boundary (`cashCounted = false`) when a cash-account
+   * movement exists; `{}` otherwise. Display-only, never part of net worth.
+   */
+  idleCash: z.record(z.string(), decimalOut).optional(),
+  /** `idleCash` converted into `displayCurrency`; a currency with no FX rate is absent. */
+  idleCashDisplay: z.record(z.string(), decimalOut).optional(),
   netWorth: decimalOut,
   totalCost: decimalOut,
   totalMarketValue: decimalOut,
@@ -196,6 +203,10 @@ export const netWorthPortfolioResponseSchema = z.looseObject({
   totalDayChange: decimalOut,
   /** That depot's cash in the display currency; a currency with no FX rate is absent. */
   cashDisplay: z.record(z.string(), decimalOut),
+  /** Native idle cash outside this depot's boundary; `{}` unless `cashCounted` is false and tracked. */
+  idleCash: z.record(z.string(), decimalOut),
+  /** That depot's idle cash in the display currency; a currency with no FX rate is absent. */
+  idleCashDisplay: z.record(z.string(), decimalOut),
   holdings: z.array(depotHoldingResponseSchema),
 });
 

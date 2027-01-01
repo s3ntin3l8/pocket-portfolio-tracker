@@ -12,6 +12,10 @@ import { useTranslations } from "next-intl";
 import { Calendar, ChevronDown, ChevronRight, Check, SearchX } from "lucide-react";
 import { useRegisterPageCommands } from "@/components/page-commands";
 import { Spinner } from "@/components/ui/spinner";
+import { Button } from "@/components/ui/button";
+import { Collapsible } from "@/components/ui/collapsible";
+import { useApiClient } from "@/lib/api";
+import type { IncomeScope } from "@/lib/reports/income";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -47,6 +51,9 @@ type TimelineGroup = {
   assumptions?: ReactNode;
 };
 
+/** The panel a year header controls; the header and its Collapsible share the id. */
+const yearPanelId = (year: string) => `income-year-panel-${year}`;
+
 /** A year group's sticky header: a tappable `backdrop-filter` layer, so it repaints on resume
  *  (#451). Its own component so each header owns a ref. */
 function YearHeaderButton(props: Omit<ComponentProps<"button">, "type" | "className" | "ref">) {
@@ -77,12 +84,16 @@ export function IncomeTimeline({
   rows,
   locale,
   olderYears = [],
+  scope,
 }: {
   rows: IncomeEventRow[];
   locale: string;
   olderYears?: string[];
+  /** The selection the page figures were loaded for: older years load from the same scope. */
+  scope: IncomeScope;
 }) {
   const t = useTranslations("Income");
+  const api = useApiClient();
   // The year filter is URL state (`?year=`), shallow: a deep link opens on that year.
   const searchParams = useSearchParams();
   const pathname = usePathname();
@@ -110,6 +121,7 @@ export function IncomeTimeline({
   };
   const [loadedYears, setLoadedYears] = useState<Map<string, IncomeEventRow[]>>(new Map());
   const [loadingYear, setLoadingYear] = useState<string | null>(null);
+  const [failedYears, setFailedYears] = useState<Set<string>>(new Set());
 
   // Collapsible state — current year + next year expanded by default
   const [expanded, setExpanded] = useState<Set<string>>(() => {
@@ -217,13 +229,27 @@ export function IncomeTimeline({
     if (loadedYears.has(year) || loadingYear === year) return;
     setLoadingYear(year);
     try {
-      const res = await fetch(`/api/backend/networth/income?eventsYear=${year}`);
-      if (!res.ok) return;
-      const data = await res.json();
-      setLoadedYears((prev) => new Map(prev).set(year, data.events));
+      const holderId = scope.kind === "holder" ? scope.holderId : undefined;
+      const data = await api.getIncomeEventsByYear(Number(year), holderId);
+      // The events endpoint has no portfolio filter (and no holderId for a portfolio scope),
+      // so a portfolio scope keeps only its own rows — null portfolioId is another depot's or
+      // unlinked and must not be shown or summed here either.
+      const events = data.events.filter((e) =>
+        scope.kind === "portfolio" ? e.portfolioId === scope.portfolioId : true,
+      );
+      setLoadedYears((prev) => new Map(prev).set(year, events));
+      // Clear the failure only once the year arrived, so a retry keeps its group (and its
+      // in-place spinner) instead of dropping it from the timeline while in flight.
+      setFailedYears((prev) => {
+        if (!prev.has(year)) return prev;
+        const next = new Set(prev);
+        next.delete(year);
+        return next;
+      });
       setExpanded((prev) => new Set(prev).add(year));
     } catch {
-      // Ignore — user can retry by clicking again
+      setFailedYears((prev) => new Set(prev).add(year));
+      setExpanded((prev) => new Set(prev).add(year));
     } finally {
       setLoadingYear(null);
     }
@@ -276,6 +302,15 @@ export function IncomeTimeline({
     !existingYears.has(yearFilter)
   ) {
     timelineGroups.push({ year: yearFilter });
+  }
+
+  // A failed older year still gets its own group so its error line and retry control show.
+  const groupYears = new Set(timelineGroups.map((g) => g.year));
+  for (const y of olderYears
+    .filter((y) => failedYears.has(y) && !loadedYears.has(y) && !groupYears.has(y))
+    .sort((a, b) => Number(b) - Number(a))) {
+    timelineGroups.push({ year: y });
+    groupYears.add(y);
   }
 
   const hasActiveTextFilter = statusFilter !== "all" || query.trim() !== "";
@@ -422,6 +457,7 @@ export function IncomeTimeline({
               <div key={g.year}>
                 <YearHeaderButton
                   aria-expanded={isOpen}
+                  aria-controls={yearPanelId(g.year)}
                   onClick={() => {
                     toggle(g.year);
                     if (!hasRows && !lazyRows && loadingYear !== g.year) loadYear(g.year);
@@ -447,24 +483,36 @@ export function IncomeTimeline({
                   )}
                 </YearHeaderButton>
 
-                {isOpen && (
-                  <>
-                    {g.assumptions && (
-                      <p className="pt-2 text-body-sm text-muted-foreground">{g.assumptions}</p>
-                    )}
-                    {loadingYear === g.year && !lazyRows ? (
-                      <div className="flex justify-center py-6">
-                        <Spinner size="md" className="text-muted-foreground" />
-                      </div>
-                    ) : displayRows ? (
-                      <IncomeEventsTable
-                        rows={displayRows}
-                        groupByMonth
-                        groupByInstrument={groupByInstrument}
-                      />
-                    ) : null}
-                  </>
-                )}
+                <Collapsible open={isOpen} id={yearPanelId(g.year)}>
+                  {g.assumptions && (
+                    <p className="pt-2 text-body-sm text-muted-foreground">{g.assumptions}</p>
+                  )}
+                  {loadingYear === g.year && !lazyRows ? (
+                    <div className="flex justify-center py-6">
+                      <Spinner size="md" className="text-muted-foreground" />
+                    </div>
+                  ) : displayRows ? (
+                    <IncomeEventsTable
+                      rows={displayRows}
+                      groupByMonth
+                      groupByInstrument={groupByInstrument}
+                    />
+                  ) : failedYears.has(g.year) ? (
+                    <div role="alert" className="grid justify-items-start gap-2 py-3">
+                      <p className="text-body-sm text-muted-foreground">
+                        {t("yearLoadError", { year: g.year })}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void loadYear(g.year)}
+                      >
+                        {t("yearLoadRetry")}
+                      </Button>
+                    </div>
+                  ) : null}
+                </Collapsible>
               </div>
             );
           })}

@@ -99,14 +99,14 @@ export async function bookDueInstallments(
             inArray(transactions.type, ["loan_repayment", "loan_drawdown"]),
           ),
         );
+      const drawdown = existing.find((t) => t.type === "loan_drawdown");
+      if (!drawdown) return;
+
       const covered = new Set(
         existing.flatMap((t) =>
           t.type === "loan_repayment" && t.installmentN != null ? [t.installmentN] : [],
         ),
       );
-      // Inherit the contract's own source (screenshot/pdf/…) so the rows group with its legs.
-      const source = existing.find((t) => t.type === "loan_drawdown")?.source ?? "manual";
-
       for (const row of due.filter((r) => !covered.has(r.n))) {
         const [written] = await tx
           .insert(transactions)
@@ -119,7 +119,7 @@ export async function bookDueInstallments(
             fees: new Decimal(row.sewaModal).toString(),
             currency: loan.currency,
             executedAt: new Date(`${row.dueDate}T00:00:00.000Z`),
-            source,
+            source: drawdown.source,
             importId: loan.importId,
             loanId: loan.id,
             installmentN: row.n,

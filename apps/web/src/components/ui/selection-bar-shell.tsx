@@ -33,8 +33,9 @@ export function SelectionBarShell({
   onDismiss: () => void;
   dismissLabel: string;
   className?: string;
-  /** The actions row — right-aligned when it fits, scrolls from its start when it doesn't
-   *  (`justify-end` would clip the overflowing start, unreachable by scrolling) — omitted (no empty action tray) when there's nothing to show. */
+  /** The actions row — right-aligned inline on md+, and wrapped onto as many lines as it
+   *  needs below md (never sideways-scrolled, so no action can be clipped out of reach) —
+   *  omitted (no empty action tray) when there's nothing to show. */
   children?: React.ReactNode;
 }) {
   useFullScreenOverlayRegistration(true);
@@ -45,12 +46,13 @@ export function SelectionBarShell({
   return (
     <div
       ref={ref}
+      data-testid="selection-bar"
       className={cn(
-        "material-chrome flex min-h-12 items-center justify-between gap-3 border-border bg-card/60 px-4 py-2 text-sm",
-        "max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:mb-0 max-md:z-30 max-md:min-h-14 max-md:rounded-none max-md:border-t max-md:bg-background/95 max-md:px-4 max-md:py-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:shadow-modal max-md:backdrop-blur-sm",
+        "material-chrome flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-border bg-card/60 px-4 py-2 text-sm",
+        "max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:mb-0 max-md:z-30 max-md:min-h-14 max-md:flex-col max-md:items-stretch max-md:gap-2 max-md:rounded-none max-md:border-t max-md:bg-background/95 max-md:px-4 max-md:py-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:shadow-modal max-md:backdrop-blur-sm",
         // Inline on md+, but stuck under the top bar (`--topbar-h`) so a long list can scroll past
         // without losing the batch actions.
-        "md:sticky md:top-[calc(var(--topbar-h)+0.5rem)] md:z-20 md:rounded-lg md:border",
+        "md:sticky md:top-[calc(var(--topbar-h)+0.5rem)] md:z-20 md:flex-nowrap md:rounded-lg md:border",
         className,
       )}
     >
@@ -68,7 +70,7 @@ export function SelectionBarShell({
         {label}
       </span>
       {children && (
-        <div className="flex min-w-0 flex-1 items-center justify-start gap-1.5 overflow-x-auto pb-0.5 [&>:first-child]:ml-auto [scrollbar-width:none] md:overflow-visible [&::-webkit-scrollbar]:hidden">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-start gap-1.5 max-md:flex-none md:flex-nowrap md:justify-end">
           {children}
         </div>
       )}

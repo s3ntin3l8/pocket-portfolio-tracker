@@ -15,6 +15,9 @@ import { clearAssistantReturn, peekAssistantReturnImportId } from "@/lib/assista
  *
  * `unknownImport`: some changed rows carry no `importId` (the "select all matching" snapshot
  * holds ids only), so the marked import is re-read as well.
+ *
+ * `beforeReturn` is invoked right before `open()` on the confirmed return (never on a partial
+ * change), so callers can dismiss their own overlay first.
  */
 export function useAfterDraftsChanged() {
   const api = useApiClient();

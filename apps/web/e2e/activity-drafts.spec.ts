@@ -38,7 +38,7 @@ async function seedDepot(page: Page, depot: Depot, drafts: number): Promise<stri
         quantity: "1",
         price: String(200 + i),
         currency: "EUR",
-        executedAt: `2026-02-0${i + 1}`,
+        executedAt: new Date(Date.UTC(2026, 1, 1 + i)).toISOString().slice(0, 10),
       })),
     },
   });
@@ -120,6 +120,76 @@ test("a drafts deep link for a depot without drafts shows the full list", async 
     const id = await seedDepot(page, depot, 0);
     await page.goto(`/en/transactions?scope=p:${id}&status=draft`);
     await expectFullList(page, id, 1);
+  } finally {
+    await removeDepot(page, depot);
+  }
+});
+
+test("confirming every draft in the Drafts only filter resolves them in one step", async ({
+  page,
+}) => {
+  const depot: Depot = {};
+  try {
+    const id = await seedDepot(page, depot, 30);
+    await page.goto(`/en/transactions?scope=p:${id}`);
+    await enableDraftFilter(page, 30);
+    await page.getByRole("button", { name: "Select rows" }).click();
+    await page.getByRole("button", { name: "Select all" }).click();
+    await expect(page.getByText("30 selected")).toBeVisible();
+    await page.getByRole("button", { name: /^Confirm/ }).click();
+    await expect(page.getByText("30 confirmed")).toBeVisible();
+    await expect(page).not.toHaveURL(/[?&]status=/);
+    await expect(page.getByRole("button", { name: /^Drafts \(/ })).toHaveCount(0);
+  } finally {
+    await removeDepot(page, depot);
+  }
+});
+
+test("the phone selection bar fits at 360px without sideways scrolling", async ({ page }) => {
+  const depot: Depot = {};
+  try {
+    const id = await seedDepot(page, depot, 3);
+    await page.setViewportSize({ width: 360, height: 844 });
+    await page.goto(`/en/transactions?scope=p:${id}&status=draft`);
+    const row = page.locator("main [data-testid=activity-row]:visible").first();
+    await expect(row).toBeVisible();
+    // Long-press enters selection mode on a phone.
+    await row.hover();
+    await page.mouse.down();
+    await page.waitForTimeout(550);
+    await page.mouse.up();
+    const bar = page.getByTestId("selection-bar");
+    await expect(bar).toBeVisible();
+    await page.getByRole("button", { name: "Select all" }).click();
+    await expect(page.getByText("3 selected")).toBeVisible();
+
+    const metrics = await bar.evaluate((el) => ({
+      scrollWidth: el.scrollWidth,
+      clientWidth: el.clientWidth,
+    }));
+    expect(metrics.scrollWidth).toBe(metrics.clientWidth);
+    const clipped = await bar
+      .getByRole("button")
+      .evaluateAll((buttons) =>
+        buttons
+          .filter((b) => b.scrollWidth > b.clientWidth + 1)
+          .map((b) => b.getAttribute("aria-label") || b.textContent),
+      );
+    expect(clipped).toEqual([]);
+
+    const buttons = bar.getByRole("button");
+    const count = await buttons.count();
+    expect(count).toBeGreaterThanOrEqual(3);
+    for (let i = 0; i < count; i++) {
+      const button = buttons.nth(i);
+      await expect(button).toBeVisible();
+      const box = await button.boundingBox();
+      expect(box).not.toBeNull();
+      if (!box) continue;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(361);
+    }
   } finally {
     await removeDepot(page, depot);
   }

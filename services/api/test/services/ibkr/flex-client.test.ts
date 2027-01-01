@@ -1,5 +1,6 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { createFlexClient, IbkrFlexError } from "../../../src/services/ibkr/flex-client.js";
+import { fakeAbortTimeouts } from "../../fake-abort-timeouts.js";
 
 // Helpers for building XML responses mimicking the Flex Web Service.
 
@@ -140,5 +141,28 @@ describe("createFlexClient — fetchFlexStatement", () => {
       ({ ok: false, status: 503, text: async () => "Service unavailable" }) as Response;
     const client = createFlexClient({ baseUrl: "https://x.com", fetch: fetchFn });
     await expect(client.fetchFlexStatement("T", "Q")).rejects.toBeInstanceOf(IbkrFlexError);
+  });
+
+  it("times out a hanging Flex request as IbkrFlexError after 30s", async () => {
+    vi.useFakeTimers();
+    try {
+      const timeout = fakeAbortTimeouts();
+      const hang = ((_input: unknown, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+        })) as unknown as typeof globalThis.fetch;
+      const client = createFlexClient({ baseUrl: "https://x.com", fetch: hang });
+      const assertion = expect(client.fetchFlexStatement("T", "Q")).rejects.toMatchObject({
+        name: "IbkrFlexError",
+        code: "error",
+        message: expect.stringMatching(/timed out/i),
+      });
+      await vi.advanceTimersByTimeAsync(30_000);
+      await assertion;
+      expect(timeout).toHaveBeenCalledWith(30_000);
+    } finally {
+      vi.restoreAllMocks();
+      vi.useRealTimers();
+    }
   });
 });

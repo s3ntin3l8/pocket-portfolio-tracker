@@ -39,12 +39,16 @@ export function useBatchActions({
   selectedEntries,
   clearSelection,
   keepSelected,
+  draftCount,
 }: {
   selectedEntries: SelectionEntry[];
   clearSelection: () => void;
   keepSelected: (ids: Iterable<string>) => void;
+  /** The server's draft count (drafts matching the active filters), for the result toast's remainder. */
+  draftCount?: number;
 }) {
   const tTx = useTranslations("Transactions");
+  const tb = useTranslations("Transactions.batch");
   const tr = useTranslations("Transactions.reassign");
   const api = useApiClient();
   const router = useRouter();
@@ -64,14 +68,19 @@ export function useBatchActions({
 
   // A partial failure leaves the server with some rows changed and some not: clear the
   // selection only when every request went through, otherwise keep the entries of the
-  // portfolios that failed so the user can retry them.
+  // failed portfolios that the server still holds (not those of an earlier chunk that
+  // already succeeded) so the user can retry them.
   function applyOutcomeSelection(failures: BulkFailure[]) {
     if (failures.length === 0) {
       clearSelection();
       return;
     }
-    const failed = new Set(failures.map((f) => f.portfolioId));
-    keepSelected(selectedEntries.filter((e) => failed.has(e.portfolioId)).map((e) => e.id));
+    const completed = new Map(failures.map((f) => [f.portfolioId, new Set(f.completedIds)]));
+    keepSelected(
+      selectedEntries
+        .filter((e) => completed.get(e.portfolioId)?.has(e.id) === false)
+        .map((e) => e.id),
+    );
   }
 
   async function onBatchDelete() {
@@ -96,10 +105,25 @@ export function useBatchActions({
     setBusy(true);
     try {
       const drafts = selectedEntries.filter((e) => e.status === "draft");
-      const { failures } = await runBulkByPortfolio(
+      const { results, failures } = await runBulkByPortfolio(
         groupIdsByPortfolio(drafts),
         (portfolioId, ids) => api.resolveDraftTransactions(portfolioId, ids, action),
       );
+      const resolved = results.reduce((n, r) => n + (r?.updated ?? 0), 0);
+      // The remainder comes from the server's draft count for the active filters, never from
+      // what happened to be selected.
+      const remaining = draftCount === undefined ? 0 : Math.max(0, draftCount - resolved);
+      if (resolved > 0) {
+        const key =
+          action === "confirm"
+            ? remaining > 0
+              ? "confirmResult"
+              : "confirmResultAll"
+            : remaining > 0
+              ? "discardResult"
+              : "discardResultAll";
+        toast.success(tb(key, { count: resolved, remaining }));
+      }
       const { ids, unknown } = importIdsOf(drafts);
       applyOutcomeSelection(failures);
       if (failures.length > 0) {

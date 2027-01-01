@@ -49,8 +49,10 @@ export function registerMaterializeRoutes(app: FastifyInstance) {
         .limit(1);
       if (!imp) return reply.code(404).send({ error: "import_not_found" });
       // Fast path only: the guard that counts is the row lock in materializeResolvedDrafts.
-      if (imp.status === "confirmed") {
-        return reply.code(409).send({ error: "already_confirmed" });
+      if (imp.status !== "draft") {
+        return reply
+          .code(409)
+          .send({ error: imp.status === "confirmed" ? "already_confirmed" : "not_draft" });
       }
 
       const parsed = (imp.parsedJson ?? {}) as {
