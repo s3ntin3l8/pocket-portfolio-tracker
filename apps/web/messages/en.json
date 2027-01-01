@@ -3181,7 +3181,7 @@
       "portfolio": {
         "headline": "Cash-aware from day one.",
         "sub": "Decide up front whether cash counts toward this portfolio's value.",
-        "bulletCurrency": "Any currency — IDR, USD, EUR, SGD",
+        "bulletCurrency": "Any currency — 30 to choose from",
         "bulletCashIn": "Idle cash counts toward net worth",
         "bulletCashOut": "Cash boundary keeps invest-only portfolios clean",
         "bulletBrokerage": "Link a brokerage now, or add it later"

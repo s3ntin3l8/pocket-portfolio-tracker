@@ -24,7 +24,7 @@ export function parseTrDividend(text: string): TrPdfResult {
   const isGermanLocale = !/Stücke/.test(text);
   const parseNum = isGermanLocale ? parseGerman : parseUs;
   const qtyWord = isGermanLocale ? "Stk\\." : "Stücke";
-  const NUM = "[\\d.,]+";
+  const NUM = "[\\d.,]{1,20}";
 
   const isin = text.match(TR_ISIN_LABELED_RE)?.[1] ?? text.match(BARE_ISIN_RE)?.[1];
 

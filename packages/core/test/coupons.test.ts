@@ -334,8 +334,8 @@ describe("projectCoupons — year-boundary forecast for month-end maturities", (
       couponSchedule: "monthly",
       maturityDate: "2029-03-31",
     });
-    // Old mutable-Date walk drifted 31 Dec back to 3 Jan 2027, moving this coupon out of
-    // the current year's remainder and into the next year's window.
+    // The old walk kept the shifted day-3 dates (2026-12-03 dropped as past, 2027-01-03 for
+    // the Jan slot), so the 31 Dec coupon never reached the current-year remainder.
     const yearEnd = new Date(Date.UTC(2026, 11, 31, 23, 59, 59, 999));
     const restOfYearCoupons = projectCoupons([monthEndBond], yearEnd, now).filter(
       (c) => c.date > "2026-12-04",

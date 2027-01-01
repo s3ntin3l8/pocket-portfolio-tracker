@@ -126,47 +126,49 @@ test("a drafts deep link for a depot without drafts shows the full list", async 
 });
 
 for (const drafts of [0, 2]) {
-  test(`phone filters occupy two rows with ${drafts} drafts`, async ({ page }) => {
-    const depot: Depot = {};
-    try {
-      const id = await seedDepot(page, depot, drafts);
-      // A second booked year makes the year picker available in both draft states.
-      const priorYear = await page.request.post(`${API}/portfolios/${id}/transactions`, {
-        data: {
-          type: "deposit",
-          price: "100",
-          quantity: "1",
-          currency: "EUR",
-          executedAt: "2025-01-05",
-        },
-      });
-      expect(priorYear.status()).toBe(201);
+  for (const width of [360, 390]) {
+    test(`phone filters occupy two rows with ${drafts} drafts at ${width}px`, async ({ page }) => {
+      const depot: Depot = {};
+      try {
+        const id = await seedDepot(page, depot, drafts);
+        // A second booked year makes the year picker available in both draft states.
+        const priorYear = await page.request.post(`${API}/portfolios/${id}/transactions`, {
+          data: {
+            type: "deposit",
+            price: "100",
+            quantity: "1",
+            currency: "EUR",
+            executedAt: "2025-01-05",
+          },
+        });
+        expect(priorYear.status()).toBe(201);
 
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.goto(`/en/transactions?scope=p:${id}`);
-      const type = page.getByRole("button", { name: "Type: All types" });
-      const year = page.getByRole("button", { name: "Year: All years" });
-      const toggle = page.getByRole("button", { name: /^Drafts \(/ });
-      const search = page.getByRole("searchbox", { name: "Search transactions…" });
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(`/en/transactions?scope=p:${id}`);
+        const type = page.getByRole("button", { name: "Type: All types" });
+        const year = page.getByRole("button", { name: "Year: All years" });
+        const toggle = page.getByRole("button", { name: /^Drafts \(/ });
+        const search = page.getByRole("searchbox", { name: "Search transactions…" });
 
-      const top = await type.evaluate((el) => el.getBoundingClientRect().top);
-      expect(
-        Math.abs((await year.evaluate((el) => el.getBoundingClientRect().top)) - top),
-      ).toBeLessThanOrEqual(2);
-      expect(await search.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThan(top);
-      if (drafts > 0) {
+        const top = await type.evaluate((el) => el.getBoundingClientRect().top);
         expect(
-          Math.abs((await toggle.evaluate((el) => el.getBoundingClientRect().top)) - top),
+          Math.abs((await year.evaluate((el) => el.getBoundingClientRect().top)) - top),
         ).toBeLessThanOrEqual(2);
-        await enableDraftFilter(page, drafts);
-        await expect(toggle).toHaveAttribute("aria-pressed", "true");
-        await toggle.click();
-        await expect(page).not.toHaveURL(/[?&]status=/);
-      } else {
-        await expect(toggle).toHaveCount(0);
+        expect(await search.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThan(top);
+        if (drafts > 0) {
+          expect(
+            Math.abs((await toggle.evaluate((el) => el.getBoundingClientRect().top)) - top),
+          ).toBeLessThanOrEqual(2);
+          await enableDraftFilter(page, drafts);
+          await expect(toggle).toHaveAttribute("aria-pressed", "true");
+          await toggle.click();
+          await expect(page).not.toHaveURL(/[?&]status=/);
+        } else {
+          await expect(toggle).toHaveCount(0);
+        }
+      } finally {
+        await removeDepot(page, depot);
       }
-    } finally {
-      await removeDepot(page, depot);
-    }
-  });
+    });
+  }
 }

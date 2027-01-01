@@ -3181,7 +3181,7 @@
       "portfolio": {
         "headline": "Sadar-kas sejak awal.",
         "sub": "Tentukan dari awal apakah kas dihitung dalam nilai portofolio ini.",
-        "bulletCurrency": "Mata uang apa pun — IDR, USD, EUR, SGD",
+        "bulletCurrency": "Mata uang apa pun — 30 pilihan",
         "bulletCashIn": "Kas menganggur ikut dihitung dalam kekayaan bersih",
         "bulletCashOut": "Batas kas menjaga portofolio investasi tetap bersih",
         "bulletBrokerage": "Hubungkan pialang sekarang, atau tambahkan nanti"

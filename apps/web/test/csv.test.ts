@@ -26,8 +26,11 @@ describe("toCsv", () => {
 
   it("neutralises spreadsheet formulas unless the cell is a plain number", () => {
     expect(
-      toCsv(["n"], [['=HYPERLINK("x")'], ["-12.5"], [-12.5], ["+49 30"], ["@cmd"], ["a\rb"]]),
-    ).toBe('n\n"\'=HYPERLINK(""x"")"\n-12.5\n-12.5\n\'+49 30\n\'@cmd\n"a\rb"');
+      toCsv(
+        ["n"],
+        [['=HYPERLINK("x")'], ["-12.5"], [-12.5], ["+49 30"], ["@cmd"], ["\tcmd"], ["a\rb"]],
+      ),
+    ).toBe('n\n"\'=HYPERLINK(""x"")"\n-12.5\n-12.5\n\'+49 30\n\'@cmd\n\'\tcmd\n"a\rb"');
   });
 
   it("neutralises formulas in header cells", () => {
