@@ -60,6 +60,16 @@ describe("Picker", () => {
     expect(trigger).toHaveFocus();
   });
 
+  it("leaves the rest of the page exposed to assistive technology while open", () => {
+    const { container } = render(
+      <Picker label="Year" value="2025" onChange={vi.fn()} options={OPTIONS} />,
+    );
+    openPicker("Year");
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(container).not.toHaveAttribute("aria-hidden");
+    expect(document.querySelector("[data-aria-hidden]")).toBeNull();
+  });
+
   it("falls back to the raw value when it is not an option", () => {
     setup("1999");
     expect(pickerTrigger("Year")).toHaveTextContent(/^1999$/);

@@ -26,6 +26,9 @@ import { cn } from "@/lib/utils";
  * arrow keys, Home/End, type-ahead, Enter and Escape, and returns focus to the trigger on close.
  * The menu is at least as wide as the trigger, at most the viewport minus 16px, and scrolls
  * inside itself beyond 60% of the viewport height. `className` lays out the trigger.
+ *
+ * The menu is non-modal: a modal Radix menu marks the rest of the page `aria-hidden` while it
+ * is open, which hides the page's main landmark and heading from assistive technology.
  */
 export function Picker<T extends string>({
   label,
@@ -43,7 +46,7 @@ export function Picker<T extends string>({
 }) {
   const selected = options.find((o) => o.value === value);
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger
         aria-label={`${label}: ${selected?.label ?? value}`}
         className={cn(
