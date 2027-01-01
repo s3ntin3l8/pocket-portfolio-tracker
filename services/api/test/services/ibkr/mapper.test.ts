@@ -617,6 +617,31 @@ describe("mapFlexToDrafts — corporate actions and cancelled trades", () => {
     }
   });
 
+  it("reports an RS row even with a positive quantity", () => {
+    const { added, errors } = mapCa({ type: "RS", quantity: "90" });
+    expect(added).toHaveLength(0);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]!.message).toContain("Reverse split not imported");
+  });
+
+  it("reports a split row with an unparseable date instead of dropping it", () => {
+    const { added, errors } = mapCa({ dateTime: "garbage" });
+    expect(added).toHaveLength(0);
+    expect(errors).toHaveLength(1);
+    for (const part of ["Split not imported", "garbage", "SPLT", "SPLT SPLIT"]) {
+      expect(errors[0]!.message).toContain(part);
+    }
+  });
+
+  it("reports a split row with neither symbol nor ISIN instead of dropping it", () => {
+    const { added, errors } = mapCa({ symbol: undefined, isin: undefined });
+    expect(added).toHaveLength(0);
+    expect(errors).toHaveLength(1);
+    for (const part of ["Split not imported", "2024-03-01", "SPLT SPLIT"]) {
+      expect(errors[0]!.message).toContain(part);
+    }
+  });
+
   it.each([undefined, "", "0", "-0", "abc", "NaN"])(
     "reports a split with quantity %j",
     (quantity) => {

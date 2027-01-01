@@ -943,6 +943,42 @@ describe("mapTrEvents", () => {
     expect(errors[0]).toMatchObject({ eventId: "evt-1", code: "unparseable_event" });
   });
 
+  it("keeps a string event type on an unparseable event", () => {
+    const { errors } = mapTrEvents([
+      { id: "evt-2", timestamp: base.timestamp, eventType: "ORDER_EXECUTED", amount: "nope" },
+    ]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatchObject({
+      eventId: "evt-2",
+      eventType: "ORDER_EXECUTED",
+      code: "unparseable_event",
+    });
+  });
+
+  it("copies the usable fields of an unparseable event for the manual-map form", () => {
+    const { errors } = mapTrEvents([
+      {
+        id: "evt-3",
+        timestamp: base.timestamp,
+        eventType: "ORDER_EXECUTED",
+        title: "Siemens",
+        isin: "DE0007236101",
+        currency: "eur",
+        amount: "nope",
+        shares: 4,
+      },
+    ]);
+    expect(errors).toHaveLength(1);
+    expect(errors[0]!.raw).toEqual({
+      isin: "DE0007236101",
+      name: "Siemens",
+      currency: "EUR",
+      executedAt: base.timestamp,
+      amount: null,
+      shares: 4,
+    });
+  });
+
   it("yields an id-less error for a raw value that is not an object", () => {
     const { errors } = mapTrEvents(["not-an-event", null]);
     expect(errors).toHaveLength(2);

@@ -4,8 +4,6 @@ import type { AttachmentSupport, ChatAttachment, ChatMessage } from "./types.js"
 
 export { sniffMediaType };
 
-/** Opt-in document attachments for the assistant. Bytes live in memory for one request only. */
-
 /**
  * Per request. The web sends a file once, with the message it was attached to, so this is per
  * message (plus the files of a turn that failed and is being retried).
