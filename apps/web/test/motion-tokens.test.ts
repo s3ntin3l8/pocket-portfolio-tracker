@@ -4,6 +4,17 @@ import { describe, expect, it } from "vitest";
 
 const css = readFileSync(path.resolve(__dirname, "../src/app/globals.css"), "utf8");
 const uiDir = path.resolve(__dirname, "../src/components/ui");
+const srcDir = path.resolve(__dirname, "../src");
+
+function tsxFiles(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...tsxFiles(full));
+    else if (entry.name.endsWith(".tsx")) out.push(full);
+  }
+  return out;
+}
 
 // Tailwind ships these; anything else must be a `--animate-*` token in globals.css. The
 // tooltip once used `animate-in fade-in-0 zoom-in-95` (tw-animate-css classes, not installed),
@@ -64,5 +75,63 @@ describe("segmented switch slide", () => {
       .join("\n");
     expect(plain).toMatch(/--transition-segment-slide:\s*transform /);
     expect(reduced).toMatch(/--transition-segment-slide:\s*none/);
+  });
+});
+
+describe("collapsible height transition", () => {
+  it("declares the token in a plain @theme block and zeroes it for reduced motion", () => {
+    const plain = [...css.matchAll(/@theme \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join("\n");
+    const reduced = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g)]
+      .map((m) => m[1])
+      .join("\n");
+    expect(plain).toMatch(/--transition-collapsible:\s*height /);
+    expect(plain).toMatch(/--transition-collapsible:[^;]*content-visibility /);
+    expect(plain).toMatch(/--transition-collapsible:[^;]*allow-discrete/);
+    expect(plain).toMatch(/--transition-collapsible-unclip:\s*overflow /);
+    expect(plain).toMatch(/--transition-collapsible-unclip:[^;]*allow-discrete/);
+    expect(reduced).toMatch(/--transition-collapsible:\s*none/);
+    expect(reduced).toMatch(/--transition-collapsible-unclip:\s*none/);
+  });
+
+  it("shares the height recipe between <details> and the Collapsible wrapper", () => {
+    expect(css).toMatch(/interpolate-size:\s*allow-keywords/);
+    expect(css).toMatch(/details\.collapsible::details-content/);
+    expect(css).toMatch(/\[data-collapsible-panel\]/);
+    expect(css).toMatch(
+      /@supports selector\(::details-content\) and \(interpolate-size: allow-keywords\)/,
+    );
+  });
+
+  it("unclips an open section once its height transition settles", () => {
+    expect(css).toMatch(
+      /\.collapsible\[data-open="true"\] > \[data-collapsible-panel\] \{[^}]*overflow: visible/,
+    );
+    expect(css).toMatch(/details\.collapsible\[open\]::details-content \{[^}]*overflow: visible/);
+  });
+});
+
+describe("collapsible consumers", () => {
+  it("gives every native <details> the collapsible class", () => {
+    const offenders: string[] = [];
+    for (const file of tsxFiles(srcDir)) {
+      // Strip comments so prose such as "(not a native `<details>`)" is not read as a tag.
+      const src = readFileSync(file, "utf8")
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/^\s*\/\/.*$/gm, "");
+      for (const [tag] of src.matchAll(/<details\b[^>]*>/g)) {
+        if (!/\bcollapsible\b/.test(tag)) offenders.push(`${path.relative(srcDir, file)}: ${tag}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it.each([
+    "components/add-transaction-form/advanced-fields.tsx",
+    "components/add-transaction-form/instrument-field.tsx",
+    "components/recent-imports-section.tsx",
+  ])("%s renders the state-driven Collapsible wrapper", (rel) => {
+    const src = readFileSync(path.join(srcDir, rel), "utf8");
+    expect(src).toContain('from "@/components/ui/collapsible"');
+    expect(src).toMatch(/<Collapsible\b/);
   });
 });

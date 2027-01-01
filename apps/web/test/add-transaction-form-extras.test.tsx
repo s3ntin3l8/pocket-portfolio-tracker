@@ -13,6 +13,7 @@ import {
   renderForm,
   EDIT_INITIAL,
   openCustomInstrument,
+  tb,
 } from "./add-transaction-form-helpers";
 
 vi.mock("@/lib/api", () => ({
@@ -335,6 +336,30 @@ describe("AddTransactionForm — floating-rate bond terms", () => {
       "p1",
       expect.objectContaining({ instrumentId: "sbr1" }),
     );
+  });
+});
+
+describe("AddTransactionForm — the custom instrument collapsible", () => {
+  it("keeps the panel id mounted, opens the fields and closes them again", () => {
+    renderForm(makeClient());
+    const toggle = screen.getByRole("button", { name: tb.customLink });
+    const panel = document.getElementById("tx-custom-instrument-panel")!;
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(panel).toHaveAttribute("hidden");
+    expect(panel).toHaveAttribute("data-open", "false");
+    expect(screen.queryByLabelText(m.kind)).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(panel).not.toHaveAttribute("hidden");
+    expect(panel).toHaveAttribute("data-open", "true");
+    expect(screen.getByLabelText(m.kind)).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(panel).toHaveAttribute("hidden");
+    expect(panel).toHaveAttribute("data-open", "false");
+    expect(screen.queryByLabelText(m.kind)).toBeNull();
   });
 });
 

@@ -89,7 +89,7 @@ function FoldedRow({ run, plan, locale }: { run: FoldedRun; plan: GoldPlan; loca
           });
   return (
     <li className="border-t border-line first:border-t-0">
-      <details className="group" data-testid={`gold-run-${run.kind}`}>
+      <details className="collapsible group" data-testid={`gold-run-${run.kind}`}>
         <summary className="grid min-h-hit cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-2 text-body">
           <span className="min-w-0">
             <span className="tabular font-medium">{range}</span>{" "}

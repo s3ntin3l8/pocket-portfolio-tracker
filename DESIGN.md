@@ -765,7 +765,14 @@ transitions are instant. `test/motion-tokens.test.ts` checks that each `animate-
 resolves to a token, that the reduced-motion blocks zero every token, and that no `--animate-*`
 token sits in `@theme inline`. The segmented switches' selected pill slides under the
 `--transition-segment-slide` token, held to the same rules; under reduced motion it jumps, and the
-options' own colour transition is off too.
+options' own colour transition is off too. Collapsible sections animate their height under the
+`--transition-collapsible` token: native `<details class="collapsible">` through
+`::details-content` and the state-driven `ui/collapsible.tsx` wrapper through
+`[data-collapsible-panel]`, both using `interpolate-size: allow-keywords` with a discrete
+`content-visibility` flip and an instant fallback where unsupported. The panel clips with
+`overflow: hidden` only while closed or moving; `--transition-collapsible-unclip` flips it back to
+`visible` when the opening transition ends, so a settled open section does not clip focus outlines
+at its edge. Under reduced motion both tokens are `none` and sections open and close instantly.
 
 ### Zoom
 

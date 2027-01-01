@@ -50,7 +50,7 @@ export function AuditSection({ entries, fmt }: { entries: AdminAuditEntry[]; fmt
                   {e.target}
                 </span>
                 {meta && (
-                  <details className="min-w-0 tab:col-span-full">
+                  <details className="collapsible min-w-0 tab:col-span-full">
                     <summary
                       aria-label={t("auditDetailsFor", {
                         action: e.action,

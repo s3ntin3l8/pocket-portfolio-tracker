@@ -430,6 +430,14 @@
   --animate-sheet-out: sheet-out 160ms ease-in forwards;
   /* The sliding pill of the segmented switches (`ui/sliding-pill.ts`, which reads it). */
   --transition-segment-slide: transform 220ms var(--ease-out-quint);
+  /* Collapsible section height (`details.collapsible` and `ui/collapsible.tsx`). */
+  --transition-collapsible:
+    height 220ms var(--ease-out-quint),
+    content-visibility 220ms var(--ease-out-quint) allow-discrete;
+  /* The panel's clip flipped back to `visible` by a zero-length discrete transition that only
+     runs when the opening height transition ends; closing keeps only --transition-collapsible,
+     so a collapsing section clips from the first frame. */
+  --transition-collapsible-unclip: overflow 0s linear 220ms allow-discrete;
   /* Skeleton shimmer sweep (`animate-shimmer`: `ui/skeleton.tsx`, pull-to-refresh) and a
      content fade-in (`animate-fade-in`, no user today). Here, not in the type-scale
      `@theme inline` block, for the same reason as above: the reduced-motion override has to
@@ -497,6 +505,58 @@
     --animate-sheet-in: none;
     --animate-sheet-out: none;
     --transition-segment-slide: none;
+    --transition-collapsible: none;
+    --transition-collapsible-unclip: none;
+  }
+}
+
+/* Collapsible sections (`details.collapsible`, and the state-driven `Collapsible` wrapper in
+   `ui/collapsible.tsx`, whose body is [data-collapsible-panel]). With
+   `interpolate-size: allow-keywords`, height transitions between 0 and auto; the discrete
+   content-visibility flip keeps the body painted while it collapses. `overflow` is `hidden`
+   only while closed or moving: when the open transition ends it flips back to `visible`
+   (`--transition-collapsible-unclip`), so a settled open section does not clip focus outlines
+   painted past the panel edge. Where those features are unsupported the section keeps its
+   instant open/close. Reduced motion zeroes both tokens. */
+.collapsible {
+  interpolate-size: allow-keywords;
+}
+.collapsible > [data-collapsible-panel] {
+  height: 0;
+  overflow: hidden;
+  content-visibility: hidden;
+}
+.collapsible[data-open="true"] > [data-collapsible-panel] {
+  height: auto;
+  overflow: visible;
+  content-visibility: visible;
+}
+@supports (interpolate-size: allow-keywords) {
+  .collapsible > [data-collapsible-panel] {
+    transition: var(--transition-collapsible);
+  }
+  .collapsible[data-open="true"] > [data-collapsible-panel] {
+    transition: var(--transition-collapsible), var(--transition-collapsible-unclip);
+  }
+}
+@starting-style {
+  .collapsible[data-open="true"] > [data-collapsible-panel] {
+    height: 0;
+    overflow: hidden;
+  }
+}
+@supports selector(::details-content) and (interpolate-size: allow-keywords) {
+  details.collapsible::details-content {
+    height: 0;
+    overflow: hidden;
+    content-visibility: hidden;
+    transition: var(--transition-collapsible);
+  }
+  details.collapsible[open]::details-content {
+    height: auto;
+    overflow: visible;
+    content-visibility: visible;
+    transition: var(--transition-collapsible), var(--transition-collapsible-unclip);
   }
 }
 

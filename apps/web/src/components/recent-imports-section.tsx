@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import type { ImportRecord } from "@portfolio/api-client";
 import { ImportHistory, isDeadSyncAnchor } from "@/components/import-history";
 import type { PickablePortfolio } from "@/components/portfolio-picker";
+import { Collapsible } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 
 /**
@@ -30,7 +31,7 @@ export function RecentImportsSection({
   const visibleCount = items.filter((i) => !isDeadSyncAnchor(i)).length;
 
   return (
-    <div className="space-y-3">
+    <div>
       <button
         type="button"
         aria-expanded={open}
@@ -43,7 +44,11 @@ export function RecentImportsSection({
         </span>
         <ChevronDown className={cn("size-[13px] transition-transform", open && "rotate-180")} />
       </button>
-      {open && <ImportHistory items={items} showTitle={false} portfolios={portfolios} />}
+      <Collapsible open={open}>
+        <div className="pt-3">
+          <ImportHistory items={items} showTitle={false} portfolios={portfolios} />
+        </div>
+      </Collapsible>
     </div>
   );
 }

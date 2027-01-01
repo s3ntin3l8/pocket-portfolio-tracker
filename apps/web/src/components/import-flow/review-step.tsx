@@ -116,7 +116,7 @@ export function ReviewStep({
       )}
 
       {skipped.length > 0 && (
-        <details className="rounded-md border border-border bg-muted/40 text-sm text-muted-foreground">
+        <details className="collapsible rounded-md border border-border bg-muted/40 text-sm text-muted-foreground">
           <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
             <AlertCircle className="size-3.5 shrink-0" />
             <span className="flex-1">{t("errorBanner.summary", { count: skipped.length })}</span>

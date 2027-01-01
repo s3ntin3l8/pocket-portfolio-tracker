@@ -145,7 +145,7 @@ export function AttentionStrip({
     if (!u.types.length) continue;
     items.push(
       <li key={`unmapped-${u.userId}`} className="border-t border-line">
-        <details className="group">
+        <details className="collapsible group">
           <summary className="flex min-h-hit cursor-pointer list-none items-center gap-3 py-3 [&::-webkit-details-marker]:hidden">
             <TriangleAlert className="mt-0.5 size-4 shrink-0 self-start" aria-hidden />
             <span className="min-w-0 flex-1">
@@ -168,7 +168,7 @@ export function AttentionStrip({
                 <li key={`${x.code}:${x.eventType ?? x.message}`} className="break-words">
                   <span className="font-mono font-medium">{x.eventType ?? tu("unparseable")}</span>{" "}
                   <span className="text-muted-foreground">× {x.count}</span>
-                  <details className="mt-0.5">
+                  <details className="collapsible mt-0.5">
                     <summary className="min-h-hit cursor-pointer py-2 text-muted-foreground hover:text-foreground">
                       {tu("debug")}
                     </summary>

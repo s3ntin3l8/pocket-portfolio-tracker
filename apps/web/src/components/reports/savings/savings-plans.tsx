@@ -168,7 +168,7 @@ export function SavingsPlans({ groups, single }: { groups: PlanGroup[]; single: 
                 />
               )}
               {stopped.length > 0 && (
-                <details className="group">
+                <details className="collapsible group">
                   <summary className="flex min-h-hit cursor-pointer select-none items-center gap-1 text-body-sm text-muted-foreground hover:text-foreground">
                     <ChevronRight
                       aria-hidden
