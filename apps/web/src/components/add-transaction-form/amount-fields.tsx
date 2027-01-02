@@ -66,7 +66,7 @@ function CurrencySuffix({ form }: { form: Form }) {
       aria-label={t("currency")}
       value={form.currency}
       onChange={(e) => form.setCurrency(e.target.value)}
-      className="min-h-hit shrink-0 cursor-pointer appearance-none bg-transparent pl-1 text-right text-xs leading-5 text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring [&>option]:bg-popover [&>option]:text-popover-foreground"
+      className="min-h-hit w-12 shrink-0 cursor-pointer appearance-none bg-transparent pl-1 text-right text-xs leading-5 text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring [&>option]:bg-popover [&>option]:text-popover-foreground"
     >
       <CurrencyOptions current={form.currency} />
     </select>

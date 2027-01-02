@@ -19,6 +19,22 @@ describe("ReportStrip", () => {
     expect(strip.querySelectorAll("[data-slot=report-strip-figure]")).toHaveLength(2);
   });
 
+  it("gives a wide figure the whole phone row and leaves the others two across", () => {
+    render(
+      <ReportStrip
+        label="wide"
+        lead={fig("0")}
+        figures={[fig("1"), { ...fig("2"), wide: true }, fig("3")]}
+      />,
+    );
+    const figs = screen
+      .getByRole("region", { name: "wide" })
+      .querySelectorAll("[data-slot=report-strip-figure]");
+    expect(figs[0]!.className).not.toContain("max-tab:col-span-full");
+    expect(figs[1]!.className).toContain("max-tab:col-span-full");
+    expect(figs[2]!.className).not.toContain("max-tab:col-span-full");
+  });
+
   it("never leaves a fourth figure alone on a row between 760 and 1199px", () => {
     const { rerender } = render(
       <ReportStrip label="s" lead={fig("0")} figures={[fig("1"), fig("2"), fig("3"), fig("4")]} />,
