@@ -754,9 +754,9 @@ export function useTransactionForm({
       const payload = {
         type,
         instrumentId,
-        quantity: showQuantity ? quantity || "0" : "0",
-        price: price || "0",
-        fees: showFees ? fees || "0" : "0",
+        quantity: showQuantity ? stripTrailingDot(quantity) || "0" : "0",
+        price: stripTrailingDot(price) || "0",
+        fees: showFees ? stripTrailingDot(fees) || "0" : "0",
         // NOT gated on `showTax`: hiding the tax field for a buy only removes the UI
         // affordance to *set* it — `tax` state is still whatever was loaded from `initial`
         // (untouched, since there's no control to change it while hidden). Gating this on
@@ -764,7 +764,7 @@ export function useTransactionForm({
         // unrelated edit (e.g. just changing the quantity) — a real data-loss bug flagged in
         // review. A brand-new transaction's `tax` state starts at `""` regardless, so this
         // still correctly submits `null` for it.
-        tax: tax || null,
+        tax: stripTrailingDot(tax) || null,
         fxRate: stripTrailingDot(fxRate) || null,
         perShare: isIncome
           ? incomeFieldForWrite(stripTrailingDot(perShare), isEdit ? initial?.perShare : null)

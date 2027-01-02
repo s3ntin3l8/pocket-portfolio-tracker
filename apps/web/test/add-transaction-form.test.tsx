@@ -90,6 +90,34 @@ describe("AddTransactionForm", () => {
     );
   });
 
+  it("drops trailing decimal points from trade amounts before submitting", async () => {
+    const client = makeClient();
+    const onSuccess = vi.fn();
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <AddTransactionForm
+          client={client}
+          portfolioId="p1"
+          transactionId="t1"
+          initial={EDIT_INITIAL}
+          onSuccess={onSuccess}
+        />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.change(screen.getByLabelText(m.quantity), { target: { value: "100." } });
+    fireEvent.change(screen.getByLabelText(m.price), { target: { value: "12." } });
+    fireEvent.change(screen.getByLabelText(m.fees), { target: { value: "3." } });
+    fireEvent.change(screen.getByLabelText(m.tax), { target: { value: "4." } });
+    fireEvent.click(screen.getByRole("button", { name: m.save }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    expect(client.updateTransaction).toHaveBeenCalledWith(
+      "p1",
+      "t1",
+      expect.objectContaining({ quantity: "100", price: "12", fees: "3", tax: "4" }),
+    );
+  });
+
   it("creates a new instrument and records a buy", async () => {
     const client = makeClient();
     const onSuccess = renderForm(client);
