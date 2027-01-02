@@ -1,5 +1,6 @@
 "use client";
 
+import { stripTrailingDot } from "@/lib/number-format";
 import type {
   AccountMismatch,
   DuplicateResolution,
@@ -109,6 +110,12 @@ export function stripUid(draft: ReviewDraft): ImportDraft {
   delete copy.uid;
   delete copy.importId;
   delete copy._serverIdx;
+  // NumberField keeps a trailing decimal point while typing ("45."); the API's decimal
+  // fields need digits after it, so drop it at the send boundary rather than while typing.
+  copy.quantity = stripTrailingDot(copy.quantity);
+  copy.price = stripTrailingDot(copy.price);
+  if (copy.fees != null) copy.fees = stripTrailingDot(copy.fees);
+  if (copy.tax != null) copy.tax = stripTrailingDot(copy.tax);
   return copy;
 }
 

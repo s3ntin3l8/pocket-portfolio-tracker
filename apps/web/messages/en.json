@@ -2186,7 +2186,7 @@
       "confirm": "Move",
       "success": "{count, plural, one {Moved # transaction} other {Moved # transactions}}.",
       "successWithSkips": "Moved {moved}; skipped {skipped}.",
-      "none": "Nothing moved — already in the target portfolio."
+      "none": "No transactions moved."
     },
     "merge": {
       "title": "Merge duplicate transactions",
@@ -2274,7 +2274,8 @@
       "badgeAssistant": "Assistant",
       "confirmDraft": "Confirm",
       "discardDraft": "Discard",
-      "needsReview": "Low confidence — review before confirming"
+      "needsReview": "Low confidence — review before confirming",
+      "mergerLegLocked": "This transaction is part of a merger and can't be archived."
     },
     "portfolio": {
       "title": "Create a portfolio",

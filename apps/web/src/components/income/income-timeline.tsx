@@ -279,38 +279,29 @@ export function IncomeTimeline({
     });
   }
 
-  // Add already-loaded lazy years
+  // Add lazy older years that loaded or failed in one newest-first pass, so a failed year
+  // stays in year order alongside the loaded ones. A year targeted by the URL filter but
+  // not yet loaded keeps a placeholder group for its load control.
   const existingYears = new Set(timelineGroups.map((g) => g.year));
   for (const y of olderYears
-    .filter((y) => loadedYears.has(y) && !existingYears.has(y))
+    .filter(
+      (y) =>
+        !existingYears.has(y) && (loadedYears.has(y) || failedYears.has(y) || yearFilter === y),
+    )
     .sort((a, b) => Number(b) - Number(a))) {
-    const yr = loadedYears.get(y)!;
-    timelineGroups.push({
-      year: y,
-      rows: yr,
-      subtitle: yearSubtitle(yr),
-      subtotal: subtotalOf(yr),
-    });
-  }
-
-  // If yearFilter targets a lazy year not yet loaded, add a placeholder so the
-  // user can see it and expand to trigger the fetch.
-  if (
-    yearFilter !== "all" &&
-    olderYears.includes(yearFilter) &&
-    !loadedYears.has(yearFilter) &&
-    !existingYears.has(yearFilter)
-  ) {
-    timelineGroups.push({ year: yearFilter });
-  }
-
-  // A failed older year still gets its own group so its error line and retry control show.
-  const groupYears = new Set(timelineGroups.map((g) => g.year));
-  for (const y of olderYears
-    .filter((y) => failedYears.has(y) && !loadedYears.has(y) && !groupYears.has(y))
-    .sort((a, b) => Number(b) - Number(a))) {
-    timelineGroups.push({ year: y });
-    groupYears.add(y);
+    const yr = loadedYears.get(y);
+    if (yr) {
+      timelineGroups.push({
+        year: y,
+        rows: yr,
+        subtitle: yearSubtitle(yr),
+        subtotal: subtotalOf(yr),
+      });
+    } else {
+      // A failed year (or the year filter's unloaded target) still gets its own group so its
+      // error line and retry control, or its load control, show.
+      timelineGroups.push({ year: y });
+    }
   }
 
   const hasActiveTextFilter = statusFilter !== "all" || query.trim() !== "";

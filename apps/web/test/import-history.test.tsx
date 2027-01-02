@@ -271,6 +271,25 @@ describe("ImportHistory", () => {
     expect(toast.info).not.toHaveBeenCalled();
   });
 
+  it("reports moved rows alongside a skipped merger leg in the reassign toast", async () => {
+    reassignImport.mockResolvedValueOnce({
+      moved: 2,
+      skippedConflicts: 0,
+      skippedLoans: 0,
+      skippedMergers: 1,
+    });
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ImportHistory items={items} portfolios={PORTFOLIOS} />
+      </NextIntlClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Show completed/ }));
+    fireEvent.click(desktop().getByRole("button", { name: m.reassign }));
+    fireEvent.click(screen.getByRole("button", { name: messages.Transactions.reassign.confirm }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Moved 2; skipped 1."));
+    expect(toast.info).not.toHaveBeenCalled();
+  });
+
   it("hides the import reassign action when only one portfolio exists", () => {
     render(
       <NextIntlClientProvider locale="en" messages={messages}>

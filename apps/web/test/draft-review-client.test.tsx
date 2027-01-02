@@ -147,6 +147,27 @@ describe("DraftReviewClient", () => {
     expect(push).toHaveBeenCalledWith("/transactions");
   });
 
+  it("drops a trailing decimal point from an edited draft price before confirming", async () => {
+    renderClient();
+    editDraftPrice("Apple Inc", "45.");
+    fireEvent.click(
+      within(screen.getByTestId("import-review-end")).getByRole("button", {
+        name: messages.Import.confirm,
+      }),
+    );
+    await waitFor(() =>
+      expect(confirmImport).toHaveBeenCalledWith(
+        "imp1",
+        [{ ...DRAFT, price: "45" }],
+        [],
+        undefined,
+        false,
+        false,
+        [],
+      ),
+    );
+  });
+
   it("excludes likely-duplicate drafts from the default Confirm (#196)", async () => {
     // A clean draft plus a flagged one. Default Confirm should only submit the clean one.
     const flaggedDraft: ImportDraft = {

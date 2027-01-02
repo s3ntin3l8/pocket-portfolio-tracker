@@ -6,6 +6,7 @@ import { useRouter } from "@/i18n/navigation";
 import { toast } from "sonner";
 import { classifyImportError } from "@/lib/import-errors";
 import { mapPool, IMPORT_CONCURRENCY } from "@/lib/promise-pool";
+import { stripTrailingDot } from "@/lib/number-format";
 import { errorMessage, taskLabel, notifyMaterialized } from "./use-import-flow/helpers";
 import { type AccountMismatch, type DocumentCategory } from "@portfolio/api-client";
 import {
@@ -472,7 +473,7 @@ export function useImportFlow({
       acknowledge,
       importId,
       drafts: drafts.map(stripUid),
-      contracts,
+      contracts: contracts.map((c) => ({ ...c, grams: stripTrailingDot(c.grams) })),
       portfolioId,
     });
     onClose?.();
