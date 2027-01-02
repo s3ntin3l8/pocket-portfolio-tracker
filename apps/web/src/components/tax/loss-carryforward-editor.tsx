@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { dismissSaveToast, showSaveToast } from "@/components/ui/save-toast";
 import { useApiClient } from "@/lib/api";
 import { NumberField } from "@/components/ui/number-field";
+import { stripTrailingDot } from "@/lib/number-format";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -120,8 +121,8 @@ export function LossCarryforwardEditor({
   const entriesOf = (amounts: { stock: string; general: string }) =>
     (
       [
-        { pot: "stock", amount: amounts.stock },
-        { pot: "general", amount: amounts.general },
+        { pot: "stock", amount: stripTrailingDot(amounts.stock) },
+        { pot: "general", amount: stripTrailingDot(amounts.general) },
       ] as { pot: "stock" | "general"; amount: string }[]
     ).filter((e) => e.amount.trim() !== "");
 

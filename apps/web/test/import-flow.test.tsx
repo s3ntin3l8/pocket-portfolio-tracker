@@ -533,6 +533,57 @@ describe("ImportFlow", () => {
     expect(client.materializeImport).not.toHaveBeenCalled();
   });
 
+  it("drops a trailing decimal point from edited contract grams before handing off", async () => {
+    const contract = {
+      provider: "GALERI24",
+      contractNo: "C-10",
+      currency: "IDR",
+      grams: "50",
+      goldName: "LM 50 Gram",
+      purchasePrice: "80243000",
+      downPayment: "12036450",
+      adminFee: "50000",
+      discount: "1250000",
+      principal: "68206550",
+      marginTotal: "8858832",
+      tenorMonths: 12,
+      monthlyInstallment: "6422116",
+      startDate: "2025-02-13",
+      costBasisMode: "purchase_price" as const,
+      schedule: [],
+      confidence: 0.95,
+    };
+    const client = makeClient({
+      importScreenshot: vi.fn(async () => ({
+        importId: "imp-c2",
+        drafts: [],
+        contracts: [contract],
+        errors: [],
+      })),
+      checkAccounts: vi.fn(async () => ({ mismatches: [] })),
+    });
+    const { container, onSubmit } = renderFlow(client);
+
+    fireEvent.change(fileInput(container), { target: { files: [pngFile()] } });
+    await waitFor(() =>
+      expect(screen.getByText(messages.Import.contract.title)).toBeInTheDocument(),
+    );
+    fireEvent.change(screen.getByLabelText(messages.Import.contract.grams), {
+      target: { value: "45." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: messages.Import.contract.confirm }));
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          kind: "confirm",
+          importId: "imp-c2",
+          contracts: [{ ...contract, grams: "45" }],
+        }),
+      ),
+    );
+  });
+
   it("Phase 2: a server-materialized upload closes the modal without a submit task", async () => {
     refreshMock.mockClear();
     const client = makeClient({

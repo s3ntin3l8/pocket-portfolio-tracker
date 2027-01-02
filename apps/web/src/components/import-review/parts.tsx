@@ -6,6 +6,7 @@ import { AlertTriangle, ArrowLeftRight, Plus } from "lucide-react";
 import { LOW_CONFIDENCE_THRESHOLD, transferNeedsCostBasis } from "@portfolio/api-client";
 import { TypeIconChip } from "@/components/transactions-table/utils";
 import { NumberField } from "@/components/ui/number-field";
+import { stripTrailingDot } from "@/lib/number-format";
 import { cn } from "@/lib/utils";
 import type { ImportDraft, ReviewDraft } from "./types";
 
@@ -25,13 +26,14 @@ export const TAG =
 /** A draft whose inbound transfer still has no purchase price: Confirm refuses it until one is
  *  entered. */
 export function missingCostBasis(d: Pick<ImportDraft, "action" | "price">): boolean {
-  return transferNeedsCostBasis(d);
+  // "45." is still being typed; the payload drops the trailing point, so judge the same value.
+  return transferNeedsCostBasis({ ...d, price: stripTrailingDot(d.price) });
 }
 
 /** Show the inline cost-basis input: the price is still missing, or the parser asked for it
  *  (the input stays editable after a price is typed). */
 export function wantsCostBasisInput(d: ImportDraft): boolean {
-  return transferNeedsCostBasis(d) || (d.attention ?? []).includes("needs_cost_basis");
+  return missingCostBasis(d) || (d.attention ?? []).includes("needs_cost_basis");
 }
 
 export function isLowConfidence(d: Pick<ImportDraft, "confidence">): boolean {

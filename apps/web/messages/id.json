@@ -2186,7 +2186,7 @@
       "confirm": "Pindahkan",
       "success": "{count, plural, one {# transaksi dipindahkan} other {# transaksi dipindahkan}}.",
       "successWithSkips": "{moved} dipindahkan; {skipped} dilewati.",
-      "none": "Tidak ada yang dipindahkan — sudah ada di portofolio tujuan."
+      "none": "Tidak ada transaksi yang dipindahkan."
     },
     "merge": {
       "title": "Gabungkan transaksi duplikat",
@@ -2274,7 +2274,8 @@
       "badgeAssistant": "Asisten",
       "confirmDraft": "Konfirmasi",
       "discardDraft": "Buang",
-      "needsReview": "Keyakinan rendah — tinjau sebelum konfirmasi"
+      "needsReview": "Keyakinan rendah — tinjau sebelum konfirmasi",
+      "mergerLegLocked": "Transaksi ini adalah bagian dari merger dan tidak dapat diarsipkan."
     },
     "portfolio": {
       "title": "Buat portofolio",

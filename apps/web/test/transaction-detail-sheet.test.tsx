@@ -1,13 +1,21 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
+import { ApiError } from "@portfolio/api-client";
 import messages from "../messages/en.json";
+
+const { toast } = vi.hoisted(() => ({
+  toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() },
+}));
 
 const refresh = vi.fn();
 const getTransactionDocumentUrl = vi.fn(async () => ({ url: "https://example.com/doc" }));
 const getSourceDocumentUrl = vi.fn(async () => ({ url: "https://example.com/src-doc" }));
 const deleteTransaction = vi.fn(async () => undefined);
 const dismissAnomaly = vi.fn(async () => undefined);
+const setTransactionStatus = vi.fn(async () => undefined);
+
+vi.mock("sonner", () => ({ toast }));
 
 vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({ refresh }),
@@ -21,6 +29,7 @@ vi.mock("@/lib/api", () => ({
     getSourceDocumentUrl,
     deleteTransaction,
     dismissAnomaly,
+    setTransactionStatus,
   }),
 }));
 
@@ -71,6 +80,8 @@ describe("TransactionDetailSheet", () => {
     getSourceDocumentUrl.mockClear();
     deleteTransaction.mockClear();
     dismissAnomaly.mockClear();
+    setTransactionStatus.mockClear();
+    toast.error.mockClear();
   });
 
   afterEach(() => {
@@ -271,6 +282,22 @@ describe("TransactionDetailSheet", () => {
     openActions();
     fireEvent.click(screen.getByRole("menuitem", { name: messages.Manage.reassign }));
     expect(onReassign).toHaveBeenCalledWith(TX);
+  });
+
+  it("reports a refused merger-leg archive with a specific toast", async () => {
+    setTransactionStatus.mockRejectedValueOnce(
+      new ApiError(409, JSON.stringify({ error: "merger_leg_locked" })),
+    );
+    renderSheet({ tx: { ...TX, type: "merger", kind: "merger", externalId: "merger:out:abc" } });
+    openActions();
+    fireEvent.click(screen.getByRole("menuitem", { name: messages.Manage.status.archived }));
+    await waitFor(() =>
+      expect(setTransactionStatus).toHaveBeenCalledWith("p-1", "tx-1", "archived"),
+    );
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(messages.Manage.status.mergerLegLocked),
+    );
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("shows an Edit link pointing to /transactions/:id/edit (no onEdit handler)", () => {

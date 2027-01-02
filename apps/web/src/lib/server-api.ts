@@ -147,8 +147,6 @@ export async function loadTrades(
   }
 }
 
-export type { IncomeScope } from "@/lib/reports/income";
-
 export type IncomeStatsView =
   { status: "ok"; data: IncomeStats; scope: IncomeScope } | { status: "empty" } | DataFailure;
 

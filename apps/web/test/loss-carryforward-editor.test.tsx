@@ -71,6 +71,24 @@ describe("LossCarryforwardEditor", () => {
     );
   });
 
+  it("drops a trailing decimal point from a typed amount before saving", async () => {
+    renderEditor(2026);
+    await waitForLoaded();
+    const [stockInput] = screen.getAllByRole("textbox") as HTMLInputElement[];
+    fireEvent.change(stockInput, { target: { value: "45." } });
+    expect(stockInput).toHaveValue("45.");
+    fireEvent.click(screen.getByRole("button", { name: m.save }));
+    await waitFor(() =>
+      expect(setLossCarryforward).toHaveBeenCalledWith("holder-1", {
+        taxYear: 2026,
+        entries: [
+          { pot: "stock", amount: "45" },
+          { pot: "general", amount: "0" },
+        ],
+      }),
+    );
+  });
+
   it("defaults the year selector to the year currently on screen, not the prior year", async () => {
     renderEditor(2026);
     await waitFor(() => expect(getLossCarryforward).toHaveBeenCalledWith("holder-1", 2026));

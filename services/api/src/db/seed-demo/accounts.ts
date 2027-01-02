@@ -185,7 +185,10 @@ export async function seedAccounts(
     lastSyncAt: daysAgo(1),
     // One cash gap and one position gap (synthetic), so the reconciliation banner on Activity
     // and the "Needs attention" rows have something to render. NVDA carries an ISIN below so the
-    // position gap resolves to its holding.
+    // position gap resolves to its holding. The cash gap's driftSincePrev (5.00) is above
+    // DRIFT_THRESHOLD (0.50) and below the 55.00 gap, so detectAnomalies emits
+    // reconciliation_drift and reconciliationItems folds it into the merged
+    // reconciliation_gap_drift row the reconciliation scenes rely on — keep it in that range.
     lastReconciliation: {
       checkedAt: daysAgo(1).toISOString(),
       cash: [

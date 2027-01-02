@@ -246,7 +246,7 @@ export function createTools(client: ApiClient, opts: CreateToolsOptions = {}): A
       "Holdings are not included — use get_holdings. " +
       BASIS_NOTE,
     inputSchema: z.object({
-      holderId,
+      holderId: holderId.describe("Account holder id; omit for everyone"),
       period: z.enum(["ytd", "1y", "5y", "max"]).optional(),
       costBasis,
     }),
@@ -929,7 +929,7 @@ export function createTools(client: ApiClient, opts: CreateToolsOptions = {}): A
       "allowance in Settings and, separately, the FSA at the broker. Depots are identified by id and " +
       "brokerage; German regime only. Not tax advice.",
     inputSchema: z.object({
-      holderId,
+      holderId: holderId.describe("Account holder id; omit for everyone"),
       year: z.number().int().min(2000).max(2100).optional(),
     }),
     handler: async ({ holderId: h, year }) => {

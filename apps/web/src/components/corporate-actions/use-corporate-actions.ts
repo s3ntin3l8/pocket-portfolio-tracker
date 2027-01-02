@@ -6,6 +6,7 @@ import type { CorporateAction } from "@portfolio/api-client";
 import { apiErrorCode } from "@portfolio/api-client";
 import { toast } from "sonner";
 import { useApiClient } from "@/lib/api";
+import { stripTrailingDot } from "@/lib/number-format";
 import { useRouter } from "@/i18n/navigation";
 import { useTableSort } from "@/lib/table-sort";
 import type { ColDef } from "@/lib/table-sort";
@@ -56,7 +57,7 @@ export function useCorporateActions({ items: initial, isAdmin = false }: Corpora
     try {
       const updated = await api.updateCorporateAction(id, {
         type,
-        ratio: ratio || "1",
+        ratio: stripTrailingDot(ratio) || "1",
         exDate: new Date(exDate),
       });
       setItems((prev) => prev.map((c) => (c.id === id ? updated : c)));

@@ -98,8 +98,10 @@ async function layoutProblems(page: Page, rootSelector: string): Promise<string[
 /**
  * Transactions fully on the first screen: above the phone bottom bar's top edge.
  * The demo's "Waiting for review" and broker reconciliation strips each add
- * their height and margin to the limit. The assertion guards the summary,
- * filters and first two rows fitting one phone screen.
+ * their height to the limit — height only, because the vertical gaps around
+ * them come from the enclosing space-y containers rather than the strips
+ * themselves. The assertion guards the summary, filters and first two rows
+ * fitting one phone screen.
  */
 function countRowsOnFirstScreen(page: Page): Promise<number> {
   return page.evaluate(() => {
@@ -107,12 +109,7 @@ function countRowsOnFirstScreen(page: Page): Promise<number> {
     const strips = document.querySelectorAll<HTMLElement>(
       "main [data-testid=waiting-review], main [data-testid=activity-reconciliation]",
     );
-    const stripOffset = [...strips].reduce((offset, strip) => {
-      if (strip.offsetHeight === 0) return offset;
-      const style = getComputedStyle(strip);
-      const margin = parseFloat(style.marginBottom) || parseFloat(style.marginTop) || 0;
-      return offset + strip.offsetHeight + margin;
-    }, 0);
+    const stripOffset = [...strips].reduce((offset, strip) => offset + strip.offsetHeight, 0);
     const limit = (bar ? bar.getBoundingClientRect().top : window.innerHeight) + stripOffset;
     return [...document.querySelectorAll("main [data-testid=activity-row]")].filter((el) => {
       const r = el.getBoundingClientRect();

@@ -1,7 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import type { ApiClient, Anomaly, TransactionStatus } from "@portfolio/api-client";
+import { useTranslations } from "next-intl";
+import { toast } from "sonner";
+import {
+  apiErrorCode,
+  type ApiClient,
+  type Anomaly,
+  type TransactionStatus,
+} from "@portfolio/api-client";
 import type { TxRow } from "@/components/transactions-table";
 
 export function useTransactionActions(
@@ -10,6 +17,7 @@ export function useTransactionActions(
   tx: TxRow | null,
   afterDraftChange?: (importIds: Iterable<string | null | undefined>) => Promise<void>,
 ) {
+  const ts = useTranslations("Manage.status");
   const [dismissing, setDismissing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [statusBusy, setStatusBusy] = useState(false);
@@ -64,6 +72,12 @@ export function useTransactionActions(
       await api.setTransactionStatus(tx.portfolioId, tx.id, next);
       router.refresh();
       if (tx.status === "draft") await afterDraftChange?.([tx.importId]);
+    } catch (err) {
+      if (apiErrorCode(err) === "merger_leg_locked") {
+        toast.error(ts("mergerLegLocked"));
+        return;
+      }
+      throw err;
     } finally {
       setStatusBusy(false);
     }

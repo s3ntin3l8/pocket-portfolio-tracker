@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { NumberField } from "@/components/ui/number-field";
 import { Spinner } from "@/components/ui/spinner";
 import { useApiClient } from "@/lib/api";
+import { stripTrailingDot } from "@/lib/number-format";
 import { formatMoney } from "@/lib/utils";
 
 /** The API's `newCash` rule (a plain positive decimal string), checked before calling it. */
@@ -47,7 +48,7 @@ export function NewCashWhatIf({
   const request = useRef(0);
 
   // "2000." is still being typed: the API wants digits after a decimal point.
-  const amount = value.replace(/\.$/, "");
+  const amount = stripTrailingDot(value);
   const valid = isPositiveAmount(amount);
   const showInvalid = rejected || (amount !== "" && !valid);
 

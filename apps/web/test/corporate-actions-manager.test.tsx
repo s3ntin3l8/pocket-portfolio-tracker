@@ -88,6 +88,19 @@ describe("CorporateActionsManager", () => {
     );
   });
 
+  it("drops a trailing decimal point from an edited ratio before saving", async () => {
+    renderManager(undefined, true);
+    fireEvent.click(screen.getByRole("button", { name: m.edit }));
+    fireEvent.change(screen.getByLabelText(m.ratio), { target: { value: "2." } });
+    fireEvent.click(screen.getByRole("button", { name: m.save }));
+    await waitFor(() =>
+      expect(updateCorporateAction).toHaveBeenCalledWith(
+        "ca1",
+        expect.objectContaining({ ratio: "2" }),
+      ),
+    );
+  });
+
   it("shows the empty message when there are no actions", () => {
     renderManager([]);
     expect(screen.getByText(messages.Instrument.noCorporateActions)).toBeInTheDocument();

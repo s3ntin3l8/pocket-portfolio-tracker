@@ -404,4 +404,30 @@ describe("IncomeTimeline older years follow the scope", () => {
     expect((await screen.findAllByText("RETRIED")).length).toBeGreaterThan(0);
     expect(getIncomeEventsByYear).toHaveBeenCalledTimes(2);
   });
+
+  it("keeps a failed older year in year order with an earlier loaded year", async () => {
+    getIncomeEventsByYear.mockImplementation((year: number) =>
+      year === 2023
+        ? Promise.resolve({
+            displayCurrency: "EUR",
+            events: [{ ...yearEvent("p1", "LOADED23", "10"), date: "2023-05-01" }],
+          })
+        : Promise.reject(new Error("boom")),
+    );
+    // Open on ?year=2023, load it, then clear the filter and let 2024 fail.
+    setUrl("?year=2023");
+    wrap([bbca2026], { kind: "all" }, ["2024", "2023"]);
+    fireEvent.click(screen.getByRole("button", { name: /^2023/ }));
+    expect((await screen.findAllByText("LOADED23")).length).toBeGreaterThan(0);
+
+    act(() => setUrl(""));
+    fireEvent.click(screen.getByRole("button", { name: /Load 2024/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load 2024 payments.");
+
+    const yearOrder = screen
+      .getAllByRole("button")
+      .map((b) => b.textContent?.match(/^(20\d\d)/)?.[1])
+      .filter(Boolean);
+    expect(yearOrder).toEqual(["2026", "2024", "2023"]);
+  });
 });

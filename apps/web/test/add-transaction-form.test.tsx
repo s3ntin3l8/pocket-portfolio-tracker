@@ -54,6 +54,42 @@ describe("AddTransactionForm", () => {
     );
   });
 
+  it("drops trailing decimal points from FX and income fields before submitting", async () => {
+    const client = makeClient();
+    const onSuccess = vi.fn();
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <AddTransactionForm
+          client={client}
+          portfolioId="p1"
+          transactionId="t1"
+          initial={{ ...EDIT_INITIAL, type: "dividend", quantity: "0" }}
+          onSuccess={onSuccess}
+        />
+      </NextIntlClientProvider>,
+    );
+    openAdvanced();
+    const rate = screen.getByLabelText(m.fxRate);
+    fireEvent.change(rate, { target: { value: "3." } });
+    expect(rate).toHaveValue("3.");
+    fireEvent.change(screen.getByLabelText(m.shares), { target: { value: "120." } });
+    fireEvent.change(screen.getByLabelText(m.perShare), { target: { value: "2." } });
+    fireEvent.change(screen.getByLabelText(m.grossNative), { target: { value: "240." } });
+    fireEvent.click(screen.getByRole("button", { name: m.save }));
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    expect(client.updateTransaction).toHaveBeenCalledWith(
+      "p1",
+      "t1",
+      expect.objectContaining({
+        fxRate: "3",
+        shares: "120",
+        perShare: "2",
+        grossNative: "240",
+      }),
+    );
+  });
+
   it("creates a new instrument and records a buy", async () => {
     const client = makeClient();
     const onSuccess = renderForm(client);

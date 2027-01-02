@@ -17,6 +17,7 @@ import { isTradeType, isShareReceiptType, isTransferType } from "@portfolio/core
 import { nonNegativeDecimal } from "@portfolio/schema";
 import { clearFieldError, clearFieldErrors, publishFieldErrors } from "@/components/ui/form-field";
 import { localToday } from "@/lib/date";
+import { stripTrailingDot } from "@/lib/number-format";
 import {
   INCOME_TYPES,
   CASH_TYPES,
@@ -644,14 +645,16 @@ export function useTransactionForm({
       wkn: wkn ?? undefined,
       ...(assetClass === "bond"
         ? {
-            faceValue: faceValue.trim() || undefined,
+            faceValue: stripTrailingDot(faceValue.trim()) || undefined,
             // A floating-rate bond carries its rate in the schedule, not in a single
             // `couponRate` — sending both would leave the flat rate as a stale fallback.
             // The same condition the submit-time guard uses decides this branch, so the
             // payload and the guard can never disagree.
             ...(createsBondWithSchedule
               ? { couponRateSchedule: bondSchedule }
-              : { couponRate: couponRatePercentToFraction(couponRatePercent) }),
+              : {
+                  couponRate: couponRatePercentToFraction(stripTrailingDot(couponRatePercent)),
+                }),
             couponSchedule: couponSchedule as
               "monthly" | "quarterly" | "semiannual" | "annual" | undefined,
             maturityDate: maturityDate || undefined,
@@ -762,13 +765,15 @@ export function useTransactionForm({
         // review. A brand-new transaction's `tax` state starts at `""` regardless, so this
         // still correctly submits `null` for it.
         tax: tax || null,
-        fxRate: fxRate || null,
+        fxRate: stripTrailingDot(fxRate) || null,
         perShare: isIncome
-          ? incomeFieldForWrite(perShare, isEdit ? initial?.perShare : null)
+          ? incomeFieldForWrite(stripTrailingDot(perShare), isEdit ? initial?.perShare : null)
           : null,
-        shares: isIncome ? incomeFieldForWrite(shares, isEdit ? initial?.shares : null) : null,
+        shares: isIncome
+          ? incomeFieldForWrite(stripTrailingDot(shares), isEdit ? initial?.shares : null)
+          : null,
         nativeCurrency: isIncome && nativeCurrency ? nativeCurrency : null,
-        grossNative: isIncome && grossNative ? grossNative : null,
+        grossNative: isIncome && grossNative ? stripTrailingDot(grossNative) || null : null,
         kind: kind || null,
         description: description.trim() || null,
         tags: parsedTags.length > 0 ? parsedTags : null,

@@ -97,6 +97,8 @@ describe("confirmOutcome", () => {
 
   it("stops counting a transfer once its cost basis is in", () => {
     expect(confirmOutcome([{ ...base, action: "transfer_in", price: "95.20" }]).costBasis).toBe(0);
+    // A trailing point is still being typed; the payload strips it, so it counts as priced.
+    expect(confirmOutcome([{ ...base, action: "transfer_in", price: "45." }]).costBasis).toBe(0);
   });
 });
 
