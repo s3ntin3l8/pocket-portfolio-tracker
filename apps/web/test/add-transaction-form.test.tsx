@@ -401,6 +401,13 @@ describe("AddTransactionForm", () => {
     );
   });
 
+  it("fixes the currency suffix width so the option list cannot squeeze the amount", () => {
+    renderForm(makeClient());
+    const currency = document.querySelector<HTMLSelectElement>("#tx-currency")!;
+    expect(currency.className).toContain("w-12");
+    expect(currency).toHaveAttribute("aria-label", m.currency);
+  });
+
   it("records a manual adjustment with a negative (signed) amount, hint shown", async () => {
     // 3b remediation: the adjustment's amount IS the signed cash delta the user enters —
     // unlike every other cash type, the sign is not derived from `type`. Confirm the form

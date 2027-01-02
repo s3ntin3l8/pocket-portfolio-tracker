@@ -24,6 +24,8 @@ export interface ReportFigure {
   value: React.ReactNode;
   /** A muted line under the figure ("all time", "7 of 9 closed"). */
   sub?: React.ReactNode;
+  /** On phones (below 760px) take the full row instead of sharing it two across. */
+  wide?: boolean;
 }
 
 /** One to five supporting figures beside the lead: the strip holds 2 to 6 in all (Tax's lead
@@ -102,6 +104,7 @@ export function ReportStrip({
           data-slot="report-strip-figure"
           className={cn(
             "grid min-w-0 gap-0.5 border-t border-line pt-2.5",
+            f.wide && "max-tab:col-span-full",
             !stacked && "desk:border-l desk:border-t-0 desk:pl-4 desk:pt-0",
           )}
         >

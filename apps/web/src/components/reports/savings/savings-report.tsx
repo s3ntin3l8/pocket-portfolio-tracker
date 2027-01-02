@@ -181,9 +181,11 @@ export function SavingsReport({
       </ReportDetailLink>
     ) : null;
 
+  const gainText = formatSignedMoney(gainAmount, currency, locale);
+  const longGain = gainText.length > 13;
   const gainFigure = (
     <GainFigure
-      amount={formatSignedMoney(gainAmount, currency, locale)}
+      amount={gainText}
       pct={gainPct}
       tone={toneOf(gainAmount)}
       basis="contributed"
@@ -199,8 +201,9 @@ export function SavingsReport({
       <ReportStrip
         label={t("stripLabel")}
         // Long amounts (rupiah) cannot share one row with five figures: keep the lead on its
-        // own row at every width, as Tax does for its Indonesian lead box.
-        stacked={formatSignedMoney(gainAmount, currency, locale).length > 13}
+        // own row at every width, as Tax does for its Indonesian lead box, and give the gain its
+        // own row on phones.
+        stacked={longGain}
         lead={{
           key: "net",
           label: t("figNet"),
@@ -221,6 +224,7 @@ export function SavingsReport({
               label: ts("gainLabel"),
               value: gainFigure,
               sub: explainLink(t("explainLink")),
+              wide: longGain,
             },
             {
               key: "xirr",

@@ -305,6 +305,26 @@ describe("SavingsReport", () => {
     expect(within(strip).getByText("+€600.00")).toBeInTheDocument();
   });
 
+  it("gives a long gain its own phone row; a short one stays two across", () => {
+    const gainFigure = () => {
+      const strip = screen.getByRole("region", { name: "Savings at a glance" });
+      return within(strip).getByText("Gain").closest("[data-slot=report-strip-figure]")!;
+    };
+    const first = renderReport();
+    expect(gainFigure().className).not.toContain("max-tab:col-span-full");
+    first.unmount();
+    renderReport({
+      contributions: { ...contributions, displayCurrency: "IDR" },
+      gain: {
+        ...gain,
+        displayCurrency: "IDR",
+        value: "200000000",
+        netContributed: "37808581",
+      },
+    });
+    expect(gainFigure().className).toContain("max-tab:col-span-full");
+  });
+
   it("is off by default; the switch writes ?projection=1&years= with stripped history state", () => {
     renderReport();
     expect(screen.getByTestId("savings-chart")).toHaveAttribute("data-projection", "off");
